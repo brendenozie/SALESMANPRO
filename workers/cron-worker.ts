@@ -20,11 +20,13 @@ import { executeScheduledPublications } from "../lib/blog/lifecycle";
 import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
 import { dispatchExpiringMembershipReminders } from "../server/services/fitnessService";
+import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import prisma from "../server/db/prismadb";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
 
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
+const BENEFIT_EXPIRY_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
@@ -36,6 +38,7 @@ const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
 
 let isRunning = true;
 let lastBlogPublishAt = 0;
+let lastBenefitExpiryAt = 0;
 let lastBookingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
@@ -70,6 +73,25 @@ async function runTick(): Promise<void> {
       if (report.publishedCount > 0 || report.expiredArchivedCount > 0 || report.errors.length > 0) {
         console.log(
           `[CronWorker] BlogPublish: published=${report.publishedCount}, archived=${report.expiredArchivedCount}, errors=${report.errors.length}`
+        );
+      }
+    });
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastBenefitExpiryAt >= BENEFIT_EXPIRY_INTERVAL_MS) {
+    lastBenefitExpiryAt = now;
+    await runWithLock("cron:benefit_expiration_sweep", 240, "BenefitExpirationSweep", async () => {
+      const report = await runBenefitExpirationSweep();
+      if (
+        report.releasedReservations > 0 ||
+        report.expiredProgrammes > 0 ||
+        report.expiredCoupons > 0 ||
+        report.expiredAwards > 0
+      ) {
+        console.log(
+          `[CronWorker] BenefitExpirationSweep: releasedReservations=${report.releasedReservations}, expiredProgrammes=${report.expiredProgrammes}, expiredCoupons=${report.expiredCoupons}, expiredAwards=${report.expiredAwards}`
         );
       }
     });

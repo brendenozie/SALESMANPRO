@@ -517,21 +517,36 @@ function calculateTax(taxableAmount: number, taxPercentage: number): number {
 }
 
 /**
- * Promo support.
- *
- * Current Prisma schema does not have a dedicated PromoCode table.
- * If a promoCode is supplied, we record it on the order without crashing checkout.
+ * Unified Benefits & Promo Discount support.
+ * Delegates to the authoritative Unified Benefits Pricing Engine (supports
+ * BenefitCoupons, automatic BenefitProgrammes, BenefitAwards, and legacy PromotionDiscount).
  */
 async function calculatePromoDiscount(
-  _companyId: string,
+  companyId: string,
   promoCode: string | null | undefined,
-  _subtotalAfterItemDiscount: number,
+  subtotalAfterItemDiscount: number,
 ): Promise<number> {
-  if (!promoCode) {
+  if (!promoCode && subtotalAfterItemDiscount <= 0) {
     return 0;
   }
-  // Store promo codes are logged on order metadata. If no active rule exists, discount is 0.
-  return 0;
+  try {
+    const { evaluateCheckoutBenefits } = await import("@/lib/benefits/pricingEngine");
+    const breakdown = await evaluateCheckoutBenefits({
+      companyId,
+      resourceType: "MARKETPLACE_LISTING",
+      originalPrice: subtotalAfterItemDiscount,
+      couponCode: promoCode || undefined,
+    });
+    return roundMoney(
+      Math.min(
+        subtotalAfterItemDiscount,
+        breakdown.promotionalDiscount + breakdown.couponDiscount + breakdown.grantContribution
+      )
+    );
+  } catch (err) {
+    console.warn("[PricingEngine] Unified benefits evaluation fallback:", err);
+    return 0;
+  }
 }
 
 function getPaymentOptions(listing: ListingRecord): string[] {
@@ -718,11 +733,56 @@ export async function calculateOrderPricing(
     Math.max(0, subtotal - itemDiscount),
   );
 
-  const promoDiscount = await calculatePromoDiscount(
-    request.companyId,
-    request.promoCode,
-    subtotalAfterItemDiscount,
-  );
+  let promoDiscount = 0;
+  let benefitBreakdown: PricingResult["benefitBreakdown"] = null;
+
+  try {
+    const { evaluateCartBenefits } = await import("@/lib/benefits/pricingEngine");
+    const lines = resultItems.map((ri) => ({
+      resourceType: (ri.pricingMode === "SERVICE" || ri.pricingMode === "BOOKING"
+        ? "SERVICE"
+        : ri.pricingMode === "DIGITAL"
+          ? "DIGITAL_PRODUCT"
+          : ri.pricingMode === "RENTAL"
+            ? "RENTAL"
+            : ri.pricingMode === "PROPERTY"
+              ? "PROPERTY"
+              : "PRODUCT") as any,
+      resourceId: ri.marketplaceListingId,
+      amount: roundMoney(Math.max(0, ri.subtotal - ri.discount)),
+    }));
+
+    const evaluated = await evaluateCartBenefits({
+      companyId: request.companyId,
+      lines,
+      taxAmount: tax,
+      currency: DEFAULT_CURRENCY,
+      userId: request.userId || null,
+      beneficiaryEmail: request.beneficiaryEmail || null,
+      region: request.region || null,
+      couponCode: request.promoCode || null,
+      awardId: request.awardId || null,
+      awardCode: request.awardCode || null,
+    });
+
+    promoDiscount = roundMoney(Math.min(subtotalAfterItemDiscount, evaluated.totalBenefitValue));
+    benefitBreakdown = {
+      promotionalDiscount: evaluated.promotionalDiscount,
+      couponDiscount: evaluated.couponDiscount,
+      grantContribution: evaluated.grantContribution,
+      totalBenefitValue: evaluated.totalBenefitValue,
+      isZeroPayment: evaluated.isZeroPayment,
+      appliedBenefits: evaluated.appliedBenefits,
+      rejectedBenefits: evaluated.rejectedBenefits,
+    };
+  } catch (err) {
+    console.warn("[PricingEngine] Unified cart benefits evaluation fallback:", err);
+    promoDiscount = await calculatePromoDiscount(
+      request.companyId,
+      request.promoCode,
+      subtotalAfterItemDiscount,
+    );
+  }
 
   const totalDiscount = roundMoney(itemDiscount + promoDiscount);
 
@@ -756,6 +816,8 @@ export async function calculateOrderPricing(
     paymentOptions: getPaymentOptions(listings[0]),
 
     promoCode: request.promoCode ?? null,
+
+    benefitBreakdown,
 
     calculatedAt: new Date().toISOString(),
   };

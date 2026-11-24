@@ -57,6 +57,44 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
   );
 
   let effectiveOption = optLower;
+
+  /**
+   * ---------------------------------------------------------
+   * VERIFIED ZERO-PAYMENT (100% SPONSORED / GRANT / FULL COUPON)
+   * Completes checkout through verified entitlement workflow without faking cash/M-Pesa.
+   * ---------------------------------------------------------
+   */
+  const orderTotal = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+  const benefitReservationId =
+    order.channelMetadata?.benefitReservationId ||
+    order.metadata?.benefitReservationId ||
+    paymentData?.benefitReservationId ||
+    null;
+
+  if (orderTotal <= 0 && (benefitReservationId || order.totalDiscount > 0 || optLower === "benefit_grant")) {
+    await syncAuthoritativePayment({
+      orderId: order.id,
+      transactionId: `GRANT-${order.trackingNumber || order.id}`,
+      amount: 0,
+      provider: "BENEFIT_GRANT",
+      channel: order.channel || "WEBSITE",
+      status: "COMPLETED",
+      companyId: effectiveCompanyId,
+      paidAt: new Date(),
+      metadata: {
+        benefitReservationId,
+        zeroPaymentBenefit: true,
+      },
+    });
+
+    return {
+      success: true,
+      status: "COMPLETED",
+      message: "Fully sponsored / zero-payment order verified and activated.",
+      method: "benefit_grant",
+    };
+  }
+
   if (optLower === "card" && effectiveCompanyId && !isMarketplace) {
     const storeSettings = await prisma.company.findUnique({
       where: { id: effectiveCompanyId },

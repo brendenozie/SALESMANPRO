@@ -231,7 +231,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
             lessons: { orderBy: { order: "asc" } },
           },
         },
-        materials: { orderBy: { createdAt: "desc" } },
+        CourseMaterial: { orderBy: { createdAt: "desc" } },
         assignments: {
           where: { status: "Published" },
           orderBy: { dueDate: "asc" },
@@ -286,37 +286,76 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
   const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
   const authoredActivitiesMap = await getBatchLessonAuthoredActivities(allLessonIds).catch(() => ({} as Record<string, any[]>));
 
+  const isEnrolled = Boolean(
+    enrollment && ["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(String(enrollment.status).toUpperCase())
+  );
+  const isFreeCourse = Number(course.price ?? 0) <= 0;
+  let hasFullAccess = isEnrolled || isFreeCourse;
+
+  if (!hasFullAccess && userId) {
+    const [dbUser, activeEntitlement] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true, companyId: true },
+      }),
+      prisma.benefitEntitlement.findFirst({
+        where: {
+          userId,
+          resourceId: courseId,
+          resourceType: { in: ["COURSE", "CLASS"] },
+          status: { in: ["ACTIVE", "COMPLETED"] },
+        },
+        select: { id: true, expiresAt: true },
+      }),
+    ]);
+    const role = String(dbUser?.role || "").toUpperCase();
+    const isStaff =
+      role === "SUPER_ADMIN" ||
+      (dbUser?.companyId === companyId && ["ADMIN", "EDUCATOR", "HEADTEACHER", "STAFF"].includes(role));
+    const entitlementValid = Boolean(
+      activeEntitlement && (!activeEntitlement.expiresAt || new Date() <= new Date(activeEntitlement.expiresAt))
+    );
+    hasFullAccess = isStaff || entitlementValid;
+  }
+
   return {
     course: {
       id: course.id,
       title: course.title,
       description: course.description || "",
       instructor: course.CourseEducatorAssignment?.[0]?.educator?.user?.name || "Course Instructor",
+      hasFullAccess,
       modules: course.modules.map((m) => ({
         id: m.id,
         title: m.title,
         description: m.description || "",
         order: m.order,
-        lessons: m.lessons.map((l) => ({
-          id: l.id,
-          title: l.title,
-          description: l.description || "",
-          content: l.content || "",
-          videoUrl: l.videoUrl || "",
-          duration: l.duration ?? 10,
-          order: l.order,
-          isFreePreview: l.isFreePreview,
-          progressPercentage: progressByLesson[l.id] ?? 0,
-          activities: authoredActivitiesMap[l.id] || [],
-        })),
+        lessons: m.lessons.map((l) => {
+          const canViewLesson = hasFullAccess || Boolean(l.isFreePreview);
+          return {
+            id: l.id,
+            title: l.title,
+            description: l.description || "",
+            content: canViewLesson ? l.content || "" : "",
+            videoUrl: canViewLesson ? l.videoUrl || "" : "",
+            duration: l.duration ?? 10,
+            order: l.order,
+            isFreePreview: l.isFreePreview,
+            isLocked: !canViewLesson,
+            progressPercentage: progressByLesson[l.id] ?? 0,
+            activities: canViewLesson ? authoredActivitiesMap[l.id] || [] : [],
+          };
+        }),
       })),
-      materials: course.materials.map((mat) => ({
-        id: mat.id,
-        title: mat.title,
-        type: mat.type,
-        fileUrl: mat.fileUrl || mat.linkUrl || "",
-        description: mat.description || "",
-      })),
+      materials: hasFullAccess
+        ? (course.CourseMaterial || []).map((mat) => ({
+            id: mat.id,
+            title: mat.title,
+            type: mat.type,
+            fileUrl: mat.fileUrl || mat.linkUrl || "",
+            description: mat.description || "",
+          }))
+        : [],
       assignments: course.assignments.map((a) => ({
         id: a.id,
         title: a.title,

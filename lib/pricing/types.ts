@@ -46,6 +46,11 @@ export type PricingRequest = {
   items: PricingItemInput[];
 
   promoCode?: string | null;
+  awardId?: string | null;
+  awardCode?: string | null;
+  userId?: string | null;
+  beneficiaryEmail?: string | null;
+  region?: string | null;
 
   /**
    * Delivery/shipping selection.
@@ -122,6 +127,16 @@ export type PricingResult = {
   paymentOptions: string[];
 
   promoCode?: string | null;
+
+  benefitBreakdown?: {
+    promotionalDiscount: number;
+    couponDiscount: number;
+    grantContribution: number;
+    totalBenefitValue: number;
+    isZeroPayment: boolean;
+    appliedBenefits: any[];
+    rejectedBenefits: any[];
+  } | null;
 
   calculatedAt: string;
 };

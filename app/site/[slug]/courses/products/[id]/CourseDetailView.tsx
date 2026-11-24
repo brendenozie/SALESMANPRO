@@ -4,18 +4,19 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { 
-  AcademicCapIcon, 
-  CheckBadgeIcon, 
-  PlayIcon, 
-  ClockIcon, 
-  UsersIcon, 
+import {
+  AcademicCapIcon,
+  CheckBadgeIcon,
+  PlayIcon,
+  ClockIcon,
+  UsersIcon,
   GlobeAltIcon,
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
+import { CheckoutBenefitsPanel, EvaluatedBreakdown } from '@/components/benefits/CheckoutBenefitsPanel';
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) => 
+const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) =>
   `${src}?w=${width}&q=${quality || 75}`;
 
 export default function CourseDetailView({ course, storeFormData }: any) {
@@ -24,13 +25,16 @@ export default function CourseDetailView({ course, storeFormData }: any) {
   const [activeModule, setActiveModule] = useState<number | null>(0);
   const [enrolling, setEnrolling] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [appliedAward, setAppliedAward] = useState("");
+  const [benefitBreakdown, setBenefitBreakdown] = useState<EvaluatedBreakdown | null>(null);
 
   const curriculum = Array.isArray(course?.modules) && course.modules.length > 0
     ? course.modules.map((m: any) => ({
-        title: m.title,
-        duration: `${m.lessons?.length || 0} Lessons`,
-        topics: (m.lessons || []).map((l: any) => l.title),
-      }))
+      title: m.title,
+      duration: `${m.lessons?.length || 0} Lessons`,
+      topics: (m.lessons || []).map((l: any) => l.title),
+    }))
     : [];
 
   const totalLessons = curriculum.reduce((acc: number, m: any) => acc + (m.topics?.length || 0), 0);
@@ -46,7 +50,12 @@ export default function CourseDetailView({ course, storeFormData }: any) {
       const res = await fetch("/api/lms/enroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, courseId: course.id }),
+        body: JSON.stringify({
+          companyId,
+          courseId: course.id,
+          couponCode: appliedCoupon || undefined,
+          awardCode: appliedAward || undefined,
+        }),
       });
       if (res.status === 401) {
         router.push(`/signin`);
@@ -67,7 +76,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#050505] font-sans selection:bg-blue-100">
-      
+
       {/* --- HERO SECTION: SPLIT IMMERSION --- */}
       <section className="relative lg:h-screen flex flex-col lg:flex-row overflow-hidden border-b border-slate-100 dark:border-zinc-900">
         <div className="w-full lg:w-1/2 p-8 lg:p-24 flex flex-col justify-center relative z-10 bg-white dark:bg-[#050505]">
@@ -115,12 +124,28 @@ export default function CourseDetailView({ course, storeFormData }: any) {
               </div>
             </div>
 
+            {Number(course?.price || 0) > 0 && (
+              <div className="mb-6 max-w-xl">
+                <CheckoutBenefitsPanel
+                  companyId={course?.companyId || storeFormData?.id}
+                  resourceType="COURSE"
+                  resourceId={course?.id}
+                  originalPrice={Number(course?.price || 0)}
+                  onBreakdownChange={({ breakdown, couponCode, awardCode }) => {
+                    setBenefitBreakdown(breakdown);
+                    setAppliedCoupon(couponCode);
+                    setAppliedAward(awardCode);
+                  }}
+                />
+              </div>
+            )}
+
             {enrollError && (
               <p className="text-xs font-semibold text-rose-600 mb-4">{enrollError}</p>
             )}
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <motion.button 
+              <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 disabled={enrolling}
@@ -152,9 +177,9 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-white dark:from-[#050505] via-transparent lg:block hidden" />
-          
+
           {/* Floating Accolade */}
-          <motion.div 
+          <motion.div
             initial={{ y: 50, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 1 }}
@@ -169,7 +194,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
       {/* --- CURRICULUM SECTION: INTERACTIVE ACCORDION --- */}
       <section id="course-outline-section" className="py-32 px-6 lg:px-24 max-w-7xl mx-auto">
         <div className="grid lg:grid-cols-12 gap-20">
-          
+
           {/* Left: Content Info */}
           <div className="lg:col-span-5">
             <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400 mb-6">Course Outline</h2>
@@ -177,7 +202,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
               A meticulously <span className="italic font-light">structured</span> learning experience.
             </h3>
             <p className="text-slate-500 dark:text-zinc-400 mb-12 font-light leading-relaxed">
-              We break down complex subjects into digestible modules, ensuring a balance between theoretical depth and practical application. 
+              We break down complex subjects into digestible modules, ensuring a balance between theoretical depth and practical application.
             </p>
 
             <div className="space-y-4">
@@ -195,15 +220,14 @@ export default function CourseDetailView({ course, storeFormData }: any) {
           {/* Right: The Curriculum List */}
           <div className="lg:col-span-7 space-y-4">
             {curriculum.map((module, idx) => (
-              <div 
+              <div
                 key={idx}
-                className={`group rounded-[2rem] border transition-all duration-500 overflow-hidden ${
-                  activeModule === idx 
-                  ? 'border-slate-900 dark:border-white bg-slate-900 dark:bg-white text-white dark:text-black shadow-2xl' 
-                  : 'border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50'
-                }`}
+                className={`group rounded-[2rem] border transition-all duration-500 overflow-hidden ${activeModule === idx
+                    ? 'border-slate-900 dark:border-white bg-slate-900 dark:bg-white text-white dark:text-black shadow-2xl'
+                    : 'border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50'
+                  }`}
               >
-                <button 
+                <button
                   onClick={() => setActiveModule(activeModule === idx ? null : idx)}
                   className="w-full p-8 flex items-center justify-between text-left"
                 >
@@ -224,7 +248,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
 
                 <AnimatePresence>
                   {activeModule === idx && (
-                    <motion.div 
+                    <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
@@ -254,7 +278,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Course Access</p>
             <p className="text-lg font-bold dark:text-white">{priceLabel}</p>
           </div>
-          <button 
+          <button
             type="button"
             disabled={enrolling}
             onClick={handleEnroll}

@@ -284,6 +284,19 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       }).catch((entErr) => {
         console.warn("[syncPayment] Unified access entitlement issuance warning:", entErr?.message || entErr);
       });
+
+      // Unified Benefits Ecosystem: commit reserved grants/coupons and activate BenefitEntitlement
+      import("@/lib/benefits/reservationService")
+        .then(({ commitBenefitReservation }) =>
+          commitBenefitReservation({
+            reservationId: (metadata as any)?.benefitReservationId || null,
+            orderId: order.id,
+            actorUserId: userId || null,
+          })
+        )
+        .catch((benErr) => {
+          console.warn("[syncPayment] Benefit reservation commit warning:", benErr?.message || benErr);
+        });
     } catch (entErr: any) {
       console.warn("[syncPayment] Failed to trigger unified access entitlements:", entErr?.message || entErr);
     }
@@ -332,6 +345,20 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
     revokeOrderAccessEntitlements(targetCompanyId, order.id, "PAYMENT_REFUNDED").catch((revErr) => {
       console.warn("[syncPayment] Unified access revocation warning:", revErr?.message || revErr);
     });
+
+    // Unified Benefits Ecosystem: reverse sponsor funding, coupon counts, and BenefitEntitlements
+    import("@/lib/benefits/entitlementService")
+      .then(({ revokeOrRefundEntitlement }) =>
+        revokeOrRefundEntitlement({
+          orderId: order.id,
+          mode: "REFUNDED",
+          reason: "PAYMENT_REFUNDED",
+          actorUserId: userId || null,
+        })
+      )
+      .catch((benRevErr) => {
+        console.warn("[syncPayment] Benefit entitlement refund reversal warning:", benRevErr?.message || benRevErr);
+      });
   }
 
   return result;

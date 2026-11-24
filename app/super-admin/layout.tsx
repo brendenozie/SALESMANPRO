@@ -50,6 +50,7 @@ const navigation = [
   { name: "Integrations & APIs", href: "/super-admin/integrations", icon: KeyIcon },
   { name: "Notification Center", href: "/super-admin/notifications", icon: BellAlertIcon },
   { name: "Payments Intelligence", href: "/super-admin/payments", icon: BanknotesIcon },
+  { name: "Grants & Benefits", href: "/super-admin/benefits", icon: SparklesIcon },
   { name: "System Observability", href: "/super-admin/observability", icon: CommandLineIcon },
   { name: "AI Workforce", href: "/super-admin/ai-workforce", icon: CpuChipIcon },
   { name: "AI Studio & Models", href: "/super-admin/ai", icon: CpuChipIcon },

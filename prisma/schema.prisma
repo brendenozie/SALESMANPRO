@@ -17268,5 +17268,512 @@ model DownloadEntitlement {
   @@index([orderId])
 }
 
+// ============================================================================
+// UNIFIED GRANTS, OFFERS, COUPONS, SCHOLARSHIPS & SPONSORED ACCESS ECOSYSTEM
+// ============================================================================
+
+enum BenefitType {
+  GRANT
+  SCHOLARSHIP
+  PROMOTION
+  COUPON_CAMPAIGN
+  SPONSORED_ACCESS
+  FREE_ACCESS
+  GROUP_ACCESS
+  REFERRAL_REWARD
+}
+
+enum BenefitMechanism {
+  PERCENTAGE_DISCOUNT
+  FIXED_DISCOUNT
+  FIXED_FUNDING
+  FULL_FUNDING
+  PARTIAL_FUNDING
+  FREE_ENROLLMENT
+  GROUP_ENTITLEMENT
+  BUNDLE_PRICING
+  EARLY_BIRD
+}
+
+enum BenefitFundingMode {
+  SELLER_DISCOUNT
+  SPONSOR_FUNDED
+  PLATFORM_FUNDED
+  CO_FUNDED
+}
+
+enum BenefitGrantMode {
+  AUTOMATIC
+  APPLICATION_BASED
+}
+
+enum BenefitProgrammeStatus {
+  DRAFT
+  PUBLISHED
+  APPLICATIONS_OPEN
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  ACTIVE
+  PAUSED
+  EXHAUSTED
+  EXPIRED
+  CANCELLED
+}
+
+enum BenefitCouponStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  EXHAUSTED
+  EXPIRED
+  REVOKED
+}
+
+enum BenefitSponsorType {
+  INDIVIDUAL
+  BUSINESS
+  NGO
+  FOUNDATION
+  EDUCATIONAL_INSTITUTION
+  CORPORATE
+  PLATFORM
+}
+
+enum BenefitSponsorStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum BenefitFundingVerificationStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  REFUNDED
+}
+
+enum BenefitApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum BenefitAwardStatus {
+  ISSUED
+  RESERVED
+  PARTIALLY_REDEEMED
+  REDEEMED
+  EXPIRED
+  REVOKED
+  REFUNDED
+}
+
+enum BenefitReservationStatus {
+  RESERVED
+  COMMITTED
+  RELEASED
+  EXPIRED
+  REFUNDED
+}
+
+enum BenefitEntitlementStatus {
+  PENDING
+  RESERVED
+  ACTIVE
+  PARTIALLY_REDEEMED
+  COMPLETED
+  EXPIRED
+  REVOKED
+  REFUNDED
+}
+
+enum BenefitResourceType {
+  ALL
+  MARKETPLACE_LISTING
+  PRODUCT
+  SERVICE
+  DIGITAL_PRODUCT
+  COURSE
+  CLASS
+  CATEGORY
+  COLLECTION
+  EVENT_TICKET
+  RENTAL
+  PROPERTY
+}
+
+model BenefitSponsor {
+  id             String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String?              @db.ObjectId
+  ownerUserId    String?              @db.ObjectId
+  name           String
+  sponsorType    BenefitSponsorType   @default(BUSINESS)
+  description    String?
+  contactName    String?
+  contactEmail   String
+  contactPhone   String?
+  websiteUrl     String?
+  logoUrl        String?
+  country        String?              @default("KE")
+  status         BenefitSponsorStatus @default(PENDING)
+  isVerified     Boolean              @default(false)
+  verifiedAt     DateTime?
+  verifiedById   String?              @db.ObjectId
+  currency       String               @default("KES")
+  totalAllocated Float                @default(0)
+  totalReserved  Float                @default(0)
+  totalCommitted Float                @default(0)
+  totalUtilized  Float                @default(0)
+  totalRefunded  Float                @default(0)
+  metadata       Json?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  fundings   BenefitSponsorFunding[]
+  programmes BenefitProgramme[]
+  coupons    BenefitCoupon[]
+  awards     BenefitAward[]
+
+  @@index([companyId])
+  @@index([ownerUserId])
+  @@index([status])
+  @@index([contactEmail])
+}
+
+model BenefitSponsorFunding {
+  id                 String                           @id @default(auto()) @map("_id") @db.ObjectId
+  sponsorId          String                           @db.ObjectId
+  sponsor            BenefitSponsor                   @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+  programmeId        String?                          @db.ObjectId
+  programme          BenefitProgramme?                @relation(fields: [programmeId], references: [id], onDelete: SetNull)
+  companyId          String?                          @db.ObjectId
+  amount             Float
+  currency           String                           @default("KES")
+  fundingSource      String                           @default("BANK_TRANSFER") // MPESA | PAYSTACK | STRIPE | BANK_TRANSFER | PLATFORM_BUDGET | SELLER_FUNDED
+  paymentReference   String?
+  paymentId          String?                          @db.ObjectId
+  verificationStatus BenefitFundingVerificationStatus @default(PENDING_VERIFICATION)
+  verifiedAt         DateTime?
+  verifiedByUserId   String?                          @db.ObjectId
+  notes              String?
+  metadata           Json?
+  createdAt          DateTime                         @default(now())
+  updatedAt          DateTime                         @updatedAt
+
+  @@index([sponsorId])
+  @@index([programmeId])
+  @@index([companyId])
+  @@index([verificationStatus])
+  @@index([paymentReference])
+}
+
+model BenefitProgramme {
+  id                        String                 @id @default(auto()) @map("_id") @db.ObjectId
+  companyId                 String?                @db.ObjectId
+  sponsorId                 String?                @db.ObjectId
+  sponsor                   BenefitSponsor?        @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  createdByUserId           String?                @db.ObjectId
+  slug                      String                 @unique
+  name                      String
+  description               String?
+  category                  String                 @default("GENERAL") // EDUCATION | ELECTRONICS | STARTUP_SUPPORT | SERVICES | EVENTS | RETAIL | GENERAL
+  benefitType               BenefitType            @default(PROMOTION)
+  mechanism                 BenefitMechanism       @default(PERCENTAGE_DISCOUNT)
+  fundingMode               BenefitFundingMode     @default(SELLER_DISCOUNT)
+  grantMode                 BenefitGrantMode       @default(AUTOMATIC)
+  status                    BenefitProgrammeStatus @default(DRAFT)
+  resourceScope             BenefitResourceType    @default(ALL)
+  eligibleListingIds        String[]               @default([])
+  eligibleCourseIds         String[]               @default([])
+  eligibleCategoryIds       String[]               @default([])
+  eligibleStoreIds          String[]               @default([])
+  eligibleCountries         String[]               @default([])
+  eligibleRegions           String[]               @default([])
+  currency                  String                 @default("KES")
+  discountPercentage        Float?
+  discountAmount            Float?
+  maxDiscountAmount         Float?
+  minPurchaseAmount         Float?
+  totalFundingAllocated     Float                  @default(0)
+  fundingReserved           Float                  @default(0)
+  fundingCommitted          Float                  @default(0)
+  fundingUtilized           Float                  @default(0)
+  fundingReleased           Float                  @default(0)
+  fundingRefunded           Float                  @default(0)
+  perBeneficiaryAllocation  Float?
+  maxBeneficiaries          Int?
+  currentBeneficiaries      Int                    @default(0)
+  seatCapacity              Int?
+  seatsFilled               Int                    @default(0)
+  stackable                 Boolean                @default(false)
+  priority                  Int                    @default(100)
+  firstTimeCustomerOnly     Boolean                @default(false)
+  requiresApproval          Boolean                @default(false)
+  requiresDocuments         Boolean                @default(false)
+  isPublicDirectory         Boolean                @default(true)
+  featuredOnGhuba           Boolean                @default(false)
+  bannerUrl                 String?
+  eligibilityRules          Json?
+  applicationStartsAt       DateTime?
+  applicationDeadline       DateTime?
+  startsAt                  DateTime?
+  endsAt                    DateTime?
+  expiresAt                 DateTime?
+  metadata                  Json?
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+
+  fundings     BenefitSponsorFunding[]
+  coupons      BenefitCoupon[]
+  applications BenefitApplication[]
+  awards       BenefitAward[]
+  reservations BenefitReservation[]
+  entitlements BenefitEntitlement[]
+
+  @@index([companyId, status])
+  @@index([sponsorId, status])
+  @@index([benefitType, status])
+  @@index([resourceScope, status])
+  @@index([isPublicDirectory, status])
+  @@index([featuredOnGhuba, status])
+  @@index([expiresAt])
+}
+
+model BenefitCoupon {
+  id                         String              @id @default(auto()) @map("_id") @db.ObjectId
+  companyId                  String?             @db.ObjectId
+  companyScopeKey            String              @default("PLATFORM") // companyId or "PLATFORM" for unique scoping
+  programmeId                String?             @db.ObjectId
+  programme                  BenefitProgramme?   @relation(fields: [programmeId], references: [id], onDelete: SetNull)
+  sponsorId                  String?             @db.ObjectId
+  sponsor                    BenefitSponsor?     @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  createdByUserId            String?             @db.ObjectId
+  code                       String
+  name                       String
+  description                String?
+  mechanism                  BenefitMechanism    @default(PERCENTAGE_DISCOUNT)
+  fundingMode                BenefitFundingMode  @default(SELLER_DISCOUNT)
+  value                      Float               @default(0)
+  maxDiscountAmount          Float?
+  minPurchaseAmount          Float?
+  currency                   String              @default("KES")
+  status                     BenefitCouponStatus @default(DRAFT)
+  maxTotalRedemptions        Int?
+  currentRedemptions         Int                 @default(0)
+  maxRedemptionsPerUser      Int                 @default(1)
+  isSingleUse                Boolean             @default(false)
+  firstTimeCustomerOnly      Boolean             @default(false)
+  stackable                  Boolean             @default(false)
+  requiresApproval           Boolean             @default(false)
+  resourceScope              BenefitResourceType @default(ALL)
+  eligibleListingIds         String[]            @default([])
+  eligibleCourseIds          String[]            @default([])
+  eligibleCategoryIds        String[]            @default([])
+  eligibleStoreIds           String[]            @default([])
+  eligibleRegions            String[]            @default([])
+  assignedBeneficiaryUserIds String[]            @default([])
+  assignedBeneficiaryEmails  String[]            @default([])
+  groupCode                  String?
+  startsAt                   DateTime?
+  expiresAt                  DateTime?
+  metadata                   Json?
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+
+  reservations BenefitReservation[]
+  entitlements BenefitEntitlement[]
+
+  @@unique([companyScopeKey, code])
+  @@index([companyId, status])
+  @@index([programmeId])
+  @@index([code])
+  @@index([expiresAt])
+}
+
+model BenefitApplication {
+  id                  String                   @id @default(auto()) @map("_id") @db.ObjectId
+  programmeId         String                   @db.ObjectId
+  programme           BenefitProgramme         @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  companyId           String?                  @db.ObjectId
+  applicantUserId     String                   @db.ObjectId
+  applicantEmail      String
+  applicantName       String
+  applicantPhone      String?
+  resourceType        BenefitResourceType      @default(ALL)
+  resourceId          String?                  @db.ObjectId
+  requestedAmount     Float                    @default(0)
+  approvedAmount      Float?
+  currency            String                   @default("KES")
+  status              BenefitApplicationStatus @default(SUBMITTED)
+  statement           String?
+  supportingDocuments Json[]                   @default([])
+  eligibilityAnswers  Json?
+  reviewedByUserId    String?                  @db.ObjectId
+  reviewedAt          DateTime?
+  reviewNotes         String?
+  rejectionReason     String?
+  idempotencyKey      String?                  @unique
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  awards BenefitAward[]
+
+  @@index([programmeId, status])
+  @@index([applicantUserId, status])
+  @@index([programmeId, applicantUserId, resourceId])
+  @@index([companyId, status])
+}
+
+model BenefitAward {
+  id                String              @id @default(auto()) @map("_id") @db.ObjectId
+  programmeId       String              @db.ObjectId
+  programme         BenefitProgramme    @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  applicationId     String?             @db.ObjectId
+  application       BenefitApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  sponsorId         String?             @db.ObjectId
+  sponsor           BenefitSponsor?     @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  companyId         String?             @db.ObjectId
+  beneficiaryUserId String              @db.ObjectId
+  beneficiaryEmail  String
+  resourceType      BenefitResourceType @default(ALL)
+  resourceId        String?             @db.ObjectId
+  awardCode         String              @unique
+  awardedAmount     Float
+  reservedAmount    Float               @default(0)
+  utilizedAmount    Float               @default(0)
+  currency          String              @default("KES")
+  status            BenefitAwardStatus  @default(ISSUED)
+  issuedByUserId    String?             @db.ObjectId
+  issuedAt          DateTime            @default(now())
+  expiresAt         DateTime?
+  revokedAt         DateTime?
+  revokedReason     String?
+  metadata          Json?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  reservations BenefitReservation[]
+  entitlements BenefitEntitlement[]
+
+  @@index([beneficiaryUserId, status])
+  @@index([beneficiaryEmail, status])
+  @@index([programmeId, status])
+  @@index([companyId, status])
+  @@index([expiresAt])
+}
+
+model BenefitReservation {
+  id                  String                   @id @default(auto()) @map("_id") @db.ObjectId
+  idempotencyKey      String                   @unique
+  companyId           String?                  @db.ObjectId
+  programmeId         String?                  @db.ObjectId
+  programme           BenefitProgramme?        @relation(fields: [programmeId], references: [id], onDelete: SetNull)
+  couponId            String?                  @db.ObjectId
+  coupon              BenefitCoupon?           @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  awardId             String?                  @db.ObjectId
+  award               BenefitAward?            @relation(fields: [awardId], references: [id], onDelete: SetNull)
+  userId              String?                  @db.ObjectId
+  beneficiaryEmail    String
+  resourceType        BenefitResourceType
+  resourceId          String                   @db.ObjectId
+  orderId             String?                  @db.ObjectId
+  originalPrice       Float
+  promotionalDiscount Float                    @default(0)
+  couponDiscount      Float                    @default(0)
+  grantContribution   Float                    @default(0)
+  finalPayableAmount  Float
+  currency            String                   @default("KES")
+  status              BenefitReservationStatus @default(RESERVED)
+  expiresAt           DateTime
+  committedAt         DateTime?
+  releasedAt          DateTime?
+  releaseReason       String?
+  metadata            Json?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  entitlements BenefitEntitlement[]
+
+  @@index([orderId])
+  @@index([userId, status])
+  @@index([couponId, userId, status])
+  @@index([couponId, beneficiaryEmail, status])
+  @@index([status, expiresAt])
+  @@index([companyId, status])
+}
+
+model BenefitEntitlement {
+  id                    String                   @id @default(auto()) @map("_id") @db.ObjectId
+  idempotencyKey        String                   @unique
+  companyId             String?                  @db.ObjectId
+  userId                String?                  @db.ObjectId
+  beneficiaryEmail      String
+  resourceType          BenefitResourceType
+  resourceId            String                   @db.ObjectId
+  orderId               String?                  @db.ObjectId
+  enrollmentId          String?                  @db.ObjectId
+  bookingId             String?                  @db.ObjectId
+  downloadEntitlementId String?                  @db.ObjectId
+  reservationId         String?                  @db.ObjectId
+  reservation           BenefitReservation?      @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  programmeId           String?                  @db.ObjectId
+  programme             BenefitProgramme?        @relation(fields: [programmeId], references: [id], onDelete: SetNull)
+  couponId              String?                  @db.ObjectId
+  coupon                BenefitCoupon?           @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  awardId               String?                  @db.ObjectId
+  award                 BenefitAward?            @relation(fields: [awardId], references: [id], onDelete: SetNull)
+  grantSource           String                   @default("PURCHASE") // PURCHASE | GRANT | SCHOLARSHIP | COUPON | PROMOTION | FREE_ACCESS | SPONSORED_GROUP | REFERRAL | ADMIN_GRANT
+  status                BenefitEntitlementStatus @default(PENDING)
+  originalPrice         Float                    @default(0)
+  discountAmount        Float                    @default(0)
+  sponsoredAmount       Float                    @default(0)
+  paidAmount            Float                    @default(0)
+  currency              String                   @default("KES")
+  activatedAt           DateTime?
+  completedAt           DateTime?
+  expiresAt             DateTime?
+  revokedAt             DateTime?
+  revokedReason         String?
+  metadata              Json?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  @@index([userId, status])
+  @@index([beneficiaryEmail, status])
+  @@index([companyId, resourceType, resourceId])
+  @@index([orderId])
+  @@index([enrollmentId])
+  @@index([programmeId])
+}
+
+model BenefitAuditLog {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String?  @db.ObjectId
+  actorUserId String?  @db.ObjectId
+  actorRole   String?
+  action      String
+  entityType  String // SPONSOR | FUNDING | PROGRAMME | COUPON | APPLICATION | AWARD | RESERVATION | ENTITLEMENT
+  entityId    String
+  beforeState Json?
+  afterState  Json?
+  amountDelta Float?
+  currency    String?  @default("KES")
+  ipAddress   String?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([entityType, entityId])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+
 
 

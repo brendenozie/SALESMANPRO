@@ -2,10 +2,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
-import {
-  validateAndPricePromoCode,
-  recordPromoCodeRedemption,
-} from "@/lib/digital-products/offers-service";
+import { evaluateCheckoutBenefits } from "@/lib/benefits/pricingEngine";
+import { reserveCheckoutBenefits } from "@/lib/benefits/reservationService";
+import { activateBenefitEntitlement } from "@/lib/benefits/entitlementService";
+import { notifyBenefitEvent } from "@/lib/benefits/notificationBridge";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -22,7 +22,8 @@ export const POST = withApiHandler(
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
     const companyId = context.companyId || user?.companyId || body.companyId;
-    const { courseId, promoCode } = body;
+    const { courseId, promoCode, couponCode, awardId, awardCode, programmeId } = body;
+    const effectiveCoupon = couponCode || promoCode || undefined;
 
     if (!companyId || !courseId) {
       return formatResponse(false, null, "companyId and courseId are required", 400);
@@ -57,80 +58,129 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "This course is not currently open for enrolment", 403);
     }
 
-    let redeemedPromoId: string | null = null;
-    const coursePrice = Number(course.price ?? 0);
-
-    if (coursePrice > 0 && !isStaff) {
-      if (promoCode) {
-        const evalRes = await validateAndPricePromoCode({
-          companyId,
-          code: String(promoCode),
-          subtotal: coursePrice,
-          customerEmail: user.email,
-          customerUserId: user.id,
-          targetType: "COURSE",
-          targetId: course.id,
-        });
-        if (!evalRes.valid) {
-          return formatResponse(false, { code: evalRes.code }, evalRes.message, 400);
-        }
-        if (!evalRes.isFreeOrder) {
-          return formatResponse(
-            false,
-            {
-              requiresPayment: true,
-              originalPrice: coursePrice,
-              discountedPrice: evalRes.finalAmount,
-              discountAmount: evalRes.discountAmount,
-              promoCode: evalRes.code,
-            },
-            "Promo applied — remaining balance requires checkout completion",
-            402
-          );
-        }
-        redeemedPromoId = evalRes.promoId;
-      } else {
-        return formatResponse(
-          false,
-          { requiresPayment: true, price: coursePrice },
-          "Paid course requires checkout completion before enrolment",
-          402
-        );
-      }
-    }
-
     const userId = user.id;
 
     const existing = await prisma.courseEnrollment.findFirst({
       where: { companyId, courseId, userId },
     });
 
-    if (existing) {
+    if (existing && ["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(existing.status)) {
       return formatResponse(true, existing, "Already enrolled in this course", 200);
     }
 
-    const enrollment = await prisma.courseEnrollment.create({
-      data: {
-        companyId,
-        courseId,
-        userId,
-        status: "ENROLLED",
-        progress: 0,
-        lessonsCompleted: 0,
-      },
+    const coursePrice = Number(course.price ?? 0);
+
+    // Server-authoritative Unified Benefits evaluation (scholarships, grants, coupons, automatic offers)
+    const breakdown = await evaluateCheckoutBenefits({
+      companyId,
+      resourceType: "COURSE",
+      resourceId: course.id,
+      originalPrice: coursePrice,
+      userId,
+      beneficiaryEmail: user.email,
+      couponCode: effectiveCoupon,
+      awardId: awardId || undefined,
+      awardCode: awardCode || undefined,
+      programmeId: programmeId || undefined,
     });
 
-    if (redeemedPromoId) {
-      await recordPromoCodeRedemption({
-        promoId: redeemedPromoId,
-        customerEmail: user.email,
-        customerUserId: userId,
-        targetType: "COURSE",
-        targetId: course.id,
-      }).catch(() => { });
+    if (coursePrice > 0 && !isStaff && !breakdown.isZeroPayment) {
+      const rejectedMsg =
+        breakdown.rejectedBenefits.length > 0
+          ? breakdown.rejectedBenefits[0].message
+          : "Paid course requires checkout completion before enrolment";
+      return formatResponse(
+        false,
+        {
+          requiresPayment: true,
+          breakdown,
+          originalPrice: breakdown.originalPrice,
+          discountedPrice: breakdown.finalPayableAmount,
+          discountAmount: breakdown.totalBenefitValue,
+          couponCode: effectiveCoupon || null,
+        },
+        breakdown.appliedBenefits.length > 0
+          ? "Benefit applied — remaining co-payment balance requires checkout completion"
+          : rejectedMsg,
+        breakdown.rejectedBenefits.length > 0 && breakdown.appliedBenefits.length === 0 ? 400 : 402
+      );
     }
 
-    return formatResponse(true, enrollment, "Enrolled in course successfully", 201);
+    const idempotencyKey =
+      request.headers.get("idempotency-key") ||
+      `lms-enroll:${companyId}:${course.id}:${userId}:${effectiveCoupon || awardId || awardCode || "free"}`;
+
+    let reservationId: string | undefined;
+    if (breakdown.appliedBenefits.length > 0 && !isStaff) {
+      const reserved = await reserveCheckoutBenefits({
+        idempotencyKey: `res:${idempotencyKey}`,
+        companyId,
+        resourceType: "COURSE",
+        resourceId: course.id,
+        originalPrice: coursePrice,
+        userId,
+        beneficiaryEmail: user.email,
+        couponCode: effectiveCoupon,
+        awardId: awardId || undefined,
+        awardCode: awardCode || undefined,
+        programmeId: programmeId || undefined,
+      });
+      reservationId = reserved.reservation?.id;
+    }
+
+    const primaryBenefit = breakdown.appliedBenefits[0];
+    const grantSource = isStaff
+      ? "ADMIN_GRANT"
+      : primaryBenefit?.benefitType === "SCHOLARSHIP"
+        ? "SCHOLARSHIP"
+        : primaryBenefit?.benefitType === "GRANT"
+          ? "GRANT"
+          : primaryBenefit?.source === "COUPON" || primaryBenefit?.source === "LEGACY_PROMO"
+            ? "COUPON"
+            : coursePrice <= 0
+              ? "FREE_ACCESS"
+              : "PROMOTION";
+
+    const { entitlement } = await activateBenefitEntitlement({
+      idempotencyKey: `ent:${idempotencyKey}`,
+      companyId,
+      userId,
+      beneficiaryEmail: user.email || "learner@salesmanpro.local",
+      resourceType: "COURSE",
+      resourceId: course.id,
+      reservationId,
+      programmeId: primaryBenefit?.programmeId || undefined,
+      couponId: primaryBenefit?.source === "COUPON" ? primaryBenefit.id : undefined,
+      awardId: primaryBenefit?.source === "AWARD" ? primaryBenefit.id : undefined,
+      grantSource,
+      originalPrice: breakdown.originalPrice,
+      discountAmount: breakdown.promotionalDiscount + breakdown.couponDiscount,
+      sponsoredAmount: breakdown.grantContribution,
+      paidAmount: 0,
+      currency: breakdown.currency,
+      actorUserId: userId,
+    });
+
+    const enrollment = entitlement.enrollmentId
+      ? await prisma.courseEnrollment.findUnique({ where: { id: entitlement.enrollmentId } })
+      : await prisma.courseEnrollment.findFirst({ where: { companyId, courseId, userId } });
+
+    await notifyBenefitEvent({
+      eventType: "ENROLLMENT_ACTIVATED",
+      companyId,
+      recipientUserId: userId,
+      programmeName: course.title,
+      entityId: entitlement.id,
+      amount: breakdown.grantContribution || breakdown.totalBenefitValue,
+      currency: breakdown.currency,
+    });
+
+    return formatResponse(
+      true,
+      { enrollment, entitlement, breakdown },
+      "Enrolled in course successfully",
+      201
+    );
   },
   { requireAuth: true }
 );
