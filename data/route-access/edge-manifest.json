@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-22T22:50:04.292Z",
+  "generatedAt": "2026-11-24T00:06:45.045Z",
   "totals": {
-    "totalRoutes": 3707,
-    "pages": 1386,
-    "apiRouteFiles": 1400,
-    "apiMethodHandlers": 2318,
+    "totalRoutes": 3794,
+    "pages": 1393,
+    "apiRouteFiles": 1452,
+    "apiMethodHandlers": 2398,
     "serverActionFiles": 3,
     "serverActionHandlers": 3,
     "layoutsCount": 36,
@@ -94,6 +94,16 @@
     {
       "routeId": "api:POST:/api/auth/handover",
       "pathPattern": "/api/auth/handover",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:OPTIONS:/api/auth/mobile-login",
+      "pathPattern": "/api/auth/mobile-login",
+      "httpMethod": "OPTIONS"
+    },
+    {
+      "routeId": "api:POST:/api/auth/mobile-login",
+      "pathPattern": "/api/auth/mobile-login",
       "httpMethod": "POST"
     },
     {
@@ -254,6 +264,16 @@
     {
       "routeId": "api:POST:/api/super-admin/route-access/whitelists",
       "pathPattern": "/api/super-admin/route-access/whitelists",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/email/[provider]",
+      "pathPattern": "/api/webhooks/email/[provider]",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/email/inbound",
+      "pathPattern": "/api/webhooks/email/inbound",
       "httpMethod": "POST"
     },
     {

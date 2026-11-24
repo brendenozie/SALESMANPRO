@@ -1,85 +1,85 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-22T22:50:04.292Z` (scan duration: 25699ms)
+Generated at: `2026-11-24T00:06:45.045Z` (scan duration: 6232ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3707** |
-| App Router Pages (`app/**/page.*`) | **1386** |
-| API Route Handler Files (`app/**/route.*`) | **1400** |
-| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2318** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3794** |
+| App Router Pages (`app/**/page.*`) | **1393** |
+| API Route Handler Files (`app/**/route.*`) | **1452** |
+| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2398** |
 | Server Action Files (`"use server"`) | **3** |
 | Exported Server Action Functions | **3** |
 | App Router Layouts (`app/**/layout.*`) | **36** |
 | Legacy Pages Router Files (`pages/`) | **0** |
-| Critical Un-toggleable Infrastructure Routes | **60** |
-| Routes With Server or Middleware Protection | **2685** |
-| Routes With Insufficient Protection Signals | **0** |
-| Routes With Module Dependencies | **335** |
-| Overlapping / Duplicate Route Policy Groups | **16** |
+| Critical Un-toggleable Infrastructure Routes | **64** |
+| Routes With Server or Middleware Protection | **2758** |
+| Routes With Insufficient Protection Signals | **7** |
+| Routes With Module Dependencies | **377** |
+| Overlapping / Duplicate Route Policy Groups | **17** |
 
 ## 2. Route Classification Breakdown (10 Required Classes)
 
 | Classification | Count |
 |---|---|
-| `PUBLIC` | 875 |
+| `PUBLIC` | 888 |
 | `AUTHENTICATED_USER` | 7 |
 | `STORE_TENANT` | 158 |
-| `ADMIN` | 1835 |
-| `SUPER_ADMIN` | 120 |
-| `API` | 597 |
-| `INTERNAL_SYSTEM` | 24 |
-| `DEVELOPMENT_TESTING` | 18 |
+| `ADMIN` | 1885 |
+| `SUPER_ADMIN` | 136 |
+| `API` | 600 |
+| `INTERNAL_SYSTEM` | 26 |
+| `DEVELOPMENT_TESTING` | 19 |
 | `MOBILE_DESKTOP` | 52 |
-| `AUTH_INFRASTRUCTURE` | 21 |
+| `AUTH_INFRASTRUCTURE` | 23 |
 
 ## 3. Risk Distribution
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1236 |
-| `MEDIUM` | 1290 |
-| `HIGH` | 1011 |
-| `CRITICAL` | 170 |
+| `LOW` | 1253 |
+| `MEDIUM` | 1308 |
+| `HIGH` | 1043 |
+| `CRITICAL` | 190 |
 
 ## 4. Top Modules & Verticals
 
 ### By Vertical
 | Vertical | Entries |
 |---|---|
-| `commerce` | 2034 |
-| `platform` | 389 |
+| `commerce` | 2043 |
+| `platform` | 411 |
+| `ai` | 195 |
 | `realestate` | 173 |
-| `ai` | 153 |
 | `logistics` | 142 |
 | `education` | 140 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
+| `marketplace` | 87 |
 | `payments` | 78 |
-| `marketplace` | 75 |
 | `restaurant` | 34 |
 | `communication` | 32 |
 | `productivity` | 26 |
 | `crm` | 24 |
 | `mobile_desktop` | 17 |
 | `compliance` | 15 |
-| `payments_and_integrations` | 11 |
+| `payments_and_integrations` | 13 |
 
 ### Top 25 Modules
 | Module | Entries |
 |---|---|
+| `ai` | 195 |
 | `property` | 173 |
-| `ai` | 153 |
 | `logistics` | 142 |
 | `education` | 140 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
+| `ghuba` | 87 |
 | `payments` | 78 |
-| `ghuba` | 75 |
 | `admin.library` | 53 |
 | `pos` | 44 |
 | `storefront.[slug]` | 42 |
@@ -91,10 +91,10 @@ Generated at: `2026-11-22T22:50:04.292Z` (scan duration: 25699ms)
 | `clients` | 24 |
 | `super-admin.route-access` | 24 |
 | `admin.db` | 23 |
+| `auth` | 22 |
 | `notifications` | 22 |
 | `super-admin.ai` | 21 |
 | `admin.dashboard` | 21 |
-| `auth` | 20 |
 | `storefront.events` | 20 |
 
 ## 5. Critical Security Bypasses & Authorization Inconsistencies Identified
@@ -112,14 +112,21 @@ Generated at: `2026-11-22T22:50:04.292Z` (scan duration: 25699ms)
 
 ## 6. Automated Static Findings — Insufficient Protection Signals
 
-Total flagged entries: **0** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
+Total flagged entries: **7** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
 
 | Route ID | Method | Source File | Issue | Severity |
 |---|---|---|---|---|
+| `api:GET:/api/admin/email/oauth/[provider]/callback` | GET | `app/api/admin/email/oauth/[provider]/callback/route.ts` | Admin route lacks complete server-side auth or tenant isolation enforcement. | MEDIUM |
+| `api:GET:/api/super-admin/store-quality/[companyId]/export` | GET | `app/api/super-admin/store-quality/[companyId]/export/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
+| `api:GET:/api/super-admin/store-quality/[companyId]` | GET | `app/api/super-admin/store-quality/[companyId]/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
+| `api:POST:/api/super-admin/store-quality/[companyId]/test` | POST | `app/api/super-admin/store-quality/[companyId]/test/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
+| `api:POST:/api/super-admin/store-quality/audit` | POST | `app/api/super-admin/store-quality/audit/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
+| `api:PATCH:/api/super-admin/store-quality/issues/[issueId]` | PATCH | `app/api/super-admin/store-quality/issues/[issueId]/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
+| `api:GET:/api/super-admin/store-quality` | GET | `app/api/super-admin/store-quality/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
 
 ## 7. Overlapping / Duplicate Route Groups
 
-Total overlapping groups detected: **16** (first 30 shown below).
+Total overlapping groups detected: **17** (first 30 shown below).
 
 | Canonical Key | Variants |
 |---|---|
@@ -128,6 +135,7 @@ Total overlapping groups detected: **16** (first 30 shown below).
 | `/checkout` | `/checkout` (Overlapping normalized path); `/site/[slug]/checkout` (Overlapping normalized path) |
 | `/ecommerce/checkout` | `/ecommerce/checkout` (Overlapping normalized path); `/site/[slug]/ecommerce/checkout` (Overlapping normalized path) |
 | `/ghuba/checkout` | `/ghuba/checkout` (Overlapping normalized path); `/site/[slug]/ghuba/checkout` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
+| `/ghuba/download` | `/ghuba/download` (Overlapping normalized path); `/site/[slug]/ghuba/download` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/feed` | `/ghuba/feed` (Overlapping normalized path); `/site/[slug]/ghuba/feed` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/ordertracking` | `/ghuba/orderTracking` (Overlapping normalized path); `/site/[slug]/ghuba/orderTracking` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/productlist/[id]` | `/ghuba/productlist/[id]` (Overlapping normalized path); `/site/[slug]/ghuba/productlist/[id]` (Tenant-rewritten Ghuba mirror of /ghuba/*) |

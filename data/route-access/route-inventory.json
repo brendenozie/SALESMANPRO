@@ -1,39 +1,39 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-11-22T22:50:04.292Z",
+  "generatedAt": "2026-11-24T00:06:45.045Z",
   "totals": {
-    "totalRoutes": 3707,
-    "pages": 1386,
-    "apiRouteFiles": 1400,
-    "apiMethodHandlers": 2318,
+    "totalRoutes": 3794,
+    "pages": 1393,
+    "apiRouteFiles": 1452,
+    "apiMethodHandlers": 2398,
     "serverActionFiles": 3,
     "serverActionHandlers": 3,
     "layoutsCount": 36,
     "pagesRouterCount": 0
   },
   "byClassification": {
-    "PUBLIC": 875,
+    "PUBLIC": 888,
     "AUTHENTICATED_USER": 7,
     "STORE_TENANT": 158,
-    "ADMIN": 1835,
-    "SUPER_ADMIN": 120,
-    "API": 597,
-    "INTERNAL_SYSTEM": 24,
-    "DEVELOPMENT_TESTING": 18,
+    "ADMIN": 1885,
+    "SUPER_ADMIN": 136,
+    "API": 600,
+    "INTERNAL_SYSTEM": 26,
+    "DEVELOPMENT_TESTING": 19,
     "MOBILE_DESKTOP": 52,
-    "AUTH_INFRASTRUCTURE": 21
+    "AUTH_INFRASTRUCTURE": 23
   },
   "byType": {
-    "PAGE": 1386,
-    "API": 2308,
+    "PAGE": 1393,
+    "API": 2388,
     "SERVER_ACTION": 3,
     "INTERNAL": 10
   },
   "byRiskLevel": {
-    "LOW": 1236,
-    "MEDIUM": 1290,
-    "HIGH": 1011,
-    "CRITICAL": 170
+    "LOW": 1253,
+    "MEDIUM": 1308,
+    "HIGH": 1043,
+    "CRITICAL": 190
   },
   "entries": [
     {
@@ -4168,6 +4168,66 @@
       "module": "ai",
       "vertical": "ai",
       "sourceFile": "app/admin/[slug]/email-settings/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [
+        "commerce.dashboard"
+      ],
+      "authSignatureHash": "0dc1faeef14bf0b7",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": "commerce.dashboard",
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai"
+      ]
+    },
+    {
+      "routeId": "page:/admin/[slug]/email",
+      "pathPattern": "/admin/[slug]/email",
+      "httpMethod": "GET",
+      "name": "Admin [slug] Email",
+      "description": "App Router page at /admin/[slug]/email",
+      "routeType": "PAGE",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/admin/[slug]/email/page.tsx",
       "isDynamic": true,
       "dynamicSegments": [
         "[slug]"
@@ -9683,13 +9743,11 @@
       ],
       "middlewareProtected": true,
       "serverProtected": true,
-      "existingAuthMechanisms": [
-        "getAuthSession"
-      ],
+      "existingAuthMechanisms": [],
       "existingFeatureFlags": [
         "commerce.dashboard"
       ],
-      "authSignatureHash": "0dc1faeef14bf0b7",
+      "authSignatureHash": "015ed95bb2541a0f",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -28624,6 +28682,54 @@
       ]
     },
     {
+      "routeId": "page:/get-started",
+      "pathPattern": "/get-started",
+      "httpMethod": "GET",
+      "name": "Get Started",
+      "description": "App Router page at /get-started",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "get-started",
+      "vertical": "platform",
+      "sourceFile": "app/get-started/page.tsx",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "platform",
+        "get-started"
+      ]
+    },
+    {
       "routeId": "page:/ghuba/checkout",
       "pathPattern": "/ghuba/checkout",
       "httpMethod": "GET",
@@ -28667,6 +28773,54 @@
       "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
       "tags": [
         "store_tenant",
+        "marketplace",
+        "ghuba"
+      ]
+    },
+    {
+      "routeId": "page:/ghuba/download",
+      "pathPattern": "/ghuba/download",
+      "httpMethod": "GET",
+      "name": "Ghuba Download",
+      "description": "App Router page at /ghuba/download",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/ghuba/download/page.tsx",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
         "marketplace",
         "ghuba"
       ]
@@ -50986,6 +51140,56 @@
       ]
     },
     {
+      "routeId": "page:/site/[slug]/ghuba/download",
+      "pathPattern": "/site/[slug]/ghuba/download",
+      "httpMethod": "GET",
+      "name": "Site [slug] Ghuba Download",
+      "description": "App Router page at /site/[slug]/ghuba/download",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/site/[slug]/ghuba/download/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba"
+      ]
+    },
+    {
       "routeId": "page:/site/[slug]/ghuba/feed",
       "pathPattern": "/site/[slug]/ghuba/feed",
       "httpMethod": "GET",
@@ -72537,6 +72741,58 @@
       ]
     },
     {
+      "routeId": "page:/super-admin/leads",
+      "pathPattern": "/super-admin/leads",
+      "httpMethod": "GET",
+      "name": "Super Admin Leads",
+      "description": "App Router page at /super-admin/leads",
+      "routeType": "PAGE",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.leads",
+      "vertical": "platform",
+      "sourceFile": "app/super-admin/leads/page.tsx",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "873d87bbd7311e31",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.leads"
+      ]
+    },
+    {
       "routeId": "page:/super-admin/mascot",
       "pathPattern": "/super-admin/mascot",
       "httpMethod": "GET",
@@ -72844,6 +73100,108 @@
         "super_admin",
         "platform",
         "super-admin.seo"
+      ]
+    },
+    {
+      "routeId": "page:/super-admin/store-quality/[companyId]",
+      "pathPattern": "/super-admin/store-quality/[companyId]",
+      "httpMethod": "GET",
+      "name": "Super Admin Store Quality [companyId]",
+      "description": "App Router page at /super-admin/store-quality/[companyId]",
+      "routeType": "PAGE",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/super-admin/store-quality/[companyId]/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[companyId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality"
+      ]
+    },
+    {
+      "routeId": "page:/super-admin/store-quality",
+      "pathPattern": "/super-admin/store-quality",
+      "httpMethod": "GET",
+      "name": "Super Admin Store Quality",
+      "description": "App Router page at /super-admin/store-quality",
+      "routeType": "PAGE",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/super-admin/store-quality/page.tsx",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality"
       ]
     },
     {
@@ -94660,6 +95018,1038 @@
       ]
     },
     {
+      "routeId": "api:DELETE:/api/admin/email/accounts/[id]",
+      "pathPattern": "/api/admin/email/accounts/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/accounts/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/accounts/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/accounts/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/accounts/[id]/sync",
+      "pathPattern": "/api/admin/email/accounts/[id]/sync",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/accounts/[id]/sync",
+      "description": "API route handler (POST) for /api/admin/email/accounts/[id]/sync",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/accounts/[id]/sync/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/accounts",
+      "pathPattern": "/api/admin/email/accounts",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/accounts",
+      "description": "API route handler (GET) for /api/admin/email/accounts",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/accounts/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/accounts",
+      "pathPattern": "/api/admin/email/accounts",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/accounts",
+      "description": "API route handler (POST) for /api/admin/email/accounts",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/accounts/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/analytics",
+      "pathPattern": "/api/admin/email/analytics",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/analytics",
+      "description": "API route handler (GET) for /api/admin/email/analytics",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/analytics/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/admin/email/automations/[id]",
+      "pathPattern": "/api/admin/email/automations/[id]",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/admin/email/automations/[id]",
+      "description": "API route handler (PATCH) for /api/admin/email/automations/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/automations/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/automations/[id]",
+      "pathPattern": "/api/admin/email/automations/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/automations/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/automations/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/automations/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/automations",
+      "pathPattern": "/api/admin/email/automations",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/automations",
+      "description": "API route handler (GET) for /api/admin/email/automations",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/automations/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/automations",
+      "pathPattern": "/api/admin/email/automations",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/automations",
+      "description": "API route handler (POST) for /api/admin/email/automations",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/automations/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/domains/[id]",
+      "pathPattern": "/api/admin/email/domains/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/domains/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/domains/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/domains/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/domains/[id]/verify",
+      "pathPattern": "/api/admin/email/domains/[id]/verify",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/domains/[id]/verify",
+      "description": "API route handler (POST) for /api/admin/email/domains/[id]/verify",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/domains/[id]/verify/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/domains",
+      "pathPattern": "/api/admin/email/domains",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/domains",
+      "description": "API route handler (GET) for /api/admin/email/domains",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/domains/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/domains",
+      "pathPattern": "/api/admin/email/domains",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/domains",
+      "description": "API route handler (POST) for /api/admin/email/domains",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/domains/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/erp-dispatch",
+      "pathPattern": "/api/admin/email/erp-dispatch",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/erp-dispatch",
+      "description": "API route handler (POST) for /api/admin/email/erp-dispatch",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/erp-dispatch/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/admin/email/identities/[id]",
+      "pathPattern": "/api/admin/email/identities/[id]",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/admin/email/identities/[id]",
+      "description": "API route handler (PATCH) for /api/admin/email/identities/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/identities/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/identities/[id]",
+      "pathPattern": "/api/admin/email/identities/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/identities/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/identities/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/identities/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/identities",
+      "pathPattern": "/api/admin/email/identities",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/identities",
+      "description": "API route handler (GET) for /api/admin/email/identities",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/identities/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/identities",
+      "pathPattern": "/api/admin/email/identities",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/identities",
+      "description": "API route handler (POST) for /api/admin/email/identities",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/identities/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/admin/email/logs",
       "pathPattern": "/api/admin/email/logs",
       "httpMethod": "GET",
@@ -94678,7 +96068,179 @@
         "withApiHandler(auth)"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "deb2f62d7bab766c",
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/messages/bulk",
+      "pathPattern": "/api/admin/email/messages/bulk",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/messages/bulk",
+      "description": "API route handler (POST) for /api/admin/email/messages/bulk",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/messages/bulk/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/messages/send",
+      "pathPattern": "/api/admin/email/messages/send",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/messages/send",
+      "description": "API route handler (POST) for /api/admin/email/messages/send",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/messages/send/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/oauth/[provider]/callback",
+      "pathPattern": "/api/admin/email/oauth/[provider]/callback",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/oauth/[provider]/callback",
+      "description": "API route handler (GET) for /api/admin/email/oauth/[provider]/callback",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/oauth/[provider]/callback/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[provider]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "015ed95bb2541a0f",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -94689,6 +96251,64 @@
         "ADMIN",
         "SUPER_ADMIN",
         "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/oauth/[provider]/start",
+      "pathPattern": "/api/admin/email/oauth/[provider]/start",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/oauth/[provider]/start",
+      "description": "API route handler (GET) for /api/admin/email/oauth/[provider]/start",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/oauth/[provider]/start/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[provider]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -94735,7 +96355,7 @@
         "withApiHandler(auth)"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "deb2f62d7bab766c",
+      "authSignatureHash": "fab2ed64f2c11a06",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -94744,8 +96364,7 @@
       "accessScope": "ADMIN_ONLY",
       "requiredRoles": [
         "ADMIN",
-        "SUPER_ADMIN",
-        "MANAGER"
+        "SUPER_ADMIN"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -94792,7 +96411,289 @@
         "withApiHandler(auth)"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "deb2f62d7bab766c",
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/settings",
+      "pathPattern": "/api/admin/email/settings",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/settings",
+      "description": "API route handler (DELETE) for /api/admin/email/settings",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/settings/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/signatures/[id]",
+      "pathPattern": "/api/admin/email/signatures/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/signatures/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/signatures/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/signatures/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/signatures",
+      "pathPattern": "/api/admin/email/signatures",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/signatures",
+      "description": "API route handler (GET) for /api/admin/email/signatures",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/signatures/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/signatures",
+      "pathPattern": "/api/admin/email/signatures",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/signatures",
+      "description": "API route handler (POST) for /api/admin/email/signatures",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/signatures/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/team",
+      "pathPattern": "/api/admin/email/team",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/team",
+      "description": "API route handler (GET) for /api/admin/email/team",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/team/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -94802,7 +96703,240 @@
       "requiredRoles": [
         "ADMIN",
         "SUPER_ADMIN",
-        "MANAGER"
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/admin/email/templates/[id]",
+      "pathPattern": "/api/admin/email/templates/[id]",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/admin/email/templates/[id]",
+      "description": "API route handler (PATCH) for /api/admin/email/templates/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/templates/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/templates/[id]",
+      "pathPattern": "/api/admin/email/templates/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/templates/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/templates/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/templates/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "fab2ed64f2c11a06",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/templates",
+      "pathPattern": "/api/admin/email/templates",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/templates",
+      "description": "API route handler (GET) for /api/admin/email/templates",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/templates/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/templates",
+      "pathPattern": "/api/admin/email/templates",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/templates",
+      "description": "API route handler (POST) for /api/admin/email/templates",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/templates/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -94849,7 +96983,7 @@
         "withApiHandler(auth)"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "deb2f62d7bab766c",
+      "authSignatureHash": "fab2ed64f2c11a06",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -94858,8 +96992,7 @@
       "accessScope": "PUBLIC",
       "requiredRoles": [
         "ADMIN",
-        "SUPER_ADMIN",
-        "MANAGER"
+        "SUPER_ADMIN"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -94885,6 +97018,364 @@
         "ai",
         "ai",
         "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/threads/[id]/assign",
+      "pathPattern": "/api/admin/email/threads/[id]/assign",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/threads/[id]/assign",
+      "description": "API route handler (POST) for /api/admin/email/threads/[id]/assign",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/[id]/assign/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/email/threads/[id]/notes",
+      "pathPattern": "/api/admin/email/threads/[id]/notes",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/email/threads/[id]/notes",
+      "description": "API route handler (POST) for /api/admin/email/threads/[id]/notes",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/[id]/notes/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/threads/[id]",
+      "pathPattern": "/api/admin/email/threads/[id]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/threads/[id]",
+      "description": "API route handler (GET) for /api/admin/email/threads/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/admin/email/threads/[id]",
+      "pathPattern": "/api/admin/email/threads/[id]",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/admin/email/threads/[id]",
+      "description": "API route handler (PATCH) for /api/admin/email/threads/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/email/threads/[id]",
+      "pathPattern": "/api/admin/email/threads/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/email/threads/[id]",
+      "description": "API route handler (DELETE) for /api/admin/email/threads/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/email/threads",
+      "pathPattern": "/api/admin/email/threads",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/email/threads",
+      "description": "API route handler (GET) for /api/admin/email/threads",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/email/threads/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "a467e62de745bb03",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "STAFF",
+        "AGENT"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
       ]
     },
     {
@@ -114624,6 +117115,179 @@
       ]
     },
     {
+      "routeId": "api:POST:/api/admin/leads/[id]/activities",
+      "pathPattern": "/api/admin/leads/[id]/activities",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/leads/[id]/activities",
+      "description": "API route handler (POST) for /api/admin/leads/[id]/activities",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/activities/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/leads/[id]/ai",
+      "pathPattern": "/api/admin/leads/[id]/ai",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/leads/[id]/ai",
+      "description": "API route handler (POST) for /api/admin/leads/[id]/ai",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/leads/[id]/ai/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/leads/[id]",
+      "pathPattern": "/api/admin/leads/[id]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/leads/[id]",
+      "description": "API route handler (GET) for /api/admin/leads/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:PUT:/api/admin/leads/[id]",
       "pathPattern": "/api/admin/leads/[id]",
       "httpMethod": "PUT",
@@ -114678,6 +117342,399 @@
         "commerce",
         "admin.leads",
         "put"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/leads/[id]",
+      "pathPattern": "/api/admin/leads/[id]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/leads/[id]",
+      "description": "API route handler (DELETE) for /api/admin/leads/[id]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/leads/[id]/tasks",
+      "pathPattern": "/api/admin/leads/[id]/tasks",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/leads/[id]/tasks",
+      "description": "API route handler (GET) for /api/admin/leads/[id]/tasks",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/tasks/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/leads/[id]/tasks",
+      "pathPattern": "/api/admin/leads/[id]/tasks",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/leads/[id]/tasks",
+      "description": "API route handler (POST) for /api/admin/leads/[id]/tasks",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/tasks/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/admin/leads/[id]/tasks",
+      "pathPattern": "/api/admin/leads/[id]/tasks",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/admin/leads/[id]/tasks",
+      "description": "API route handler (PATCH) for /api/admin/leads/[id]/tasks",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/[id]/tasks/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/leads/analytics",
+      "pathPattern": "/api/admin/leads/analytics",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/leads/analytics",
+      "description": "API route handler (GET) for /api/admin/leads/analytics",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/analytics/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/leads/bulk",
+      "pathPattern": "/api/admin/leads/bulk",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/leads/bulk",
+      "description": "API route handler (POST) for /api/admin/leads/bulk",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/bulk/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/leads/convert",
+      "pathPattern": "/api/admin/leads/convert",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/leads/convert",
+      "description": "API route handler (GET) for /api/admin/leads/convert",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/convert/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "get"
       ]
     },
     {
@@ -119460,7 +122517,7 @@
         "withApiHandler(auth)"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "deb2f62d7bab766c",
+      "authSignatureHash": "fab2ed64f2c11a06",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -119469,8 +122526,7 @@
       "accessScope": "ADMIN_ONLY",
       "requiredRoles": [
         "ADMIN",
-        "SUPER_ADMIN",
-        "MANAGER"
+        "SUPER_ADMIN"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -123512,6 +126568,65 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/admin/outreach/campaigns/[id]/preflight",
+      "pathPattern": "/api/admin/outreach/campaigns/[id]/preflight",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/outreach/campaigns/[id]/preflight",
+      "description": "API route handler (GET) for /api/admin/outreach/campaigns/[id]/preflight",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/outreach/campaigns/[id]/preflight/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/admin/outreach/campaigns/[id]",
       "pathPattern": "/api/admin/outreach/campaigns/[id]",
       "httpMethod": "GET",
@@ -123630,6 +126745,65 @@
       ]
     },
     {
+      "routeId": "api:POST:/api/admin/outreach/campaigns/[id]/test-send",
+      "pathPattern": "/api/admin/outreach/campaigns/[id]/test-send",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/outreach/campaigns/[id]/test-send",
+      "description": "API route handler (POST) for /api/admin/outreach/campaigns/[id]/test-send",
+      "routeType": "API",
+      "routeClass": "DEVELOPMENT_TESTING",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/outreach/campaigns/[id]/test-send/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "development_testing",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/admin/outreach/campaigns",
       "pathPattern": "/api/admin/outreach/campaigns",
       "httpMethod": "GET",
@@ -123697,6 +126871,63 @@
       "module": "ai",
       "vertical": "ai",
       "sourceFile": "app/api/admin/outreach/campaigns/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.infrastructure",
+      "dependencies": [
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/outreach/campaigns/seed-acquisition",
+      "pathPattern": "/api/admin/outreach/campaigns/seed-acquisition",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/outreach/campaigns/seed-acquisition",
+      "description": "API route handler (POST) for /api/admin/outreach/campaigns/seed-acquisition",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/admin/outreach/campaigns/seed-acquisition/route.ts",
       "isDynamic": false,
       "dynamicSegments": [],
       "middlewareProtected": true,
@@ -158736,6 +161967,104 @@
       ]
     },
     {
+      "routeId": "api:OPTIONS:/api/auth/mobile-login",
+      "pathPattern": "/api/auth/mobile-login",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/auth/mobile-login",
+      "description": "API route handler (OPTIONS) for /api/auth/mobile-login",
+      "routeType": "API",
+      "routeClass": "AUTH_INFRASTRUCTURE",
+      "module": "auth",
+      "vertical": "platform",
+      "sourceFile": "app/api/auth/mobile-login/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": true,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Critical infrastructure: ALWAYS ACTIVE, cannot be disabled via toggles.",
+      "tags": [
+        "auth_infrastructure",
+        "platform",
+        "auth",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/auth/mobile-login",
+      "pathPattern": "/api/auth/mobile-login",
+      "httpMethod": "POST",
+      "name": "POST /api/auth/mobile-login",
+      "description": "API route handler (POST) for /api/auth/mobile-login",
+      "routeType": "API",
+      "routeClass": "AUTH_INFRASTRUCTURE",
+      "module": "auth",
+      "vertical": "platform",
+      "sourceFile": "app/api/auth/mobile-login/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": true,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Critical infrastructure: ALWAYS ACTIVE, cannot be disabled via toggles.",
+      "tags": [
+        "auth_infrastructure",
+        "platform",
+        "auth",
+        "post"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/auth/resend-verification",
       "pathPattern": "/api/auth/resend-verification",
       "httpMethod": "POST",
@@ -163369,10 +166698,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163422,10 +166751,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163458,6 +166787,104 @@
       ]
     },
     {
+      "routeId": "api:OPTIONS:/api/ghuba/download/latest",
+      "pathPattern": "/api/ghuba/download/latest",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/ghuba/download/latest",
+      "description": "API route handler (OPTIONS) for /api/ghuba/download/latest",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/download/latest/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/download/latest",
+      "pathPattern": "/api/ghuba/download/latest",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/download/latest",
+      "description": "API route handler (GET) for /api/ghuba/download/latest",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/download/latest/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/ghuba/feed/analytics",
       "pathPattern": "/api/ghuba/feed/analytics",
       "httpMethod": "POST",
@@ -163473,10 +166900,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163577,10 +167004,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163630,10 +167057,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163683,10 +167110,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163736,10 +167163,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163772,6 +167199,112 @@
       ]
     },
     {
+      "routeId": "api:OPTIONS:/api/ghuba/listings/[id]",
+      "pathPattern": "/api/ghuba/listings/[id]",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/ghuba/listings/[id]",
+      "description": "API route handler (OPTIONS) for /api/ghuba/listings/[id]",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/listings/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "3e92f19af01cec28",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/listings/[id]",
+      "pathPattern": "/api/ghuba/listings/[id]",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/listings/[id]",
+      "description": "API route handler (GET) for /api/ghuba/listings/[id]",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/listings/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "3e92f19af01cec28",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/ghuba/listings/[id]/save",
       "pathPattern": "/api/ghuba/listings/[id]/save",
       "httpMethod": "POST",
@@ -163789,10 +167322,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -163842,10 +167375,10 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
-        "getServerSession"
+        "getAuthSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -164144,16 +167677,18 @@
       "isDynamic": false,
       "dynamicSegments": [],
       "middlewareProtected": false,
-      "serverProtected": false,
-      "existingAuthMechanisms": [],
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "edc6eb13845cc49c",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "PUBLIC",
+      "accessScope": "AUTHENTICATED",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": false,
@@ -164171,7 +167706,7 @@
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
       "riskLevel": "LOW",
-      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "recommendedPolicy": "Enforce session auth, tenant scope, and Route Access policy check.",
       "tags": [
         "api",
         "marketplace",
@@ -164193,16 +167728,18 @@
       "isDynamic": false,
       "dynamicSegments": [],
       "middlewareProtected": false,
-      "serverProtected": false,
-      "existingAuthMechanisms": [],
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "edc6eb13845cc49c",
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "PUBLIC",
+      "accessScope": "AUTHENTICATED",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": false,
@@ -164220,7 +167757,7 @@
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
       "riskLevel": "LOW",
-      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "recommendedPolicy": "Enforce session auth, tenant scope, and Route Access policy check.",
       "tags": [
         "api",
         "marketplace",
@@ -164244,10 +167781,113 @@
       "middlewareProtected": false,
       "serverProtected": true,
       "existingAuthMechanisms": [
+        "getAuthSession",
         "getServerSession"
       ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "0025e4ba904453a4",
+      "authSignatureHash": "8aec0a0f17f4cbb9",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:OPTIONS:/api/ghuba/saved",
+      "pathPattern": "/api/ghuba/saved",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/ghuba/saved",
+      "description": "API route handler (OPTIONS) for /api/ghuba/saved",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/saved/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "3e92f19af01cec28",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/saved",
+      "pathPattern": "/api/ghuba/saved",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/saved",
+      "description": "API route handler (GET) for /api/ghuba/saved",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/saved/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "3e92f19af01cec28",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -164880,6 +168520,206 @@
       "recommendedPolicy": "Enforce session auth, tenant scope, and Route Access policy check.",
       "tags": [
         "api",
+        "marketplace",
+        "ghuba",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:OPTIONS:/api/ghuba/stores/[slug]",
+      "pathPattern": "/api/ghuba/stores/[slug]",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/ghuba/stores/[slug]",
+      "description": "API route handler (OPTIONS) for /api/ghuba/stores/[slug]",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/stores/[slug]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/stores/[slug]",
+      "pathPattern": "/api/ghuba/stores/[slug]",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/stores/[slug]",
+      "description": "API route handler (GET) for /api/ghuba/stores/[slug]",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/stores/[slug]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:OPTIONS:/api/ghuba/stores",
+      "pathPattern": "/api/ghuba/stores",
+      "httpMethod": "OPTIONS",
+      "name": "OPTIONS /api/ghuba/stores",
+      "description": "API route handler (OPTIONS) for /api/ghuba/stores",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/stores/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba",
+        "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/stores",
+      "pathPattern": "/api/ghuba/stores",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/stores",
+      "description": "API route handler (GET) for /api/ghuba/stores",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/stores/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
         "marketplace",
         "ghuba",
         "get"
@@ -175849,6 +179689,153 @@
       "approvalStatus": "APPROVED",
       "riskLevel": "LOW",
       "recommendedPolicy": "Enforce session auth, tenant scope, and Route Access policy check.",
+      "tags": [
+        "api",
+        "platform",
+        "public",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/public/crm/track/click",
+      "pathPattern": "/api/public/crm/track/click",
+      "httpMethod": "GET",
+      "name": "GET /api/public/crm/track/click",
+      "description": "API route handler (GET) for /api/public/crm/track/click",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "public",
+      "vertical": "platform",
+      "sourceFile": "app/api/public/crm/track/click/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "tags": [
+        "api",
+        "platform",
+        "public",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/public/crm/unsubscribe",
+      "pathPattern": "/api/public/crm/unsubscribe",
+      "httpMethod": "GET",
+      "name": "GET /api/public/crm/unsubscribe",
+      "description": "API route handler (GET) for /api/public/crm/unsubscribe",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "public",
+      "vertical": "platform",
+      "sourceFile": "app/api/public/crm/unsubscribe/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "tags": [
+        "api",
+        "platform",
+        "public",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/public/crm/unsubscribe",
+      "pathPattern": "/api/public/crm/unsubscribe",
+      "httpMethod": "POST",
+      "name": "POST /api/public/crm/unsubscribe",
+      "description": "API route handler (POST) for /api/public/crm/unsubscribe",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "public",
+      "vertical": "platform",
+      "sourceFile": "app/api/public/crm/unsubscribe/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
       "tags": [
         "api",
         "platform",
@@ -191133,6 +195120,377 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/super-admin/email/queues",
+      "pathPattern": "/api/super-admin/email/queues",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/email/queues",
+      "description": "API route handler (GET) for /api/super-admin/email/queues",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/queues/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/email/queues",
+      "pathPattern": "/api/super-admin/email/queues",
+      "httpMethod": "POST",
+      "name": "POST /api/super-admin/email/queues",
+      "description": "API route handler (POST) for /api/super-admin/email/queues",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/queues/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/email/suppressions",
+      "pathPattern": "/api/super-admin/email/suppressions",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/email/suppressions",
+      "description": "API route handler (GET) for /api/super-admin/email/suppressions",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/suppressions/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/email/suppressions",
+      "pathPattern": "/api/super-admin/email/suppressions",
+      "httpMethod": "POST",
+      "name": "POST /api/super-admin/email/suppressions",
+      "description": "API route handler (POST) for /api/super-admin/email/suppressions",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/suppressions/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/super-admin/email/suppressions",
+      "pathPattern": "/api/super-admin/email/suppressions",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/super-admin/email/suppressions",
+      "description": "API route handler (DELETE) for /api/super-admin/email/suppressions",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/suppressions/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/email/tenants",
+      "pathPattern": "/api/super-admin/email/tenants",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/email/tenants",
+      "description": "API route handler (GET) for /api/super-admin/email/tenants",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/tenants/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/email/tenants",
+      "pathPattern": "/api/super-admin/email/tenants",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/super-admin/email/tenants",
+      "description": "API route handler (PATCH) for /api/super-admin/email/tenants",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.email",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/email/tenants/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "aa0dcf9627a6eb4f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.email",
+        "patch"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/super-admin/email/test",
       "pathPattern": "/api/super-admin/email/test",
       "httpMethod": "POST",
@@ -194167,6 +198525,320 @@
         "platform",
         "super-admin.social",
         "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/store-quality/[companyId]/export",
+      "pathPattern": "/api/super-admin/store-quality/[companyId]/export",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/store-quality/[companyId]/export",
+      "description": "API route handler (GET) for /api/super-admin/store-quality/[companyId]/export",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/[companyId]/export/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[companyId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/store-quality/[companyId]",
+      "pathPattern": "/api/super-admin/store-quality/[companyId]",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/store-quality/[companyId]",
+      "description": "API route handler (GET) for /api/super-admin/store-quality/[companyId]",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/[companyId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[companyId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/store-quality/[companyId]/test",
+      "pathPattern": "/api/super-admin/store-quality/[companyId]/test",
+      "httpMethod": "POST",
+      "name": "POST /api/super-admin/store-quality/[companyId]/test",
+      "description": "API route handler (POST) for /api/super-admin/store-quality/[companyId]/test",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/[companyId]/test/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[companyId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/store-quality/audit",
+      "pathPattern": "/api/super-admin/store-quality/audit",
+      "httpMethod": "POST",
+      "name": "POST /api/super-admin/store-quality/audit",
+      "description": "API route handler (POST) for /api/super-admin/store-quality/audit",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/audit/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/store-quality/issues/[issueId]",
+      "pathPattern": "/api/super-admin/store-quality/issues/[issueId]",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/super-admin/store-quality/issues/[issueId]",
+      "description": "API route handler (PATCH) for /api/super-admin/store-quality/issues/[issueId]",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/issues/[issueId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[issueId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "patch"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/store-quality",
+      "pathPattern": "/api/super-admin/store-quality",
+      "httpMethod": "GET",
+      "name": "GET /api/super-admin/store-quality",
+      "description": "API route handler (GET) for /api/super-admin/store-quality",
+      "routeType": "API",
+      "routeClass": "SUPER_ADMIN",
+      "module": "super-admin.store-quality",
+      "vertical": "platform",
+      "sourceFile": "app/api/super-admin/store-quality/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "6591745fd68ced5c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "SUPER_ADMIN_ONLY",
+      "requiredRoles": [
+        "SUPER_ADMIN"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Enforce strict SUPER_ADMIN role + DB verification + audit logging.",
+      "tags": [
+        "super_admin",
+        "platform",
+        "super-admin.store-quality",
+        "get"
       ]
     },
     {
@@ -198959,6 +203631,106 @@
         "platform",
         "user",
         "put"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/email/[provider]",
+      "pathPattern": "/api/webhooks/email/[provider]",
+      "httpMethod": "POST",
+      "name": "POST /api/webhooks/email/[provider]",
+      "description": "API route handler (POST) for /api/webhooks/email/[provider]",
+      "routeType": "API",
+      "routeClass": "INTERNAL_SYSTEM",
+      "module": "webhooks",
+      "vertical": "payments_and_integrations",
+      "sourceFile": "app/api/webhooks/email/[provider]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[provider]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": true,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Critical infrastructure: ALWAYS ACTIVE, cannot be disabled via toggles.",
+      "tags": [
+        "internal_system",
+        "payments_and_integrations",
+        "webhooks",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/email/inbound",
+      "pathPattern": "/api/webhooks/email/inbound",
+      "httpMethod": "POST",
+      "name": "POST /api/webhooks/email/inbound",
+      "description": "API route handler (POST) for /api/webhooks/email/inbound",
+      "routeType": "API",
+      "routeClass": "INTERNAL_SYSTEM",
+      "module": "webhooks",
+      "vertical": "payments_and_integrations",
+      "sourceFile": "app/api/webhooks/email/inbound/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": true,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "CRITICAL",
+      "recommendedPolicy": "Critical infrastructure: ALWAYS ACTIVE, cannot be disabled via toggles.",
+      "tags": [
+        "internal_system",
+        "payments_and_integrations",
+        "webhooks",
+        "post"
       ]
     },
     {

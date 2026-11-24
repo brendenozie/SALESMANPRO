@@ -56,7 +56,7 @@ const navigation = [
   { name: "Creative Studio & Marketing", href: "/super-admin/creative-studio", icon: FilmIcon },
   { name: "Ads Network", href: "/super-admin/ads", icon: MegaphoneIcon },
   { name: "SEO Operations", href: "/super-admin/seo", icon: GlobeAltIcon },
-  { name: "Email Relay", href: "/super-admin/email", icon: EnvelopeIcon },
+  { name: "Email Platform", href: "/super-admin/email", icon: EnvelopeIcon },
 ];
 
 const systemManagementNav = [
