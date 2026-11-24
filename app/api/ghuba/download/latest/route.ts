@@ -13,22 +13,22 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.1.0",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 103),
+  version: process.env.GHUBA_APP_VERSION || "2.2.0",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 104),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
   releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-24",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.1.0/ghuba-v2.1.0-arm64.apk",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.0/ghuba-v2.2.0-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.1.0/ghuba-v2.1.0-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "54.1 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "54.1 MB",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.0/ghuba-v2.2.0-universal.apk",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "54.3 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "54.3 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-    "89b84bb36bc25d59dedacb568bab15ff23f25313edbab9a47935743e36a5c0d3",
+  "2478330dc8d39a2cac814a9def4fc03204ba0ca4c061f688f3785fc3dbc03bfb",
   releaseNotes: [
     "Full Ghuba Kenya marketplace: Electronics, Fashion, Vehicles, Property & Services",
     "Resource-efficient Vertical Commerce Reels with automatic 480p Data Saver",
