@@ -127,7 +127,7 @@ export const POST = withApiHandler(
         customerUserId: userId,
         targetType: "COURSE",
         targetId: course.id,
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return formatResponse(true, enrollment, "Enrolled in course successfully", 201);

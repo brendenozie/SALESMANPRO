@@ -40,13 +40,13 @@ export interface SignedDownloadError {
   ok: false;
   status: 401 | 403 | 404 | 410;
   code:
-    | "UNAUTHENTICATED"
-    | "NOT_FOUND"
-    | "FORBIDDEN_OWNER"
-    | "REVOKED"
-    | "EXPIRED"
-    | "DOWNLOAD_LIMIT_REACHED"
-    | "ASSET_INACTIVE";
+  | "UNAUTHENTICATED"
+  | "NOT_FOUND"
+  | "FORBIDDEN_OWNER"
+  | "REVOKED"
+  | "EXPIRED"
+  | "DOWNLOAD_LIMIT_REACHED"
+  | "ASSET_INACTIVE";
   message: string;
 }
 
@@ -237,7 +237,7 @@ export async function authorizeAndGenerateSignedDownloadUrl(params: {
     await (prisma as any).downloadEntitlement.update({
       where: { id: entitlement.id },
       data: { status: "EXPIRED" },
-    }).catch(() => {});
+    }).catch(() => { });
     return {
       ok: false,
       status: 410,

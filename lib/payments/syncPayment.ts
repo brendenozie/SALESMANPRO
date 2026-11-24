@@ -294,9 +294,9 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       const paymentId = result.payment?.transactionId || transactionId;
       const orderChannel: InteractionChannel =
         order.channel === "POS" ? InteractionChannel.POS
-        : order.channel === "WHATSAPP" ? InteractionChannel.WHATSAPP
-        : order.channel === "MOBILE" ? InteractionChannel.REELS
-        : InteractionChannel.STORE;
+          : order.channel === "WHATSAPP" ? InteractionChannel.WHATSAPP
+            : order.channel === "MOBILE" ? InteractionChannel.REELS
+              : InteractionChannel.STORE;
 
       const events: TelemetryEventPayload[] = orderItems.map((item) => ({
         eventType: InteractionEventType.ORDER_PAID,
