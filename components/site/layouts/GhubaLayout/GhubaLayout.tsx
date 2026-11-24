@@ -49,11 +49,11 @@ const GhubaHeaderLayout: React.FC<GhubaHeaderLayoutProps> = ({
   }, []);
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-[#080808] text-zinc-900 dark:text-zinc-100 flex flex-col selection:bg-amber-500 selection:text-white">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white dark:bg-[#080808] text-zinc-900 dark:text-zinc-100 flex flex-col selection:bg-amber-500 selection:text-white">
       <div id="section-header" data-editor-section="header" data-editor-component="Header">
         <Header />
       </div>
-      <div className="flex-1 w-full bg-white dark:bg-[#080808]">{children}</div>
+      <div className="flex-1 w-full max-w-full overflow-x-clip bg-white dark:bg-[#080808]">{children}</div>
       <div id="section-footer" data-editor-section="footer" data-editor-component="Footer" className="mt-auto bg-white dark:bg-[#080808]">
         <Footer />
       </div>

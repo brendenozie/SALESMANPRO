@@ -136,8 +136,8 @@ export default function Footer() {
               })}
             </div>
             <div className="pt-8">
-              <p className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">
-                Local time: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} GMT
+              <p className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest" suppressHydrationWarning>
+                Local time: {new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} GMT
               </p>
             </div>
           </div>

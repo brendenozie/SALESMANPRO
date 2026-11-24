@@ -19,7 +19,7 @@ const formatBlogDate = (isoString: string | Date | null) => {
   if (!isoString) return "Editorial News";
   try {
     const date = typeof isoString === 'string' ? new Date(isoString) : isoString;
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   } catch (error) {
     return "Editorial News";
   }
@@ -35,21 +35,21 @@ const fallbackBlogs: IBlog[] = [
     title: 'Impact Report 2024: A Year of Change',
     excerpt: 'Discover the significant milestones and lives touched in our latest annual impact report, highlighting our work in education and healthcare.',
     coverImage: 'https://images.unsplash.com/photo-1523050854805-9a84a9235777?q=80&w=600&auto=format&fit=crop',
-    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date(), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
+    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date('2026-05-01T12:00:00.000Z'), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
   },
   {
     id: 'fb-blog-2',
     title: 'Building Brighter Futures: Our School Projects',
     excerpt: 'An in-depth look at how our school construction projects are transforming communities and providing better learning environments for children.',
     coverImage: 'https://images.unsplash.com/photo-1549429168-f9d936162391?q=80&w=600&auto=format&fit=crop',
-    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date(), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
+    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date('2026-05-01T12:00:00.000Z'), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
   },
   {
     id: 'fb-blog-3',
     title: 'The Power of a Single Donation',
     excerpt: 'Hear a compelling story about how one donation made a profound difference in the life of a family, illustrating the impact of every contribution.',
     coverImage: 'https://images.unsplash.com/photo-1526367790952-0925e3170e7a?q=80&w=600&auto=format&fit=crop',
-    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date(), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
+    companyId: '', slug: '', content: '', isFeature: false, categories: [], tags: [], authorName: null, status: 'DRAFT', publishedAt: new Date('2026-05-01T12:00:00.000Z'), views: 0, likes: 0, description: null, contentUrl: null, thumbnailUrl: null, contentType: 'VIDEO', category: null, duration: null, location: null, published: true, type: null, publishDate: null, authorId: null, photoAlbumId: null, videoAlbumId: null, createdAt: null, updatedAt: null
   },
 ];
 

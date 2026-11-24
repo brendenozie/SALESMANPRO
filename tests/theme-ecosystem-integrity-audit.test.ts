@@ -281,6 +281,34 @@ test("E3: Digital entitlement service blocks issuance when paymentVerified=false
   assert.strictEqual((unauth as any).status, 401);
 });
 
+// --- LAYER F: OVERFLOW & HYDRATION REGRESSION GUARDS ---
+test("F1: Overflow-remediated layouts enforce overflow-x-clip on root shells", () => {
+  const shells = [
+    "CoursesLayout3/CoursesLayout3.tsx",
+    "RestaurantLayout/RestaurantLayout.tsx",
+    "SaaSLayout/SaaSLayout.tsx",
+    "GhubaLayout/GhubaLayout.tsx",
+  ];
+  for (const rel of shells) {
+    const c = fs.readFileSync(path.join(LAYOUTS_DIR, rel), "utf8");
+    assert.ok(c.includes("overflow-x-clip"), `${rel} missing overflow-x-clip wrapper`);
+  }
+});
+
+test("F2: Hydration-remediated components contain zero render-time Math.random() calls", () => {
+  const files = [
+    "RealEstateLayout/body/components/TrendingLocations/index.tsx",
+    "FurnitureLayout/body/components/CategorySection/index.tsx",
+    "FitnessLayout/body/components/LocationsSection/index.tsx",
+    "TravelLayout/body/components/MobileAppPromoSection/index.tsx",
+    "TravelLayout/body/components/TrendingLocationsSection/index.tsx",
+  ];
+  for (const rel of files) {
+    const c = fs.readFileSync(path.join(LAYOUTS_DIR, rel), "utf8");
+    assert.ok(!c.includes("Math.random()"), `${rel} still contains render-time Math.random()`);
+  }
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

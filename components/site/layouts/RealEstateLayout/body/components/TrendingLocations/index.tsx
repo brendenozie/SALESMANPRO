@@ -84,9 +84,12 @@ const DotPattern = () => (
 const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
   // Mock data handling for display purposes
   const anyLoc = loc as any;
-  const listingsCount = anyLoc.listings || Math.floor(Math.random() * 150) + 10;
+  const seed = String(loc.id || loc.slug || loc.name || "loc")
+    .split("")
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const listingsCount = anyLoc.listings || ((seed * 17) % 140) + 12;
   const avgPrice =
-    anyLoc.avgPrice || Math.floor(Math.random() * 5000000) + 1000000;
+    anyLoc.avgPrice || ((seed * 73) % 45 + 10) * 100000;
   const locId = loc.slug || String(loc.id);
 
   return (

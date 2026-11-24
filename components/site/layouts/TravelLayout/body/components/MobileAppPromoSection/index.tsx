@@ -56,7 +56,7 @@ const FloatingCard = ({ className, children, delay }: any) => (
     animate={{ y: [0, -10, 0] }}
     // @ts-ignore
     transition={{ 
-      y: { repeat: Infinity, duration: 4, ease: "easeInOut", delay: Math.random() * 2 } 
+      y: { repeat: Infinity, duration: 4, ease: "easeInOut", delay: 0.6 } 
     }}
     className={`absolute z-20 backdrop-blur-xl bg-white/10 border border-white/20 shadow-2xl rounded-2xl p-4 flex items-center gap-3 ${className}`}
   >

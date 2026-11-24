@@ -150,8 +150,8 @@ export default function LocationsSection() {
         id: cl.id,
         name: cl.displayName || cl.location?.name || "Unnamed Location",
         image: cl.location?.imageUrl || dummyLocations[i % 3].image,
-        programs: Math.floor(Math.random() * 35) + 15,
-        rating: 4.6 + Math.random() * 0.4,
+        programs: 18 + ((i * 7) % 30),
+        rating: Number((4.6 + ((i * 3) % 4) * 0.1).toFixed(1)),
         description: cl.addressLine1Override || cl.location?.description || dummyLocations[i % 3].description,
       }))
     : dummyLocations;

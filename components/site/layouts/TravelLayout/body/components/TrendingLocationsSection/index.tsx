@@ -120,7 +120,7 @@ const DestinationCard = ({ data }: { data: any }) => {
               <div className="pt-4 flex items-center justify-between border-t border-white/30 mt-4">
                 <span className="text-sm text-gray-200 font-medium flex items-center gap-2">
                   <SparklesIcon className="h-4 w-4 text-yellow-400" />
-                  {data.count || Math.floor(Math.random() * 100) + 20} Experiences
+                  {data.count || 42} Experiences
                 </span>
                 <span className="h-10 w-10 rounded-full bg-white text-gray-900 flex items-center justify-center transform group-hover:rotate-[-45deg] transition-transform duration-500">
                   <ArrowRightIcon className="h-5 w-5" />
@@ -151,7 +151,7 @@ const DestinationCard = ({ data }: { data: any }) => {
         name: d.name,
         country: d.country || "Global",
         image:  (d.images && ((d.images[0] as any)?.url || d.images[0])) || fallbackDestinations?.[0]?.image, //d.bannerImage ||
-        count: Math.floor(Math.random() * 150) + 30, // Mock data if real count doesn't exist
+        count: 35 + ((d.name?.length || 5) * 7), // Deterministic fallback count
         }))
         : fallbackDestinations;
 

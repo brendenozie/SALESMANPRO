@@ -12,14 +12,14 @@ interface SaaSLayoutProps {
 export default function SaaSLayout({ params, children }: SaaSLayoutProps) {
   
   return (
-    <>
+    <div className="w-full max-w-full overflow-x-clip">
       <div id="section-header" data-editor-section="header" data-editor-component="Header">
         <Header/>
       </div>
-      <section >{children}</section>
+      <section className="w-full max-w-full overflow-x-clip">{children}</section>
       <div id="section-footer" data-editor-section="footer" data-editor-component="Footer">
         <Footer/>
       </div>
-    </>
+    </div>
   );
 }

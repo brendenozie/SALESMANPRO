@@ -23,9 +23,9 @@ const formatEventDate = (isoString: string | Date) => {
   try {
     const date = typeof isoString === 'string' ? new Date(isoString) : isoString;
     return {
-      month: date.toLocaleDateString('en-US', { month: 'short' }),
-      day: date.toLocaleDateString('en-US', { day: 'numeric' }),
-      time: date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      month: date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+      day: date.toLocaleDateString('en-US', { day: 'numeric', timeZone: 'UTC' }),
+      time: date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
     };
   } catch (error) {
     return { month: 'N/A', day: 'N/A', time: 'N/A' };
@@ -41,8 +41,8 @@ const fallbackEvents: IEvent[] = [
     id: 'fb-event-1',
     title: 'Annual Charity Run',
     description: 'Join us for our annual charity run to support children\'s education programs and community development initiatives.',
-    startDateTime: new Date(),
-    endDateTime: new Date(),
+    startDateTime: new Date('2026-06-15T10:00:00.000Z'),
+    endDateTime: new Date('2026-06-15T14:00:00.000Z'),
     location: 'Central Park, NYC',
     imageUrl: 'https://images.unsplash.com/photo-1532629391091-c247900b1713?q=80&w=600&auto=format&fit=crop',
     summary: null, onlineMeetingLink: null, videoUrl: null, projectId: null, eventType: 'GENERAL', eventStatus: 'SCHEDULED', organizerId: '', companyId: null, audience: 'ALL', targetAcademicLevelIds: [], targetCourseIds: [], targetEducatorIds: [], targetStudentIds: [], targetDepartmentIds: [], targetParentIds: [], isRegistrationRequired: false, maxCapacity: null, isPaid: false, price: null, contactPerson: null, contactEmail: null, contactPhone: null, createdAt: null, updatedAt: null,
@@ -55,8 +55,8 @@ const fallbackEvents: IEvent[] = [
     id: 'fb-event-2',
     title: 'Volunteer Appreciation Picnic',
     description: 'A day to celebrate and thank our incredible volunteers for their dedication and hard work throughout the year.',
-    startDateTime: new Date(),
-    endDateTime: new Date(),
+    startDateTime: new Date('2026-06-15T10:00:00.000Z'),
+    endDateTime: new Date('2026-06-15T14:00:00.000Z'),
     location: 'Community Gardens, CA',
     imageUrl: 'https://images.unsplash.com/photo-1518621736915-f3b160292723?q=80&w=600&auto=format&fit=crop',
     summary: null, onlineMeetingLink: null, videoUrl: null, projectId: null, eventType: 'GENERAL', eventStatus: 'SCHEDULED', organizerId: '', companyId: null, audience: 'ALL', targetAcademicLevelIds: [], targetCourseIds: [], targetEducatorIds: [], targetStudentIds: [], targetDepartmentIds: [], targetParentIds: [], isRegistrationRequired: false, maxCapacity: null, isPaid: false, price: null, contactPerson: null, contactEmail: null, contactPhone: null, createdAt: null, updatedAt: null,
@@ -69,8 +69,8 @@ const fallbackEvents: IEvent[] = [
     id: 'fb-event-3',
     title: 'Winter Coat Drive',
     description: 'Help us collect warm coats for children and families in need this winter season to ensure everyone stays warm.',
-    startDateTime: new Date(),
-    endDateTime: new Date(),
+    startDateTime: new Date('2026-06-15T10:00:00.000Z'),
+    endDateTime: new Date('2026-06-15T14:00:00.000Z'),
     location: 'Headquarters Lobby',
     imageUrl: 'https://images.unsplash.com/photo-1549429168-f9d936162391?q=80&w=600&auto=format&fit=crop',
     summary: null, onlineMeetingLink: null, videoUrl: null, projectId: null, eventType: 'GENERAL', eventStatus: 'SCHEDULED', organizerId: '', companyId: null, audience: 'ALL', targetAcademicLevelIds: [], targetCourseIds: [], targetEducatorIds: [], targetStudentIds: [], targetDepartmentIds: [], targetParentIds: [], isRegistrationRequired: false, maxCapacity: null, isPaid: false, price: null, contactPerson: null, contactEmail: null, contactPhone: null, createdAt: null, updatedAt: null,

@@ -143,7 +143,7 @@ export default function CategorySection({ store }: { store: StoreForm | null }) 
     const mainItems: IBentoItem[] = rawCategories.map((cat) => {
       const subCount = cat.subcategories?.filter((s) => s.visible).length || 0;
       return {
-        id: cat.id || `cat-${Math.random()}`,
+        id: cat.id || `cat-${(cat.displayName || "item").toLowerCase().replace(/\s+/g, "-")}-${subCount}`,
         name: cat.displayName || "Category",
         imageUrl: getCategoryImageUrl(cat),
         href: `/furnitureecommerce/products?category=${cat.id}`,
@@ -159,9 +159,9 @@ export default function CategorySection({ store }: { store: StoreForm | null }) 
         cat.subcategories
           .filter((s) => s.visible ?? true)
           .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)) 
-          .forEach((sub) => {
+          .forEach((sub, subIdx) => {
             subItems.push({
-              id: sub.id || `sub-${Math.random()}`,
+              id: sub.id || `sub-${subIdx}-${(sub.name || "col").toLowerCase().replace(/\s+/g, "-")}`,
               name: sub.name || "Collection",
               imageUrl: getSubcategoryImageUrl(sub),
               href: `/furnitureecommerce/products?subcategory=${sub.id}`,
