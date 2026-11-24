@@ -1,35 +1,35 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-24T00:14:52.623Z` (scan duration: 4187ms)
+Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3794** |
-| App Router Pages (`app/**/page.*`) | **1393** |
-| API Route Handler Files (`app/**/route.*`) | **1452** |
-| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2398** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3835** |
+| App Router Pages (`app/**/page.*`) | **1398** |
+| API Route Handler Files (`app/**/route.*`) | **1474** |
+| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2434** |
 | Server Action Files (`"use server"`) | **3** |
 | Exported Server Action Functions | **3** |
 | App Router Layouts (`app/**/layout.*`) | **36** |
 | Legacy Pages Router Files (`pages/`) | **0** |
 | Critical Un-toggleable Infrastructure Routes | **64** |
-| Routes With Server or Middleware Protection | **2758** |
+| Routes With Server or Middleware Protection | **2794** |
 | Routes With Insufficient Protection Signals | **6** |
-| Routes With Module Dependencies | **377** |
+| Routes With Module Dependencies | **380** |
 | Overlapping / Duplicate Route Policy Groups | **17** |
 
 ## 2. Route Classification Breakdown (10 Required Classes)
 
 | Classification | Count |
 |---|---|
-| `PUBLIC` | 888 |
+| `PUBLIC` | 895 |
 | `AUTHENTICATED_USER` | 7 |
 | `STORE_TENANT` | 158 |
-| `ADMIN` | 1885 |
-| `SUPER_ADMIN` | 136 |
-| `API` | 600 |
+| `ADMIN` | 1892 |
+| `SUPER_ADMIN` | 139 |
+| `API` | 624 |
 | `INTERNAL_SYSTEM` | 26 |
 | `DEVELOPMENT_TESTING` | 19 |
 | `MOBILE_DESKTOP` | 52 |
@@ -39,26 +39,26 @@ Generated at: `2026-11-24T00:14:52.623Z` (scan duration: 4187ms)
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1253 |
-| `MEDIUM` | 1308 |
-| `HIGH` | 1043 |
-| `CRITICAL` | 190 |
+| `LOW` | 1282 |
+| `MEDIUM` | 1312 |
+| `HIGH` | 1048 |
+| `CRITICAL` | 193 |
 
 ## 4. Top Modules & Verticals
 
 ### By Vertical
 | Vertical | Entries |
 |---|---|
-| `commerce` | 2043 |
-| `platform` | 411 |
-| `ai` | 195 |
+| `commerce` | 2053 |
+| `platform` | 437 |
+| `ai` | 198 |
 | `realestate` | 173 |
 | `logistics` | 142 |
 | `education` | 140 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `marketplace` | 87 |
+| `marketplace` | 89 |
 | `payments` | 78 |
 | `restaurant` | 34 |
 | `communication` | 32 |
@@ -71,18 +71,18 @@ Generated at: `2026-11-24T00:14:52.623Z` (scan duration: 4187ms)
 ### Top 25 Modules
 | Module | Entries |
 |---|---|
-| `ai` | 195 |
+| `ai` | 198 |
 | `property` | 173 |
 | `logistics` | 142 |
 | `education` | 140 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `ghuba` | 87 |
+| `ghuba` | 89 |
 | `payments` | 78 |
 | `admin.library` | 53 |
+| `storefront.[slug]` | 45 |
 | `pos` | 44 |
-| `storefront.[slug]` | 42 |
 | `agents` | 38 |
 | `restaurant` | 34 |
 | `whatsapp` | 32 |
@@ -92,10 +92,10 @@ Generated at: `2026-11-24T00:14:52.623Z` (scan duration: 4187ms)
 | `super-admin.route-access` | 24 |
 | `admin.db` | 23 |
 | `auth` | 22 |
+| `benefits` | 22 |
 | `notifications` | 22 |
 | `super-admin.ai` | 21 |
 | `admin.dashboard` | 21 |
-| `storefront.events` | 20 |
 
 ## 5. Critical Security Bypasses & Authorization Inconsistencies Identified
 

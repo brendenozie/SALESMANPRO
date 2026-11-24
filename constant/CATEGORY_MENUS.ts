@@ -755,6 +755,13 @@ export const getCategoryMenus = (
     minTier: "Ghuba Starter",
   };
 
+  const benefitsMenuItem: MenuItem = {
+    label: "Grants, Offers & Coupons",
+    icon: TagIcon,
+    href: `/admin/${adminSlug}/benefits`,
+    minTier: "Ghuba Starter",
+  };
+
   const filterTiers = (items: MenuItem[]) => {
     // Exclude existing standalone occurrences so they don't appear near the top (never exclude parent menus with subItems like Products or Commercial Docs)
     let currentItems = items.filter((i) => {
@@ -763,11 +770,13 @@ export const getCategoryMenus = (
       const isWebsiteBuilder = isStandalone && (i.label === "Website Builder" || i.href?.includes("/website-builder"));
       const isPdfEditor = isStandalone && (i.label === "PDF Editor" || i.href?.includes("/pdf-editor"));
       const isPayLinks = isStandalone && (i.label === "Direct Pay Links" || i.href?.includes("/pay-links"));
-      return !isMascot && !isWebsiteBuilder && !isPdfEditor && !isPayLinks;
+      const isBenefits = isStandalone && (i.label === "Grants, Offers & Coupons" || Boolean(i.href?.endsWith("/benefits")));
+      return !isMascot && !isWebsiteBuilder && !isPdfEditor && !isPayLinks && !isBenefits;
     });
 
     const hasPdfEditorSub = currentItems.some((i) => i.subItems?.some((s) => s.href?.includes("/pdf-editor")));
     const hasPayLinksSub = currentItems.some((i) => i.subItems?.some((s) => s.href?.includes("/pay-links")));
+    const hasBenefitsSub = currentItems.some((i) => i.subItems?.some((s) => s.href?.endsWith("/benefits")));
 
     // Place Website Builder, PDF Editor, and Direct Pay Links right above the last item: AI Mascot & Agents
     currentItems.push(websiteBuilderMenuItem);
@@ -776,6 +785,9 @@ export const getCategoryMenus = (
     }
     if (!hasPayLinksSub) {
       currentItems.push(payLinksMenuItem);
+    }
+    if (!hasBenefitsSub) {
+      currentItems.push(benefitsMenuItem);
     }
     currentItems.push(mascotMenuItem);
 
