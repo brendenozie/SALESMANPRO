@@ -12,6 +12,10 @@ import { attributeOrderFinancials, roundCurrency } from "./attribution";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { processTelemetryBatch } from "@/lib/analytics/aggregationService";
 import { InteractionEventType, InteractionChannel, TelemetryEventPayload } from "@/lib/analytics/types";
+import {
+  issueDownloadEntitlementsForPaidOrder,
+  revokeEntitlementsForOrder,
+} from "@/lib/digital-products/entitlement-service";
 
 export interface SyncPaymentInput {
   orderId: string;
@@ -262,6 +266,33 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
         });
     }
 
+    // Phase 6: Issue digital download entitlements for any purchased digital listings
+    try {
+      const listingIds = (order.items || [])
+        .map((i: any) => i.marketplaceListingId || i.productId)
+        .filter(Boolean);
+      const customerEmail =
+        (order as any).customerEmail ||
+        (order as any).email ||
+        metadata?.email ||
+        metadata?.customerEmail ||
+        "";
+      if (listingIds.length > 0 && customerEmail) {
+        issueDownloadEntitlementsForPaidOrder({
+          companyId: targetCompanyId,
+          orderId: order.id,
+          customerEmail: String(customerEmail),
+          customerUserId: userId || order.consumerId || null,
+          listingIds,
+          paymentVerified: true,
+        }).catch((entErr) => {
+          console.warn("[syncPayment] Digital entitlement issuance warning:", entErr?.message || entErr);
+        });
+      }
+    } catch (entErr: any) {
+      console.warn("[syncPayment] Failed to trigger digital entitlements:", entErr?.message || entErr);
+    }
+
     // Authoritative Server-Side Product Purchase Telemetry Attribution
     try {
       const orderItems = order.items || [];
@@ -299,6 +330,13 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
     } catch (telErr: any) {
       console.warn("[syncPayment] Failed to construct purchase telemetry:", telErr?.message || telErr);
     }
+  }
+
+  // Phase 6: Revoke digital download entitlements if payment is refunded
+  if (normStatus === PaymentStatus.REFUNDED && targetCompanyId) {
+    revokeEntitlementsForOrder(targetCompanyId, order.id, "PAYMENT_REFUNDED").catch((revErr) => {
+      console.warn("[syncPayment] Digital entitlement revocation warning:", revErr?.message || revErr);
+    });
   }
 
   return result;

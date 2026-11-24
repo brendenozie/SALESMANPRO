@@ -21,6 +21,7 @@ import {
 import { resolveProductMedia } from "@/lib/product-media-resolver";
 import { tracker } from "@/lib/analytics/tracker";
 import { InteractionEventType, InteractionChannel } from "@/lib/analytics/types";
+import { computeDigitalAwareShipping } from "@/lib/shop/digital-checkout";
 
 export interface UniversalQuickBuyProduct {
   id: string;
@@ -167,7 +168,9 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
 
     const unitPrice = basePrice + surcharge;
     const itemsSubtotal = unitPrice * quantity;
-    const deliveryFee = deliveryType === "PICKUP" ? 0 : selectedLocation === "Upcountry / Courier" ? 350 : 200;
+    const rawDeliveryFee = deliveryType === "PICKUP" ? 0 : selectedLocation === "Upcountry / Courier" ? 350 : 200;
+    const digitalAnalysis = computeDigitalAwareShipping(product ? [product as any] : [], rawDeliveryFee);
+    const deliveryFee = digitalAnalysis.effectiveShippingCost;
     const grandTotal = itemsSubtotal + deliveryFee;
 
     return {
@@ -175,6 +178,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       itemsSubtotal,
       deliveryFee,
       grandTotal,
+      isDigitalOnly: digitalAnalysis.isDigitalOnly,
     };
   }, [product, selectedVariants, groupedVariants, quantity, deliveryType, selectedLocation]);
 
@@ -768,7 +772,16 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                 </div>
               </div>
 
-              {/* Fulfilment Selector (Delivery vs In-Store Pickup) */}
+              {/* Fulfilment Selector (Bypassed automatically for digital-only products) */}
+              {dynamicPricing.isDigitalOnly ? (
+                <div className="flex items-center gap-2.5 bg-indigo-950/40 border border-indigo-500/30 px-3.5 py-2.5 rounded-xl text-indigo-300">
+                  <HiBolt className="h-4 w-4 shrink-0 text-indigo-400" />
+                  <div className="text-[11px] leading-tight">
+                    <span className="font-bold text-indigo-200 block">Instant Digital Delivery (Free)</span>
+                    <span className="text-indigo-300/80">No physical shipping required. Download access unlocks immediately after payment.</span>
+                  </div>
+                </div>
+              ) : (
               <div>
                 <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
                   Fulfilment Option
@@ -828,6 +841,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                   </div>
                 )}
               </div>
+              )}
 
               {/* Price Breakdown */}
               <div className="bg-zinc-900/60 p-3 rounded-xl border border-zinc-800/80 space-y-1 text-xs">
