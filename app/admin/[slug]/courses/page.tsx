@@ -1,5 +1,6 @@
 import React from "react";
 import CoursesClient, { CourseType, EducatorOption, DepartmentOption, AcademicLevelOption } from "./CoursesClient";
+import ComplimentaryAccessPanel from "@/components/admin/ComplimentaryAccessPanel";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { serverFetchJson } from "@/lib/api/serverFetch";
@@ -55,13 +56,18 @@ export default async function AdminCoursesPage({ params }: PageProps) {
   }
 
   return (
-    <CoursesClient
-      initialCourses={initialCourses}
-      allEducators={allEducators}
-      allDepartments={allDepartments}
-      allAcademicLevels={allAcademicLevels}
-      companyId={companyId}
-      apiBaseUrl="/api"
-    />
+    <div className="space-y-6">
+      <CoursesClient
+        initialCourses={initialCourses}
+        allEducators={allEducators}
+        allDepartments={allDepartments}
+        allAcademicLevels={allAcademicLevels}
+        companyId={companyId}
+        apiBaseUrl="/api"
+      />
+      <div className="px-4 lg:px-8 pb-8">
+        <ComplimentaryAccessPanel companyId={companyId} />
+      </div>
+    </div>
   );
 }

@@ -129,6 +129,18 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
   const [countdown, setCountdown] = useState<number>(60);
   const [idempotencyKey, setIdempotencyKey] = useState<string>("");
 
+  // Promo code & free-claim state
+  const [promoCodeInput, setPromoCodeInput] = useState<string>("");
+  const [promoValidating, setPromoValidating] = useState<boolean>(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    name: string;
+    discountAmount: number;
+    finalAmount: number;
+    isFreeOrder: boolean;
+  } | null>(null);
+
   // Determine effective companyId
   const effectiveCompanyId = useMemo(() => {
     return storeId || product?.companyId || product?.company?.id || product?.seller?.id || null;
@@ -171,16 +183,21 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     const rawDeliveryFee = deliveryType === "PICKUP" ? 0 : selectedLocation === "Upcountry / Courier" ? 350 : 200;
     const digitalAnalysis = computeDigitalAwareShipping(product ? [product as any] : [], rawDeliveryFee);
     const deliveryFee = digitalAnalysis.effectiveShippingCost;
-    const grandTotal = itemsSubtotal + deliveryFee;
+    const rawTotal = itemsSubtotal + deliveryFee;
+    const discountAmount = appliedPromo ? Math.min(rawTotal, Number(appliedPromo.discountAmount || 0)) : 0;
+    const grandTotal = Math.max(0, rawTotal - discountAmount);
+    const isFreeCheckout = grandTotal <= 0;
 
     return {
       unitPrice,
       itemsSubtotal,
       deliveryFee,
+      discountAmount,
       grandTotal,
       isDigitalOnly: digitalAnalysis.isDigitalOnly,
+      isFreeCheckout,
     };
-  }, [product, selectedVariants, groupedVariants, quantity, deliveryType, selectedLocation]);
+  }, [product, selectedVariants, groupedVariants, quantity, deliveryType, selectedLocation, appliedPromo]);
 
   // Initialize state when drawer opens
   useEffect(() => {
@@ -192,6 +209,9 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       setCreatedOrderId(null);
       setCreatedTrackingNumber(null);
       setCountdown(60);
+      setPromoCodeInput("");
+      setPromoError(null);
+      setAppliedPromo(null);
 
       // Generate a fresh idempotency key for this session
       const freshKey = `QB-${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
@@ -334,18 +354,106 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     return cleaned;
   };
 
+  const handleApplyPromo = async () => {
+    if (!product || !promoCodeInput.trim()) return;
+    const slugOrId = effectiveCompanyId;
+    if (!slugOrId) {
+      setPromoError("Store context unavailable for promo validation.");
+      return;
+    }
+    setPromoValidating(true);
+    setPromoError(null);
+    try {
+      const targetType = dynamicPricing.isDigitalOnly ? "DIGITAL" : "PRODUCT";
+      const res = await fetch(`/api/site/${encodeURIComponent(slugOrId)}/offers/validate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: promoCodeInput.trim(),
+          subtotal: dynamicPricing.itemsSubtotal,
+          customerEmail: customerEmail.trim() || undefined,
+          targetType,
+          targetId: product.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.data) {
+        setAppliedPromo(null);
+        setPromoError(data.message || "Invalid promo code.");
+      } else {
+        setAppliedPromo({
+          code: data.data.code,
+          name: data.data.name,
+          discountAmount: Number(data.data.discountAmount || 0),
+          finalAmount: Number(data.data.finalAmount || 0),
+          isFreeOrder: Boolean(data.data.isFreeOrder),
+        });
+        toast.success(`Promo "${data.data.code}" applied!`);
+      }
+    } catch {
+      setPromoError("Could not validate promo code.");
+    } finally {
+      setPromoValidating(false);
+    }
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!product) return;
 
-    const formattedPhone = sanitizePhone(mpesaPhone);
-    if (!formattedPhone || formattedPhone.length !== 12 || !formattedPhone.startsWith("254")) {
-      toast.error("Please enter a valid Safaricom number (e.g. 0712345678 or 0112345678)");
+    if (!customerName.trim()) {
+      toast.error("Please enter your name");
       return;
     }
 
-    if (!customerName.trim()) {
-      toast.error("Please enter your name");
+    // Phase 6B: Free (price === 0) or 100%-Off Promo Code bypass (no payment gateway required)
+    if (dynamicPricing.isFreeCheckout) {
+      const emailClean = customerEmail.trim().toLowerCase();
+      if (!emailClean || !emailClean.includes("@")) {
+        toast.error("Please enter your email address to unlock free access");
+        return;
+      }
+      const slugOrId = effectiveCompanyId;
+      if (!slugOrId) {
+        toast.error("Store context unavailable.");
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        try {
+          localStorage.setItem("sp_checkout_name", customerName);
+          localStorage.setItem("sp_checkout_email", emailClean);
+        } catch {}
+
+        const res = await fetch(`/api/site/${encodeURIComponent(slugOrId)}/access/claim`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetType: dynamicPricing.isDigitalOnly ? "DIGITAL" : "DIGITAL",
+            targetId: product.id,
+            promoCode: appliedPromo?.code || undefined,
+            customerEmail: emailClean,
+            customerName: customerName.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Unable to claim free access.");
+        }
+        setCreatedTrackingNumber(data.grantSource || "FREE-ACCESS");
+        setPaymentConfirmed(true);
+        toast.success("Access unlocked! Check My Downloads / Profile.", { icon: "🎉" });
+      } catch (err: any) {
+        toast.error(err.message || "Failed to claim free access.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    const formattedPhone = sanitizePhone(mpesaPhone);
+    if (!formattedPhone || formattedPhone.length !== 12 || !formattedPhone.startsWith("254")) {
+      toast.error("Please enter a valid Safaricom number (e.g. 0712345678 or 0112345678)");
       return;
     }
 
@@ -412,6 +520,12 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
           channel: isMarketplace ? "REELS_QUICK_BUY" : "UNIVERSAL_QUICK_BUY",
           isMarketplace,
           idempotencyKey,
+          ...(appliedPromo
+            ? {
+                promoCode: appliedPromo.code,
+                promoDiscountAmount: appliedPromo.discountAmount,
+              }
+            : {}),
         },
       };
 
@@ -702,7 +816,8 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
           ) : (
             /* State C: Main Checkout Form */
             <form onSubmit={handleSubmitOrder} className="space-y-3.5">
-              {/* Payment Methods Selector */}
+              {/* Payment Methods Selector (Hidden when Free / 100%-Off Promo) */}
+              {!dynamicPricing.isFreeCheckout && (
               <div>
                 <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
                   Select Payment Method
@@ -741,6 +856,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                   </div>
                 )}
               </div>
+              )}
 
               {/* Customer Contact */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -757,19 +873,95 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
+                {dynamicPricing.isFreeCheckout ? (
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
+                      Email (For Access Delivery)
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="you@example.com"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
+                      M-Pesa Phone (STK Prompt Target)
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="0712 345 678"
+                      value={mpesaPhone}
+                      onChange={(e) => setMpesaPhone(e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {dynamicPricing.isDigitalOnly && !dynamicPricing.isFreeCheckout && (
                 <div>
                   <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
-                    M-Pesa Phone (STK Prompt Target)
+                    Email (For Digital Download Link)
                   </label>
                   <input
-                    type="tel"
+                    type="email"
                     required
-                    placeholder="0712 345 678"
-                    value={mpesaPhone}
-                    onChange={(e) => setMpesaPhone(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
+                    placeholder="you@example.com"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition-colors"
                   />
                 </div>
+              )}
+
+              {/* Promo Code / Offer Input */}
+              <div className="bg-zinc-900/50 p-3 rounded-xl border border-zinc-800/80 space-y-2">
+                <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                  Have a promo code?
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Enter code (e.g. SAVE20 or FREE100)"
+                    value={promoCodeInput}
+                    onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white uppercase placeholder-zinc-500 focus:outline-none focus:border-amber-500"
+                  />
+                  {appliedPromo ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null);
+                        setPromoCodeInput("");
+                        setPromoError(null);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      disabled={promoValidating || !promoCodeInput.trim()}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold disabled:opacity-40 transition"
+                    >
+                      {promoValidating ? "Checking…" : "Apply"}
+                    </button>
+                  )}
+                </div>
+                {promoError && <p className="text-[11px] text-rose-400 font-medium">{promoError}</p>}
+                {appliedPromo && (
+                  <p className="text-[11px] text-emerald-400 font-semibold">
+                    ✓ {appliedPromo.code} applied — saving KES {appliedPromo.discountAmount.toLocaleString()}
+                  </p>
+                )}
               </div>
 
               {/* Fulfilment Selector (Bypassed automatically for digital-only products) */}
@@ -850,12 +1042,20 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                   <span>KES {dynamicPricing.itemsSubtotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Fulfilment ({deliveryType === "PICKUP" ? "Pickup" : selectedLocation})</span>
+                  <span>Fulfilment ({dynamicPricing.isDigitalOnly ? "Instant Digital" : deliveryType === "PICKUP" ? "Pickup" : selectedLocation})</span>
                   <span>{dynamicPricing.deliveryFee === 0 ? "Free" : `KES ${dynamicPricing.deliveryFee.toLocaleString()}`}</span>
                 </div>
+                {dynamicPricing.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-400 font-semibold">
+                    <span>Promo Discount ({appliedPromo?.code})</span>
+                    <span>-KES {dynamicPricing.discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-black text-white text-sm pt-1 border-t border-zinc-800">
                   <span>Total Payable</span>
-                  <span className="text-amber-400">KES {dynamicPricing.grandTotal.toLocaleString()}</span>
+                  <span className={dynamicPricing.isFreeCheckout ? "text-emerald-400" : "text-amber-400"}>
+                    {dynamicPricing.isFreeCheckout ? "FREE (KES 0)" : `KES ${dynamicPricing.grandTotal.toLocaleString()}`}
+                  </span>
                 </div>
               </div>
 
@@ -863,12 +1063,21 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+                className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 ${
+                  dynamicPricing.isFreeCheckout
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-zinc-950 shadow-emerald-500/20"
+                    : "bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 shadow-amber-500/20"
+                }`}
               >
                 {isSubmitting ? (
                   <>
                     <div className="h-4 w-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
-                    <span>Preparing Secure Checkout...</span>
+                    <span>{dynamicPricing.isFreeCheckout ? "Unlocking Access..." : "Preparing Secure Checkout..."}</span>
+                  </>
+                ) : dynamicPricing.isFreeCheckout ? (
+                  <>
+                    <HiCheckCircle className="h-4 w-4" />
+                    <span>Claim Free Access Now</span>
                   </>
                 ) : (
                   <>

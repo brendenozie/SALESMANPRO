@@ -3,6 +3,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import MembershipsClient from "./MembershipsClient";
+import ComplimentaryAccessPanel from "@/components/admin/ComplimentaryAccessPanel";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -54,13 +55,18 @@ export default async function FitnessMembershipsPage({ params }: PageProps) {
   ]);
 
   return (
-    <MembershipsClient
-      companyId={company.id}
-      slug={slug}
-      initialPlans={JSON.parse(JSON.stringify(plans))}
-      initialMemberships={JSON.parse(JSON.stringify(memberships))}
-      members={JSON.parse(JSON.stringify(members))}
-      locations={JSON.parse(JSON.stringify(locations))}
-    />
+    <div className="space-y-6">
+      <MembershipsClient
+        companyId={company.id}
+        slug={slug}
+        initialPlans={JSON.parse(JSON.stringify(plans))}
+        initialMemberships={JSON.parse(JSON.stringify(memberships))}
+        members={JSON.parse(JSON.stringify(members))}
+        locations={JSON.parse(JSON.stringify(locations))}
+      />
+      <div className="px-4 lg:px-8 pb-8">
+        <ComplimentaryAccessPanel companyId={company.id} />
+      </div>
+    </div>
   );
 }

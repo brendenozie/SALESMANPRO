@@ -68,6 +68,10 @@ export interface PromotionData {
   status: 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'DRAFT';
   description?: string;
   imageUrl?: string;
+  maxRedemptions?: number | null;
+  redemptionCount?: number;
+  perUserLimit?: number;
+  applicableTargetType?: 'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT';
 }
 
 interface PromotionModalProps {
@@ -90,6 +94,17 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
   const [endDate, setEndDate] = useState(promotion?.endDate || '');
   const [status, setStatus] = useState<'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'DRAFT'>(promotion?.status || 'SCHEDULED');
   const [description, setDescription] = useState(promotion?.description || '');
+  const [maxRedemptions, setMaxRedemptions] = useState<string>(
+    promotion?.maxRedemptions ? String(promotion.maxRedemptions) : ''
+  );
+  const [perUserLimit, setPerUserLimit] = useState<string>(
+    promotion?.perUserLimit !== undefined && promotion?.perUserLimit !== null
+      ? String(promotion.perUserLimit)
+      : '1'
+  );
+  const [applicableTargetType, setApplicableTargetType] = useState<'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT'>(
+    promotion?.applicableTargetType || 'ALL'
+  );
   
   // File upload state management
   const [imageUrl, setImageUrl] = useState(promotion?.imageUrl || '');
@@ -111,6 +126,13 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
       setStatus(promotion.status);
       setDescription(promotion.description || '');
       setImageUrl(promotion.imageUrl || '');
+      setMaxRedemptions(promotion.maxRedemptions ? String(promotion.maxRedemptions) : '');
+      setPerUserLimit(
+        promotion.perUserLimit !== undefined && promotion.perUserLimit !== null
+          ? String(promotion.perUserLimit)
+          : '1'
+      );
+      setApplicableTargetType(promotion.applicableTargetType || 'ALL');
     } else {
       setName('');
       setCode('');
@@ -121,6 +143,9 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
       setStatus('SCHEDULED');
       setDescription('');
       setImageUrl('');
+      setMaxRedemptions('');
+      setPerUserLimit('1');
+      setApplicableTargetType('ALL');
     }
     setSelectedFile(null);
     setUploadProgress(null);
@@ -190,6 +215,9 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
           status,
           description: description || null,
           imageUrl: finalImageUrl || null,
+          maxRedemptions: maxRedemptions ? Number(maxRedemptions) : null,
+          perUserLimit: perUserLimit !== '' ? Number(perUserLimit) : 1,
+          applicableTargetType,
         }),
       });
 
@@ -375,6 +403,55 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
                       {s}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Offer Limits & Target Scope */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="applicableTargetType" className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Applies To
+                  </label>
+                  <select
+                    id="applicableTargetType"
+                    value={applicableTargetType}
+                    onChange={(e) => setApplicableTargetType(e.target.value as any)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  >
+                    <option value="ALL">All Store Items</option>
+                    <option value="DIGITAL">Digital Downloads</option>
+                    <option value="COURSE">Online Courses</option>
+                    <option value="FITNESS">Fitness &amp; Gym</option>
+                    <option value="PRODUCT">Physical Products</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="maxRedemptions" className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Max Total Uses
+                  </label>
+                  <input
+                    type="number"
+                    id="maxRedemptions"
+                    min="1"
+                    value={maxRedemptions}
+                    onChange={(e) => setMaxRedemptions(e.target.value)}
+                    placeholder="Unlimited"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="perUserLimit" className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Per-Customer Limit
+                  </label>
+                  <input
+                    type="number"
+                    id="perUserLimit"
+                    min="0"
+                    value={perUserLimit}
+                    onChange={(e) => setPerUserLimit(e.target.value)}
+                    placeholder="1 (0 = unlimited)"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
                 </div>
               </div>
 

@@ -1,16 +1,13 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/[adminSlug]/promotions/[promotionId]/route.ts
-import { NextResponse } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-// Helper to format discount for frontend
+
 const formatDiscount = (value: number, type: string) => {
   if (type === "PERCENTAGE") {
     return `${value}% Off`;
@@ -20,13 +17,14 @@ const formatDiscount = (value: number, type: string) => {
   return String(value);
 };
 
-// PUT /api/admin/[adminSlug]/promotions/[promotionId]
+// PUT /api/admin/promotion-discount/[promotionId]
 export const PUT = withApiHandler(async (request, context: any) => {
   const companyId = context.companyId || context.user?.companyId;
-  const { adminSlug, promotionId } = params;
-    if (!isValidObjectId(promotionId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  const resolvedParams = await Promise.resolve(context.params || {});
+  const promotionId = resolvedParams.promotionId;
+  if (!isValidObjectId(promotionId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -41,23 +39,18 @@ export const PUT = withApiHandler(async (request, context: any) => {
     status,
     description,
     imageUrl,
+    maxRedemptions,
+    perUserLimit,
+    applicableTargetType,
+    applicableTargetIds,
   } = body;
 
-  const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true },
-  });
-
-  if (!company) {
-    return formatResponse(false, null, "Company not found.", 404);
-  }
-
-  const existingPromotion = await prisma.promotion.findUnique({
+  const existingPromotion = await prisma.promotionDiscount.findUnique({
     where: { id: promotionId },
     select: { companyId: true, code: true },
   });
 
-  if (!existingPromotion || existingPromotion.companyId !== company.id) {
+  if (!existingPromotion || (companyId && existingPromotion.companyId !== companyId)) {
     return formatResponse(
       false,
       null,
@@ -66,9 +59,8 @@ export const PUT = withApiHandler(async (request, context: any) => {
     );
   }
 
-  // Check for code conflict if updated
   if (code && code !== existingPromotion.code) {
-    const conflictPromo = await prisma.promotion.findFirst({
+    const conflictPromo = await prisma.promotionDiscount.findFirst({
       where: { code },
     });
     if (conflictPromo) {
@@ -93,7 +85,29 @@ export const PUT = withApiHandler(async (request, context: any) => {
       status,
       description: description || null,
       imageUrl: imageUrl || null,
-    },
+      ...(maxRedemptions !== undefined
+        ? {
+            maxRedemptions:
+              maxRedemptions !== null && maxRedemptions !== ""
+                ? Math.max(1, parseInt(String(maxRedemptions), 10) || 1)
+                : null,
+          }
+        : {}),
+      ...(perUserLimit !== undefined
+        ? {
+            perUserLimit:
+              perUserLimit !== null && perUserLimit !== ""
+                ? Math.max(0, parseInt(String(perUserLimit), 10) || 0)
+                : 1,
+          }
+        : {}),
+      ...(applicableTargetType !== undefined
+        ? { applicableTargetType: String(applicableTargetType || "ALL").toUpperCase() }
+        : {}),
+      ...(Array.isArray(applicableTargetIds)
+        ? { applicableTargetIds: applicableTargetIds.filter(Boolean) }
+        : {}),
+    } as any,
   });
 
   const formattedUpdatedPromotion = {
@@ -111,38 +125,34 @@ export const PUT = withApiHandler(async (request, context: any) => {
     status: updatedPromotion.status,
     description: updatedPromotion.description || "",
     imageUrl: updatedPromotion.imageUrl || "",
+    maxRedemptions: (updatedPromotion as any).maxRedemptions ?? null,
+    redemptionCount: (updatedPromotion as any).redemptionCount ?? 0,
+    perUserLimit: (updatedPromotion as any).perUserLimit ?? 1,
+    applicableTargetType: (updatedPromotion as any).applicableTargetType || "ALL",
   };
 
-  
-    try {
-      await cacheDel(`tenant:${existingPromotion.companyId}:promotion-discount:*`);
-      await cacheDel(`admin:promotion-discount:*`);
-    } catch (e) {}
-    return formatResponse(true, formattedUpdatedPromotion, "Promotion updated.");
+  try {
+    await cacheDel(`tenant:${existingPromotion.companyId}:promotion-discount:*`);
+    await cacheDel(`admin:promotion-discount:*`);
+  } catch (e) {}
+  return formatResponse(true, formattedUpdatedPromotion, "Promotion updated.");
 });
 
-// DELETE /api/admin/[adminSlug]/promotions/[promotionId]
-export const DELETE = withApiHandler(async (_request, { params }) => {
-  const { adminSlug, promotionId } = params;
-    if (!isValidObjectId(promotionId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-
-  const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true },
-  });
-
-  if (!company) {
-    return formatResponse(false, null, "Company not found.", 404);
+// DELETE /api/admin/promotion-discount/[promotionId]
+export const DELETE = withApiHandler(async (_request, context: any) => {
+  const companyId = context.companyId || context.user?.companyId;
+  const resolvedParams = await Promise.resolve(context.params || {});
+  const promotionId = resolvedParams.promotionId;
+  if (!isValidObjectId(promotionId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
   }
 
-  const promoToDelete = await prisma.promotion.findUnique({
+  const promoToDelete = await prisma.promotionDiscount.findUnique({
     where: { id: promotionId },
     select: { companyId: true },
   });
 
-  if (!promoToDelete || promoToDelete.companyId !== company.id) {
+  if (!promoToDelete || (companyId && promoToDelete.companyId !== companyId)) {
     return formatResponse(
       false,
       null,
@@ -151,14 +161,13 @@ export const DELETE = withApiHandler(async (_request, { params }) => {
     );
   }
 
-  await prisma.promotion.delete({
+  await prisma.promotionDiscount.delete({
     where: { id: promotionId },
   });
 
-  
-    try {
-      await cacheDel(`tenant:${promoToDelete.companyId}:promotion-discount:*`);
-      await cacheDel(`admin:promotion-discount:*`);
-    } catch (e) {}
-    return formatResponse(true, null, "Promotion deleted successfully.");
+  try {
+    await cacheDel(`tenant:${promoToDelete.companyId}:promotion-discount:*`);
+    await cacheDel(`admin:promotion-discount:*`);
+  } catch (e) {}
+  return formatResponse(true, null, "Promotion deleted successfully.");
 });

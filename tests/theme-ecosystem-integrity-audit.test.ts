@@ -442,6 +442,27 @@ test("E8: Free-claim, promo validation, and admin complimentary grant APIs + UI 
   assert.ok(ebooksPage.includes("ComplimentaryAccessPanel"), "Admin ebooks/digital hub must mount ComplimentaryAccessPanel");
 });
 
+test("E9: Storefront QuickBuy wires promo validation & free-claim bypass, and Courses/Fitness/Promotions admin UIs expose grants & limits", () => {
+  const quickBuy = fs.readFileSync(path.join(ROOT, "components", "site", "shared", "UniversalQuickBuyDrawer.tsx"), "utf8");
+  assert.ok(quickBuy.includes("/offers/validate"), "UniversalQuickBuyDrawer must call /offers/validate");
+  assert.ok(quickBuy.includes("/access/claim"), "UniversalQuickBuyDrawer must call /access/claim for free/100%-off checkout");
+  assert.ok(quickBuy.includes("Claim Free Access Now"), "UniversalQuickBuyDrawer must show Claim Free Access CTA when payable total is 0");
+
+  const coursesAdmin = fs.readFileSync(path.join(ROOT, "app", "admin", "[slug]", "courses", "page.tsx"), "utf8");
+  assert.ok(coursesAdmin.includes("ComplimentaryAccessPanel"), "Courses admin page must mount ComplimentaryAccessPanel");
+
+  const fitnessAdmin = fs.readFileSync(path.join(ROOT, "app", "admin", "[slug]", "fitness-memberships", "page.tsx"), "utf8");
+  assert.ok(fitnessAdmin.includes("ComplimentaryAccessPanel"), "Fitness memberships admin page must mount ComplimentaryAccessPanel");
+
+  const promoModal = fs.readFileSync(path.join(ROOT, "app", "admin", "[slug]", "travel-promotions", "PromotionModal.tsx"), "utf8");
+  assert.ok(
+    promoModal.includes("maxRedemptions") &&
+      promoModal.includes("perUserLimit") &&
+      promoModal.includes("applicableTargetType"),
+    "PromotionModal must expose maxRedemptions, perUserLimit, and applicableTargetType"
+  );
+});
+
 // --- LAYER F: OVERFLOW & HYDRATION REGRESSION GUARDS ---
 test("F1: Overflow-remediated layouts enforce overflow-x-clip on root shells", () => {
   const shells = [
