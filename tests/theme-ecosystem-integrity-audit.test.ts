@@ -491,6 +491,16 @@ test("F2: Hydration-remediated components contain zero render-time Math.random()
   }
 });
 
+test("F3: Storefront SSR company-fetcher excludes unpublished draftConfig and caps heavy nested relations", () => {
+  const fetcher = fs.readFileSync(path.join(ROOT, "lib", "company-fetcher.ts"), "utf8");
+  assert.ok(!fetcher.includes("website: true"), "company-fetcher must explicitly select public website fields (never include draftConfig)");
+  assert.ok(fetcher.includes("publishedConfig: true"), "company-fetcher must select publishedConfig");
+  assert.ok(!fetcher.includes("courses: true") && !fetcher.includes("services: true"), "company-fetcher must cap courses and services with take limits");
+
+  const loadStore = fs.readFileSync(path.join(ROOT, "lib", "loadStore.ts"), "utf8");
+  assert.ok(loadStore.includes("item.description.length > 280"), "loadStore must trim oversized homepage listing descriptions for fast SSR");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -25,6 +25,20 @@ export const loadStore = requestCache(async (slug: string): Promise<LoadedStore>
   if (!raw) notFound();
 
   const pageData = transformCompanyToStoreForm(raw);
+
+  // Trim oversized listing descriptions/images on initial homepage SSR payload
+  // (full product details are always fetched fresh on /products/[id] detail pages)
+  if (Array.isArray(pageData?.marketplaceListings) && pageData.marketplaceListings.length > 0) {
+    pageData.marketplaceListings = pageData.marketplaceListings.map((item: any) => ({
+      ...item,
+      description:
+        typeof item?.description === "string" && item.description.length > 280
+          ? `${item.description.slice(0, 277)}...`
+          : item?.description,
+      images: Array.isArray(item?.images) ? item.images.slice(0, 4) : item?.images,
+    }));
+  }
+
   const isGhuba = isGhubaMarketplace(slug, raw);
 
   const categoryInput = pageData.category || "other";
