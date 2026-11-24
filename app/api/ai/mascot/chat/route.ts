@@ -175,6 +175,7 @@ export async function POST(req: NextRequest) {
 
     const executeTurnPipeline = async (
       emit?: (event: Record<string, any>) => void,
+      onLiveToken?: (delta: string) => void,
     ): Promise<Record<string, any>> => {
       // Immediate processing acknowledgement (<50ms after context resolution)
       emit?.({
@@ -289,6 +290,7 @@ export async function POST(req: NextRequest) {
         context,
         approved: true,
         idempotencyKey,
+        onToken: onLiveToken,
       });
       const executeMs = Date.now() - execStartAt;
 
@@ -395,51 +397,106 @@ export async function POST(req: NextRequest) {
             }
           };
 
-          try {
-            const responsePayload = await executeTurnPipeline(push);
-            const text = String(responsePayload.reply || "");
-            const spokenText = String(responsePayload.spokenReply || text);
+          let liveTokensEmitted = 0;
+          let liveSpeechBuffer = "";
+          let speechSegmentIndex = 0;
+          let firstTokenAtMs: number | null = null;
+          let firstSentenceAtMs: number | null = null;
 
-            // Emit sentence-boundary speech segments first for voice turns so TTS begins immediately
-            if (isVoice && spokenText) {
-              const speechChunks = MascotVoiceEngine.splitIntoSpeechChunks(spokenText, 180);
-              for (let idx = 0; idx < speechChunks.length; idx++) {
+          const onLiveToken = (delta: string) => {
+            if (!delta) return;
+            if (firstTokenAtMs === null) {
+              firstTokenAtMs = Date.now() - reqStartedAt;
+            }
+            liveTokensEmitted += 1;
+            push({ type: "delta", delta, correlationId });
+
+            if (isVoice) {
+              liveSpeechBuffer += delta;
+              const { ready, remainder } = MascotVoiceEngine.extractSpeakableSegments(
+                liveSpeechBuffer,
+                24,
+              );
+              liveSpeechBuffer = remainder;
+              for (const segment of ready) {
+                if (firstSentenceAtMs === null) {
+                  firstSentenceAtMs = Date.now() - reqStartedAt;
+                }
                 push({
                   type: "speech_segment",
-                  index: idx,
-                  total: speechChunks.length,
-                  segment: speechChunks[idx],
+                  index: speechSegmentIndex++,
+                  segment,
                   correlationId,
                 });
               }
             }
+          };
 
-            // Stream display text progressively in readable chunks
-            const chunkSize = Math.max(24, Math.ceil(text.length / 16));
-            for (let i = 0; i < text.length; i += chunkSize) {
-              push({
-                type: "delta",
-                delta: text.slice(i, i + chunkSize),
-                correlationId,
-              });
+          try {
+            const responsePayload = await executeTurnPipeline(push, onLiveToken);
+            if (responsePayload.timings) {
+              responsePayload.timings.firstTokenMs = firstTokenAtMs;
+              responsePayload.timings.firstSentenceMs = firstSentenceAtMs;
+              responsePayload.timings.liveTokenStreamed = liveTokensEmitted > 0;
             }
 
-            push({ type: "done", payload: responsePayload });
-          } catch (streamErr: any) {
-            push({
-              type: "error",
-              error: streamErr?.message || "Mascot chat processing failed",
-              correlationId,
-            });
-          } finally {
-            try {
-              controller.close();
-            } catch {
-              // already closed
-            }
-          }
-        },
-      });
+            const text = String(responsePayload.reply || "");
+            const spokenText = String(responsePayload.spokenReply || text);
+
+                if (liveTokensEmitted > 0) {
+                  // Flush any final remaining phrase from live speech buffer
+                  if (isVoice && liveSpeechBuffer.trim().length > 0) {
+                    const cleanedTail = MascotVoiceEngine.cleanTextForSpeech(liveSpeechBuffer);
+                    if (cleanedTail) {
+                      push({
+                        type: "speech_segment",
+                        index: speechSegmentIndex++,
+                        segment: cleanedTail,
+                        correlationId,
+                      });
+                    }
+                  }
+                } else {
+                  // Deterministic / tool-driven reply: emit sentence-aligned speech segments + text deltas
+                  if (isVoice && spokenText) {
+                    const speechChunks = MascotVoiceEngine.splitIntoSpeechChunks(spokenText, 180);
+                    for (let idx = 0; idx < speechChunks.length; idx++) {
+                      push({
+                        type: "speech_segment",
+                        index: idx,
+                        total: speechChunks.length,
+                        segment: speechChunks[idx],
+                        correlationId,
+                      });
+                    }
+                  }
+
+                  const chunkSize = Math.max(24, Math.ceil(text.length / 16));
+                  for (let i = 0; i < text.length; i += chunkSize) {
+                    push({
+                      type: "delta",
+                      delta: text.slice(i, i + chunkSize),
+                      correlationId,
+                    });
+                  }
+                }
+
+                push({ type: "done", payload: responsePayload });
+              } catch (streamErr: any) {
+                push({
+                  type: "error",
+                  error: streamErr?.message || "Mascot chat processing failed",
+                  correlationId,
+                });
+              } finally {
+                try {
+                  controller.close();
+                } catch {
+                  // already closed
+                }
+              }
+            },
+          });
       return new NextResponse(sseStream, {
         status: 200,
         headers: {

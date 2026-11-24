@@ -216,6 +216,95 @@ export class CentralOpenAIProvider implements IAIProvider {
     }
   }
 
+  /**
+   * True token-level streaming via OpenAI Chat Completions (`stream: true`).
+   * Emits tokens incrementally to `onToken` while returning the final usage & text payload.
+   */
+  public async generateTextStream(
+    model: AIModelMetadata,
+    input: AITextGenerationInput,
+    onToken: (delta: string) => void,
+  ): Promise<AITextGenerationOutput> {
+    if (input.tools && input.tools.length > 0) {
+      const res = await this.generateText(model, input);
+      if (res.text) onToken(res.text);
+      return res;
+    }
+
+    const startTime = Date.now();
+    const openai = await this.getClient();
+    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
+    if (input.systemPrompt) messages.push({ role: "system", content: input.systemPrompt });
+    if (input.conversationHistory?.length) {
+      for (const msg of input.conversationHistory) {
+        messages.push({ role: msg.role, content: msg.content });
+      }
+    }
+    messages.push({ role: "user", content: input.prompt });
+
+    const targetModel = model.id || process.env.OPENAI_MODEL || "gpt-4o-mini";
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+
+    try {
+      const stream = await openai.chat.completions.create(
+        {
+          model: targetModel,
+          messages,
+          temperature: input.temperature ?? 0.7,
+          max_tokens: input.maxTokens ?? 2048,
+          stream: true,
+          stream_options: { include_usage: true },
+        },
+        { signal: controller.signal },
+      );
+
+      let rawText = "";
+      let promptTokens = Math.ceil(input.prompt.length / 4);
+      let completionTokens = 0;
+
+      for await (const chunk of stream) {
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) {
+          rawText += delta;
+          onToken(delta);
+        }
+        if (chunk.usage) {
+          promptTokens = chunk.usage.prompt_tokens ?? promptTokens;
+          completionTokens = chunk.usage.completion_tokens ?? completionTokens;
+        }
+      }
+
+      if (!completionTokens) completionTokens = Math.ceil(rawText.length / 4);
+      const totalTokens = promptTokens + completionTokens;
+      const inputCost = (promptTokens / 1000) * model.inputCreditCost;
+      const outputCost = (completionTokens / 1000) * model.outputCreditCost;
+      const creditsConsumed = Math.max(model.minimumCredits, Math.ceil(inputCost + outputCost));
+
+      return {
+        text: rawText,
+        model: targetModel,
+        provider: "OPENAI",
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        creditsConsumed,
+        executionTimeMs: Date.now() - startTime,
+      };
+    } catch (error: any) {
+      const errMsg = String(error?.message || "");
+      const status = error?.status || error?.statusCode;
+      if (status === 429 || errMsg.includes("429") || errMsg.toLowerCase().includes("quota")) {
+        CentralOpenAIProvider.cooldownUntil = Date.now() + 5 * 60_000;
+      } else if (status === 401 || errMsg.includes("401")) {
+        CentralOpenAIProvider.cooldownUntil = Date.now() + 10 * 60_000;
+      }
+      throw new AIPlatformError("GENERATION_FAILED", error.message || "OpenAI streaming failed", 502, error);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   public async generateImage(
     model: AIModelMetadata,
     input: AIImageGenerationInput,

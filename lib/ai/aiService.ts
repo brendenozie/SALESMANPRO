@@ -39,6 +39,7 @@ export class CentralAIService {
   public async generateText(
     input: AITextGenerationInput,
     context: AIExecutionContext,
+    onToken?: (delta: string) => void,
   ): Promise<AITextGenerationOutput> {
     const isAgentFollowUpStep =
       context.actionId === "AGENT_TASK_EXECUTION" && context.stage === "FINAL_SYNTHESIS";
@@ -136,13 +137,28 @@ export class CentralAIService {
         let res: AITextGenerationOutput | null = null;
         if (targetModel.provider === "GROQ") {
           const ready = (await centralGroqProvider.isReady?.()) || centralGroqProvider.isConfigured();
-          if (ready) res = await centralGroqProvider.generateText(targetModel, safeInput);
+          if (ready) {
+            res =
+              onToken && centralGroqProvider.generateTextStream
+                ? await centralGroqProvider.generateTextStream(targetModel, safeInput, onToken)
+                : await centralGroqProvider.generateText(targetModel, safeInput);
+          }
         } else if (targetModel.provider === "GEMINI") {
           const ready = (await centralGeminiProvider.isReady?.()) || centralGeminiProvider.isConfigured();
-          if (ready) res = await centralGeminiProvider.generateText(targetModel, safeInput);
+          if (ready) {
+            res =
+              onToken && centralGeminiProvider.generateTextStream
+                ? await centralGeminiProvider.generateTextStream(targetModel, safeInput, onToken)
+                : await centralGeminiProvider.generateText(targetModel, safeInput);
+          }
         } else if (targetModel.provider === "OPENAI") {
           const ready = (await centralOpenAIProvider.isReady?.()) || centralOpenAIProvider.isConfigured();
-          if (ready) res = await centralOpenAIProvider.generateText(targetModel, safeInput);
+          if (ready) {
+            res =
+              onToken && centralOpenAIProvider.generateTextStream
+                ? await centralOpenAIProvider.generateTextStream(targetModel, safeInput, onToken)
+                : await centralOpenAIProvider.generateText(targetModel, safeInput);
+          }
         }
 
         if (res) {
@@ -469,42 +485,62 @@ export class CentralAIService {
   }
 
   /**
-   * Unified SSE / ReadableStream Text Generation (P2.1).
-   * Streams text chunks progressively while preserving full PromptGuard, IntelligentRouter,
+   * True token-level streaming text generation with full PromptGuard, IntelligentRouter,
    * and single-charge credit settlement guarantees.
+   */
+  public async generateTextStream(
+    input: AITextGenerationInput,
+    context: AIExecutionContext,
+    onToken: (delta: string) => void,
+  ): Promise<AITextGenerationOutput> {
+    return this.generateText(input, context, onToken);
+  }
+
+  /**
+   * Unified SSE / ReadableStream Text Generation (P2.1).
+   * Streams upstream LLM tokens progressively as they arrive while preserving full PromptGuard,
+   * IntelligentRouter, and single-charge credit settlement guarantees.
    */
   public async streamText(
     input: AITextGenerationInput,
     context: AIExecutionContext,
   ): Promise<ReadableStream<Uint8Array>> {
-    const result = await this.generateText(input, context);
     const encoder = new TextEncoder();
-    const content = result.text || "";
-    const chunkSize = Math.max(24, Math.ceil(content.length / 16));
 
     return new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (let i = 0; i < content.length; i += chunkSize) {
-          const slice = content.slice(i, i + chunkSize);
-          const payload = JSON.stringify({
-            type: "delta",
-            delta: slice,
-            model: result.model,
-            provider: result.provider,
+            start: async (controller) => {
+              try {
+                const result = await this.generateTextStream(input, context, (delta) => {
+                  try {
+                    const payload = JSON.stringify({ type: "delta", delta });
+                    controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+                  } catch {
+                    // stream aborted
+                  }
+                });
+                const donePayload = JSON.stringify({
+                  type: "done",
+                  creditsConsumed: result.creditsConsumed,
+                  model: result.model,
+                  provider: result.provider,
+                });
+                controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
+              } catch (err: any) {
+                const errPayload = JSON.stringify({
+                  type: "error",
+                  error: err?.message || "Streaming generation failed",
+                });
+                try {
+                  controller.enqueue(encoder.encode(`data: ${errPayload}\n\n`));
+                } catch { }
+              } finally {
+                try {
+                  controller.close();
+                } catch { }
+              }
+            },
           });
-          controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
         }
-        const donePayload = JSON.stringify({
-          type: "done",
-          creditsConsumed: result.creditsConsumed,
-          model: result.model,
-          provider: result.provider,
-        });
-        controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
-        controller.close();
-      },
-    });
-  }
 
   /**
    * Authoritatively resolves tenant credit cost according to hierarchy:
@@ -514,88 +550,88 @@ export class CentralAIService {
    * 3. Model Registry token-based estimation fallback
    */
   public async resolveTenantCreditCost(
-    actionId: string | undefined,
-    model: AIModelMetadata,
-    tokens: { promptTokens: number; completionTokens: number },
-  ): Promise<number> {
-    if (model.id === "salesmanpro-deterministic-v1" || model.provider === "CUSTOM") {
-      return 0;
-    }
-
-    if (actionId) {
-      try {
-        const config = await (prisma as any).platformAIServiceConfig.findUnique({
-          where: { serviceKey: actionId },
-          select: { creditCost: true, enabled: true },
-        });
-        if (config && typeof config.creditCost === "number") {
-          return Math.max(0, config.creditCost);
+          actionId: string | undefined,
+          model: AIModelMetadata,
+          tokens: { promptTokens: number; completionTokens: number },
+        ): Promise<number> {
+        if (model.id === "salesmanpro-deterministic-v1" || model.provider === "CUSTOM") {
+          return 0;
         }
-      } catch (err) {
-        // Fallback to ActionRegistry if DB check fails
-      }
 
-      const actionDef = ActionRegistry.getAction(actionId);
-      if (actionDef && typeof actionDef.defaultCreditCost === "number") {
-        return Math.max(0, actionDef.defaultCreditCost);
-      }
-    }
+        if (actionId) {
+          try {
+            const config = await (prisma as any).platformAIServiceConfig.findUnique({
+              where: { serviceKey: actionId },
+              select: { creditCost: true, enabled: true },
+            });
+            if (config && typeof config.creditCost === "number") {
+              return Math.max(0, config.creditCost);
+            }
+          } catch (err) {
+            // Fallback to ActionRegistry if DB check fails
+          }
 
-    return modelRegistry.calculateActualCreditCost(model, tokens);
-  }
+          const actionDef = ActionRegistry.getAction(actionId);
+          if (actionDef && typeof actionDef.defaultCreditCost === "number") {
+            return Math.max(0, actionDef.defaultCreditCost);
+          }
+        }
+
+        return modelRegistry.calculateActualCreditCost(model, tokens);
+      }
 
   /**
    * Polls the status of an asynchronous AI generation job.
    */
   public async getGenerationJob(jobId: string, companyId: string) {
-    const job = await prisma.aIGenerationJob.findUnique({
-      where: { id: jobId },
-      include: {
-        company: { select: { id: true, name: true } },
-      },
-    });
+        const job = await prisma.aIGenerationJob.findUnique({
+          where: { id: jobId },
+          include: {
+            company: { select: { id: true, name: true } },
+          },
+        });
 
-    if (!job || job.companyId !== companyId) {
-      throw new AIPlatformError("INVALID_REQUEST", "Generation job not found or unauthorized", 404);
-    }
+        if (!job || job.companyId !== companyId) {
+          throw new AIPlatformError("INVALID_REQUEST", "Generation job not found or unauthorized", 404);
+        }
 
-    return job;
-  }
+        return job;
+      }
 
   /**
    * Lists generation jobs for a tenant.
    */
   public async listGenerationJobs(params: {
-    companyId: string;
-    capability?: AICapability;
-    page?: number;
-    limit?: number;
-  }) {
-    const { companyId, capability, page = 1, limit = 20 } = params;
-    const skip = (page - 1) * limit;
+        companyId: string;
+        capability?: AICapability;
+        page?: number;
+        limit?: number;
+      }) {
+        const { companyId, capability, page = 1, limit = 20 } = params;
+        const skip = (page - 1) * limit;
 
-    const where: any = { companyId };
-    if (capability) where.capability = capability;
+        const where: any = { companyId };
+        if (capability) where.capability = capability;
 
-    const [jobs, total] = await Promise.all([
-      prisma.aIGenerationJob.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-      }),
-      prisma.aIGenerationJob.count({ where }),
-    ]);
+        const [jobs, total] = await Promise.all([
+          prisma.aIGenerationJob.findMany({
+            where,
+            orderBy: { createdAt: "desc" },
+            skip,
+            take: limit,
+          }),
+          prisma.aIGenerationJob.count({ where }),
+        ]);
 
-    return {
-      jobs,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
-  }
-}
+        return {
+          jobs,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        };
+      }
+    }
 
 export const aiService = new CentralAIService();
-export const centralAIService = aiService;
+    export const centralAIService = aiService;

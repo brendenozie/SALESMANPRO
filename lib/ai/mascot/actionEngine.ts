@@ -44,8 +44,9 @@ export class MascotActionEngine {
     approved?: boolean;
     approvalId?: string;
     idempotencyKey?: string;
+    onToken?: (delta: string) => void;
   }): Promise<MascotExecutionResult> {
-    const { capability, entities, context, approved, approvalId, idempotencyKey } = params;
+    const { capability, entities, context, approved, approvalId, idempotencyKey, onToken } = params;
     const { companyId, storeSlug, userId } = context;
 
     // 0. Global Kill Switch Enforcement (Phase 14 Emergency Governance)
@@ -479,7 +480,7 @@ export class MascotActionEngine {
           break;
 
         default:
-          result = await this.handleDefaultSearch(companyId, storeSlug, entities, context);
+          result = await this.handleDefaultSearch(companyId, storeSlug, entities, context, onToken);
           break;
       }
 
@@ -996,10 +997,10 @@ export class MascotActionEngine {
     const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
       ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
       : productName
-      ? await prisma.product.findFirst({
+        ? await prisma.product.findFirst({
           where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
         })
-      : null;
+        : null;
 
     if (!product) {
       return {
@@ -1045,10 +1046,10 @@ export class MascotActionEngine {
     const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
       ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
       : productName
-      ? await prisma.product.findFirst({
+        ? await prisma.product.findFirst({
           where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
         })
-      : null;
+        : null;
 
     if (!product) {
       return {
@@ -1084,10 +1085,10 @@ export class MascotActionEngine {
     const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
       ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
       : productName
-      ? await prisma.product.findFirst({
+        ? await prisma.product.findFirst({
           where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
         })
-      : null;
+        : null;
 
     if (!product) {
       return { success: false, summary: "Could not find the specified product in your store catalog." };
@@ -1637,6 +1638,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     storeSlug: string,
     entities: Record<string, any>,
     context?: MascotContext,
+    onToken?: (delta: string) => void,
   ): Promise<MascotExecutionResult> {
     const query = (entities.query || "").trim();
     const isFullCatalog = entities.isFullCatalogList === true || !query;
@@ -1663,6 +1665,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
         storeSlug,
         entities,
         products,
+        onToken,
       );
     }
 
@@ -1710,6 +1713,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     storeSlug: string,
     entities: Record<string, any>,
     matchingProducts?: Array<{ name: string; sellingPrice: number | null; quantity: number | null }>,
+    onToken?: (delta: string) => void,
   ): Promise<MascotExecutionResult> {
     const rawPrompt = String(entities.query || entities.originalPrompt || "").trim();
     const { sanitized: userPrompt } = PromptGuard.sanitizePlainText(rawPrompt);
@@ -1797,22 +1801,40 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     ];
 
     try {
-      const llmRes = await aiService.generateText(
-        {
-          prompt: activeUserMessage,
-          systemPrompt,
-          conversationHistory: structuredHistory,
-          temperature: 0.45,
-          maxTokens: 600,
-        },
-        {
-          companyId: companyId && companyId !== "platform" && companyId !== "onboarding" ? companyId : "PLATFORM_MASCOT",
-          userId,
-          feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
-          source: "WEB",
-          skipCreditAccounting: true,
-        },
-      );
+      const llmRes = onToken
+        ? await aiService.generateTextStream(
+          {
+            prompt: activeUserMessage,
+            systemPrompt,
+            conversationHistory: structuredHistory,
+            temperature: 0.45,
+            maxTokens: 600,
+          },
+          {
+            companyId: companyId && companyId !== "platform" && companyId !== "onboarding" ? companyId : "PLATFORM_MASCOT",
+            userId,
+            feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
+            source: "WEB",
+            skipCreditAccounting: true,
+          },
+          onToken,
+        )
+        : await aiService.generateText(
+          {
+            prompt: activeUserMessage,
+            systemPrompt,
+            conversationHistory: structuredHistory,
+            temperature: 0.45,
+            maxTokens: 600,
+          },
+          {
+            companyId: companyId && companyId !== "platform" && companyId !== "onboarding" ? companyId : "PLATFORM_MASCOT",
+            userId,
+            feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
+            source: "WEB",
+            skipCreditAccounting: true,
+          },
+        );
 
       let replyText = MascotConversationIntelligence.polishResponseStyle(llmRes?.text || "");
 

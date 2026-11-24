@@ -152,6 +152,81 @@ export class CentralGroqProvider implements IAIProvider {
       clearTimeout(timeoutId);
     }
   }
+
+  /**
+   * True token-level streaming via Groq Chat Completions (`stream: true`).
+   */
+  public async generateTextStream(
+    model: AIModelMetadata,
+    input: AITextGenerationInput,
+    onToken: (delta: string) => void,
+  ): Promise<AITextGenerationOutput> {
+    const startTime = Date.now();
+    const groq = await this.getClient();
+    const messages: Groq.Chat.ChatCompletionMessageParam[] = [];
+    if (input.systemPrompt) messages.push({ role: "system", content: input.systemPrompt });
+    if (input.conversationHistory?.length) {
+      for (const msg of input.conversationHistory) {
+        messages.push({ role: msg.role as any, content: msg.content });
+      }
+    }
+    messages.push({ role: "user", content: input.prompt });
+
+    const targetModel = model.id || process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+
+    try {
+      const stream = await groq.chat.completions.create(
+        {
+          model: targetModel,
+          messages,
+          temperature: input.temperature ?? 0.3,
+          max_tokens: input.maxTokens ?? 2048,
+          stream: true,
+        },
+        { signal: controller.signal },
+      );
+
+      let rawText = "";
+      for await (const chunk of stream) {
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) {
+          rawText += delta;
+          onToken(delta);
+        }
+      }
+
+      const promptTokens = Math.ceil(input.prompt.length / 4);
+      const completionTokens = Math.ceil(rawText.length / 4);
+      const totalTokens = promptTokens + completionTokens;
+      const inputCost = (promptTokens / 1000) * model.inputCreditCost;
+      const outputCost = (completionTokens / 1000) * model.outputCreditCost;
+      const creditsConsumed = Math.max(model.minimumCredits, Math.ceil(inputCost + outputCost));
+
+      return {
+        text: rawText,
+        model: targetModel,
+        provider: "GROQ",
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        creditsConsumed,
+        executionTimeMs: Date.now() - startTime,
+      };
+    } catch (error: any) {
+      const errMsg = String(error?.message || "");
+      const status = error?.status || error?.statusCode;
+      if (status === 401 || errMsg.includes("401")) {
+        CentralGroqProvider.cooldownUntil = Date.now() + 10 * 60_000;
+      } else if (status === 429 || errMsg.includes("429")) {
+        CentralGroqProvider.cooldownUntil = Date.now() + 2 * 60_000;
+      }
+      throw new AIPlatformError("GENERATION_FAILED", error.message || "Groq streaming failed", 502, error);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
 }
 
 export const centralGroqProvider = new CentralGroqProvider();

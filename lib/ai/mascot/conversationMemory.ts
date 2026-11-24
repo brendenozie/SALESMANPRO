@@ -111,7 +111,7 @@ export class MascotConversationMemory {
   }): void {
     const { companyId, userId, role, text, intent, entities, resultData } = params;
     const sessionKey = this.getSessionKey(companyId, userId);
-    
+
     let session = sessionMemoryStore.get(sessionKey);
     if (!session || Date.now() - session.lastActive > SESSION_TTL_MS) {
       session = {
@@ -155,8 +155,8 @@ export class MascotConversationMemory {
         const prodArr = Array.isArray(resultData.products)
           ? resultData.products
           : Array.isArray(resultData.lowStockProducts)
-          ? resultData.lowStockProducts
-          : resultData.lowStock;
+            ? resultData.lowStockProducts
+            : resultData.lowStock;
         session.lastReferencedEntity = {
           type: "products",
           ids: prodArr.map((p: any) => p.id || p._id).filter(Boolean),
@@ -328,7 +328,8 @@ export class MascotConversationMemory {
   }
 
   /**
-   * Layer B: Updates & caches User Preference Memory (voice speed, volume, voice profile, chimes, language).
+   * Layer B: Updates & persists User Preference Memory (in-memory write-through + MongoDB AIAgentMemory).
+   * Enables cross-device sync of voice volume, profile, speed, chimes, and language across Web/Desktop/Android.
    */
   public static updateUserPreferences(
     userId: string,
@@ -357,7 +358,50 @@ export class MascotConversationMemory {
   }
 
   /**
-   * Layer B: Retrieves or initializes User Preference Memory.
+   * Async DB-backed persistence for User Preference Memory via `prisma.aIAgentMemory`.
+   */
+  public static async saveUserPreferencesToDb(
+    userId: string,
+    patch: Partial<Omit<UserPreferenceMemory, "userId" | "updatedAt">>,
+    companyId?: string | null,
+  ): Promise<UserPreferenceMemory> {
+    const updated = this.updateUserPreferences(userId, patch);
+    if (!userId || userId === "anon") return updated;
+
+    const memKey = `mascot_user_prefs:${userId}`;
+    const validCompanyId = isValidObjectId(companyId) ? companyId : null;
+    try {
+      const existing = await prisma.aIAgentMemory.findFirst({
+        where: { key: memKey, scope: "CONVERSATION" },
+        select: { id: true },
+      });
+      if (existing) {
+        await prisma.aIAgentMemory.update({
+          where: { id: existing.id },
+          data: {
+            content: JSON.stringify(updated),
+            metadata: { kind: "USER_VOICE_PREFERENCES", userId } as any,
+          },
+        });
+      } else {
+        await prisma.aIAgentMemory.create({
+          data: {
+            companyId: validCompanyId,
+            scope: "CONVERSATION",
+            key: memKey,
+            content: JSON.stringify(updated),
+            metadata: { kind: "USER_VOICE_PREFERENCES", userId } as any,
+          },
+        });
+      }
+    } catch (err) {
+      console.warn("[MascotConversationMemory] Failed to persist user preferences to DB:", err);
+    }
+    return updated;
+  }
+
+  /**
+   * Layer B: Retrieves User Preference Memory (write-through cache backed by MongoDB AIAgentMemory).
    */
   public static async getUserPreferences(userId: string): Promise<UserPreferenceMemory> {
     if (!userId) {
@@ -367,26 +411,41 @@ export class MascotConversationMemory {
     const cached = userPreferenceCache.get(userId);
     if (cached) return cached;
 
+    const defaults: UserPreferenceMemory = {
+      userId,
+      preferredLanguage: "en-KE",
+      voiceSpeed: 1.0,
+      voiceVolume: 1.0,
+      voiceType: "friendly",
+      chimesEnabled: true,
+      listeningTimeoutSec: 45,
+      conciseResponses: false,
+      updatedAt: Date.now(),
+    };
+
     try {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, name: true, role: true },
-      });
+        const record = await prisma.aIAgentMemory.findFirst({
+          where: { key: `mascot_user_prefs:${userId}`, scope: "CONVERSATION" },
+          select: { content: true, updatedAt: true },
+        });
+        if(record?.content) {
+          const parsed = JSON.parse(record.content);
+          const merged: UserPreferenceMemory = {
+            ...defaults,
+            ...parsed,
+            userId,
+            updatedAt: record.updatedAt ? new Date(record.updatedAt).getTime() : Date.now(),
+          };
+          userPreferenceCache.set(userId, merged);
+          return merged;
+        }
+      } catch {
+        // fallback to defaults
+      }
 
-      const prefs: UserPreferenceMemory = {
-        userId,
-        preferredLanguage: "en-US",
-        voiceSpeed: 1.0,
-        conciseResponses: false,
-        updatedAt: Date.now(),
-      };
-
-      userPreferenceCache.set(userId, prefs);
-      return prefs;
-    } catch {
-      return { userId, updatedAt: Date.now() };
+      userPreferenceCache.set(userId, defaults);
+      return defaults;
     }
-  }
 
   /**
    * Layer C: Live Business Context Snapshot.

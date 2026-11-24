@@ -25,6 +25,12 @@ export interface IAIProvider {
     input: AITextGenerationInput,
   ): Promise<AITextGenerationOutput>;
 
+  generateTextStream?(
+    model: AIModelMetadata,
+    input: AITextGenerationInput,
+    onToken: (delta: string) => void,
+  ): Promise<AITextGenerationOutput>;
+
   generateImage?(
     model: AIModelMetadata,
     input: AIImageGenerationInput,
