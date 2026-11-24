@@ -52,7 +52,7 @@ const listingWhere = {
 
 async function getHandler() {
   try {
-    const cacheKey = "shop:homepage:v4";
+    const cacheKey = "shop:homepage:v5";
 
     const response = await fetchWithCache(
       cacheKey,
@@ -66,7 +66,7 @@ async function getHandler() {
               { domain: "www.ghuba.shop" },
             ],
           },
-          select: { id: true },
+          select: { id: true, logoUrl: true },
         });
 
         let heroSlides: any[] = [];
@@ -190,18 +190,19 @@ async function getHandler() {
           }),
           featuredCategory
             ? prisma.marketplaceListings.findMany({
-                where: {
-                  ...listingWhere,
-                  productCategoryId: featuredCategory.id,
-                },
-                take: 12,
-                orderBy: { createdAt: "desc" },
-                select: listingSelect,
-              })
+              where: {
+                ...listingWhere,
+                productCategoryId: featuredCategory.id,
+              },
+              take: 12,
+              orderBy: { createdAt: "desc" },
+              select: listingSelect,
+            })
             : Promise.resolve([]),
         ]);
 
         return {
+          brandLogoUrl: ghubaCompany?.logoUrl ?? null,
           heroSlides,
           categories,
           flashDeals,
