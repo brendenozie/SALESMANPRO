@@ -97,21 +97,31 @@ export async function POST(req: NextRequest) {
         name?: string;
         picture?: string;
         aud?: string;
+        azp?: string;
       };
 
-      const expectedClientId = process.env.GOOGLE_CLIENT_ID;
-      if (expectedClientId && tokenInfo.aud && tokenInfo.aud !== expectedClientId) {
-        // Also allow Android client IDs if configured
-        const allowedAuds = (process.env.GOOGLE_MOBILE_CLIENT_IDS || "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (!allowedAuds.includes(tokenInfo.aud)) {
-          return NextResponse.json(
-            { success: false, error: "Google token audience mismatch." },
-            { status: 401, headers: CORS_HEADERS }
-          );
-        }
+      const allowedAuds = new Set(
+        [
+          process.env.GOOGLE_CLIENT_ID,
+          "966378031758-vb3cuqfvlf5dh8al9hqctnd84q5qbflp.apps.googleusercontent.com",
+          "966378031758-mg4ia8mafdgqgpmaj72codssp5oe921r.apps.googleusercontent.com",
+          "966378031758-h40ms9e34vm4ihmtmlg5c65gvk88s2t6.apps.googleusercontent.com",
+          ...(process.env.GOOGLE_MOBILE_CLIENT_IDS || "").split(","),
+        ]
+          .map((s) => (s || "").trim())
+          .filter(Boolean)
+      );
+
+      if (
+        allowedAuds.size > 0 &&
+        tokenInfo.aud &&
+        !allowedAuds.has(tokenInfo.aud) &&
+        (!tokenInfo.azp || !allowedAuds.has(tokenInfo.azp))
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Google token audience mismatch." },
+          { status: 401, headers: CORS_HEADERS }
+        );
       }
 
       if (!tokenInfo.email || (tokenInfo.email_verified !== true && tokenInfo.email_verified !== "true")) {
