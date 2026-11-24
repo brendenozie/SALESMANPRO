@@ -62,6 +62,13 @@ export default function CourseDetailView({ course, storeFormData }: any) {
         return;
       }
       const json = await res.json();
+      if (res.status === 402 && slug) {
+        const qp = new URLSearchParams({ courseId: course.id });
+        if (appliedCoupon) qp.set("couponCode", appliedCoupon);
+        if (appliedAward) qp.set("awardCode", appliedAward);
+        router.push(`/site/${slug}/courses/checkout?${qp.toString()}`);
+        return;
+      }
       if (!res.ok || !json.success) {
         setEnrollError(json.message || "Unable to enrol in this course.");
         return;

@@ -1,5 +1,6 @@
 // app/api/payments/[gateway]/initiate/route.ts
 import { NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
 import { resolvePaymentConfiguration, PaymentProvider } from "@/lib/payments/resolver";
 import { initiateMpesaPayment } from "@/lib/payments/mpesa";
 import { initiatePaystackPayment } from "@/lib/payments/paystack";
@@ -38,15 +39,38 @@ export async function POST(req: Request, { params }: { params: { gateway: string
   if (!parsedBody.success) {
     return parsedBody.response;
   }
-  const { companyId, order, email, phone, mpesaPhone } = parsedBody.data as any;
+  const { companyId, order: clientOrder, orderId: rawOrderId, trackingNumber: rawTracking, email, phone, mpesaPhone } = parsedBody.data as any;
 
+  // Authoritative DB order lookup — NEVER trust client-supplied order totals or status
+  const lookupOrderId = rawOrderId || clientOrder?.id;
+  const lookupTracking = rawTracking || clientOrder?.trackingNumber;
+  const dbOrder = await prisma.customerOrder.findFirst({
+    where: lookupOrderId && /^[0-9a-fA-F]{24}$/.test(String(lookupOrderId))
+      ? { id: String(lookupOrderId) }
+      : lookupTracking
+        ? { trackingNumber: String(lookupTracking) }
+        : { id: "000000000000000000000000" },
+  });
+
+  if (!dbOrder) {
+    return NextResponse.json(
+      { success: false, error: "Authoritative order not found. Create an order before initiating payment." },
+      { status: 404 }
+    );
+  }
+  if (dbOrder.paymentStatus === "COMPLETED" || dbOrder.status === "PAID") {
+    return NextResponse.json({ success: false, error: "Order is already paid." }, { status: 409 });
+  }
+
+  const order = dbOrder;
+  const authoritativeCompanyId = dbOrder.companyId || companyId;
   const gwUpper = gateway.toUpperCase() as PaymentProvider;
 
   try {
     const resolved = await resolvePaymentConfiguration({
       purpose: "ORDER",
       provider: gwUpper === ("GHUBA" as any) ? "PAYSTACK" : gwUpper,
-      storeId: companyId,
+      storeId: authoritativeCompanyId,
     });
 
     switch (gateway.toLowerCase()) {

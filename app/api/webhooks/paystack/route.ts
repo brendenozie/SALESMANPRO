@@ -115,6 +115,25 @@ export async function POST(req: Request) {
               const purpose = data.metadata?.purpose;
 
               // =========================================================================
+              // 0. SPONSOR FUNDING DEPOSIT AUTO-VERIFICATION (SPON-*)
+              // =========================================================================
+              if (reference.startsWith("SPON-") || data.metadata?.sponsorFundingId) {
+                try {
+                  const { autoVerifySponsorFundingByReference } = await import("@/lib/benefits/fundingService");
+                  const verified = await autoVerifySponsorFundingByReference({
+                    paymentReference: reference,
+                    providerTransactionId: String(data.id || reference),
+                    paidAmount: amountInUnits,
+                  });
+                  if (verified) {
+                    return NextResponse.json({ ok: true, message: "Sponsor funding verified and credited" });
+                  }
+                } catch (sponErr: any) {
+                  console.warn("[PAYSTACK_WEBHOOK] Sponsor funding auto-verify warning:", sponErr?.message || sponErr);
+                }
+              }
+
+              // =========================================================================
               // 1. AI CREDIT TOP-UP RECONCILIATION
               // =========================================================================
               if (purpose === "AI_CREDIT_TOPUP" || reference.startsWith("AICRED-")) {

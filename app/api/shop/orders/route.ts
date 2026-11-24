@@ -135,6 +135,14 @@ export const POST = withApiHandler(
       }
 
       const data = parsed.data;
+      const optCheck = String(data.paymentOption || "").toLowerCase();
+      if (optCheck === "cash" || optCheck === "split" || String(data.source || "").toUpperCase() === "POS") {
+        const callerRole = String(context?.user?.role || "").toUpperCase();
+        const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
+        if (!context?.user?.id || !isStaffCaller) {
+          return response({ success: false, error: "Staff authentication required for counter/POS immediate payment." }, 403);
+        }
+      }
 
       /**
        * --------------------------------------------------

@@ -3,7 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -32,18 +32,27 @@ async function handlePatch(
   }
 
   const { showOnGhuba, ghubaAdminApproved, ghubaStatus } = body;
+  const role = String(context.user?.role || "").toUpperCase();
+  const isGlobalMod = role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
 
   try {
+    const existing = await prisma.marketplaceListings.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!existing) return formatResponse(false, null, "Listing not found", 404);
+    if (!isGlobalMod) {
+      const scope = await resolveAuthorizedCompany(context.user, existing.companyId);
+      if (!scope.authorized) return formatResponse(false, null, "Forbidden: cross-tenant listing modification denied", 403);
+      if (ghubaAdminApproved !== undefined || ghubaStatus !== undefined) {
+        return formatResponse(false, null, "Only Ghuba administrators can moderate approval status", 403);
+      }
+    }
     const updatedListing = await prisma.marketplaceListings.update({
       where: { id },
       data: {
         ...(showOnGhuba !== undefined && { showOnGhuba }),
-        ...(ghubaAdminApproved !== undefined && { ghubaAdminApproved }),
-        ...(ghubaStatus !== undefined && { ghubaStatus }),
-        // If status is APPROVED, we automatically ensure adminApproved is true
-        ...(ghubaStatus === "APPROVED" && { ghubaAdminApproved: true }),
-        // If status is REJECTED, we might want to hide it automatically
-        ...(ghubaStatus === "REJECTED" && { showOnGhuba: false }),
+        ...(isGlobalMod && ghubaAdminApproved !== undefined && { ghubaAdminApproved }),
+        ...(isGlobalMod && ghubaStatus !== undefined && { ghubaStatus }),
+        ...(isGlobalMod && ghubaStatus === "APPROVED" && { ghubaAdminApproved: true }),
+        ...(isGlobalMod && ghubaStatus === "REJECTED" && { showOnGhuba: false }),
       },
     });
 

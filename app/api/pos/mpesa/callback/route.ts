@@ -9,10 +9,10 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const posBodySchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const parsedBody = await parseJsonBody(req, posBodySchema);
     if (!parsedBody.success) return parsedBody.response;
@@ -22,8 +22,11 @@ export async function POST(req: NextRequest) {
     if (callbackSecret) {
       const signature = req.headers.get('x-callback-signature') || '';
       const expected = crypto.createHmac('sha256', callbackSecret).update(JSON.stringify(body)).digest('hex');
-      if (signature && signature !== expected) {
-        console.warn('[POS_MPESA_CALLBACK_WARN] Signature mismatch');
+      const sigBuf = Buffer.from(signature, 'utf8');
+      const expBuf = Buffer.from(expected, 'utf8');
+      if (!signature || sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        console.warn('[POS_MPESA_CALLBACK_REJECTED] Missing or invalid signature');
+        return NextResponse.json({ success: false, error: 'Invalid callback signature' }, { status: 401 });
       }
     }
 

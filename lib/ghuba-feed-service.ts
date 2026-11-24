@@ -943,10 +943,19 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
       ? `${new Date(lastItem.createdAt || Date.now()).toISOString()}_${lastItem.id}`
       : null;
 
+  // Server-side Unified Benefits enrichment (hasGrant, isSponsored, activeBenefitLabel)
+  let enrichedItems = items;
+  try {
+    const { enrichListingsWithBenefits } = await import("@/lib/benefits/listingEnrichment");
+    enrichedItems = (await enrichListingsWithBenefits(items)) as any;
+  } catch (benErr) {
+    console.warn("[GhubaFeed] Benefit enrichment warning:", benErr);
+  }
+
   return {
-    items,
+    items: enrichedItems,
     nextCursor,
-    hasMore: hasMore && items.length > 0,
+    hasMore: hasMore && enrichedItems.length > 0,
   };
 }
 

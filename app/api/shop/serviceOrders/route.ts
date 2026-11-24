@@ -273,6 +273,14 @@ export const POST = withApiHandler(
        * --------------------------------------------------
        */
       let payment: any;
+      const svcOpt = String(data.paymentOption || "").toLowerCase();
+      if (isPos || svcOpt === "cash" || svcOpt === "split") {
+        const callerRole = String(context?.user?.role || "").toUpperCase();
+        const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
+        if (!context?.user?.id || !isStaffCaller) {
+          return response({ success: false, error: "Staff authentication required for POS / counter payment completion." }, 403);
+        }
+      }
       if (isPos && incoming.transactionReference && data.paymentOption === "mpesa") {
         payment = await syncAuthoritativePayment({
           orderId: result.order.id,

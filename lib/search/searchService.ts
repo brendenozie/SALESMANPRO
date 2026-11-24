@@ -308,6 +308,14 @@ export class SearchService {
       }
     }
 
+    // 5b. Server-side Unified Benefits enrichment (hasGrant, isSponsored, activeBenefitLabel)
+    try {
+      const { enrichListingsWithBenefits } = await import("@/lib/benefits/listingEnrichment");
+      results = (await enrichListingsWithBenefits(results, (filters as any)?.benefit)) as any;
+    } catch (benErr) {
+      console.warn("[SearchService] Benefit enrichment warning:", benErr);
+    }
+
     // 6. Zero-result alternatives and recommendations
     let suggestions: SearchResponseDTO["suggestions"] = undefined;
     if (totalCount === 0 && cleanQuery) {

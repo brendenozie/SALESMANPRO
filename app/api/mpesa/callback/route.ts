@@ -37,8 +37,11 @@ export async function POST(req: Request) {
     if (callbackSecret) {
       const signature = req.headers.get("x-callback-signature") || "";
       const expected = crypto.createHmac("sha256", callbackSecret).update(JSON.stringify(body)).digest("hex");
-      if (signature && signature !== expected) {
-        console.warn("[MPESA_CALLBACK_WARN] Signature mismatch");
+      const sigBuf = Buffer.from(signature, "utf8");
+      const expBuf = Buffer.from(expected, "utf8");
+      if (!signature || sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        console.warn("[MPESA_CALLBACK_REJECTED] Missing or invalid callback signature");
+        return NextResponse.json({ success: false, error: "Invalid callback signature" }, { status: 401 });
       }
     }
 

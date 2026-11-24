@@ -8,7 +8,8 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request: Request) => {
+export const GET = withApiHandler(async (request: Request, context: any) => {
+  const auth = { success: Boolean(context?.user?.id), user: context?.user as any, error: "Unauthorized" };
   const auth = await verifyAuth(request);
   if (!auth.success || !auth.user?.id) {
     return formatResponse(false, null, auth.error || "Unauthorized", 401);
@@ -50,6 +51,8 @@ export const GET = withApiHandler(async (request: Request) => {
 });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
+  const auth = { success: Boolean(context?.user?.id), user: context?.user as any, error: "Unauthorized" };
+  if (!auth.success || !auth.user?.id) return formatResponse(false, null, "Authentication required", 401);
   const parsed_body = await parseJsonBody(request, requestPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;

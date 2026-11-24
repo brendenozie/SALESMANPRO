@@ -3,6 +3,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -19,13 +20,14 @@ const formatDiscount = (value: number, type: string) => {
 };
 
 // GET /api/admin/[adminSlug]/promotions
-export const GET = withApiHandler(async (request: Request) => {
+export const GET = withApiHandler(async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-
-  if (!companyId) {
-    return formatResponse(false, null, "companyId is required", 400);
+  const requestedCompanyId = searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status || 403);
   }
+  const companyId = scope.companyId;
 
   const cacheKey = buildTenantCacheKey(companyId, "promotion-discount", {});
 
@@ -80,11 +82,12 @@ export const GET = withApiHandler(async (request: Request) => {
 // POST /api/admin/[adminSlug]/promotions
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
-
-  if (!companyId) {
-    return formatResponse(false, null, "companyId is required", 400);
+  const requestedCompanyId = context.companyId || searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status || 403);
   }
+  const companyId = scope.companyId;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;

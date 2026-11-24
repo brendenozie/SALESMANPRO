@@ -1,21 +1,21 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
+Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3837** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3840** |
 | App Router Pages (`app/**/page.*`) | **1400** |
-| API Route Handler Files (`app/**/route.*`) | **1474** |
-| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2434** |
+| API Route Handler Files (`app/**/route.*`) | **1477** |
+| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2437** |
 | Server Action Files (`"use server"`) | **3** |
 | Exported Server Action Functions | **3** |
 | App Router Layouts (`app/**/layout.*`) | **36** |
 | Legacy Pages Router Files (`pages/`) | **0** |
 | Critical Un-toggleable Infrastructure Routes | **64** |
-| Routes With Server or Middleware Protection | **2794** |
+| Routes With Server or Middleware Protection | **2800** |
 | Routes With Insufficient Protection Signals | **6** |
 | Routes With Module Dependencies | **380** |
 | Overlapping / Duplicate Route Policy Groups | **19** |
@@ -29,7 +29,7 @@ Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 | `STORE_TENANT` | 158 |
 | `ADMIN` | 1892 |
 | `SUPER_ADMIN` | 139 |
-| `API` | 624 |
+| `API` | 627 |
 | `INTERNAL_SYSTEM` | 26 |
 | `DEVELOPMENT_TESTING` | 19 |
 | `MOBILE_DESKTOP` | 52 |
@@ -39,7 +39,7 @@ Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1284 |
+| `LOW` | 1287 |
 | `MEDIUM` | 1312 |
 | `HIGH` | 1048 |
 | `CRITICAL` | 193 |
@@ -50,11 +50,11 @@ Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 | Vertical | Entries |
 |---|---|
 | `commerce` | 2053 |
-| `platform` | 437 |
+| `platform` | 439 |
 | `ai` | 198 |
 | `realestate` | 173 |
 | `logistics` | 142 |
-| `education` | 140 |
+| `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
@@ -74,7 +74,7 @@ Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 | `ai` | 198 |
 | `property` | 173 |
 | `logistics` | 142 |
-| `education` | 140 |
+| `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
@@ -89,10 +89,10 @@ Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 | `subscriptions` | 30 |
 | `documents` | 26 |
 | `clients` | 24 |
+| `benefits` | 24 |
 | `super-admin.route-access` | 24 |
 | `admin.db` | 23 |
 | `auth` | 22 |
-| `benefits` | 22 |
 | `notifications` | 22 |
 | `super-admin.ai` | 21 |
 | `admin.dashboard` | 21 |

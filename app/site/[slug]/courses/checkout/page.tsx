@@ -1,146 +1,257 @@
-// app/[slug]/checkout/page.tsx
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import Section from '@/components/site/Section/Section';
-import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { CreditCardIcon, MapPinIcon, CheckIcon } from '@heroicons/react/24/outline';
-import { useStore } from '@/contexts/StoreContext';
-import { useStateContext } from '@/contexts/ContextProvider';
+import React, { useState, useEffect } from "react";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  AcademicCapIcon,
+  DevicePhoneMobileIcon,
+  CreditCardIcon,
+  CheckCircleIcon,
+  ShieldCheckIcon,
+  ArrowLeftIcon,
+} from "@heroicons/react/24/outline";
+import { CheckoutBenefitsPanel, EvaluatedBreakdown } from "@/components/benefits/CheckoutBenefitsPanel";
 
-export default function CheckoutPage() {
-  const store  = useStore();
-  const { cart } = useStateContext();
-  const [step, setStep] = useState(1);
+export default function CourseCheckoutPage() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const slug = String(params?.slug || "");
+  const courseId = searchParams.get("courseId") || "";
+  const initialCoupon = searchParams.get("couponCode") || "";
+  const initialAward = searchParams.get("awardCode") || "";
 
-  // Shipping form state
-  const [address, setAddress] = useState({ fullName: '', street: '', city: '', postal: '' });
-  // Payment form state
-  const [payment, setPayment] = useState({ cardNumber: '', expiry: '', cvv: '' });
+  const [courseTitle, setCourseTitle] = useState("Course Enrollment");
+  const [coursePrice, setCoursePrice] = useState<number>(0);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [loadingCourse, setLoadingCourse] = useState(true);
 
-  const total = 100;//cart.reduce(({sum, item}:any) => sum + item.price * item.quantity, 0);
+  const [couponCode, setCouponCode] = useState(initialCoupon);
+  const [awardCode, setAwardCode] = useState(initialAward);
+  const [breakdown, setBreakdown] = useState<EvaluatedBreakdown | null>(null);
 
-  const next = () => setStep(s => Math.min(s + 1, 3));
-  const prev = () => setStep(s => Math.max(s - 1, 1));
+  const [paymentOption, setPaymentOption] = useState<"mpesa" | "paystack">("mpesa");
+  const [phone, setPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [completed, setCompleted] = useState(false);
 
-  if (!store) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl">Store not found</p>
-      </div>
-    );
+  useEffect(() => {
+    if (!courseId) {
+      setLoadingCourse(false);
+      return;
+    }
+    fetch("/api/benefits/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        resourceType: "COURSE",
+        resourceId: courseId,
+        couponCode: initialCoupon || undefined,
+        awardCode: initialAward || undefined,
+      }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && j.data?.breakdown) {
+          setBreakdown(j.data.breakdown);
+          setCoursePrice(j.data.breakdown.originalPrice);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingCourse(false));
+  }, [courseId, initialCoupon, initialAward]);
+
+  async function handleCheckout(e: React.FormEvent) {
+    e.preventDefault();
+    if (!courseId) return;
+    setSubmitting(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const isZero = breakdown?.isZeroPayment || coursePrice <= 0;
+      const res = await fetch("/api/lms/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          companyId: companyId || undefined,
+          paymentOption: isZero ? "benefit_grant" : paymentOption,
+          phone: phone.trim() || undefined,
+          couponCode: couponCode.trim() || undefined,
+          awardCode: awardCode.trim() || undefined,
+          callbackOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
+        }),
+      });
+      if (res.status === 401) {
+        router.push(`/signin?callbackUrl=${encodeURIComponent(window.location.href)}`);
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setError(json?.message || "Checkout could not be completed.");
+        return;
+      }
+      if (json.data?.authorizationUrl) {
+        window.location.href = json.data.authorizationUrl;
+        return;
+      }
+      if (json.data?.completed) {
+        setCompleted(true);
+        setSuccessMsg("Your enrollment is now active! You can start learning immediately.");
+      } else {
+        setSuccessMsg(
+          json.message ||
+            "M-Pesa STK Push sent! Complete the prompt on your phone — your course access unlocks automatically once confirmed."
+        );
+      }
+    } catch {
+      setError("Network error while processing course checkout.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
+  const finalDue = breakdown ? breakdown.finalPayableAmount : coursePrice;
+  const isZero = breakdown ? breakdown.isZeroPayment : coursePrice <= 0;
+
   return (
-    <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
-      <Section title="Checkout" background="none">
-        {/* Stepper */}
-        <div className="flex justify-center space-x-4 mb-8">
-          {[1, 2, 3].map(s => (
-            <div key={s} className="flex items-center">
-              <motion.div
-                animate={{ scale: step === s ? 1.2 : 1 }}
-                className={
-                  `w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ` +
-                  (step >= s ? 'bg-blue-600 text-white' : 'bg-gray-300 text-gray-600')
-                }
-              >{s}</motion.div>
-              {s < 3 && <div className="w-12 h-px bg-gray-300"></div>}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-10 px-4">
+      <div className="max-w-3xl mx-auto space-y-6">
+        <Link
+          href={courseId ? `/site/${slug}/courses/products/${courseId}` : `/site/${slug}/courses/products`}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600"
+        >
+          <ArrowLeftIcon className="h-4 w-4" /> Back to Course
+        </Link>
+
+        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div className="p-2.5 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+              <AcademicCapIcon className="h-6 w-6" />
             </div>
-          ))}
-        </div>
-
-        {/* Steps */}
-        <div className="max-w-3xl mx-auto bg-white dark:bg-gray-800 rounded-xl shadow-md p-6">
-          {step === 1 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <MapPinIcon className="w-6 h-6 mr-2" /> Shipping Address
-              </h2>
-              <div className="space-y-4">
-                {['fullName', 'street', 'city', 'postal'].map(field => (
-                  <input
-                    key={field}
-                    type="text"
-                    placeholder={field.replace(/([A-Z])/g, ' $1').trim()}
-                    value={address[field as keyof typeof address]}
-                    onChange={e => setAddress({ ...address, [field]: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {step === 2 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <CreditCardIcon className="w-6 h-6 mr-2" /> Payment Details
-              </h2>
-              <div className="space-y-4">
-                <input
-                  type="text"
-                  placeholder="Card Number"
-                  value={payment.cardNumber}
-                  onChange={e => setPayment({ ...payment, cardNumber: e.target.value })}
-                  className="w-full border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-                <div className="flex space-x-4">
-                  <input
-                    type="text"
-                    placeholder="MM/YY"
-                    value={payment.expiry}
-                    onChange={e => setPayment({ ...payment, expiry: e.target.value })}
-                    className="flex-1 border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                  <input
-                    type="text"
-                    placeholder="CVV"
-                    value={payment.cvv}
-                    onChange={e => setPayment({ ...payment, cvv: e.target.value })}
-                    className="w-24 border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {step === 3 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <CheckIcon className="w-6 h-6 mr-2" /> Review & Confirm
-              </h2>
-              <div className="space-y-4">
-                {cart.map((item:any) => (
-                  <div key={item.id} className="flex justify-between items-center">
-                    <span>{item.name} x{item.quantity}</span>
-                    <span>${(item.price * item.quantity).toFixed(2)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between font-semibold border-t pt-2">
-                  <span>Total</span>
-                  <span>${total.toFixed(2)}</span>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Navigation Buttons */}
-          <div className="flex justify-between mt-6">
-            {step > 1 ? (
-              <button onClick={prev} className="px-4 py-2 border rounded">Back</button>
-            ) : <div />}
-
-            {step < 3 ? (
-              <button onClick={next} className="px-4 py-2 bg-blue-600 text-white rounded">Next</button>
-            ) : (
-              <button className="px-4 py-2 bg-green-600 text-white rounded">Place Order</button>
-            )}
+            <div>
+              <h1 className="text-xl font-black tracking-tight">{courseTitle}</h1>
+              <p className="text-xs text-slate-500">
+                Apply a scholarship award or coupon, then complete any remaining co-payment securely.
+              </p>
+            </div>
           </div>
+
+          {!courseId ? (
+            <div className="p-6 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-xs font-semibold text-amber-800 dark:text-amber-300">
+              No course selected. Please open a course page to start enrollment checkout.
+            </div>
+          ) : loadingCourse ? (
+            <div className="h-40 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          ) : (
+            <form onSubmit={handleCheckout} className="space-y-6">
+              <CheckoutBenefitsPanel
+                resourceType="COURSE"
+                resourceId={courseId}
+                originalPrice={coursePrice}
+                onBreakdownChange={({ breakdown: bd, couponCode: cp, awardCode: aw }) => {
+                  setBreakdown(bd);
+                  setCouponCode(cp);
+                  setAwardCode(aw);
+                }}
+              />
+
+              {!isZero && (
+                <div className="space-y-4">
+                  <h2 className="text-sm font-black">Select Co-Payment Method</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOption("mpesa")}
+                      className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                        paymentOption === "mpesa"
+                          ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30"
+                          : "border-slate-200 dark:border-slate-800"
+                      }`}
+                    >
+                      <DevicePhoneMobileIcon className="h-5 w-5 text-emerald-600" />
+                      <div>
+                        <div className="text-xs font-black">M-Pesa STK Push</div>
+                        <div className="text-[11px] text-slate-500">Instant Safaricom mobile prompt</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOption("paystack")}
+                      className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                        paymentOption === "paystack"
+                          ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30"
+                          : "border-slate-200 dark:border-slate-800"
+                      }`}
+                    >
+                      <CreditCardIcon className="h-5 w-5 text-indigo-600" />
+                      <div>
+                        <div className="text-xs font-black">Card / Paystack</div>
+                        <div className="text-[11px] text-slate-500">Visa, Mastercard, Mobile Money</div>
+                      </div>
+                    </button>
+                  </div>
+
+                  {paymentOption === "mpesa" && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                        M-Pesa Phone Number
+                      </label>
+                      <input
+                        required
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="07XX XXX XXX or +2547XXXXXXXX"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {error && (
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              {successMsg && (
+                <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                    <CheckCircleIcon className="h-5 w-5 shrink-0" />
+                    <span>{successMsg}</span>
+                  </div>
+                  <Link
+                    href={`/admin/${slug}/learn/${courseId}`}
+                    className="inline-block px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                  >
+                    Open Course Player
+                  </Link>
+                </div>
+              )}
+
+              {!completed && (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-black flex items-center justify-center gap-2 transition-colors"
+                >
+                  <ShieldCheckIcon className="h-5 w-5" />
+                  {submitting
+                    ? "Processing..."
+                    : isZero
+                      ? "Complete Fully Funded Enrollment (KES 0)"
+                      : `Pay Co-Payment: KES ${Number(finalDue).toLocaleString()}`}
+                </button>
+              )}
+            </form>
+          )}
         </div>
-      </Section>
-      <NewsletterSection />
+      </div>
     </div>
   );
 }

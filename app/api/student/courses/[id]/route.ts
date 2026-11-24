@@ -9,7 +9,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { formatResponse } from "@/lib/formatResponse";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -60,6 +60,10 @@ const putHandler = async (request: Request, context: any) => {
     const body = parsed_body.data as any;
     const { academicLevelIds, ...dataToUpdate } = body as { academicLevelIds?: string[]; [key: string]: any };
 
+    const existingCourse = await prisma.course.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!existingCourse) return formatResponse(false, null, "Course not found", 404);
+    const scope = await resolveAuthorizedCompany(context.user, existingCourse.companyId);
+    if (!scope.authorized) return formatResponse(false, null, "Forbidden", 403);
     // Update direct fields
     await prisma.course.update({
       where: { id },
@@ -150,6 +154,6 @@ const deleteHandler = async (request: Request, { params }: { params: { id: strin
 
 // Export withApiHandler wrappers
 export const GET = withApiHandler(getHandler);
-export const PUT = withApiHandler(putHandler);
-export const DELETE = withApiHandler(deleteHandler);
+export const PUT = withApiHandler(putHandler, { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "EDUCATOR", "HEADTEACHER", "STAFF"] });
+export const DELETE = withApiHandler(deleteHandler, { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "EDUCATOR", "HEADTEACHER"] });
 

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -14,8 +16,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
   }
 
-  const companyId = req.nextUrl.searchParams.get("companyId");
-  if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+  const auth = await verifyAuth(req);
+  if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const reqCompanyId = req.nextUrl.searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
+  if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+  const companyId = scope.companyId;
 
   try {
     const program = await prisma.loyaltyProgram.findUnique({ where: { companyId } });
@@ -53,8 +59,12 @@ export async function PUT(req: NextRequest) {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { companyId, ...data } = body;
-    if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const { companyId: reqCompanyId, ...data } = body;
+    const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
+    if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+    const companyId = scope.companyId;
 
     const program = await prisma.loyaltyProgram.upsert({
       where: { companyId },
@@ -79,7 +89,12 @@ export async function POST(req: NextRequest) {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { companyId, consumerId, orderId, action, points: rawPoints, orderTotal, amount } = body;
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const { companyId: reqCompanyId, consumerId, orderId, action, points: rawPoints, orderTotal, amount } = body;
+    const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
+    if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+    const companyId = scope.companyId;
     if (!companyId || !consumerId) {
       return NextResponse.json({ error: "companyId and consumerId required" }, { status: 400 });
     }

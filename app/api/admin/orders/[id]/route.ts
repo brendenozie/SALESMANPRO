@@ -6,7 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 type RouteParams = { params: Promise<{ id: string }> };
 
 async function handleUpdateWholeOrder(req: Request, context: any) {
@@ -16,23 +16,33 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
     }
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status") as OrderStatus;
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const requestedCompanyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const riderId = searchParams.get("riderId");
 
-  if (!orderId || !status || !companyId) {
+  const tenantScope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
+  if (!tenantScope.authorized || !tenantScope.companyId) {
+    return formatResponse(false, null, tenantScope.error || "Forbidden", tenantScope.status || 403);
+  }
+  const companyId = tenantScope.companyId;
+
+  if (!orderId || !status) {
     return formatResponse(
       false,
       null,
-      "Missing orderId, status, or companyId",
+      "Missing orderId or status",
       400,
     );
   }
 
   try {
-    const existingOrder = await prisma.customerOrder.findUnique({
-      where: { id: orderId },
-      select: { id: true, status: true },
+    const existingOrder = await prisma.customerOrder.findFirst({
+      where: { id: orderId, companyId },
+      select: { id: true, status: true, companyId: true },
     });
+
+    if (!existingOrder) {
+      return formatResponse(false, null, "Order not found for this tenant", 404);
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.customerOrder.update({
@@ -77,4 +87,4 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
   }
 }
 
-export const PUT = withApiHandler(handleUpdateWholeOrder);
+export const PUT = withApiHandler(handleUpdateWholeOrder, { requireAuth: true });

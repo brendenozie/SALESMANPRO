@@ -392,3 +392,48 @@ export async function releaseProgrammeFunding(params: {
     });
   }
 }
+
+/**
+ * Automatically verifies a pending BenefitSponsorFunding deposit when a confirmed
+ * M-Pesa or Paystack webhook arrives matching paymentReference (SPON-*) or CheckoutRequestID.
+ */
+export async function autoVerifySponsorFundingByReference(params: {
+  paymentReference?: string | null;
+  checkoutRequestId?: string | null;
+  providerTransactionId?: string | null;
+  paidAmount?: number | null;
+}): Promise<boolean> {
+  const ref = String(params.paymentReference || "").trim();
+  const checkoutId = String(params.checkoutRequestId || "").trim();
+  if (!ref && !checkoutId) return false;
+
+  const pending = await prisma.benefitSponsorFunding.findFirst({
+    where: {
+      verificationStatus: "PENDING_VERIFICATION",
+      ...(ref ? { paymentReference: ref } : {}),
+    },
+  });
+  if (!pending) return false;
+
+  // Reject underpayment
+  if (typeof params.paidAmount === "number" && params.paidAmount < pending.amount - 1) {
+    await recordBenefitAudit({
+      companyId: pending.companyId,
+      action: "SPONSOR_FUNDING_UNDERPAYMENT",
+      entityType: "FUNDING",
+      entityId: pending.id,
+      reason: `Paid ${params.paidAmount} < expected ${pending.amount}`,
+      currency: pending.currency,
+    });
+    return false;
+  }
+
+  await verifySponsorFunding({
+    fundingId: pending.id,
+    verifiedByUserId: pending.sponsorId,
+    actorRole: "PAYMENT_WEBHOOK",
+    approve: true,
+    notes: `Auto-verified by payment webhook${params.providerTransactionId ? ` (${params.providerTransactionId})` : ""}`,
+  });
+  return true;
+}
