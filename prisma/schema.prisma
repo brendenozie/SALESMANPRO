@@ -9979,20 +9979,26 @@ enum PromotionDiscountStatus {
 
 //this is a promotion discount page that details the discounts given per promotion
 model PromotionDiscount {
-  id            String                  @id @default(auto()) @map("_id") @db.ObjectId
-  name          String
-  code          String                  @unique // Unique promotion code
-  description   String?
-  discountValue Float // e.g., 15 for 15%, 200 for $200
-  discountType  PromotionType
-  startDate     DateTime
-  endDate       DateTime
-  status        PromotionDiscountStatus @default(SCHEDULED)
-  imageUrl      String? // Optional image for the promotion
-  companyId     String                  @db.ObjectId
-  company       Company                 @relation(fields: [companyId], references: [id])
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
+  id                   String                  @id @default(auto()) @map("_id") @db.ObjectId
+  name                 String
+  code                 String                  @unique // Unique promotion code
+  description          String?
+  discountValue        Float // e.g., 15 for 15%, 200 for $200
+  discountType         PromotionType
+  startDate            DateTime
+  endDate              DateTime
+  status               PromotionDiscountStatus @default(SCHEDULED)
+  imageUrl             String? // Optional image for the promotion
+  maxRedemptions       Int? // null = unlimited global uses
+  redemptionCount      Int                     @default(0)
+  perUserLimit         Int                     @default(1) // 0 = unlimited per user
+  applicableTargetType String? // null/ALL | DIGITAL | COURSE | FITNESS | PRODUCT
+  applicableTargetIds  String[]                @default([])
+  redemptions          Json[]                  @default([])
+  companyId            String                  @db.ObjectId
+  company              Company                 @relation(fields: [companyId], references: [id])
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
 
   @@index([companyId])
   // @@index([code])
@@ -17248,6 +17254,9 @@ model DownloadEntitlement {
   expiresAt        DateTime?
   revokedAt        DateTime?
   revokedReason    String?
+  grantSource      String                    @default("PURCHASE") // PURCHASE | FREE_CLAIM | PROMO_100 | ADMIN_GRANT | BUNDLE
+  grantedByUserId  String?                   @db.ObjectId
+  grantNote        String?
   lastDownloadedAt DateTime?
   downloadLogs     Json[]                    @default([])
   createdAt        DateTime                  @default(now())

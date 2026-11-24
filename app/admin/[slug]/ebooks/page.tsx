@@ -3,6 +3,7 @@ import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import EbooksClient from './EbooksClient';
 import DigitalAssetsManagerPanel from '@/components/admin/DigitalAssetsManagerPanel';
+import ComplimentaryAccessPanel from '@/components/admin/ComplimentaryAccessPanel';
 
 interface EbookManagementPageProps {
   params: Promise<{ adminSlug?: string; slug?: string }>;
@@ -32,6 +33,7 @@ export default async function EbookManagementPage({ params }: EbookManagementPag
   return (
     <div className="space-y-6">
       <DigitalAssetsManagerPanel companyId={company.id} />
+      <ComplimentaryAccessPanel companyId={company.id} />
       <EbooksClient companyId={company.id} />
     </div>
   );

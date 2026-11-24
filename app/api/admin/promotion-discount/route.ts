@@ -61,6 +61,11 @@ export const GET = withApiHandler(async (request: Request) => {
     status: promo.status,
     description: promo.description || "",
     imageUrl: promo.imageUrl || "",
+    maxRedemptions: (promo as any).maxRedemptions ?? null,
+    redemptionCount: (promo as any).redemptionCount ?? 0,
+    perUserLimit: (promo as any).perUserLimit ?? 1,
+    applicableTargetType: (promo as any).applicableTargetType || "ALL",
+    applicableTargetIds: (promo as any).applicableTargetIds || [],
   }));
 
   try {
@@ -94,6 +99,10 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     status,
     description,
     imageUrl,
+    maxRedemptions,
+    perUserLimit,
+    applicableTargetType,
+    applicableTargetIds,
   } = body;
 
   if (
@@ -135,8 +144,20 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
       status,
       description: description || null,
       imageUrl: imageUrl || null,
+      maxRedemptions:
+        maxRedemptions !== undefined && maxRedemptions !== null && maxRedemptions !== ""
+          ? Math.max(1, parseInt(String(maxRedemptions), 10) || 1)
+          : null,
+      perUserLimit:
+        perUserLimit !== undefined && perUserLimit !== null && perUserLimit !== ""
+          ? Math.max(0, parseInt(String(perUserLimit), 10) || 0)
+          : 1,
+      applicableTargetType: applicableTargetType ? String(applicableTargetType).toUpperCase() : "ALL",
+      applicableTargetIds: Array.isArray(applicableTargetIds)
+        ? applicableTargetIds.filter(Boolean)
+        : [],
       company: { connect: { id: companyId } },
-    },
+    } as any,
   });
 
   const formattedNewPromotion = {

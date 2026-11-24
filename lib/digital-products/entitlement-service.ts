@@ -23,6 +23,7 @@ export interface IssueEntitlementsInput {
   listingIds: string[];
   paymentVerified: boolean;
   defaultExpiryDays?: number;
+  grantSource?: string;
 }
 
 export interface SignedDownloadResult {
@@ -77,7 +78,10 @@ export async function issueDownloadEntitlementsForPaidOrder(
   const assets = await (prisma as any).digitalProductAsset.findMany({
     where: {
       companyId: input.companyId,
-      listingId: { in: validListingIds },
+      OR: [
+        { listingId: { in: validListingIds } },
+        { productId: { in: validListingIds } },
+      ],
       isActive: true,
     },
   });
@@ -118,6 +122,7 @@ export async function issueDownloadEntitlementsForPaidOrder(
         downloadCount: 0,
         maxDownloads: asset.maxDownloads || 5,
         expiresAt,
+        grantSource: input.grantSource || "PURCHASE",
       },
       select: { id: true },
     });

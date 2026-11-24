@@ -321,6 +321,127 @@ test("E5: All 3 product/marketplace creation modals wire 1-step private S3 digit
   assert.ok(adminApi.includes("prisma.marketplaceListings") && adminApi.includes("prisma.product"), "Admin digital-assets API must support both marketplaceListings and product ownership");
 });
 
+test("E6: LMS enroll fixes undeclared auth.user bug and syncPayment wires unified Course + Fitness + Digital fulfillment", () => {
+  const lmsEnroll = fs.readFileSync(path.join(ROOT, "app", "api", "lms", "enroll", "route.ts"), "utf8");
+  assert.ok(!lmsEnroll.includes("auth.user"), "app/api/lms/enroll/route.ts must not reference undeclared auth.user");
+  assert.ok(lmsEnroll.includes("validateAndPricePromoCode"), "LMS enroll must support 100%-off promo codes");
+
+  const syncPayment = fs.readFileSync(path.join(ROOT, "lib", "payments", "syncPayment.ts"), "utf8");
+  assert.ok(syncPayment.includes("fulfillOrderAccessEntitlements"), "syncPayment must call fulfillOrderAccessEntitlements on COMPLETED");
+  assert.ok(syncPayment.includes("revokeOrderAccessEntitlements"), "syncPayment must call revokeOrderAccessEntitlements on REFUNDED");
+});
+
+test("E7: Offers engine enforces percentage, fixed, 100%-off free order, expiry, global cap, per-user cap & tenant isolation", () => {
+  const { evaluatePromoDiscount } = require("../lib/digital-products/offers-service");
+  const now = new Date("2026-11-24T12:00:00Z");
+  const basePromo = {
+    id: "promo1",
+    companyId: "compA",
+    name: "Launch Offer",
+    code: "LAUNCH100",
+    discountType: "PERCENTAGE",
+    discountValue: 100,
+    startDate: "2026-11-01T00:00:00Z",
+    endDate: "2026-12-01T00:00:00Z",
+    status: "ACTIVE",
+    maxRedemptions: 10,
+    redemptionCount: 2,
+    perUserLimit: 1,
+    applicableTargetType: "COURSE",
+    applicableTargetIds: [],
+    redemptions: [{ email: "used@example.com", userId: "u_used" }],
+  };
+
+  // 100% off free order
+  const free = evaluatePromoDiscount({
+    promo: basePromo,
+    companyId: "compA",
+    subtotal: 4500,
+    customerEmail: "new@example.com",
+    targetType: "COURSE",
+    now,
+  });
+  assert.strictEqual(free.valid, true);
+  assert.strictEqual(free.finalAmount, 0);
+  assert.strictEqual(free.isFreeOrder, true);
+
+  // Per-user limit enforcement
+  const dup = evaluatePromoDiscount({
+    promo: basePromo,
+    companyId: "compA",
+    subtotal: 4500,
+    customerEmail: "USED@example.com",
+    targetType: "COURSE",
+    now,
+  });
+  assert.strictEqual(dup.valid, false);
+  assert.strictEqual(dup.code, "PER_USER_LIMIT_REACHED");
+
+  // Global redemption limit enforcement
+  const capped = evaluatePromoDiscount({
+    promo: { ...basePromo, redemptionCount: 10 },
+    companyId: "compA",
+    subtotal: 4500,
+    customerEmail: "fresh@example.com",
+    targetType: "COURSE",
+    now,
+  });
+  assert.strictEqual(capped.valid, false);
+  assert.strictEqual(capped.code, "GLOBAL_LIMIT_REACHED");
+
+  // Target scope mismatch
+  const wrongTarget = evaluatePromoDiscount({
+    promo: basePromo,
+    companyId: "compA",
+    subtotal: 4500,
+    customerEmail: "fresh@example.com",
+    targetType: "DIGITAL",
+    now,
+  });
+  assert.strictEqual(wrongTarget.valid, false);
+  assert.strictEqual(wrongTarget.code, "TARGET_NOT_ELIGIBLE");
+
+  // Tenant mismatch
+  const wrongTenant = evaluatePromoDiscount({
+    promo: basePromo,
+    companyId: "compB",
+    subtotal: 4500,
+    customerEmail: "fresh@example.com",
+    targetType: "COURSE",
+    now,
+  });
+  assert.strictEqual(wrongTenant.valid, false);
+  assert.strictEqual(wrongTenant.code, "TENANT_MISMATCH");
+
+  // Fixed amount partial discount
+  const fixed = evaluatePromoDiscount({
+    promo: { ...basePromo, discountType: "FIXED_AMOUNT", discountValue: 500, applicableTargetType: "ALL" },
+    companyId: "compA",
+    subtotal: 2000,
+    customerEmail: "fresh@example.com",
+    targetType: "FITNESS",
+    now,
+  });
+  assert.strictEqual(fixed.valid, true);
+  assert.strictEqual(fixed.finalAmount, 1500);
+  assert.strictEqual(fixed.isFreeOrder, false);
+});
+
+test("E8: Free-claim, promo validation, and admin complimentary grant APIs + UI are wired with RBAC", () => {
+  const claimApi = fs.readFileSync(path.join(ROOT, "app", "api", "site", "[slug]", "access", "claim", "route.ts"), "utf8");
+  assert.ok(claimApi.includes("validateAndPricePromoCode") && claimApi.includes("grantComplimentaryAccess"), "Storefront access/claim must validate promo codes and issue unified grants");
+
+  const validateApi = fs.readFileSync(path.join(ROOT, "app", "api", "site", "[slug]", "offers", "validate", "route.ts"), "utf8");
+  assert.ok(validateApi.includes("validateAndPricePromoCode"), "Storefront offers/validate must call validateAndPricePromoCode");
+
+  const grantApi = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "entitlements", "grant", "route.ts"), "utf8");
+  assert.ok(grantApi.includes("canAccessCompanyAdmin"), "Admin entitlements/grant API must enforce canAccessCompanyAdmin");
+  assert.ok(grantApi.includes("revokeComplimentaryAccess"), "Admin entitlements/grant API must support revocation");
+
+  const ebooksPage = fs.readFileSync(path.join(ROOT, "app", "admin", "[slug]", "ebooks", "page.tsx"), "utf8");
+  assert.ok(ebooksPage.includes("ComplimentaryAccessPanel"), "Admin ebooks/digital hub must mount ComplimentaryAccessPanel");
+});
+
 // --- LAYER F: OVERFLOW & HYDRATION REGRESSION GUARDS ---
 test("F1: Overflow-remediated layouts enforce overflow-x-clip on root shells", () => {
   const shells = [
