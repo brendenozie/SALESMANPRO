@@ -31,7 +31,7 @@ const defaultSlides: HeroSlide[] = [
     subline: 'The Midnight Limited Edition features subtle accents of white luminescent hands and raised steel indices.',
     headline: 'Precision & Heritage',
     ctaText: 'View Collection',
-    ctaLink: '/shop',
+    ctaLink: '/watchecommerce/products',
     id: '1',
     companyId: '',
     productImageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
@@ -66,7 +66,7 @@ const itemVariants = {
 };
 
 export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProps) {
-  const { isEditorMode } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
   const slides = (heroSlides && heroSlides.length > 0 ? heroSlides : defaultSlides);
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(1); // 1 = next, -1 = prev
@@ -94,7 +94,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
     const parts = headlineStr.trim().split(' ');
     if (parts.length <= 1) {
       return <span className="font-serif italic font-light text-white">{headlineStr}</span>;
-    Part}
+    }
     const firstWord = parts[0];
     const internalRemainder = parts.slice(1).join(' ');
     return (
@@ -229,7 +229,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                   >
                     {(val) => (
                       <Link
-                        href={slides[current]?.ctaLink || '/shop'}
+                        href={buildUrl(slides[current]?.ctaLink || '/watchecommerce/products')}
                         className="group relative inline-flex items-center justify-center gap-3 text-black font-bold uppercase tracking-widest text-xs md:text-sm px-8 py-4 md:px-10 md:py-5 overflow-hidden transition-transform active:scale-[0.98] rounded-none shadow-xl"
                         style={{ backgroundColor: primary }}
                       >

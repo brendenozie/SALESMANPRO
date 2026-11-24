@@ -74,7 +74,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
       headline: 'THE ULTIMATE\n$FLOWER$ DESTINATION',
       badgeText: 'Transform your space into a paradise with our hand-picked seasonal blooms and artisanal arrangements.',
       ctaText: 'Shop the Collection',
-      ctaLink: '/shop',
+      ctaLink: '/flowersecommerce/products',
       productImageUrl: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=600&q=80',
       backgroundColor: '#FFF9F9',
       companyId: '', price: null, endsAt: null, order: 0, iconKey: null, textColor: null, videoLink: null, type: null,
@@ -86,7 +86,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
       headline: 'NATURE\'S FINEST\n$MOMENTS$',
       badgeText: 'Discover the language of flowers through our bespoke bouquets designed for life\'s most precious celebrations.',
       ctaText: 'View Bouquets',
-      ctaLink: '/collection',
+      ctaLink: '/flowersecommerce/categories',
       productImageUrl: 'https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11?auto=format&fit=crop&w=600&q=80',
       backgroundColor: '#F7F9F7',
       companyId: '', price: null, endsAt: null, order: 0, iconKey: null, textColor: null, videoLink: null, type: null,
@@ -270,7 +270,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                   className="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-5 pt-2"
                 >
                   <Link
-                    href={buildUrl(activeSlide.ctaLink || '/shop')}
+                    href={buildUrl(activeSlide.ctaLink || '/flowersecommerce/products')}
                     className="w-full sm:w-auto group relative px-8 py-4 bg-slate-900 text-white rounded-full overflow-hidden text-center transition-transform active:scale-[0.98] shadow-lg shadow-slate-900/10"
                   >
                     <EditableElement

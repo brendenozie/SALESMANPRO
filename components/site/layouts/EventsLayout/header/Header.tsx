@@ -74,7 +74,7 @@ export default function Header() {
           const isScrolled = window.scrollY > 20;
           if (isScrolled !== lastScrolled) {
             lastScrolled = isScrolled;
-            setScrolled(isScrolled);
+            setIsScrolled(isScrolled);
           }
           ticking = false;
         });

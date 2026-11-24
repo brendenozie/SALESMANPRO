@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import prisma from "@/server/db/prismadb";
 import { extractListingId } from "@/lib/ghuba-slug";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
 import FitnessWellnessView from "./FitnessWellnessView";
 
@@ -27,21 +28,27 @@ export default async function ProductPage({
       ? await params
       : params;
 
-  const { id } = resolved;
+  const { slug, id } = resolved;
 
-  if (!id) {
+  if (!id || !slug) {
+    notFound();
+  }
+
+  const company = await findCompanyCached(slug, "lean");
+  if (!company) {
     notFound();
   }
 
   const realId = extractListingId(id);
 
   // =========================================
-  // FETCH FITNESS PROGRAM / COURSE
+  // FETCH FITNESS PROGRAM / COURSE (TENANT-ISOLATED)
   // =========================================
 
-  const program = await prisma.course.findUnique({
+  const program = await prisma.course.findFirst({
     where: {
       id: realId,
+      companyId: company.id,
     },
 
     include: {

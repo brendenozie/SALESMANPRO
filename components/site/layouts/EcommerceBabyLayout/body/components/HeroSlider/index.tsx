@@ -41,7 +41,7 @@ export default function IntegratedHeroSlider({ heroSlides, themeSettings }: any)
       badgeText: 'Sustainable Wooden Wonders',
       subline: 'MONTESSORI SERIES',
       ctaText: 'Shop Toys',
-      ctaLink: '/babyecommerce/toys',
+      ctaLink: '/babyecommerce/products',
       color: secondary,
     }
   ];

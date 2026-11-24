@@ -12,6 +12,7 @@ import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import UniversalQuickBuyDrawer from "@/components/site/shared/UniversalQuickBuyDrawer";
 import { BoltIcon } from "@heroicons/react/24/solid";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 
 const loader = ({ src }: { src: string }) => src;
 
@@ -150,7 +151,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       >
         {/* Image Container */}
         <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-50">
-          <Link href={`/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/earphonesecommerce/products', product, storeFormData?.slug)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={product.name}
@@ -253,7 +254,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Details Section */}
         <div className="mt-6 flex flex-col items-center text-center">
-          <Link href={`/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/earphonesecommerce/products', product, storeFormData?.slug)}>
             <h4 className="text-base font-semibold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors duration-300">
               {product.name}
             </h4>

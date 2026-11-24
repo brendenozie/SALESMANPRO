@@ -4,19 +4,23 @@ import prisma from "@/server/db/prismadb";
 import AutoDetailsClient from "./AutoDetailsClient";
 import { SEOService } from "@/lib/seo";
 import { extractListingId } from "@/lib/ghuba-slug";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
 export const revalidate = 60;
 
 interface PageProps {
-  params: Promise<{ id: string; slug?: string }> | { id: string; slug?: string };
+  params: Promise<{ id: string; slug: string }> | { id: string; slug: string };
 }
 
 // 1. Optimized SEO Metadata
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const resolved = (params as any) instanceof Promise ? await params : params;
   const realId = extractListingId(resolved.id);
-  const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: realId },
+  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
+  if (!company) return { title: "Vehicle Not Found | Auto Deals" };
+
+  const listing = await prisma.marketplaceListings.findFirst({
+    where: { id: realId, companyId: company.id },
     select: {
       id: true,
       name: true,
@@ -52,17 +56,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ListingPage({ params }: PageProps) {
   const resolved = (params as any) instanceof Promise ? await params : params;
   const realId = extractListingId(resolved.id);
+  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
+  if (!company) return notFound();
 
-  // Fetch everything including nested location and subCategory
-  const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: realId },
+  // Fetch with strict tenant isolation
+  const listing = await prisma.marketplaceListings.findFirst({
+    where: { id: realId, companyId: company.id },
   });
 
   if (!listing) return notFound();
 
   const seoResult = SEOService.generate({
-    siteType: "GHUBA",
+    siteType: "TENANT_STORE",
     pageType: "VEHICLE",
+    tenant: {
+      id: company.id,
+      slug: company.slug || resolved.slug,
+      domain: company.domain,
+      name: company.name,
+    },
     entity: listing,
     currentPath: `/automotive/listings/${resolved.id}`,
     breadcrumbs: [
@@ -72,14 +84,15 @@ export default async function ListingPage({ params }: PageProps) {
     ],
   });
 
-  // 3. Robust Serialization
+  // 3. Robust Serialization (strip internal cost fields)
   const serializedListing = {
     ...listing,
     createdAt: listing.createdAt?.toISOString(),
     updatedAt: listing.updatedAt?.toISOString(),
     finalPrice: Number(listing.finalPrice || 0),
     sellingPrice: Number(listing.sellingPrice || 0),
-    buyingPrice: Number(listing.buyingPrice || 0),
+    buyingPrice: 0,
+    costPrice: 0,
     quantity: Number(listing.quantity || 0),
     discount: Number(listing.discount || 0),
     images: listing.images || [],

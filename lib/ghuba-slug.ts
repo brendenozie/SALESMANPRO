@@ -6,6 +6,8 @@
  * while maintaining 100% backward compatibility with legacy raw ObjectIDs.
  */
 
+import { buildTenantUrl } from "@/lib/tenant/tenant-router";
+
 const DEFAULT_SALT = "ghuba_marketplace_sec_salt_2026_x9f8k2";
 
 /**
@@ -208,14 +210,34 @@ export function getTenantProductPublicUrl(
     make?: string | null;
     model?: string | null;
     [key: string]: any;
-  }
+  },
+  tenantSlug?: string | null
 ): string {
-  if (!item || !item.id) return basePrefix;
-  const title = (item.make && item.model ? `${item.make} ${item.model}` : item.name || item.title) || "product";
-  const slug = slugifyTitle(title);
-  const token = encodeListingId(item.id);
   const cleanPrefix = basePrefix.replace(/\/+$/, "");
-  return `${cleanPrefix}/${slug}--${token}`;
+  const relativeTarget =
+    !item || !item.id
+      ? cleanPrefix
+      : `${cleanPrefix}/${slugifyTitle(
+          (item.make && item.model ? `${item.make} ${item.model}` : item.name || item.title) || "product"
+        )}--${encodeListingId(item.id)}`;
+
+  // Resolve tenant slug from explicit arg or current /site/[slug] browser pathname
+  let resolvedSlug = tenantSlug?.trim() || "";
+  if (!resolvedSlug && typeof window !== "undefined") {
+    const match = window.location.pathname.match(/^\/site\/([^/]+)(?:\/|$)/i);
+    if (match?.[1]) {
+      resolvedSlug = decodeURIComponent(match[1]);
+    }
+  }
+
+  if (resolvedSlug && !relativeTarget.startsWith(`/site/${resolvedSlug}`)) {
+    return buildTenantUrl({
+      slug: resolvedSlug,
+      path: relativeTarget,
+    });
+  }
+
+  return relativeTarget;
 }
 
 /**

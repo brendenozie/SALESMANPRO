@@ -34,7 +34,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: { heroSlides: 
     headline: 'Experience Sweet Perfection',
     badgeText: 'Artisan Breads & Daily Delights',
     ctaText: 'Shop All Bakes',
-    ctaLink: '/ecommerce/products',
+    ctaLink: '/cakeecommerce/products',
   }]).map(slide => ({
     ...slide,
     headline: slide.headline || 'Experience Sweet Perfection',

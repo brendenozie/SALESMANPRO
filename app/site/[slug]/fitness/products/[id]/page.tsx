@@ -5,6 +5,7 @@ import FitnessWellnessView from "./FitnessWellnessView";
 import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSection";
 import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
 import { extractListingId } from "@/lib/ghuba-slug";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import type { Metadata } from "next";
 
 export const revalidate = 120;
@@ -43,19 +44,24 @@ export default async function ProductPage({ params }: PageProps) {
   const resolved = params instanceof Promise ? await params : params;
   const { id, slug } = resolved || {};
 
-  if (!id) {
+  if (!id || !slug) {
+    notFound();
+  }
+
+  const company = await findCompanyCached(slug, "lean");
+  if (!company) {
     notFound();
   }
 
   const realId = extractListingId(id);
 
   // =========================================
-  // FETCH FITNESS PROGRAM / COURSE CACHED
+  // FETCH FITNESS PROGRAM / COURSE CACHED (TENANT-ISOLATED)
   // =========================================
   const program = await fetchWithCache(
-    `fitness_program:${realId}`,
-    () => prisma.course.findUnique({
-      where: { id: realId },
+    buildTenantCacheKey(company.id, "fitness_program", { id: realId }),
+    () => prisma.course.findFirst({
+      where: { id: realId, companyId: company.id },
       include: {
         company: true,
         CourseEducatorAssignment: {

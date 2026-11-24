@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { EyeIcon, SunIcon, SparklesIcon, ShoppingBagIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'; 
+import { EyeIcon, SunIcon, SparklesIcon, ShoppingBagIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
 import { HeroSlide } from '@/types/typings';
@@ -51,15 +51,15 @@ const textContainerVariants = {
 
 const textItemVariants = {
   hidden: { opacity: 0, y: 15 },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } 
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] }
   }
 };
 
 export default function HeroSlider({ heroSlides }: HeroSliderProps) {
-  const { isEditorMode } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(0);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -124,7 +124,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
   };
 
   return (
-    <section 
+    <section
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -152,7 +152,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
 
       {/* BACKGROUND TYPOGRAPHY ENGINE */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none select-none z-0">
-        <motion.h2 
+        <motion.h2
           style={{ x: mousePos.x * -0.8, y: mousePos.y * -0.8 }}
           className="text-[24vw] font-black text-black/[0.025] leading-none whitespace-nowrap tracking-tighter"
         >
@@ -161,9 +161,9 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
       </div>
 
       {/* AMBIENT ACCENT BLUR */}
-      <motion.div 
-        animate={{ 
-          x: mousePos.x * 1.5, 
+      <motion.div
+        animate={{
+          x: mousePos.x * 1.5,
           y: mousePos.y * 1.5,
           rotate: mousePos.x * 0.5
         }}
@@ -172,7 +172,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
 
       <div className="container mx-auto px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 xl:gap-16 items-center">
-          
+
           {/* LEFT COLUMN: EDITORIAL CONTENT CARD */}
           <div className="lg:col-span-5 order-2 lg:order-1">
             <AnimatePresence mode="wait" custom={direction}>
@@ -195,8 +195,8 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                     <span>{slides[current].badgeText}</span>
                   </EditableElement>
                 </motion.div>
-                
-                <motion.h1 
+
+                <motion.h1
                   variants={textItemVariants}
                   className="text-5xl sm:text-6xl md:text-7xl lg:text-6xl xl:text-7xl font-serif text-gray-900 leading-[1.05] tracking-tight"
                 >
@@ -213,7 +213,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                     label="Highlight Text"
                     inline
                     className="italic font-normal"
-                    style={{ 
+                    style={{
                       WebkitTextStroke: `1.2px ${slides[current].accentColor || '#0D4C4F'}`,
                       color: 'transparent'
                     }}
@@ -221,8 +221,8 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                     <span>{slides[current].highlight || ''}</span>
                   </EditableElement>
                 </motion.h1>
-                
-                <motion.p 
+
+                <motion.p
                   variants={textItemVariants}
                   className="text-base sm:text-lg text-gray-600 max-w-md mx-auto lg:ml-0 leading-relaxed font-light"
                 >
@@ -236,12 +236,12 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                 </motion.p>
 
                 {/* CALL TO ACTION ROW */}
-                <motion.div 
+                <motion.div
                   variants={textItemVariants}
                   className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-6 pt-2"
                 >
                   <Link
-                    href="/shop"
+                    href={buildUrl((slides[current] as any)?.ctaLink || '/glassesecommerce/products')}
                     className="w-full sm:w-auto group relative px-8 py-4 bg-[#0D4C4F] text-white overflow-hidden rounded-xl text-center shadow-lg shadow-emerald-950/10 transition-transform active:scale-[0.98]"
                     style={{ backgroundColor: slides[current].accentColor }}
                   >
@@ -257,7 +257,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                       <ShoppingBagIcon className="w-4 h-4" />
                     </span>
                   </Link>
-                  
+
                   {/* USER PROOF MATRIX */}
                   <div className="flex items-center gap-3 border-t sm:border-t-0 sm:border-l border-gray-200 pt-4 sm:pt-0 sm:pl-5 w-full sm:w-auto justify-center">
                     <div className="flex -space-x-2.5">
@@ -275,7 +275,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                 </motion.div>
 
                 {/* FEATURES USP ROW */}
-                <motion.div 
+                <motion.div
                   variants={textItemVariants}
                   className="grid grid-cols-3 gap-2 sm:gap-4 pt-6 border-t border-gray-200/60 max-w-sm mx-auto lg:ml-0"
                 >
@@ -290,10 +290,10 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
           {/* RIGHT COLUMN: INTERACTIVE VISUAL CANVAS */}
           <div className="lg:col-span-7 order-1 lg:order-2 relative flex items-center justify-center w-full">
             <div className="relative w-full aspect-[4/5] sm:aspect-square max-w-[340px] sm:max-w-[440px] lg:max-w-[460px] xl:max-w-[500px]">
-              
+
               {/* MAIN MODEL COMPOSITION PANEL */}
               <AnimatePresence mode="popLayout" custom={direction}>
-                <motion.div 
+                <motion.div
                   key={current}
                   custom={direction}
                   variants={slideVariants}
@@ -309,9 +309,9 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                     type="image"
                     className="w-full h-full relative block"
                   >
-                    <Image decoding="async" 
+                    <Image decoding="async"
                       src={slides[current].imageUrl || ''}
-                      alt="Premium Editorial Eyewear" 
+                      alt="Premium Editorial Eyewear"
                       fill
                       priority
                       className="object-cover transition-transform duration-[5s] ease-out hover:scale-105"
@@ -323,7 +323,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
 
               {/* FLOATING PRODUCT DETAIL CARD */}
               <AnimatePresence mode="wait">
-                <motion.div 
+                <motion.div
                   key={current}
                   initial={{ opacity: 0, scale: 0.9, y: 30 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -381,7 +381,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
               </AnimatePresence>
 
               {/* FLOATING HIGH-DEFINITION SPECIFICATION BADGE */}
-              <motion.div 
+              <motion.div
                 animate={{ y: mousePos.y * -1.2, x: mousePos.x * 0.6 }}
                 className="absolute top-8 -right-4 sm:right-[-6%] z-20 bg-gray-900/95 backdrop-blur-md text-white py-3 px-4 rounded-xl shadow-xl border border-white/10 hidden sm:block"
               >
@@ -410,14 +410,14 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
               0{current + 1} <span className="text-gray-300 mx-1.5">/</span> 0{slides.length}
             </div>
             <div className="flex gap-2">
-              <button 
+              <button
                 onClick={prevSlide}
                 className="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 bg-white hover:bg-gray-900 hover:text-white transition-all active:scale-95 shadow-sm focus:outline-none"
                 aria-label="Previous Frame"
               >
                 <ChevronLeftIcon className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
-              <button 
+              <button
                 onClick={nextSlide}
                 className="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 bg-white hover:bg-gray-900 hover:text-white transition-all active:scale-95 shadow-sm focus:outline-none"
                 aria-label="Next Frame"

@@ -32,7 +32,7 @@ const imageLoader = ({ src, width, quality }: { src: string; width: number; qual
 
 function debounce<T extends (...args: any[]) => void>(func: T, delay: number) {
   let timeout: NodeJS.Timeout;
-  return function(this: ThisParameterType<T>, ...args: Parameters<T>) {
+  return function (this: ThisParameterType<T>, ...args: Parameters<T>) {
     const context = this;
     clearTimeout(timeout);
     timeout = setTimeout(() => func.apply(context, args), delay);
@@ -72,7 +72,7 @@ export default function Header() {
           const isScrolled = window.scrollY > 20;
           if (isScrolled !== lastScrolled) {
             lastScrolled = isScrolled;
-            setScrolled(isScrolled);
+            setIsScrolled(isScrolled);
           }
           ticking = false;
         });
@@ -95,7 +95,7 @@ export default function Header() {
     window.location.href = authUrl.toString();
   };
 
-  const handleSignOut = ()=> {
+  const handleSignOut = () => {
     const returnTo = window.location.origin;
     signOut({
       redirect: true,
@@ -124,45 +124,43 @@ export default function Header() {
 
       {/* TOP BAR - Hides on scroll */}
       <div
-        className={`hidden md:flex w-full text-white text-[12px] px-10 justify-between items-center transition-all duration-300 overflow-hidden ${
-          isScrolled ? 'max-h-0 opacity-0 py-0' : 'max-h-12 opacity-100 py-2'
-        }`}
+        className={`hidden md:flex w-full text-white text-[12px] px-10 justify-between items-center transition-all duration-300 overflow-hidden ${isScrolled ? 'max-h-0 opacity-0 py-0' : 'max-h-12 opacity-100 py-2'
+          }`}
         style={{ backgroundColor: primaryColor }}
       >
         <div className="flex items-center space-x-6 font-medium">
           <div className="flex items-center space-x-2">
-            <PhoneIcon className="h-4 w-4"/>
-            <span>{ storeFormData?.contactPhone || "+221 33 66 22" }</span>
+            <PhoneIcon className="h-4 w-4" />
+            <span>{storeFormData?.contactPhone || "+221 33 66 22"}</span>
           </div>
           <div className="flex items-center space-x-2">
-            <EnvelopeIcon className="h-4 w-4"/>
-            <span>{ storeFormData?.contactEmail || "support@{slug || 'store'}.com" }</span>
+            <EnvelopeIcon className="h-4 w-4" />
+            <span>{storeFormData?.contactEmail || "support@{slug || 'store'}.com"}</span>
           </div>
         </div>
 
         <div className="flex items-center space-x-6">
           <Link href="/babyecommerce/track-order" className="hover:underline flex items-center space-x-1">
-            <TruckIcon className="h-4 w-4"/>
+            <TruckIcon className="h-4 w-4" />
             <span>Track Your Order</span>
           </Link>
           <div className="flex items-center cursor-pointer">
             <span>{storeFormData?.currency || "$ Dollar (US)"}</span>
-            <ChevronDownIcon className="h-3 w-3 ml-1"/>
+            <ChevronDownIcon className="h-3 w-3 ml-1" />
           </div>
         </div>
       </div>
 
       {/* MAIN - Reduces padding on scroll */}
-      <div className={`max-w-7xl mx-auto px-4 md:px-10 flex items-center justify-between gap-4 md:gap-8 transition-all duration-300 ${
-        isScrolled ? 'py-2' : 'py-4'
-      }`}>
+      <div className={`max-w-7xl mx-auto px-4 md:px-10 flex items-center justify-between gap-4 md:gap-8 transition-all duration-300 ${isScrolled ? 'py-2' : 'py-4'
+        }`}>
 
         {/* MOBILE MENU */}
         <button
           className="md:hidden p-2 text-gray-800 dark:text-gray-200"
           onClick={() => setIsDrawerOpen(true)}
         >
-          <Bars3Icon className="h-7 w-7"/>
+          <Bars3Icon className="h-7 w-7" />
         </button>
 
         {/* LOGO - Shrinks on scroll */}
@@ -173,14 +171,12 @@ export default function Header() {
               alt={name}
               width={120}
               height={40}
-              className={`object-contain transition-all duration-300 ${
-                isScrolled ? 'h-12 w-24' : 'h-20 w-32'
-              }`}
+              className={`object-contain transition-all duration-300 ${isScrolled ? 'h-12 w-24' : 'h-20 w-32'
+                }`}
             />
           ) : (
-            <h1 className={`font-black text-gray-900 dark:text-white uppercase tracking-tighter transition-all duration-300 ${
-              isScrolled ? 'text-xl' : 'text-2xl'
-            }`}>
+            <h1 className={`font-black text-gray-900 dark:text-white uppercase tracking-tighter transition-all duration-300 ${isScrolled ? 'text-xl' : 'text-2xl'
+              }`}>
               <span style={{ color: primaryColor }}>●</span> {name}
             </h1>
           )}
@@ -206,7 +202,7 @@ export default function Header() {
           </div>
 
           <button className="hidden sm:block p-2 text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800">
-            <HeartIcon className="h-6 w-6"/>
+            <HeartIcon className="h-6 w-6" />
           </button>
 
           <button
@@ -214,7 +210,7 @@ export default function Header() {
             className="flex items-center space-x-3 bg-gray-50 dark:bg-gray-900 p-1.5 md:p-2 md:pr-4 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
           >
             <div className="relative bg-gray-900 dark:bg-black text-white p-2 rounded-lg">
-              <ShoppingBagIcon className="h-5 w-5 md:h-6 md:w-6"/>
+              <ShoppingBagIcon className="h-5 w-5 md:h-6 md:w-6" />
               {cart.length > 0 && (
                 <span className="absolute -top-2 -right-2 bg-blue-500 text-[10px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900 font-bold">
                   {cart.length}
@@ -238,7 +234,7 @@ export default function Header() {
               />
             ) : (
               <div className="bg-gray-100 dark:bg-gray-800 p-2.5 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-                <UserIcon className="h-6 w-6"/>
+                <UserIcon className="h-6 w-6" />
               </div>
             )}
           </button>
@@ -251,9 +247,8 @@ export default function Header() {
           <nav className="flex items-center">
             <Link
               href="/babyecommerce/products"
-              className={`pr-6 text-sm font-bold text-gray-800 dark:text-gray-200 border-r border-gray-100 dark:border-gray-800 mr-6 hover:text-gray-600 dark:hover:text-white transition-all duration-300 ${
-                isScrolled ? 'py-2' : 'py-4'
-              }`}
+              className={`pr-6 text-sm font-bold text-gray-800 dark:text-gray-200 border-r border-gray-100 dark:border-gray-800 mr-6 hover:text-gray-600 dark:hover:text-white transition-all duration-300 ${isScrolled ? 'py-2' : 'py-4'
+                }`}
             >
               All Categories
             </Link>
@@ -262,19 +257,17 @@ export default function Header() {
               <Link
                 key={cat.id}
                 href={`/babyecommerce/products?categories=${cat.categoryId || cat.category?.id || cat.category?.name?.toLowerCase() || cat.displayName?.toLowerCase()}`}
-                className={`px-4 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all duration-300 ${
-                  isScrolled ? 'py-2' : 'py-4'
-                }`}
+                className={`px-4 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-all duration-300 ${isScrolled ? 'py-2' : 'py-4'
+                  }`}
               >
                 {cat.displayName || cat.category?.name}
               </Link>
             ))}
           </nav>
 
-          <div className={`flex items-center space-x-2 font-bold text-sm text-gray-900 dark:text-white transition-all duration-300 ${
-            isScrolled ? 'py-2' : 'py-4'
-          }`}>
-            <FireIcon className="h-5 w-5 text-orange-500"/>
+          <div className={`flex items-center space-x-2 font-bold text-sm text-gray-900 dark:text-white transition-all duration-300 ${isScrolled ? 'py-2' : 'py-4'
+            }`}>
+            <FireIcon className="h-5 w-5 text-orange-500" />
             <Link href="/babyecommerce/products?filter=hot-deals" className="hover:text-orange-600">
               HOT DEALS
             </Link>
@@ -306,7 +299,7 @@ export default function Header() {
                   onClick={() => setIsDrawerOpen(false)}
                   className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full"
                 >
-                  <XMarkIcon className="h-6 w-6 dark:text-white"/>
+                  <XMarkIcon className="h-6 w-6 dark:text-white" />
                 </button>
               </div>
 
@@ -316,7 +309,7 @@ export default function Header() {
                   onClick={() => setIsDrawerOpen(false)}
                   className="flex items-center space-x-3 p-3 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-600 font-bold mb-4"
                 >
-                  <FireIcon className="h-6 w-6"/>
+                  <FireIcon className="h-6 w-6" />
                   <span>Hot Deals</span>
                 </Link>
 

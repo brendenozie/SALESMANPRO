@@ -153,7 +153,7 @@ export function applyWebsiteConfigToStoreData(
       data.heroSlides = [
         {
           id: 'slide-1',
-          imageUrl: data.bannerUrl || 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2670',
+          imageUrl: data.bannerUrl || '',
           headline: data.name ? `Welcome to ${data.name}` : 'Experience Excellence',
           subline: data.description || 'Discover premium products and exceptional service.',
           type: null,
