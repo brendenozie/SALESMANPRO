@@ -1,4 +1,6 @@
 "use client";
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -549,4 +551,19 @@ const StatCard = ({
   </motion.div>
 );
 
-export default ProfilePage;
+
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <ProfilePage {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
+  );
+}

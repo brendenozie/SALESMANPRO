@@ -281,6 +281,25 @@ test("E3: Digital entitlement service blocks issuance when paymentVerified=false
   assert.strictEqual((unauth as any).status, 401);
 });
 
+test("E4: All storefront theme /profile pages wire CustomerDownloadsPanel and admin upload API enforces private S3 + RBAC", () => {
+  const dirs = fs.readdirSync(APP_SITE_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  const missingDownloads: string[] = [];
+  let profileCount = 0;
+  for (const d of dirs) {
+    const p = path.join(APP_SITE_DIR, d, "profile", "page.tsx");
+    if (!fs.existsSync(p)) continue;
+    profileCount++;
+    const c = fs.readFileSync(p, "utf8");
+    if (!c.includes("CustomerDownloadsPanel")) missingDownloads.push(d);
+  }
+  assert.ok(profileCount >= 50, `Expected >= 50 theme profile pages, found ${profileCount}`);
+  assert.deepStrictEqual(missingDownloads, [], `Profile pages missing CustomerDownloadsPanel: ${missingDownloads.join(", ")}`);
+
+  const adminApi = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "digital-assets", "route.ts"), "utf8");
+  assert.ok(adminApi.includes("canAccessCompanyAdmin"), "Admin digital-assets API must enforce canAccessCompanyAdmin");
+  assert.ok(adminApi.includes("private/digital-assets/"), "Admin digital-assets API must store files under private/digital-assets/");
+});
+
 // --- LAYER F: OVERFLOW & HYDRATION REGRESSION GUARDS ---
 test("F1: Overflow-remediated layouts enforce overflow-x-clip on root shells", () => {
   const shells = [

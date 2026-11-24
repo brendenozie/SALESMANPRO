@@ -1,5 +1,7 @@
 // app/[slug]/profile/page.tsx
 'use client';
+import { useParams } from "next/navigation";
+import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useState, ChangeEvent } from 'react';
 import Link from 'next/link';
@@ -12,10 +14,12 @@ import { useStateContext } from '@/contexts/ContextProvider';
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export default function ProfilePage() {
+  const _routeParams = useParams();
+  const storeSlug = String((_routeParams as any)?.slug || "");
   const store = useStore();
   const { user, orders: initialOrders } = useStateContext();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'orders'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'orders' | 'downloads'>('profile');
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -58,7 +62,7 @@ export default function ProfilePage() {
         {/* Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex space-x-4">
-            {['profile', 'orders'].map(tab => (
+            {['profile', 'orders', 'downloads'].map(tab => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab as any)}
@@ -68,7 +72,7 @@ export default function ProfilePage() {
                     : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                 }`}
               >
-                {tab === 'profile' ? 'My Profile' : 'Order History'}
+                {tab === 'profile' ? 'My Profile' : tab === 'orders' ? 'Order History' : 'My Downloads'}
               </button>
             ))}
           </div>
@@ -81,6 +85,10 @@ export default function ProfilePage() {
             </Link>
           )}
         </div>
+
+        {activeTab === 'downloads' && (
+          <CustomerDownloadsPanel slug={storeSlug || (store as any)?.slug || ''} />
+        )}
 
         {activeTab === 'profile' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">

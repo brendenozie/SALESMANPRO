@@ -1,4 +1,6 @@
 "use client";
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useState, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
@@ -21,7 +23,7 @@ import {
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 
-export default function CustomerLogisticsProfilePage() {
+function CustomerLogisticsProfilePage() {
   const { data: session, status } = useSession();
   const params = useParams();
   const router = useRouter();
@@ -399,5 +401,20 @@ function StatCard({ label, value, icon }: { label: string; value: any; icon: Rea
       <p className="text-xl font-black text-white font-mono">{value}</p>
       <p className="text-[9px] font-black uppercase tracking-wider text-slate-400 mt-1">{label}</p>
     </div>
+  );
+}
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <CustomerLogisticsProfilePage {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
   );
 }

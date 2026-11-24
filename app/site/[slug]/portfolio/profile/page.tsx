@@ -1,4 +1,6 @@
 'use client';
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useEffect, useState } from "react";
 import useSWR from "swr";
@@ -583,7 +585,7 @@ const SettingsTab = ({ settings, mutateSettings }: { settings: any; mutateSettin
    wires SWR endpoints + optimistic handlers
    ------------------------- */
 
-export default function UserProfileDashboard() {
+function UserProfileDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -824,5 +826,21 @@ export default function UserProfileDashboard() {
         </div>
       </div>
     </div>
+  );
+}
+
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <UserProfileDashboard {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
   );
 }

@@ -14,7 +14,10 @@ import {
   CubeIcon,
   TruckIcon,
   PlusIcon,
+  ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
+import { useParams } from "next/navigation";
+import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import { StarIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
 
@@ -289,6 +292,8 @@ const AddressesTabContent = ({ addresses, deleteAddress, setDefault, mutateAddre
 ---------------------------------------*/
 
 export default function AccountDashboard() {
+  const _routeParams = useParams();
+  const storeSlug = String((_routeParams as any)?.slug || "");
   const { data: session, status } = useSession();
   const [activeTab, setActiveTab] = useState("orders");
 
@@ -354,6 +359,7 @@ export default function AccountDashboard() {
   // --- Tabs Data for Navigation ---
   const navItems = [
     { id: "orders", label: "My Orders", icon: ShoppingBagIcon },
+    { id: "downloads", label: "My Downloads", icon: ArrowDownTrayIcon },
     { id: "wishlist", label: "Wishlist", icon: HeartIcon },
     { id: "addresses", label: "Addresses", icon: MapPinIcon },
     { id: "settings", label: "Settings", icon: Cog6ToothIcon },
@@ -455,6 +461,7 @@ export default function AccountDashboard() {
               >
                 {/* Render Tab Content based on activeTab */}
                 {activeTab === "orders" && <OrdersTabContent orders={orders} />}
+                {activeTab === "downloads" && <CustomerDownloadsPanel slug={storeSlug} />}
                 {activeTab === "wishlist" && <WishlistTabContent wishlist={wishlist} moveToCart={moveToCart} />}
                 {activeTab === "addresses" && <AddressesTabContent addresses={addresses} deleteAddress={deleteAddress} setDefault={setDefault} mutateAddresses={mutateAddresses} />}
                 {activeTab === "settings" && <SettingsForm profile={profile} mutateProfile={mutateProfile} />}

@@ -1,4 +1,6 @@
 'use client';
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useState, ChangeEvent, useEffect } from 'react';
 import { useSession, signOut } from 'next-auth/react';
@@ -33,7 +35,7 @@ interface Order {
   }[];
 }
 
-export default function ProfilePage() {
+function ProfilePage() {
   const store = useStore();
   const { data: session, status } = useSession();
   const { slug } = useParams() as { slug: string };
@@ -355,5 +357,20 @@ export default function ProfilePage() {
       </Section>
       <NewsletterSection />
     </div>
+  );
+}
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <ProfilePage {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
   );
 }

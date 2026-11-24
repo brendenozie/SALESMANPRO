@@ -1,4 +1,6 @@
 'use client';
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
@@ -22,7 +24,7 @@ interface UserProfile {
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-export default function FitnessDashboard() {
+function FitnessDashboard() {
   const { data: session, status } = useSession();
   const { slug } = useParams() as { slug: string };
 
@@ -174,5 +176,20 @@ export default function FitnessDashboard() {
         {renderContent()}
       </main>
     </div>
+  );
+}
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <FitnessDashboard {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
   );
 }

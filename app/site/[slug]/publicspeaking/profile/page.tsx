@@ -1,4 +1,6 @@
 'use client';
+import { useParams as _useDownloadsParams } from "next/navigation";
+import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -36,7 +38,7 @@ interface UserProgram extends MarketListingForm {
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-export default function UserDashboard() {
+function UserDashboard() {
   const { data: session, status } = useSession();
   const { slug } = useParams() as { slug: string };
 
@@ -662,3 +664,18 @@ const NoContentCard = ({ message, cta, ctaHref, className = "" } : { message: st
 // );
 
 // export default SpeakerDashboard;
+
+export default function ProfileWithDownloadsWrapper(props: any) {
+  const _params = _useDownloadsParams();
+  const _slug = String((_params as any)?.slug || "");
+  return (
+    <>
+      <UserDashboard {...props} />
+      {_slug && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <_CustomerDownloadsPanel slug={_slug} />
+        </div>
+      )}
+    </>
+  );
+}

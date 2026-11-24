@@ -1,4 +1,5 @@
 'use client';
+import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { useSession, signOut } from 'next-auth/react';
@@ -757,6 +758,10 @@ export default function UserDashboard() {
             </div>
           )}
 
+        </div>
+      
+        <div className="mt-10">
+          <CustomerDownloadsPanel slug={slug} />
         </div>
       </main>
     </div>

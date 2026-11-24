@@ -2,6 +2,7 @@
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import EbooksClient from './EbooksClient';
+import DigitalAssetsManagerPanel from '@/components/admin/DigitalAssetsManagerPanel';
 
 interface EbookManagementPageProps {
   params: Promise<{ adminSlug?: string; slug?: string }>;
@@ -27,6 +28,11 @@ export default async function EbookManagementPage({ params }: EbookManagementPag
     );
   }
 
-  // Pass companyId down to the client component
-  return <EbooksClient companyId={company.id} />;
+  // Pass companyId down to both the private DigitalProductAsset uploader and legacy EbooksClient
+  return (
+    <div className="space-y-6">
+      <DigitalAssetsManagerPanel companyId={company.id} />
+      <EbooksClient companyId={company.id} />
+    </div>
+  );
 }
