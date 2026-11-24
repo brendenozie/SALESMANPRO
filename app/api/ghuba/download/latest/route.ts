@@ -16,7 +16,7 @@ const DEFAULT_MANIFEST = {
   version: process.env.GHUBA_APP_VERSION || "2.2.0",
   versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 104),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
-  releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-24",
+  releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
@@ -24,17 +24,17 @@ const DEFAULT_MANIFEST = {
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
   "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.0/ghuba-v2.2.0-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "54.3 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "54.3 MB",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.6 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.6 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-  "2478330dc8d39a2cac814a9def4fc03204ba0ca4c061f688f3785fc3dbc03bfb",
+  "6dad619690fac0358be731e41816bee471cfe8a9454e1be109742319ded2575d",
   releaseNotes: [
-    "Full Ghuba Kenya marketplace: Electronics, Fashion, Vehicles, Property & Services",
-    "Resource-efficient Vertical Commerce Reels with automatic 480p Data Saver",
-    "M-Pesa Escrow STK Push checkout, Paystack, Cash on Delivery & live order tracking",
-    "Built-in Seller Hub (10 free listing slots + direct-to-S3 media upload) & Rider Mode",
-    "Native Light & Dark themes with standardized KES pricing",
+    "Unified Grants, Scholarships, Coupons & Sponsored Access with My Benefits & Opportunities screens",
+    "Updated Ghuba Amber (#F59E0B) brand theme and dynamic DB Ghuba logo on Home header",
+    "Improved Reels media gallery with uncropped framing and multi-image horizontal swipe",
+    "Checkout coupon & grant/scholarship award code validation with server-verified pricing breakdown",
+    "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
   ],
 };
 

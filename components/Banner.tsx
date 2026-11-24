@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
-  SparklesIcon,
   CheckCircleIcon,
   ShoppingBagIcon,
   ArrowRightIcon,
@@ -16,161 +15,199 @@ import {
   HomeModernIcon,
   TicketIcon,
   TruckIcon,
-  DevicePhoneMobileIcon,
-  ArrowTrendingUpIcon,
-  ClockIcon,
-  FireIcon,
   BuildingOffice2Icon,
   LifebuoyIcon,
   XMarkIcon,
+  PrinterIcon,
+  ComputerDesktopIcon,
+  GlobeAltIcon,
+  QrCodeIcon,
+  PlusIcon,
 } from "@heroicons/react/24/outline";
 
-// --- Unified Industries & Rich Dashboard Mockups ---
-const INDUSTRIES = [
+interface WorkflowItem {
+  sku: string;
+  name: string;
+  meta: string;
+  qty: number;
+  unitPrice: number;
+}
+
+interface SectorWorkflow {
+  id: string;
+  label: string;
+  headlineSector: string;
+  businessOption: string;
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  channelLabel: string;
+  terminalName: string;
+  referenceCode: string;
+  customerLabel: string;
+  paymentChannel: string;
+  settlementNote: string;
+  items: WorkflowItem[];
+  optionalAddon: WorkflowItem;
+}
+
+const SECTOR_WORKFLOWS: SectorWorkflow[] = [
   {
-    label: "Retail",
-    pluralLabel: "Retail",
-    industry: "Retail POS",
+    id: "retail",
+    label: "Retail POS",
+    headlineSector: "retail counters",
     businessOption: "Retail / Online Store",
     icon: ShoppingBagIcon,
-    accentColor: "from-orange-500 to-amber-500",
-    pillBg: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
-    metric1Label: "Today's Revenue",
-    metric1Value: "KES 248,500",
-    metric1Change: "+18.4% vs yesterday",
-    metric2Label: "Active Counters",
-    metric2Value: "12 / 12",
-    metric2Sub: "POS & online store synced",
-    liveLabel: "Nike Air Max (Size 42)",
-    liveSub: "Order #8921 · M-PESA STK Push",
-    liveAmount: "KES 8,500",
+    channelLabel: "Counter #02 · Westlands",
+    terminalName: "POS Register",
+    referenceCode: "RCP-8921",
+    customerLabel: "Walk-in · 0712 *** 678",
+    paymentChannel: "M-PESA Till #884910",
+    settlementNote: "Stock deducted & receipt queued for 80mm thermal printer",
+    items: [
+      { sku: "NK-42", name: "Nike Air Max 90 (Size 42)", meta: "Footwear · Shelf B4", qty: 1, unitPrice: 8500 },
+      { sku: "SC-03", name: "Crew Athletic Socks (3-Pack)", meta: "Accessories · Bin 12", qty: 2, unitPrice: 950 },
+    ],
+    optionalAddon: { sku: "CL-01", name: "Sneaker Care Kit", meta: "Upsell · Counter", qty: 1, unitPrice: 1200 },
   },
   {
-    label: "School",
-    pluralLabel: "Schools",
-    industry: "School Fees",
+    id: "storefront",
+    label: "Online Storefront",
+    headlineSector: "online storefronts",
+    businessOption: "Retail / Online Store",
+    icon: GlobeAltIcon,
+    channelLabel: "store.salesmanpro.co.ke",
+    terminalName: "Web Checkout",
+    referenceCode: "ORD-4418",
+    customerLabel: "Mercy K. · Kilimani Dispatch",
+    paymentChannel: "M-PESA Express STK",
+    settlementNote: "Rider dispatch link sent via WhatsApp automatically",
+    items: [
+      { sku: "KB-87", name: "Keychron K2 Mechanical Keyboard", meta: "In Stock · Nairobi Hub", qty: 1, unitPrice: 14500 },
+      { sku: "DL-01", name: "Same-Day Nairobi Rider", meta: "Zone A Delivery", qty: 1, unitPrice: 350 },
+    ],
+    optionalAddon: { sku: "WR-02", name: "2-Year Device Cover", meta: "Protection Plan", qty: 1, unitPrice: 1500 },
+  },
+  {
+    id: "school",
+    label: "School Fees",
+    headlineSector: "schools & academies",
     businessOption: "School / Institution",
     icon: AcademicCapIcon,
-    accentColor: "from-violet-500 to-purple-600",
-    pillBg: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
-    metric1Label: "Fees Collected Today",
-    metric1Value: "KES 182,000",
-    metric1Change: "94 students cleared",
-    metric2Label: "Outstanding Balances",
-    metric2Value: "38 Parents",
-    metric2Sub: "Automated SMS reminders sent",
-    liveLabel: "Term 3 Tuition · James Mwangi",
-    liveSub: "Admission #2041 · Paybill 400200",
-    liveAmount: "KES 14,500",
+    channelLabel: "Bursar Desk · Term 3",
+    terminalName: "Fee Ledger",
+    referenceCode: "FEE-2041",
+    customerLabel: "James Mwangi · Adm #2041",
+    paymentChannel: "Paybill 400200 · Acc 2041",
+    settlementNote: "Student balance updated & parent SMS receipt dispatched",
+    items: [
+      { sku: "TM3-T", name: "Term 3 Tuition Balance", meta: "Grade 6 East", qty: 1, unitPrice: 14500 },
+      { sku: "TM3-L", name: "Hot Lunch & Transport", meta: "Full Term", qty: 1, unitPrice: 4200 },
+    ],
+    optionalAddon: { sku: "EX-04", name: "Science Lab Levy", meta: "Annual Fee", qty: 1, unitPrice: 1800 },
   },
   {
+    id: "realestate",
     label: "Real Estate",
-    pluralLabel: "Real Estate",
-    industry: "Real Estate",
+    headlineSector: "property portfolios",
     businessOption: "Real Estate / Property Management",
     icon: HomeModernIcon,
-    accentColor: "from-sky-500 to-blue-600",
-    pillBg: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
-    metric1Label: "Occupancy Rate",
-    metric1Value: "96.2%",
-    metric1Change: "+4 units filled this month",
-    metric2Label: "Active Listings",
-    metric2Value: "312 Units",
-    metric2Sub: "19 WhatsApp viewing requests",
-    liveLabel: "3BR Apartment · Kilimani",
-    liveSub: "Lease Renewal · Rent Deposit",
-    liveAmount: "KES 85,000",
+    channelLabel: "Kilimani Heights · Unit B4",
+    terminalName: "Tenant Billing",
+    referenceCode: "INV-0914",
+    customerLabel: "David Ochieng · Lease #118",
+    paymentChannel: "M-PESA Paybill · Unit B4",
+    settlementNote: "Rent ledger cleared & tax invoice emailed to tenant",
+    items: [
+      { sku: "RNT-3B", name: "Monthly Rent · 3BR Apartment", meta: "November 2026", qty: 1, unitPrice: 85000 },
+      { sku: "SVC-01", name: "Service Charge & Security", meta: "Fixed Monthly", qty: 1, unitPrice: 5500 },
+    ],
+    optionalAddon: { sku: "PRK-2", name: "Reserved Basement Bay #14", meta: "Additional Slot", qty: 1, unitPrice: 3000 },
   },
   {
-    label: "Gym",
-    pluralLabel: "Gyms",
-    industry: "Gyms & Fitness",
+    id: "gym",
+    label: "Gyms & Fitness",
+    headlineSector: "gyms & studios",
     businessOption: "Gym / Fitness Studio",
-    icon: FireIcon,
-    accentColor: "from-emerald-500 to-teal-600",
-    pillBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
-    metric1Label: "Active Memberships",
-    metric1Value: "428 Members",
-    metric1Change: "92% auto-renewal rate",
-    metric2Label: "Today's Check-Ins",
-    metric2Value: "164 Visits",
-    metric2Sub: "Peak hour: 5:30 PM · QR Gate",
-    liveLabel: "Monthly Platinum Pass · Brian O.",
-    liveSub: "Auto-Renew · M-PESA Express",
-    liveAmount: "KES 6,500",
+    icon: ComputerDesktopIcon,
+    channelLabel: "Front Desk · QR Turnstile",
+    terminalName: "Member Desk",
+    referenceCode: "MEM-6102",
+    customerLabel: "Brian Otieno · Member #428",
+    paymentChannel: "M-PESA STK Push",
+    settlementNote: "30-day QR gate access unlocked immediately",
+    items: [
+      { sku: "PLT-30", name: "Monthly Platinum Membership", meta: "Unlimited Gym + Sauna", qty: 1, unitPrice: 6500 },
+      { sku: "LKR-01", name: "Dedicated Locker Rental", meta: "30 Days", qty: 1, unitPrice: 1000 },
+    ],
+    optionalAddon: { sku: "PT-01", name: "1-on-1 Assessment Session", meta: "Coach Mutua", qty: 1, unitPrice: 2000 },
   },
   {
-    label: "Hotel",
-    pluralLabel: "Hotels",
-    industry: "Hotels & Stays",
+    id: "hotel",
+    label: "Hotels",
+    headlineSector: "hotels & stays",
     businessOption: "Hotel / Hospitality",
     icon: BuildingOffice2Icon,
-    accentColor: "from-amber-500 to-yellow-600",
-    pillBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
-    metric1Label: "Room Occupancy",
-    metric1Value: "88.5%",
-    metric1Change: "14 check-ins scheduled today",
-    metric2Label: "Direct Bookings",
-    metric2Value: "KES 310,000",
-    metric2Sub: "Zero OTA commission fees",
-    liveLabel: "Deluxe Suite #304 · 2 Nights",
-    liveSub: "Booking #HT-419 · Paid via Till",
-    liveAmount: "KES 24,000",
+    channelLabel: "Reception · Room #304",
+    terminalName: "Front Office",
+    referenceCode: "BKG-4190",
+    customerLabel: "Sarah Njoroge · 2 Nights",
+    paymentChannel: "Direct Web Booking · Till",
+    settlementNote: "Room key activated · 0% OTA commission paid",
+    items: [
+      { sku: "DLX-02", name: "Deluxe King Suite (2 Nights)", meta: "Bed & Breakfast", qty: 2, unitPrice: 12000 },
+      { sku: "TRF-01", name: "JKIA Airport Pickup", meta: "Confirmed Driver", qty: 1, unitPrice: 2500 },
+    ],
+    optionalAddon: { sku: "LCO-01", name: "Late Checkout (4:00 PM)", meta: "Room #304", qty: 1, unitPrice: 3000 },
   },
   {
+    id: "events",
     label: "Events",
-    pluralLabel: "Events",
-    industry: "Events & Tickets",
+    headlineSector: "live events",
     businessOption: "Events & Ticketing",
     icon: TicketIcon,
-    accentColor: "from-rose-500 to-pink-600",
-    pillBg: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
-    metric1Label: "Tickets Issued",
-    metric1Value: "1,840 Pass",
-    metric1Change: "340 sold last 2 hrs",
-    metric2Label: "Gate Capacity",
-    metric2Value: "78%",
-    metric2Sub: "QR scanning active at Gates A, B, C",
-    liveLabel: "VIP Table · Nairobi Jazz Night",
-    liveSub: "Instant E-Ticket #TK-0482",
-    liveAmount: "KES 4,200",
+    channelLabel: "Gate A · Carnivore Grounds",
+    terminalName: "Box Office",
+    referenceCode: "TKT-0482",
+    customerLabel: "Kevin Kamau · 2 Passes",
+    paymentChannel: "M-PESA Express",
+    settlementNote: "Encrypted QR passes sent to WhatsApp & email",
+    items: [
+      { sku: "VIP-01", name: "VIP Lounge Pass · Jazz Night", meta: "Includes Welcome Drink", qty: 2, unitPrice: 4200 },
+      { sku: "PRK-VIP", name: "VIP Gate Parking Pass", meta: "1 Vehicle", qty: 1, unitPrice: 1000 },
+    ],
+    optionalAddon: { sku: "MERCH-1", name: "Limited Festival Tote", meta: "Collect at Gate A", qty: 1, unitPrice: 1500 },
   },
   {
+    id: "logistics",
     label: "Logistics",
-    pluralLabel: "Logistics",
-    industry: "Delivery & Fleet",
+    headlineSector: "delivery fleets",
     businessOption: "Logistics & Fleet",
     icon: TruckIcon,
-    accentColor: "from-blue-500 to-indigo-600",
-    pillBg: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
-    metric1Label: "Deliveries Completed",
-    metric1Value: "284 Orders",
-    metric1Change: "96.4% on-time dispatch",
-    metric2Label: "Active Riders",
-    metric2Value: "31 Drivers",
-    metric2Sub: "4 unassigned trips pending",
-    liveLabel: "Parcel · Westlands to CBD",
-    liveSub: "Rider: John K. · ETA 12 mins",
-    liveAmount: "KES 650",
+    channelLabel: "Dispatch Hub · CBD",
+    terminalName: "Waybill POS",
+    referenceCode: "WBL-7734",
+    customerLabel: "Sender: TechMart · To: Karen",
+    paymentChannel: "M-PESA Collect on Dispatch",
+    settlementNote: "Assigned to Rider John K. (KMF 412P) · Live tracking active",
+    items: [
+      { sku: "EXP-15", name: "Express Parcel Dispatch (12 km)", meta: "Insured up to KES 50,000", qty: 1, unitPrice: 650 },
+      { sku: "POD-01", name: "OTP Signature Proof of Delivery", meta: "SMS Verification", qty: 1, unitPrice: 100 },
+    ],
+    optionalAddon: { sku: "PKG-02", name: "Tamper-Proof Security Seal", meta: "Parcel #7734", qty: 1, unitPrice: 150 },
   },
 ];
 
-// --- Real-time Activity Feed ---
-const ACTIVITIES = [
-  { title: "M-PESA Payment Reconciled", desc: "KES 3,200 matched via Till #8849", time: "Just now" },
-  { title: "WhatsApp AI Lead Converted", desc: "Customer booked viewing for Kilimani 2BR", time: "14s ago" },
-  { title: "Membership Auto-Renewed", desc: "Gym pass #412 settled automatically", time: "42s ago" },
-  { title: "Online Order Synced", desc: "Storefront stock updated in real time", time: "1m ago" },
-];
+function formatKes(amount: number): string {
+  return `KES ${amount.toLocaleString("en-KE")}`;
+}
 
 export default function HeroSection() {
   const { data: session } = useSession();
 
   const [activeIdx, setActiveIdx] = useState(0);
-  const [orderState, setOrderState] = useState<"processing" | "confirmed">("confirmed");
-  const [activityIdx, setActivityIdx] = useState(0);
+  const [addonAdded, setAddonAdded] = useState(false);
+  const [checkoutState, setCheckoutState] = useState<"settled" | "stk_sent">("settled");
   const [isPaused, setIsPaused] = useState(false);
-  const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Live Walkthrough Modal State
   const [showWalkthroughModal, setShowWalkthroughModal] = useState(false);
@@ -184,42 +221,32 @@ export default function HeroSection() {
   const [wtError, setWtError] = useState<string | null>(null);
   const [wtTicketNumber, setWtTicketNumber] = useState<string | null>(null);
 
-  const triggerOrderConfirmation = (delayMs = 1500) => {
-    if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
-    setOrderState("processing");
-    confirmTimeoutRef.current = setTimeout(() => {
-      setOrderState("confirmed");
+  const simulateStkSettlement = (delayMs = 1300) => {
+    if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
+    setCheckoutState("stk_sent");
+    settleTimeoutRef.current = setTimeout(() => {
+      setCheckoutState("settled");
     }, delayMs);
   };
 
-  // Unified Auto-cycle for Headline & Interactive Dashboard
   useEffect(() => {
     if (isPaused || showWalkthroughModal) return;
 
     const timer = setInterval(() => {
-      setActiveIdx((p) => (p + 1) % INDUSTRIES.length);
-      triggerOrderConfirmation(1500);
-    }, 4500);
+      setActiveIdx((prev) => (prev + 1) % SECTOR_WORKFLOWS.length);
+      setAddonAdded(false);
+      simulateStkSettlement(1200);
+    }, 6000);
 
     return () => clearInterval(timer);
   }, [isPaused, showWalkthroughModal]);
 
-  // Auto-cycle Toast Notifications
-  useEffect(() => {
-    const act = setInterval(() => {
-      setActivityIdx((p) => (p + 1) % ACTIVITIES.length);
-    }, 3600);
-    return () => clearInterval(act);
-  }, []);
-
-  // Cleanup confirmation timeout on unmount
   useEffect(() => {
     return () => {
-      if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
+      if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
     };
   }, []);
 
-  // Modal Escape key & scroll lock
   useEffect(() => {
     if (!showWalkthroughModal) return;
     document.body.style.overflow = "hidden";
@@ -233,9 +260,15 @@ export default function HeroSection() {
     };
   }, [showWalkthroughModal]);
 
-  const handleTabSelect = (index: number) => {
+  const handleSectorSelect = (index: number) => {
     setActiveIdx(index);
-    triggerOrderConfirmation(1000);
+    setAddonAdded(false);
+    simulateStkSettlement(900);
+  };
+
+  const handleToggleAddon = () => {
+    setAddonAdded((prev) => !prev);
+    simulateStkSettlement(850);
   };
 
   const handleSignIn = () => {
@@ -247,7 +280,7 @@ export default function HeroSection() {
   const openWalkthroughModal = () => {
     setWtTicketNumber(null);
     setWtError(null);
-    setWtBusinessType(INDUSTRIES[activeIdx].businessOption);
+    setWtBusinessType(SECTOR_WORKFLOWS[activeIdx].businessOption);
     setShowWalkthroughModal(true);
   };
 
@@ -287,123 +320,90 @@ export default function HeroSection() {
     }
   };
 
-  const currentItem = INDUSTRIES[activeIdx];
-  const DashIcon = currentItem.icon;
-  const currentActivity = ACTIVITIES[activityIdx];
+  const workflow = SECTOR_WORKFLOWS[activeIdx];
+  const WorkflowIcon = workflow.icon;
+  const displayedItems = addonAdded
+    ? [...workflow.items, workflow.optionalAddon]
+    : workflow.items;
+  const totalAmount = displayedItems.reduce(
+    (sum, item) => sum + item.qty * item.unitPrice,
+    0
+  );
 
   return (
-    <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 px-6 lg:px-12 bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-white overflow-hidden transition-colors duration-300">
-      {/* Background Lighting and Tech Grid */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800c_1px,transparent_1px),linear-gradient(to_bottom,#8080800c_1px,transparent_1px)] bg-[size:28px_28px] pointer-events-none" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] sm:w-[900px] h-[450px] bg-gradient-to-tr from-orange-500/20 via-amber-500/10 to-transparent dark:from-orange-500/15 dark:via-amber-500/5 blur-[140px] pointer-events-none rounded-full" />
+    <section className="relative pt-28 pb-20 lg:pt-36 lg:pb-28 px-6 lg:px-12 bg-[#FAF9F6] dark:bg-[#090C12] text-slate-950 dark:text-slate-50 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-200">
+      {/* Subtle architectural dot matrix */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-60 pointer-events-none"
+      />
 
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-12 items-center relative z-10">
-        {/* ─── Left Column: Headline & Messaging ─── */}
-        <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-          {/* Overline Pill */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-widest backdrop-blur-md"
-          >
-            <SparklesIcon className="w-3.5 h-3.5" />
-            <span>POS · Online Storefront · M-PESA Autopilot</span>
-          </motion.div>
-
-          {/* Improved Two-Line Balanced Headline */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-          >
-            <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] xl:text-[3.7rem] font-black tracking-tight leading-[1.12]">
-              <span className="sr-only">
-                One intelligent dashboard built for Retail, Schools, Real Estate, Gyms, Hotels, Events, and Logistics.
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center relative z-10">
+        {/* ─── Left Column: Brand Identity, Clear Hierarchy & Primary CTA ─── */}
+        <div className="lg:col-span-6 space-y-7 text-left">
+          {/* Brand Wordmark Lockup */}
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-slate-950 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center font-black text-base tracking-tighter shadow-xs">
+              SP
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white">
+                SalesmanPro
               </span>
+              <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                |
+              </span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                POS, Storefront &amp; M-PESA Operations
+              </span>
+            </div>
+          </div>
 
-              <span aria-hidden="true" className="block">
-                <span className="block">
-                  Built for{" "}
-                  <span className="inline-grid relative text-left">
-                    {INDUSTRIES.map((ind) => (
-                      <span
-                        key={ind.label}
-                        className="col-start-1 row-start-1 invisible pointer-events-none select-none"
-                        aria-hidden="true"
-                      >
-                        {ind.pluralLabel}.
-                      </span>
-                    ))}
-                    <AnimatePresence mode="wait">
-                      <motion.span
-                        key={activeIdx}
-                        initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                        exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
-                        transition={{ duration: 0.3, ease: "easeOut" }}
-                        className="col-start-1 row-start-1 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 bg-clip-text text-transparent"
-                      >
-                        {currentItem.pluralLabel}.
-                      </motion.span>
-                    </AnimatePresence>
-                  </span>
-                </span>
-
-                <span className="block mt-1 text-slate-900 dark:text-white">
-                  Run everything from{" "}
-                  <span className="relative whitespace-nowrap">
-                    <span className="relative z-10">one dashboard.</span>
-                    <span className="absolute bottom-1 left-0 w-full h-3 bg-orange-500/20 dark:bg-orange-500/25 -rotate-1 rounded-sm pointer-events-none" />
-                  </span>
-                </span>
+          {/* Primary Headline */}
+          <div className="space-y-4">
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-black tracking-[-0.03em] leading-[1.08] text-slate-950 dark:text-white">
+              Sell at the counter and online from{" "}
+              <span className="underline decoration-[#EA580C] decoration-[4px] underline-offset-[6px]">
+                one system.
               </span>
             </h1>
-          </motion.div>
 
-          {/* Scannable Value Proposition */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="text-base sm:text-lg text-slate-600 dark:text-slate-400 font-normal leading-relaxed max-w-xl mx-auto lg:mx-0"
-          >
-            Whether customers pay at your counter or order online—
-            <span className="font-semibold text-slate-900 dark:text-slate-200">
-              ditch spreadsheets
-            </span>
-            ,{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-200">
-              reconcile M-PESA automatically
-            </span>
-            , and{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-200">
-              run on autopilot
-            </span>
-            .
-          </motion.p>
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 font-normal leading-relaxed max-w-xl">
+              Built for{" "}
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={workflow.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18 }}
+                  className="font-bold text-slate-950 dark:text-white"
+                >
+                  {workflow.headlineSector}
+                </motion.span>
+              </AnimatePresence>
+              . Ring up walk-in sales, convert online checkouts, reconcile M-PESA
+              payments automatically, and keep inventory synced in real time.
+            </p>
+          </div>
 
-          {/* Call to Actions */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-1"
-          >
+          {/* Primary & Secondary CTAs */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
             {!session ? (
               <button
+                type="button"
                 onClick={handleSignIn}
-                className="w-full sm:w-auto px-8 py-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                className="px-7 py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white font-bold text-sm tracking-tight shadow-md shadow-orange-950/15 hover:shadow-lg hover:shadow-orange-950/20 transition-all duration-150 flex items-center justify-center gap-2.5 cursor-pointer"
               >
-                <span>Start Workspace</span>
+                <span>Create Free Workspace</span>
                 <ArrowRightIcon className="w-4 h-4 stroke-[2.5]" />
               </button>
             ) : (
               <Link
                 href="/dashboards"
-                className="w-full sm:w-auto px-8 py-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center gap-2"
+                className="px-7 py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:bg-[#9A3412] text-white font-bold text-sm tracking-tight shadow-md shadow-orange-950/15 hover:shadow-lg hover:shadow-orange-950/20 transition-all duration-150 flex items-center justify-center gap-2.5"
               >
-                <span>Go to Workspace</span>
+                <span>Open Your Workspace</span>
                 <ArrowRightIcon className="w-4 h-4 stroke-[2.5]" />
               </Link>
             )}
@@ -411,261 +411,234 @@ export default function HeroSection() {
             <button
               type="button"
               onClick={openWalkthroughModal}
-              className="w-full sm:w-auto px-8 py-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm text-slate-900 dark:text-white font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2.5 shadow-sm cursor-pointer"
+              className="px-6 py-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-slate-950 dark:hover:border-slate-400 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold text-sm transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <PlayIcon className="w-4 h-4 fill-orange-500 text-orange-500" />
-              <span>Book a Live Walkthrough</span>
+              <PlayIcon className="w-4 h-4 text-[#EA580C] fill-[#EA580C]" />
+              <span>Book a 1-on-1 Demo</span>
             </button>
-          </motion.div>
+          </div>
 
-          {/* 2-Hour Express Assisted Setup Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.35 }}
-            className="p-4 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800 backdrop-blur-md flex flex-col sm:flex-row items-start sm:items-center gap-3.5 max-w-xl mx-auto lg:mx-0 text-left shadow-sm"
-          >
-            <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center flex-shrink-0">
-                <LifebuoyIcon className="w-5 h-5 stroke-[2]" />
+          {/* Assisted Setup Strip */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#111622] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 max-w-xl">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-orange-50 dark:bg-orange-950/50 border border-orange-200/80 dark:border-orange-900/60 text-[#EA580C] flex items-center justify-center flex-shrink-0 mt-0.5">
+                <LifebuoyIcon className="w-4 h-4 stroke-[2.2]" />
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Short on time? Launch your store in 2 hours.
+              <div>
+                <div className="text-xs font-bold text-slate-950 dark:text-white">
+                  Launch your catalogue in 2 hours
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
-                  Send your inventory sheet or product list—our team will upload your catalogue, wire up checkout, and hand over a ready-to-sell storefront.
-                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
+                  Send your price list or stock sheet—we configure your POS, storefront, and M-PESA checkout for you.
+                </p>
               </div>
             </div>
             <Link
               href="/setup-service"
-              className="text-xs font-bold text-orange-600 dark:text-orange-400 hover:text-orange-500 whitespace-nowrap sm:pl-2 pl-[3.375rem] flex items-center gap-1"
+              className="text-xs font-bold text-[#EA580C] hover:text-[#C2410C] whitespace-nowrap pl-12 sm:pl-0 flex items-center gap-1"
             >
               <span>Assisted Setup</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" />
+              <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5]" />
             </Link>
-          </motion.div>
+          </div>
 
-          {/* Trust Badges */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.45 }}
-            className="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs font-semibold text-slate-600 dark:text-slate-400"
-          >
-            <div className="flex items-center gap-2">
-              <BoltIcon className="w-4 h-4 text-orange-500" />
-              <span>Instant STK Push</span>
+          {/* Grounded Proof Points */}
+          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-1.5">
+              <BoltIcon className="w-4 h-4 text-[#EA580C]" />
+              <span>Direct M-PESA Till &amp; Paybill STK</span>
             </div>
-            <div className="flex items-center gap-2">
-              <ShieldCheckIcon className="w-4 h-4 text-orange-500" />
-              <span>Bank-Grade Encryption</span>
+            <div className="flex items-center gap-1.5">
+              <PrinterIcon className="w-4 h-4 text-[#EA580C]" />
+              <span>80mm Thermal Receipt Ready</span>
             </div>
-            <div className="flex items-center gap-2">
-              <CheckCircleIcon className="w-4 h-4 text-orange-500" />
-              <span>99.9% Uptime Guarantee</span>
+            <div className="flex items-center gap-1.5">
+              <ShieldCheckIcon className="w-4 h-4 text-[#EA580C]" />
+              <span>Offline-Capable POS</span>
             </div>
-          </motion.div>
+          </div>
         </div>
 
-        {/* ─── Right Column: Interactive Modern Glass Dashboard ─── */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.2 }}
+        {/* ─── Right Column: Live Product Use-Case Terminal ─── */}
+        <div
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
-          className="lg:col-span-6 relative w-full max-w-2xl mx-auto lg:mr-0 group"
+          className="lg:col-span-6 w-full max-w-2xl mx-auto lg:mr-0"
         >
-          {/* Ambient Dynamic Backlight Glow */}
-          <div className={`absolute -inset-1.5 rounded-3xl bg-gradient-to-r ${currentItem.accentColor} opacity-25 dark:opacity-30 blur-2xl group-hover:opacity-40 transition-all duration-700 pointer-events-none`} />
-
-          {/* Dashboard Container */}
-          <div className="relative bg-white/95 dark:bg-[#0A0E17]/90 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-2xl backdrop-blur-2xl p-6 sm:p-7 overflow-hidden space-y-6 ring-1 ring-white/20 dark:ring-white/5">
-            {/* Inner Specular Highlight Sheen */}
-            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 dark:via-white/20 to-transparent pointer-events-none" />
-
-            {/* Subtle Live Cycle Indicator Bar */}
-            <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 dark:bg-slate-900 overflow-hidden z-10">
-              {!isPaused && !showWalkthroughModal && (
-                <motion.div
-                  key={activeIdx}
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: 4.5, ease: "linear" }}
-                  style={{ transformOrigin: "left" }}
-                  className={`h-full bg-gradient-to-r ${currentItem.accentColor}`}
-                />
-              )}
-            </div>
-
-            {/* Top Workspace Header */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800/80">
-              <div className="flex items-center gap-3">
-                <div className="relative flex items-center justify-center w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-inner">
-                  <div className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping absolute" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-orange-500 relative" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>SalesmanPro</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-orange-500/10 text-orange-600 dark:text-orange-400">
-
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium tracking-wider uppercase">
-                    Workspace
-                  </div>
-                </div>
-              </div>
-
-              {/* Active Module Indicator Badge */}
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={activeIdx}
-                  initial={{ opacity: 0, scale: 0.9, y: -4 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9, y: 4 }}
-                  transition={{ duration: 0.2 }}
-                  className={`text-[11px] font-bold px-3.5 py-1.5 rounded-full border shadow-sm flex items-center gap-2 ${currentItem.pillBg}`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-current animate-pulse shadow-sm" />
-                  <span>{currentItem.industry}</span>
-                </motion.span>
-              </AnimatePresence>
-            </div>
-
-            {/* Interactive Industry Tabs */}
-            <div className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              {INDUSTRIES.map((dash, i) => (
+          {/* Workflow Switcher Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-3 no-scrollbar">
+            {SECTOR_WORKFLOWS.map((item, idx) => {
+              const active = idx === activeIdx;
+              return (
                 <button
-                  key={dash.industry}
-                  onClick={() => handleTabSelect(i)}
-                  className={`text-[11px] font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap transition-all duration-200 cursor-pointer ${i === activeIdx
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md scale-[1.02]"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSectorSelect(idx)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${active
+                      ? "bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white"
+                      : "bg-white dark:bg-[#111622] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600"
                     }`}
                 >
-                  {dash.industry}
+                  {item.label}
                 </button>
-              ))}
+              );
+            })}
+          </div>
+
+          {/* Hardware/Browser Frame */}
+          <div className="rounded-2xl bg-white dark:bg-[#0D121C] border border-slate-300/90 dark:border-slate-800 shadow-xl shadow-slate-950/5 dark:shadow-black/40 overflow-hidden">
+            {/* Window Top Bar */}
+            <div className="px-4 py-3 bg-slate-100/90 dark:bg-[#131926] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+                <span className="ml-2 text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <WorkflowIcon className="w-3.5 h-3.5 text-[#EA580C]" />
+                  <span>{workflow.terminalName}</span>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:inline">
+                  {workflow.channelLabel}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>Synced</span>
+                </span>
+              </div>
             </div>
 
-            {/* Cycling Metrics Grid */}
+            {/* Active POS / Checkout Body */}
             <AnimatePresence mode="wait">
               <motion.div
-                key={activeIdx}
-                initial={{ opacity: 0, y: 10, filter: "blur(2px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                exit={{ opacity: 0, y: -10, filter: "blur(2px)" }}
-                transition={{ duration: 0.3 }}
-                className="space-y-4"
+                key={workflow.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="p-5 sm:p-6 space-y-5"
               >
-                {/* Metric Cards */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/50 dark:from-[#121824] dark:to-[#0D121D] border border-slate-200/70 dark:border-slate-800/80 shadow-sm transition-all hover:border-orange-500/30">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <span>{currentItem.metric1Label}</span>
-                      <div className="p-1 rounded-md bg-emerald-500/10 text-emerald-500">
-                        <ArrowTrendingUpIcon className="w-3.5 h-3.5" />
-                      </div>
+                {/* Transaction Context Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-dashed border-slate-200 dark:border-slate-800">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Reference #{workflow.referenceCode}
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-2 tracking-tight">
-                      {currentItem.metric1Value}
-                    </div>
-                    <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-                      <span>{currentItem.metric1Change}</span>
+                    <div className="text-sm font-bold text-slate-950 dark:text-white mt-0.5">
+                      {workflow.customerLabel}
                     </div>
                   </div>
-
-                  <div className="p-4 rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/50 dark:from-[#121824] dark:to-[#0D121D] border border-slate-200/70 dark:border-slate-800/80 shadow-sm transition-all hover:border-orange-500/30">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <span>{currentItem.metric2Label}</span>
-                      <div className="p-1 rounded-md bg-orange-500/10 text-orange-500">
-                        <ClockIcon className="w-3.5 h-3.5" />
-                      </div>
+                  <div className="text-left sm:text-right">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Payment Channel
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-2 tracking-tight">
-                      {currentItem.metric2Value}
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
-                      {currentItem.metric2Sub}
+                    <div className="text-xs font-mono font-bold text-slate-900 dark:text-slate-200 mt-0.5">
+                      {workflow.paymentChannel}
                     </div>
                   </div>
                 </div>
 
-                {/* Live Activity Row */}
-                <div className="p-4 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-white dark:from-[#121824] dark:via-[#121824]/90 dark:to-[#0E1420] border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-xl bg-gradient-to-br ${currentItem.accentColor} text-white flex items-center justify-center flex-shrink-0 shadow-lg shadow-orange-500/20`}
+                {/* Line Items Table */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">
+                    <span>Line Item</span>
+                    <span>Amount</span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border border-slate-200/80 dark:border-slate-800 rounded-xl bg-slate-50/70 dark:bg-[#111724]">
+                    {displayedItems.map((item) => (
+                      <div
+                        key={item.sku}
+                        className="p-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              {item.sku}
+                            </span>
+                            <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            {item.meta} · Qty {item.qty}
+                          </div>
+                        </div>
+
+                        <div className="text-xs sm:text-sm font-mono font-bold text-slate-950 dark:text-white whitespace-nowrap tabular-nums">
+                          {formatKes(item.qty * item.unitPrice)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Interactive Upsell / Add-on Toggle */}
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={handleToggleAddon}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer"
                     >
-                      <DashIcon className="w-5 h-5 stroke-[2.2]" />
+                      <PlusIcon className={`w-3.5 h-3.5 stroke-[2.5] transition-transform ${addonAdded ? "rotate-45" : ""}`} />
+                      <span>
+                        {addonAdded
+                          ? `Remove ${workflow.optionalAddon.name}`
+                          : `Add ${workflow.optionalAddon.name} (+${formatKes(workflow.optionalAddon.unitPrice)})`}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => simulateStkSettlement(1000)}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline underline-offset-4 cursor-pointer"
+                    >
+                      Test STK Push
+                    </button>
+                  </div>
+                </div>
+
+                {/* Settlement & Receipt Summary Box */}
+                <div className="p-4 rounded-xl bg-slate-950 dark:bg-[#151C2C] text-white space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-400">
+                        Total Collected
+                      </div>
+                      <div className="text-xl sm:text-2xl font-mono font-black tracking-tight tabular-nums mt-0.5">
+                        {formatKes(totalAmount)}
+                      </div>
                     </div>
-                    <div className="truncate">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {currentItem.liveLabel}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
-                        {currentItem.liveSub}
-                      </div>
+
+                    <div className="text-right">
+                      {checkoutState === "settled" ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                          <CheckCircleIcon className="w-4 h-4 stroke-[2.2]" />
+                          <span>M-PESA Confirmed</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-300 text-xs font-bold">
+                          <span className="w-2 h-2 rounded-full bg-orange-400 animate-ping" />
+                          <span>Awaiting PIN on Phone...</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="text-right flex-shrink-0">
-                    <div className="text-xs font-black text-slate-900 dark:text-white">
-                      {currentItem.liveAmount}
+                  {/* Receipt / Fulfillment Footer */}
+                  <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3 text-[11px] text-slate-300">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <PrinterIcon className="w-4 h-4 text-[#EA580C] flex-shrink-0" />
+                      <span className="truncate">{workflow.settlementNote}</span>
                     </div>
-                    <span
-                      className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full mt-1 ${orderState === "confirmed"
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                        : "bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 animate-pulse"
-                        }`}
-                    >
-                      {orderState === "confirmed" ? "Verified ✓" : "Processing..."}
-                    </span>
+                    <QrCodeIcon className="w-4 h-4 text-slate-400 flex-shrink-0" />
                   </div>
                 </div>
               </motion.div>
             </AnimatePresence>
           </div>
-
-          {/* Floating Toast Notification */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.5 }}
-            className="absolute -bottom-6 -left-6 z-20 w-72 bg-white/95 dark:bg-[#121824]/95 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-4 shadow-2xl backdrop-blur-xl hidden sm:block ring-1 ring-black/5 dark:ring-white/10"
-          >
-            <div className="flex items-center gap-2 mb-1.5">
-              <div className="p-1 rounded-md bg-orange-500/10 text-orange-500">
-                <DevicePhoneMobileIcon className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Live Automation Feed
-              </span>
-              <span className="ml-auto w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-sm shadow-emerald-500/50" />
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activityIdx}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 8 }}
-                transition={{ duration: 0.25 }}
-              >
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  {currentActivity.title}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                  {currentActivity.desc}
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </motion.div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Book a Live Walkthrough Modal */}
@@ -676,19 +649,19 @@ export default function HeroSection() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setShowWalkthroughModal(false)}
-            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-2xl relative text-left"
+              className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0F1420] border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-2xl relative text-left"
             >
               <button
                 type="button"
                 onClick={() => setShowWalkthroughModal(false)}
-                className="absolute top-5 right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="absolute top-5 right-5 p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 aria-label="Close modal"
               >
                 <XMarkIcon className="w-5 h-5" />
@@ -696,21 +669,21 @@ export default function HeroSection() {
 
               {wtTicketNumber ? (
                 <div className="text-center py-6 space-y-4">
-                  <CheckCircleIcon className="w-12 h-12 text-emerald-500 mx-auto" />
-                  <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                    Walkthrough Request Received!
+                  <CheckCircleIcon className="w-12 h-12 text-emerald-600 mx-auto" />
+                  <h3 className="text-xl font-extrabold text-slate-950 dark:text-white">
+                    Walkthrough Request Received
                   </h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
                     Our onboarding team has received your request and will reach out shortly via email or WhatsApp.
                   </p>
-                  <div className="inline-block px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                  <div className="inline-block px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-950 dark:text-white">
                     Ticket: {wtTicketNumber}
                   </div>
                   <div className="pt-2">
                     <button
                       type="button"
                       onClick={() => setShowWalkthroughModal(false)}
-                      className="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                      className="px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition-colors cursor-pointer"
                     >
                       Done
                     </button>
@@ -719,7 +692,7 @@ export default function HeroSection() {
               ) : (
                 <form onSubmit={handleWalkthroughSubmit} className="space-y-4">
                   <div>
-                    <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                    <h3 className="text-xl font-black text-slate-950 dark:text-white tracking-tight">
                       Book a Live Walkthrough
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -735,7 +708,7 @@ export default function HeroSection() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Full Name *
                       </label>
                       <input
@@ -744,11 +717,11 @@ export default function HeroSection() {
                         value={wtName}
                         onChange={(e) => setWtName(e.target.value)}
                         placeholder="Jane Wanjiku"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Phone / WhatsApp *
                       </label>
                       <input
@@ -757,14 +730,14 @@ export default function HeroSection() {
                         value={wtPhone}
                         onChange={(e) => setWtPhone(e.target.value)}
                         placeholder="+254 712 345 678"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Work Email *
                       </label>
                       <input
@@ -773,32 +746,32 @@ export default function HeroSection() {
                         value={wtEmail}
                         onChange={(e) => setWtEmail(e.target.value)}
                         placeholder="jane@business.co.ke"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Business Sector
                       </label>
                       <select
                         value={wtBusinessType}
                         onChange={(e) => setWtBusinessType(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                       >
                         <option value="Retail / Online Store">Retail / Online Store</option>
                         <option value="School / Institution">School / Institution</option>
                         <option value="Real Estate / Property Management">Real Estate / Property Management</option>
                         <option value="Gym / Fitness Studio">Gym / Fitness Studio</option>
                         <option value="Hotel / Hospitality">Hotel / Hospitality</option>
-                        <option value="Events & Ticketing">Events & Ticketing</option>
-                        <option value="Logistics & Fleet">Logistics & Fleet</option>
+                        <option value="Events & Ticketing">Events &amp; Ticketing</option>
+                        <option value="Logistics & Fleet">Logistics &amp; Fleet</option>
                         <option value="Other">Other</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Preferred Date &amp; Time
                     </label>
                     <input
@@ -806,12 +779,12 @@ export default function HeroSection() {
                       value={wtPreferredTime}
                       onChange={(e) => setWtPreferredTime(e.target.value)}
                       placeholder="e.g. Tomorrow at 10:00 AM EAT"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       What would you like to focus on?
                     </label>
                     <textarea
@@ -819,14 +792,14 @@ export default function HeroSection() {
                       value={wtNotes}
                       onChange={(e) => setWtNotes(e.target.value)}
                       placeholder="POS setup, M-PESA reconciliation, multi-branch inventory..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-orange-500 resize-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C] resize-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={wtSubmitting}
-                    className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white font-bold text-xs tracking-wide shadow-lg shadow-orange-600/20 transition-all cursor-pointer"
+                    className="w-full py-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white font-bold text-xs tracking-wide transition-colors cursor-pointer"
                   >
                     {wtSubmitting ? "Scheduling..." : "Confirm Walkthrough Request"}
                   </button>
