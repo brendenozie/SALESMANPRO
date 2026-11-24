@@ -26,6 +26,7 @@ import PricingDetails from './PricingDetails';
 import LocationPicker from './LocationPicker';
 import ImageUploader, { UnifiedMediaItem } from './ImageUploader';
 import { uploadSingleMedia } from '@/lib/media/unifiedUploadEngine';
+import { uploadPrivateDigitalAssets } from '@/lib/digital-products/client-upload';
 import { ProductForm, IStoreCategory, ILocation } from '@/types/typings';
 
 // NOTE: keep API constants consistent with your app's env
@@ -801,6 +802,26 @@ export default function AddProductModal({
         });
 
         if (!res.ok) throw new Error(await res.text());
+
+        const createdProdJson = await res.json().catch(() => null);
+        const targetDigitalListingId =
+          createdProdJson?.marketplaceListing?.id ||
+          createdProdJson?.data?.marketplaceListing?.id ||
+          createdProdJson?.listing?.id ||
+          createdProdJson?.product?.id ||
+          createdProdJson?.data?.id ||
+          createdProdJson?.id ||
+          null;
+
+        // Phase 6: Automatically attach local digital/book files as private S3 DigitalProductAssets
+        if (targetDigitalListingId && companyId && newBookItems.length > 0) {
+          await uploadPrivateDigitalAssets({
+            companyId,
+            listingId: String(targetDigitalListingId),
+            files: newBookItems.map((b) => b.file!).filter(Boolean),
+            title: formData.name || undefined,
+          });
+        }
         
         setToast('Product saved successfully.');
         clear();

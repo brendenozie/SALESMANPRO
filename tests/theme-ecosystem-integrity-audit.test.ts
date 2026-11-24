@@ -300,6 +300,27 @@ test("E4: All storefront theme /profile pages wire CustomerDownloadsPanel and ad
   assert.ok(adminApi.includes("private/digital-assets/"), "Admin digital-assets API must store files under private/digital-assets/");
 });
 
+test("E5: All 3 product/marketplace creation modals wire 1-step private S3 digital asset uploads", () => {
+  const modals = [
+    "components/AddToProductMarketModal.tsx",
+    "components/AddProductModal.tsx",
+    "components/ghuba/seller/GhubaQuickListingModal.tsx",
+  ];
+  for (const rel of modals) {
+    const content = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(
+      content.includes('from "@/lib/digital-products/client-upload"') ||
+        content.includes("from '@/lib/digital-products/client-upload'"),
+      `${rel} missing uploadPrivateDigitalAssets import`
+    );
+    assert.ok(content.includes("uploadPrivateDigitalAssets("), `${rel} missing uploadPrivateDigitalAssets() invocation`);
+  }
+  const helper = fs.readFileSync(path.join(ROOT, "lib", "digital-products", "client-upload.ts"), "utf8");
+  assert.ok(helper.includes("/api/admin/digital-assets"), "client-upload helper must target /api/admin/digital-assets");
+  const adminApi = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "digital-assets", "route.ts"), "utf8");
+  assert.ok(adminApi.includes("prisma.marketplaceListings") && adminApi.includes("prisma.product"), "Admin digital-assets API must support both marketplaceListings and product ownership");
+});
+
 // --- LAYER F: OVERFLOW & HYDRATION REGRESSION GUARDS ---
 test("F1: Overflow-remediated layouts enforce overflow-x-clip on root shells", () => {
   const shells = [

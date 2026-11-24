@@ -31,6 +31,7 @@ import PricingDetails from "./PricingDetails";
 import LocationPicker from "./LocationPicker";
 import ImageUploader, { UnifiedMediaItem } from "./ImageUploader";
 import { uploadSingleMedia } from "@/lib/media/unifiedUploadEngine";
+import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
 import { MarketListingForm, ProductForm, IStoreCategory, ILocation } from "@/types/typings";
 import ProductVariants from "./ProductVariants";
 import SocialSeoPreview from "./marketplace/SocialSeoPreview";
@@ -987,6 +988,25 @@ export default function ProductMarketModal({
       if (!res.ok) {
         const json = await res.json().catch(() => null);
         throw new Error(json?.message || res.statusText || "Failed to create listing");
+      }
+
+      const createdJson = await res.json().catch(() => null);
+      const createdListingId =
+        createdJson?.data?.id ||
+        createdJson?.listing?.id ||
+        createdJson?.id ||
+        (formData as any)?.id ||
+        null;
+
+      // Phase 6: Automatically register attached local digital/book files as private S3 DigitalProductAssets
+      if (createdListingId && newBookItems.length > 0) {
+        await uploadPrivateDigitalAssets({
+          companyId,
+          listingId: String(createdListingId),
+          files: newBookItems.map((b) => b.file!).filter(Boolean),
+          title: formData.name || undefined,
+          assetType: ebookType ? "EBOOK" : undefined,
+        });
       }
 
       setToast("Listing created!");

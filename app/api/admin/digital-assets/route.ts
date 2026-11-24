@@ -115,13 +115,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Valid listingId required" }, { status: 400 });
     }
 
-    // Verify listing belongs to this company (strict tenant isolation)
-    const listing = await prisma.marketplaceListings.findFirst({
-      where: { id: listingId, companyId },
-      select: { id: true, name: true },
-    });
-    if (!listing) {
-      return NextResponse.json({ success: false, error: "Listing not found in this store" }, { status: 404 });
+    // Verify listing or product belongs to this company (strict tenant isolation)
+    const [listing, product] = await Promise.all([
+      prisma.marketplaceListings.findFirst({
+        where: { id: listingId, companyId },
+        select: { id: true, name: true },
+      }),
+      prisma.product.findFirst({
+        where: { id: listingId, companyId },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const ownerItem = listing || product;
+    if (!ownerItem) {
+      return NextResponse.json({ success: false, error: "Listing or product not found in this store" }, { status: 404 });
     }
 
     if (!file || typeof file.arrayBuffer !== "function") {
@@ -158,7 +165,8 @@ export async function POST(req: NextRequest) {
       data: {
         companyId,
         listingId,
-        title: title || listing.name || originalName,
+        productId: product?.id || null,
+        title: title || ownerItem.name || originalName,
         assetType,
         storageKey,
         fileName: originalName,

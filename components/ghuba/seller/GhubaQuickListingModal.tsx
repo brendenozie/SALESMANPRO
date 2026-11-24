@@ -20,6 +20,7 @@ import {
 } from "@heroicons/react/24/outline";
 import GhubaImageUploader from "./GhubaImageUploader";
 import GhubaCategoryPicker, { CategoryOption } from "./GhubaCategoryPicker";
+import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
 
 export interface ListingItemData {
   id: string;
@@ -91,6 +92,7 @@ export default function GhubaQuickListingModal({
   const [images, setImages] = useState<string[]>([]);
   const [videos, setVideos] = useState<string[]>([]);
   const [ebooks, setEbooks] = useState<string[]>([]);
+  const [privateDigitalFiles, setPrivateDigitalFiles] = useState<File[]>([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -220,6 +222,7 @@ export default function GhubaQuickListingModal({
       setImages([]);
       setVideos([]);
       setEbooks([]);
+      setPrivateDigitalFiles([]);
       setItemType("physical");
       setIsCustomSubCategory(false);
       setCustomSubCategory("");
@@ -380,6 +383,23 @@ export default function GhubaQuickListingModal({
           setLimitExceeded(true);
         }
         throw new Error(serverError || data.error || (isEditing ? "Failed to update listing." : "Failed to create listing."));
+      }
+
+      // Phase 6: Upload any attached protected digital files to private S3 DigitalProductAssets
+      const savedListingId =
+        editingListing?.id ||
+        data?.listing?.id ||
+        data?.data?.id ||
+        data?.id ||
+        null;
+      const effectiveCompanyId = companyId || data?.listing?.companyId || data?.data?.companyId || null;
+      if (itemType === "digital" && savedListingId && effectiveCompanyId && privateDigitalFiles.length > 0) {
+        await uploadPrivateDigitalAssets({
+          companyId: String(effectiveCompanyId),
+          listingId: String(savedListingId),
+          files: privateDigitalFiles,
+          title: title.trim() || undefined,
+        });
       }
 
       onSuccess();
@@ -846,6 +866,34 @@ export default function GhubaQuickListingModal({
                           companyId={companyId}
                           title={itemType === "digital" ? "Cover Photo & PDF Document" : "Product Photos & Video Reel"}
                         />
+
+                        {itemType === "digital" && (
+                          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                                <ShieldCheckIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                                Protected Digital Download File (Private S3)
+                              </span>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                Signed Delivery
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80">
+                              Upload e-books, PDFs, templates, audio, video, or archives here. Buyers receive an expiring signed link in My Downloads only after payment is verified.
+                            </p>
+                            <input
+                              type="file"
+                              multiple
+                              onChange={(e) => setPrivateDigitalFiles(Array.from(e.target.files || []))}
+                              className="w-full rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200"
+                            />
+                            {privateDigitalFiles.length > 0 && (
+                              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                {privateDigitalFiles.length} protected file(s) ready: {privateDigitalFiles.map((f) => f.name).join(", ")}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="lg:col-span-5 space-y-3">
