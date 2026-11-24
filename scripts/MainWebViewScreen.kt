@@ -640,30 +640,56 @@ fun MainWebViewScreen(
                     )
                 }
             }
-            /* -------- Live Authoritative Voice Lifecycle Pill -------- */
-            if (!isLoading && errorMessage == null) {
+            /* -------- Contextual Voice Lifecycle Pill (Hidden when Idle/Off to avoid screen clutter) -------- */
+            val isVoiceSessionActive = liveVoiceState in setOf(
+                "ACTIVE_LISTENING",
+                "WAKE_WORD_DETECTED",
+                "CONTINUOUS_CONVERSATION",
+                "WAKE_WORD_STANDBY",
+                "STANDBY",
+                "TRANSCRIBING",
+                "PROCESSING",
+                "EXECUTING_ACTION",
+                "WAITING_FOR_APPROVAL",
+                "SPEAKING"
+            )
+            val needsMicAttention = liveVoiceState in setOf(
+                "PERMISSION_DENIED",
+                "PERMISSION_REQUIRED",
+                "ERROR"
+            )
+            val showFloatingVoicePill =
+                !isLoading &&
+                errorMessage == null &&
+                (isVoiceSessionActive || needsMicAttention)
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showFloatingVoicePill,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            ) {
                 val pillColor = when {
                     !micEnabledState || !systemMicGranted -> Color(0xFF7F1D1D)
                     liveVoiceState == "ACTIVE_LISTENING" || liveVoiceState == "WAKE_WORD_DETECTED" || liveVoiceState == "CONTINUOUS_CONVERSATION" -> Color(0xFF065F46)
                     liveVoiceState == "WAKE_WORD_STANDBY" || liveVoiceState == "STANDBY" -> Color(0xFF581C87)
                     liveVoiceState == "PROCESSING" || liveVoiceState == "TRANSCRIBING" || liveVoiceState == "EXECUTING_ACTION" -> Color(0xFF0369A1)
                     liveVoiceState == "SPEAKING" -> Color(0xFF3730A3)
-                    liveVoiceState == "WAITING_FOR_APPROVAL" || liveVoiceState == "PAUSED" -> Color(0xFF92400E)
-                    liveVoiceState == "PERMISSION_DENIED" || liveVoiceState == "PERMISSION_REQUIRED" || liveVoiceState == "UNAVAILABLE" || liveVoiceState == "ERROR" -> Color(0xFF991B1B)
-                    else -> Color(0xFF0F172A)
+                    liveVoiceState == "WAITING_FOR_APPROVAL" -> Color(0xFF92400E)
+                    else -> Color(0xFF991B1B)
                 }
                 val pillText = when {
-                    !micEnabledState -> "🎙 Mic Disabled"
-                    !systemMicGranted -> "⚠️ Mic Permission Needed"
+                    !micEnabledState -> "🎙 Mic Off"
+                    !systemMicGranted -> "⚠️ Enable Mic"
                     liveVoiceState == "ACTIVE_LISTENING" || liveVoiceState == "WAKE_WORD_DETECTED" || liveVoiceState == "CONTINUOUS_CONVERSATION" -> "🟢 Listening..."
-                    liveVoiceState == "WAKE_WORD_STANDBY" || liveVoiceState == "STANDBY" -> "🟣 Standby: \"Hey Selly\""
+                    liveVoiceState == "WAKE_WORD_STANDBY" || liveVoiceState == "STANDBY" -> "🟣 Hey Selly"
                     liveVoiceState == "TRANSCRIBING" -> "🔵 Transcribing..."
                     liveVoiceState == "PROCESSING" || liveVoiceState == "EXECUTING_ACTION" -> "🔵 Processing..."
                     liveVoiceState == "WAITING_FOR_APPROVAL" -> "🟠 Approval Needed"
                     liveVoiceState == "SPEAKING" -> "🔊 Speaking..."
-                    liveVoiceState == "PAUSED" -> "⏸ Voice Paused"
-                    liveVoiceState == "PERMISSION_DENIED" || liveVoiceState == "PERMISSION_REQUIRED" || liveVoiceState == "UNAVAILABLE" || liveVoiceState == "ERROR" -> "⚠️ Voice Unavailable"
-                    else -> "🎙 Mic Off (Idle)"
+                    else -> "⚠️ Voice Unavailable"
                 }
 
                 SmallFloatingActionButton(
@@ -675,10 +701,7 @@ fun MainWebViewScreen(
                         showMicSettings = true
                     },
                     containerColor = pillColor,
-                    contentColor = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(12.dp)
+                    contentColor = Color.White
                 ) {
                     Text(
                         text = pillText,

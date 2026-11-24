@@ -80,6 +80,7 @@ class NativeVoiceEngine(
     private val activeListenerCount = AtomicInteger(0)
 
     private var vadJob: Job? = null
+    private var bargeInJob: Job? = null
     private var audioRecord: AudioRecord? = null
     private var echoCanceler: AcousticEchoCanceler? = null
     private var noiseSuppressor: NoiseSuppressor? = null
@@ -103,6 +104,7 @@ class NativeVoiceEngine(
     @Volatile private var lastVerifyEndedAtMs: Long = 0
     @Volatile private var lastTtsEndedAtMs: Long = 0
     @Volatile private var consecutiveRecognizerErrors: Int = 0
+    @Volatile private var consecutiveNoMatchCount: Int = 0
 
     init {
         initTextToSpeech()
@@ -141,9 +143,11 @@ class NativeVoiceEngine(
                         "engine" to "ANDROID_NATIVE_TTS"
                     )
                 )
+                startBargeInMonitor()
             }
 
             override fun onDone(utteranceId: String?) {
+                stopBargeInMonitor()
                 isTtsSpeaking.set(false)
                 lastTtsEndedAtMs = System.currentTimeMillis()
                 abandonAudioFocus()
@@ -173,6 +177,7 @@ class NativeVoiceEngine(
     }
 
     private fun handleTtsError(utteranceId: String?, reason: String) {
+        stopBargeInMonitor()
         isTtsSpeaking.set(false)
         lastTtsEndedAtMs = System.currentTimeMillis()
         lastError = reason
@@ -219,6 +224,7 @@ class NativeVoiceEngine(
         sensitivity = max(0.1, min(1.0, wakeSensitivity))
         isStandbyWanted.set(true)
         consecutiveRecognizerErrors = 0
+        consecutiveNoMatchCount = 0
 
         if (isStandbyVadRunning.get() || isWakeVerifyRunning.get() || isCommandCaptureRunning.get() || isTtsSpeaking.get()) {
             return true
@@ -330,14 +336,14 @@ class NativeVoiceEngine(
                         goertzelPower(floatBuffer, readCount, 5200.0, sampleRate)
                     val speechBandRatio = speechPower / (speechPower + nonSpeechPower + 1e-12)
 
-                    val snrMultiplier = 4.0 - sensitivity * 2.5
-                    val minAbsRms = 0.012 + (1.0 - sensitivity) * 0.015
+                    val snrMultiplier = 4.5 - sensitivity * 2.2
+                    val minAbsRms = 0.022 + (1.0 - sensitivity) * 0.020
                     val dynamicThreshold = max(minAbsRms, noiseFloor * snrMultiplier)
 
                     val isSpeechFrame =
                         rms >= dynamicThreshold &&
                         zcr in 0.015..0.42 &&
-                        speechBandRatio >= 0.42
+                        speechBandRatio >= 0.48
 
                     if (isSpeechFrame) {
                         consecutiveSpeechFrames++
@@ -346,9 +352,15 @@ class NativeVoiceEngine(
                         noiseFloor = max(0.003, min(0.15, noiseFloor * 0.96 + rms * 0.04))
                     }
 
-                    // Require >= 5 consecutive speech frames (~160ms) AND a 2,200ms cooldown since last verification
-                    val cooldownReady = (now - lastVerifyEndedAtMs) >= MIN_VERIFY_COOLDOWN_MS
-                    if (consecutiveSpeechFrames >= 5 && cooldownReady && consecutiveRecognizerErrors < MAX_CONSECUTIVE_RECOGNIZER_ERRORS) {
+                    // Require >= 10 consecutive speech frames (~320ms) AND progressive cooldown
+                    // (6s base + 3s per consecutive non-wake timeout, capped at 20s) to prevent
+                    // repeated Android SpeechRecognizer system beeps in noisy rooms.
+                    val effectiveCooldownMs = min(
+                        MAX_NO_MATCH_COOLDOWN_MS,
+                        max(MIN_VERIFY_COOLDOWN_MS, BASE_VERIFY_COOLDOWN_MS + consecutiveNoMatchCount * 3000L)
+                    )
+                    val cooldownReady = (now - lastVerifyEndedAtMs) >= effectiveCooldownMs
+                    if (consecutiveSpeechFrames >= 10 && cooldownReady && consecutiveRecognizerErrors < MAX_CONSECUTIVE_RECOGNIZER_ERRORS) {
                         consecutiveSpeechFrames = 0
                         // Release AudioRecord before starting Stage 2 SpeechRecognizer so only 1 mic consumer exists
                         stopAudioRecordInternal()
@@ -489,16 +501,19 @@ class NativeVoiceEngine(
                     if (top.isNotEmpty()) {
                         val eval = evaluateWakeWordNative(top, mascotName, sensitivity)
                         if (eval.matched) {
+                            consecutiveNoMatchCount = 0
                             matchedInBurst = true
                             triggerWakeWordActivation(eval)
                             return
                         }
                     }
 
+                    consecutiveNoMatchCount = min(6, consecutiveNoMatchCount + 1)
+
                     // Not a wake phrase -> return cleanly to Stage 1 local AudioRecord VAD standby
                     if (isStandbyWanted.get() && !isCommandCaptureRunning.get() && !isTtsSpeaking.get()) {
                         mainScope.launch {
-                            delay(600)
+                            delay(1500)
                             launchStage1LocalVadLoop()
                         }
                     }
@@ -513,6 +528,8 @@ class NativeVoiceEngine(
                     if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                         consecutiveRecognizerErrors++
                         lastError = mapSpeechError(error)
+                    } else {
+                        consecutiveNoMatchCount = min(6, consecutiveNoMatchCount + 1)
                     }
 
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -528,8 +545,9 @@ class NativeVoiceEngine(
 
                     // Resume Stage 1 local AudioRecord VAD after backoff (never loop SpeechRecognizer!)
                     if (isStandbyWanted.get() && !isCommandCaptureRunning.get() && !isTtsSpeaking.get()) {
+                        val backoffMs = min(5000L, 1500L + consecutiveNoMatchCount * 500L)
                         mainScope.launch {
-                            delay(1200)
+                            delay(backoffMs)
                             launchStage1LocalVadLoop()
                         }
                     }
@@ -543,8 +561,8 @@ class NativeVoiceEngine(
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCode)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
             }
             recognizer.startListening(intent)
         } catch (e: Exception) {
@@ -564,7 +582,11 @@ class NativeVoiceEngine(
     private fun triggerWakeWordActivation(eval: NativeWakeEvalResult) {
         val corrId = "vact_${System.currentTimeMillis()}_${UUID.randomUUID().toString().substring(0, 6)}"
         activeCorrelationId = corrId
-        playActivationTone()
+        // Only play custom activation beep when an inline command was already captured;
+        // otherwise startCommandCapture() will immediately open SpeechRecognizer (avoiding a double-beep).
+        if (eval.commandSnippet.isNotEmpty()) {
+            playActivationTone()
+        }
         dispatchVoiceEvent(
             mapOf(
                 "type" to "WAKE_WORD_DETECTED",
@@ -621,6 +643,7 @@ class NativeVoiceEngine(
                 activeListenerCount.set(1)
                 val sessionId = "and_cmd_${System.currentTimeMillis()}"
                 activeMicSessionId = sessionId
+                var longestPartialTranscript = ""
 
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
@@ -668,6 +691,9 @@ class NativeVoiceEngine(
                         val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         val partial = matches?.firstOrNull()?.trim().orEmpty()
                         if (partial.isNotEmpty()) {
+                            if (partial.length > longestPartialTranscript.length) {
+                                longestPartialTranscript = partial
+                            }
                             dispatchVoiceEvent(
                                 mapOf(
                                     "type" to "PARTIAL_TRANSCRIPT",
@@ -683,7 +709,14 @@ class NativeVoiceEngine(
                         isCommandCaptureRunning.set(false)
                         consecutiveRecognizerErrors = 0
                         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val finalTranscript = matches?.firstOrNull()?.trim().orEmpty()
+                        val bestFinal = matches?.firstOrNull()?.trim().orEmpty()
+                        // Preserve the fuller utterance if Android truncated the prefix on finalization
+                        val finalTranscript = when {
+                            bestFinal.isEmpty() -> longestPartialTranscript
+                            longestPartialTranscript.length > bestFinal.length + 6 &&
+                                longestPartialTranscript.lowercase().endsWith(bestFinal.lowercase()) -> longestPartialTranscript
+                            else -> bestFinal
+                        }
                         stopSpeechRecognizerInternal()
 
                         if (finalTranscript.isNotEmpty()) {
@@ -709,9 +742,23 @@ class NativeVoiceEngine(
 
                     override fun onError(error: Int) {
                         isCommandCaptureRunning.set(false)
+                        stopSpeechRecognizerInternal()
+                        // If Android timed out after already capturing a partial sentence, recover it instead of dropping it
+                        if ((error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH) &&
+                            longestPartialTranscript.length > 2
+                        ) {
+                            dispatchVoiceEvent(
+                                mapOf(
+                                    "type" to "FINAL_TRANSCRIPT",
+                                    "transcript" to longestPartialTranscript,
+                                    "correlationId" to activeCorrelationId,
+                                    "micSessionId" to sessionId
+                                )
+                            )
+                            return
+                        }
                         val errMsg = mapSpeechError(error)
                         lastError = errMsg
-                        stopSpeechRecognizerInternal()
                         dispatchVoiceEvent(
                             mapOf(
                                 "type" to "RECOGNITION_ERROR",
@@ -730,8 +777,9 @@ class NativeVoiceEngine(
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCode)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1400L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3000L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
                 }
                 recognizer.startListening(intent)
             } catch (e: Exception) {
@@ -843,6 +891,7 @@ class NativeVoiceEngine(
     }
 
     fun stopSpeaking() {
+        stopBargeInMonitor()
         if (isTtsSpeaking.getAndSet(false)) {
             lastTtsEndedAtMs = System.currentTimeMillis()
             try {
@@ -879,9 +928,119 @@ class NativeVoiceEngine(
     }
 
     /**
+     * AEC-protected local voice barge-in monitor: allows the user to interrupt Selly mid-speech
+     * simply by speaking clearly. Only runs when hardware AcousticEchoCanceler is available so
+     * Selly's own TTS speaker output is cancelled out and never causes self-interruption.
+     */
+    private fun startBargeInMonitor() {
+        stopBargeInMonitor()
+        if (!hasRecordAudioPermission() || !AcousticEchoCanceler.isAvailable()) return
+
+        bargeInJob = vadScope.launch {
+            delay(550) // Grace period after TTS onset
+            if (!isTtsSpeaking.get()) return@launch
+
+            val sampleRate = 16000
+            val frameSamples = 512
+            val minBuf = AudioRecord.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minBuf == AudioRecord.ERROR || minBuf == AudioRecord.ERROR_BAD_VALUE) return@launch
+
+            var rec: AudioRecord? = null
+            var aec: AcousticEchoCanceler? = null
+            var ns: NoiseSuppressor? = null
+            try {
+                rec = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    max(minBuf, frameSamples * 8)
+                )
+                if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                    rec.release()
+                    return@launch
+                }
+                aec = AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true }
+                if (NoiseSuppressor.isAvailable()) {
+                    ns = NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true }
+                }
+                rec.startRecording()
+
+                val pcm = ShortArray(frameSamples)
+                val flt = FloatArray(frameSamples)
+                var loudSpeechFrames = 0
+
+                while (isActive && isTtsSpeaking.get()) {
+                    val n = try { rec.read(pcm, 0, frameSamples) } catch (_: Exception) { -1 }
+                    if (n <= 0) {
+                        delay(32)
+                        continue
+                    }
+                    var sumSq = 0.0
+                    for (i in 0 until n) {
+                        val s = pcm[i] / 32768.0f
+                        flt[i] = s
+                        sumSq += (s * s)
+                    }
+                    val rms = sqrt(sumSq / n)
+                    val speechPower =
+                        goertzelPower(flt, n, 400.0, sampleRate) +
+                        goertzelPower(flt, n, 900.0, sampleRate) +
+                        goertzelPower(flt, n, 1800.0, sampleRate)
+                    val nonSpeechPower =
+                        goertzelPower(flt, n, 80.0, sampleRate) +
+                        goertzelPower(flt, n, 5200.0, sampleRate)
+                    val ratio = speechPower / (speechPower + nonSpeechPower + 1e-12)
+
+                    if (rms >= 0.065 && ratio >= 0.52) {
+                        loudSpeechFrames++
+                    } else {
+                        loudSpeechFrames = max(0, loudSpeechFrames - 1)
+                    }
+
+                    if (loudSpeechFrames >= 8) {
+                        // User interrupted Selly mid-speech -> halt TTS and notify WebView for BARGE_IN
+                        if (isTtsSpeaking.getAndSet(false)) {
+                            lastTtsEndedAtMs = System.currentTimeMillis()
+                            try { tts?.stop() } catch (_: Exception) {}
+                            abandonAudioFocus()
+                            dispatchVoiceEvent(
+                                mapOf(
+                                    "type" to "BARGE_IN",
+                                    "correlationId" to activeCorrelationId
+                                )
+                            )
+                        }
+                        break
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore audio contention errors during TTS barge-in
+            } finally {
+                try { aec?.release() } catch (_: Exception) {}
+                try { ns?.release() } catch (_: Exception) {}
+                try {
+                    if (rec?.recordingState == AudioRecord.RECORDSTATE_RECORDING) rec.stop()
+                } catch (_: Exception) {}
+                try { rec?.release() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun stopBargeInMonitor() {
+        bargeInJob?.cancel()
+        bargeInJob = null
+    }
+
+    /**
      * Releases all microphone, SpeechRecognizer, and active TTS sessions immediately.
      */
     fun releaseAllResources() {
+        stopBargeInMonitor()
         isStandbyWanted.set(false)
         isWakeVerifyRunning.set(false)
         isCommandCaptureRunning.set(false)
@@ -1036,9 +1195,7 @@ class NativeVoiceEngine(
             "shelly",
             "sheli",
             "sali",
-            "celi",
-            "selling",
-            "silly"
+            "celi"
         ).distinct()
 
         val prefixes = listOf("hey", "hi", "hello", "okay", "ok", "hay", "he", "habari", "mambo", "hujambo")
@@ -1060,9 +1217,11 @@ class NativeVoiceEngine(
             }
         }
 
-        if (sens >= 0.55) {
+        // Only allow bare single-word mascot name in very high sensitivity mode (>= 0.85)
+        if (sens >= 0.85) {
             val words = cleaned.split(Regex("\\s+"))
-            for (alias in aliases) {
+            val strictTargets = listOf(targetName, "selly").distinct()
+            for (alias in strictTargets) {
                 val wordIdx = words.indexOf(alias)
                 if (wordIdx >= 0) {
                     val cmd = words.drop(wordIdx + 1).joinToString(" ").trim()
@@ -1106,6 +1265,8 @@ class NativeVoiceEngine(
     companion object {
         private const val TAG = "NativeVoiceEngine"
         private const val MIN_VERIFY_COOLDOWN_MS = 2200L
+        private const val BASE_VERIFY_COOLDOWN_MS = 6000L
+        private const val MAX_NO_MATCH_COOLDOWN_MS = 20000L
         private const val MAX_CONSECUTIVE_RECOGNIZER_ERRORS = 3
     }
 }

@@ -241,6 +241,9 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim() || loading) return;
+    if (isSpeakingNow) {
+      voiceController?.stopSpeaking?.();
+    }
     const msg = inputText.trim();
     setInputText("");
     await onSend(msg);
@@ -270,6 +273,7 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     }
   };
 
+  const isSuperAdmin = String(context?.userRole || "").toUpperCase() === "SUPER_ADMIN";
   const currentPathShort = context?.currentPath?.replace(/^\/admin\/[^\/]+/, "") || "Dashboard";
 
   return (
@@ -299,8 +303,11 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 <span className="text-[9px] sm:text-[10px] bg-indigo-500/30 text-indigo-300 font-semibold px-1.5 py-0.2 rounded-full border border-indigo-500/40">
                   AI
                 </span>
-                {/* Phase 14: Clear Microphone Lifecycle Status Indicator */}
-                {voiceController?.micStatusBadge && (
+                {/* Contextual Voice Status Pill — only shown when actively engaged (zero clutter when idle) */}
+                {voiceController?.micStatusBadge &&
+                  (voiceController.micStatusBadge.micActive ||
+                    isSpeakingNow ||
+                    voiceController.lifecycleState === "WAITING_FOR_APPROVAL") && (
                   <span
                     title={voiceController.micStatusBadge.description}
                     className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${voiceController.micStatusBadge.tone === "emerald"
@@ -311,17 +318,13 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                           ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
                           : voiceController.micStatusBadge.tone === "amber"
                             ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                            : voiceController.micStatusBadge.tone === "rose"
-                              ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                              : "bg-slate-700/60 text-slate-300 border-slate-600/60"
+                            : "bg-slate-700/60 text-slate-300 border-slate-600/60"
                       }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${voiceController.micStatusBadge.micActive
                         ? "bg-emerald-400 animate-pulse"
-                        : voiceController.micStatusBadge.tone === "rose"
-                          ? "bg-rose-400"
-                          : "bg-slate-400"
+                        : "bg-sky-400"
                         }`}
                     />
                     {voiceController.micStatusBadge.label}
@@ -350,6 +353,38 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 <ArrowsPointingOutIcon className="w-4 h-4 text-slate-400" />
               )}
             </button>
+
+            {/* Compact Hands-Free "Hey Selly" Toggle */}
+            {voiceController?.toggleWakeWord && (
+              <button
+                type="button"
+                onClick={() => voiceController.toggleWakeWord()}
+                title={
+                  voiceController.wakeWordOptIn
+                    ? 'Hands-free "Hey Selly" is ON — tap to switch to Push-to-Talk'
+                    : 'Enable hands-free "Hey Selly" wake word'
+                }
+                aria-pressed={Boolean(voiceController.wakeWordOptIn)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${voiceController.wakeWordOptIn
+                  ? "bg-purple-500/25 text-purple-200 border-purple-400/50 hover:bg-purple-500/35"
+                  : "bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white"
+                  }`}
+              >
+                {voiceController.wakeWordOptIn ? "Hey Selly" : "Hands-Free"}
+              </button>
+            )}
+
+            {/* Super Admin Only: Voice Diagnostics Trigger */}
+            {isSuperAdmin && voiceController?.getVoiceDiagnosticsSnapshot && (
+              <button
+                type="button"
+                onClick={() => setShowVoiceDiagnostics(true)}
+                title="Voice Lifecycle Diagnostics (Super Admin)"
+                className="px-1.5 py-1 rounded-lg text-[10px] font-semibold bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+              >
+                Diag
+              </button>
+            )}
 
             {/* Voice Mute Toggle (single source of truth via voiceController.isMuted) */}
             <button
@@ -775,141 +810,104 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
             onSubmit={handleFormSubmit}
             className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0"
           >
-            {/* Speaking / Barge-In Interruption Banner */}
-            {isSpeakingNow && (
-              <div className="mb-2 p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
-                <span className="flex items-center space-x-1.5">
-                  <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-bounce" />
-                  <span>Speaking response...</span>
+            {/* Single Contextual Voice Strip — at most ONE sleek bar shown, zero clutter when idle */}
+            {isSpeakingNow ? (
+              <div className="mb-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
+                <span className="flex items-center space-x-2">
+                  <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-pulse" />
+                  <span className="font-semibold">{settings?.name || "Selly"} is speaking...</span>
                 </span>
                 <button
                   type="button"
-                  onClick={() => voiceController?.stopSpeaking()}
-                  className="text-[11px] font-bold bg-indigo-200/60 dark:bg-indigo-900/60 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2 py-0.5 rounded-lg transition"
+                  onClick={() => (voiceController?.interruptAndListen ? voiceController.interruptAndListen() : voiceController?.stopSpeaking?.())}
+                  className="text-[11px] font-bold bg-indigo-200/70 dark:bg-indigo-900/70 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2.5 py-0.5 rounded-lg transition cursor-pointer"
                 >
                   Interrupt
                 </button>
               </div>
-            )}
-
-            {/* Capturing Speech Banner */}
-            {isCurrentlyListening && (
-              <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between gap-2 text-xs text-pink-700 dark:text-pink-300 animate-pulse">
-                <span className="flex items-center space-x-1.5 truncate">
-                  <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping shrink-0" />
-                  <span className="truncate">
-                    {voiceController?.liveTranscript
-                      ? `Hearing: "${voiceController.liveTranscript}"`
-                      : `Listening to your command... Speak clearly`}
+            ) : isCurrentlyListening ? (
+              voiceController && voiceController.isHardwareListening === false ? (
+                <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+                  <span className="flex items-center space-x-2 truncate">
+                    <ArrowPathIcon className="w-3.5 h-3.5 text-amber-500 animate-spin shrink-0" />
+                    <span className="font-medium truncate">Connecting mic...</span>
                   </span>
-                </span>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    className="text-[11px] font-bold text-amber-900 dark:text-amber-100 underline shrink-0 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="mb-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-700 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200 shadow-xs">
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    {/* Live 5-bar Audio Level Equalizer */}
+                    <div className="flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
+                      {[0.35, 0.7, 1.0, 0.75, 0.4].map((weight, idx) => {
+                        const level = Math.max(0.18, Math.min(1, (voiceController?.audioLevel ?? 0) * 1.4));
+                        const pct = Math.round(Math.max(24, Math.min(100, level * weight * 100)));
+                        return (
+                          <span
+                            key={idx}
+                            style={{ height: `${pct}%` }}
+                            className="w-1 rounded-full bg-emerald-500 dark:bg-emerald-400 transition-all duration-100"
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-bold text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
+                        {voiceController?.liveTranscript
+                          ? `"${voiceController.liveTranscript}"`
+                          : voiceController?.lifecycleState === "CONTINUOUS_CONVERSATION"
+                            ? "Go ahead — I'm still listening..."
+                            : "Listening — speak now"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 transition cursor-pointer"
+                  >
+                    Stop
+                  </button>
+                </div>
+              )
+            ) : voiceController?.permissionGranted === false ? (
+              <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
+                <span className="truncate">Microphone access is needed for voice</span>
                 <button
                   type="button"
-                  onClick={toggleVoiceInput}
-                  className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline shrink-0"
+                  onClick={() => voiceController?.requestMicrophoneAccess?.()}
+                  className="px-2.5 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0"
                 >
-                  Done
+                  Enable Mic
                 </button>
               </div>
-            )}
-
-            {/* Wake-Word Standby Indicator (Local VAD Standby — Zero Cloud Streaming) */}
-            {!isCurrentlyListening && !isSpeakingNow && isWakeWordActive && (
-              <div className="mb-2 px-2.5 py-1.5 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between gap-2 text-[11px] text-purple-700 dark:text-purple-300">
-                <span className="flex items-center gap-1.5 truncate">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse shrink-0" />
-                  <span className="truncate">
-                    Wake-word standby (local): say <strong>&quot;{settings?.wakePhrases?.[0] || "Hey Selly"}&quot;</strong>
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => voiceController?.disableMicrophoneNow?.()}
-                  className="shrink-0 px-2 py-0.5 rounded bg-purple-200/70 dark:bg-purple-900/60 hover:bg-purple-300 dark:hover:bg-purple-800 text-[10px] font-bold text-purple-900 dark:text-purple-100 transition cursor-pointer"
-                >
-                  Mic Off
-                </button>
-              </div>
-            )}
-
-            {/* Phase 15 (Phase 7): Clear Speech Recognition Failure & Recovery Banner */}
-            {voiceController?.lastVoiceError && !isCurrentlyListening && (
-              <div className="mb-2 px-2.5 py-2 bg-rose-50 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200">
+            ) : voiceController?.lastVoiceError ? (
+              <div className="mb-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200">
                 <span className="truncate">{voiceController.lastVoiceError}</span>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => voiceController.startListeningForCommand?.()}
-                    className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                    className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
                   >
-                    Retry Voice
+                    Retry
                   </button>
                   <button
                     type="button"
                     onClick={() => voiceController.clearVoiceError?.()}
-                    className="px-1.5 py-0.5 rounded bg-rose-200/60 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 font-semibold text-[10px] transition cursor-pointer"
+                    className="px-1.5 py-0.5 rounded-lg bg-rose-200/60 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 font-semibold text-[10px] transition cursor-pointer"
                   >
-                    Dismiss
+                    ✕
                   </button>
                 </div>
               </div>
-            )}
-
-            {/* Quick Voice Mode & Instant Mic-Off Controls Bar */}
-            {voiceController && (
-              <div className="mb-2 flex items-center justify-between gap-1.5 text-[10px]">
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => voiceController.toggleWakeWord?.()}
-                    title="Toggle Hey Selly local wake-word standby"
-                    className={`px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer ${voiceController.wakeWordOptIn
-                      ? "bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
-                      }`}
-                  >
-                    {voiceController.wakeWordOptIn ? "Hey Selly: On" : "Hey Selly: Off"}
-                  </button>
-                  {voiceController.isMicActive && (
-                    <button
-                      type="button"
-                      onClick={() => voiceController.disableMicrophoneNow?.()}
-                      title="Immediately release microphone hardware"
-                      className="px-2 py-0.5 rounded-md font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-200 transition cursor-pointer"
-                    >
-                      Mic Off
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowVoiceDiagnostics(true)}
-                    title="Open Voice Lifecycle Diagnostics"
-                    className="px-2 py-0.5 rounded-md font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-                  >
-                    Diagnostics
-                  </button>
-                </div>
-                <span className="text-slate-400 dark:text-slate-500 truncate">
-                  {voiceController.micStatusBadge?.label || "Microphone off"}
-                </span>
-              </div>
-            )}
-
-            {/* Microphone Permission Needed Banner */}
-            {!isCurrentlyListening && !isSpeakingNow && voiceController?.permissionGranted === false && (
-              <div className="mb-2 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
-                <span className="flex items-center gap-1.5">
-                  <span>⚠️ Mic permission needed for &quot;Hey Selly&quot;</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => voiceController?.requestMicrophoneAccess?.()}
-                  className="px-2 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-[10px] font-semibold transition cursor-pointer"
-                >
-                  Enable Mic
-                </button>
-              </div>
-            )}
+            ) : null}
 
             <div className="flex items-center space-x-2">
               {/* File Upload / Camera Trigger */}
@@ -938,9 +936,9 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               <button
                 type="button"
                 onClick={toggleVoiceInput}
-                title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak (Push-to-Talk)"}
-                className={`p-2 rounded-xl transition-all ${isCurrentlyListening
-                  ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
+                title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak"}
+                className={`p-2 rounded-xl transition-all cursor-pointer ${isCurrentlyListening
+                  ? "bg-emerald-600 text-white animate-pulse shadow-md shadow-emerald-500/30"
                   : isWakeWordActive
                     ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
                     : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
@@ -954,7 +952,11 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Ask about inventory, orders, pricing, sales..."
+                placeholder={
+                  isCurrentlyListening
+                    ? "Listening to your voice..."
+                    : "Ask about inventory, orders, pricing, sales..."
+                }
                 className="flex-1 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
 
@@ -987,8 +989,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
         />
       )}
 
-      {/* Phase 15 (Phase 11): Developer Voice Lifecycle Diagnostics Modal */}
-      {showVoiceDiagnostics && voiceController?.getVoiceDiagnosticsSnapshot && (
+      {/* Super Admin Only: Developer Voice Lifecycle Diagnostics Modal */}
+      {isSuperAdmin && showVoiceDiagnostics && voiceController?.getVoiceDiagnosticsSnapshot && (
         <VoiceDiagnosticsModal
           isOpen={showVoiceDiagnostics}
           onClose={() => setShowVoiceDiagnostics(false)}

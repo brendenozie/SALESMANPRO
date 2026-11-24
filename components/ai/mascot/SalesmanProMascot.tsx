@@ -11,6 +11,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MicrophoneIcon } from "@heroicons/react/24/solid";
 import { MascotAvatar } from "./MascotAvatar";
 import { MascotChatPanel } from "./MascotChatPanel";
 import { useMascotVoice } from "@/hooks/useMascotVoice";
@@ -94,7 +95,9 @@ const SalesmanProMascotInner: React.FC = () => {
   const handleTranscriptReady = useCallback(
     (transcript: string, isVoice: boolean) => {
       voiceRef.current?.notifyProcessingStart?.(isVoice);
+      let replyDispatched = false;
       sendMessage(transcript, isVoice, (reply) => {
+        replyDispatched = true;
         if (
           voiceRef.current &&
           !voiceRef.current.isMuted &&
@@ -103,6 +106,11 @@ const SalesmanProMascotInner: React.FC = () => {
         ) {
           voiceRef.current.speak(reply);
         } else {
+          voiceRef.current?.notifyProcessingEnd?.();
+        }
+      }).finally(() => {
+        // Guarantee voice state machine never gets stuck in PROCESSING if request errors or returns no reply
+        if (!replyDispatched) {
           voiceRef.current?.notifyProcessingEnd?.();
         }
       });
@@ -145,13 +153,21 @@ const SalesmanProMascotInner: React.FC = () => {
   const handleSend = useCallback(
     async (userText: string, isVoice = false) => {
       if (isVoice) voiceRef.current?.notifyProcessingStart?.(true);
-      await sendMessage(userText, isVoice, (reply) => {
-        if (isVoice && voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak && settings.autoSpeak !== false) {
-          voiceRef.current.speak(reply);
-        } else if (isVoice) {
+      let replyDispatched = false;
+      try {
+        await sendMessage(userText, isVoice, (reply) => {
+          replyDispatched = true;
+          if (isVoice && voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak && settings.autoSpeak !== false) {
+            voiceRef.current.speak(reply);
+          } else if (isVoice) {
+            voiceRef.current?.notifyProcessingEnd?.();
+          }
+        });
+      } finally {
+        if (isVoice && !replyDispatched) {
           voiceRef.current?.notifyProcessingEnd?.();
         }
-      });
+      }
     },
     [sendMessage, settings.autoSpeak],
   );
@@ -229,6 +245,46 @@ const SalesmanProMascotInner: React.FC = () => {
               className="pointer-events-auto relative group flex items-center justify-center p-1 bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md rounded-3xl border border-slate-700/80 shadow-2xl cursor-pointer transition-shadow hover:shadow-indigo-500/20"
             >
               <MascotAvatar state={mascotState} size="md" />
+
+              {/* Integrated Mic Quick-Toggle Badge merged into the Mascot Orb */}
+              {settings.voiceEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (voice.permissionGranted === false) {
+                      voice.requestMicrophoneAccess?.();
+                    } else if (voice.isMicActive) {
+                      voice.disableMicrophoneNow?.();
+                    } else {
+                      setIsOpen(true);
+                      setIsMinimized(false);
+                      setUnreadCount(0);
+                      voice.togglePushToTalk?.();
+                    }
+                  }}
+                  title={
+                    voice.isMicActive
+                      ? "Mic active — tap to turn microphone off"
+                      : voice.permissionGranted === false
+                        ? "Tap to enable microphone permission"
+                        : "Tap to speak to Selly"
+                  }
+                  aria-label={voice.isMicActive ? "Turn microphone off" : "Tap to speak"}
+                  className={`absolute -bottom-1 -left-1 w-6 h-6 rounded-full flex items-center justify-center border-2 border-slate-900 shadow-md transition-all cursor-pointer ${voice.lifecycleState === "ACTIVE_LISTENING" ||
+                      voice.lifecycleState === "WAKE_WORD_DETECTED" ||
+                      voice.lifecycleState === "CONTINUOUS_CONVERSATION"
+                      ? "bg-emerald-500 text-white animate-pulse"
+                      : voice.lifecycleState === "WAKE_WORD_STANDBY"
+                        ? "bg-purple-600 text-white"
+                        : voice.permissionGranted === false
+                          ? "bg-rose-600 text-white"
+                          : "bg-slate-700/90 text-slate-300 hover:bg-indigo-600 hover:text-white opacity-80 group-hover:opacity-100"
+                    }`}
+                >
+                  <MicrophoneIcon className="w-3 h-3" />
+                </button>
+              )}
 
               {/* Unread Alert Badge */}
               {unreadCount > 0 && (
