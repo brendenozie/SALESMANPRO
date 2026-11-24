@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function GhubaDownloadPage() {
-  let version = process.env.GHUBA_APP_VERSION || "2.0.2";
+  let version = process.env.GHUBA_APP_VERSION || "2.1.0";
   try {
     const manifestUrl =
       process.env.GHUBA_APK_MANIFEST_URL ||
