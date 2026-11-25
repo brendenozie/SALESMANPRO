@@ -4,7 +4,7 @@ import { AUTH_HOST, AUTH_HOSTS, classifyHost, isLocalNetworkHost } from "@/lib/a
 import { canAccessDashboard } from "@/lib/auth/authorization";
 import { attachAuthContextFromRequest } from "@/lib/auth/context";
 import { getTrustedHost, getTrustedProtocol } from "@/lib/requestIdentity";
-import { resolveDestinationFromToken } from "@/lib/auth/destinationResolver";
+import { resolveDestinationFromToken } from "@/lib/auth/destinationTokenResolver";
 import { isRouteAccessAdminApi, isValidHandoverTokenFormat } from "@/lib/route-access/edge";
 
 const PRIMARY_HOST_NAME = process.env.PLATFORM_BASE_DOMAIN || "salesmanpro.store";
