@@ -432,10 +432,10 @@ export default function GhubaSellerHubPage() {
                   <span>Buy More Slots</span>
                 </button>
                 <a
-                  href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
+                  href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}`}
                   className="px-4 py-2 rounded-full bg-zinc-900 dark:bg-zinc-800 text-white font-bold hover:bg-zinc-800 transition-colors"
                 >
-                  SalesmanPro Platform
+                  Continue on SalesmanPro Web
                 </a>
               </div>
             </div>

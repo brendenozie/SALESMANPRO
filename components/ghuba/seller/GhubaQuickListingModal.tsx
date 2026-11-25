@@ -624,7 +624,7 @@ export default function GhubaQuickListingModal({
                   Marketplace Capacity Reached ({currentActiveCount}/{listingLimit})
                 </h4>
                 <p className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
-                  You have reached the maximum free limit for Ghuba. Upgrade to SalesmanPro to unlock unlimited listings, customized store web portals, wholesale pricing tiers, and real-time counter POS.
+                  Ghuba handles your marketplace listings, capacity slots, and orders. For full website customization, accounting, staff permissions, multi-branch inventory, and counter POS, continue on SalesmanPro.
                 </p>
               </div>
               <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full max-w-md justify-center">
@@ -642,10 +642,10 @@ export default function GhubaQuickListingModal({
                   </button>
                 ) : null}
                 <a
-                  href="/api/auth/handover?target=https://salesmanpro.store/stores"
+                  href="/api/auth/handover?target=https://salesmanpro.store"
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-white font-bold text-sm transition-all"
                 >
-                  <span>SalesmanPro Business</span>
+                  <span>Continue on SalesmanPro Web</span>
                   <ArrowRightIcon className="w-4 h-4" />
                 </a>
                 <button

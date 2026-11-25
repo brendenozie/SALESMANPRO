@@ -84,7 +84,7 @@ export default function GhubaCapacityUpgradeModal({
         localStorage.getItem("ghuba_checkout_phone") ||
         localStorage.getItem("sp_checkout_phone");
       if (savedPhone) setMpesaPhone(savedPhone);
-    } catch {}
+    } catch { }
 
     async function loadPackages() {
       try {
@@ -140,7 +140,7 @@ export default function GhubaCapacityUpgradeModal({
               if (typeof navigator !== "undefined" && navigator.vibrate) {
                 try {
                   navigator.vibrate([40, 60, 40, 60, 80]);
-                } catch {}
+                } catch { }
               }
 
               setTimeout(() => {
@@ -188,7 +188,7 @@ export default function GhubaCapacityUpgradeModal({
       }
       try {
         localStorage.setItem("ghuba_checkout_phone", mpesaPhone);
-      } catch {}
+      } catch { }
     }
 
     try {
@@ -224,7 +224,7 @@ export default function GhubaCapacityUpgradeModal({
         if (typeof navigator !== "undefined" && navigator.vibrate) {
           try {
             navigator.vibrate([30, 50, 30]);
-          } catch {}
+          } catch { }
         }
       } else if (data.authorizationUrl) {
         // Redirect to Paystack secure card checkout
@@ -297,21 +297,19 @@ export default function GhubaCapacityUpgradeModal({
           <div className="flex border-b border-zinc-100 dark:border-zinc-800 px-6 bg-white dark:bg-zinc-900 text-xs font-bold">
             <button
               onClick={() => setActiveTab("packages")}
-              className={`py-3 px-4 border-b-2 transition-colors ${
-                activeTab === "packages"
+              className={`py-3 px-4 border-b-2 transition-colors ${activeTab === "packages"
                   ? "border-amber-500 text-amber-600 dark:text-amber-400"
                   : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               Capacity Packages
             </button>
             <button
               onClick={() => setActiveTab("compare")}
-              className={`py-3 px-4 border-b-2 transition-colors ${
-                activeTab === "compare"
+              className={`py-3 px-4 border-b-2 transition-colors ${activeTab === "compare"
                   ? "border-amber-500 text-amber-600 dark:text-amber-400"
                   : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               All-In-One Business Store
             </button>
@@ -411,11 +409,10 @@ export default function GhubaCapacityUpgradeModal({
                         <div
                           key={pkg.id}
                           onClick={() => setSelectedPackageId(pkg.id)}
-                          className={`relative cursor-pointer rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${
-                            isSelected
+                          className={`relative cursor-pointer rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${isSelected
                               ? "border-amber-500 bg-amber-50/30 dark:bg-amber-500/10 shadow-lg shadow-amber-500/10"
                               : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900"
-                          }`}
+                            }`}
                         >
                           {pkg.isPromotional && (
                             <div className="absolute -top-3 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-black text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md">
@@ -450,11 +447,10 @@ export default function GhubaCapacityUpgradeModal({
                             </div>
 
                             <div
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                                isSelected
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${isSelected
                                   ? "border-amber-500 bg-amber-500 text-white"
                                   : "border-zinc-300 dark:border-zinc-700"
-                              }`}
+                                }`}
                             >
                               {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
                             </div>
@@ -483,11 +479,10 @@ export default function GhubaCapacityUpgradeModal({
                       <button
                         type="button"
                         onClick={() => setPaymentMethod("MPESA")}
-                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center justify-between ${
-                          paymentMethod === "MPESA"
+                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center justify-between ${paymentMethod === "MPESA"
                             ? "border-emerald-500 bg-emerald-50/40 dark:bg-emerald-500/10 ring-2 ring-emerald-500/20"
                             : "border-zinc-200 dark:border-zinc-700/80 hover:border-zinc-300 dark:hover:border-zinc-600 bg-white dark:bg-zinc-800"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-xs">
@@ -509,11 +504,10 @@ export default function GhubaCapacityUpgradeModal({
                         </div>
 
                         <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                            paymentMethod === "MPESA"
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${paymentMethod === "MPESA"
                               ? "border-emerald-500 bg-emerald-500 text-white"
                               : "border-zinc-300 dark:border-zinc-600"
-                          }`}
+                            }`}
                         >
                           {paymentMethod === "MPESA" && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>
@@ -523,11 +517,10 @@ export default function GhubaCapacityUpgradeModal({
                       <button
                         type="button"
                         onClick={() => setPaymentMethod("PAYSTACK")}
-                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center justify-between ${
-                          paymentMethod === "PAYSTACK"
+                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center justify-between ${paymentMethod === "PAYSTACK"
                             ? "border-blue-500 bg-blue-50/40 dark:bg-blue-500/10 ring-2 ring-blue-500/20"
                             : "border-zinc-200 dark:border-zinc-700/80 hover:border-zinc-300 dark:hover:border-zinc-600 bg-white dark:bg-zinc-800"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -544,11 +537,10 @@ export default function GhubaCapacityUpgradeModal({
                         </div>
 
                         <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                            paymentMethod === "PAYSTACK"
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${paymentMethod === "PAYSTACK"
                               ? "border-blue-500 bg-blue-500 text-white"
                               : "border-zinc-300 dark:border-zinc-600"
-                          }`}
+                            }`}
                         >
                           {paymentMethod === "PAYSTACK" && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>
@@ -611,12 +603,15 @@ export default function GhubaCapacityUpgradeModal({
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold uppercase tracking-wider">
                     <SparklesIcon className="w-3.5 h-3.5" />
                     Complete Business Solution
+                    Powered by SalesmanPro
                   </div>
                   <h4 className="text-lg font-black">
                     Looking for More than Just Marketplace Slots?
+                    Advanced ERP, Accounting, Website Builder &amp; POS
                   </h4>
                   <p className="text-xs text-zinc-300 leading-relaxed">
                     SalesmanPro transforms your single-channel marketplace store into an omnichannel business operating physical POS counters, an independent online storefront, and automated financial accounting.
+                    Ghuba handles your marketplace listings, capacity slots, and orders. For full website customization, accounting, financial reports, staff permissions, multi-branch inventory, and counter POS, continue on SalesmanPro.
                   </p>
                 </div>
 
@@ -660,63 +655,79 @@ export default function GhubaCapacityUpgradeModal({
                 </div>
 
                 <div className="text-center pt-2">
-                  <a
-                    href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
-                    className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 hover:text-amber-500 underline"
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a
+                      href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
+                      className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 hover:text-amber-500 underline"
+                      href="/api/auth/handover?target=https://salesmanpro.store"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition-colors"
+                    >
+                      View SalesmanPro Subscription Plans
+                      Continue on SalesmanPro Web
+                      <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                    </a>
+                    <a
+                      href="https://salesmanpro.store/signin"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                    >
+                      Sign In
+                    </a>
+                    <a
+                      href="https://salesmanpro.store/download-mobile/app-release.apk"
+                      download="SalesmanPro.apk"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/10 transition-colors"
+                    >
+                      Get App (.apk)
+                    </a>
+                  </div>
+                </div>
+            )}
+              </div>
+
+          {/* Footer Actions */}
+            {!stkPending && !paymentSuccess && (
+              <div className="px-6 py-4 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="text-xs text-zinc-500">
+                  {paymentMethod === "MPESA" ? "Secured via Safaricom Daraja M-Pesa" : "Secured by 256-bit SSL & Paystack"}
+                </div>
+
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-semibold text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                   >
-                    View SalesmanPro Subscription Plans
-                    <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-                  </a>
+                    Cancel
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleInitiatePurchase}
+                    disabled={isProcessing || !selectedPackageId}
+                    className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-black text-xs shadow-md transition-all flex items-center justify-center gap-2 ${paymentMethod === "MPESA"
+                        ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/20"
+                        : "bg-amber-500 hover:bg-amber-600 text-zinc-950 shadow-amber-500/20"
+                      } disabled:opacity-50`}
+                  >
+                    {isProcessing ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        <span>{paymentMethod === "MPESA" ? "Sending STK Prompt..." : "Connecting Gateway..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          {paymentMethod === "MPESA"
+                            ? `Pay KES ${effectivePrice.toLocaleString()} with M-Pesa`
+                            : `Pay ${selectedPkg?.currency || "KES"} ${effectivePrice.toLocaleString()} with Card`}
+                        </span>
+                        <ArrowRightIcon className="w-4 h-4 stroke-[3]" />
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             )}
-          </div>
-
-          {/* Footer Actions */}
-          {!stkPending && !paymentSuccess && (
-            <div className="px-6 py-4 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-xs text-zinc-500">
-                {paymentMethod === "MPESA" ? "Secured via Safaricom Daraja M-Pesa" : "Secured by 256-bit SSL & Paystack"}
-              </div>
-
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-semibold text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleInitiatePurchase}
-                  disabled={isProcessing || !selectedPackageId}
-                  className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-black text-xs shadow-md transition-all flex items-center justify-center gap-2 ${
-                    paymentMethod === "MPESA"
-                      ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/20"
-                      : "bg-amber-500 hover:bg-amber-600 text-zinc-950 shadow-amber-500/20"
-                  } disabled:opacity-50`}
-                >
-                  {isProcessing ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                      <span>{paymentMethod === "MPESA" ? "Sending STK Prompt..." : "Connecting Gateway..."}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {paymentMethod === "MPESA"
-                          ? `Pay KES ${effectivePrice.toLocaleString()} with M-Pesa`
-                          : `Pay ${selectedPkg?.currency || "KES"} ${effectivePrice.toLocaleString()} with Card`}
-                      </span>
-                      <ArrowRightIcon className="w-4 h-4 stroke-[3]" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
         </motion.div>
       </div>
     </AnimatePresence>
