@@ -130,8 +130,8 @@ async function main() {
   const sizeBytes = apkBuf.length;
   const sizeMb = `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 
-  const version = "2.2.3";
-  const versionCode = 107;
+  const version = "2.2.4";
+  const versionCode = 108;
   const releaseDate = new Date().toISOString().slice(0, 10);
 
   const s3 = new S3Client({
@@ -182,11 +182,11 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "Fixed Seller Studio photo/video S3 upload, inline validation, and step navigation",
+      "Fixed Reels Quick Buy Confirm & Pay visibility above navbar and multi-image horizontal swiping",
+      "New translucent high-contrast buttons & active chips across Light and Dark modes",
+      "Updated SalesmanPro handoff web URL & direct SalesmanPro APK download",
       "New 3-step Seller Listing Studio with cover photo selector, searchable Make/Model pickers, and live buyer card preview",
-      "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
-      "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
-      "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
-      "Added Sign up with Google on the Create Ghuba Account screen",
     ],
   };
 

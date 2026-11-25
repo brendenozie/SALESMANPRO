@@ -13,28 +13,28 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.2.3",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 107),
+  version: process.env.GHUBA_APP_VERSION || "2.2.4",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 108),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
   releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.3/ghuba-v2.2.3-arm64.apk",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.4/ghuba-v2.2.4-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.3/ghuba-v2.2.3-universal.apk",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.4/ghuba-v2.2.4-universal.apk",
   arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "59.0 MB",
   universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "59.0 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-  "6dc12ff9b760c6583ff8e1dffc2a947113cb2ade305293ce662108cb0d48bac7",
+  "4784668565d649fc1fda98c373b9be6f8553954c501066e047edc2f9ea022264",
   releaseNotes: [
+    "Fixed Seller Studio photo/video S3 upload, inline validation, and step navigation",
+    "Fixed Reels Quick Buy Confirm & Pay visibility above navbar and multi-image horizontal swiping",
+    "New translucent high-contrast buttons & active chips across Light and Dark modes",
+    "Updated SalesmanPro handoff web URL & direct SalesmanPro APK download",
     "New 3-step Seller Listing Studio with cover photo selector, searchable Make/Model pickers, and live buyer card preview",
-    "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
-    "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
-    "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
-    "Added Sign up with Google on the Create Ghuba Account screen",
   ],
 };
 
