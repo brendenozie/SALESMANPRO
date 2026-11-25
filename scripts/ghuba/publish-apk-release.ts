@@ -8,7 +8,73 @@
 import fs from "fs";
 import crypto from "crypto";
 import path from "path";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  PutObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+  CopyObjectCommand,
+} from "@aws-sdk/client-s3";
+
+async function uploadMultipart(
+  s3: S3Client,
+  bucket: string,
+  key: string,
+  body: Buffer,
+  contentType: string,
+  contentDisposition: string,
+  cacheControl: string
+) {
+  const partSize = 5 * 1024 * 1024; // 5 MB minimum S3 part size
+  const { UploadId } = await s3.send(
+    new CreateMultipartUploadCommand({
+      Bucket: bucket,
+      Key: key,
+      ContentType: contentType,
+      ContentDisposition: contentDisposition,
+      CacheControl: cacheControl,
+    })
+  );
+  if (!UploadId) throw new Error("Failed to initiate S3 multipart upload");
+
+  const parts: { ETag: string; PartNumber: number }[] = [];
+  const totalParts = Math.ceil(body.length / partSize);
+
+  try {
+    for (let i = 0; i < totalParts; i++) {
+      const start = i * partSize;
+      const end = Math.min(start + partSize, body.length);
+      const chunk = body.subarray(start, end);
+      const partNumber = i + 1;
+      console.log(`  Uploading part ${partNumber}/${totalParts} (${(chunk.length / (1024 * 1024)).toFixed(1)} MB)...`);
+      const res = await s3.send(
+        new UploadPartCommand({
+          Bucket: bucket,
+          Key: key,
+          UploadId,
+          PartNumber: partNumber,
+          Body: chunk,
+        })
+      );
+      if (!res.ETag) throw new Error(`Missing ETag for part ${partNumber}`);
+      parts.push({ ETag: res.ETag, PartNumber: partNumber });
+    }
+
+    await s3.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: bucket,
+        Key: key,
+        UploadId,
+        MultipartUpload: { Parts: parts },
+      })
+    );
+  } catch (err) {
+    await s3.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId })).catch(() => {});
+    throw err;
+  }
+}
 
 function loadEnvFile(envPath: string) {
   if (!fs.existsSync(envPath)) return;
@@ -69,19 +135,29 @@ async function main() {
   const universalKey = `releases/ghuba/v${version}/ghuba-v${version}-universal.apk`;
   const manifestKey = `releases/ghuba/latest.json`;
 
-  for (const key of [arm64Key, universalKey]) {
-    console.log(`Uploading s3://${bucket}/${key} (${sizeMb})...`);
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: apkBuf,
-        ContentType: "application/vnd.android.package-archive",
-        ContentDisposition: `attachment; filename="Ghuba-v${version}.apk"`,
-        CacheControl: "public, max-age=300",
-      })
-    );
-  }
+  console.log(`Uploading s3://${bucket}/${arm64Key} (${sizeMb}) via multipart...`);
+  await uploadMultipart(
+    s3,
+    bucket,
+    arm64Key,
+    apkBuf,
+    "application/vnd.android.package-archive",
+    `attachment; filename="Ghuba-v${version}.apk"`,
+    "public, max-age=300"
+  );
+
+  console.log(`Copying to s3://${bucket}/${universalKey}...`);
+  await s3.send(
+    new CopyObjectCommand({
+      Bucket: bucket,
+      CopySource: `${bucket}/${arm64Key}`,
+      Key: universalKey,
+      ContentType: "application/vnd.android.package-archive",
+      ContentDisposition: `attachment; filename="Ghuba-v${version}.apk"`,
+      CacheControl: "public, max-age=300",
+      MetadataDirective: "REPLACE",
+    })
+  );
 
   const manifest = {
     appName: "Ghuba",
