@@ -624,52 +624,59 @@ export default function GhubaSellerHubPage() {
           )}
         </div>
 
-        {/* Milestone 5: Level Up to SalesmanPro Card */}
+        {/* Milestone 5: Powered by SalesmanPro Card (aligned with Ghuba Flutter SalesmanProHandoff) */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 text-white p-8 sm:p-10 border border-zinc-800 shadow-2xl">
           <div className="relative z-10 max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold uppercase tracking-wider">
               <SparklesIcon className="w-4 h-4" />
-              Power Your Business with SalesmanPro
+              Powered by SalesmanPro
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Ready to Graduate Beyond Marketplace Selling?
+              Advanced ERP, Accounting, Website Builder &amp; POS
             </h2>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              SalesmanPro turns your Ghuba store into a full-scale commerce engine. Launch your own branded website (e.g. <code>{store.slug}.co.ke</code>), run a barcode POS at your physical shop, issue automated M-Pesa receipts, and manage multi-location staff without losing your existing marketplace products or customer reviews.
+              Ghuba handles your marketplace listings, capacity slots, and orders. For full website customization (e.g. <code>{store.slug}.co.ke</code>), accounting, financial reports, staff permissions, multi-branch inventory, and counter POS, continue on SalesmanPro.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs text-zinc-300">
               <div className="flex items-center gap-2">
                 <CheckBadgeIcon className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Custom Domain & Online Store</span>
+                <span>Full Website Customization &amp; Domain</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckBadgeIcon className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>25 to Unlimited Catalog Capacity</span>
+                <span>Accounting &amp; Financial Reports</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckBadgeIcon className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Counter POS & Offline Receipts</span>
+                <span>Counter POS &amp; Multi-Branch Inventory</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckBadgeIcon className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Automated M-Pesa Dispatches</span>
+                <span>Staff Management &amp; Permissions</span>
               </div>
             </div>
 
-            <div className="pt-4 flex flex-wrap items-center gap-4">
+            <div className="pt-4 flex flex-wrap items-center gap-3">
               <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}/website-builder`}
+                href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}`}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition-all active:scale-95"
               >
-                Open SalesmanPro Studio
+                Continue on SalesmanPro Web
                 <ChevronRightIcon className="w-4 h-4 stroke-[3]" />
               </a>
               <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
+                href="https://salesmanpro.store/signin"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm transition-colors"
               >
-                View Plans & Pricing
+                Sign In
+              </a>
+              <a
+                href="https://salesmanpro.store/download-mobile/app-release.apk"
+                download="SalesmanPro.apk"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-zinc-800/80 hover:bg-zinc-700 text-amber-300 border border-amber-500/30 font-semibold text-sm transition-colors"
+              >
+                Get App (.apk)
               </a>
             </div>
           </div>
