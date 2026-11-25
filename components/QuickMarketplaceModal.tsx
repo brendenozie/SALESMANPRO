@@ -7,12 +7,13 @@ import {
   CheckCircleIcon,
   ArrowPathIcon,
   PlusIcon,
-  PhotoIcon,
   LinkIcon,
   MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaUploadGateway";
-import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
+import DynamicCategoryAttributesForm, {
+  ListingCompletenessBar,
+} from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
 import { IStoreCategory } from "@/types/typings";
 
 interface QuickMarketplaceModalProps {
@@ -22,6 +23,12 @@ interface QuickMarketplaceModalProps {
   categories: IStoreCategory[];
   onListingCreated?: (listing: any) => void;
   onOpenDetailedForm?: (prefilledData: any) => void;
+}
+
+function formatKes(value: string | number): string {
+  const num = typeof value === "number" ? value : parseFloat(value);
+  if (!Number.isFinite(num)) return "KES 0";
+  return `KES ${num.toLocaleString("en-KE")}`;
 }
 
 export default function QuickMarketplaceModal({
@@ -42,7 +49,7 @@ export default function QuickMarketplaceModal({
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<UploadedMediaItem[]>([]);
 
-  // Attached Product Linking state
+  // Attached inventory product linking state
   const [attachedProduct, setAttachedProduct] = useState<any | null>(null);
   const [searchProductQuery, setSearchProductQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -55,27 +62,43 @@ export default function QuickMarketplaceModal({
   const [attributes, setAttributes] = useState<Record<string, any>>({});
 
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Derive available subcategories and brands
   const activeCategory =
-    categories.find((c) => c.displayName === category || c.categoryId === productCategoryId) ||
-    categories[0];
+    categories.find(
+      (c) => c.displayName === category || (productCategoryId && c.categoryId === productCategoryId)
+    ) || categories[0];
   const availableSubcategories =
     activeCategory?.subcategories || activeCategory?.category?.subcategories || [];
   const availableBrands =
     activeCategory?.allBrands || activeCategory?.category?.allBrands || [];
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => titleInputRef.current?.focus(), 150);
-      setErrorMessage("");
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setErrorMessage("");
+    document.body.style.overflow = "hidden";
+    const focusTimer = setTimeout(() => titleInputRef.current?.focus(), 120);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [isOpen, onClose]);
 
-  const searchProducts = async (query: string) => {
-    setSearchProductQuery(query);
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
+  }, []);
+
+  const runProductSearch = async (query: string) => {
     if (!query.trim()) {
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
 
@@ -95,16 +118,25 @@ export default function QuickMarketplaceModal({
     }
   };
 
+  const handleSearchInputChange = (query: string) => {
+    setSearchProductQuery(query);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      runProductSearch(query);
+    }, 250);
+  };
+
   const handleSelectProduct = (product: any) => {
     setAttachedProduct(product);
     setShowProductSearch(false);
-    // Auto-prefill if empty
-    if (!name.trim()) setName(product.name);
-    if (!sellingPrice) setSellingPrice(String(product.sellingPrice || ""));
+    if (!name.trim()) setName(product.name || "");
+    if (!sellingPrice && product.sellingPrice !== undefined && product.sellingPrice !== null) {
+      setSellingPrice(String(product.sellingPrice));
+    }
     if (product.category) {
       setCategory(product.category);
       const match = categories.find((c) => c.displayName === product.category);
-      if (match) setProductCategoryId(match.categoryId);
+      if (match?.categoryId) setProductCategoryId(match.categoryId);
     }
     if (product.subCategory) setSubCategory(product.subCategory);
     if (product.subCategoryName) setSubCategoryName(product.subCategoryName);
@@ -130,6 +162,20 @@ export default function QuickMarketplaceModal({
     setSubCategoryName(matchSub?.name || val);
   };
 
+  const resetForm = () => {
+    setName("");
+    setSellingPrice("");
+    setSubCategory("");
+    setSubCategoryName("");
+    setBrand("");
+    setDescription("");
+    setImages([]);
+    setAttachedProduct(null);
+    setSearchProductQuery("");
+    setSearchResults([]);
+    setAttributes({});
+  };
+
   const handleSave = async (status: "ACTIVE" | "DRAFT" = "ACTIVE", addAnother = false) => {
     if (!name.trim()) {
       setErrorMessage("Listing title is required.");
@@ -139,7 +185,7 @@ export default function QuickMarketplaceModal({
 
     const parsedPrice = parseFloat(sellingPrice) || 0;
     if (parsedPrice <= 0) {
-      setErrorMessage("Please specify a valid public selling price.");
+      setErrorMessage("Please enter a valid customer selling price above KES 0.");
       return;
     }
 
@@ -178,19 +224,15 @@ export default function QuickMarketplaceModal({
       }
 
       onListingCreated?.(data.data);
-      setSuccessToast(`Listing "${name}" published!`);
+      setSuccessToast(
+        status === "DRAFT"
+          ? `Saved "${name.trim()}" as draft.`
+          : `Published "${name.trim()}" to Ghuba.`
+      );
       setTimeout(() => setSuccessToast(""), 3000);
 
       if (addAnother) {
-        setName("");
-        setSellingPrice("");
-        setSubCategory("");
-        setSubCategoryName("");
-        setBrand("");
-        setDescription("");
-        setImages([]);
-        setAttachedProduct(null);
-        setAttributes({});
+        resetForm();
         titleInputRef.current?.focus();
       } else {
         onClose();
@@ -205,64 +247,83 @@ export default function QuickMarketplaceModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-gray-900 w-full max-w-xl rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-marketplace-modal-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl rounded-2xl bg-[#FAF9F6] dark:bg-[#0D121C] text-slate-950 dark:text-slate-50 border border-slate-300/90 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-white dark:from-gray-900 dark:to-gray-900">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-blue-600 text-white rounded-xl shadow-md shadow-blue-200 dark:shadow-none">
-              <ShoppingBagIcon className="w-5 h-5" />
+        <div className="px-6 py-4 bg-white dark:bg-[#111622] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center flex-shrink-0">
+              <ShoppingBagIcon className="w-5 h-5 stroke-[2]" />
             </div>
-            <div>
-              <h2 className="text-lg font-black text-gray-900 dark:text-white">Quick Add to Marketplace</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Publish a customer-facing listing to Ghuba
+            <div className="min-w-0">
+              <h2
+                id="quick-marketplace-modal-title"
+                className="text-base sm:text-lg font-black tracking-tight text-slate-950 dark:text-white truncate"
+              >
+                Quick Marketplace Listing
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                Publish a product card directly to Ghuba
               </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Close modal"
+            className="p-2 rounded-xl text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <XMarkIcon className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <div className="p-6 space-y-4 overflow-y-auto flex-1">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1">
           {errorMessage && (
-            <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold rounded-xl">
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs font-semibold">
               {errorMessage}
             </div>
           )}
 
           {successToast && (
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-xl flex items-center gap-2">
-              <CheckCircleIcon className="w-4 h-4" /> {successToast}
+            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+              <CheckCircleIcon className="w-4 h-4 flex-shrink-0" />
+              <span>{successToast}</span>
             </div>
           )}
 
-          {/* Attached Inventory Product Selector */}
-          <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 rounded-2xl">
+          {/* Inventory Product Linker */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#111622] border border-slate-200/90 dark:border-slate-800">
             {attachedProduct ? (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 bg-blue-600 text-white rounded-lg">
-                    <LinkIcon className="w-3.5 h-3.5" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900 dark:text-white">
-                      Linked to Inventory Product
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-orange-50 dark:bg-orange-950/50 border border-orange-200 dark:border-orange-900/60 text-[#EA580C] flex items-center justify-center flex-shrink-0">
+                    <LinkIcon className="w-4 h-4 stroke-[2.2]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-950 dark:text-white">
+                      Linked to Inventory Stock
                     </p>
-                    <p className="text-[11px] text-gray-500 truncate max-w-xs">
-                      {attachedProduct.name} • SKU: {attachedProduct.model || "N/A"} • Stock: {attachedProduct.quantity}
+                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                      {attachedProduct.name} · SKU {attachedProduct.model || "N/A"} · Qty{" "}
+                      {attachedProduct.quantity ?? 0}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAttachedProduct(null)}
-                  className="text-xs text-red-600 hover:underline font-semibold"
+                  className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap cursor-pointer"
                 >
                   Unlink
                 </button>
@@ -271,43 +332,52 @@ export default function QuickMarketplaceModal({
               <div>
                 <button
                   type="button"
-                  onClick={() => setShowProductSearch(!showProductSearch)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                  onClick={() => setShowProductSearch((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer"
                 >
-                  <LinkIcon className="w-4 h-4" />
-                  {showProductSearch ? "Close Product Search" : "Link to existing Inventory Product (optional)"}
+                  <LinkIcon className="w-4 h-4 stroke-[2.2]" />
+                  <span>
+                    {showProductSearch
+                      ? "Hide Inventory Lookup"
+                      : "Link to an existing inventory product (optional)"}
+                  </span>
                 </button>
 
                 {showProductSearch && (
-                  <div className="mt-2.5 space-y-2">
+                  <div className="mt-3 space-y-2.5">
                     <div className="relative">
-                      <MagnifyingGlassIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={searchProductQuery}
-                        onChange={(e) => searchProducts(e.target.value)}
-                        placeholder="Search inventory by name, SKU, or barcode..."
-                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                        onChange={(e) => handleSearchInputChange(e.target.value)}
+                        placeholder="Search by item name, SKU, or barcode..."
+                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
 
-                    {isSearching && <p className="text-xs text-gray-400">Searching products...</p>}
+                    {isSearching && (
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        Searching catalog...
+                      </p>
+                    )}
 
                     {searchResults.length > 0 && (
-                      <div className="max-h-36 overflow-y-auto border border-gray-100 dark:border-gray-800 rounded-xl divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-800">
+                      <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-[#FAF9F6] dark:bg-[#090D16]">
                         {searchResults.map((p) => (
-                          <div
+                          <button
                             key={p.id}
+                            type="button"
                             onClick={() => handleSelectProduct(p)}
-                            className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer flex items-center justify-between text-xs transition-colors"
+                            className="w-full px-3 py-2.5 hover:bg-orange-50/70 dark:hover:bg-slate-800/80 text-left flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer"
                           >
-                            <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
+                            <span className="font-bold text-slate-900 dark:text-white truncate">
                               {p.name}
                             </span>
-                            <span className="text-gray-500">
-                              KES {p.sellingPrice} (Stock: {p.quantity})
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                              {formatKes(p.sellingPrice || 0)} · {p.quantity ?? 0} in stock
                             </span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -317,122 +387,130 @@ export default function QuickMarketplaceModal({
             )}
           </div>
 
-          {/* Listing Title */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              Listing Title <span className="text-red-500">*</span>
-            </label>
-            <input
-              ref={titleInputRef}
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Modern Executive Mesh Chair, Nike Air Max 90"
-              className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-900 transition-all"
-            />
-          </div>
-
-          {/* Price & Category Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Core Listing Details */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#111622] border border-slate-200/90 dark:border-slate-800 space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                Customer Price (Selling Price) <span className="text-red-500">*</span>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                Listing Title <span className="text-[#EA580C]">*</span>
               </label>
               <input
-                type="number"
-                step="any"
-                value={sellingPrice}
-                onChange={(e) => setSellingPrice(e.target.value)}
-                placeholder="0.00"
-                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-bold text-blue-600 dark:text-blue-400 focus:ring-2 focus:ring-blue-500 transition-all"
+                ref={titleInputRef}
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Modern Executive Mesh Chair, Nike Air Max 90"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                Marketplace Category
-              </label>
-              <select
-                value={category}
-                onChange={handleCategorySelect}
-                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all"
-              >
-                {categories.map((cat) => (
-                  <option key={cat.categoryId || cat.displayName} value={cat.displayName}>
-                    {cat.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                  Customer Price (KES) <span className="text-[#EA580C]">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={sellingPrice}
+                  onChange={(e) => setSellingPrice(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold text-slate-950 dark:text-white tabular-nums focus:outline-none focus:border-[#EA580C]"
+                />
+              </div>
 
-          {/* Subcategory & Brand Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                Subcategory <span className="text-gray-400 font-normal">(optional)</span>
-              </label>
-              {availableSubcategories.length > 0 ? (
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                  Marketplace Category
+                </label>
                 <select
-                  value={subCategory}
-                  onChange={handleSubCategorySelect}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all"
+                  value={category}
+                  onChange={handleCategorySelect}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                 >
-                  <option value="">Select subcategory...</option>
-                  {availableSubcategories.map((sub: any) => (
-                    <option key={sub.id || sub.slug || sub.name} value={sub.id || sub.name}>
-                      {sub.name}
+                  {categories.map((cat) => (
+                    <option
+                      key={cat.categoryId || cat.displayName || ""}
+                      value={cat.displayName || ""}
+                    >
+                      {cat.displayName}
                     </option>
                   ))}
                 </select>
-              ) : (
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                  Subcategory{" "}
+                  <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
+                {availableSubcategories.length > 0 ? (
+                  <select
+                    value={subCategory}
+                    onChange={handleSubCategorySelect}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
+                  >
+                    <option value="">Select subcategory...</option>
+                    {availableSubcategories.map((sub: any) => (
+                      <option
+                        key={sub.id || sub.slug || sub.name}
+                        value={sub.id || sub.name}
+                      >
+                        {sub.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={subCategoryName}
+                    onChange={(e) => {
+                      setSubCategoryName(e.target.value);
+                      setSubCategory(e.target.value);
+                    }}
+                    placeholder="e.g. Smart Watches, Laptops"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                  Brand <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
                 <input
                   type="text"
-                  value={subCategoryName}
-                  onChange={(e) => {
-                    setSubCategoryName(e.target.value);
-                    setSubCategory(e.target.value);
-                  }}
-                  placeholder="e.g. Smart Watches, Laptops"
-                  className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all"
+                  list="quick-market-brands-list"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  placeholder="e.g. Apple, Sony, Nike"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C]"
                 />
-              )}
+                {availableBrands.length > 0 && (
+                  <datalist id="quick-market-brands-list">
+                    {availableBrands.map((b: string) => (
+                      <option key={b} value={b} />
+                    ))}
+                  </datalist>
+                )}
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                Brand <span className="text-gray-400 font-normal">(optional)</span>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                Short Description{" "}
+                <span className="text-slate-400 font-normal">(optional)</span>
               </label>
-              <input
-                type="text"
-                list="quick-market-brands-list"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                placeholder="e.g. Apple, Sony, Nike"
-                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all"
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Key specs, condition, delivery notes, or bundle details..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#090D16] border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-950 dark:text-white focus:outline-none focus:border-[#EA580C] resize-none"
               />
-              {availableBrands.length > 0 && (
-                <datalist id="quick-market-brands-list">
-                  {availableBrands.map((b: string) => (
-                    <option key={b} value={b} />
-                  ))}
-                </datalist>
-              )}
             </div>
-          </div>
-
-          {/* Marketing Description */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              Short Description <span className="text-gray-400 font-normal">(optional)</span>
-            </label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Highlight top features for customers..."
-              className="w-full px-3.5 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 transition-all"
-            />
           </div>
 
           <DynamicCategoryAttributesForm
@@ -457,9 +535,9 @@ export default function QuickMarketplaceModal({
             attributes={attributes}
           />
 
-          {/* Media Upload */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+          {/* Product Photos */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#111622] border border-slate-200/90 dark:border-slate-800">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
               Customer Product Photos
             </label>
             <MediaUploadGateway
@@ -472,7 +550,7 @@ export default function QuickMarketplaceModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-gray-50 dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="px-6 py-4 bg-white dark:bg-[#111622] border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
@@ -489,17 +567,17 @@ export default function QuickMarketplaceModal({
                 productId: attachedProduct?.id,
               });
             }}
-            className="text-xs font-semibold text-gray-500 hover:text-blue-600 transition-colors"
+            className="text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-[#EA580C] dark:hover:text-[#EA580C] transition-colors text-left cursor-pointer"
           >
-            Full Marketplace Setup →
+            Open Full Marketplace Form
           </button>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={isSaving}
               onClick={() => handleSave("DRAFT", false)}
-              className="px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-100 transition-all"
+              className="px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-950 dark:hover:border-slate-500 disabled:opacity-60 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
             >
               Save Draft
             </button>
@@ -508,23 +586,25 @@ export default function QuickMarketplaceModal({
               type="button"
               disabled={isSaving}
               onClick={() => handleSave("ACTIVE", true)}
-              className="px-3.5 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-100 transition-all flex items-center gap-1"
+              className="px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-950 dark:hover:border-slate-500 disabled:opacity-60 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
             >
-              <PlusIcon className="w-3.5 h-3.5" /> Publish & Add Another
+              <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Publish &amp; Add Another</span>
             </button>
 
             <button
               type="button"
               disabled={isSaving}
               onClick={() => handleSave("ACTIVE", false)}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-200 dark:shadow-none transition-all flex items-center justify-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {isSaving ? (
                 <>
-                  <ArrowPathIcon className="w-4 h-4 animate-spin" /> Publishing...
+                  <ArrowPathIcon className="w-4 h-4 animate-spin" />
+                  <span>Publishing...</span>
                 </>
               ) : (
-                "Publish Listing"
+                <span>Publish Listing</span>
               )}
             </button>
           </div>
