@@ -382,13 +382,12 @@ export default function GhubaSellerHubPage() {
           {!isUnlimited && (
             <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-3 rounded-full overflow-hidden p-0.5">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  activeListingCount >= limit
+                className={`h-full rounded-full transition-all duration-500 ${activeListingCount >= limit
                     ? "bg-red-500"
                     : progressPercent >= 80
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
-                }`}
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                  }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -557,11 +556,10 @@ export default function GhubaSellerHubPage() {
                     )}
                     <div className="absolute top-2.5 left-2.5">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${
-                          item.isAvailable
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${item.isAvailable
                             ? "bg-emerald-500 text-white"
                             : "bg-zinc-700 text-zinc-200"
-                        }`}
+                          }`}
                       >
                         {item.isAvailable ? "Available" : "Hidden"}
                       </span>
@@ -599,11 +597,10 @@ export default function GhubaSellerHubPage() {
                         </button>
                         <button
                           onClick={() => handleToggleAvailability(item)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                            item.isAvailable
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${item.isAvailable
                               ? "bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
                               : "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-200"
-                          }`}
+                            }`}
                         >
                           {item.isAvailable ? "Hide" : "Show"}
                         </button>
