@@ -10,17 +10,17 @@ export const metadata: Metadata = {
 
 async function getReleaseAndBrand() {
   let release = {
-    version: process.env.GHUBA_APP_VERSION || "2.2.0",
+    version: process.env.GHUBA_APP_VERSION || "2.2.1",
     releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
-    sizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.6 MB",
+    sizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.8 MB",
     sha256:
       process.env.GHUBA_APK_ARM64_SHA256 ||
-      "6dad619690fac0358be731e41816bee471cfe8a9454e1be109742319ded2575d",
+      "174ed0f71c3c3d0551b1de1bf6b779dd1d6e2eea213ae6a19793899736881cd5",
     releaseNotes: [
+      "Added Sign up with Google on the Create Ghuba Account screen",
+      "Seller Hub: Edit existing marketplace listings (title, price, stock, category, description, images & reels)",
+      "Seller Hub: View full order contents, customer delivery details, and line-item totals",
       "Unified Grants, Scholarships, Coupons & Sponsored Access with My Benefits & Opportunities screens",
-      "Updated Ghuba Amber (#F59E0B) brand theme and dynamic Ghuba logo on Home header",
-      "Improved Reels media gallery with uncropped framing and multi-image horizontal swipe",
-      "Checkout coupon & grant/scholarship award code validation with server-verified pricing breakdown",
       "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
     ],
   };
