@@ -23,6 +23,7 @@ import GhubaCategoryPicker, { CategoryOption } from "./GhubaCategoryPicker";
 import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "./DynamicCategoryAttributesForm";
 import {
   extractUnifiedAttributesFromRecord,
+  resolveCategoryAttributes,
   validateAndSplitListingAttributes,
 } from "@/lib/marketplace/categoryAttributeRegistry";
 import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
@@ -37,6 +38,7 @@ export interface ListingItemData {
   images: any[];
   videos?: any[];
   ebooks?: any[];
+  product?: { videos?: any[] };
   status: string;
   isAvailable: boolean;
   category?: string;
@@ -160,8 +162,8 @@ export default function GhubaQuickListingModal({
         Array.isArray(editingListing.videos) && editingListing.videos.length > 0
           ? editingListing.videos
           : Array.isArray(editingListing.product?.videos)
-          ? editingListing.product.videos
-          : [];
+            ? editingListing.product.videos
+            : [];
       const normalizedVids = rawListingVids
         .map((v: any) => (typeof v === "string" ? v : v?.url || ""))
         .filter(Boolean);
@@ -263,6 +265,12 @@ export default function GhubaQuickListingModal({
   const activeCategory = useMemo(() => {
     return categories.find((c) => c.name === selectedCategoryName) || categories[0] || null;
   }, [categories, selectedCategoryName]);
+
+  const schemaHasBrandOrMake = useMemo(() => {
+    const sub = isCustomSubCategory ? customSubCategory : subCategoryName;
+    const attrs = resolveCategoryAttributes(selectedCategoryName || activeCategory?.name || "", sub);
+    return attrs.some((a) => a.key === "make" || a.key === "brand");
+  }, [selectedCategoryName, activeCategory?.name, isCustomSubCategory, customSubCategory, subCategoryName]);
 
   const handleCategoryChange = (newCatName: string) => {
     setSelectedCategoryName(newCatName);
@@ -525,28 +533,25 @@ export default function GhubaQuickListingModal({
                       onClick={() => {
                         if (isPassed || isCurrent) setCurrentStep(s.number as any);
                       }}
-                      className={`group text-left transition-all flex flex-col gap-1.5 ${
-                        isPassed ? "cursor-pointer" : "cursor-default"
-                      }`}
+                      className={`group text-left transition-all flex flex-col gap-1.5 ${isPassed ? "cursor-pointer" : "cursor-default"
+                        }`}
                     >
                       <div
-                        className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 ${
-                          isPassed
-                            ? "bg-emerald-500 dark:bg-emerald-400 shadow-xs"
-                            : isCurrent
+                        className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 ${isPassed
+                          ? "bg-emerald-500 dark:bg-emerald-400 shadow-xs"
+                          : isCurrent
                             ? "bg-amber-500 shadow-xs ring-2 ring-amber-500/30"
                             : "bg-zinc-200 dark:bg-zinc-800"
-                        }`}
+                          }`}
                       />
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1 ${
-                            isCurrent
-                              ? "text-amber-600 dark:text-amber-400"
-                              : isPassed
+                          className={`text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1 ${isCurrent
+                            ? "text-amber-600 dark:text-amber-400"
+                            : isPassed
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-zinc-400 dark:text-zinc-600"
-                          }`}
+                            }`}
                         >
                           {isPassed ? <CheckIcon className="w-3.5 h-3.5 stroke-[3]" /> : <span>{s.number}.</span>}
                           <span className="truncate">{s.title}</span>
@@ -638,18 +643,16 @@ export default function GhubaQuickListingModal({
                         <button
                           type="button"
                           onClick={() => setItemType("physical")}
-                          className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 relative overflow-hidden ${
-                            itemType === "physical"
-                              ? "bg-amber-500/10 dark:bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30 text-zinc-950 dark:text-white"
-                              : "bg-zinc-50 dark:bg-zinc-800/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-600 dark:text-zinc-400"
-                          }`}
+                          className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 relative overflow-hidden ${itemType === "physical"
+                            ? "bg-amber-500/10 dark:bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30 text-zinc-950 dark:text-white"
+                            : "bg-zinc-50 dark:bg-zinc-800/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-600 dark:text-zinc-400"
+                            }`}
                         >
                           <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                              itemType === "physical"
-                                ? "bg-amber-500 text-zinc-950 shadow-md shadow-amber-500/20"
-                                : "bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
-                            }`}
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${itemType === "physical"
+                              ? "bg-amber-500 text-zinc-950 shadow-md shadow-amber-500/20"
+                              : "bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
+                              }`}
                           >
                             <CubeIcon className="w-5 h-5" />
                           </div>
@@ -667,18 +670,16 @@ export default function GhubaQuickListingModal({
                         <button
                           type="button"
                           onClick={() => setItemType("digital")}
-                          className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 relative overflow-hidden ${
-                            itemType === "digital"
-                              ? "bg-amber-500/10 dark:bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30 text-zinc-950 dark:text-white"
-                              : "bg-zinc-50 dark:bg-zinc-800/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-600 dark:text-zinc-400"
-                          }`}
+                          className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 relative overflow-hidden ${itemType === "digital"
+                            ? "bg-amber-500/10 dark:bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30 text-zinc-950 dark:text-white"
+                            : "bg-zinc-50 dark:bg-zinc-800/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-600 dark:text-zinc-400"
+                            }`}
                         >
                           <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                              itemType === "digital"
-                                ? "bg-amber-500 text-zinc-950 shadow-md shadow-amber-500/20"
-                                : "bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
-                            }`}
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${itemType === "digital"
+                              ? "bg-amber-500 text-zinc-950 shadow-md shadow-amber-500/20"
+                              : "bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
+                              }`}
                           >
                             <DocumentArrowDownIcon className="w-5 h-5" />
                           </div>
@@ -735,45 +736,9 @@ export default function GhubaQuickListingModal({
                         Item Specifications & Pricing
                       </h4>
                       <p className="text-xs text-zinc-500">
-                        Set your product title, brand, selling price in KES, and stock availability.
+                        Set your product title, selling price in KES, stock availability, and category specs.
                       </p>
                     </div>
-
-                    <DynamicCategoryAttributesForm
-                      category={selectedCategoryName || activeCategory?.name || ""}
-                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
-                      values={{
-                        ...attributes,
-                        brand: (isCustomBrand ? customBrand : brand) || attributes.brand || "",
-                        make: attributes.make || (isCustomBrand ? customBrand : brand) || "",
-                      }}
-                      onChange={(key, val) => {
-                        setAttributes((prev) => ({ ...prev, [key]: val }));
-                        if (key === "make" || key === "brand") {
-                          setBrand(String(val));
-                        }
-                        if (attrErrors[key]) {
-                          setAttrErrors((prev) => {
-                            const next = { ...prev };
-                            delete next[key];
-                            return next;
-                          });
-                        }
-                      }}
-                      mode="quick"
-                      errors={attrErrors}
-                    />
-
-                    <ListingCompletenessBar
-                      name={title}
-                      category={selectedCategoryName || activeCategory?.name}
-                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
-                      description={description}
-                      price={price}
-                      quantity={stock}
-                      images={images}
-                      attributes={attributes}
-                    />
 
                     <div>
                       <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -792,42 +757,44 @@ export default function GhubaQuickListingModal({
                       />
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                          Brand / Manufacturer
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setIsCustomBrand(!isCustomBrand)}
-                          className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-bold"
-                        >
-                          {isCustomBrand ? "Pick popular brand" : "+ Custom Brand / Artisan"}
-                        </button>
-                      </div>
+                    {!schemaHasBrandOrMake && (
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                            Brand / Manufacturer
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setIsCustomBrand(!isCustomBrand)}
+                            className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-bold"
+                          >
+                            {isCustomBrand ? "Pick popular brand" : "+ Custom Brand / Artisan"}
+                          </button>
+                        </div>
 
-                      {isCustomBrand ? (
-                        <input
-                          type="text"
-                          value={customBrand}
-                          onChange={(e) => setCustomBrand(e.target.value)}
-                          placeholder="e.g. Nike, Apple, Samsung, Local Artisan..."
-                          className="w-full px-4 py-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm font-semibold text-zinc-900 dark:text-white shadow-xs"
-                        />
-                      ) : (
-                        <select
-                          value={brand}
-                          onChange={(e) => setBrand(e.target.value)}
-                          className="w-full px-4 py-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm font-semibold text-zinc-900 dark:text-white shadow-xs"
-                        >
-                          {(activeCategory?.brands || ["Generic", "Local Brand"]).map((b) => (
-                            <option key={b} value={b}>
-                              {b}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
+                        {isCustomBrand ? (
+                          <input
+                            type="text"
+                            value={customBrand}
+                            onChange={(e) => setCustomBrand(e.target.value)}
+                            placeholder="e.g. Nike, Apple, Samsung, Local Artisan..."
+                            className="w-full px-4 py-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm font-semibold text-zinc-900 dark:text-white shadow-xs"
+                          />
+                        ) : (
+                          <select
+                            value={brand}
+                            onChange={(e) => setBrand(e.target.value)}
+                            className="w-full px-4 py-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm font-semibold text-zinc-900 dark:text-white shadow-xs"
+                          >
+                            {(activeCategory?.brands || ["Generic", "Local Brand"]).map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>

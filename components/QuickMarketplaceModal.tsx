@@ -14,6 +14,7 @@ import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaU
 import DynamicCategoryAttributesForm, {
   ListingCompletenessBar,
 } from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
+import { resolveCategoryAttributes } from "@/lib/marketplace/categoryAttributeRegistry";
 import { IStoreCategory } from "@/types/typings";
 
 interface QuickMarketplaceModalProps {
@@ -476,6 +477,7 @@ export default function QuickMarketplaceModal({
                 )}
               </div>
 
+              {!resolveCategoryAttributes(category, subCategoryName).some((a) => a.key === "make" || a.key === "brand") && (
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                   Brand <span className="text-slate-400 font-normal">(optional)</span>
@@ -496,6 +498,7 @@ export default function QuickMarketplaceModal({
                   </datalist>
                 )}
               </div>
+              )}
             </div>
 
             <div>

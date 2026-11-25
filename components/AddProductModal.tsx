@@ -26,7 +26,7 @@ import PricingDetails from './PricingDetails';
 import LocationPicker from './LocationPicker';
 import ImageUploader, { UnifiedMediaItem } from './ImageUploader';
 import DynamicCategoryAttributesForm, { ListingCompletenessBar } from './ghuba/seller/DynamicCategoryAttributesForm';
-import { extractUnifiedAttributesFromRecord } from '@/lib/marketplace/categoryAttributeRegistry';
+import { extractUnifiedAttributesFromRecord, resolveCategoryAttributes } from '@/lib/marketplace/categoryAttributeRegistry';
 import { uploadSingleMedia } from '@/lib/media/unifiedUploadEngine';
 import { uploadPrivateDigitalAssets } from '@/lib/digital-products/client-upload';
 import { ProductForm, IStoreCategory, ILocation } from '@/types/typings';
@@ -183,7 +183,7 @@ export async function uploadFiles(
 ////////////////////////////////////////////////////////////////////////////////
 // Payload builder to structure data for the backend
 ////////////////////////////////////////////////////////////////////////////////
-function buildProductPayload(formData: ProductForm, finalImages: { index: number; url: string }[], 
+function buildProductPayload(formData: ProductForm, finalImages: { index: number; url: string }[],
   finalBooks: { index: number; url: string }[],
   finalVideos: { index: number; url: string }[] = []) {
   return {
@@ -476,13 +476,12 @@ function FastModeStepper({
             <button
               key={section.id}
               onClick={() => onSectionChange(section.id)}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                isActive
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${isActive
                   ? "bg-indigo-600 text-white shadow"
                   : isCompleted
-                  ? "bg-green-100 text-green-700 hover:bg-green-200"
-                  : "text-gray-500 hover:bg-gray-200"
-              }`}
+                    ? "bg-green-100 text-green-700 hover:bg-green-200"
+                    : "text-gray-500 hover:bg-gray-200"
+                }`}
             >
               <Icon className="h-4 w-4" />
               <span className="hidden sm:inline">{section.label}</span>
@@ -514,35 +513,35 @@ export default function AddProductModal({
   // LOCATION SELECTION: Optional array of available locations for LocationPicker
   locations?: ILocation[];
   // Callback to refresh inventory list after product changes 
-   refreshInventory: () => void;
+  refreshInventory: () => void;
 }) {
   const { formData, setFormData, updateField } = useProductForm(product || null, companyId);
-  
+
   // MODE TOGGLE: Fast Mode (default) vs Advanced Mode
   // Fast Mode provides a simplified 5-section workflow
   // Advanced Mode preserves the existing numeric step flow using CATEGORY_STEPS + FORM_COMPONENTS
   const [mode, setMode] = useState<"fast" | "advanced">("fast");
-  
+
   // Fast Mode section state
   const [fastSection, setFastSection] = useState<FastModeSection>("core");
-  
+
   // Advanced Mode step state
   const [step, setStep] = useState(1);
 
   // Unified media states with proper initialization from existing product data
   const [images, setImages] = useState<UnifiedMediaItem[]>(
-    product?.images?.map((img: any, idx: number) => ({ 
+    product?.images?.map((img: any, idx: number) => ({
       id: img.url || `server-img-${idx}`,
-      url: typeof img === 'string' ? img : img.url, 
+      url: typeof img === 'string' ? img : img.url,
       source: 'server' as const,
       title: "Untitled Image",
       author: "Unknown",
     })) || []
   );
   const [videos, setVideos] = useState<UnifiedMediaItem[]>(
-    product?.videos?.map((vid: any, idx: number) => ({ 
+    product?.videos?.map((vid: any, idx: number) => ({
       id: vid.url || `server-vid-${idx}`,
-      url: typeof vid === 'string' ? vid : vid.url, 
+      url: typeof vid === 'string' ? vid : vid.url,
       source: 'server' as const,
       title: "Untitled Video",
       author: "Unknown",
@@ -651,7 +650,7 @@ export default function AddProductModal({
     const target = e.target as HTMLInputElement;
     const { name, type, value } = target;
     let val: any = type === 'checkbox' ? target.checked : value;
-    
+
     // Parse numeric fields - default to 0 if NaN to ensure consistent behavior
     const numericFields = [
       "costPrice", "sellingPrice", "discount", "finalPrice", "profitMargin",
@@ -664,7 +663,7 @@ export default function AddProductModal({
     } else if (val === "") {
       val = undefined;
     }
-    
+
     updateField(name as keyof ProductForm, val as any);
   }, [updateField]);
 
@@ -698,7 +697,7 @@ export default function AddProductModal({
   }, [lastStepIndex]);
 
   const goPrev = useCallback(() => setStep((s) => Math.max(1, s - 1)), []);
-  
+
   const handleDragEnd = (_: any, info: any) => {
     if (info.offset.x > 100 && !isFirstStep) goPrev();
   };
@@ -725,116 +724,116 @@ export default function AddProductModal({
     setLoading(true);
 
     try {
-        // 1. Filter local files that need uploading
-        const newImageItems = images.filter(i => i.source === "local" && i.file);
-        const newVideoItems = videos.filter(v => v.source === "local" && v.file);
-        const newBookItems = books.filter(b => b.source === "local" && b.file);
+      // 1. Filter local files that need uploading
+      const newImageItems = images.filter(i => i.source === "local" && i.file);
+      const newVideoItems = videos.filter(v => v.source === "local" && v.file);
+      const newBookItems = books.filter(b => b.source === "local" && b.file);
 
-        // 2. Create upload promises for new files
-        const uploadImagePromises = newImageItems.map(item =>
-          uploadFiles([item.file!], "image", (progress, file) => {
-            console.log(`Uploading image ${file.name}: ${progress}%`);
-          }, companyId).then(result => ({ id: item.id, url: result[0].url }))
-        );
+      // 2. Create upload promises for new files
+      const uploadImagePromises = newImageItems.map(item =>
+        uploadFiles([item.file!], "image", (progress, file) => {
+          console.log(`Uploading image ${file.name}: ${progress}%`);
+        }, companyId).then(result => ({ id: item.id, url: result[0].url }))
+      );
 
-        const uploadVideoPromises = newVideoItems.map(item =>
-          uploadFiles([item.file!], "video", (progress, file) => {
-            console.log(`Uploading video ${file.name}: ${progress}%`);
-          }, companyId).then(result => ({ id: item.id, url: result[0].url }))
-        );
+      const uploadVideoPromises = newVideoItems.map(item =>
+        uploadFiles([item.file!], "video", (progress, file) => {
+          console.log(`Uploading video ${file.name}: ${progress}%`);
+        }, companyId).then(result => ({ id: item.id, url: result[0].url }))
+      );
 
-        const uploadBookPromises = newBookItems.map(item =>
-          uploadFiles([item.file!], "book", (progress, file) => {
-            console.log(`Uploading book ${file.name}: ${progress}%`);
-          }, companyId).then(result => ({ id: item.id, url: result[0].url }))
-        );
+      const uploadBookPromises = newBookItems.map(item =>
+        uploadFiles([item.file!], "book", (progress, file) => {
+          console.log(`Uploading book ${file.name}: ${progress}%`);
+        }, companyId).then(result => ({ id: item.id, url: result[0].url }))
+      );
 
-        // 3. Run all uploads in parallel
-        const [uploadedImages, uploadedVideos, uploadedBooks] = await Promise.all([
-          Promise.all(uploadImagePromises),
-          Promise.all(uploadVideoPromises),
-          Promise.all(uploadBookPromises),
-        ]);
+      // 3. Run all uploads in parallel
+      const [uploadedImages, uploadedVideos, uploadedBooks] = await Promise.all([
+        Promise.all(uploadImagePromises),
+        Promise.all(uploadVideoPromises),
+        Promise.all(uploadBookPromises),
+      ]);
 
-        // 4. Create lookup maps for quick access
-        const imageUrlMap = new Map(uploadedImages.map(i => [i.id, i.url]));
-        const videoUrlMap = new Map(uploadedVideos.map(v => [v.id, v.url]));
-        const bookUrlMap = new Map(uploadedBooks.map(b => [b.id, b.url]));
+      // 4. Create lookup maps for quick access
+      const imageUrlMap = new Map(uploadedImages.map(i => [i.id, i.url]));
+      const videoUrlMap = new Map(uploadedVideos.map(v => [v.id, v.url]));
+      const bookUrlMap = new Map(uploadedBooks.map(b => [b.id, b.url]));
 
-        // 5. Build final URL arrays (server + newly uploaded)
-        const finalImageUrls = images
-          .map(img => (img.source === "server" ? img.url : imageUrlMap.get(img.id)!))
-          .filter(Boolean);
+      // 5. Build final URL arrays (server + newly uploaded)
+      const finalImageUrls = images
+        .map(img => (img.source === "server" ? img.url : imageUrlMap.get(img.id)!))
+        .filter(Boolean);
 
-        const finalVideoUrls = videos
-          .map(vid => (vid.source === "server" ? vid.url : videoUrlMap.get(vid.id)!))
-          .filter(Boolean);
+      const finalVideoUrls = videos
+        .map(vid => (vid.source === "server" ? vid.url : videoUrlMap.get(vid.id)!))
+        .filter(Boolean);
 
-        const finalBookUrls = books
-          .map(book => (book.source === "server" ? book.url : bookUrlMap.get(book.id)!))
-          .filter(Boolean);
+      const finalBookUrls = books
+        .map(book => (book.source === "server" ? book.url : bookUrlMap.get(book.id)!))
+        .filter(Boolean);
 
 
-        // 6. Build final payload
-        const payload = {
-          ...formData,
-          images: finalImageUrls,
-          videos: finalVideoUrls,
-          ebooks: finalBookUrls,
-          publishToMarketplace,
-        };
-        
-        const idempotencyKey =
-          typeof crypto !== "undefined" && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `prod_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      // 6. Build final payload
+      const payload = {
+        ...formData,
+        images: finalImageUrls,
+        videos: finalVideoUrls,
+        ebooks: finalBookUrls,
+        publishToMarketplace,
+      };
 
-        const postProductUrl = companyId
-          ? `${apiBaseUrl}/admin/post-product?companyId=${encodeURIComponent(companyId)}`
-          : `${apiBaseUrl}/admin/post-product`;
+      const idempotencyKey =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `prod_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-        const res = await fetch(postProductUrl, {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-              'Content-Type': 'application/json',
-              'Idempotency-Key': idempotencyKey,
-            },
-            body: JSON.stringify(payload),
+      const postProductUrl = companyId
+        ? `${apiBaseUrl}/admin/post-product?companyId=${encodeURIComponent(companyId)}`
+        : `${apiBaseUrl}/admin/post-product`;
+
+      const res = await fetch(postProductUrl, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) throw new Error(await res.text());
+
+      const createdProdJson = await res.json().catch(() => null);
+      const targetDigitalListingId =
+        createdProdJson?.marketplaceListing?.id ||
+        createdProdJson?.data?.marketplaceListing?.id ||
+        createdProdJson?.listing?.id ||
+        createdProdJson?.product?.id ||
+        createdProdJson?.data?.id ||
+        createdProdJson?.id ||
+        null;
+
+      // Phase 6: Automatically attach local digital/book files as private S3 DigitalProductAssets
+      if (targetDigitalListingId && companyId && newBookItems.length > 0) {
+        await uploadPrivateDigitalAssets({
+          companyId,
+          listingId: String(targetDigitalListingId),
+          files: newBookItems.map((b) => b.file!).filter(Boolean),
+          title: formData.name || undefined,
         });
+      }
 
-        if (!res.ok) throw new Error(await res.text());
-
-        const createdProdJson = await res.json().catch(() => null);
-        const targetDigitalListingId =
-          createdProdJson?.marketplaceListing?.id ||
-          createdProdJson?.data?.marketplaceListing?.id ||
-          createdProdJson?.listing?.id ||
-          createdProdJson?.product?.id ||
-          createdProdJson?.data?.id ||
-          createdProdJson?.id ||
-          null;
-
-        // Phase 6: Automatically attach local digital/book files as private S3 DigitalProductAssets
-        if (targetDigitalListingId && companyId && newBookItems.length > 0) {
-          await uploadPrivateDigitalAssets({
-            companyId,
-            listingId: String(targetDigitalListingId),
-            files: newBookItems.map((b) => b.file!).filter(Boolean),
-            title: formData.name || undefined,
-          });
-        }
-        
-        setToast('Product saved successfully.');
-        clear();
-        setShowRequestProductModal(false);
-        refreshInventory();
+      setToast('Product saved successfully.');
+      clear();
+      setShowRequestProductModal(false);
+      refreshInventory();
 
     } catch (err: any) {
-        console.error("Save error:", err);
-        setToast(err?.message || 'Error: Could not save product.');
+      console.error("Save error:", err);
+      setToast(err?.message || 'Error: Could not save product.');
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
   }, [formData, images, books, videos, clear, setShowRequestProductModal, refreshInventory]);
 
@@ -854,7 +853,14 @@ export default function AddProductModal({
             <CategoryPicker
               formData={{ category: formData.category, subCategory: formData.subCategory, brand: formData.brand }}
               categories={categories}
-              filteredBrands={categoryWithBrands?.allBrands || []}
+              filteredBrands={
+                resolveCategoryAttributes(
+                  (formData.category as any)?.displayName || (formData.category as any)?.name || "",
+                  formData.subCategoryName || ""
+                ).some((a) => a.key === "make" || a.key === "brand")
+                  ? []
+                  : (categoryWithBrands?.allBrands || [])
+              }
               onCategoryChange={handleCategoryChange}
               onSubCategoryChange={handleSubCategoryChange}
               onBrandChange={(b) => updateField("brand", b as any)}
@@ -864,7 +870,7 @@ export default function AddProductModal({
 
       case "details":
         return (
-        <div className="space-y-6">            
+          <div className="space-y-6">
             {/* Inline Product Name Input for Fast Mode */}
             <div className="bg-white rounded-lg border p-4 shadow-sm">
               <label htmlFor="fast-name" className="block text-sm font-medium text-gray-700 mb-2">
@@ -927,7 +933,7 @@ export default function AddProductModal({
             />
           </div>
         );
-      
+
       case "pricing":
         return (
           // DERIVED PRICING: finalPrice and profitMargin are computed via useEffect in useProductForm
@@ -966,7 +972,7 @@ export default function AddProductModal({
             companyId={companyId}
           />
         );
-      
+
       case "location":
         return (
           // LOCATION SELECTION: Optional location picker for Fast Mode
@@ -981,7 +987,7 @@ export default function AddProductModal({
             />
           </section>
         );
-      
+
       case "review":
         return (
           // REVIEW STEP: Summary of all entered data with quick edit navigation
@@ -993,305 +999,303 @@ export default function AddProductModal({
             onJumpTo={setFastSection}
           />
         );
-      
+
       default:
         return null;
     }
   };
 
   return (
-   <Modal isOpen={showRequestProductModal} onClose={() => setShowRequestProductModal(false)} title="" showCloseButton={false} >
-    <div className="relative w-full max-w-5xl h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <Modal isOpen={showRequestProductModal} onClose={() => setShowRequestProductModal(false)} title="" showCloseButton={false} >
+      <div className="relative w-full max-w-5xl h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
 
-      {/* Loading Overlay */}
-      <AnimatePresence>
-        {loading && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-40 bg-white/70 backdrop-blur flex items-center justify-center"
-          >
-            <div className="animate-pulse text-gray-700">Saving…</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Top Bar with Mode Toggle */}
-      <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b">
-        <div className="flex items-center gap-3">
-          <button aria-label="close" onClick={() => setShowRequestProductModal(false)} className="p-2 rounded-md hover:bg-gray-100">
-            <XMarkIcon className="h-5 w-5 text-gray-700" />
-          </button>
-          <div>
-            <div className="text-sm font-semibold">{product ? "Edit Product" : "Add Product"}</div>
-            <div className="text-xs text-gray-500">
-              {mode === "fast" 
-                ? `${FAST_MODE_SECTIONS.find(s => s.id === fastSection)?.label || "Core"}`
-                : `Step ${step} of ${lastStepIndex}`}
-            </div>
-          </div>
-        </div>
-
-        {/* Mode Toggle + Progress */}
-        <div className="flex items-center gap-3">
-          {/* FAST MODE VS ADVANCED MODE TOGGLE */}
-          <div className="flex items-center bg-gray-100 rounded-full p-1">
-            <button
-              onClick={() => setMode("fast")}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                mode === "fast"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-gray-600 hover:bg-gray-200"
-              }`}
-              title="Fast Mode - Simplified 5-section flow"
-            >
-              <BoltIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Fast</span>
-            </button>
-            <button
-              onClick={() => setMode("advanced")}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                mode === "advanced"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-gray-600 hover:bg-gray-200"
-              }`}
-              title="Advanced Mode - Full step-by-step flow based on category"
-            >
-              <Cog6ToothIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Advanced</span>
-            </button>
-          </div>
-
-          {/* Progress bar */}
-          <div className="w-32 hidden sm:block">
-            <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300" 
-                style={{ width: `${mode === "fast" ? fastProgress : progress}%` }} 
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        
-        {/* Saved Draft Alert */}
-        {savedDraft && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-amber-900 mb-4 shadow-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-base">📝</span>
-              <span>
-                Found an unsaved draft from a previous session
-                {savedDraft.name ? <strong> &ldquo;{savedDraft.name}&rdquo;</strong> : ""}.
-              </span>
-            </div>
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setFormData((d: any) => ({ ...d, ...savedDraft }));
-                  setSavedDraft(null);
-                  setToast("Draft restored!");
-                }}
-                className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition"
-              >
-                Restore
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clear();
-                  setSavedDraft(null);
-                }}
-                className="px-2 py-1 text-gray-500 hover:text-gray-700 transition font-medium"
-              >
-                Discard
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* FAST MODE UI */}
-        {mode === "fast" && (
-          <>
-            <FastModeStepper currentSection={fastSection} onSectionChange={setFastSection} />
+        {/* Loading Overlay */}
+        <AnimatePresence>
+          {loading && (
             <motion.div
-              key={fastSection}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ type: "spring", stiffness: 240, damping: 30 }}
-              className="mt-4"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-40 bg-white/70 backdrop-blur flex items-center justify-center"
             >
-              {renderFastModeContent()}
+              <div className="animate-pulse text-gray-700">Saving…</div>
             </motion.div>
-          </>
-        )}
+          )}
+        </AnimatePresence>
 
-        {/* ADVANCED MODE UI - Preserves existing numeric step flow using CATEGORY_STEPS + FORM_COMPONENTS */}
-        {mode === "advanced" && (
-          <>
-            <Stepper step={step} stepsForCategory={stepsForCategory} STEP_LABELS={STEP_LABELS} />
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ type: "spring", stiffness: 240, damping: 30 }}
-              className="mt-4"
-            >
-              {/* Step 1 always renders CategoryPicker */}
-              {step === 1 ? (
-                <CategoryPicker
-                  formData={{ category: formData.category, subCategory: formData.subCategory, brand: formData.brand }}
-                  categories={categories}
-                  filteredBrands={categoryWithBrands?.allBrands || []}
-                  onCategoryChange={handleCategoryChange}
-                  onSubCategoryChange={handleSubCategoryChange}
-                  onBrandChange={(b) => updateField("brand", b as any)}
+        {/* Top Bar with Mode Toggle */}
+        <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b">
+          <div className="flex items-center gap-3">
+            <button aria-label="close" onClick={() => setShowRequestProductModal(false)} className="p-2 rounded-md hover:bg-gray-100">
+              <XMarkIcon className="h-5 w-5 text-gray-700" />
+            </button>
+            <div>
+              <div className="text-sm font-semibold">{product ? "Edit Product" : "Add Product"}</div>
+              <div className="text-xs text-gray-500">
+                {mode === "fast"
+                  ? `${FAST_MODE_SECTIONS.find(s => s.id === fastSection)?.label || "Core"}`
+                  : `Step ${step} of ${lastStepIndex}`}
+              </div>
+            </div>
+          </div>
+
+          {/* Mode Toggle + Progress */}
+          <div className="flex items-center gap-3">
+            {/* FAST MODE VS ADVANCED MODE TOGGLE */}
+            <div className="flex items-center bg-gray-100 rounded-full p-1">
+              <button
+                onClick={() => setMode("fast")}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === "fast"
+                    ? "bg-indigo-600 text-white shadow"
+                    : "text-gray-600 hover:bg-gray-200"
+                  }`}
+                title="Fast Mode - Simplified 5-section flow"
+              >
+                <BoltIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Fast</span>
+              </button>
+              <button
+                onClick={() => setMode("advanced")}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === "advanced"
+                    ? "bg-indigo-600 text-white shadow"
+                    : "text-gray-600 hover:bg-gray-200"
+                  }`}
+                title="Advanced Mode - Full step-by-step flow based on category"
+              >
+                <Cog6ToothIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Advanced</span>
+              </button>
+            </div>
+
+            {/* Progress bar */}
+            <div className="w-32 hidden sm:block">
+              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300"
+                  style={{ width: `${mode === "fast" ? fastProgress : progress}%` }}
                 />
-              ) : currentDynamicStep === 7 ? (
-                // Pricing step (7) uses PricingDetails with derived read-only values
-                <PricingDetails<ProductForm>
-                  formData={formData}
-                  setFormData={updateField as any}
-                  costField="costPrice"
-                  revenueField="sellingPrice"
-                  discountField="discount"
-                  finalField="finalPrice"
-                  marginField="profitMargin"
-                />
-              ) : currentDynamicStep === 18 ? (
-                // Location step (18) renders LocationPicker directly
-                <section className="bg-white p-6 rounded-lg shadow-sm border">
-                  <h2 className="text-lg font-semibold mb-4">Location Details</h2>
-                  <LocationPicker
-                    selectedLocationId={formData.locationId || null}
-                    availableLocations={locations}
-                    onLocationSelect={handleLocationSelect}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+
+          {/* Saved Draft Alert */}
+          {savedDraft && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-amber-900 mb-4 shadow-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-base">📝</span>
+                <span>
+                  Found an unsaved draft from a previous session
+                  {savedDraft.name ? <strong> &ldquo;{savedDraft.name}&rdquo;</strong> : ""}.
+                </span>
+              </div>
+              <div className="flex items-center gap-2 self-end sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData((d: any) => ({ ...d, ...savedDraft }));
+                    setSavedDraft(null);
+                    setToast("Draft restored!");
+                  }}
+                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition"
+                >
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clear();
+                    setSavedDraft(null);
+                  }}
+                  className="px-2 py-1 text-gray-500 hover:text-gray-700 transition font-medium"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* FAST MODE UI */}
+          {mode === "fast" && (
+            <>
+              <FastModeStepper currentSection={fastSection} onSectionChange={setFastSection} />
+              <motion.div
+                key={fastSection}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ type: "spring", stiffness: 240, damping: 30 }}
+                className="mt-4"
+              >
+                {renderFastModeContent()}
+              </motion.div>
+            </>
+          )}
+
+          {/* ADVANCED MODE UI - Preserves existing numeric step flow using CATEGORY_STEPS + FORM_COMPONENTS */}
+          {mode === "advanced" && (
+            <>
+              <Stepper step={step} stepsForCategory={stepsForCategory} STEP_LABELS={STEP_LABELS} />
+              <motion.div
+                key={step}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ type: "spring", stiffness: 240, damping: 30 }}
+                className="mt-4"
+              >
+                {/* Step 1 always renders CategoryPicker */}
+                {step === 1 ? (
+                  <CategoryPicker
+                    formData={{ category: formData.category, subCategory: formData.subCategory, brand: formData.brand }}
+                    categories={categories}
+                    filteredBrands={categoryWithBrands?.allBrands || []}
+                    onCategoryChange={handleCategoryChange}
+                    onSubCategoryChange={handleSubCategoryChange}
+                    onBrandChange={(b) => updateField("brand", b as any)}
                   />
-                </section>
-              ) : FormComponent ? (
-                // Other steps render via FORM_COMPONENTS mapping
-                <Suspense fallback={<div className="p-6 text-center text-gray-500">Loading step…</div>}>
-                  <FormComponent
+                ) : currentDynamicStep === 7 ? (
+                  // Pricing step (7) uses PricingDetails with derived read-only values
+                  <PricingDetails<ProductForm>
                     formData={formData}
                     setFormData={updateField as any}
-                    handleInputChange={handleInputChange}
-                    filteredSubCategories={formData.category?.subcategories || []}
-                    filteredBrands={categoryWithBrands?.allBrands || []}
-                    images={images}
-                    setImages={setImages}
-                    videos={videos}
-                    setVideos={setVideos}
-                    books={books}
-                    setBooks={setBooks}
+                    costField="costPrice"
+                    revenueField="sellingPrice"
+                    discountField="discount"
+                    finalField="finalPrice"
+                    marginField="profitMargin"
                   />
-                </Suspense>
-              ) : (
-                <div className="p-6 text-sm text-gray-600">No form available for this step.</div>
-              )}
-            </motion.div>
-          </>
-        )}
-      </div>
-
-      {/* Sticky Footer */}
-      <div className="shrink-0 border-t bg-white/90 backdrop-blur-sm p-4 sticky bottom-0 left-0 right-0 z-30 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <div className="hidden sm:flex items-center gap-2 text-gray-500 text-xs">
-            Progress: {mode === "fast" ? fastProgress : progress}%{" "}
-            {/* AUTOSAVE STATUS: Subtle indicator for save state */}
-            {autosaveStatus === "saving" ? "• saving…" : autosaveStatus === "saved" ? "• saved" : ""}
-          </div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200 cursor-pointer select-none hover:bg-gray-100 transition-colors">
-            <input
-              type="checkbox"
-              checked={publishToMarketplace}
-              onChange={(e) => setPublishToMarketplace(e.target.checked)}
-              className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-            />
-            <span>Publish to Marketplace</span>
-          </label>
+                ) : currentDynamicStep === 18 ? (
+                  // Location step (18) renders LocationPicker directly
+                  <section className="bg-white p-6 rounded-lg shadow-sm border">
+                    <h2 className="text-lg font-semibold mb-4">Location Details</h2>
+                    <LocationPicker
+                      selectedLocationId={formData.locationId || null}
+                      availableLocations={locations}
+                      onLocationSelect={handleLocationSelect}
+                    />
+                  </section>
+                ) : FormComponent ? (
+                  // Other steps render via FORM_COMPONENTS mapping
+                  <Suspense fallback={<div className="p-6 text-center text-gray-500">Loading step…</div>}>
+                    <FormComponent
+                      formData={formData}
+                      setFormData={updateField as any}
+                      handleInputChange={handleInputChange}
+                      filteredSubCategories={formData.category?.subcategories || []}
+                      filteredBrands={categoryWithBrands?.allBrands || []}
+                      images={images}
+                      setImages={setImages}
+                      videos={videos}
+                      setVideos={setVideos}
+                      books={books}
+                      setBooks={setBooks}
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="p-6 text-sm text-gray-600">No form available for this step.</div>
+                )}
+              </motion.div>
+            </>
+          )}
         </div>
 
-        {/* FAST MODE NAVIGATION */}
-        {mode === "fast" && (
-          <div className="flex w-full sm:w-auto justify-between sm:justify-end gap-3">
-            {!isFirstFastSection && (
-              <button
-                onClick={goToPrevFastSection}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center gap-2 text-gray-700"
-              >
-                <ArrowLeftIcon className="h-4 w-4" />
-                <span className="sm:hidden">Back</span>
-              </button>
-            )}
-
-            {!isLastFastSection && (
-              <button
-                onClick={goToNextFastSection}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-2"
-              >
-                <span className="sm:hidden">Next</span>
-                <ArrowRightIcon className="h-4 w-4" />
-              </button>
-            )}
-
-            {isLastFastSection && (
-              <button
-                onClick={handleSave}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2"
-              >
-                Save
-                <CheckCircleIcon className="h-4 w-4" />
-              </button>
-            )}
+        {/* Sticky Footer */}
+        <div className="shrink-0 border-t bg-white/90 backdrop-blur-sm p-4 sticky bottom-0 left-0 right-0 z-30 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-2 text-gray-500 text-xs">
+              Progress: {mode === "fast" ? fastProgress : progress}%{" "}
+              {/* AUTOSAVE STATUS: Subtle indicator for save state */}
+              {autosaveStatus === "saving" ? "• saving…" : autosaveStatus === "saved" ? "• saved" : ""}
+            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200 cursor-pointer select-none hover:bg-gray-100 transition-colors">
+              <input
+                type="checkbox"
+                checked={publishToMarketplace}
+                onChange={(e) => setPublishToMarketplace(e.target.checked)}
+                className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+              />
+              <span>Publish to Marketplace</span>
+            </label>
           </div>
-        )}
 
-        {/* ADVANCED MODE NAVIGATION */}
-        {mode === "advanced" && (
-          <div className="flex w-full sm:w-auto justify-between sm:justify-end gap-3">
-            {!isFirstStep && (
-              <button
-                onClick={goPrev}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center gap-2 text-gray-700"
-              >
-                <ArrowLeftIcon className="h-4 w-4" />
-                <span className="sm:hidden">Back</span>
-              </button>
-            )}
+          {/* FAST MODE NAVIGATION */}
+          {mode === "fast" && (
+            <div className="flex w-full sm:w-auto justify-between sm:justify-end gap-3">
+              {!isFirstFastSection && (
+                <button
+                  onClick={goToPrevFastSection}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center gap-2 text-gray-700"
+                >
+                  <ArrowLeftIcon className="h-4 w-4" />
+                  <span className="sm:hidden">Back</span>
+                </button>
+              )}
 
-            {!isLastStep && (
-              <button
-                onClick={goNext}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-2"
-              >
-                <span className="sm:hidden">Next</span>
-                <ArrowRightIcon className="h-4 w-4" />
-              </button>
-            )}
+              {!isLastFastSection && (
+                <button
+                  onClick={goToNextFastSection}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-2"
+                >
+                  <span className="sm:hidden">Next</span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              )}
 
-            {isLastStep && (
-              <button
-                onClick={handleSave}
-                className="w-full sm:w-auto px-4 py-2 rounded-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2"
-              >
-                Save
-                <CheckCircleIcon className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        )}
+              {isLastFastSection && (
+                <button
+                  onClick={handleSave}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2"
+                >
+                  Save
+                  <CheckCircleIcon className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ADVANCED MODE NAVIGATION */}
+          {mode === "advanced" && (
+            <div className="flex w-full sm:w-auto justify-between sm:justify-end gap-3">
+              {!isFirstStep && (
+                <button
+                  onClick={goPrev}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center gap-2 text-gray-700"
+                >
+                  <ArrowLeftIcon className="h-4 w-4" />
+                  <span className="sm:hidden">Back</span>
+                </button>
+              )}
+
+              {!isLastStep && (
+                <button
+                  onClick={goNext}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-2"
+                >
+                  <span className="sm:hidden">Next</span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              )}
+
+              {isLastStep && (
+                <button
+                  onClick={handleSave}
+                  className="w-full sm:w-auto px-4 py-2 rounded-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2"
+                >
+                  Save
+                  <CheckCircleIcon className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Toast */}
+        {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
       </div>
-
-      {/* Toast */}
-      {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
-    </div>
-   </Modal>
+    </Modal>
   );
 }

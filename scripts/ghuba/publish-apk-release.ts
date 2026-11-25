@@ -130,8 +130,8 @@ async function main() {
   const sizeBytes = apkBuf.length;
   const sizeMb = `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 
-  const version = "2.2.2";
-  const versionCode = 106;
+  const version = "2.2.3";
+  const versionCode = 107;
   const releaseDate = new Date().toISOString().slice(0, 10);
 
   const s3 = new S3Client({
@@ -182,11 +182,11 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "New 3-step Seller Listing Studio with cover photo selector, searchable Make/Model pickers, and live buyer card preview",
       "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
       "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
       "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
       "Added Sign up with Google on the Create Ghuba Account screen",
-      "Seller Hub: Edit existing marketplace listings, view full order contents, and manage M-Pesa Escrow / Paystack / COD",
     ],
   };
 

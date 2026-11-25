@@ -31,7 +31,7 @@ import PricingDetails from "./PricingDetails";
 import LocationPicker from "./LocationPicker";
 import ImageUploader, { UnifiedMediaItem } from "./ImageUploader";
 import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "./ghuba/seller/DynamicCategoryAttributesForm";
-import { extractUnifiedAttributesFromRecord } from "@/lib/marketplace/categoryAttributeRegistry";
+import { extractUnifiedAttributesFromRecord, resolveCategoryAttributes } from "@/lib/marketplace/categoryAttributeRegistry";
 import { uploadSingleMedia } from "@/lib/media/unifiedUploadEngine";
 import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
 import { MarketListingForm, ProductForm, IStoreCategory, ILocation } from "@/types/typings";
@@ -1176,7 +1176,14 @@ export default function ProductMarketModal({
             <CategoryPicker
               formData={{ category: formData.category, subCategory: formData.subCategory, brand: formData.brand }}
               categories={categories}
-              filteredBrands={categoryWithBrands?.allBrands || []}
+              filteredBrands={
+                resolveCategoryAttributes(
+                  (formData.category as any)?.displayName || (formData.category as any)?.name || "",
+                  formData.subCategoryName || ""
+                ).some((a) => a.key === "make" || a.key === "brand")
+                  ? []
+                  : (categoryWithBrands?.allBrands || [])
+              }
               onCategoryChange={handleCategoryChange}
               onSubCategoryChange={handleSubCategoryChange}
               onBrandChange={(b) => updateField("brand", b as any)}

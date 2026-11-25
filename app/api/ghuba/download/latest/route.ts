@@ -13,28 +13,28 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.2.2",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 106),
+  version: process.env.GHUBA_APP_VERSION || "2.2.3",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 107),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
   releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.2/ghuba-v2.2.2-arm64.apk",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.3/ghuba-v2.2.3-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.2/ghuba-v2.2.2-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.9 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.9 MB",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.3/ghuba-v2.2.3-universal.apk",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "59.0 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "59.0 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-    "bd240a079e505509ccce6968dcdf0d8ab30ff8dbd42e6a60726fb4f70b32d860",
+  "6dc12ff9b760c6583ff8e1dffc2a947113cb2ade305293ce662108cb0d48bac7",
   releaseNotes: [
+    "New 3-step Seller Listing Studio with cover photo selector, searchable Make/Model pickers, and live buyer card preview",
     "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
     "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
     "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
     "Added Sign up with Google on the Create Ghuba Account screen",
-    "Seller Hub: Edit existing marketplace listings, view full order contents, and manage M-Pesa Escrow / Paystack / COD",
   ],
 };
 

@@ -20,6 +20,7 @@ import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaU
 import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScannerModal";
 import ManageSuppliersModal from "@/components/suppliers/ManageSuppliersModal";
 import DynamicCategoryAttributesForm from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
+import { resolveCategoryAttributes } from "@/lib/marketplace/categoryAttributeRegistry";
 import { IStoreCategory } from "@/types/typings";
 
 interface QuickProductModalProps {
@@ -298,7 +299,7 @@ export default function QuickProductModal({
                 className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 transition-all"
               >
                 {categories.map((cat) => (
-                  <option key={cat.categoryId || cat.displayName} value={cat.displayName}>
+                  <option key={cat.categoryId || cat.displayName || ""} value={cat.displayName || ""}>
                     {cat.displayName}
                   </option>
                 ))}
@@ -376,6 +377,7 @@ export default function QuickProductModal({
               )}
             </div>
 
+            {!resolveCategoryAttributes(category, subCategoryName).some((a) => a.key === "make" || a.key === "brand") && (
             <div>
               <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                 Brand <span className="text-gray-400 font-normal">(optional)</span>
@@ -396,6 +398,7 @@ export default function QuickProductModal({
                 </datalist>
               )}
             </div>
+            )}
           </div>
 
           {/* Optional Supplier / Vendor */}
