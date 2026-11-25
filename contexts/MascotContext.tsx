@@ -28,7 +28,7 @@ import {
   MascotActionCard,
   MascotSettings,
 } from "@/lib/ai/mascot/types";
-import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
+import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/constants";
 import { voiceDiagnostics } from "@/lib/ai/mascot/voiceDiagnostics";
 
 export interface MascotConversationSummary {

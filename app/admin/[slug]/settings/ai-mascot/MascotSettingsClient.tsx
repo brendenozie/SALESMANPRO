@@ -22,7 +22,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { MascotAvatar } from "@/components/ai/mascot/MascotAvatar";
 import { MascotSettings, MascotModule } from "@/lib/ai/mascot/types";
-import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
+import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/constants";
 
 interface Props {
   companyId: string;
