@@ -15,7 +15,6 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
-  CopyObjectCommand,
 } from "@aws-sdk/client-s3";
 
 async function uploadMultipart(
@@ -135,29 +134,19 @@ async function main() {
   const universalKey = `releases/ghuba/v${version}/ghuba-v${version}-universal.apk`;
   const manifestKey = `releases/ghuba/latest.json`;
 
-  console.log(`Uploading s3://${bucket}/${arm64Key} (${sizeMb}) via multipart...`);
-  await uploadMultipart(
-    s3,
-    bucket,
-    arm64Key,
-    apkBuf,
-    "application/vnd.android.package-archive",
-    `attachment; filename="Ghuba-v${version}.apk"`,
-    "public, max-age=300"
-  );
-
-  console.log(`Copying to s3://${bucket}/${universalKey}...`);
-  await s3.send(
-    new CopyObjectCommand({
-      Bucket: bucket,
-      CopySource: `${bucket}/${arm64Key}`,
-      Key: universalKey,
-      ContentType: "application/vnd.android.package-archive",
-      ContentDisposition: `attachment; filename="Ghuba-v${version}.apk"`,
-      CacheControl: "public, max-age=300",
-      MetadataDirective: "REPLACE",
-    })
-  );
+  const keysToUpload = process.env.SKIP_ARM64 === "1" ? [universalKey] : [arm64Key, universalKey];
+  for (const key of keysToUpload) {
+    console.log(`Uploading s3://${bucket}/${key} (${sizeMb}) via multipart...`);
+    await uploadMultipart(
+      s3,
+      bucket,
+      key,
+      apkBuf,
+      "application/vnd.android.package-archive",
+      `attachment; filename="Ghuba-v${version}.apk"`,
+      "public, max-age=300"
+    );
+  }
 
   const manifest = {
     appName: "Ghuba",
