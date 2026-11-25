@@ -181,85 +181,97 @@ export default function GhubaCategoryPicker({
 
         {/* Dropdown Menu */}
         {isOpen && (
-          <div className="absolute top-full left-0 right-0 mt-2 z-30 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden max-h-80 flex flex-col backdrop-blur-xl">
-            {/* Search Input */}
-            <div className="p-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center gap-2 bg-zinc-50/50 dark:bg-zinc-900/50">
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400 shrink-0 ml-1" />
-              <input
-                type="text"
-                autoFocus
-                placeholder="Search categories (e.g. Shoes, Electronics)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-2 py-1.5 text-xs bg-transparent border-0 focus:outline-none text-zinc-900 dark:text-white placeholder-zinc-400 font-medium"
-              />
-              {searchQuery && (
+          <div
+            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 pt-10 sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:block sm:inset-auto sm:absolute sm:top-full sm:left-0 sm:right-0 sm:mt-2 sm:z-50"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsOpen(false);
+            }}
+          >
+            <div className="w-full max-w-md sm:max-w-none bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden max-h-[62dvh] sm:max-h-80 flex flex-col">
+              {/* Search Input (no autoFocus so mobile keyboard does not cover options) */}
+              <div className="p-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center gap-2 bg-zinc-50 dark:bg-zinc-900">
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400 shrink-0 ml-1" />
+                <input
+                  type="text"
+                  placeholder="Search categories (e.g. Shoes, Electronics)..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm sm:text-xs bg-transparent border-0 focus:outline-none text-zinc-900 dark:text-white placeholder-zinc-400 font-medium"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                  >
+                    <XMarkIcon className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                  onClick={() => setIsOpen(false)}
+                  className="sm:hidden p-1.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                  aria-label="Close category list"
                 >
                   <XMarkIcon className="w-4 h-4" />
                 </button>
-              )}
-            </div>
+              </div>
 
-            {/* Category List */}
-            <div className="overflow-y-auto p-2 space-y-1">
-              {!searchQuery && recommendedCategories.length > 0 && (
-                <div className="pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    Recommended for your store
+              {/* Category List */}
+              <div className="overflow-y-auto p-2 space-y-1">
+                {!searchQuery && recommendedCategories.length > 0 && (
+                  <div className="pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                      Recommended for your store
+                    </div>
+                    {recommendedCategories.map((cat) => (
+                      <button
+                        key={"rec-" + cat.name}
+                        type="button"
+                        onClick={() => {
+                          onSelectCategory(cat.name);
+                          setIsOpen(false);
+                        }}
+                        className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${selectedCategoryName === cat.name
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold"
+                            : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200"
+                          }`}
+                      >
+                        <span>{cat.name}</span>
+                        {selectedCategoryName === cat.name && (
+                          <CheckIcon className="w-4 h-4 text-amber-500 shrink-0" />
+                        )}
+                      </button>
+                    ))}
                   </div>
-                  {recommendedCategories.map((cat) => (
+                )}
+
+                {filteredCategories.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500">
+                    No matching category found for &quot;{searchQuery}&quot;
+                  </div>
+                ) : (
+                  filteredCategories.map((cat) => (
                     <button
-                      key={"rec-" + cat.name}
+                      key={cat.id || cat.name}
                       type="button"
                       onClick={() => {
                         onSelectCategory(cat.name);
                         setIsOpen(false);
                       }}
-                      className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${
-                        selectedCategoryName === cat.name
+                      className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-medium flex items-center justify-between transition-colors ${selectedCategoryName === cat.name
                           ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold"
                           : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       <span>{cat.name}</span>
                       {selectedCategoryName === cat.name && (
                         <CheckIcon className="w-4 h-4 text-amber-500 shrink-0" />
                       )}
                     </button>
-                  ))}
-                </div>
-              )}
-
-              {filteredCategories.length === 0 ? (
-                <div className="p-6 text-center text-xs text-zinc-500">
-                  No matching category found for &quot;{searchQuery}&quot;
-                </div>
-              ) : (
-                filteredCategories.map((cat) => (
-                  <button
-                    key={cat.id || cat.name}
-                    type="button"
-                    onClick={() => {
-                      onSelectCategory(cat.name);
-                      setIsOpen(false);
-                    }}
-                    className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-medium flex items-center justify-between transition-colors ${
-                      selectedCategoryName === cat.name
-                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200"
-                    }`}
-                  >
-                    <span>{cat.name}</span>
-                    {selectedCategoryName === cat.name && (
-                      <CheckIcon className="w-4 h-4 text-amber-500 shrink-0" />
-                    )}
-                  </button>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -286,11 +298,10 @@ export default function GhubaCategoryPicker({
                   setIsCustomSubCategory(false);
                   onSelectSubcategory(sub);
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs ${
-                  isSelected
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs ${isSelected
                     ? "bg-amber-500 text-zinc-950 font-extrabold scale-105 shadow-md"
                     : "bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-700/60"
-                }`}
+                  }`}
               >
                 {sub}
               </button>
@@ -301,11 +312,10 @@ export default function GhubaCategoryPicker({
           <button
             type="button"
             onClick={() => setIsCustomSubCategory(!isCustomSubCategory)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs ${
-              isCustomSubCategory
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs ${isCustomSubCategory
                 ? "bg-amber-500 text-zinc-950 font-extrabold shadow-md"
                 : "border border-dashed border-zinc-300 dark:border-zinc-700 text-amber-600 dark:text-amber-400 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-900/40"
-            }`}
+              }`}
           >
             <PlusIcon className="w-3.5 h-3.5" />
             <span>Custom Subcategory</span>

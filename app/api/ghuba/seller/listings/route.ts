@@ -297,6 +297,7 @@ export async function POST(req: NextRequest) {
           ...(description ? { description } : {}),
           ...(images.length > 0 ? { images } : {}),
           ...(videos.length > 0 ? { videos } : {}),
+          ...(Array.isArray(body.options) ? { option: body.options } : Array.isArray(body.option) ? { option: body.option } : {}),
           ...attrValidation.prismaFields,
           categoryAttributes: {
             ...((ownedProduct.categoryAttributes as Record<string, any>) || {}),
@@ -322,6 +323,7 @@ export async function POST(req: NextRequest) {
           images,
           videos,
           ebooks,
+          ...(Array.isArray(body.options) ? { option: body.options } : Array.isArray(body.option) ? { option: body.option } : {}),
           companyId: company.id,
           isAvailable: stock > 0,
           showOnGhuba: true,

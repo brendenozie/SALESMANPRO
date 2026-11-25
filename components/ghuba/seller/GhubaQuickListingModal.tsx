@@ -20,7 +20,7 @@ import {
 } from "@heroicons/react/24/outline";
 import GhubaImageUploader from "./GhubaImageUploader";
 import GhubaCategoryPicker, { CategoryOption } from "./GhubaCategoryPicker";
-import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "./DynamicCategoryAttributesForm";
+import DynamicCategoryAttributesForm from "./DynamicCategoryAttributesForm";
 import {
   extractUnifiedAttributesFromRecord,
   resolveCategoryAttributes,
@@ -108,6 +108,9 @@ export default function GhubaQuickListingModal({
   // Dynamic category-specific attributes
   const [attributes, setAttributes] = useState<Record<string, any>>({});
   const [attrErrors, setAttrErrors] = useState<Record<string, string>>({});
+  const [listingOptions, setListingOptions] = useState<{ name: string; price: string }[]>([]);
+  const [previewTab, setPreviewTab] = useState<"photos" | "reel">("photos");
+  const [previewPhotoIndex, setPreviewPhotoIndex] = useState(0);
 
   // 1. Load Categories API
   useEffect(() => {
@@ -151,6 +154,21 @@ export default function GhubaQuickListingModal({
       setDescription(editingListing.description || "");
       setAttributes(extractUnifiedAttributesFromRecord(editingListing as any));
       setAttrErrors({});
+      const rawOpts = Array.isArray((editingListing as any).options)
+        ? (editingListing as any).options
+        : Array.isArray((editingListing as any).option)
+          ? (editingListing as any).option
+          : [];
+      setListingOptions(
+        rawOpts
+          .filter((o: any) => o && (o.name || o.label || o.value))
+          .map((o: any) => ({
+            name: String(o.name || o.label || o.value),
+            price: String(o.price ?? (Number(editingListing.sellingPrice || 0) + Number(o.extraPrice ?? o.priceSurcharge ?? 0))),
+          }))
+      );
+      setPreviewTab("photos");
+      setPreviewPhotoIndex(0);
 
       // Normalize images, videos, and digital docs
       const normalizedImgs = (Array.isArray(editingListing.images) ? editingListing.images : [])
@@ -242,6 +260,9 @@ export default function GhubaQuickListingModal({
       setIsCustomBrand(false);
       setCustomBrand("");
       setError(null);
+      setListingOptions([]);
+      setPreviewTab("photos");
+      setPreviewPhotoIndex(0);
 
       if (categories.length > 0) {
         let matched = categories[0];
@@ -296,6 +317,18 @@ export default function GhubaQuickListingModal({
 
   const isAtLimit = !isEditing && currentActiveCount >= listingLimit;
 
+  const buildMergedAttributesWithDefaults = () => {
+    const finalSubCat = isCustomSubCategory ? customSubCategory.trim() : subCategoryName.trim();
+    const schema = resolveCategoryAttributes(selectedCategoryName || activeCategory?.name || "", finalSubCat);
+    const merged: Record<string, any> = { ...attributes };
+    for (const def of schema) {
+      if ((merged[def.key] === undefined || merged[def.key] === null || merged[def.key] === "") && def.defaultValue !== undefined) {
+        merged[def.key] = def.defaultValue;
+      }
+    }
+    return merged;
+  };
+
   const handleNextStep = () => {
     setError(null);
     if (currentStep === 1) {
@@ -315,14 +348,16 @@ export default function GhubaQuickListingModal({
       }
       const finalSubCat = isCustomSubCategory ? customSubCategory.trim() : subCategoryName.trim();
       const finalBr = isCustomBrand ? customBrand.trim() : brand.trim();
+      const mergedAttrs = buildMergedAttributesWithDefaults();
+      setAttributes(mergedAttrs);
       const validation = validateAndSplitListingAttributes(
         selectedCategoryName || activeCategory?.name,
         finalSubCat,
         {
-          ...attributes,
-          categoryAttributes: attributes,
-          brand: finalBr || attributes.brand,
-          make: attributes.make || finalBr,
+          ...mergedAttrs,
+          categoryAttributes: mergedAttrs,
+          brand: finalBr || mergedAttrs.brand,
+          make: mergedAttrs.make || finalBr,
         },
         { strictRequired: true }
       );
@@ -353,25 +388,39 @@ export default function GhubaQuickListingModal({
 
     const finalSubCategory = isCustomSubCategory ? customSubCategory.trim() : subCategoryName.trim();
     const finalBrand = isCustomBrand ? customBrand.trim() : brand.trim();
+    const mergedAttrs = buildMergedAttributesWithDefaults();
+    const basePrice = Number(price) || 0;
+    const normalizedOptions = listingOptions
+      .filter((o) => o.name.trim())
+      .map((o) => {
+        const optPrice = Number(o.price) > 0 ? Number(o.price) : basePrice;
+        return {
+          name: o.name.trim(),
+          label: o.name.trim(),
+          price: optPrice,
+          extraPrice: optPrice - basePrice,
+        };
+      });
 
     setIsSubmitting(true);
     try {
       const payload = {
         name: title.trim(),
-        price: Number(price),
+        price: basePrice,
         stock: itemType === "digital" ? 9999 : Number(stock) || 1,
         category: selectedCategoryName || activeCategory?.name || "General Retail",
         productCategoryId: activeCategory?.id || undefined,
         subCategoryName: finalSubCategory || undefined,
-        brand: finalBrand || attributes.make || attributes.brand || undefined,
+        brand: finalBrand || mergedAttrs.make || mergedAttrs.brand || undefined,
         description: description.trim(),
         images,
         videos,
         ebooks,
         itemType,
         companyId: companyId || undefined,
-        ...attributes,
-        categoryAttributes: attributes,
+        ...(normalizedOptions.length > 0 ? { options: normalizedOptions, option: normalizedOptions } : {}),
+        ...mergedAttrs,
+        categoryAttributes: mergedAttrs,
       };
 
       let res: Response;
@@ -801,12 +850,10 @@ export default function GhubaQuickListingModal({
                         <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
                           Selling Price <span className="text-amber-500">*</span>
                         </label>
-                        <div className="relative rounded-2xl shadow-xs">
-                          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <span className="text-xs font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-1 rounded-lg">
-                              KES
-                            </span>
-                          </div>
+                        <div className="flex items-center rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus-within:ring-2 focus-within:ring-amber-500 shadow-xs overflow-hidden">
+                          <span className="px-3.5 py-3.5 text-xs font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 border-r border-zinc-200 dark:border-zinc-700 shrink-0 select-none">
+                            KES
+                          </span>
                           <input
                             type="number"
                             min="1"
@@ -814,7 +861,7 @@ export default function GhubaQuickListingModal({
                             value={price}
                             onChange={(e) => setPrice(e.target.value)}
                             placeholder="e.g. 2500"
-                            className="w-full pl-18 pr-4 py-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-amber-500 text-base sm:text-sm font-black text-zinc-900 dark:text-white"
+                            className="flex-1 min-w-0 bg-transparent px-3.5 py-3.5 focus:outline-none text-base sm:text-sm font-black text-zinc-900 dark:text-white"
                           />
                         </div>
                       </div>
@@ -882,16 +929,78 @@ export default function GhubaQuickListingModal({
                       errors={attrErrors}
                     />
 
-                    <ListingCompletenessBar
-                      name={title}
-                      category={selectedCategoryName || activeCategory?.name}
-                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
-                      description={description}
-                      price={price}
-                      quantity={stock}
-                      images={images}
-                      attributes={attributes}
-                    />
+                    {/* Intuitive Per-Option Pricing */}
+                    <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-800/30 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-200 block">
+                            Options & Option Pricing (Optional)
+                          </span>
+                          <span className="text-[11px] text-zinc-500">
+                            e.g. 128GB vs 256GB, Size 42 vs 44 — set each option&apos;s exact KES price.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setListingOptions((prev) => [
+                              ...prev,
+                              { name: "", price: price || "" },
+                            ])
+                          }
+                          className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold shrink-0 transition-colors"
+                        >
+                          + Add Option
+                        </button>
+                      </div>
+
+                      {listingOptions.length > 0 && (
+                        <div className="space-y-2">
+                          {listingOptions.map((opt, idx) => (
+                            <div key={idx} className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={opt.name}
+                                onChange={(e) =>
+                                  setListingOptions((prev) =>
+                                    prev.map((o, i) => (i === idx ? { ...o, name: e.target.value } : o))
+                                  )
+                                }
+                                placeholder="Option (e.g. 256GB, Size 42)"
+                                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                              />
+                              <div className="w-32 sm:w-36 flex items-center rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 overflow-hidden shrink-0">
+                                <span className="px-2 py-2.5 text-[10px] font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 border-r border-zinc-200 dark:border-zinc-700">
+                                  KES
+                                </span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={opt.price}
+                                  onChange={(e) =>
+                                    setListingOptions((prev) =>
+                                      prev.map((o, i) => (i === idx ? { ...o, price: e.target.value } : o))
+                                    )
+                                  }
+                                  placeholder={price || "0"}
+                                  className="w-full min-w-0 px-2 py-2.5 bg-transparent text-xs font-bold text-zinc-900 dark:text-white focus:outline-none"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setListingOptions((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="p-2 rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0"
+                                aria-label="Remove option"
+                              >
+                                <XMarkIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
                     <div>
                       <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -976,12 +1085,24 @@ export default function GhubaQuickListingModal({
 
                         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 overflow-hidden shadow-md">
                           <div className="aspect-video w-full bg-zinc-200 dark:bg-zinc-800 relative flex items-center justify-center overflow-hidden">
-                            {images.length > 0 ? (
-                              <img src={images[0]} alt="Listing Preview" className="w-full h-full object-cover" />
+                            {(previewTab === "reel" && videos.length > 0) || (images.length === 0 && videos.length > 0) ? (
+                              <video
+                                src={videos[0]}
+                                controls
+                                playsInline
+                                muted
+                                className="w-full h-full object-cover bg-black"
+                              />
+                            ) : images.length > 0 ? (
+                              <img
+                                src={images[previewPhotoIndex] || images[0]}
+                                alt="Listing Preview"
+                                className="w-full h-full object-cover"
+                              />
                             ) : (
                               <div className="text-center p-4 text-zinc-400 dark:text-zinc-600">
                                 <PhotoIcon className="w-10 h-10 mx-auto mb-1 stroke-1" />
-                                <span className="text-xs finally">Upload photo to preview</span>
+                                <span className="text-xs finally">Upload photo or reel to preview</span>
                               </div>
                             )}
 
@@ -989,7 +1110,67 @@ export default function GhubaQuickListingModal({
                               <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-400" />
                               <span>{selectedCategoryName || "General"}</span>
                             </div>
+
+                            {images.length > 0 && videos.length > 0 && (
+                              <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-black/65 backdrop-blur-md p-1 rounded-full border border-white/15">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTab("photos")}
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-colors ${previewTab === "photos"
+                                      ? "bg-amber-500 text-zinc-950"
+                                      : "text-white hover:bg-white/10"
+                                    }`}
+                                >
+                                  Photos ({images.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTab("reel")}
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-colors ${previewTab === "reel"
+                                      ? "bg-amber-500 text-zinc-950"
+                                      : "text-white hover:bg-white/10"
+                                    }`}
+                                >
+                                  Reel ({videos.length})
+                                </button>
+                              </div>
+                            )}
                           </div>
+
+                          {(images.length > 1 || videos.length > 0) && (
+                            <div className="px-3 pt-2.5 flex items-center gap-1.5 overflow-x-auto">
+                              {images.map((imgUrl, idx) => (
+                                <button
+                                  key={imgUrl + idx}
+                                  type="button"
+                                  onClick={() => {
+                                    setPreviewTab("photos");
+                                    setPreviewPhotoIndex(idx);
+                                  }}
+                                  className={`w-11 h-11 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${previewTab === "photos" && previewPhotoIndex === idx
+                                      ? "border-amber-500 scale-105"
+                                      : "border-transparent opacity-75 hover:opacity-100"
+                                    }`}
+                                >
+                                  <img src={imgUrl} alt={`Thumb ${idx + 1}`} className="w-full h-full object-cover" />
+                                </button>
+                              ))}
+                              {videos.map((vUrl, vIdx) => (
+                                <button
+                                  key={vUrl + vIdx}
+                                  type="button"
+                                  onClick={() => setPreviewTab("reel")}
+                                  className={`w-11 h-11 rounded-lg overflow-hidden border-2 shrink-0 bg-zinc-900 text-white flex flex-col items-center justify-center text-[9px] font-black transition-all ${previewTab === "reel"
+                                      ? "border-amber-500 scale-105"
+                                      : "border-zinc-700 opacity-80 hover:opacity-100"
+                                    }`}
+                                >
+                                  <span>▶</span>
+                                  <span>REEL</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
 
                           <div className="p-4 space-y-2">
                             <div className="flex items-start justify-between gap-2">
