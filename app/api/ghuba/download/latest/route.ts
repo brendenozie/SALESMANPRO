@@ -13,28 +13,28 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.2.1",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 105),
+  version: process.env.GHUBA_APP_VERSION || "2.2.2",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 106),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
   releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.1/ghuba-v2.2.1-arm64.apk",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.2/ghuba-v2.2.2-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.1/ghuba-v2.2.1-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.8 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.8 MB",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.2/ghuba-v2.2.2-universal.apk",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.9 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.9 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-  "174ed0f71c3c3d0551b1de1bf6b779dd1d6e2eea213ae6a19793899736881cd5",
+    "bd240a079e505509ccce6968dcdf0d8ab30ff8dbd42e6a60726fb4f70b32d860",
   releaseNotes: [
+    "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
+    "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
+    "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
     "Added Sign up with Google on the Create Ghuba Account screen",
-    "Seller Hub: Edit existing marketplace listings (title, price, stock, category, description, images & reels)",
-    "Seller Hub: View full order contents, customer delivery details, and line-item totals",
-    "Unified Grants, Scholarships, Coupons & Sponsored Access with My Benefits & Opportunities screens",
-    "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
+    "Seller Hub: Edit existing marketplace listings, view full order contents, and manage M-Pesa Escrow / Paystack / COD",
   ],
 };
 

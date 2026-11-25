@@ -48,16 +48,28 @@ async function uploadMultipart(
       const chunk = body.subarray(start, end);
       const partNumber = i + 1;
       console.log(`  Uploading part ${partNumber}/${totalParts} (${(chunk.length / (1024 * 1024)).toFixed(1)} MB)...`);
-      const res = await s3.send(
-        new UploadPartCommand({
-          Bucket: bucket,
-          Key: key,
-          UploadId,
-          PartNumber: partNumber,
-          Body: chunk,
-        })
-      );
-      if (!res.ETag) throw new Error(`Missing ETag for part ${partNumber}`);
+      let res;
+      for (let attempt = 1; attempt <= 10; attempt++) {
+        try {
+          res = await s3.send(
+            new UploadPartCommand({
+              Bucket: bucket,
+              Key: key,
+              UploadId,
+              PartNumber: partNumber,
+              Body: chunk,
+            }),
+            { abortSignal: AbortSignal.timeout(120_000) }
+          );
+          break;
+        } catch (partErr) {
+          if (attempt === 10) throw partErr;
+          const waitSec = attempt * 3;
+          console.log(`  Part ${partNumber} attempt ${attempt} failed/timed out, retrying in ${waitSec}s...`);
+          await new Promise((r) => setTimeout(r, waitSec * 1000));
+        }
+      }
+      if (!res?.ETag) throw new Error(`Missing ETag for part ${partNumber}`);
       parts.push({ ETag: res.ETag, PartNumber: partNumber });
     }
 
@@ -124,6 +136,7 @@ async function main() {
 
   const s3 = new S3Client({
     region,
+    maxAttempts: 5,
     credentials: {
       accessKeyId: process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
@@ -134,7 +147,11 @@ async function main() {
   const universalKey = `releases/ghuba/v${version}/ghuba-v${version}-universal.apk`;
   const manifestKey = `releases/ghuba/latest.json`;
 
-  const keysToUpload = process.env.SKIP_ARM64 === "1" ? [universalKey] : [arm64Key, universalKey];
+  const keysToUpload =
+    process.env.ONLY_UNIVERSAL === "1" || process.env.SKIP_ARM64 === "1"
+      ? [universalKey]
+      : [arm64Key, universalKey];
+
   for (const key of keysToUpload) {
     console.log(`Uploading s3://${bucket}/${key} (${sizeMb}) via multipart...`);
     await uploadMultipart(
@@ -165,11 +182,11 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "Category-specific Seller Hub attributes (Vehicles, Property, Electronics, Fashion & more) with Make/Model catalogs and listing completeness tracking",
+      "Aligned Web & Android deep-link routing across /ghuba/seller, /ghuba/profile, /ghuba/productlist, and /ghuba/feed",
       "New 5-slot bottom navigation with centered (+) Sell button for instant Seller Hub access",
       "Added Sign up with Google on the Create Ghuba Account screen",
-      "Seller Hub: Edit existing marketplace listings (title, price, stock, category, description, images & reels)",
-      "Seller Hub: View full order contents, customer delivery details, and line-item totals",
-      "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
+      "Seller Hub: Edit existing marketplace listings, view full order contents, and manage M-Pesa Escrow / Paystack / COD",
     ],
   };
 
