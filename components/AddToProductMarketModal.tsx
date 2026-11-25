@@ -30,6 +30,8 @@ import CategoryPicker from "./CategoryPicker";
 import PricingDetails from "./PricingDetails";
 import LocationPicker from "./LocationPicker";
 import ImageUploader, { UnifiedMediaItem } from "./ImageUploader";
+import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "./ghuba/seller/DynamicCategoryAttributesForm";
+import { extractUnifiedAttributesFromRecord } from "@/lib/marketplace/categoryAttributeRegistry";
 import { uploadSingleMedia } from "@/lib/media/unifiedUploadEngine";
 import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
 import { MarketListingForm, ProductForm, IStoreCategory, ILocation } from "@/types/typings";
@@ -413,7 +415,7 @@ function buildListingPayload(
     autoDeliver: f.autoDeliver,
     status: f.status,
     collectionId: f.collectionId || null,
-    year: f.year,    
+    year: f.year,
     listingTransactionType: f.listingTransactionType,
     listingMarketStatus: f.listingMarketStatus,
     listingSystemStatus: f.listingSystemStatus,
@@ -434,7 +436,7 @@ function useMarketListingForm(
     const p: ProductForm | null = product ?? null;
 
 
-    const cat: IStoreCategory | undefined  = (categories && categories.find((c) => c.categoryId === raw?.productCategoryId)) ?? undefined;
+    const cat: IStoreCategory | undefined = (categories && categories.find((c) => c.categoryId === raw?.productCategoryId)) ?? undefined;
 
     // If editing a market list item, prefer its values; otherwise convert from product
     const base = marketListItem ? { ...productToListingForm(p ?? undefined, cat), ...marketListItem, companyId, category: cat } : productToListingForm(p ?? undefined, cat);
@@ -644,13 +646,12 @@ function FastModeStepper({
             <button
               key={section.id}
               onClick={() => onSectionChange(section.id)}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                isActive
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${isActive
                   ? "bg-indigo-600 text-white shadow"
                   : isCompleted
-                  ? "bg-green-100 text-green-700 hover:bg-green-200"
-                  : "text-gray-500 hover:bg-gray-200"
-              }`}
+                    ? "bg-green-100 text-green-700 hover:bg-green-200"
+                    : "text-gray-500 hover:bg-gray-200"
+                }`}
             >
               <Icon className="h-4 w-4" />
               <span className="hidden sm:inline">{section.label}</span>
@@ -854,7 +855,7 @@ export default function ProductMarketModal({
       updateField("productCategoryId", (cat as any)?.categoryId || "");
       updateField("subCategory", (cat as any)?.subcategories || {});
       updateField("subCategoryName", "");
-      
+
     },
     [updateField]
   );
@@ -966,17 +967,22 @@ export default function ProductMarketModal({
       // 6. Build payload using buildListingPayload (API COMPLIANCE: payload keys preserved)
       // Category string conversion: use displayName || name || raw category
       const categoryForPayload = formData.category as { displayName?: string; name?: string } | null;
-      const payload = buildListingPayload(
-        {
-          ...formData,
-          type: ebookType ? "ebook" : formData.type,
-          category: categoryForPayload?.displayName || categoryForPayload?.name || formData.category,
-          companyId: companyId,
-        } as MarketListingForm,
-        finalImageUrls,
-        finalVideoUrls,
-        finalBookUrls
-      );
+      const payload = {
+        ...buildListingPayload(
+          {
+            ...formData,
+            type: ebookType ? "ebook" : formData.type,
+            category: categoryForPayload?.displayName || categoryForPayload?.name || formData.category,
+            companyId: companyId,
+          } as MarketListingForm,
+          finalImageUrls,
+          finalVideoUrls,
+          finalBookUrls
+        ),
+        ...((formData as any).categoryAttributes
+          ? { categoryAttributes: (formData as any).categoryAttributes }
+          : {}),
+      };
 
       const res = await fetch(`${apiBaseUrl}/admin/post-market-list`, {
         method: "POST",
@@ -1013,7 +1019,7 @@ export default function ProductMarketModal({
       clear();
       setShowRequestProductModal(false);
       refreshInventory?.();
-      
+
     } catch (err: any) {
       console.error(err);
       setToast(err?.message || "Error creating listing");
@@ -1180,7 +1186,7 @@ export default function ProductMarketModal({
 
       case "details":
         return (
-        <div className="space-y-6">            
+          <div className="space-y-6">
             {/* Inline Product Name Input for Fast Mode */}
             <div className="bg-white rounded-lg border p-4 shadow-sm">
               <label htmlFor="fast-name" className="block text-sm font-medium text-gray-700 mb-2">
@@ -1213,9 +1219,37 @@ export default function ProductMarketModal({
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
               />
             </div>
+
+            <DynamicCategoryAttributesForm
+              category={(formData.category as any)?.displayName || (formData.category as any)?.name || ""}
+              subCategoryName={formData.subCategoryName || ""}
+              values={extractUnifiedAttributesFromRecord(formData as any)}
+              onChange={(key, val) => {
+                if (["make", "model", "year", "mileage", "fuelType", "transmission", "drivetrain", "trim", "type", "engineSize", "logbookStatus", "serviceHistory", "previousOwners", "negotiable", "financingAvailable", "tradeIn", "condition", "color", "size", "material", "dimensions", "area", "bathrooms", "amenities", "locationName", "listingTransactionType", "warrantyPeriod", "deliveryMethod", "duration", "totalCapacity", "author", "isbn", "brand"].includes(key)) {
+                  updateField(key as any, val);
+                } else {
+                  updateField("categoryAttributes" as any, {
+                    ...((formData as any).categoryAttributes || {}),
+                    [key]: val,
+                  });
+                }
+              }}
+              mode="full"
+            />
+
+            <ListingCompletenessBar
+              name={formData.name}
+              category={(formData.category as any)?.displayName || (formData.category as any)?.name}
+              subCategoryName={formData.subCategoryName ?? undefined}
+              description={formData.description ?? undefined}
+              price={formData.sellingPrice}
+              quantity={formData.quantity}
+              images={images}
+              attributes={extractUnifiedAttributesFromRecord(formData as any)}
+            />
           </div>
         );
-            
+
       case "pricing":
         return (
           // PRICING DERIVATION: finalPrice and profitMargin are derived values computed in useEffect
@@ -1230,7 +1264,7 @@ export default function ProductMarketModal({
             marginField="profitMargin"
           />
         );
-        
+
       case "variants":
         return (
           // VARIANTS: Reuses VariantsManager component for sizes, colors, materials, etc.
@@ -1238,8 +1272,8 @@ export default function ProductMarketModal({
             formData={formData}
             setFormData={updateField as any}
           />
-        );        
-      
+        );
+
       case "media":
         return (
           // MEDIA UPLOADS: Reuses ImageUploader (step 8) to manage images/videos/books
@@ -1253,7 +1287,7 @@ export default function ProductMarketModal({
             companyId={companyId}
           />
         );
-      
+
       case "location":
         return (
           // LOCATION PICKER: Sets locationId, location (stringified JSON), locationName, latitude, longitude
@@ -1266,7 +1300,7 @@ export default function ProductMarketModal({
             />
           </section>
         );
-      
+
       case "review":
         return (
           <FastModeReview
@@ -1277,7 +1311,7 @@ export default function ProductMarketModal({
             onJumpTo={setFastSection}
           />
         );
-      
+
       default:
         return null;
     }
@@ -1310,7 +1344,7 @@ export default function ProductMarketModal({
             <div>
               <div className="text-sm font-semibold">{marketListItem ? "Edit Listing" : "Add to Marketplace"}</div>
               <div className="text-xs text-gray-500">
-                {mode === "fast" 
+                {mode === "fast"
                   ? `${FAST_MODE_SECTIONS.find(s => s.id === fastSection)?.label || "Core"}`
                   : `Step ${step} of ${lastStepIndex}`}
               </div>
@@ -1322,11 +1356,10 @@ export default function ProductMarketModal({
             <div className="flex items-center bg-gray-100 rounded-full p-1">
               <button
                 onClick={() => setMode("fast")}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                  mode === "fast"
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === "fast"
                     ? "bg-indigo-600 text-white shadow"
                     : "text-gray-600 hover:bg-gray-200"
-                }`}
+                  }`}
                 title="Fast Mode - Simplified flow"
               >
                 <BoltIcon className="h-4 w-4" />
@@ -1334,11 +1367,10 @@ export default function ProductMarketModal({
               </button>
               <button
                 onClick={() => setMode("advanced")}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                  mode === "advanced"
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === "advanced"
                     ? "bg-indigo-600 text-white shadow"
                     : "text-gray-600 hover:bg-gray-200"
-                }`}
+                  }`}
                 title="Advanced Mode - Full step-by-step flow"
               >
                 <Cog6ToothIcon className="h-4 w-4" />
@@ -1349,9 +1381,9 @@ export default function ProductMarketModal({
             {/* Progress bar */}
             <div className="w-32 hidden sm:block">
               <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300" 
-                  style={{ width: `${mode === "fast" ? fastProgress : progress}%` }} 
+                <div
+                  className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300"
+                  style={{ width: `${mode === "fast" ? fastProgress : progress}%` }}
                 />
               </div>
             </div>
@@ -1360,7 +1392,7 @@ export default function ProductMarketModal({
 
         {/* Scrollable Content */}
         <motion.div className="flex-1 overflow-y-auto px-4 py-4" variants={containerVar} initial="hidden" animate="show">
-          
+
           {/* Saved Draft Alert */}
           {savedDraft && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-amber-900 mb-4 shadow-xs">

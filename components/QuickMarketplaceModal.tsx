@@ -12,6 +12,7 @@ import {
   MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaUploadGateway";
+import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
 import { IStoreCategory } from "@/types/typings";
 
 interface QuickMarketplaceModalProps {
@@ -51,6 +52,7 @@ export default function QuickMarketplaceModal({
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successToast, setSuccessToast] = useState("");
+  const [attributes, setAttributes] = useState<Record<string, any>>({});
 
   const titleInputRef = useRef<HTMLInputElement>(null);
 
@@ -160,6 +162,8 @@ export default function QuickMarketplaceModal({
         companyId,
         status,
         showOnGhuba: status === "ACTIVE",
+        ...attributes,
+        ...(Object.keys(attributes).length > 0 ? { categoryAttributes: attributes } : {}),
       };
 
       const res = await fetch("/api/admin/post-market-list", {
@@ -186,6 +190,7 @@ export default function QuickMarketplaceModal({
         setDescription("");
         setImages([]);
         setAttachedProduct(null);
+        setAttributes({});
         titleInputRef.current?.focus();
       } else {
         onClose();
@@ -429,6 +434,28 @@ export default function QuickMarketplaceModal({
               className="w-full px-3.5 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 transition-all"
             />
           </div>
+
+          <DynamicCategoryAttributesForm
+            category={category}
+            subCategoryName={subCategoryName}
+            values={{ ...attributes, brand: brand || attributes.brand || "" }}
+            onChange={(key, val) => {
+              setAttributes((prev) => ({ ...prev, [key]: val }));
+              if (key === "make" || key === "brand") setBrand(String(val));
+            }}
+            mode="quick"
+          />
+
+          <ListingCompletenessBar
+            name={name}
+            category={category}
+            subCategoryName={subCategoryName}
+            description={description}
+            price={sellingPrice}
+            quantity={1}
+            images={images}
+            attributes={attributes}
+          />
 
           {/* Media Upload */}
           <div>

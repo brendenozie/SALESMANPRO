@@ -411,6 +411,9 @@ async function handlePost(req: Request, context: any) {
     updatedAt: now,
     createdAt: now,
     year: parsedYear,
+    ...(body.categoryAttributes && typeof body.categoryAttributes === "object"
+      ? { categoryAttributes: body.categoryAttributes }
+      : {}),
     listingMarketStatus,
     listingSystemStatus,
     listingTransactionType,

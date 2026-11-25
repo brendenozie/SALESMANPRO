@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { publishProductToMarketplace, syncApprovedSharedFields } from "@/lib/marketplace/publicationService";
+
 import {
   formatLedgerDetails,
   syncMarketplaceListingsTx,
@@ -191,6 +192,7 @@ async function handlePost(req: Request, context: any) {
     listingTransactionType,
     supplierId,
     supplierName,
+    categoryAttributes: rawCategoryAttributes,
   } = body;
 
   // Determine authoritative companyId
@@ -425,6 +427,14 @@ async function handlePost(req: Request, context: any) {
           listingTransactionType,
           supplierId: supplierId || undefined,
           supplierName: supplierName !== undefined ? (supplierName || null) : undefined,
+          ...(rawCategoryAttributes && typeof rawCategoryAttributes === "object"
+            ? {
+                categoryAttributes: {
+                  ...((existingProduct?.categoryAttributes as Record<string, unknown> | null) || {}),
+                  ...(rawCategoryAttributes as Record<string, unknown>),
+                } as any,
+              }
+            : {}),
         },
       })
     : await prisma.product.create({
@@ -553,6 +563,9 @@ async function handlePost(req: Request, context: any) {
           listingTransactionType,
           supplierId: supplierId || undefined,
           supplierName: supplierName || null,
+          ...(rawCategoryAttributes && typeof rawCategoryAttributes === "object"
+            ? { categoryAttributes: rawCategoryAttributes }
+            : {}),
         },
       });
 

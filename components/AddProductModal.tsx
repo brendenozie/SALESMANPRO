@@ -25,6 +25,8 @@ import CategoryPicker from './CategoryPicker';
 import PricingDetails from './PricingDetails';
 import LocationPicker from './LocationPicker';
 import ImageUploader, { UnifiedMediaItem } from './ImageUploader';
+import DynamicCategoryAttributesForm, { ListingCompletenessBar } from './ghuba/seller/DynamicCategoryAttributesForm';
+import { extractUnifiedAttributesFromRecord } from '@/lib/marketplace/categoryAttributeRegistry';
 import { uploadSingleMedia } from '@/lib/media/unifiedUploadEngine';
 import { uploadPrivateDigitalAssets } from '@/lib/digital-products/client-upload';
 import { ProductForm, IStoreCategory, ILocation } from '@/types/typings';
@@ -895,6 +897,34 @@ export default function AddProductModal({
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
               />
             </div>
+
+            <DynamicCategoryAttributesForm
+              category={(formData.category as any)?.displayName || (formData.category as any)?.name || ""}
+              subCategoryName={formData.subCategoryName || ""}
+              values={extractUnifiedAttributesFromRecord(formData as any)}
+              onChange={(key, val) => {
+                if (["make", "model", "year", "mileage", "fuelType", "transmission", "drivetrain", "trim", "type", "engineSize", "logbookStatus", "serviceHistory", "previousOwners", "negotiable", "financingAvailable", "tradeIn", "condition", "color", "size", "material", "dimensions", "area", "bathrooms", "amenities", "locationName", "listingTransactionType", "warrantyPeriod", "deliveryMethod", "duration", "totalCapacity", "author", "isbn", "brand"].includes(key)) {
+                  updateField(key as any, val);
+                } else {
+                  updateField("categoryAttributes" as any, {
+                    ...((formData as any).categoryAttributes || {}),
+                    [key]: val,
+                  });
+                }
+              }}
+              mode="full"
+            />
+
+            <ListingCompletenessBar
+              name={formData.name}
+              category={(formData.category as any)?.displayName || (formData.category as any)?.name}
+              subCategoryName={formData.subCategoryName ?? undefined}
+              description={formData.description ?? undefined}
+              price={formData.sellingPrice}
+              quantity={formData.quantity}
+              images={images}
+              attributes={extractUnifiedAttributesFromRecord(formData as any)}
+            />
           </div>
         );
       
