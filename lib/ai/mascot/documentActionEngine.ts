@@ -91,6 +91,7 @@ export class MascotDocumentActionEngine {
           items,
           userInstruction: effectiveInstruction || "",
           previewUrl: fileUrl,
+          hostedImageUrl: fileUrl && fileUrl.startsWith("https://") ? fileUrl : undefined,
         },
         duplicateWarning: { isDuplicate: false, matchConfidence: 0 },
         requiresApproval: true,
@@ -252,7 +253,12 @@ export class MascotDocumentActionEngine {
           quantity: Math.max(0, Math.floor(Number(item.quantity) || 1)),
           brand: item.brand || undefined,
           condition: item.condition || "New",
-          images: Array.isArray(item.images) ? item.images : undefined,
+          images:
+            Array.isArray(item.images) && item.images.length > 0
+              ? item.images
+              : proposedRecord.hostedImageUrl
+                ? [proposedRecord.hostedImageUrl]
+                : undefined,
         }));
 
         const { executeBulkImport } = await import("@/lib/marketplace/bulkImportService");

@@ -327,6 +327,46 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
         });
         return;
       }
+
+      // AI fallback for description rewriting, auto-categorization, title polishing, etc.
+      if (/\b(rewrite|describe|description|seo|polish|categorize|auto-categorize|translate|title|improve|enhance)\b/i.test(msg)) {
+        try {
+          setStagedCatalogBanner({
+            ...stagedCatalogBanner,
+            lastFeedback: "Applying AI catalog edit...",
+          });
+          const apiRes = await fetch("/api/ai/mascot/documents/manipulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              items: currentItems,
+              actionType: stagedCatalogBanner.actionDraft.actionType,
+              instruction: msg,
+              companyId: context?.companyId,
+            }),
+          });
+          const data = await apiRes.json();
+          if (data.success && Array.isArray(data.items)) {
+            const nextActionType = (data.actionType || stagedCatalogBanner.actionDraft.actionType) as DocumentActionType;
+            setStagedCatalogBanner({
+              ...stagedCatalogBanner,
+              actionDraft: {
+                ...stagedCatalogBanner.actionDraft,
+                actionType: nextActionType,
+                proposedRecord: {
+                  ...stagedCatalogBanner.actionDraft.proposedRecord,
+                  mode: actionTypeToImportMode(nextActionType),
+                  items: data.items,
+                },
+              },
+              lastFeedback: Array.isArray(data.changesSummary) ? data.changesSummary.join(" • ") : "Applied AI catalog edit",
+            });
+            return;
+          }
+        } catch {
+          // Fall through to normal chat if AI manipulate fails
+        }
+      }
     }
 
     await onSend(msg);

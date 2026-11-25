@@ -328,6 +328,30 @@ async function runTests() {
   assert(importExec.success === true, `Catalog import execution succeeded`);
   assert(importExec.deepLinks.length === 2, `Returned both Inventory and Marketplace deep links`);
 
+  // Test 7.5: Hosted Image URL propagation & AI fallback detection
+  const hostedPlan = await MascotDocumentActionEngine.planAction({
+    companyId,
+    storeSlug,
+    userRole: "ADMIN",
+    extracted: photoExtracted,
+    fileUrl: "https://cdn.example.com/companies/test/images/nike.jpg",
+    userInstruction: "Add to inventory and publish to Ghuba",
+  });
+  assert(
+    hostedPlan.proposedRecord.hostedImageUrl === "https://cdn.example.com/companies/test/images/nike.jpg",
+    `Hosted S3/CDN image URL propagated into staged proposedRecord`
+  );
+
+  const aiNeeded = manipulateStagedCatalog({
+    items: hostedPlan.proposedRecord.items,
+    actionType: hostedPlan.actionType,
+    instruction: "rewrite all descriptions to be SEO-friendly",
+  });
+  assert(
+    aiNeeded.changesSummary.length === 0,
+    `Complex description-rewriting prompt defers cleanly to /api/ai/mascot/documents/manipulate`
+  );
+
   // =========================================================================
   // SUMMARY
   // =========================================================================

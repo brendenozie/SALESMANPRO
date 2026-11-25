@@ -74,6 +74,7 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
   );
   const [manipulateInput, setManipulateInput] = useState('');
   const [manipulateFeedback, setManipulateFeedback] = useState<string | null>(null);
+  const [manipulating, setManipulating] = useState(false);
 
   const [form, setForm] = useState({
     expenseId: suggestedAction.proposedRecord.expenseId || extracted.documentNumber || '',
@@ -94,21 +95,56 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
   const calculatedTotal = Number(form.amount) || 0;
   const calculatedTax = Number(form.taxAmount) || 0;
 
-  const handleApplyManipulation = () => {
-    if (!manipulateInput.trim()) return;
+  const handleApplyManipulation = async () => {
+    const instruction = manipulateInput.trim();
+    if (!instruction || manipulating) return;
+
     const res = manipulateStagedCatalog({
       items: stagedItems,
       actionType: catalogActionType,
-      instruction: manipulateInput,
+      instruction,
     });
-    setStagedItems(res.items);
-    setCatalogActionType(res.actionType);
-    setManipulateFeedback(
-      res.changesSummary.length > 0
-        ? res.changesSummary.join(' • ')
-        : 'No matching rule found. Try e.g. "increase prices by 10%", "set category to Electronics", "publish to Ghuba", or "remove item 2".'
-    );
-    setManipulateInput('');
+
+    if (res.changesSummary.length > 0) {
+      setStagedItems(res.items);
+      setCatalogActionType(res.actionType);
+      setManipulateFeedback(res.changesSummary.join(' • '));
+      setManipulateInput('');
+      return;
+    }
+
+    // Fallback to AI batch manipulation (e.g. SEO descriptions, auto-categorize)
+    setManipulating(true);
+    setManipulateFeedback('Applying AI catalog edit...');
+    try {
+      const apiRes = await fetch('/api/ai/mascot/documents/manipulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: stagedItems,
+          actionType: catalogActionType,
+          instruction,
+          companyId,
+        }),
+      });
+      const data = await apiRes.json();
+      if (data.success && Array.isArray(data.items)) {
+        setStagedItems(data.items);
+        if (data.actionType) setCatalogActionType(data.actionType);
+        setManipulateFeedback(
+          Array.isArray(data.changesSummary) && data.changesSummary.length > 0
+            ? data.changesSummary.join(' • ')
+            : 'Applied AI catalog update'
+        );
+        setManipulateInput('');
+      } else {
+        setManipulateFeedback(data.error || 'Could not apply AI edit');
+      }
+    } catch (err: any) {
+      setManipulateFeedback(err?.message || 'AI manipulation error');
+    } finally {
+      setManipulating(false);
+    }
   };
 
   const handleExecute = async () => {
@@ -198,8 +234,16 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
                   />
                 )}
                 <div>
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    Target Destination
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      Target Destination
+                    </span>
+                    {(suggestedAction.proposedRecord?.hostedImageUrl ||
+                      stagedItems.some((i) => i.images?.some((u) => u.startsWith('http')))) && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Hosted Image Attached
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {stagedItems.filter((i) => i.include).length} of {stagedItems.length} item(s) selected
@@ -251,9 +295,10 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
                 <button
                   type="button"
                   onClick={handleApplyManipulation}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shrink-0"
+                  disabled={manipulating}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shrink-0 disabled:opacity-50"
                 >
-                  Apply
+                  {manipulating ? 'Applying...' : 'Apply'}
                 </button>
               </div>
               {manipulateFeedback && (

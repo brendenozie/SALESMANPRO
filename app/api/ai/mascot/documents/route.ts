@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotDocumentExtractor } from "@/lib/ai/mascot/documentExtractor";
 import { MascotDocumentActionEngine } from "@/lib/ai/mascot/documentActionEngine";
+import { createUploadSession, verifyAndProcessUpload } from "@/lib/media/centralMediaService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 
 import { z } from "zod";
@@ -182,6 +183,59 @@ export async function POST(req: NextRequest) {
       throw extractErr;
     }
 
+    // 3b. If this is a product photo (or image stock list), persist via centralMediaService
+    let hostedImageUrl: string | null = null;
+    if (
+      fileBase64 &&
+      mimeType.startsWith("image/") &&
+      (extracted.documentType === "PRODUCT_PHOTO" || extracted.documentType === "STOCK_LIST") &&
+      (process.env.AACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID) &&
+      (process.env.ASECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY)
+    ) {
+      try {
+        const buffer = Buffer.from(fileBase64, "base64");
+        const session = await createUploadSession({
+          userId: context.userId,
+          companyId: context.companyId,
+          filename: fileName,
+          category: "image",
+          contentType: mimeType,
+          fileSize: buffer.length,
+          metadata: { applicationModule: "PRODUCT_CATALOG", source: "MASCOT_CHAT" },
+        });
+
+        const putRes = await fetch(session.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": session.contentType },
+          body: buffer,
+        });
+
+        if (putRes.ok) {
+          const verified = await verifyAndProcessUpload({
+            mediaId: session.mediaId,
+            companyId: context.companyId,
+            userId: context.userId,
+            processVariants: true,
+          });
+          hostedImageUrl = verified?.media?.url || session.cdnUrl;
+        }
+      } catch (uploadErr: any) {
+        console.warn("[MascotDocumentUpload] centralMediaService upload skipped/failed:", uploadErr?.message || uploadErr);
+      }
+
+      if (hostedImageUrl && Array.isArray(extracted.stagedItems)) {
+        extracted.stagedItems = extracted.stagedItems.map((item) => ({
+          ...item,
+          images:
+            Array.isArray(item.images) && item.images.length > 0
+              ? item.images
+              : extracted.documentType === "PRODUCT_PHOTO"
+                ? [hostedImageUrl!]
+                : undefined,
+        }));
+      }
+    }
+
     // 4. Plan Document-to-Action with Duplicate Detection
     const suggestedAction = await MascotDocumentActionEngine.planAction({
       companyId: context.companyId,
@@ -190,9 +244,11 @@ export async function POST(req: NextRequest) {
       userRole: context.userRole,
       extracted,
       userInstruction,
-      fileUrl: fileBase64 && (mimeType.startsWith("image/") || mimeType === "application/pdf")
-        ? `data:${mimeType};base64,${fileBase64.slice(0, 100)}...`
-        : undefined,
+      fileUrl:
+        hostedImageUrl ||
+        (fileBase64 && (mimeType.startsWith("image/") || mimeType === "application/pdf")
+          ? `data:${mimeType};base64,${fileBase64.slice(0, 100)}...`
+          : undefined),
     });
 
     // 5. Finalize Credit Usage
