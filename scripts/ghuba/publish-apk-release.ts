@@ -53,8 +53,8 @@ async function main() {
   const sizeBytes = apkBuf.length;
   const sizeMb = `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 
-  const version = "2.2.0";
-  const versionCode = 104;
+  const version = "2.2.1";
+  const versionCode = 105;
   const releaseDate = new Date().toISOString().slice(0, 10);
 
   const s3 = new S3Client({
@@ -100,10 +100,10 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "Added Sign up with Google on the Create Ghuba Account screen",
+      "Seller Hub: Edit existing marketplace listings (title, price, stock, category, description, images & reels)",
+      "Seller Hub: View full order contents, customer delivery details, and line-item totals",
       "Unified Grants, Scholarships, Coupons & Sponsored Access with My Benefits & Opportunities screens",
-      "Updated Ghuba Amber (#F59E0B) brand theme and dynamic DB Ghuba logo on Home header",
-      "Improved Reels media gallery with uncropped BoxFit.contain framing and multi-image horizontal swipe",
-      "Checkout coupon & grant/scholarship award code validation with server-verified pricing breakdown",
       "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
     ],
   };
