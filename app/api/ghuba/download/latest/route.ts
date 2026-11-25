@@ -13,27 +13,27 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.2.0",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 104),
+  version: process.env.GHUBA_APP_VERSION || "2.2.1",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 105),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
   releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.0/ghuba-v2.2.0-arm64.apk",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.1/ghuba-v2.2.1-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.0/ghuba-v2.2.0-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.6 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.6 MB",
+  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.1/ghuba-v2.2.1-universal.apk",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "58.8 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "58.8 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-  "6dad619690fac0358be731e41816bee471cfe8a9454e1be109742319ded2575d",
+  "174ed0f71c3c3d0551b1de1bf6b779dd1d6e2eea213ae6a19793899736881cd5",
   releaseNotes: [
+    "Added Sign up with Google on the Create Ghuba Account screen",
+    "Seller Hub: Edit existing marketplace listings (title, price, stock, category, description, images & reels)",
+    "Seller Hub: View full order contents, customer delivery details, and line-item totals",
     "Unified Grants, Scholarships, Coupons & Sponsored Access with My Benefits & Opportunities screens",
-    "Updated Ghuba Amber (#F59E0B) brand theme and dynamic DB Ghuba logo on Home header",
-    "Improved Reels media gallery with uncropped framing and multi-image horizontal swipe",
-    "Checkout coupon & grant/scholarship award code validation with server-verified pricing breakdown",
     "M-Pesa Escrow STK Push, Paystack, Cash on Delivery, Seller Hub & Rider Mode",
   ],
 };
