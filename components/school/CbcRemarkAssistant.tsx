@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { SparklesIcon, CheckIcon } from "@heroicons/react/24/outline";
-import { CBC_REMARK_TEMPLATES } from "@/lib/school/cbcEngine";
+import { CBC_REMARK_TEMPLATES } from "@/lib/school/cbcConstants";
 
 export { CBC_REMARK_TEMPLATES };
 
@@ -25,10 +25,10 @@ export default function CbcRemarkAssistant({
       ? scoreNum >= 80
         ? "EE"
         : scoreNum >= 65
-        ? "ME"
-        : scoreNum >= 50
-        ? "AE"
-        : "BE"
+          ? "ME"
+          : scoreNum >= 50
+            ? "AE"
+            : "BE"
       : "ME";
 
   const options = CBC_REMARK_TEMPLATES[rating];
@@ -64,11 +64,10 @@ export default function CbcRemarkAssistant({
                   onSelectRemark(opt);
                   setIsOpen(false);
                 }}
-                className={`w-full text-left p-2 rounded-xl text-[11px] transition flex items-start gap-1.5 ${
-                  currentFeedback === opt
+                className={`w-full text-left p-2 rounded-xl text-[11px] transition flex items-start gap-1.5 ${currentFeedback === opt
                     ? "bg-indigo-600/30 text-white font-medium border border-indigo-500/40"
                     : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
+                  }`}
               >
                 {currentFeedback === opt && (
                   <CheckIcon className="h-3.5 w-3.5 text-indigo-400 flex-shrink-0 mt-0.5" />

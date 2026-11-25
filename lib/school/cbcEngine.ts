@@ -12,8 +12,10 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { CBC_REMARK_TEMPLATES, type CbcRatingCode } from "./cbcConstants";
 
-export type CbcRatingCode = "EE" | "ME" | "AE" | "BE";
+export type { CbcRatingCode };
+export { CBC_REMARK_TEMPLATES };
 
 export interface CbcRating {
   level: number;
@@ -411,10 +413,10 @@ export async function generateCbcReportCard(
           ? (rating.code === "EE"
             ? "Demonstrates outstanding understanding and application."
             : rating.code === "ME"
-            ? "Shows good grasp of key concepts in this learning area."
-            : rating.code === "AE"
-            ? "Approaching standard; recommended for guided practice."
-            : "Needs targeted remedial support.")
+              ? "Shows good grasp of key concepts in this learning area."
+              : rating.code === "AE"
+                ? "Approaching standard; recommended for guided practice."
+                : "Needs targeted remedial support.")
           : "Continuous assessment activities and strand competency evaluations in progress for this academic term."),
       strandsEvaluated: [
         "Knowledge & Understanding",
@@ -429,9 +431,9 @@ export async function generateCbcReportCard(
   const averageScore =
     recordedAreas.length > 0
       ? Math.round(
-          recordedAreas.reduce((acc, curr) => acc + (curr.score || 0), 0) /
-            recordedAreas.length,
-        )
+        recordedAreas.reduce((acc, curr) => acc + (curr.score || 0), 0) /
+        recordedAreas.length,
+      )
       : 70;
   const overallRating = scoreToCbcRating(averageScore);
 
@@ -461,10 +463,10 @@ export async function generateCbcReportCard(
     overallRating.code === "EE"
       ? "An exceptionally dedicated and disciplined learner who consistently exceeds curriculum expectations."
       : overallRating.code === "ME"
-      ? "A focused and hardworking learner who meets expected learning area competencies."
-      : overallRating.code === "AE"
-      ? "Shows steady potential and effort; encouraged to put in more revision in numeracy and literacy."
-      : "Requires regular parental follow-up and structured remedial work to build foundational skills.";
+        ? "A focused and hardworking learner who meets expected learning area competencies."
+        : overallRating.code === "AE"
+          ? "Shows steady potential and effort; encouraged to put in more revision in numeracy and literacy."
+          : "Requires regular parental follow-up and structured remedial work to build foundational skills.";
 
   const headTeacherRemark =
     overallRating.code === "EE" || overallRating.code === "ME"
@@ -517,31 +519,3 @@ export async function generateCbcReportCard(
     generatedAt: new Date(),
   };
 }
-
-
-export const CBC_REMARK_TEMPLATES: Record<CbcRatingCode, string[]> = {
-  EE: [
-    "Demonstrates exemplary mastery and initiative in collaborative inquiry.",
-    "Consistently applies critical thinking beyond grade expectations.",
-    "Shows exceptional grasp of concepts and assists peers with clarity.",
-    "Innovative learner who creatively executes curriculum tasks.",
-  ],
-  ME: [
-    "Meets all expected competency benchmarks with steady diligence.",
-    "Consistently completes learning area tasks with satisfactory comprehension.",
-    "Actively participates in class discussions and practical projects.",
-    "Demonstrates good understanding of core subject concepts.",
-  ],
-  AE: [
-    "Approaching standard; encouraged to practice problem-solving daily.",
-    "Understands core concepts but needs occasional guidance on complex tasks.",
-    "Shows steady effort; targeted practice will solidify mastery.",
-    "Good practical participation; reading and revision recommended.",
-  ],
-  BE: [
-    "Requires structured remedial intervention to grasp foundational skills.",
-    "Needs closer teacher guidance and regular parental reinforcement at home.",
-    "Encouraged to attend targeted tutoring to build confidence.",
-    "Basic skills require focused revision and hands-on practice.",
-  ],
-};
