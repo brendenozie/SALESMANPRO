@@ -12,9 +12,15 @@ import {
   DocumentActionDraft,
   DocumentActionType,
   DuplicateCheckResult,
+  StagedCatalogItem,
 } from "./documentTypes";
 import { MascotDocumentMatcher } from "./documentMatcher";
 import { MascotTaskService } from "./taskService";
+import type { RawImportRow } from "@/lib/marketplace/bulkImportService";
+import {
+  actionTypeToImportMode,
+  inferImportTargetFromInstruction,
+} from "./stagedCatalogManipulator";
 
 function isValidObjectId(id: string | null | undefined): boolean {
   if (!id) return false;
@@ -32,8 +38,65 @@ export class MascotDocumentActionEngine {
     userRole: string;
     extracted: ExtractedDocumentData;
     fileUrl?: string;
+    userInstruction?: string;
   }): Promise<DocumentActionDraft> {
-    const { companyId, storeSlug, storeCategory = "general", userRole, extracted, fileUrl } = params;
+    const {
+      companyId,
+      storeSlug,
+      storeCategory = "general",
+      userRole,
+      extracted,
+      fileUrl,
+      userInstruction,
+    } = params;
+
+    const effectiveInstruction = userInstruction || extracted.userInstruction;
+
+    // 0. Handle Stock List / Product Photo catalog ingestion
+    if (
+      extracted.documentType === "STOCK_LIST" ||
+      extracted.documentType === "PRODUCT_PHOTO" ||
+      (Array.isArray(extracted.stagedItems) && extracted.stagedItems.length > 0)
+    ) {
+      const { mode, actionType } = inferImportTargetFromInstruction(effectiveInstruction);
+      const items: StagedCatalogItem[] =
+        Array.isArray(extracted.stagedItems) && extracted.stagedItems.length > 0
+          ? extracted.stagedItems
+          : (extracted.lineItems || []).map((li, idx) => ({
+            id: `staged_${idx + 1}_${Date.now()}`,
+            name: li.description || `Item ${idx + 1}`,
+            sku: li.sku,
+            category: extracted.category || "General",
+            sellingPrice: Number(li.unitPrice) || Number(li.totalPrice) || 0,
+            costPrice: 0,
+            quantity: Math.max(1, Math.floor(Number(li.quantity) || 1)),
+            condition: "New",
+            include: true,
+          }));
+
+      const targetLabel =
+        actionType === "IMPORT_INVENTORY_AND_PUBLISH"
+          ? "Inventory & Ghuba Marketplace"
+          : actionType === "IMPORT_MARKETPLACE"
+            ? "Ghuba Marketplace Listings"
+            : "Store Inventory";
+
+      return {
+        actionType,
+        title: `Stage ${items.length} Item(s) for ${targetLabel}`,
+        description: `Review, edit, or manipulate ${items.length} extracted item(s) before committing to ${targetLabel}.`,
+        targetModule: actionType === "IMPORT_INVENTORY" ? "inventory" : "marketplace",
+        proposedRecord: {
+          mode,
+          items,
+          userInstruction: effectiveInstruction || "",
+          previewUrl: fileUrl,
+        },
+        duplicateWarning: { isDuplicate: false, matchConfidence: 0 },
+        requiresApproval: true,
+        creditCost: extracted.documentType === "STOCK_LIST" ? 0 : 2,
+      };
+    }
 
     // 1. Run duplicate check
     const duplicateWarning: DuplicateCheckResult = await MascotDocumentMatcher.checkForDuplicates(
@@ -133,6 +196,30 @@ export class MascotDocumentActionEngine {
 
     if (!isValidObjectId(companyId) || companyId === "65a000000000000000000001") {
       // Synthetic / unit test environment
+      if (
+        actionType === "IMPORT_INVENTORY" ||
+        actionType === "IMPORT_MARKETPLACE" ||
+        actionType === "IMPORT_INVENTORY_AND_PUBLISH"
+      ) {
+        const activeItems = Array.isArray(proposedRecord.items)
+          ? proposedRecord.items.filter((it: any) => it?.include !== false)
+          : [];
+        const links: Array<{ label: string; href: string }> = [];
+        if (storeSlug && actionType !== "IMPORT_MARKETPLACE") {
+          links.push({ label: "View Inventory", href: `/admin/${storeSlug}/inventory` });
+        }
+        if (storeSlug && actionType !== "IMPORT_INVENTORY") {
+          links.push({ label: "View Marketplace", href: `/admin/${storeSlug}/mymarketplace` });
+        }
+        return {
+          success: true,
+          recordId: "mock_import_12345",
+          recordType: actionType,
+          summary: `### ✅ Catalog Import Completed\n\n* **Items Processed:** ${activeItems.length}\n* **Mode:** ${actionTypeToImportMode(actionType)}\n\nStaged items have been committed.`,
+          deepLinks: links,
+        };
+      }
+
       return {
         success: true,
         recordId: "mock_expense_12345",
@@ -143,6 +230,89 @@ export class MascotDocumentActionEngine {
     }
 
     switch (actionType) {
+      case "IMPORT_INVENTORY":
+      case "IMPORT_MARKETPLACE":
+      case "IMPORT_INVENTORY_AND_PUBLISH": {
+        const items: StagedCatalogItem[] = Array.isArray(proposedRecord.items)
+          ? proposedRecord.items.filter((it: any) => it?.include !== false)
+          : [];
+
+        if (items.length === 0) {
+          throw new Error("No items selected for import.");
+        }
+
+        const mode = actionTypeToImportMode(actionType);
+        const rawRows: RawImportRow[] = items.map((item) => ({
+          name: item.name,
+          sku: item.sku || undefined,
+          category: item.category || "General",
+          description: item.description || undefined,
+          sellingPrice: Number(item.sellingPrice) || 0,
+          costPrice: Number(item.costPrice) || 0,
+          quantity: Math.max(0, Math.floor(Number(item.quantity) || 1)),
+          brand: item.brand || undefined,
+          condition: item.condition || "New",
+          images: Array.isArray(item.images) ? item.images : undefined,
+        }));
+
+        const { executeBulkImport } = await import("@/lib/marketplace/bulkImportService");
+        const importResult = await executeBulkImport(companyId, rawRows, mode);
+
+        try {
+          await prisma.aIAuditLog.create({
+            data: {
+              action: actionType,
+              actorId: isValidObjectId(userId) ? userId : undefined,
+              target: companyId,
+              details: {
+                companyId,
+                agentName: "SalesmanPro Mascot",
+                mode,
+                totalProcessed: importResult.totalProcessed,
+                createdCount: importResult.createdCount,
+                updatedCount: importResult.updatedCount,
+                linkedCount: importResult.linkedCount,
+                failedCount: importResult.failedCount,
+              },
+            },
+          });
+        } catch (auditErr) {
+          console.warn("[MascotDocumentActionEngine] Audit log warning:", auditErr);
+        }
+
+        const deepLinks: Array<{ label: string; href: string }> = [];
+        if (storeSlug && actionType !== "IMPORT_MARKETPLACE") {
+          deepLinks.push({ label: "View Store Inventory", href: `/admin/${storeSlug}/inventory` });
+        }
+        if (storeSlug && actionType !== "IMPORT_INVENTORY") {
+          deepLinks.push({ label: "View Ghuba Listings", href: `/admin/${storeSlug}/mymarketplace` });
+        }
+
+        const modeLabel =
+          actionType === "IMPORT_INVENTORY_AND_PUBLISH"
+            ? "Inventory + Ghuba Marketplace"
+            : actionType === "IMPORT_MARKETPLACE"
+              ? "Ghuba Marketplace Listings"
+              : "Store Inventory";
+
+        const summary =
+          `### ✅ Added to ${modeLabel}\n\n` +
+          `* **Created:** ${importResult.createdCount} item(s)\n` +
+          `* **Updated:** ${importResult.updatedCount} item(s)\n` +
+          (importResult.linkedCount > 0 ? `* **Published/Linked to Ghuba:** ${importResult.linkedCount} item(s)\n` : "") +
+          (importResult.failedCount > 0
+            ? `* **Failed:** ${importResult.failedCount} item(s) (${importResult.failedRows.map((f) => `${f.name}: ${f.reason}`).slice(0, 3).join("; ")})\n`
+            : "");
+
+        return {
+          success: importResult.success,
+          recordId: `import_${Date.now()}`,
+          recordType: actionType,
+          summary,
+          deepLinks,
+        };
+      }
+
       case "DRAFT_EXPENSE": {
         const expense = await (prisma as any).expense.create({
           data: {

@@ -15,6 +15,7 @@ import { MascotDocumentExtractor } from "../lib/ai/mascot/documentExtractor";
 import { MascotDocumentMatcher } from "../lib/ai/mascot/documentMatcher";
 import { MascotDocumentActionEngine } from "../lib/ai/mascot/documentActionEngine";
 import { ExtractedDocumentData } from "../lib/ai/mascot/documentTypes";
+import { manipulateStagedCatalog } from "../lib/ai/mascot/stagedCatalogManipulator";
 
 let passedCount = 0;
 let failedCount = 0;
@@ -242,6 +243,90 @@ async function runTests() {
   const batchCount = 5;
   const batchRequiredCredits = batchCount * totalDocumentCost;
   assert(batchRequiredCredits === 10, `Batch of 5 documents correctly calculates 10 required AI credits`);
+
+  // =========================================================================
+  // 7. STOCK LIST, PRODUCT PHOTO & CHAT MANIPULATION TESTS
+  // =========================================================================
+  console.log("\n--- 7. Stock List, Product Photo & Chat Manipulation Tests ---");
+
+  // Test 7.1: CSV Stock List Extraction with Instruction
+  const csvContent = "name,sku,category,sellingPrice,quantity\nNike Air Max,SKU-101,Footwear,8500,12\nLeather Belt,SKU-102,Accessories,1500,25";
+  const csvExtracted = await MascotDocumentExtractor.extractFromDocument({
+    fileName: "stock_list.csv",
+    mimeType: "text/csv",
+    fileBase64: Buffer.from(csvContent, "utf8").toString("base64"),
+    userInstruction: "Add these to inventory and publish to Ghuba",
+    skipCreditAccounting: true,
+  });
+
+  assert(csvExtracted.documentType === "STOCK_LIST", `CSV stock list classified as STOCK_LIST`);
+  assert((csvExtracted.stagedItems?.length || 0) === 2, `Parsed 2 staged items from CSV stock list`);
+  assert(csvExtracted.stagedItems?.[0].name === "Nike Air Max", `First staged item name parsed correctly`);
+
+  const stockPlan = await MascotDocumentActionEngine.planAction({
+    companyId,
+    storeSlug,
+    userRole: "ADMIN",
+    extracted: csvExtracted,
+    userInstruction: "Add these to inventory and publish to Ghuba",
+  });
+
+  assert(
+    stockPlan.actionType === "IMPORT_INVENTORY_AND_PUBLISH",
+    `Instruction 'Add these to inventory and publish to Ghuba' maps to IMPORT_INVENTORY_AND_PUBLISH`
+  );
+
+  // Test 7.2: Chat Manipulation on Staged Items
+  const manipulated = manipulateStagedCatalog({
+    items: stockPlan.proposedRecord.items,
+    actionType: stockPlan.actionType,
+    instruction: "increase prices by 10%",
+  });
+  assert(manipulated.items[0].sellingPrice === 9350, `10% price increase updates 8500 -> 9350`);
+
+  const excluded = manipulateStagedCatalog({
+    items: manipulated.items,
+    actionType: manipulated.actionType,
+    instruction: "remove item 2",
+  });
+  assert(excluded.items[1].include === false, `Chat command 'remove item 2' excludes second item`);
+
+  const switched = manipulateStagedCatalog({
+    items: excluded.items,
+    actionType: excluded.actionType,
+    instruction: "inventory only",
+  });
+  assert(switched.actionType === "IMPORT_INVENTORY", `Chat command 'inventory only' switches target to IMPORT_INVENTORY`);
+
+  // Test 7.3: Product Photo Heuristic Classification
+  const photoExtracted = MascotDocumentExtractor.extractWithHeuristics(
+    "nike_sneakers_photo.jpg",
+    "nike_sneakers_photo.jpg",
+    "Publish this to Ghuba marketplace"
+  );
+  assert(photoExtracted.documentType === "PRODUCT_PHOTO", `Product photo with marketplace instruction classified as PRODUCT_PHOTO`);
+  const photoPlan = await MascotDocumentActionEngine.planAction({
+    companyId,
+    storeSlug,
+    userRole: "ADMIN",
+    extracted: photoExtracted,
+    userInstruction: "Publish this to Ghuba marketplace",
+  });
+  assert(photoPlan.actionType === "IMPORT_MARKETPLACE", `Marketplace-only instruction maps to IMPORT_MARKETPLACE`);
+
+  // Test 7.4: Execution of Catalog Import
+  const importExec = await MascotDocumentActionEngine.executeApprovedAction({
+    actionType: "IMPORT_INVENTORY_AND_PUBLISH",
+    companyId,
+    storeSlug,
+    userId: "user_admin_1",
+    userRole: "ADMIN",
+    proposedRecord: {
+      items: excluded.items,
+    },
+  });
+  assert(importExec.success === true, `Catalog import execution succeeded`);
+  assert(importExec.deepLinks.length === 2, `Returned both Inventory and Marketplace deep links`);
 
   // =========================================================================
   // SUMMARY

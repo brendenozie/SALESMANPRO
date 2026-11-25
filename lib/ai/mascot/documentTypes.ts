@@ -20,7 +20,9 @@ export type MascotDocumentType =
   | "STAFF_DOCUMENT"
   | "STUDENT_ASSESSMENT"
   | "GENERAL_REPORT"
-  | "CORRESPONDENCE";
+  | "CORRESPONDENCE"
+  | "STOCK_LIST"
+  | "PRODUCT_PHOTO";
 
 export type DocumentActionType =
   | "DRAFT_EXPENSE"
@@ -31,7 +33,25 @@ export type DocumentActionType =
   | "RECONCILE_BANK_STATEMENT"
   | "RECORD_PAYMENT"
   | "RECORD_STUDENT_ASSESSMENT"
-  | "ATTACH_STAFF_DOCUMENT";
+  | "ATTACH_STAFF_DOCUMENT"
+  | "IMPORT_INVENTORY"
+  | "IMPORT_MARKETPLACE"
+  | "IMPORT_INVENTORY_AND_PUBLISH";
+
+export interface StagedCatalogItem {
+  id: string;
+  name: string;
+  sku?: string;
+  category?: string;
+  description?: string;
+  sellingPrice: number;
+  costPrice?: number;
+  quantity: number;
+  brand?: string;
+  condition?: string;
+  images?: string[];
+  include: boolean;
+}
 
 export interface ExtractedLineItem {
   id?: string;
@@ -65,6 +85,8 @@ export interface ExtractedDocumentData {
   arithmeticValid: boolean;
   notes?: string;
   clarificationsNeeded?: string[];
+  stagedItems?: StagedCatalogItem[];
+  userInstruction?: string;
 }
 
 export interface DuplicateCheckResult {

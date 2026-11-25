@@ -18,7 +18,19 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const payloadSchema = z.object({}).passthrough();
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "text/csv",
+  "application/csv",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel",
+  "application/octet-stream",
+];
+const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".csv", ".xlsx"];
 const DOCUMENT_PROCESSING_CREDITS = 2; // 1 OCR Vision + 1 Classification & Action Planning
 
 export async function POST(req: NextRequest) {
@@ -38,12 +50,14 @@ export async function POST(req: NextRequest) {
     let fileBase64 = "";
     let mimeType = "image/jpeg";
     let extractedRawText = "";
+    let userInstruction: string | undefined;
     let companyIdParam: string | undefined;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
       companyIdParam = (formData.get("companyId") as string) || undefined;
+      userInstruction = ((formData.get("instruction") as string) || "").trim() || undefined;
 
       if (!file) {
         return NextResponse.json({ success: false, error: "No document file provided" }, { status: 400 });
@@ -53,15 +67,22 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: "File exceeds 10MB limit" }, { status: 400 });
       }
 
-      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+      const lowerExt = file.name ? `.${file.name.split(".").pop()?.toLowerCase()}` : "";
+      const isAllowedMime = ALLOWED_MIME_TYPES.includes(file.type);
+      const isAllowedExt = ALLOWED_EXTENSIONS.includes(lowerExt);
+
+      if (!isAllowedMime && !isAllowedExt) {
         return NextResponse.json(
-          { success: false, error: `Unsupported file type (${file.type}). Please upload JPEG, PNG, WEBP, or PDF.` },
+          {
+            success: false,
+            error: `Unsupported file type (${file.type || lowerExt}). Please upload JPEG, PNG, WEBP, PDF, CSV, or XLSX.`,
+          },
           { status: 400 }
         );
       }
 
       fileName = file.name;
-      mimeType = file.type;
+      mimeType = file.type || (lowerExt === ".csv" ? "text/csv" : lowerExt === ".xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream");
       const arrayBuffer = await file.arrayBuffer();
       fileBase64 = Buffer.from(arrayBuffer).toString("base64");
     } else {
@@ -73,6 +94,7 @@ export async function POST(req: NextRequest) {
       fileBase64 = body.fileBase64 || "";
       mimeType = body.mimeType || "image/jpeg";
       extractedRawText = body.extractedRawText || "";
+      userInstruction = typeof body.instruction === "string" ? body.instruction.trim() || undefined : undefined;
     }
 
     docFileName = fileName;
@@ -143,6 +165,7 @@ export async function POST(req: NextRequest) {
         fileBase64,
         mimeType,
         extractedRawText,
+        userInstruction,
       });
     } catch (extractErr) {
       // Refund reserved credits if extraction crashes
@@ -166,7 +189,10 @@ export async function POST(req: NextRequest) {
       storeCategory: context.storeCategory,
       userRole: context.userRole,
       extracted,
-      fileUrl: fileBase64 ? `data:${mimeType};base64,${fileBase64.slice(0, 100)}...` : undefined,
+      userInstruction,
+      fileUrl: fileBase64 && (mimeType.startsWith("image/") || mimeType === "application/pdf")
+        ? `data:${mimeType};base64,${fileBase64.slice(0, 100)}...`
+        : undefined,
     });
 
     // 5. Finalize Credit Usage
@@ -192,7 +218,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const previewUrl = fileBase64 ? `data:${mimeType};base64,${fileBase64}` : undefined;
+    const previewUrl =
+      fileBase64 && (mimeType.startsWith("image/") || mimeType === "application/pdf")
+        ? `data:${mimeType};base64,${fileBase64}`
+        : undefined;
 
     return NextResponse.json({
       success: true,

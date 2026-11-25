@@ -10,8 +10,19 @@ import {
   SparklesIcon,
   ArrowPathIcon,
   ArrowTopRightOnSquareIcon,
+  PlusIcon,
+  ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
-import { ExtractedDocumentData, DocumentActionDraft } from '@/lib/ai/mascot/documentTypes';
+import {
+  ExtractedDocumentData,
+  DocumentActionDraft,
+  DocumentActionType,
+  StagedCatalogItem,
+} from '@/lib/ai/mascot/documentTypes';
+import {
+  actionTypeToImportMode,
+  manipulateStagedCatalog,
+} from '@/lib/ai/mascot/stagedCatalogManipulator';
 
 interface DocumentReviewModalProps {
   isOpen: boolean;
@@ -22,6 +33,7 @@ interface DocumentReviewModalProps {
   companyId: string;
   storeSlug?: string;
   onSuccess: (result: any) => void;
+  onMinimizeToChat?: (updatedActionType: DocumentActionType, updatedItems: StagedCatalogItem[]) => void;
 }
 
 const EXPENSE_CATEGORIES = [
@@ -45,7 +57,24 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
   companyId,
   storeSlug,
   onSuccess,
+  onMinimizeToChat,
 }) => {
+  const isCatalogAction =
+    suggestedAction.actionType === 'IMPORT_INVENTORY' ||
+    suggestedAction.actionType === 'IMPORT_MARKETPLACE' ||
+    suggestedAction.actionType === 'IMPORT_INVENTORY_AND_PUBLISH';
+
+  const [catalogActionType, setCatalogActionType] = useState<DocumentActionType>(
+    suggestedAction.actionType
+  );
+  const [stagedItems, setStagedItems] = useState<StagedCatalogItem[]>(() =>
+    Array.isArray(suggestedAction.proposedRecord?.items)
+      ? suggestedAction.proposedRecord.items
+      : []
+  );
+  const [manipulateInput, setManipulateInput] = useState('');
+  const [manipulateFeedback, setManipulateFeedback] = useState<string | null>(null);
+
   const [form, setForm] = useState({
     expenseId: suggestedAction.proposedRecord.expenseId || extracted.documentNumber || '',
     vendor: suggestedAction.proposedRecord.vendor || extracted.supplierOrCustomer || '',
@@ -64,24 +93,52 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
   // Real-time arithmetic check
   const calculatedTotal = Number(form.amount) || 0;
   const calculatedTax = Number(form.taxAmount) || 0;
-  const isArithmeticClean = calculatedTotal >= calculatedTax;
+
+  const handleApplyManipulation = () => {
+    if (!manipulateInput.trim()) return;
+    const res = manipulateStagedCatalog({
+      items: stagedItems,
+      actionType: catalogActionType,
+      instruction: manipulateInput,
+    });
+    setStagedItems(res.items);
+    setCatalogActionType(res.actionType);
+    setManipulateFeedback(
+      res.changesSummary.length > 0
+        ? res.changesSummary.join(' • ')
+        : 'No matching rule found. Try e.g. "increase prices by 10%", "set category to Electronics", "publish to Ghuba", or "remove item 2".'
+    );
+    setManipulateInput('');
+  };
 
   const handleExecute = async () => {
     setLoading(true);
     try {
+      const payload = isCatalogAction
+        ? {
+            actionType: catalogActionType,
+            companyId,
+            proposedRecord: {
+              ...suggestedAction.proposedRecord,
+              mode: actionTypeToImportMode(catalogActionType),
+              items: stagedItems,
+            },
+          }
+        : {
+            actionType: suggestedAction.actionType,
+            companyId,
+            proposedRecord: {
+              ...suggestedAction.proposedRecord,
+              ...form,
+              amount: Number(form.amount),
+              taxAmount: Number(form.taxAmount),
+            },
+          };
+
       const res = await fetch('/api/ai/mascot/documents/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actionType: suggestedAction.actionType,
-          companyId,
-          proposedRecord: {
-            ...suggestedAction.proposedRecord,
-            ...form,
-            amount: Number(form.amount),
-            taxAmount: Number(form.taxAmount),
-          },
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -109,10 +166,12 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Document Intelligence Review
+                {isCatalogAction ? 'Catalog & Stock List Review' : 'Document Intelligence Review'}
               </h2>
               <p className="text-xs text-slate-500">
-                Verify extracted values before booking into your store ledger
+                {isCatalogAction
+                  ? 'Preview, edit, or manipulate staged items before adding to Inventory / Ghuba Marketplace'
+                  : 'Verify extracted values before booking into your store ledger'}
               </p>
             </div>
           </div>
@@ -125,7 +184,216 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
           </button>
         </div>
 
-        {/* Content Body: Side-by-Side Review */}
+        {/* Content Body: Side-by-Side Review or Catalog Staging */}
+        {isCatalogAction ? (
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {/* Destination Selector + Preview */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                {previewUrl && previewUrl.startsWith('data:image') && (
+                  <img
+                    src={previewUrl}
+                    alt="Uploaded Product"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                  />
+                )}
+                <div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Target Destination
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {stagedItems.filter((i) => i.include).length} of {stagedItems.length} item(s) selected
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { type: 'IMPORT_INVENTORY', label: 'Inventory Only' },
+                    { type: 'IMPORT_MARKETPLACE', label: 'Ghuba Only' },
+                    { type: 'IMPORT_INVENTORY_AND_PUBLISH', label: 'Inventory + Ghuba' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.type}
+                    type="button"
+                    onClick={() => setCatalogActionType(opt.type)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                      catalogActionType === opt.type
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Natural Language Manipulation Bar */}
+            <div className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 space-y-2">
+              <div className="flex items-center gap-2">
+                <SparklesIcon className="w-4 h-4 text-indigo-500 shrink-0" />
+                <input
+                  type="text"
+                  value={manipulateInput}
+                  onChange={(e) => setManipulateInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyManipulation();
+                    }
+                  }}
+                  placeholder='Manipulate items (e.g., "increase prices by 10%", "set category to Electronics", "publish to Ghuba")'
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyManipulation}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shrink-0"
+                >
+                  Apply
+                </button>
+              </div>
+              {manipulateFeedback && (
+                <div className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 px-1">
+                  {manipulateFeedback}
+                </div>
+              )}
+            </div>
+
+            {/* Editable Staged Items Table */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto max-h-[300px]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 sticky top-0">
+                    <tr>
+                      <th className="p-2.5 w-8">Use</th>
+                      <th className="p-2.5">Product Name</th>
+                      <th className="p-2.5 w-24">SKU</th>
+                      <th className="p-2.5 w-28">Category</th>
+                      <th className="p-2.5 w-24">Price (KES)</th>
+                      <th className="p-2.5 w-16">Qty</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {stagedItems.map((item, idx) => (
+                      <tr
+                        key={item.id || idx}
+                        className={item.include ? '' : 'opacity-45 bg-slate-50/50 dark:bg-slate-950/30'}
+                      >
+                        <td className="p-2.5">
+                          <input
+                            type="checkbox"
+                            checked={item.include}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], include: e.target.checked };
+                              setStagedItems(next);
+                            }}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="text"
+                            value={item.name}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              setStagedItems(next);
+                            }}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="text"
+                            value={item.sku || ''}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], sku: e.target.value };
+                              setStagedItems(next);
+                            }}
+                            placeholder="SKU"
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="text"
+                            value={item.category || ''}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], category: e.target.value };
+                              setStagedItems(next);
+                            }}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="number"
+                            value={item.sellingPrice}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], sellingPrice: Number(e.target.value) || 0 };
+                              setStagedItems(next);
+                            }}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="number"
+                            value={item.quantity}
+                            onChange={(e) => {
+                              const next = [...stagedItems];
+                              next[idx] = { ...next[idx], quantity: Math.max(0, Number(e.target.value) || 0) };
+                              setStagedItems(next);
+                            }}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStagedItems([
+                      ...stagedItems,
+                      {
+                        id: `staged_new_${Date.now()}`,
+                        name: 'New Product',
+                        category: 'General',
+                        sellingPrice: 1000,
+                        quantity: 1,
+                        condition: 'New',
+                        include: true,
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  <span>Add Row</span>
+                </button>
+                <span className="text-[11px] text-slate-500">
+                  Total Value: KES{' '}
+                  {stagedItems
+                    .filter((i) => i.include)
+                    .reduce((sum, i) => sum + i.sellingPrice * i.quantity, 0)
+                    .toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
           {/* Left: Document Preview */}
           <div className="p-6 flex flex-col items-center justify-center bg-slate-100/60 dark:bg-slate-950/40 overflow-hidden">
@@ -313,31 +581,52 @@ export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          >
-            Discard
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Discard
+            </button>
+            {isCatalogAction && onMinimizeToChat && (
+              <button
+                type="button"
+                onClick={() => onMinimizeToChat(catalogActionType, stagedItems)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition"
+              >
+                <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                <span>Manipulate in Chat</span>
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={handleExecute}
-              disabled={loading}
+              disabled={loading || (isCatalogAction && stagedItems.filter((i) => i.include).length === 0)}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-500/20 transition disabled:opacity-50"
             >
               {loading ? (
                 <>
                   <ArrowPathIcon className="w-4 h-4 animate-spin" />
-                  <span>Recording...</span>
+                  <span>{isCatalogAction ? 'Importing...' : 'Recording...'}</span>
                 </>
               ) : (
                 <>
                   <ShieldCheckIcon className="w-4 h-4" />
-                  <span>Approve & Book Expense</span>
+                  <span>
+                    {isCatalogAction
+                      ? catalogActionType === 'IMPORT_INVENTORY_AND_PUBLISH'
+                        ? 'Confirm & Publish to Inventory + Ghuba'
+                        : catalogActionType === 'IMPORT_MARKETPLACE'
+                          ? 'Confirm & Publish to Ghuba'
+                          : 'Confirm & Add to Inventory'
+                      : 'Approve & Book Expense'}
+                  </span>
                 </>
               )}
             </button>

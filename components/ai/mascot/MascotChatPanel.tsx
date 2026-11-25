@@ -51,7 +51,16 @@ import {
   MascotActionCard,
   MascotSettings,
 } from "@/lib/ai/mascot/types";
-import { ExtractedDocumentData, DocumentActionDraft } from "@/lib/ai/mascot/documentTypes";
+import {
+  ExtractedDocumentData,
+  DocumentActionDraft,
+  DocumentActionType,
+  StagedCatalogItem,
+} from "@/lib/ai/mascot/documentTypes";
+import {
+  actionTypeToImportMode,
+  manipulateStagedCatalog,
+} from "@/lib/ai/mascot/stagedCatalogManipulator";
 import { useOptionalMascotSession } from "@/contexts/MascotContext";
 
 interface MascotChatPanelProps {
@@ -110,6 +119,12 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     actionDraft: DocumentActionDraft;
     previewUrl?: string;
   } | null>(null);
+  const [stagedCatalogBanner, setStagedCatalogBanner] = useState<{
+    extractedData: ExtractedDocumentData;
+    actionDraft: DocumentActionDraft;
+    previewUrl?: string;
+    lastFeedback?: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,11 +133,15 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
 
     // Reset input
     e.target.value = "";
+    const uploadInstruction = inputText.trim();
 
     setUploadingDoc(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
+      if (uploadInstruction) {
+        formData.append("instruction", uploadInstruction);
+      }
       if (context?.companyId) {
         formData.append("companyId", context.companyId);
       }
@@ -144,10 +163,15 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
         return;
       }
 
+      if (uploadInstruction) {
+        setInputText("");
+      }
+
       if (context && typeof data.creditUsage?.balanceRemaining === "number") {
         context.aiCreditBalance = data.creditUsage.balanceRemaining;
       }
 
+      setStagedCatalogBanner(null);
       setReviewModalData({
         extractedData: data.extractedData,
         actionDraft: data.actionDraft,
@@ -267,6 +291,44 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     }
     const msg = inputText.trim();
     setInputText("");
+
+    // If staged catalog items are minimized to chat, allow direct manipulation via chat commands
+    if (stagedCatalogBanner && !reviewModalData) {
+      const lower = msg.toLowerCase();
+      if (lower === "review" || lower === "open" || lower === "confirm" || lower === "preview") {
+        setReviewModalData({
+          extractedData: stagedCatalogBanner.extractedData,
+          actionDraft: stagedCatalogBanner.actionDraft,
+          previewUrl: stagedCatalogBanner.previewUrl,
+        });
+        return;
+      }
+
+      const currentItems: StagedCatalogItem[] = stagedCatalogBanner.actionDraft.proposedRecord?.items || [];
+      const manipulated = manipulateStagedCatalog({
+        items: currentItems,
+        actionType: stagedCatalogBanner.actionDraft.actionType,
+        instruction: msg,
+      });
+
+      if (manipulated.changesSummary.length > 0) {
+        setStagedCatalogBanner({
+          ...stagedCatalogBanner,
+          actionDraft: {
+            ...stagedCatalogBanner.actionDraft,
+            actionType: manipulated.actionType,
+            proposedRecord: {
+              ...stagedCatalogBanner.actionDraft.proposedRecord,
+              mode: actionTypeToImportMode(manipulated.actionType),
+              items: manipulated.items,
+            },
+          },
+          lastFeedback: manipulated.changesSummary.join(" • "),
+        });
+        return;
+      }
+    }
+
     await onSend(msg);
   };
 
@@ -329,28 +391,28 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                   (voiceController.micStatusBadge.micActive ||
                     isSpeakingNow ||
                     voiceController.lifecycleState === "WAITING_FOR_APPROVAL") && (
-                  <span
-                    title={voiceController.micStatusBadge.description}
-                    className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${voiceController.micStatusBadge.tone === "emerald"
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                      : voiceController.micStatusBadge.tone === "purple"
-                        ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
-                        : voiceController.micStatusBadge.tone === "sky"
-                          ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
-                          : voiceController.micStatusBadge.tone === "amber"
-                            ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                            : "bg-slate-700/60 text-slate-300 border-slate-600/60"
-                      }`}
-                  >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${voiceController.micStatusBadge.micActive
-                        ? "bg-emerald-400 animate-pulse"
-                        : "bg-sky-400"
+                      title={voiceController.micStatusBadge.description}
+                      className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${voiceController.micStatusBadge.tone === "emerald"
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                        : voiceController.micStatusBadge.tone === "purple"
+                          ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                          : voiceController.micStatusBadge.tone === "sky"
+                            ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
+                            : voiceController.micStatusBadge.tone === "amber"
+                              ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                              : "bg-slate-700/60 text-slate-300 border-slate-600/60"
                         }`}
-                    />
-                    {voiceController.micStatusBadge.label}
-                  </span>
-                )}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${voiceController.micStatusBadge.micActive
+                          ? "bg-emerald-400 animate-pulse"
+                          : "bg-sky-400"
+                          }`}
+                      />
+                      {voiceController.micStatusBadge.label}
+                    </span>
+                  )}
               </div>
               <div className="flex items-center space-x-1 text-[10px] sm:text-[11px] text-slate-300">
                 <span className="truncate max-w-[100px] sm:max-w-[120px] font-medium">{context?.companyName || "Store"}</span>
@@ -480,11 +542,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                   key={profile}
                   type="button"
                   onClick={() => voiceController.setVoiceProfile?.(profile)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition cursor-pointer ${
-                    (voiceController.voiceProfile || "friendly") === profile
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition cursor-pointer ${(voiceController.voiceProfile || "friendly") === profile
                       ? "bg-indigo-600 text-white"
                       : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                  }`}
+                    }`}
                 >
                   {profile}
                 </button>
@@ -520,22 +581,20 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
             <button
               type="button"
               onClick={() => voiceController.togglePauseVoice?.()}
-              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
-                voiceController.isVoicePaused
+              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${voiceController.isVoicePaused
                   ? "bg-amber-600 text-white"
                   : "bg-slate-800 hover:bg-slate-700 text-slate-200"
-              }`}
+                }`}
             >
               {voiceController.isVoicePaused ? "Resume Voice" : "Pause Voice"}
             </button>
             <button
               type="button"
               onClick={() => voiceController.toggleChimes?.()}
-              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
-                voiceController.chimesEnabled !== false
+              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${voiceController.chimesEnabled !== false
                   ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/40"
                   : "bg-slate-800 text-slate-400"
-              }`}
+                }`}
             >
               Chimes: {voiceController.chimesEnabled !== false ? "On" : "Off"}
             </button>
@@ -924,113 +983,153 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           >
             {/* Single Contextual Voice Strip — at most ONE sleek bar shown, zero clutter when idle */}
             <div aria-live="polite" aria-atomic="true">
-            {isSpeakingNow ? (
-              <div className="mb-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
-                <span className="flex items-center space-x-2">
-                  <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-pulse" />
-                  <span className="font-semibold">{settings?.name || "Selly"} is speaking...</span>
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => voiceController?.stopSpeaking?.()}
-                    className="text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer"
-                  >
-                    Stop
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => (voiceController?.interruptAndListen ? voiceController.interruptAndListen() : voiceController?.stopSpeaking?.())}
-                    className="text-[11px] font-bold bg-indigo-200/70 dark:bg-indigo-900/70 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2.5 py-0.5 rounded-lg transition cursor-pointer"
-                  >
-                    Interrupt
-                  </button>
-                </div>
-              </div>
-            ) : isCurrentlyListening ? (
-              voiceController && voiceController.isHardwareListening === false ? (
-                <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
-                  <span className="flex items-center space-x-2 truncate">
-                    <ArrowPathIcon className="w-3.5 h-3.5 text-amber-500 animate-spin shrink-0" />
-                    <span className="font-medium truncate">Connecting mic...</span>
+              {isSpeakingNow ? (
+                <div className="mb-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
+                  <span className="flex items-center space-x-2">
+                    <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-pulse" />
+                    <span className="font-semibold">{settings?.name || "Selly"} is speaking...</span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={toggleVoiceInput}
-                    className="text-[11px] font-bold text-amber-900 dark:text-amber-100 underline shrink-0 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <div className="mb-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-700 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200 shadow-xs">
-                  <div className="flex items-center space-x-2.5 min-w-0">
-                    {/* Live 5-bar Audio Level Equalizer */}
-                    <div className="flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
-                      {[0.35, 0.7, 1.0, 0.75, 0.4].map((weight, idx) => {
-                        const level = Math.max(0.18, Math.min(1, (voiceController?.audioLevel ?? 0) * 1.4));
-                        const pct = Math.round(Math.max(24, Math.min(100, level * weight * 100)));
-                        return (
-                          <span
-                            key={idx}
-                            style={{ height: `${pct}%` }}
-                            className="w-1 rounded-full bg-emerald-500 dark:bg-emerald-400 transition-all duration-100"
-                          />
-                        );
-                      })}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
-                        {voiceController?.liveTranscript
-                          ? `"${voiceController.liveTranscript}"`
-                          : voiceController?.lifecycleState === "CONTINUOUS_CONVERSATION"
-                            ? "Go ahead — I'm still listening..."
-                            : "Listening — speak now"}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => voiceController?.stopSpeaking?.()}
+                      className="text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer"
+                    >
+                      Stop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => (voiceController?.interruptAndListen ? voiceController.interruptAndListen() : voiceController?.stopSpeaking?.())}
+                      className="text-[11px] font-bold bg-indigo-200/70 dark:bg-indigo-900/70 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2.5 py-0.5 rounded-lg transition cursor-pointer"
+                    >
+                      Interrupt
+                    </button>
                   </div>
+                </div>
+              ) : isCurrentlyListening ? (
+                voiceController && voiceController.isHardwareListening === false ? (
+                  <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+                    <span className="flex items-center space-x-2 truncate">
+                      <ArrowPathIcon className="w-3.5 h-3.5 text-amber-500 animate-spin shrink-0" />
+                      <span className="font-medium truncate">Connecting mic...</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      className="text-[11px] font-bold text-amber-900 dark:text-amber-100 underline shrink-0 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mb-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-700 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200 shadow-xs">
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      {/* Live 5-bar Audio Level Equalizer */}
+                      <div className="flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
+                        {[0.35, 0.7, 1.0, 0.75, 0.4].map((weight, idx) => {
+                          const level = Math.max(0.18, Math.min(1, (voiceController?.audioLevel ?? 0) * 1.4));
+                          const pct = Math.round(Math.max(24, Math.min(100, level * weight * 100)));
+                          return (
+                            <span
+                              key={idx}
+                              style={{ height: `${pct}%` }}
+                              className="w-1 rounded-full bg-emerald-500 dark:bg-emerald-400 transition-all duration-100"
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-bold text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
+                          {voiceController?.liveTranscript
+                            ? `"${voiceController.liveTranscript}"`
+                            : voiceController?.lifecycleState === "CONTINUOUS_CONVERSATION"
+                              ? "Go ahead — I'm still listening..."
+                              : "Listening — speak now"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 transition cursor-pointer"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )
+              ) : voiceController?.permissionGranted === false ? (
+                <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
+                  <span className="truncate">Microphone access is needed for voice</span>
                   <button
                     type="button"
-                    onClick={toggleVoiceInput}
-                    className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 transition cursor-pointer"
+                    onClick={() => voiceController?.requestMicrophoneAccess?.()}
+                    className="px-2.5 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0"
                   >
-                    Stop
+                    Enable Mic
                   </button>
                 </div>
-              )
-            ) : voiceController?.permissionGranted === false ? (
-              <div className="mb-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
-                <span className="truncate">Microphone access is needed for voice</span>
-                <button
-                  type="button"
-                  onClick={() => voiceController?.requestMicrophoneAccess?.()}
-                  className="px-2.5 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0"
-                >
-                  Enable Mic
-                </button>
-              </div>
-            ) : voiceController?.lastVoiceError ? (
-              <div className="mb-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200">
-                <span className="truncate">{voiceController.lastVoiceError}</span>
-                <div className="flex items-center gap-1 shrink-0">
+              ) : voiceController?.lastVoiceError ? (
+                <div className="mb-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200">
+                  <span className="truncate">{voiceController.lastVoiceError}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => voiceController.startListeningForCommand?.()}
+                      className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => voiceController.clearVoiceError?.()}
+                      className="px-1.5 py-0.5 rounded-lg bg-rose-200/60 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 font-semibold text-[10px] transition cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {stagedCatalogBanner && !reviewModalData && (
+              <div className="mb-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/50 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between gap-2 text-[11px]">
+                <div className="min-w-0">
+                  <div className="font-bold text-indigo-800 dark:text-indigo-200 truncate">
+                    {(stagedCatalogBanner.actionDraft.proposedRecord?.items || []).filter((i: any) => i.include !== false).length} item(s) staged for{" "}
+                    {stagedCatalogBanner.actionDraft.actionType === "IMPORT_INVENTORY_AND_PUBLISH"
+                      ? "Inventory + Ghuba"
+                      : stagedCatalogBanner.actionDraft.actionType === "IMPORT_MARKETPLACE"
+                        ? "Ghuba Marketplace"
+                        : "Inventory"}
+                  </div>
+                  <div className="text-[10px] text-indigo-600 dark:text-indigo-300 truncate">
+                    {stagedCatalogBanner.lastFeedback || 'Type e.g. "increase prices by 10%" or click Review'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => voiceController.startListeningForCommand?.()}
-                    className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                    onClick={() =>
+                      setReviewModalData({
+                        extractedData: stagedCatalogBanner.extractedData,
+                        actionDraft: stagedCatalogBanner.actionDraft,
+                        previewUrl: stagedCatalogBanner.previewUrl,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] transition"
                   >
-                    Retry
+                    Review
                   </button>
                   <button
                     type="button"
-                    onClick={() => voiceController.clearVoiceError?.()}
-                    className="px-1.5 py-0.5 rounded-lg bg-rose-200/60 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 font-semibold text-[10px] transition cursor-pointer"
+                    onClick={() => setStagedCatalogBanner(null)}
+                    className="px-1.5 py-1 rounded-lg bg-indigo-200/60 dark:bg-indigo-900/60 text-indigo-900 dark:text-indigo-100 font-semibold text-[10px] transition"
                   >
                     ✕
                   </button>
                 </div>
               </div>
-            ) : null}
-            </div>
+            )}
 
             <div className="flex items-center space-x-2">
               {/* File Upload / Camera Trigger */}
@@ -1038,14 +1137,14 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileUpload}
-                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx"
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingDoc}
-                title="Upload receipt or document"
+                title="Upload product photo, stock list (.csv/.xlsx), or receipt"
                 className="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all disabled:opacity-50"
               >
                 {uploadingDoc ? (
@@ -1106,8 +1205,33 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           previewUrl={reviewModalData.previewUrl}
           companyId={context?.companyId || ""}
           storeSlug={context?.storeSlug}
+          onMinimizeToChat={(updatedActionType: DocumentActionType, updatedItems: StagedCatalogItem[]) => {
+            setStagedCatalogBanner({
+              extractedData: reviewModalData.extractedData,
+              actionDraft: {
+                ...reviewModalData.actionDraft,
+                actionType: updatedActionType,
+                proposedRecord: {
+                  ...reviewModalData.actionDraft.proposedRecord,
+                  mode: actionTypeToImportMode(updatedActionType),
+                  items: updatedItems,
+                },
+              },
+              previewUrl: reviewModalData.previewUrl,
+            });
+            setReviewModalData(null);
+          }}
           onSuccess={(result) => {
-            onSend(`I have approved and booked expense record ${result?.record?.expenseId || "Voucher"} for KES ${result?.record?.amount?.toLocaleString() || ""}.`);
+            setStagedCatalogBanner(null);
+            if (
+              result?.recordType === "IMPORT_INVENTORY" ||
+              result?.recordType === "IMPORT_MARKETPLACE" ||
+              result?.recordType === "IMPORT_INVENTORY_AND_PUBLISH"
+            ) {
+              onSend(result.summary || "I have confirmed and imported the staged catalog items.");
+            } else {
+              onSend(`I have approved and booked expense record ${result?.record?.expenseId || "Voucher"} for KES ${result?.record?.amount?.toLocaleString() || ""}.`);
+            }
           }}
         />
       )}
