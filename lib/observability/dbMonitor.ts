@@ -20,10 +20,12 @@ export async function getDatabaseHealth(): Promise<DatabaseHealthSummary> {
   let dbName = "salesmanpro";
 
   try {
-    // Run admin ping command
-    const pingResult = await Promise.race([
-      (prisma as any).$runCommandRaw({ ping: 1 }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("MongoDB ping timeout")), 3000)),
+    // Run admin ping command with a 5s timeout, falling back to a lightweight findFirst if $runCommandRaw fails
+    await Promise.race([
+      (prisma as any).$runCommandRaw({ ping: 1 }).catch(() =>
+        prisma.user.findFirst({ select: { id: true } })
+      ),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("MongoDB ping timeout")), 5000)),
     ]);
 
     pingLatencyMs = Date.now() - start;
@@ -31,6 +33,7 @@ export async function getDatabaseHealth(): Promise<DatabaseHealthSummary> {
   } catch (err: any) {
     pingLatencyMs = Date.now() - start;
     status = "OFFLINE";
+    console.warn("[dbMonitor] Database health ping failed:", err?.message || err);
   }
 
   // Sample primary collection counts
@@ -54,7 +57,7 @@ export async function getDatabaseHealth(): Promise<DatabaseHealthSummary> {
         { name: "Payment", estimatedCount: payments },
         { name: "WhatsAppMessage", estimatedCount: messages },
       );
-    } catch {}
+    } catch { }
   }
 
   // Check last backup status from DatabaseBackup table
@@ -90,7 +93,7 @@ export async function getDatabaseHealth(): Promise<DatabaseHealthSummary> {
         error: failed.failureReason || "Backup execution failure",
       };
     }
-  } catch {}
+  } catch { }
 
   // Slow requests in DB
   let slowQueriesCount = 0;
@@ -101,7 +104,7 @@ export async function getDatabaseHealth(): Promise<DatabaseHealthSummary> {
         timestamp: { gte: new Date(Date.now() - 3600000) },
       },
     });
-  } catch {}
+  } catch { }
 
   return {
     status,

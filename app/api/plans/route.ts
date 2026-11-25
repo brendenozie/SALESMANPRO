@@ -77,7 +77,7 @@ const getHandler = async (request: Request) => {
 
   try {
     // 1. If specific companyId passed, check if custom plans exist for that company
-    if (companyId && companyId !== DEFAULT_PLATFORM_COMPANY_ID && companyId !== "undefined") {
+    if (companyId && companyId !== DEFAULT_PLATFORM_COMPANY_ID && /^[a-f0-9]{24}$/i.test(companyId)) {
       const companyCustomPlans = await prisma.plan.findMany({
         skip,
         take: perPage,

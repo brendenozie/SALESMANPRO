@@ -64,15 +64,38 @@ export const POST = withApiHandler(
           400
         );
       }
+      const reviewAgent = await prisma.aIAgent.upsert({
+        where: {
+          companyId_agentKey: {
+            companyId,
+            agentKey: "COURSE_REVIEW_ASSISTANT",
+          },
+        },
+        update: {},
+        create: {
+          companyId,
+          agentKey: "COURSE_REVIEW_ASSISTANT",
+          name: "Course Review Assistant",
+          description: "Tracks LMS course publication review approvals.",
+        },
+        select: { id: true },
+      });
+
       const approval = await prisma.aIAgentApproval.create({
         data: {
+          agentId: reviewAgent.id,
           companyId,
-          requestedById: auth.user.id,
           actionType: "COURSE_PUBLISH_REVIEW",
-          targetEntityType: "Course",
-          targetEntityId: course.id,
-          summary: `Course "${course.title}" submitted for publication review`,
-          payload: { courseTitle: course.title, modulesCount: course.modules.length, notes: notes || "" },
+          title: `Publish Review: ${course.title}`,
+          description: `Course "${course.title}" submitted for publication review`,
+          proposedAction: {
+            courseId: course.id,
+            courseTitle: course.title,
+            requestedById: auth.user.id,
+            targetEntityType: "Course",
+            modulesCount: course.modules.length,
+            notes: notes || "",
+          },
           status: "PENDING",
         },
       });
@@ -93,20 +116,30 @@ export const POST = withApiHandler(
         },
       });
 
-      await prisma.aIAgentApproval.updateMany({
+      const pendingApprovals = await prisma.aIAgentApproval.findMany({
         where: {
           companyId,
-          targetEntityId: course.id,
           actionType: "COURSE_PUBLISH_REVIEW",
           status: "PENDING",
         },
-        data: {
-          status: action === "APPROVE" ? "APPROVED" : "REJECTED",
-          reviewedById: auth.user.id,
-          reviewedAt: new Date(),
-          reviewNotes: notes || null,
-        },
+        select: { id: true, proposedAction: true },
       });
+
+      const matchingIds = pendingApprovals
+        .filter((a) => (a.proposedAction as any)?.courseId === course.id)
+        .map((a) => a.id);
+
+      if (matchingIds.length > 0) {
+        await prisma.aIAgentApproval.updateMany({
+          where: { id: { in: matchingIds } },
+          data: {
+            status: action === "APPROVE" ? "APPROVED" : "REJECTED",
+            reviewedBy: auth.user.id,
+            reviewedAt: new Date(),
+            rejectionReason: action === "REQUEST_CHANGES" ? (notes || null) : null,
+          },
+        });
+      }
 
       return formatResponse(
         true,

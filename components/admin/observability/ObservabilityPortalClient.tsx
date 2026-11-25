@@ -277,6 +277,50 @@ export default function ObservabilityPortalClient() {
     }
   };
 
+  const handleAlertAction = async (id: string, payload: { action?: "acknowledge" | "resolve"; enabled?: boolean }) => {
+    try {
+      const res = await fetch("/api/super-admin/observability/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...payload }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionFeedback({ message: "Alert rule updated." });
+        fetchTabTelemetry("alerts");
+      } else {
+        setActionFeedback({ message: data.error || "Failed to update alert", isError: true });
+      }
+    } catch (err: any) {
+      setActionFeedback({ message: err.message || "Network error", isError: true });
+    }
+    setTimeout(() => setActionFeedback(null), 4000);
+  };
+
+  const handleResolveIncident = async (id: string) => {
+    try {
+      const res = await fetch("/api/super-admin/observability/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          status: "RESOLVED",
+          timelineMessage: "Incident marked as resolved from Observability Portal.",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionFeedback({ message: "Incident marked as resolved." });
+        fetchTabTelemetry("alerts");
+      } else {
+        setActionFeedback({ message: data.error || "Failed to resolve incident", isError: true });
+      }
+    } catch (err: any) {
+      setActionFeedback({ message: err.message || "Network error", isError: true });
+    }
+    setTimeout(() => setActionFeedback(null), 4000);
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "HEALTHY":
@@ -332,11 +376,10 @@ export default function ObservabilityPortalClient() {
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 backdrop-blur-md ${
-              actionFeedback.isError
+            className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 backdrop-blur-md ${actionFeedback.isError
                 ? "bg-rose-50/90 dark:bg-rose-950/90 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800"
                 : "bg-emerald-50/90 dark:bg-emerald-950/90 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800"
-            }`}
+              }`}
           >
             {actionFeedback.isError ? (
               <XCircleIcon className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -370,13 +413,12 @@ export default function ObservabilityPortalClient() {
                     )}`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        overviewData.systemStatus === "HEALTHY"
+                      className={`w-1.5 h-1.5 rounded-full ${overviewData.systemStatus === "HEALTHY"
                           ? "bg-emerald-500 animate-pulse"
                           : overviewData.systemStatus === "CRITICAL"
-                          ? "bg-rose-500 animate-ping"
-                          : "bg-amber-500"
-                      }`}
+                            ? "bg-rose-500 animate-ping"
+                            : "bg-amber-500"
+                        }`}
                     />
                     {overviewData.systemStatus}
                   </span>
@@ -388,8 +430,8 @@ export default function ObservabilityPortalClient() {
                 <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
                   {overviewData?.server?.uptimeSeconds
                     ? `${Math.floor(overviewData.server.uptimeSeconds / 3600)}h ${Math.floor(
-                        (overviewData.server.uptimeSeconds % 3600) / 60
-                      )}m`
+                      (overviewData.server.uptimeSeconds % 3600) / 60
+                    )}m`
                     : "Active"}
                 </span>
               </p>
@@ -472,11 +514,10 @@ export default function ObservabilityPortalClient() {
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key as TabKey)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  isActive
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isActive
                     ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 dark:border dark:border-indigo-500/30"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/40"
-                }`}
+                  }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-white dark:text-indigo-400" : "text-slate-400"}`} />
                 {tab.label}
@@ -502,13 +543,12 @@ export default function ObservabilityPortalClient() {
           <div className="space-y-6">
             {/* Status Banner */}
             <div
-              className={`p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm ${
-                overviewData.systemStatus === "HEALTHY"
+              className={`p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm ${overviewData.systemStatus === "HEALTHY"
                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
                   : overviewData.systemStatus === "CRITICAL"
-                  ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
-                  : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
-              }`}
+                    ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+                    : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+                }`}
             >
               <div className="flex items-center gap-3.5">
                 {overviewData.systemStatus === "HEALTHY" ? (
@@ -680,11 +720,10 @@ export default function ObservabilityPortalClient() {
                     <div key={d.serviceName} className="flex items-center justify-between text-xs font-medium">
                       <span className="text-slate-600 dark:text-slate-400">{d.displayName}</span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                          d.isAvailable
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${d.isAvailable
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                             : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
-                        }`}
+                          }`}
                       >
                         {d.isAvailable ? `${d.latencyMs}ms` : "Down"}
                       </span>
@@ -757,13 +796,12 @@ export default function ObservabilityPortalClient() {
                       <tr key={r.requestId} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                         <td className="py-2.5 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              r.method === "GET"
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.method === "GET"
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
                                 : r.method === "POST"
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                            }`}
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                              }`}
                           >
                             {r.method}
                           </span>
@@ -774,13 +812,12 @@ export default function ObservabilityPortalClient() {
                         <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{r.hostname}</td>
                         <td className="py-2.5 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              r.statusCode < 300
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.statusCode < 300
                                 ? "text-emerald-600 dark:text-emerald-400"
                                 : r.statusCode < 400
-                                ? "text-blue-600 dark:text-blue-400"
-                                : "text-rose-600 dark:text-rose-400"
-                            }`}
+                                  ? "text-blue-600 dark:text-blue-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
                           >
                             {r.statusCode}
                           </span>
@@ -865,9 +902,8 @@ export default function ObservabilityPortalClient() {
                       </div>
                       <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            s.cpuUsagePercent > 85 ? "bg-rose-500" : s.cpuUsagePercent > 70 ? "bg-amber-500" : "bg-indigo-500"
-                          }`}
+                          className={`h-full rounded-full ${s.cpuUsagePercent > 85 ? "bg-rose-500" : s.cpuUsagePercent > 70 ? "bg-amber-500" : "bg-indigo-500"
+                            }`}
                           style={{ width: `${Math.min(100, s.cpuUsagePercent)}%` }}
                         />
                       </div>
@@ -899,28 +935,133 @@ export default function ObservabilityPortalClient() {
         {/* 5. DATABASE TAB */}
         {activeTab === "database" && databaseData && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Ping Latency</span>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
-                  {databaseData.health?.pingLatencyMs || 0}ms
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Ping Latency</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(databaseData.health?.status || "OFFLINE")}`}>
+                    {databaseData.health?.status || "OFFLINE"}
+                  </span>
                 </div>
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-bold">MongoDB Atlas Primary Active</p>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {databaseData.health?.pingLatencyMs ?? 0}ms
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                  {databaseData.health?.status === "ONLINE"
+                    ? "MongoDB Primary Active"
+                    : databaseData.health?.status === "DEGRADED"
+                      ? "High database ping latency (>200ms)"
+                      : "Database ping failed or timed out"}
+                </p>
               </div>
 
               <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Collections</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Sampled Collections</span>
                 <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
-                  {databaseData.health?.totalCollections || 0}
+                  {databaseData.health?.totalCollections ?? 0}
                 </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                  Core Prisma models verified
+                </p>
               </div>
 
               <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Backup Size</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Slow Queries (1h)</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {databaseData.health?.slowQueriesCount ?? 0}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                  Slow API/DB traces in past hour
+                </p>
+              </div>
+
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Latest Backup Size</span>
                 <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
                   {formatBytes(databaseData.health?.lastSuccessfulBackup?.byteSize || 0)}
                 </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                  {databaseData.health?.lastSuccessfulBackup?.createdAt
+                    ? `Completed ${new Date(databaseData.health.lastSuccessfulBackup.createdAt).toLocaleString()}`
+                    : "No completed backup found"}
+                </p>
               </div>
+            </div>
+
+            {databaseData.health?.lastFailedBackup && (
+              <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start gap-3">
+                <ExclamationTriangleIcon className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                <div className="text-xs">
+                  <div className="font-bold text-rose-600 dark:text-rose-400">
+                    Last Failed Backup ({new Date(databaseData.health.lastFailedBackup.createdAt).toLocaleString()})
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 mt-0.5 font-mono">
+                    {databaseData.health.lastFailedBackup.error}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {databaseData.health?.collections?.length > 0 && (
+              <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <CircleStackIcon className="w-5 h-5 text-indigo-500" />
+                  Primary Collection Counts
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                  {databaseData.health.collections.map((col: any) => (
+                    <div key={col.name} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">{col.name}</div>
+                      <div className="text-lg font-black text-slate-900 dark:text-white font-mono mt-1">
+                        {Number(col.estimatedCount || 0).toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">Recent Database Backups</h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                  {databaseData.recentBackups?.length || 0} recent runs
+                </span>
+              </div>
+              {databaseData.recentBackups?.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <tr>
+                        <th className="py-3 px-4">Type</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Size</th>
+                        <th className="py-3 px-4">Created</th>
+                        <th className="py-3 px-4">Verified</th>
+                        <th className="py-3 px-4">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                      {databaseData.recentBackups.map((b: any) => (
+                        <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                          <td className="py-2.5 px-4 font-sans font-bold text-slate-900 dark:text-white">{b.backupType}</td>
+                          <td className="py-2.5 px-4 font-sans">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(b.status === "COMPLETED" || b.status === "VERIFIED" ? "PASSED" : b.status === "FAILED" ? "CRITICAL" : "WARNING")}`}>
+                              {b.status}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4">{formatBytes(b.backupSizeBytes || 0)}</td>
+                          <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{new Date(b.createdAt).toLocaleString()}</td>
+                          <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{b.verifiedAt ? new Date(b.verifiedAt).toLocaleString() : "-"}</td>
+                          <td className="py-2.5 px-4 font-sans text-rose-500 truncate max-w-[240px]">{b.failureReason || "-"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No backup records found in DatabaseBackup.</p>
+              )}
             </div>
           </div>
         )}
@@ -966,11 +1107,10 @@ export default function ObservabilityPortalClient() {
                         <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{q.delayed}</td>
                         <td className="py-2.5 px-4 font-sans">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              q.isHealthy
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${q.isHealthy
                                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                                 : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
-                            }`}
+                              }`}
                           >
                             {q.isHealthy ? "HEALTHY" : "BACKLOG"}
                           </span>
@@ -1012,11 +1152,10 @@ export default function ObservabilityPortalClient() {
                   <button
                     key={st}
                     onClick={() => setErrorStatusFilter(st)}
-                    className={`px-3 py-1 rounded-lg text-[11px] transition-all ${
-                      errorStatusFilter === st
+                    className={`px-3 py-1 rounded-lg text-[11px] transition-all ${errorStatusFilter === st
                         ? "bg-indigo-600 text-white"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
+                      }`}
                   >
                     {st}
                   </button>
@@ -1076,6 +1215,354 @@ export default function ObservabilityPortalClient() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* 9. AUTH & OAUTH TAB */}
+        {activeTab === "auth" && authData && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Total Users</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {(authData.metrics?.totalUsers ?? 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Active Sessions</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {(authData.metrics?.activeSessions ?? 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Auth Attempts (24h)</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {authData.metrics?.authAttempts24h ?? 0}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                  Avg duration: {authData.metrics?.avgAuthDurationMs ?? 0}ms
+                </p>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Auth Failure Rate</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {authData.metrics?.failureRatePercent ?? 0}%
+                </div>
+                <p className="text-[11px] text-rose-500 mt-1 font-bold">
+                  {authData.metrics?.failedAttempts24h ?? 0} failed in 24h
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <LockClosedIcon className="w-5 h-5 text-indigo-500" />
+                  Recent Authentication & OAuth Requests (24h)
+                </h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                  {authData.recentAuthRequests?.length || 0} tracked requests
+                </span>
+              </div>
+              {authData.recentAuthRequests?.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <tr>
+                        <th className="py-3 px-4">Time</th>
+                        <th className="py-3 px-4">Method</th>
+                        <th className="py-3 px-4">Route</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Duration</th>
+                        <th className="py-3 px-4">Error</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                      {authData.recentAuthRequests.map((r: any) => (
+                        <tr key={r.requestId} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                          <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{new Date(r.timestamp).toLocaleTimeString()}</td>
+                          <td className="py-2.5 px-4 font-bold">{r.method}</td>
+                          <td className="py-2.5 px-4 text-slate-900 dark:text-white">{r.route}</td>
+                          <td className="py-2.5 px-4">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${r.statusCode >= 400 ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"}`}>
+                              {r.statusCode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4">{r.durationMs}ms</td>
+                          <td className="py-2.5 px-4 font-sans text-rose-500 truncate max-w-[240px]">{r.errorMessage || "-"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No sampled or failed auth requests recorded in the past 24 hours.</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 10. PAYMENTS & WEBHOOKS TAB */}
+        {activeTab === "payments" && paymentsData && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Payments (7d)</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {(paymentsData.summary?.totalPayments7d ?? 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Successful (7d)</span>
+                <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                  {(paymentsData.summary?.successfulPayments7d ?? 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Failed (7d)</span>
+                <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1">
+                  {(paymentsData.summary?.failedPayments7d ?? 0).toLocaleString()}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-bold">
+                  Failure rate: {paymentsData.summary?.failureRatePercent ?? 0}%
+                </p>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Webhooks Tracked (7d)</span>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                  {paymentsData.summary?.webhookEventsTracked ?? 0}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <CreditCardIcon className="w-5 h-5 text-indigo-500" />
+                  Recent Payments
+                </h3>
+                {paymentsData.recentPayments?.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                      <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="py-2.5 px-3">Provider</th>
+                          <th className="py-2.5 px-3">Amount</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                        {paymentsData.recentPayments.map((p: any) => (
+                          <tr key={p.id}>
+                            <td className="py-2 px-3 font-sans font-bold text-slate-900 dark:text-white">{p.paymentMethod || p.provider || "UNKNOWN"}</td>
+                            <td className="py-2 px-3">{p.amount ?? 0}</td>
+                            <td className="py-2 px-3 font-sans">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(["SUCCESS", "PAID", "COMPLETED"].includes(p.status) ? "PASSED" : ["FAILED", "REJECTED", "CANCELLED"].includes(p.status) ? "CRITICAL" : "WARNING")}`}>
+                                {p.status}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-slate-500 dark:text-slate-400">{p.createdAt ? new Date(p.createdAt).toLocaleString() : "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">No recent payment records found.</p>
+                )}
+              </div>
+
+              <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">Recent Webhook Requests (7d)</h3>
+                {paymentsData.recentWebhooks?.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                      <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="py-2.5 px-3">Route</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Latency</th>
+                          <th className="py-2.5 px-3">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                        {paymentsData.recentWebhooks.map((w: any) => (
+                          <tr key={w.requestId}>
+                            <td className="py-2 px-3 text-slate-900 dark:text-white truncate max-w-[180px]">{w.route}</td>
+                            <td className="py-2 px-3">{w.statusCode}</td>
+                            <td className="py-2 px-3">{w.durationMs}ms</td>
+                            <td className="py-2 px-3 text-slate-500 dark:text-slate-400">{new Date(w.timestamp).toLocaleTimeString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">No webhook requests recorded in the past 7 days.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 11. EXTERNAL APIS TAB */}
+        {activeTab === "dependencies" && dependenciesData && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GlobeAltIcon className="w-5 h-5 text-indigo-500" />
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">External API & Gateway Probes</h3>
+              </div>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                {dependenciesData.dependencies?.filter((d: any) => d.isAvailable).length || 0} / {dependenciesData.dependencies?.length || 0} reachable
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {dependenciesData.dependencies?.map((dep: any) => (
+                <div
+                  key={dep.serviceName}
+                  className="p-5 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{dep.category}</span>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">{dep.displayName}</h4>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(dep.isAvailable ? "REACHABLE" : "CRITICAL")}`}>
+                      {dep.isAvailable ? "ONLINE" : "DOWN"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-mono text-slate-600 dark:text-slate-300">
+                    <span>Latency: <strong>{dep.latencyMs}ms</strong></span>
+                    {dep.statusCode && <span>HTTP {dep.statusCode}</span>}
+                  </div>
+                  {dep.errorMessage && (
+                    <p className="text-[11px] text-rose-500 font-mono truncate">{dep.errorMessage}</p>
+                  )}
+                  <div className="text-[10px] text-slate-400">
+                    Checked {new Date(dep.lastCheckedAt).toLocaleTimeString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 12. ALERTS & INCIDENTS TAB */}
+        {activeTab === "alerts" && (
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <BellAlertIcon className="w-5 h-5 text-amber-500" />
+                  Automated Alert Rules
+                </h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                  {alertsData?.alerts?.length || 0} configured rules
+                </span>
+              </div>
+              {alertsData?.alerts?.length > 0 ? (
+                <div className="space-y-3">
+                  {alertsData.alerts.map((alert: any) => (
+                    <div
+                      key={alert.id}
+                      className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(alert.state === "TRIGGERED" ? "CRITICAL" : alert.state === "ACKNOWLEDGED" ? "WARNING" : "OK")}`}>
+                            {alert.state}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {alert.severity}
+                          </span>
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{alert.name}</h4>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {alert.description} • Rule: <code className="font-mono">{alert.metric} {alert.condition} {alert.threshold}</code>
+                          {alert.lastValue !== null && alert.lastValue !== undefined ? ` • Last value: ${alert.lastValue}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {alert.state === "TRIGGERED" && (
+                          <button
+                            onClick={() => handleAlertAction(alert.id, { action: "acknowledge" })}
+                            className="px-3 py-1 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        {(alert.state === "TRIGGERED" || alert.state === "ACKNOWLEDGED") && (
+                          <button
+                            onClick={() => handleAlertAction(alert.id, { action: "resolve" })}
+                            className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                          >
+                            Resolve
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleAlertAction(alert.id, { enabled: !alert.enabled })}
+                          className="px-3 py-1 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:opacity-80"
+                        >
+                          {alert.enabled ? "Disable" : "Enable"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">Loading alert rules...</p>
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">Technical Incidents & Post-Mortems</h3>
+                <button
+                  onClick={() => setShowIncidentModal(true)}
+                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  Log Incident
+                </button>
+              </div>
+              {incidentsData?.incidents?.length > 0 ? (
+                <div className="space-y-3">
+                  {incidentsData.incidents.map((inc: any) => (
+                    <div
+                      key={inc.id}
+                      className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(inc.status === "RESOLVED" ? "OK" : inc.severity === "CRITICAL" ? "CRITICAL" : "WARNING")}`}>
+                            {inc.status}
+                          </span>
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{inc.title}</h4>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{inc.description}</p>
+                        <p className="text-[11px] text-slate-400">
+                          Started {new Date(inc.startedAt).toLocaleString()}
+                          {inc.resolvedAt ? ` • Resolved ${new Date(inc.resolvedAt).toLocaleString()}` : ""}
+                        </p>
+                      </div>
+                      {inc.status !== "RESOLVED" && (
+                        <button
+                          onClick={() => handleResolveIncident(inc.id)}
+                          className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 shrink-0"
+                        >
+                          Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No technical incidents logged.</p>
+              )}
             </div>
           </div>
         )}

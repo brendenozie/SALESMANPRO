@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { addDbDuration } from "@/lib/observability/requestTiming";
 
 declare global {
   var prisma: PrismaClient | undefined;
@@ -53,6 +54,21 @@ export const client: OfflinePrismaClient = (globalThis.prisma ||
         ? ["query", "error", "warn"]
         : ["error"],
   })) as OfflinePrismaClient;
+
+if (!globalThis.prisma && typeof (client as any).$use === "function") {
+  try {
+    (client as any).$use(async (params: any, next: (params: any) => Promise<any>) => {
+      const start = Date.now();
+      try {
+        return await next(params);
+      } finally {
+        addDbDuration(Date.now() - start);
+      }
+    });
+  } catch {
+    // Ignore if middleware registration is unsupported
+  }
+}
 
 globalThis.prisma = client as unknown as PrismaClient;
 

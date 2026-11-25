@@ -1317,7 +1317,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
       orderBy: { createdAt: "desc" },
       take: 6,
-      select: { id: true, targetEntityId: true, summary: true, createdAt: true },
+      select: { id: true, title: true, description: true, proposedAction: true, createdAt: true },
     }).catch(() => []),
   ]);
 
@@ -1336,8 +1336,8 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     })),
     pendingApprovals: pendingCourseApprovals.map((a) => ({
       id: a.id,
-      courseId: a.targetEntityId || "",
-      summary: a.summary || "Course review requested",
+      courseId: (a.proposedAction as any)?.courseId || "",
+      summary: a.description || a.title || "Course review requested",
       createdAt: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "",
     })),
   };

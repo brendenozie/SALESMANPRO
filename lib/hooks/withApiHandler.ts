@@ -11,6 +11,7 @@ import {
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { trackRequest } from "@/lib/observability/tracker";
+import { runWithRequestTiming, getAccumulatedDbDuration } from "@/lib/observability/requestTiming";
 import { resolveCorsHeaders } from "@/lib/cors";
 import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
@@ -74,9 +75,11 @@ export function withApiHandler(
   const timeoutMs = options.timeoutMs ?? 15_000;
 
   return async (request: Request, context: HandlerContext = { params: {} }) => {
+    return runWithRequestTiming(async () => {
     const startTime = Date.now();
     const url = new URL(request.url);
     const requestPath = url.pathname;
+    let authDurationMs: number | undefined;
 
     const requestId =
       request.headers.get("x-request-id") ||
@@ -106,6 +109,8 @@ export function withApiHandler(
               route: requestPath,
               statusCode: response.status,
               durationMs,
+              authDurationMs,
+              dbDurationMs: getAccumulatedDbDuration(),
               hostname: url.hostname,
               tenantId: context.companyId,
               userRole: context.user?.role,
@@ -147,7 +152,9 @@ export function withApiHandler(
 
       // --- Auth ---
       if (shouldRequireAuth) {
+        const authStart = Date.now();
         const auth = await verifyAuth(request);
+        authDurationMs = Date.now() - authStart;
 
         if (!auth.success || !auth.user) {
           return sendResponse(
@@ -492,5 +499,6 @@ export function withApiHandler(
         error,
       );
     }
+    });
   };
 }

@@ -215,12 +215,14 @@ export const POST = withApiHandler(
       });
 
       if (!firstStudent) {
+        const randSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
         firstStudent = await prisma.student.create({
           data: {
             companyId,
             firstName: "Little",
             lastName: "Explorer",
             admissionNumber: `PUPIL-${Math.floor(1000 + Math.random() * 9000)}`,
+            loginCode: `PUPIL-${randSuffix}`,
             levelStatus: "ACTIVE",
           },
           select: { id: true },
