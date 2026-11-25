@@ -103,8 +103,8 @@ const Header = () => {
         {/* Main Navigation */}
         <nav
           className={`sticky top-0 z-40 w-full transition-all duration-300 ${isSticky
-              ? "bg-white/95 dark:bg-zinc-950/95 shadow-sm border-b border-zinc-200/80 dark:border-zinc-800/80"
-              : "bg-white dark:bg-zinc-950"
+            ? "bg-white/95 dark:bg-zinc-950/95 shadow-sm border-b border-zinc-200/80 dark:border-zinc-800/80"
+            : "bg-white dark:bg-zinc-950"
             }`}
           style={isSticky ? { willChange: 'transform' } : undefined}
         >
@@ -312,8 +312,8 @@ const DesktopMenu = ({ path }: { path: string }) => {
                   href={resolvedLink}
                   prefetch={false}
                   className={`flex items-center px-4 py-2 rounded-full transition-all gap-2 active:scale-95 ${isActive
-                      ? "bg-amber-500 text-zinc-950 font-bold shadow-sm"
-                      : "hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-amber-500 dark:hover:text-amber-400"
+                    ? "bg-amber-500 text-zinc-950 font-bold shadow-sm"
+                    : "hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-amber-500 dark:hover:text-amber-400"
                     }`}
                 >
                   <span className={isActive ? "opacity-100" : "opacity-70"}>{icon}</span> {name}
@@ -392,14 +392,10 @@ const MobileMenu = ({ setIsMobileMenuOpen }: any) => {
 /* --- UPDATED CREATIVE 5-ITEM BOTTOM NAV BAR --- */
 
 const BottomNav = ({ path }: { path: string }) => {
-  const router = useRouter();
-  const { cart, setIsCartOpen } = useStateContext();
-  const cartItemCount = cart?.reduce((acc: number, item: any) => acc + (item.quantity || 1), 0) || 0;
-
   const items = [
     { name: "Home", icon: HomeIcon, link: "/" },
     { name: "Reels", icon: FilmIcon, link: "/ghuba/feed" },
-    { name: "Cart", icon: ShoppingBagIcon, link: "#cart", isAction: true },
+    { name: "Sell", icon: PlusIcon, link: "/ghuba/seller", isAction: true },
     { name: "Explore", icon: MagnifyingGlassIcon, link: "/ghuba/productlist" },
     { name: "Profile", icon: UserIcon, link: "/ghuba/profile" },
   ];
@@ -408,7 +404,10 @@ const BottomNav = ({ path }: { path: string }) => {
     <div className="fixed bottom-4 left-0 w-full z-50 md:hidden px-4 pointer-events-none">
       <nav className="pointer-events-auto max-w-md mx-auto bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 rounded-full shadow-lg shadow-black/10 dark:shadow-black/40 flex items-center justify-around px-2 py-1.5 relative overflow-visible">
         {items.map(({ name, icon: Icon, link, isAction }) => {
-          const isActive = link && (path === link || (link !== "/" && path?.startsWith(link)));
+          const resolvedLink = resolveSiteAwareLink(path, link);
+          const isActive =
+            resolvedLink &&
+            (path === resolvedLink || (resolvedLink !== "/" && path?.startsWith(resolvedLink)));
 
           if (isAction) {
             return (
@@ -416,31 +415,26 @@ const BottomNav = ({ path }: { path: string }) => {
                 key={name}
                 className="relative flex flex-col items-center justify-center w-14"
               >
-                {/* Floating Cart FAB */}
-                <button
+                {/* Floating Start Selling (+) FAB */}
+                <Link
+                  href={resolvedLink}
+                  prefetch={true}
+                  aria-label="Start Selling on Ghuba"
                   onClick={() => {
                     tracker.track({
-                      eventType: InteractionEventType.CART_OPEN,
+                      eventType: InteractionEventType.PRODUCT_VIEW,
                       channel: InteractionChannel.GHUBA,
-                      metadata: { cartItemCount, source: "mobile_bottom_nav_fab" },
+                      metadata: { source: "mobile_bottom_nav_sell_fab" },
                     });
-                    setIsCartOpen(true);
                   }}
-                  type="button"
-                  aria-label="View Shopping Cart"
                   className="group relative -top-5 flex items-center justify-center outline-none transition-transform duration-200 active:scale-90"
                 >
                   <div className="w-13 h-13 rounded-full bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-500 p-0.5 shadow-md shadow-orange-500/30 group-hover:shadow-orange-500/50 transition-shadow">
                     <div className="w-full h-full rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center border-2 border-white dark:border-zinc-900 relative">
-                      <Icon className="w-6 h-6 text-white stroke-[2.5]" />
-                      {cartItemCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 bg-zinc-900 text-amber-400 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-zinc-900 shadow">
-                          {cartItemCount > 99 ? '99+' : cartItemCount}
-                        </span>
-                      )}
+                      <Icon className="w-6 h-6 text-white stroke-[2.75]" />
                     </div>
                   </div>
-                </button>
+                </Link>
                 <span className="absolute bottom-0 text-[10px] font-bold text-amber-600 dark:text-amber-400 tracking-tight">
                   {name}
                 </span>
@@ -451,7 +445,7 @@ const BottomNav = ({ path }: { path: string }) => {
           return (
             <Link
               key={name}
-              href={link}
+              href={resolvedLink}
               prefetch={true}
               className="relative group flex flex-col items-center justify-center w-14 h-11 transition-all duration-200 active:scale-95"
             >
@@ -461,16 +455,16 @@ const BottomNav = ({ path }: { path: string }) => {
               >
                 <Icon
                   className={`w-5 h-5 transition-colors duration-200 ${isActive
-                      ? "text-amber-500 stroke-[2.5]"
-                      : "text-zinc-500 dark:text-zinc-400 stroke-[1.8] group-hover:text-zinc-800 dark:group-hover:text-zinc-200"
+                    ? "text-amber-500 stroke-[2.5]"
+                    : "text-zinc-500 dark:text-zinc-400 stroke-[1.8] group-hover:text-zinc-800 dark:group-hover:text-zinc-200"
                     }`}
                 />
               </div>
 
               <span
                 className={`text-[9px] font-medium tracking-tight transition-all duration-200 mt-0.5 ${isActive
-                    ? "text-amber-600 dark:text-amber-400 font-semibold"
-                    : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300"
+                  ? "text-amber-600 dark:text-amber-400 font-semibold"
+                  : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300"
                   }`}
               >
                 {name}

@@ -78,11 +78,107 @@ const CategoriesGrid = ({ categories }: any) => {
 // --- REFINED SLIDE CARD (UPDATED WITH NEW DATA STRUCTURE) ---
 const SlideCard = ({ slide, isPriority, index = 0 }: any) => {
   const router = useRouter();
+  const mobileImage =
+    slide.productImageUrl ||
+    slide.imageUrl ||
+    'https://images.unsplash.com/photo-1587049352846-4a222e784d38?q=80&w=1200&auto=format&fit=crop';
+
+  const handleCtaClick = () => {
+    tracker.track({
+      eventType: InteractionEventType.BANNER_CLICK,
+      channel: InteractionChannel.GHUBA,
+      metadata: {
+        slideId: slide.id,
+        headline: slide.headline,
+        ctaText: slide.ctaText,
+        ctaLink: slide.ctaLink,
+      },
+    });
+    if (slide.trackingPayload) {
+      fetch('/api/ads/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'CLICK',
+          campaignId: slide.trackingPayload.campaignId,
+          creativeId: slide.trackingPayload.creativeId,
+          placementCode: slide.trackingPayload.placementCode || 'GHUBA_HOMEPAGE_HERO',
+        }),
+      }).catch(() => { });
+    }
+    router.push(slide.ctaLink || '/ghuba/productlist');
+  };
 
   return (
-    <div className="px-2">
+    <div className="px-1 md:px-2">
+      {/* Mobile Compact Hero Card (matches Flutter _DbHeroCarousel) */}
       <div
-        className="relative w-full min-h-[500px] md:h-[600px] flex flex-col md:flex-row overflow-hidden group 
+        onClick={handleCtaClick}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') handleCtaClick();
+        }}
+        className="md:hidden relative w-full h-[196px] rounded-[20px] bg-[#0F172A] overflow-hidden shadow-lg shadow-black/15 cursor-pointer"
+      >
+        <Image
+          decoding="async"
+          src={mobileImage}
+          fill
+          alt={slide.headline || "Ghuba Featured"}
+          priority={isPriority}
+          sizes="100vw"
+          quality={70}
+          className="object-cover"
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(9,14,22,0.92) 0%, rgba(9,14,22,0.67) 58%, rgba(9,14,22,0.20) 100%)",
+          }}
+        />
+        <div className="relative z-10 h-full p-[18px] flex flex-col justify-between">
+          <div>
+            {slide.badgeText ? (
+              <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-[9.5px] font-extrabold uppercase tracking-wider max-w-[85%] truncate">
+                {slide.badgeText}
+              </span>
+            ) : (
+              <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-[9.5px] font-extrabold uppercase tracking-wider">
+                Exclusive Deal
+              </span>
+            )}
+          </div>
+
+          <div className="max-w-[78%]">
+            <h2 className="text-white text-[18px] font-extrabold leading-[1.15] tracking-tight line-clamp-2">
+              {String(slide.headline || "").replace(/\n/g, " ")}
+            </h2>
+            {slide.subline && (
+              <p className="mt-1 text-white/85 text-xs line-clamp-1">
+                {slide.subline}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white text-amber-700 text-[11.5px] font-extrabold shadow-sm">
+              <span>{slide.ctaText || "Shop Now"}</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+            </span>
+            {slide.price && (
+              <span className="text-amber-300 text-xs font-extrabold tracking-tight truncate">
+                {slide.price}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Hero Card (unchanged) */}
+      <div
+        className="hidden md:flex relative w-full min-h-[500px] md:h-[600px] flex-col md:flex-row overflow-hidden group 
                    bg-zinc-50 dark:bg-zinc-950 
                    rounded-[2.5rem] md:rounded-[4rem] 
                    border border-zinc-200 dark:border-zinc-800 
@@ -111,7 +207,7 @@ const SlideCard = ({ slide, isPriority, index = 0 }: any) => {
 
         {/* Content */}
         <div className="relative z-20 w-full md:w-1/2 p-8 sm:p-12 md:p-24 flex flex-col justify-center order-2 md:order-1">
-          
+
           <EditableElement
             targetId={`ghuba.home.hero.slides.${index}.badgeText`}
             label={`Slide ${index + 1} Badge`}
@@ -156,38 +252,14 @@ const SlideCard = ({ slide, isPriority, index = 0 }: any) => {
               defaultValue={slide.ctaText || "Shop Now"}
             >
               <button
-                onClick={() => {
-                  tracker.track({
-                    eventType: InteractionEventType.BANNER_CLICK,
-                    channel: InteractionChannel.GHUBA,
-                    metadata: {
-                      slideId: slide.id,
-                      headline: slide.headline,
-                      ctaText: slide.ctaText,
-                      ctaLink: slide.ctaLink,
-                    },
-                  });
-                  if (slide.trackingPayload) {
-                    fetch('/api/ads/track', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        type: 'CLICK',
-                        campaignId: slide.trackingPayload.campaignId,
-                        creativeId: slide.trackingPayload.creativeId,
-                        placementCode: slide.trackingPayload.placementCode || 'GHUBA_HOMEPAGE_HERO',
-                      }),
-                    }).catch(() => {});
-                  }
-                  router.push(slide.ctaLink || '/ghuba/productlist');
-                }}
+                onClick={handleCtaClick}
                 className="w-full sm:w-auto px-8 py-4 bg-amber-500 text-white font-black uppercase tracking-widest text-[10px] rounded-2xl flex items-center justify-center gap-3 shadow-lg shadow-amber-500/20 hover:scale-105 active:scale-95 transition-transform duration-300"
               >
                 <span>{slide.ctaText || "Shop Now"}</span>
                 <ArrowRightIcon className="w-4 h-4" />
               </button>
             </EditableElement>
-            
+
             {/* Added Price rendering from new structure */}
             {slide.price && (
               <EditableElement
@@ -291,21 +363,21 @@ const BannerSlider = ({ categories = [], pageData }: { categories: any[], pageDa
     autoplaySpeed: 5000,
     prevArrow: <CustomPrevArrow />,
     nextArrow: <CustomNextArrow />,
-    appendDots: (dots: any) => <div style={{ bottom: "40px" }} className="custom-dots">{dots}</div>,
+    appendDots: (dots: any) => <div className="custom-dots !static mt-2 md:!absolute md:!bottom-10 md:mt-0">{dots}</div>,
   };
 
   return (
     <>
       <section className="bg-white dark:bg-[#080808] pt-4 pb-8 md:pb-12">
         <div className="max-w-[1600px] mx-auto px-4">
-          
+
           {/* 1. Hero Promo Slider - Top Placement for Immediate Engagement & LCP */}
           <div className="mb-8 md:mb-12">
             <Slider {...settings}>
               {promoSlides.map((slide: any, index: number) => (
-                <SlideCard 
-                  key={slide.id || index} 
-                  slide={slide} 
+                <SlideCard
+                  key={slide.id || index}
+                  slide={slide}
                   index={index}
                   isPriority={index === 0} // Highest priority for LCP
                 />
