@@ -90,6 +90,7 @@ export const SHARED_SPECIFICATION_FIELDS = new Set<string>([
   "brand",
   "model",
   "condition",
+  "categoryAttributes",
   "dimensions",
   "weight",
   "material",

@@ -64,6 +64,10 @@ import {
   withCapabilities,
 } from "@/lib/ghuba-product-type";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
+import {
+  resolveCategoryAttributes,
+  extractUnifiedAttributesFromRecord,
+} from "@/lib/marketplace/categoryAttributeRegistry";
 
 export type { ProductType, ProductCapabilities, ProductWithCapabilities };
 
@@ -594,6 +598,39 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           <StatItem icon={<ClockIcon className="w-5 h-5 text-amber-500" />} label="Duration" value={listing.duration || "Flexible"} />
           <StatItem icon={<MapPinIcon className="w-5 h-5 text-amber-500" />} label="Location" value={locationData.name || listing.locationName || "On-Demand / Remote"} />
           <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-amber-500" />} label="Availability" value={listing.status === "ACTIVE" ? "Open Now" : "Closed"} />
+        </div>
+      );
+    }
+
+    const unified = extractUnifiedAttributesFromRecord(listing as any);
+    const schema = resolveCategoryAttributes(listing.category, (listing as any).subCategoryName);
+    const publicSpecs = schema
+      .filter((a) => !a.isPrivate && a.showOnDetailPage !== false)
+      .map((a) => {
+        const raw = unified[a.key] ?? (a.columnName ? unified[a.columnName] : undefined);
+        if (raw === undefined || raw === null || raw === "" || (Array.isArray(raw) && raw.length === 0)) {
+          return null;
+        }
+        const display = Array.isArray(raw)
+          ? raw.join(", ")
+          : typeof raw === "boolean"
+          ? raw ? "Yes" : "No"
+          : String(raw);
+        return { key: a.key, label: a.label, value: display };
+      })
+      .filter(Boolean) as Array<{ key: string; label: string; value: string }>;
+
+    if (publicSpecs.length > 0) {
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-6 bg-slate-100/70 dark:bg-zinc-900/60 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm backdrop-blur-md">
+          {publicSpecs.slice(0, 12).map((spec) => (
+            <StatItem
+              key={spec.key}
+              icon={<TagIcon className="w-4 h-4 text-amber-500" />}
+              label={spec.label}
+              value={spec.value}
+            />
+          ))}
         </div>
       );
     }

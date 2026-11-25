@@ -20,6 +20,11 @@ import {
 } from "@heroicons/react/24/outline";
 import GhubaImageUploader from "./GhubaImageUploader";
 import GhubaCategoryPicker, { CategoryOption } from "./GhubaCategoryPicker";
+import DynamicCategoryAttributesForm, { ListingCompletenessBar } from "./DynamicCategoryAttributesForm";
+import {
+  extractUnifiedAttributesFromRecord,
+  validateAndSplitListingAttributes,
+} from "@/lib/marketplace/categoryAttributeRegistry";
 import { uploadPrivateDigitalAssets } from "@/lib/digital-products/client-upload";
 
 export interface ListingItemData {
@@ -98,6 +103,10 @@ export default function GhubaQuickListingModal({
   const [error, setError] = useState<string | null>(null);
   const [limitExceeded, setLimitExceeded] = useState(false);
 
+  // Dynamic category-specific attributes
+  const [attributes, setAttributes] = useState<Record<string, any>>({});
+  const [attrErrors, setAttrErrors] = useState<Record<string, string>>({});
+
   // 1. Load Categories API
   useEffect(() => {
     let isMounted = true;
@@ -138,6 +147,8 @@ export default function GhubaQuickListingModal({
       setPrice(String(editingListing.sellingPrice || ""));
       setStock(String(editingListing.quantity ?? "1"));
       setDescription(editingListing.description || "");
+      setAttributes(extractUnifiedAttributesFromRecord(editingListing as any));
+      setAttrErrors({});
 
       // Normalize images, videos, and digital docs
       const normalizedImgs = (Array.isArray(editingListing.images) ? editingListing.images : [])
@@ -294,6 +305,26 @@ export default function GhubaQuickListingModal({
         setError("Please enter a valid price in KES.");
         return;
       }
+      const finalSubCat = isCustomSubCategory ? customSubCategory.trim() : subCategoryName.trim();
+      const finalBr = isCustomBrand ? customBrand.trim() : brand.trim();
+      const validation = validateAndSplitListingAttributes(
+        selectedCategoryName || activeCategory?.name,
+        finalSubCat,
+        {
+          ...attributes,
+          categoryAttributes: attributes,
+          brand: finalBr || attributes.brand,
+          make: attributes.make || finalBr,
+        },
+        { strictRequired: true }
+      );
+      if (!validation.valid) {
+        setAttrErrors(validation.errors);
+        const firstErr = Object.values(validation.errors)[0] || "Please complete required category specifications.";
+        setError(firstErr);
+        return;
+      }
+      setAttrErrors({});
       setCurrentStep(3);
     }
   };
@@ -324,13 +355,15 @@ export default function GhubaQuickListingModal({
         category: selectedCategoryName || activeCategory?.name || "General Retail",
         productCategoryId: activeCategory?.id || undefined,
         subCategoryName: finalSubCategory || undefined,
-        brand: finalBrand || undefined,
+        brand: finalBrand || attributes.make || attributes.brand || undefined,
         description: description.trim(),
         images,
         videos,
         ebooks,
         itemType,
         companyId: companyId || undefined,
+        ...attributes,
+        categoryAttributes: attributes,
       };
 
       let res: Response;
@@ -706,6 +739,42 @@ export default function GhubaQuickListingModal({
                       </p>
                     </div>
 
+                    <DynamicCategoryAttributesForm
+                      category={selectedCategoryName || activeCategory?.name || ""}
+                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
+                      values={{
+                        ...attributes,
+                        brand: (isCustomBrand ? customBrand : brand) || attributes.brand || "",
+                        make: attributes.make || (isCustomBrand ? customBrand : brand) || "",
+                      }}
+                      onChange={(key, val) => {
+                        setAttributes((prev) => ({ ...prev, [key]: val }));
+                        if (key === "make" || key === "brand") {
+                          setBrand(String(val));
+                        }
+                        if (attrErrors[key]) {
+                          setAttrErrors((prev) => {
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                        }
+                      }}
+                      mode="quick"
+                      errors={attrErrors}
+                    />
+
+                    <ListingCompletenessBar
+                      name={title}
+                      category={selectedCategoryName || activeCategory?.name}
+                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
+                      description={description}
+                      price={price}
+                      quantity={stock}
+                      images={images}
+                      attributes={attributes}
+                    />
+
                     <div>
                       <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
                         Item Title <span className="text-amber-500">*</span>
@@ -820,6 +889,42 @@ export default function GhubaQuickListingModal({
                         )}
                       </div>
                     </div>
+
+                    <DynamicCategoryAttributesForm
+                      category={selectedCategoryName || activeCategory?.name || ""}
+                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
+                      values={{
+                        ...attributes,
+                        brand: (isCustomBrand ? customBrand : brand) || attributes.brand || "",
+                        make: attributes.make || (isCustomBrand ? customBrand : brand) || "",
+                      }}
+                      onChange={(key, val) => {
+                        setAttributes((prev) => ({ ...prev, [key]: val }));
+                        if (key === "make" || key === "brand") {
+                          setBrand(String(val));
+                        }
+                        if (attrErrors[key]) {
+                          setAttrErrors((prev) => {
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                        }
+                      }}
+                      mode="quick"
+                      errors={attrErrors}
+                    />
+
+                    <ListingCompletenessBar
+                      name={title}
+                      category={selectedCategoryName || activeCategory?.name}
+                      subCategoryName={isCustomSubCategory ? customSubCategory : subCategoryName}
+                      description={description}
+                      price={price}
+                      quantity={stock}
+                      images={images}
+                      attributes={attributes}
+                    />
 
                     <div>
                       <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">

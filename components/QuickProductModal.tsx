@@ -19,6 +19,7 @@ import {
 import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaUploadGateway";
 import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScannerModal";
 import ManageSuppliersModal from "@/components/suppliers/ManageSuppliersModal";
+import DynamicCategoryAttributesForm from "@/components/ghuba/seller/DynamicCategoryAttributesForm";
 import { IStoreCategory } from "@/types/typings";
 
 interface QuickProductModalProps {
@@ -56,6 +57,7 @@ export default function QuickProductModal({
   const [images, setImages] = useState<UploadedMediaItem[]>([]);
   const [showMediaUpload, setShowMediaUpload] = useState(false);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
+  const [attributes, setAttributes] = useState<Record<string, any>>({});
 
   // Optional Supplier state
   const [supplierId, setSupplierId] = useState<string>("");
@@ -154,10 +156,12 @@ export default function QuickProductModal({
         costPrice: parsedCostPrice,
         finalPrice: parsedSellingPrice,
         quantity: parsedQuantity,
-        model: sku.trim() || undefined,
+        model: attributes.model || sku.trim() || undefined,
         publishToMarketplace,
         images: images.map((img) => img.url),
         companyId,
+        ...attributes,
+        ...(Object.keys(attributes).length > 0 ? { categoryAttributes: attributes } : {}),
       };
 
       const idempotencyKey =
@@ -201,6 +205,7 @@ export default function QuickProductModal({
         setQuantity("1");
         setSku("");
         setImages([]);
+        setAttributes({});
         titleInputFocus();
       } else {
         onClose();
@@ -474,6 +479,19 @@ export default function QuickProductModal({
               />
             </div>
           </div>
+
+          {publishToMarketplace && (
+            <DynamicCategoryAttributesForm
+              category={category}
+              subCategoryName={subCategoryName}
+              values={{ ...attributes, brand: brand || attributes.brand || "" }}
+              onChange={(key, val) => {
+                setAttributes((prev) => ({ ...prev, [key]: val }));
+                if (key === "make" || key === "brand") setBrand(String(val));
+              }}
+              mode="quick"
+            />
+          )}
 
           {/* Optional Media Dropdown */}
           <div className="pt-2">

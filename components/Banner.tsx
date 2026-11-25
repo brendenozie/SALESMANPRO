@@ -343,16 +343,7 @@ export default function HeroSection() {
         <div className="lg:col-span-6 space-y-7 text-left">
           {/* Brand Wordmark Lockup */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-slate-950 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center font-black text-base tracking-tighter shadow-xs">
-              SP
-            </div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white">
-                SalesmanPro
-              </span>
-              <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-                |
-              </span>
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                 POS, Storefront &amp; M-PESA Operations
               </span>
@@ -475,8 +466,8 @@ export default function HeroSection() {
                   type="button"
                   onClick={() => handleSectorSelect(idx)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${active
-                      ? "bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white"
-                      : "bg-white dark:bg-[#111622] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600"
+                    ? "bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white"
+                    : "bg-white dark:bg-[#111622] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600"
                     }`}
                 >
                   {item.label}

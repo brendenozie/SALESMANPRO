@@ -2,10 +2,17 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import {
+  resolveCategoryAttributes,
+  resolveCanonicalCategoryKey,
+  CATEGORY_ATTRIBUTE_REGISTRY,
+  getModelsForBrand,
+} from "@/lib/marketplace/categoryAttributeRegistry";
+import type { CategoryAttributeDefinition } from "@/lib/marketplace/categoryAttributeTypes";
 
 export const dynamic = "force-dynamic";
 
-const CACHE_KEY = "ghuba:store-categories:unified:v2";
+const CACHE_KEY = "ghuba:store-categories:unified:v3";
 const CACHE_TTL_SECONDS = 300; // 5 minutes
 
 export interface GhubaCategoryDTO {
@@ -16,6 +23,13 @@ export interface GhubaCategoryDTO {
   image?: string | null;
   subcategories: string[];
   brands: string[];
+  canonicalKey?: string | null;
+  supportsBrand?: boolean;
+  supportsCondition?: boolean;
+  supportsLocation?: boolean;
+  supportsDelivery?: boolean;
+  attributeSchema?: CategoryAttributeDefinition[];
+  brandModels?: Record<string, string[]>;
 }
 
 const DEFAULT_CATEGORY_METADATA: Record<string, { subcategories: string[]; brands: string[] }> = {
@@ -295,6 +309,7 @@ export async function GET() {
         image: true,
         subcategories: true,
         allBrands: true,
+        attributes: true,
       },
       orderBy: { name: "asc" },
     });
@@ -329,6 +344,7 @@ export async function GET() {
           image: pc.image || null,
           subcategories,
           brands,
+          attributeSchema: resolveCategoryAttributes(trimmed, null, pc.attributes),
         });
       }
     });
@@ -386,14 +402,36 @@ export async function GET() {
       });
     }
 
-    const categories = Array.from(categoryMap.values()).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    const categories = Array.from(categoryMap.values())
+      .map((cat) => {
+        const canonicalKey = resolveCanonicalCategoryKey(cat.name);
+        const schemaDef = canonicalKey ? CATEGORY_ATTRIBUTE_REGISTRY[canonicalKey] : null;
+        const attributeSchema =
+          cat.attributeSchema && cat.attributeSchema.length > 0
+            ? cat.attributeSchema
+            : resolveCategoryAttributes(cat.name);
+        const brandModels: Record<string, string[]> = {};
+        for (const b of cat.brands || []) {
+          const models = getModelsForBrand(b, cat.name);
+          if (models.length > 0) brandModels[b] = models;
+        }
+        return {
+          ...cat,
+          canonicalKey,
+          supportsBrand: schemaDef?.supportsBrand ?? cat.brands.length > 0,
+          supportsCondition: schemaDef?.supportsCondition ?? true,
+          supportsLocation: schemaDef?.supportsLocation ?? false,
+          supportsDelivery: schemaDef?.supportsDelivery ?? true,
+          attributeSchema,
+          brandModels,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
 
     // Save to cache
     try {
       await cacheSet(CACHE_KEY, categories, CACHE_TTL_SECONDS);
-    } catch {}
+    } catch { }
 
     return NextResponse.json({
       success: true,

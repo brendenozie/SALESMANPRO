@@ -2823,8 +2823,9 @@ model Product {
   // Options & Amenities
   // Stores structured items matching: { category: string, name: string, extraPrice: number }
   // option            Json[]
-  option    Json[] // Generic options (e.g., for configurable products)
-  amenities String[] // Specific for properties/services
+  option            Json[] // Generic options (e.g., for configurable products)
+  amenities         String[] // Specific for properties/services
+  categoryAttributes Json? // Canonical structured category-specific attributes
 
   // Property Specifics
   propertyType   PropertyType? @relation(fields: [propertyTypeId], references: [id])
@@ -4465,7 +4466,8 @@ model marketplaceListings {
   email       String?
   contactName String?
 
-  amenities String[]
+  amenities          String[]
+  categoryAttributes Json? // Canonical structured category-specific attributes
 
   // Marketplace-specific flags/settings
   delivery           Boolean  @default(false)

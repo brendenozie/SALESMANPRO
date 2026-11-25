@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
 import { unpublishProductFromMarketplace, invalidatePublicCaches } from "@/lib/marketplace/publicationService";
+import { validateAndSplitListingAttributes } from "@/lib/marketplace/categoryAttributeRegistry";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -113,6 +114,32 @@ export async function PATCH(
       }
     }
 
+    // Validate & split category-specific attributes (non-destructive merge for existing listings)
+    const effectiveCategory = (body.category || listing.category || "").trim();
+    const effectiveSubCategory =
+      body.subCategoryName !== undefined ? body.subCategoryName : listing.subCategoryName;
+    const attrValidation = validateAndSplitListingAttributes(
+      effectiveCategory,
+      effectiveSubCategory,
+      body,
+      { strictRequired: false }
+    );
+    if (!attrValidation.valid) {
+      const firstErr = Object.values(attrValidation.errors)[0] || "Invalid category specification.";
+      return NextResponse.json(
+        { error: firstErr, fieldErrors: attrValidation.errors },
+        { status: 400 }
+      );
+    }
+
+    Object.assign(updateData, attrValidation.prismaFields);
+    if (Object.keys(attrValidation.categoryAttributes).length > 0) {
+      updateData.categoryAttributes = {
+        ...((listing.categoryAttributes as Record<string, any>) || {}),
+        ...attrValidation.categoryAttributes,
+      };
+    }
+
     const updated = await prisma.marketplaceListings.update({
       where: { id },
       data: updateData,
@@ -120,7 +147,7 @@ export async function PATCH(
 
     // Also sync back to internal Product record if attached
     if (listing.productId) {
-      const productUpdate: any = {};
+      const productUpdate: any = { ...attrValidation.prismaFields };
       if (updateData.name) productUpdate.name = updateData.name;
       if (updateData.description !== undefined) productUpdate.description = updateData.description;
       if (updateData.category) productUpdate.category = updateData.category;
@@ -130,6 +157,7 @@ export async function PATCH(
       if (updateData.images) productUpdate.images = updateData.images;
       if (updateData.videos) productUpdate.videos = updateData.videos;
       if (updateData.ebooks) productUpdate.ebooks = updateData.ebooks;
+      if (updateData.categoryAttributes) productUpdate.categoryAttributes = updateData.categoryAttributes;
 
       if (updateData.sellingPrice) {
         productUpdate.sellingPrice = updateData.sellingPrice;
