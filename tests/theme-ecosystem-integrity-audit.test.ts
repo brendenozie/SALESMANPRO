@@ -324,7 +324,10 @@ test("E5: All 3 product/marketplace creation modals wire 1-step private S3 digit
 test("E6: LMS enroll fixes undeclared auth.user bug and syncPayment wires unified Course + Fitness + Digital fulfillment", () => {
   const lmsEnroll = fs.readFileSync(path.join(ROOT, "app", "api", "lms", "enroll", "route.ts"), "utf8");
   assert.ok(!lmsEnroll.includes("auth.user"), "app/api/lms/enroll/route.ts must not reference undeclared auth.user");
-  assert.ok(lmsEnroll.includes("validateAndPricePromoCode"), "LMS enroll must support 100%-off promo codes");
+  assert.ok(
+    lmsEnroll.includes("validateAndPricePromoCode") || lmsEnroll.includes("evaluateCheckoutBenefits"),
+    "LMS enroll must support 100%-off promo codes / benefits"
+  );
 
   const syncPayment = fs.readFileSync(path.join(ROOT, "lib", "payments", "syncPayment.ts"), "utf8");
   assert.ok(syncPayment.includes("fulfillOrderAccessEntitlements"), "syncPayment must call fulfillOrderAccessEntitlements on COMPLETED");
@@ -499,6 +502,30 @@ test("F3: Storefront SSR company-fetcher excludes unpublished draftConfig and ca
 
   const loadStore = fs.readFileSync(path.join(ROOT, "lib", "loadStore.ts"), "utf8");
   assert.ok(loadStore.includes("item.description.length > 280"), "loadStore must trim oversized homepage listing descriptions for fast SSR");
+});
+
+test("F4: Zero 'use client' components import server-only prismadb or node:async_hooks", () => {
+  const offenders: string[] = [];
+  const scan = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name === ".next") continue;
+        scan(full);
+      } else if (/\.(tsx?)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, "utf8").trimStart();
+        if (
+          (content.startsWith('"use client"') || content.startsWith("'use client'")) &&
+          (content.includes("prismadb") || content.includes("node:async_hooks"))
+        ) {
+          offenders.push(path.relative(ROOT, full));
+        }
+      }
+    }
+  };
+  scan(path.join(ROOT, "app"));
+  scan(path.join(ROOT, "components"));
+  assert.deepStrictEqual(offenders, [], `Client files importing prismadb/node:async_hooks: ${offenders.join(", ")}`);
 });
 
 runAllTests().catch((err) => {
