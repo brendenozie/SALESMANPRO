@@ -116,14 +116,13 @@ async function main() {
   // 3. Align the two official demo stores (if present in this DB)
   const schoolDemo = await prisma.company.findFirst({
     where: { slug: "educational-online-courses" },
-    select: { id: true, name: true, variant: true, educationModel: true },
+    select: { id: true, name: true, variant: true },
   });
   if (schoolDemo && schoolDemo.variant !== "School Portal") {
     await prisma.company.update({
       where: { id: schoolDemo.id },
       data: {
         variant: "School Portal",
-        educationModel: schoolDemo.educationModel || "SCHOOL",
       },
     });
     console.log(
