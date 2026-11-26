@@ -314,7 +314,7 @@ test("E5: All 3 product/marketplace creation modals wire 1-step private S3 digit
     const content = fs.readFileSync(path.join(ROOT, rel), "utf8");
     assert.ok(
       content.includes('from "@/lib/digital-products/client-upload"') ||
-        content.includes("from '@/lib/digital-products/client-upload'"),
+      content.includes("from '@/lib/digital-products/client-upload'"),
       `${rel} missing uploadPrivateDigitalAssets import`
     );
     assert.ok(content.includes("uploadPrivateDigitalAssets("), `${rel} missing uploadPrivateDigitalAssets() invocation`);
@@ -464,8 +464,8 @@ test("E9: Storefront QuickBuy wires promo validation & free-claim bypass, and Co
   const promoModal = fs.readFileSync(path.join(ROOT, "app", "admin", "[slug]", "travel-promotions", "PromotionModal.tsx"), "utf8");
   assert.ok(
     promoModal.includes("maxRedemptions") &&
-      promoModal.includes("perUserLimit") &&
-      promoModal.includes("applicableTargetType"),
+    promoModal.includes("perUserLimit") &&
+    promoModal.includes("applicableTargetType"),
     "PromotionModal must expose maxRedemptions, perUserLimit, and applicableTargetType"
   );
 });
