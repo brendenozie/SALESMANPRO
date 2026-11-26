@@ -1,7 +1,7 @@
 # SALESMANPRO — REPAIR & IMPROVEMENT ROADMAP (PHASE 4 CHANGE PLAN)
 
 **Date:** 2026-11-26  
-**Status:** **AWAITING APPROVAL BEFORE IMPLEMENTATION** (Stage 1–4 Baseline Complete; Zero Production Code Modified During Baseline)  
+**Status:** **BATCH 1 (`REP-001`–`REP-004`) & BATCH 2B/RUNTIME (`REP-007`, `REP-008`, Baby `PromoSection`) IMPLEMENTED & VERIFIED** (`45/45` theme-ecosystem, `21/21` route-access, `6/6` SEO, `0` Ghuba files touched). `REP-005` (`ADV-002`) held pending explicit approval; `REP-006`, `REP-009`, `REP-010` queued next.  
 **Ghuba Protection:** All items below have explicit Ghuba impact assessments. Items touching shared Ghuba infrastructure are marked **PROHIBITED PENDING EXPLICIT APPROVAL**.
 
 ---

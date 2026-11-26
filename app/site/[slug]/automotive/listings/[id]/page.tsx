@@ -39,8 +39,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!listing) return { title: "Vehicle Not Found | Auto Deals" };
 
   const seoResult = SEOService.generate({
-    siteType: "GHUBA",
+    siteType: "TENANT_STORE",
     pageType: "VEHICLE",
+    tenant: {
+      id: company.id,
+      slug: company.slug || resolved.slug,
+      domain: company.domain,
+      name: company.name,
+    },
     entity: listing,
     currentPath: `/automotive/listings/${resolved.id}`,
     breadcrumbs: [
@@ -98,12 +104,12 @@ export default async function ListingPage({ params }: PageProps) {
     images: listing.images || [],
     location: listing.location && typeof listing.location === "object"
       ? {
-          ...(listing.location as Record<string, unknown>),
-          createdAt:
-            typeof (listing.location as { createdAt?: unknown }).createdAt === "object"
-              ? ((listing.location as { createdAt?: Date }).createdAt?.toISOString() ?? null)
-              : (listing.location as { createdAt?: unknown }).createdAt,
-        }
+        ...(listing.location as Record<string, unknown>),
+        createdAt:
+          typeof (listing.location as { createdAt?: unknown }).createdAt === "object"
+            ? ((listing.location as { createdAt?: Date }).createdAt?.toISOString() ?? null)
+            : (listing.location as { createdAt?: unknown }).createdAt,
+      }
       : null,
   };
 

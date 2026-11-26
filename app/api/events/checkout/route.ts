@@ -1,5 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withDistributedLock } from "@/lib/idempotency";
 import { z } from "zod";
@@ -59,12 +60,53 @@ async function handlePost(req: Request, context: any) {
 
   const { eventId, buyer, tickets, paymentMethod, companyId: rawCompanyId, paymentData, posSessionId, operatorId, cashierName } =
     parsed.data;
-  const companyId = context.companyId || context.user?.companyId || rawCompanyId;
 
-  // 1. Fetch all requested tickets in a single batch query
+  // 0. Authoritative Event & Tenant Resolution
+  const dbEvent = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, companyId: true },
+  });
+  if (!dbEvent) {
+    return formatResponse(false, null, "Event not found", 404);
+  }
+  const companyId = dbEvent.companyId || context.companyId || context.user?.companyId || rawCompanyId;
+
+  // 0b. Enforce Authenticated Store-Staff Authorization for Immediate In-Person/POS PAID Settlement
+  const isImmediatePosMethod = ["cash", "card", "pos", "in_person"].includes(
+    String(paymentMethod || "").toLowerCase(),
+  );
+  if (isImmediatePosMethod) {
+    const auth = context.user ? { success: true, user: context.user } : await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return formatResponse(
+        false,
+        null,
+        "Unauthorized: In-person/POS ticket payment requires authenticated store staff.",
+        401,
+      );
+    }
+    const staffRole = String((auth.user as any).role || "").toUpperCase();
+    const staffCompanyId = (auth.user as any).companyId;
+    const isSuperAdmin = staffRole === "SUPER_ADMIN";
+    const isAllowedStaff = ["SUPER_ADMIN", "ADMIN", "STAFF", "CASHIER"].includes(staffRole);
+    if (!isAllowedStaff || (!isSuperAdmin && companyId && staffCompanyId !== companyId)) {
+      return formatResponse(
+        false,
+        null,
+        "Forbidden: Only authorized staff of this store may mark in-person/POS event tickets as PAID.",
+        403,
+      );
+    }
+  }
+
+  // 1. Fetch all requested tickets scoped strictly to this event & tenant
   const ticketIds = tickets.map((t) => t.ticketId);
   const dbTickets = await prisma.eventTicket.findMany({
-    where: { id: { in: ticketIds } },
+    where: {
+      id: { in: ticketIds },
+      eventId,
+      ...(companyId ? { companyId } : {}),
+    },
     take: 100,
   });
 
@@ -164,7 +206,7 @@ async function handlePost(req: Request, context: any) {
                       margin: 1,
                       color: { dark: "#0f172a", light: "#ffffff" },
                     });
-                  } catch (e) {}
+                  } catch (e) { }
 
                   return {
                     purchaseId: purchase.id,

@@ -43,11 +43,11 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               </motion.div>
 
               <h2 className="text-5xl md:text-8xl font-black text-zinc-900 dark:text-white leading-[0.85] tracking-tighter">
-                <EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                <EditableElement targetId="home.promo.primary.0.title" componentKey="PromoSection" elementKey="primary.0.title" label="Promo 1 Title" defaultValue={promo.title}>{promo.title}</EditableElement>
               </h2>
 
               <p className="text-xl text-zinc-500 dark:text-zinc-400 max-w-xl font-medium leading-relaxed">
-                <EditableElement targetId={`home.promo.secondary.${idx}.description`} componentKey="PromoSection" elementKey={`secondary.${idx}.description`} label={`Promo ${idx + 2} Description`} defaultValue={promo.description}>{promo.description}</EditableElement>
+                <EditableElement targetId="home.promo.primary.0.description" componentKey="PromoSection" elementKey="primary.0.description" label="Promo 1 Description" defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
 
               <div className="flex flex-col sm:flex-row items-center gap-6 justify-center lg:justify-start pt-4">
@@ -58,7 +58,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                     className="group flex items-center gap-4 py-6 px-12 rounded-[2.5rem] text-white font-black shadow-2xl transition-all"
                     style={{ backgroundColor: primary, boxShadow: `0 25px 50px -12px ${primary}66` }}
                   >
-                    <span className="uppercase tracking-widest text-xs"><EditableElement targetId={`home.promo.secondary.${idx}.ctaText`} componentKey="PromoSection" elementKey={`secondary.${idx}.ctaText`} label={`Promo ${idx + 2} CTA`} defaultValue={promo.ctaText} inline>{promo.ctaText || 'Claim Offer'}</EditableElement></span>
+                    <span className="uppercase tracking-widest text-xs"><EditableElement targetId="home.promo.primary.0.ctaText" componentKey="PromoSection" elementKey="primary.0.ctaText" label="Promo 1 CTA" defaultValue={promo.ctaText} inline>{promo.ctaText || 'Claim Offer'}</EditableElement></span>
                     <ArrowRightIcon className="w-5 h-5 group-hover:translate-x-2 transition-transform" />
                   </motion.button>
                 </Link>
@@ -70,7 +70,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               <div className="absolute inset-0 border-2 border-zinc-100 dark:border-zinc-800 rounded-[4rem] translate-x-6 translate-y-6 -z-10 transition-transform group-hover:translate-x-3 group-hover:translate-y-3" />
               <img
                 src={promo.bannerUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'}
-                alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                alt={promo.title || 'Featured Promotion'}
                 className="w-full h-full object-cover rounded-[4rem] shadow-2xl"
               />
             </div>
@@ -99,7 +99,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               >
                 <img
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Collection Spotlight'}
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-[2s] ease-out group-hover:scale-110"
                 />
                 

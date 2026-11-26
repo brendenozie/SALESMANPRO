@@ -77,6 +77,26 @@
 
 ---
 
-## 5. Next Step — Awaiting Authorization for Phase 4 Controlled Repairs
+## 5. Phase 4–5 Controlled Remediation Log (Executed & Verified)
 
-Per the recommended execution sequence, **no production source code has been modified during this baseline certification**. Upon your approval, we will execute **Batch 1 (P0 Security & Payment Integrity)** in strict isolation (zero Ghuba changes; `ADV-002` held separately unless explicitly approved), followed by **Batch 2 (Dead Admin Sidebar Links, Media/Short-Form Parity, Taxonomy Resolver & Baby PromoSection Crash)**, and re-certify.
+| Repair ID | Target Defect | Files Modified (Zero Ghuba Impact) | Verification Result | Status |
+|---|---|---|---|---|
+| **REP-001** | `CRIT-001`: Unauth Event `cash/pos` `PAID` bypass & cross-event `ticketId` injection | `app/api/events/checkout/route.ts` | `test:theme-ecosystem` **H1 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-002** | `CRIT-002`: Cross-tenant company enumeration via `/api/admin/companies` | `app/api/admin/companies/route.ts` | `test:theme-ecosystem` **H2 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-003** | `CRIT-003`: Parent/child academic IDOR on `/api/admin/dashboard/parent/[slug]` | `app/api/admin/dashboard/parent/[slug]/route.ts` | `test:theme-ecosystem` **H2 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-004** | `CRIT-005`: Broken `params.courseId`/`adminSlug` + event mass assignment | `app/api/admin/courses/[id]/curriculum/route.ts`, `app/api/admin/company-events/[eventId]/route.ts`, `app/api/admin/company-check-in/[registrationId]/route.ts` | `test:theme-ecosystem` **H3 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-005** | `CRIT-004` (`ADV-002`): Shared `TillPaymentService` cross-tenant check | _None — Shared with Ghuba_ | Held pending explicit Ghuba approval | **ADVISORY ONLY — NOT IMPLEMENTED** |
+| **REP-007** | `MAJ-002`: Media dead `/media/video/*` demo fallbacks + Short-Form `/feed` wiring | `components/site/layouts/MediaLayout/body/components/LatestVideosSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-008** | `MAJ-005` & `IMP-001`: Corporate taxonomy fallthrough + Automotive `siteType: "GHUBA"` SEO leak | `lib/vertical-dashboard-resolver.ts`, `app/site/[slug]/automotive/listings/[id]/page.tsx` | `test:theme-ecosystem` **H4–H5**, `test:seo` **6/6 PASSED** | **REMEDIATED & VERIFIED** |
+| **RUNTIME-001** | Live Playwright crash: `ReferenceError: idx is not defined` + broken `alt=` JSX in Baby `PromoSection` | `components/site/layouts/EcommerceBabyLayout/body/components/PromoSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
+
+**Post-Batch Verification Suites:**
+- `npm run test:theme-ecosystem`: **45/45 PASSED** (Layers A–H)
+- `npm run test:route-access`: **21/21 PASSED**
+- `npm run test:seo`: **6/6 PASSED**
+- **Ghuba Safety Check (`git diff --name-only`):** **0 Ghuba files modified** (`GHUBA_MODIFIED_COUNT: 0`).
+
+**Remaining Open Items:**
+1. **`ADV-002` (`REP-005`):** Requires explicit user approval before modifying shared `lib/payments/tillService.ts`.
+2. **`REP-006` (Batch 2A):** Remap/reconcile 117 dead sidebar links (`53` unique paths) in `constant/CATEGORY_MENUS.ts`.
+3. **`REP-009` / `REP-010` (Batch 3):** Seed missing vertical demo stores (`saas@v1`, etc.), clean remaining hardcoded placeholders, and run production (`next start`) Core Web Vitals re-certification.

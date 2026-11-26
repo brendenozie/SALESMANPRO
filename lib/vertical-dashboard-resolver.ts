@@ -854,6 +854,28 @@ export function resolveVerticalTaxonomy(
   }
 
   if (
+    templateId === "company-portfolio@v1" ||
+    templateId === "company-portfolio-light@v1" ||
+    categoryKey === "corporate" ||
+    categoryKey === "company portfolio" ||
+    effectiveSlug === "company-portfolio" ||
+    effectiveSlug === "company-portfolio-light"
+  ) {
+    return {
+      verticalKey: "company-portfolio",
+      menuCategoryType: "Company Portfolio",
+      templateId: templateId || "company-portfolio@v1",
+      categoryKey,
+      variantLower,
+      isOnlineCoursesAcademy: false,
+      isPhysicalSchoolCategory: false,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  if (
     templateId.startsWith("portfolio") ||
     categoryKey === "portfolio & personal branding" ||
     effectiveSlug === "portfolio-personal-branding"

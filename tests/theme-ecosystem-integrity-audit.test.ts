@@ -833,6 +833,57 @@ test("G13: Tenant SEO rejects polluted Ghuba/Aurum/placeholder titles and StoreF
   assert.ok((subs[0] as any).description.length <= 100, "subcategory description should be capped at 100 chars");
 });
 
+// --- LAYER H: PHASE 4 CERTIFICATION SECURITY, PARITY & RUNTIME REGRESSION GATE ---
+test("H1: Event checkout enforces staff auth on cash/pos PAID bypass and scopes tickets by eventId + companyId", () => {
+  const src = fs.readFileSync(path.join(ROOT, "app", "api", "events", "checkout", "route.ts"), "utf8");
+  assert.ok(src.includes("isImmediatePosMethod"), "Missing staff auth gate for immediate POS/cash PAID settlement");
+  assert.ok(src.includes("verifyAuth(req)"), "Missing verifyAuth check for in-person/POS ticket settlement");
+  assert.ok(src.includes("eventId,") && src.includes("dbEvent.companyId"), "Missing authoritative event/tenant ticket scoping");
+});
+
+test("H2: /api/admin/companies restricts to SUPER_ADMIN/GHUBA_ADMIN and parent dashboard enforces tenant + self-ownership", () => {
+  const companiesSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "companies", "route.ts"), "utf8");
+  assert.ok(companiesSrc.includes("withApiHandler(handleGet"), "/api/admin/companies must use withApiHandler");
+  assert.ok(companiesSrc.includes('allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"]'), "/api/admin/companies must restrict roles");
+
+  const parentSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "dashboard", "parent", "[slug]", "route.ts"), "utf8");
+  assert.ok(parentSrc.includes("companyId: company.id"), "Parent dashboard must scope parent lookup by companyId");
+  assert.ok(parentSrc.includes("parentUserId !== actor.id"), "Parent dashboard must enforce self-ownership for non-leadership roles");
+});
+
+test("H3: Course curriculum, company-events, and company-check-in admin APIs enforce resolveAuthorizedCompany & allowlisted updates", () => {
+  const currSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "courses", "[id]", "curriculum", "route.ts"), "utf8");
+  assert.ok(currSrc.includes("params?.id || params?.courseId"), "Course curriculum must read params.id");
+  assert.ok(currSrc.includes("resolveAuthorizedCompany"), "Course curriculum must enforce resolveAuthorizedCompany");
+  assert.ok(currSrc.includes("where: { id: courseId, companyId }"), "Course curriculum must scope query by companyId");
+
+  const evSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "company-events", "[eventId]", "route.ts"), "utf8");
+  assert.ok(evSrc.includes("resolveAuthorizedCompany"), "company-events must resolve tenant via resolveAuthorizedCompany");
+  assert.ok(!evSrc.includes("...body,"), "company-events must not spread raw ...body into prisma.event.update");
+
+  const ciSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "company-check-in", "[registrationId]", "route.ts"), "utf8");
+  assert.ok(ciSrc.includes("resolveAuthorizedCompany"), "company-check-in must resolve tenant via resolveAuthorizedCompany");
+  assert.ok(ciSrc.includes("where: { id: registrationId, companyId }"), "company-check-in must scope registration by companyId");
+});
+
+test("H4: Baby PromoSection crash fixed, Automotive metadata uses TENANT_STORE, and Media LatestVideosSection removes dead demo links", () => {
+  const promoSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "EcommerceBabyLayout/body/components/PromoSection/index.tsx"), "utf8");
+  assert.ok(!promoSrc.includes("${idx}"), "Baby PromoSection still references undefined idx");
+  assert.ok(!promoSrc.includes("alt=<EditableElement"), "Baby PromoSection still has invalid JSX alt=<EditableElement");
+
+  const autoSrc = fs.readFileSync(path.join(APP_SITE_DIR, "automotive/listings/[id]/page.tsx"), "utf8");
+  assert.ok(!autoSrc.includes('siteType: "GHUBA"'), "Automotive listing metadata must not emit siteType: GHUBA");
+
+  const mediaSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "MediaLayout/body/components/LatestVideosSection/index.tsx"), "utf8");
+  assert.ok(!mediaSrc.includes("/media/video/"), "Media LatestVideosSection must not link to dead /media/video/* demo paths");
+  assert.ok(mediaSrc.includes('buildUrl("/feed")'), "Media LatestVideosSection must wire Short-Form Reels via buildUrl('/feed')");
+});
+
+test("H5: resolveVerticalTaxonomy resolves company-portfolio templates without falling through to uncategorized", () => {
+  assert.strictEqual(resolveVerticalTaxonomy({ category: "corporate", variant: "dark", slug: "company-portfolio" }).verticalKey, "company-portfolio");
+  assert.strictEqual(resolveVerticalTaxonomy({ category: "corporate", variant: "light", slug: "company-portfolio-light" }).verticalKey, "company-portfolio");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

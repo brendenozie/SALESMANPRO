@@ -5,7 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 
-export async function GET() {
+async function handleGet() {
   try {
     const companies = await prisma.company.findMany({
       take: 200,
@@ -35,3 +35,8 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withApiHandler(handleGet, {
+  requireAuth: true,
+  allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"],
+});
