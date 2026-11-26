@@ -363,6 +363,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
   if (/\bgetPDFSessionIdentity\b/.test(sourceText)) authMechanisms.push("getPDFSessionIdentity");
   if (/\bresolveSchoolActorContext\b/.test(sourceText)) authMechanisms.push("resolveSchoolActorContext");
   if (/\brequireCloudStorageAdmin\b/.test(sourceText)) authMechanisms.push("requireCloudStorageAdmin");
+  if (/\brequireStoreQualityAdmin\b/.test(sourceText)) authMechanisms.push("requireStoreQualityAdmin");
   if (/\bMascotContextResolver\b/.test(sourceText)) authMechanisms.push("MascotContextResolver");
   if (/\bverifyOAuthState\b/.test(sourceText)) authMechanisms.push("oauthStateHmac");
   if (/\bresolveAgentContext\b|\bassertAgentRouteAccess\b|\bassertAgentApiAccess\b/.test(sourceText)) {

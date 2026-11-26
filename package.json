@@ -73,7 +73,7 @@
     "@types/web-push": "^3.6.4",
     "ai": "^6.0.72",
     "apexcharts": "^4.0.0",
-    "axios": "^1.2.0",
+    "axios": "^1.21.1",
     "bcryptjs": "^3.0.2",
     "browser-image-compression": "^2.0.2",
     "bullmq": "^6.2.0",
@@ -181,7 +181,11 @@
   "overrides": {
     "form-data": ">=4.0.6",
     "sha.js": ">=2.4.12",
-    "fast-xml-parser": ">=5.12.1"
+    "fast-xml-parser": ">=5.12.1",
+    "picomatch": ">=4.0.7",
+    "rollup": ">=4.68.8",
+    "source-map-js": ">=1.2.4",
+    "qs": ">=6.17.1"
   },
   "allowScripts": {
     "prisma@5.22.0": true,

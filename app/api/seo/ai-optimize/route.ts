@@ -127,7 +127,12 @@ export async function POST(req: Request) {
     let updatedReadiness = null;
 
     if (autoSave && generated) {
-      if (company.sEOId) {
+      const sharedSeoCount = company.sEOId
+        ? await prisma.company.count({ where: { sEOId: company.sEOId } })
+        : 0;
+
+      // Never mutate a shared SEO row in-place; fork a dedicated SEO record if >1 store points to it.
+      if (company.sEOId && sharedSeoCount <= 1) {
         savedSeo = await prisma.sEO.update({
           where: { id: company.sEOId },
           data: {
