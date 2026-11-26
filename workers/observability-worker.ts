@@ -33,7 +33,7 @@ async function runObservabilityCycle(): Promise<void> {
     ]);
 
     // 3. Flush any buffered request telemetry
-    await flushPendingWrites().catch(() => {});
+    await flushPendingWrites().catch(() => { });
 
     // 4. Calculate total waiting jobs across all queues
     const totalQueueWaiting = (queues as any[]).reduce((sum: number, q: any) => sum + (q.waiting || 0), 0);
@@ -48,20 +48,21 @@ async function runObservabilityCycle(): Promise<void> {
       p95_latency: traffic.p95LatencyMs,
       db_latency: db?.pingLatencyMs || 0,
       queue_backlog: totalQueueWaiting,
-    }).catch(() => {});
+    }).catch(() => { });
 
     // 6. Run retention cleanup every hour
     const now = Date.now();
     if (now - lastRetentionRun > RETENTION_INTERVAL_MS) {
       lastRetentionRun = now;
-      await runRetentionCleanup().catch(() => {});
+      await runRetentionCleanup().catch(() => { });
     }
   } catch (err: any) {
     console.warn("[ObservabilityWorker] Cycle warning:", err.message);
   }
 }
 
-async function startWorker() {
+export async function startObservabilityLoop() {
+  isRunning = true;
   console.log(`[ObservabilityWorker] Starting telemetry agent for server: ${process.env.SERVER_ID || "server-01"}`);
 
   // Initial execution immediately on startup
@@ -76,19 +77,23 @@ async function startWorker() {
   console.log("[ObservabilityWorker] Worker gracefully stopped.");
 }
 
-// Graceful shutdown handlers
-process.on("SIGINT", () => {
-  console.log("[ObservabilityWorker] Received SIGINT. Shutting down...");
+export function stopObservabilityLoop() {
   isRunning = false;
-});
+}
 
-process.on("SIGTERM", () => {
-  console.log("[ObservabilityWorker] Received SIGTERM. Shutting down...");
-  isRunning = false;
-});
+if (require.main === module) {
+  process.on("SIGINT", () => {
+    console.log("[ObservabilityWorker] Received SIGINT. Shutting down...");
+    stopObservabilityLoop();
+  });
 
-// Run
-startWorker().catch((err) => {
-  console.error("[ObservabilityWorker] Fatal error starting worker:", err);
-  process.exit(1);
-});
+  process.on("SIGTERM", () => {
+    console.log("[ObservabilityWorker] Received SIGTERM. Shutting down...");
+    stopObservabilityLoop();
+  });
+
+  startObservabilityLoop().catch((err) => {
+    console.error("[ObservabilityWorker] Fatal error starting worker:", err);
+    process.exit(1);
+  });
+}

@@ -106,6 +106,8 @@ export function createEmailBroadcastWorker(): Worker<EmailBroadcastJobData> {
     {
       connection: redisConnection,
       concurrency: 2,
+      stalledInterval: 120000,
+      drainDelay: 5,
     }
   );
 

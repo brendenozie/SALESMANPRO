@@ -188,7 +188,7 @@ server {
         sslStatus: "ERROR",
         sslError: err.message,
       },
-    }).catch(() => {});
+    }).catch(() => { });
     throw err;
   } finally {
     await releaseLock(lock);
@@ -230,7 +230,7 @@ async function workerLoop() {
       });
 
       if (pendingCompany && pendingCompany.domain) {
-        await processCompanySSL(pendingCompany.id, pendingCompany.domain).catch(() => {});
+        await processCompanySSL(pendingCompany.id, pendingCompany.domain).catch(() => { });
       }
     } catch (err: any) {
       console.error("❌ [DomainSSLWorker] Loop error:", err.message);
@@ -241,21 +241,33 @@ async function workerLoop() {
   }
 }
 
-// Graceful shutdown handling
-const shutdown = () => {
-  console.log("\n🛑 [DomainSSLWorker] Shutting down gracefully...");
-  isRunning = false;
-  setTimeout(() => process.exit(0), 1000);
-};
+let renewalTimer: NodeJS.Timeout | null = null;
 
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
-
-// Launch worker
-if (require.main === module) {
+export function startDomainSslLoop() {
+  isRunning = true;
   console.log("🚀 [DomainSSLWorker] Started SalesmanPro Domain SSL Worker.");
   workerLoop().catch(console.error);
+  renewalTimer = setInterval(checkRenewals, 12 * 60 * 60 * 1000);
+}
 
-  // Run renewal check every 12 hours
-  setInterval(checkRenewals, 12 * 60 * 60 * 1000);
+export function stopDomainSslLoop() {
+  isRunning = false;
+  if (renewalTimer) {
+    clearInterval(renewalTimer);
+    renewalTimer = null;
+  }
+}
+
+// Launch standalone worker
+if (require.main === module) {
+  const shutdown = () => {
+    console.log("\n🛑 [DomainSSLWorker] Shutting down gracefully...");
+    stopDomainSslLoop();
+    setTimeout(() => process.exit(0), 1000);
+  };
+
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+
+  startDomainSslLoop();
 }

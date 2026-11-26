@@ -166,10 +166,11 @@ async function runTick(): Promise<void> {
   }
 }
 
-async function startWorker(): Promise<void> {
+export async function startCronLoop(): Promise<void> {
+  isRunning = true;
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-      `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
+    `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
   );
 
   await runTick();
@@ -183,25 +184,31 @@ async function startWorker(): Promise<void> {
   console.log("✅ [CronWorker] Stopped gracefully.");
 }
 
-process.on("unhandledRejection", (reason: any) => {
-  console.error("⚠️ [CronWorker] Unhandled Rejection (non-fatal):", reason?.message || reason);
-});
-
-process.on("uncaughtException", (error: Error) => {
-  console.error("🚨 [CronWorker] Uncaught Exception:", error.message);
-  setTimeout(() => process.exit(1), 5000);
-});
-
-const shutdown = (signal: string) => {
-  console.log(`\n🛑 [CronWorker] Received ${signal}. Shutting down gracefully...`);
+export function stopCronLoop(): void {
   isRunning = false;
-};
+}
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+if (require.main === module) {
+  process.on("unhandledRejection", (reason: any) => {
+    console.error("⚠️ [CronWorker] Unhandled Rejection (non-fatal):", reason?.message || reason);
+  });
 
-startWorker().catch((err) => {
-  console.error("🚨 [CronWorker] Fatal startup error:", err);
-  process.exit(1);
-});
+  process.on("uncaughtException", (error: Error) => {
+    console.error("🚨 [CronWorker] Uncaught Exception:", error.message);
+    setTimeout(() => process.exit(1), 5000);
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`\n🛑 [CronWorker] Received ${signal}. Shutting down gracefully...`);
+    stopCronLoop();
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
+  startCronLoop().catch((err) => {
+    console.error("🚨 [CronWorker] Fatal startup error:", err);
+    process.exit(1);
+  });
+}
 

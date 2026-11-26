@@ -91,6 +91,8 @@ export function createNotificationWorker(): Worker<NotificationJobData> {
     {
       connection: getBullMQConnectionOptions(),
       concurrency: 5,
+      stalledInterval: 120000,
+      drainDelay: 5,
     }
   );
 

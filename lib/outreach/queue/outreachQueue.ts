@@ -229,6 +229,8 @@ export function createOutreachWorker() {
     {
       connection: redisConnection,
       concurrency: 2,
+      stalledInterval: 120000,
+      drainDelay: 5,
     }
   );
 

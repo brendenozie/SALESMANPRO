@@ -29,6 +29,8 @@ export function createAnalyticsWorker(): Worker<AnalyticsJobData> | null {
     {
       connection: redisConnection,
       concurrency: 5,
+      stalledInterval: 120000,
+      drainDelay: 5,
     }
   );
 
