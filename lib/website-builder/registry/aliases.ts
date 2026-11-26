@@ -131,6 +131,8 @@ export const ALIAS_TO_CANONICAL_ID: Record<string, string> = {
   "schools": "school@v1",
   "school-management": "school@v1",
   "school-administration": "school@v1",
+  "school-portal": "school@v1",
+  "school-campus": "school@v1",
   "courses": "courses@v1",
   "online-courses": "courses@v1",
   "educational": "courses@v1",
@@ -182,6 +184,8 @@ export const ALIAS_TO_CANONICAL_ID: Record<string, string> = {
   "salon-bookings": "salon-bookings@v1",
   "salon": "salon-bookings@v1",
   "spa": "salon-bookings@v1",
+  "salon-spa": "salon-bookings@v1",
+  "salon-and-spa": "salon-bookings@v1",
 
   // Real estate
   "real-estate": "real-estate@v1",

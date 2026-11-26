@@ -591,7 +591,7 @@ test("G4: Zero non-Ghuba contact pages contain fake setTimeout/alert('Message se
 test("G5: resolveVerticalTaxonomy maps all canonical non-Ghuba templates without falling through to uncategorized", () => {
   const mustMap = [
     { id: "services@v1", cat: "services", variant: "services", expected: "service-provider" },
-    { id: "salon-bookings@v1", cat: "bookings", variant: "salon-bookings", expected: "booking" },
+    { id: "salon-bookings@v1", cat: "bookings", variant: "salon-bookings", expected: "salon-spa" },
     { id: "real-estate@v1", cat: "realestate", variant: "real-estate", expected: "real-estate" },
     { id: "furniture@v1", cat: "furniture", variant: "furniture", expected: "ecommerce" },
     { id: "fashion@v1", cat: "fashion", variant: "fashion", expected: "ecommerce" },

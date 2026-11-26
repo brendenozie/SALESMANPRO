@@ -10516,6 +10516,221 @@ export const getCategoryMenus = (
     ]),
   };
 
+  // Dedicated Salon & Spa clean sidebar menu (mirrors Barbershop without KDS/Tables/Job Cards)
+  menus["Salon & Spa"] = filterTiers([
+    {
+      label: "Dashboard",
+      href: `/admin/${adminSlug}`,
+      icon: HomeIcon,
+    },
+    {
+      label: "Front Desk POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Service POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Client Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
+    {
+      label: "Treatments & Services",
+      href: `/admin/${adminSlug}/services`,
+      icon: WrenchScrewdriverIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
+      label: "Service Categories",
+      href: `/admin/${adminSlug}/categories`,
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+    },
+    {
+      label: "Appointments & Bookings",
+      icon: CalendarIcon,
+      minTier: "Ghuba Starter",
+      subItems: [
+        {
+          label: "Manage Appointments",
+          href: `/admin/${adminSlug}/appointments`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Calendar",
+          href: `/admin/${adminSlug}/calendar`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Clients",
+          href: `/admin/${adminSlug}/consumers`,
+        },
+        {
+          label: "Quotations",
+          href: `/admin/${adminSlug}/quotations`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Invoices",
+          href: `/admin/${adminSlug}/invoices`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Payments",
+          href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        },
+      ],
+    },
+    {
+      label: "Stylists & Staff",
+      icon: UsersIcon,
+      minTier: "Ghuba Starter",
+      subItems: [
+        {
+          label: "Staff Members",
+          href: `/admin/${adminSlug}/staff-members`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Staff Schedules",
+          href: `/admin/${adminSlug}/staff-schedules`,
+          minTier: "Ghuba Starter",
+        },
+      ],
+    },
+    {
+      label: "Website Builder",
+      href: `/admin/${adminSlug}/website-builder`,
+      icon: GlobeAltIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
+      label: "Lookbook & Gallery",
+      href: `/admin/${adminSlug}/gallery`,
+      icon: PhotoIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
+      label: "Media Library",
+      href: `/admin/${adminSlug}/media-library`,
+      icon: PhotoIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
+      label: "Blogs & Beauty Tips",
+      href: `/admin/${adminSlug}/blogs`,
+      icon: DocumentTextIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
+      label: "WhatsApp Engine",
+      icon: ChatBubbleLeftRightIcon,
+      minTier: "Ghuba Pro",
+      subItems: [
+        {
+          label: "Live Inbox",
+          href: `/admin/${adminSlug}/whatsapp-inbox`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "Conversations & Logs",
+          href: `/admin/${adminSlug}/whatsapp-conversations`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "Templates & Broadcasts",
+          href: `/admin/${adminSlug}/whatsapp-templates`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "AI Automation & Rules",
+          href: `/admin/${adminSlug}/whatsapp-settings`,
+          minTier: "Ghuba Pro",
+        },
+      ],
+    },
+    {
+      label: "Business Email",
+      icon: EnvelopeIcon,
+      minTier: "Ghuba Starter",
+      subItems: [
+        {
+          label: "Unified Inbox",
+          href: `/admin/${adminSlug}/email`,
+          minTier: "Ghuba Starter",
+        },
+        {
+          label: "Email Settings & Domains",
+          href: `/admin/${adminSlug}/email-settings`,
+          minTier: "Ghuba Starter",
+        },
+      ],
+    },
+    {
+      label: "AI Media Studio",
+      icon: SparklesIcon,
+      minTier: "Ghuba Pro",
+      subItems: [
+        {
+          label: "Image Generation",
+          href: `/admin/${adminSlug}/ai-images`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "Video Generation",
+          href: `/admin/${adminSlug}/ai-videos`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "Generated Library",
+          href: `/admin/${adminSlug}/ai-media-library`,
+          minTier: "Ghuba Pro",
+        },
+        {
+          label: "Integration Settings",
+          href: `/admin/${adminSlug}/ai-settings`,
+          minTier: "Ghuba Pro",
+        },
+      ],
+    },
+    {
+      label: "Notifications",
+      href: `/admin/${adminSlug}/notifications`,
+      icon: BellIcon,
+    },
+    {
+      label: "Settings",
+      href: `/admin/${adminSlug}/settings`,
+      icon: Cog6ToothIcon,
+    },
+  ]);
+
   // Dedicated School Management key & Hybrid Education composition (non-duplicated)
   menus["School Management"] = menus["Educational & Online Courses"];
   menus["Hybrid Education"] = [

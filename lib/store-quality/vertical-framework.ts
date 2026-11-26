@@ -248,13 +248,22 @@ export function getVerticalBenchmark(verticalKey: CanonicalVerticalKey | string)
       };
     case "booking":
     case "barbershop":
+    case "salon-spa":
       return {
         verticalKey,
-        displayName: verticalKey === "barbershop" ? "Barbershop & Grooming" : "Booking & Appointments",
+        displayName:
+          verticalKey === "barbershop"
+            ? "Barbershop & Grooming"
+            : verticalKey === "salon-spa"
+            ? "Salon & Spa"
+            : "Booking & Appointments",
         archetype: "SERVICE_BOOKING",
         weights: SERVICE_BOOKING_WEIGHTS,
         notApplicableCategories: ["inventory_stock"],
-        expectedDashboardMode: verticalKey === "barbershop" ? "DIRECT_SERVICE" : "API_ROUTE",
+        expectedDashboardMode:
+          verticalKey === "barbershop" || verticalKey === "salon-spa"
+            ? "DIRECT_SERVICE"
+            : "API_ROUTE",
         expectedApiSlug: verticalKey === "booking" ? "booking" : undefined,
         keyAdminRoutes: ["appointments", "service-bookings", "staff", "company-pos"],
         verticalFeatureNames: ["Appointment Calendar", "Service Duration & Pricing", "Staff Assignment", "POS & Walk-ins"],

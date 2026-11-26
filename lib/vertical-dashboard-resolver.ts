@@ -31,6 +31,7 @@ export type CanonicalVerticalKey =
   | "fitness-wellness"
   | "booking"
   | "barbershop"
+  | "salon-spa"
   | "drycleaning"
   | "portfolio-personal-branding"
   | "company-portfolio"
@@ -248,6 +249,32 @@ export function resolveVerticalTaxonomy(
       verticalKey: "barbershop",
       menuCategoryType: variantLower.includes("store") || categoryKey === "barbershop store" ? "Barbershop Store" : "Barbershop",
       templateId: templateId || "barbershop@v1",
+      categoryKey,
+      variantLower,
+      isOnlineCoursesAcademy: false,
+      isPhysicalSchoolCategory: false,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  // 2.1b Salon & Spa (Dedicated Beauty Salon & Spa Bookings)
+  if (
+    templateId === "salon-bookings@v1" ||
+    variantLower.includes("salon") ||
+    variantLower === "spa" ||
+    variantLower.includes("salon & spa") ||
+    categoryKey === "salon & spa" ||
+    categoryKey === "salon-spa" ||
+    categoryKey === "salon" ||
+    categoryKey === "spa" ||
+    effectiveSlug === "salon-spa-demo"
+  ) {
+    return {
+      verticalKey: "salon-spa",
+      menuCategoryType: "Salon & Spa",
+      templateId: templateId || "salon-bookings@v1",
       categoryKey,
       variantLower,
       isOnlineCoursesAcademy: false,
