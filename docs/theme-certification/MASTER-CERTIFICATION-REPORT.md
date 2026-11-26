@@ -90,10 +90,11 @@
 | **REP-007** | `MAJ-002`: Media dead `/media/video/*` demo fallbacks + Short-Form `/feed` wiring | `components/site/layouts/MediaLayout/body/components/LatestVideosSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-008** | `MAJ-005` & `IMP-001`: Corporate taxonomy fallthrough + Automotive `siteType: "GHUBA"` SEO leak | `lib/vertical-dashboard-resolver.ts`, `app/site/[slug]/automotive/listings/[id]/page.tsx` | `test:theme-ecosystem` **H4–H5**, `test:seo` **6/6 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-009** | `MAJ-004` & `IMP-002`: Unseeded `saas@v1` template + `support@yourstore.com` fallback in Groceries Newsletter | `scripts/seed-missing-theme-demo-stores.ts`, `components/site/layouts/EcommerceGroceriesLayout/body/components/NewsletterSection/NewsletterSection.tsx` | `test:theme-ecosystem` **H7 PASSED** + `56/56` non-Ghuba templates seeded | **REMEDIATED & VERIFIED** |
+| **REP-011** | `CRIT-006`: Unauthenticated attendee PII dump & cross-tenant check-in mutation on `/api/events-attendees` | `app/api/events-attendees/route.ts` | `test:theme-ecosystem` **H8 PASSED** | **REMEDIATED & VERIFIED** |
 | **RUNTIME-001** | Live Playwright crash: `ReferenceError: idx is not defined` + broken `alt=` JSX in Baby `PromoSection` | `components/site/layouts/EcommerceBabyLayout/body/components/PromoSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 
 **Post-Batch Verification Suites:**
-- `npm run test:theme-ecosystem`: **47/47 PASSED** (Layers A–H, including `H1`–`H7`)
+- `npm run test:theme-ecosystem`: **48/48 PASSED** (Layers A–H, including `H1`–`H8`)
 - `npm run test:route-access`: **21/21 PASSED**
 - `npm run test:seo`: **6/6 PASSED**
 - **Ghuba Safety Check (`git diff --name-only`):** **0 Ghuba files modified** (`GHUBA_MODIFIED_COUNT: 0`).

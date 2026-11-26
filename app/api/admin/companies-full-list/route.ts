@@ -1,18 +1,15 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { Prisma } from "@prisma/client";
-import { formatResponse } from "@/lib/formatResponse";
 
-export async function GET() {
+async function handleGet() {
   try {
     const companies = await prisma.company.findMany({
       take: 200,
       include: {
         _count: {
           select: {
-            User: true, // Total members/users
+            User: true,
             Product: true,
             subscriptionCompanies: true,
           },
@@ -35,3 +32,8 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withApiHandler(handleGet, {
+  requireAuth: true,
+  allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"],
+});

@@ -936,6 +936,23 @@ test("H7: Groceries NewsletterSection strips support@yourstore.com fallback and 
   assert.ok(seedSrc.includes("saas-platform-demo") && seedSrc.includes("saas@v1"), "Staging seed must include saas@v1 demo store");
 });
 
+test("H8: /api/events-attendees enforces staff RBAC + resolveAuthorizedCompany tenant isolation on GET and PATCH", () => {
+  const attSrc = fs.readFileSync(path.join(ROOT, "app", "api", "events-attendees", "route.ts"), "utf8");
+  assert.ok(attSrc.includes("withApiHandler(handleGet"), "/api/events-attendees GET must use withApiHandler");
+  assert.ok(attSrc.includes("withApiHandler(handlePatch"), "/api/events-attendees PATCH must use withApiHandler");
+  assert.ok(attSrc.includes("resolveAuthorizedCompany"), "/api/events-attendees must enforce resolveAuthorizedCompany");
+  assert.ok(attSrc.includes("event: { companyId }"), "/api/events-attendees PATCH must verify tenant ownership via event.companyId");
+});
+
+test("H9: /api/admin/companies-full-list restricts to SUPER_ADMIN/GHUBA_ADMIN and /api/shop/events/pay fails closed (410)", () => {
+  const fullSrc = fs.readFileSync(path.join(ROOT, "app", "api", "admin", "companies-full-list", "route.ts"), "utf8");
+  assert.ok(fullSrc.includes("withApiHandler(handleGet"), "/api/admin/companies-full-list must use withApiHandler");
+  assert.ok(fullSrc.includes('allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"]'), "/api/admin/companies-full-list must restrict roles");
+
+  const stubSrc = fs.readFileSync(path.join(ROOT, "app", "api", "shop", "events", "pay", "route.ts"), "utf8");
+  assert.ok(stubSrc.includes("status: 410") && !stubSrc.includes("success: true"), "/api/shop/events/pay must fail closed (410)");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);
