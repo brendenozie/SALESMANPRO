@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { ArrowRightIcon, EyeIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 import { useInView } from 'react-intersection-observer';
 import { IBlog } from '@/types/typings';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 
 // Optimized institutional asset image loader
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) => {
@@ -136,6 +137,7 @@ const itemVariants = {
 
 export default function NewsSection({ pagedata }: { pagedata: any }) {
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const { buildUrl } = useEditableContent();
 
   const intelToRender = pagedata?.blogs && Array.isArray(pagedata?.blogs) && pagedata.blogs.length > 0
     ? pagedata.blogs
@@ -270,7 +272,7 @@ export default function NewsSection({ pagedata }: { pagedata: any }) {
               {/* Action Vector Footers */}
               <div className="px-6 md:px-8 pb-6 pt-2">
                 <Link 
-                  href={`/companyprofile/blog/${brief.slug}`} 
+                  href={buildUrl(`/companyprofilelight/blog/${brief.slug || brief.id}`)} 
                   className="inline-flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-zinc-700 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-white transition-colors group/link"
                 >
                   Access Intelligence
@@ -285,7 +287,7 @@ export default function NewsSection({ pagedata }: { pagedata: any }) {
         {/* Centered Institutional Core CTA */}
         <div className="mt-16 flex justify-center">
           <Link 
-            href={`/companyprofile/blog`} 
+            href={buildUrl(`/companyprofilelight/blog`)} 
             className="inline-flex items-center gap-3 border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-900/20 hover:bg-zinc-100 dark:hover:bg-zinc-900/50 hover:border-zinc-400 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:text-zinc-900 dark:hover:text-white font-bold py-3.5 px-8 rounded-xl text-xs tracking-wider uppercase transition-all duration-300 shadow-sm dark:shadow-lg"
           >
             Review Full Intelligence Hub

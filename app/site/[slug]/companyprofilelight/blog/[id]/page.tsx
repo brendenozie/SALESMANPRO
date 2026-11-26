@@ -12,27 +12,27 @@ interface PageProps {
 }
 
 async function getBlogRecord(slug: string, id: string) {
-  const cacheKey = `public:blog-detail:${slug}:${id}`;
-  const cookieHeader = (await cookies()).toString();
-  
-    // const baseCompany = await findCompanyCached(slug, "lean");
-    //   if (!baseCompany) notFound();
-    
-  
+  const baseCompany = await findCompanyCached(slug, "lean");
+  if (!baseCompany) return null;
+
+  const cacheKey = `public:blog-detail:${baseCompany.id}:${id}`;
+
   // 1. Check cache tier
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return cached;
-  } catch (e) {}
+  } catch (e) { }
 
-  // 2. Query storage tier
+  // 2. Query storage tier strictly scoped to tenant companyId
   const realId = extractListingId(id);
+  const isObjectId = /^[0-9a-fA-F]{24}$/.test(realId);
   const blog = await prisma.blog.findFirst({
-    where: { 
+    where: {
+      companyId: baseCompany.id,
       OR: [
         { slug: id },
         { slug: realId },
-        { id: realId },
+        ...(isObjectId ? [{ id: realId }] : []),
       ],
     },
     include: {
@@ -55,7 +55,7 @@ async function getBlogRecord(slug: string, id: string) {
   // 4. Hydrate cache layer
   try {
     await cacheSet(cacheKey, blog, 300); // 5 minute validation ring
-  } catch (e) {}
+  } catch (e) { }
 
   return blog;
 }

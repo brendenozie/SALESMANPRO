@@ -73,7 +73,7 @@ export async function generateMetadata(
   try {
     const h = await headers();
     requestHost = h.get("host");
-  } catch {}
+  } catch { }
 
   if (!isSubscriptionActive) {
     const offlineHost = resolveCanonicalHost("TENANT_STORE", { slug: company.slug || slug, domain: company.domain }, requestHost);
@@ -174,7 +174,7 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
     const h = await headers();
     currentPathname = h.get("x-route-pathname") || currentPathname;
     requestedHost = h.get("x-requested-host") || h.get("host");
-  } catch {}
+  } catch { }
   const session = await getAuthSession().catch(() => null);
   const sessionUser = session?.user as any;
 
@@ -183,13 +183,13 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
     host: requestedHost,
     user: sessionUser?.id
       ? {
-          id: sessionUser.id,
-          email: sessionUser.email,
-          role: sessionUser.role,
-          companyId: sessionUser.companyId,
-          emailVerified: sessionUser.emailVerified,
-          isActive: sessionUser.isActive,
-        }
+        id: sessionUser.id,
+        email: sessionUser.email,
+        role: sessionUser.role,
+        companyId: sessionUser.companyId,
+        emailVerified: sessionUser.emailVerified,
+        isActive: sessionUser.isActive,
+      }
       : null,
     authoritativeCompanyId: raw.id,
     authoritativeCompanySlug: raw.slug || slug,
@@ -199,10 +199,10 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
   const subStatus = raw.subscription?.status?.toLowerCase() || 'inactive';
   const renewalDate = raw.subscription?.renewalDate || null;
   const isActiveFlag = raw.subscription?.isActive ?? false;
-  
+
   // Categorize subscription state
   const isFullyActive = isActiveFlag && subStatus === 'active';
-  
+
   // 7-day grace period after payment becomes past due
   const GRACE_PERIOD_MS = 7 * 24 * 60 * 60 * 1000;
   const gracePeriodEnd = renewalDate
@@ -274,21 +274,21 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
   const canonicalTemplate = isGhuba
     ? resolveCanonicalTemplate("portal", "ghuba", "ghuba@v1")
     : resolveCanonicalTemplate(
-        raw.category,
-        raw.variant,
-        raw.website?.templateKey
-      );
+      raw.category,
+      raw.variant,
+      raw.website?.templateKey
+    );
 
   const LayoutComponent = isGhuba
     ? (categoryHeaderFooterLayoutMap["GhubaLayout"] ?? categoryHeaderFooterLayoutMap["default"])
     : (
-        categoryHeaderFooterLayoutMap[canonicalTemplate.shellLayout]
-        ?? categoryHeaderFooterLayoutMap[canonicalTemplate.variant]
-        ?? categoryHeaderFooterLayoutMap[canonicalTemplate.category]
-        ?? categoryHeaderFooterLayoutMap[variant]
-        ?? categoryHeaderFooterLayoutMap[category]
-        ?? categoryHeaderFooterLayoutMap["default"]
-      );
+      categoryHeaderFooterLayoutMap[canonicalTemplate.shellLayout]
+      ?? categoryHeaderFooterLayoutMap[canonicalTemplate.variant]
+      ?? categoryHeaderFooterLayoutMap[canonicalTemplate.category]
+      ?? categoryHeaderFooterLayoutMap[variant]
+      ?? categoryHeaderFooterLayoutMap[category]
+      ?? categoryHeaderFooterLayoutMap["default"]
+    );
 
   const isCompanyPortfolio =
     canonicalTemplate.shellLayout === "CompanyPortfolioLayout" ||
@@ -304,7 +304,7 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
     storeFormData.category?.toLowerCase() === "companyprofile" ||
     storeFormData.variant?.toLowerCase() === "companyprofile";
 
-  const userId = ''; 
+  const userId = '';
 
   const seo = extractSEO(raw);
   const layoutSeo = SEOService.generate({
@@ -337,14 +337,13 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
       isPreviewMode={false}
     >
       <StoreContextProvider initialStore={storeFormData} userRole="ADMIN" userId={userId}>
-        <div className={`w-full mx-auto min-h-screen ${
-          isCompanyPortfolio
+        <div className={`w-full mx-auto min-h-screen ${!isGhuba ? "overflow-x-clip" : ""} ${isCompanyPortfolio
             ? "bg-zinc-950 text-zinc-100"
             : isGhuba
               ? "bg-white dark:bg-[#080808] text-zinc-900 dark:text-zinc-100"
               : "bg-slate-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
-        }`}>
-          
+          }`}>
+
           {/* ⚠️ Render Grace Period Banner if payment is past due but store remains accessible */}
           {isPastDueGracePeriod && (
             <SubscriptionGraceBanner storeName={raw.name} daysLeft={graceDaysLeft} />

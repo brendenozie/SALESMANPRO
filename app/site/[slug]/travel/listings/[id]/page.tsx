@@ -14,8 +14,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const resolved = (params as any) instanceof Promise ? await params : params;
   const realId = extractListingId(resolved.id);
 
-  const tourPkg = await prisma.tourPackage.findUnique({
-    where: { id: realId },
+  const company = await prisma.company.findUnique({
+    where: { slug: resolved.slug },
+    select: { id: true },
+  });
+  if (!company) return { title: "Experience Not Found" };
+
+  const tourPkg = await prisma.tourPackage.findFirst({
+    where: { id: realId, companyId: company.id },
     select: { name: true, description: true, imageUrl: true, images: true },
   });
 
@@ -32,8 +38,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: realId },
+  const listing = await prisma.marketplaceListings.findFirst({
+    where: { id: realId, companyId: company.id },
     select: { name: true, description: true, images: true },
   });
 
@@ -60,87 +66,89 @@ export default async function ListingPage({ params }: PageProps) {
   const resolved = (params as any) instanceof Promise ? await params : params;
   const realId = extractListingId(resolved.id);
 
-    const company = await prisma.company.findUnique({
-      where: { slug: resolved.slug },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        logoUrl: true,
-        contactPhone: true,
-        contactEmail: true,
-        address: true,
-        currency: true,
-        themeSettings: true,
-      },
-    });
+  const company = await prisma.company.findUnique({
+    where: { slug: resolved.slug },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      logoUrl: true,
+      contactPhone: true,
+      contactEmail: true,
+      address: true,
+      currency: true,
+      themeSettings: true,
+    },
+  });
 
-    const now = new Date();
-    const tourPackage = await prisma.tourPackage.findFirst({
-      where: {
-        id: realId,
-        ...(company?.id && { companyId: company.id }),
-      },
-      include: {
-        destinations: true,
-        departures: {
-          where: { departureDate: { gte: now }, status: { in: ["OPEN", "FULL"] } },
-          orderBy: { departureDate: "asc" },
-        },
-      },
-    });
+  if (!company) return notFound();
 
-    if(tourPackage) {
-      const serializedPkg = {
-        ...tourPackage,
-        finalPrice: tourPackage.price,
-        sellingPrice: tourPackage.price,
-        images:
-          tourPackage.images && tourPackage.images.length > 0
-            ? tourPackage.images
-            : tourPackage.imageUrl
-              ? [tourPackage.imageUrl]
-              : [],
-        departures: tourPackage.departures.map((d) => ({
-          ...d,
-          departureDate: d.departureDate.toISOString(),
-          returnDate: d.returnDate ? d.returnDate.toISOString() : null,
-          cutoffDate: d.cutoffDate ? d.cutoffDate.toISOString() : null,
-          createdAt: d.createdAt.toISOString(),
-          updatedAt: d.updatedAt.toISOString(),
-          remainingSeats: Math.max(0, d.totalCapacity - d.bookedSeats),
-        })),
-        createdAt: tourPackage.createdAt.toISOString(),
-        updatedAt: tourPackage.updatedAt.toISOString(),
-      };
+  const now = new Date();
+  const tourPackage = await prisma.tourPackage.findFirst({
+    where: {
+      id: realId,
+      companyId: company.id,
+    },
+    include: {
+      destinations: true,
+      departures: {
+        where: { departureDate: { gte: now }, status: { in: ["OPEN", "FULL"] } },
+        orderBy: { departureDate: "asc" },
+      },
+    },
+  });
 
-      return (
-        <TravelDestinationView
-          product={serializedPkg as any}
-          tourPackage={serializedPkg}
-          company={{ company }}
-        />
-      );
-    }
+  if (tourPackage) {
+    const serializedPkg = {
+      ...tourPackage,
+      finalPrice: tourPackage.price,
+      sellingPrice: tourPackage.price,
+      images:
+        tourPackage.images && tourPackage.images.length > 0
+          ? tourPackage.images
+          : tourPackage.imageUrl
+            ? [tourPackage.imageUrl]
+            : [],
+      departures: tourPackage.departures.map((d) => ({
+        ...d,
+        departureDate: d.departureDate.toISOString(),
+        returnDate: d.returnDate ? d.returnDate.toISOString() : null,
+        cutoffDate: d.cutoffDate ? d.cutoffDate.toISOString() : null,
+        createdAt: d.createdAt.toISOString(),
+        updatedAt: d.updatedAt.toISOString(),
+        remainingSeats: Math.max(0, d.totalCapacity - d.bookedSeats),
+      })),
+      createdAt: tourPackage.createdAt.toISOString(),
+      updatedAt: tourPackage.updatedAt.toISOString(),
+    };
+
+    return (
+      <TravelDestinationView
+        product={serializedPkg as any}
+        tourPackage={serializedPkg}
+        company={{ company }}
+      />
+    );
+  }
 
   const listing = await prisma.marketplaceListings.findFirst({
-      where: {
-        id: realId,
-        ...(company?.id && { companyId: company.id }),
-      },
-    });
+    where: {
+      id: realId,
+      companyId: company.id,
+    },
+  });
 
-    if(!listing) return notFound();
+  if (!listing) return notFound();
 
-    const serializedListing = {
-      ...listing,
-      finalPrice: Number(listing.finalPrice || 0),
-      sellingPrice: Number(listing.sellingPrice || 0),
-      buyingPrice: Number(listing.buyingPrice || 0),
-      quantity: listing.quantity ? String(listing.quantity) : "0",
-      createdAt: listing.createdAt instanceof Date ? listing.createdAt.toISOString() : null,
-      updatedAt: listing.updatedAt instanceof Date ? listing.updatedAt.toISOString() : null,
-    };
+  const { buyingPrice: _bp, costPrice: _cp, ...safeListing } = listing as any;
+  const serializedListing = {
+    ...safeListing,
+    finalPrice: Number(listing.finalPrice || 0),
+    sellingPrice: Number(listing.sellingPrice || 0),
+    quantity: listing.quantity ? String(listing.quantity) : "0",
+    createdAt: listing.createdAt instanceof Date ? listing.createdAt.toISOString() : null,
+    updatedAt: listing.updatedAt instanceof Date ? listing.updatedAt.toISOString() : null,
+  };
 
   return <TravelDestinationView product={serializedListing as any} company={{ company }} />;
 }

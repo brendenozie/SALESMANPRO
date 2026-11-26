@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   SparklesIcon, 
   ArrowRightIcon,
@@ -55,6 +56,7 @@ const promoItems = [
 
 export default function NewsletterPromoGrid() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0D9488';
 
   return (
@@ -104,7 +106,7 @@ export default function NewsletterPromoGrid() {
                     
                     <p className="text-white/70 font-mono text-[11px] uppercase tracking-widest"><EditableElement targetId="home.promogrid.center.subtitle" label="Promo Grid Center Subtitle" defaultValue={item.subtitle} inline>{item.subtitle}</EditableElement></p>
                     
-                    <Link href="/products" className="inline-block pt-6">
+                    <Link href={buildUrl("/bookecommerce/products")} className="inline-block pt-6">
                       <motion.button 
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}

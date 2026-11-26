@@ -7,6 +7,7 @@ import Image from "next/image";
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 import { MarketListingForm } from "@/types/typings"; // Assuming this is correct
 import clsx from "clsx";
 import {
@@ -66,7 +67,7 @@ const EbookCard = ({
       )}
 
       {/* Cover Image - Link to Listing Details */}
-      <Link href={`/listing/${id}`} passHref className="block">
+      <Link href={getTenantProductPublicUrl('/logistics/products', item as any, slug)} className="block">
         <div className="relative w-full aspect-[3/4] overflow-hidden">
           <Image decoding="async"
               src={displayImage}

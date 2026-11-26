@@ -621,13 +621,15 @@ export function resolveVerticalTaxonomy(
   // 3. Standard Primary Vertical Categories
   if (
     templateId.startsWith("serviceprovider") ||
+    templateId === "services@v1" ||
     categoryKey === "service provider" ||
+    categoryKey === "services" ||
     effectiveSlug === "service-provider"
   ) {
     return {
       verticalKey: "service-provider",
       menuCategoryType: "Service Provider",
-      templateId: templateId || "serviceprovider@v1",
+      templateId: templateId || "services@v1",
       categoryKey,
       variantLower,
       isOnlineCoursesAcademy: false,
@@ -640,13 +642,15 @@ export function resolveVerticalTaxonomy(
 
   if (
     templateId.startsWith("booking") ||
+    templateId === "salon-bookings@v1" ||
     categoryKey === "booking & appointments" ||
+    categoryKey === "bookings" ||
     effectiveSlug === "booking"
   ) {
     return {
       verticalKey: "booking",
       menuCategoryType: "Booking & Appointments",
-      templateId: templateId || "booking@v1",
+      templateId: templateId || "bookings@v1",
       categoryKey,
       variantLower,
       isOnlineCoursesAcademy: false,
@@ -735,6 +739,7 @@ export function resolveVerticalTaxonomy(
 
   if (
     templateId.startsWith("realestate") ||
+    templateId === "real-estate@v1" ||
     categoryKey === "real estate" ||
     effectiveSlug === "real-estate"
   ) {
@@ -893,6 +898,8 @@ export function resolveVerticalTaxonomy(
   if (
     matchedSpecialtyMenu ||
     templateId.startsWith("ecommerce") ||
+    templateId.startsWith("furniture") ||
+    templateId.startsWith("fashion") ||
     templateId.startsWith("marketplace") ||
     templateId.startsWith("directory") ||
     categoryKey === "ecommerce" ||
@@ -902,9 +909,12 @@ export function resolveVerticalTaxonomy(
     categoryKey === "retail" ||
     categoryKey === "general store" ||
     categoryKey === "electronics" ||
-    categoryKey === "fashion"
+    categoryKey === "fashion" ||
+    categoryKey === "furniture"
   ) {
     let menuType = matchedSpecialtyMenu || "E-commerce";
+    if (templateId.startsWith("furniture") || categoryKey === "furniture") menuType = "Furniture Shop";
+    else if (templateId.startsWith("fashion") || categoryKey === "fashion") menuType = "Fashion Shop";
     if (categoryKey === "directory & listings") menuType = "Directory & Listings";
     return {
       verticalKey: "ecommerce",

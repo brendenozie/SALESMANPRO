@@ -15,8 +15,11 @@ export default async function EventCheckoutPage({ params }: PageProps) {
   const { raw } = await loadStore(slug);
   const paymentMethods = getEnabledPaymentMethods(raw.PaymentSettings);
 
-  const event = await prisma.event.findUnique({
-    where: { id: realEventId },
+  const event = await prisma.event.findFirst({
+    where: {
+      id: realEventId,
+      companyId: raw.id,
+    },
     include: {
       tickets: {
         where: {
@@ -27,7 +30,7 @@ export default async function EventCheckoutPage({ params }: PageProps) {
     },
   });
 
-  if (!event ) {//|| event.eventStatus !== 'SCHEDULED'
+  if (!event) {//|| event.eventStatus !== 'SCHEDULED'
     return (
       <div className="min-h-screen flex items-center justify-center">
         <h1 className="text-2xl font-semibold">Event not found or not available for purchase.</h1>

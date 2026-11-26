@@ -6,6 +6,7 @@ import Image from "next/image";
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 import { MarketListingForm } from "@/types/typings"; // Assuming this is correct
 import clsx from "clsx";
 import { EditableElement } from "@/contexts/EditableContentContext";
@@ -54,8 +55,8 @@ const EbookCard = ({
             badge === "New Arrival"
               ? "bg-gradient-to-r from-teal-500 to-cyan-600"
               : badge === "Hot Deal"
-              ? "bg-gradient-to-r from-red-500 to-pink-600"
-              : "bg-gradient-to-r from-purple-500 to-indigo-600"
+                ? "bg-gradient-to-r from-red-500 to-pink-600"
+                : "bg-gradient-to-r from-purple-500 to-indigo-600"
           )}
         >
           {badge === "New Arrival" && <SparklesIcon className="w-3 h-3" />}
@@ -66,23 +67,23 @@ const EbookCard = ({
       )}
 
       {/* Cover Image - Link to Listing Details */}
-      <Link href={`/listing/${id}`} passHref className="block">
+      <Link href={getTenantProductPublicUrl('/consultant/products', item as any, slug)} className="block">
         <div className="relative w-full aspect-[3/4] overflow-hidden">
           <Image decoding="async"
-              src={displayImage}
-              alt={name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              placeholder={media.blurDataUrl ? "blur" : "empty"}
-              blurDataURL={media.blurDataUrl || undefined}
-              className="object-cover transform transition duration-500 group-hover:scale-105 brightness-95 group-hover:brightness-90"
-            />
-            {media.hasVideo && (
-              <div className="absolute bottom-3 left-4 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[10px] font-bold tracking-wider uppercase border border-white/20">
-                <PlayIcon className="w-3 h-3 text-red-500 fill-red-500" />
-                <span>Video</span>
-              </div>
-            )}
+            src={displayImage}
+            alt={name}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            placeholder={media.blurDataUrl ? "blur" : "empty"}
+            blurDataURL={media.blurDataUrl || undefined}
+            className="object-cover transform transition duration-500 group-hover:scale-105 brightness-95 group-hover:brightness-90"
+          />
+          {media.hasVideo && (
+            <div className="absolute bottom-3 left-4 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[10px] font-bold tracking-wider uppercase border border-white/20">
+              <PlayIcon className="w-3 h-3 text-red-500 fill-red-500" />
+              <span>Video</span>
+            </div>
+          )}
           {/* Visual Overlay for Depth */}
           <div className="absolute inset-0 bg-gradient-to-t from-gray-900/60 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity duration-300" />
         </div>
@@ -107,10 +108,10 @@ const EbookCard = ({
           </div>
           <p className="text-xl font-extrabold text-orange-600">
             {finalPrice === 0 ? "FREE" : finalPrice?.toLocaleString("en-KE", {
-                style: "currency",
-                currency: "KES",
-                minimumFractionDigits: 0
-              }) || "Free"}
+              style: "currency",
+              currency: "KES",
+              minimumFractionDigits: 0
+            }) || "Free"}
           </p>
         </div>
 
@@ -329,15 +330,15 @@ export default function FeaturedEbooks({
                     You're one step closer to accessing: **{selected.name}**
                   </p>
                 </div>
-                
+
                 <div className="p-4 bg-orange-50 rounded-lg flex justify-between items-center">
                   <span className="font-semibold text-gray-800">Total Price:</span>
                   <span className="text-orange-700 text-3xl font-extrabold">
                     {selected.finalPrice === 0 ? 'FREE' : selected.finalPrice?.toLocaleString("en-KE", {
-                        style: "currency",
-                        currency: "KES",
-                        minimumFractionDigits: 0
-                      })}
+                      style: "currency",
+                      currency: "KES",
+                      minimumFractionDigits: 0
+                    })}
                   </span>
                 </div>
 

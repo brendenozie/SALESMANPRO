@@ -6,6 +6,7 @@ import Image from "next/image";
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 import { MarketListingForm } from "@/types/typings"; // Assuming this is correct
 import clsx from "clsx";
 import {
@@ -68,7 +69,7 @@ const EbookCard = ({
       )}
 
       {/* Cover Image - Link to Listing Details */}
-      <Link href={`/listing/${id}`} passHref className="block">
+      <Link href={getTenantProductPublicUrl("/publicspeaking/products", item as any, slug)} className="block">
         <EditableElement
           targetId={`public-speaking.home.featuredlistings.items.${index}.imageUrl`}
           componentKey="FeaturedListings"

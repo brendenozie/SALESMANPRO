@@ -528,6 +528,101 @@ test("F4: Zero 'use client' components import server-only prismadb or node:async
   assert.deepStrictEqual(offenders, [], `Client files importing prismadb/node:async_hooks: ${offenders.join(", ")}`);
 });
 
+// --- LAYER G: MASTER CERTIFICATION RELEASE GATE (56 NON-GHUBA THEMES) ---
+test("G1: Event checkout, CompanyPortfolioLight blog detail, and Travel listing detail enforce companyId isolation and strip buyingPrice", () => {
+  const evtCheckout = fs.readFileSync(path.join(APP_SITE_DIR, "events/checkout/[eventId]/page.tsx"), "utf8");
+  assert.ok(evtCheckout.includes("companyId: raw.id"), "events/checkout/[eventId] must scope event query by companyId: raw.id");
+
+  const cplBlog = fs.readFileSync(path.join(APP_SITE_DIR, "companyprofilelight/blog/[id]/page.tsx"), "utf8");
+  assert.ok(cplBlog.includes("companyId: baseCompany.id"), "companyprofilelight/blog/[id] must scope blog query by companyId: baseCompany.id");
+
+  const travelDetail = fs.readFileSync(path.join(APP_SITE_DIR, "travel/listings/[id]/page.tsx"), "utf8");
+  assert.ok(travelDetail.includes("companyId: company.id"), "travel/listings/[id] must enforce companyId: company.id");
+  assert.ok(!travelDetail.includes("buyingPrice: Number(listing.buyingPrice"), "travel/listings/[id] must strip buyingPrice before client serialization");
+});
+
+test("G2: Catch-all [...pageSlug] strictly guards Ghuba ProductList behind isGhubaMarketplace", () => {
+  const catchAll = fs.readFileSync(path.join(APP_SITE_DIR, "[...pageSlug]/page.tsx"), "utf8");
+  assert.ok(
+    catchAll.includes('isGhubaStore && ["productlist", "ghuba/productlist", "products"].includes(currentSlug)'),
+    "[...pageSlug] must not leak Ghuba ProductList to non-Ghuba tenants"
+  );
+  assert.ok(
+    catchAll.includes('isGhuba && ["productlist", "ghuba/productlist", "products"].includes(currentSlug)'),
+    "[...pageSlug] generateMetadata must not emit GHUBA siteType for non-Ghuba tenants"
+  );
+});
+
+test("G3: Zero non-Ghuba checkout pages contain dead hardcoded $100 stubs or Swahili Fusion Platter mockups", () => {
+  const checkouts = [
+    "blog/checkout/page.tsx",
+    "finance/checkout/page.tsx",
+    "healthcare/checkout/page.tsx",
+    "media/checkout/page.tsx",
+    "other/checkout/page.tsx",
+    "saas/checkout/page.tsx",
+    "restaurent/checkoutFlow/page.tsx",
+  ];
+  for (const rel of checkouts) {
+    const content = fs.readFileSync(path.join(APP_SITE_DIR, rel), "utf8");
+    assert.ok(!content.includes("const total = 100"), `${rel} still has hardcoded total=100 stub`);
+    assert.ok(!content.includes("Swahili Fusion Platter"), `${rel} still has hardcoded Swahili Fusion Platter mockup`);
+  }
+});
+
+test("G4: Zero non-Ghuba contact pages contain fake setTimeout/alert('Message sent!') or support@yourstore.com placeholders", () => {
+  const offenders: string[] = [];
+  for (const entry of fs.readdirSync(APP_SITE_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === "ghuba" || entry.name.startsWith("[")) continue;
+    const f = path.join(APP_SITE_DIR, entry.name, "contact", "page.tsx");
+    if (!fs.existsSync(f)) continue;
+    const c = fs.readFileSync(f, "utf8");
+    if (/Simulate API call|alert\('Message sent!'\)|support@yourstore\.com|TODO: integrate submission/i.test(c)) {
+      offenders.push(entry.name);
+    }
+  }
+  assert.deepStrictEqual(offenders, [], `Fake/disconnected contact pages found in: ${offenders.join(", ")}`);
+});
+
+test("G5: resolveVerticalTaxonomy maps all canonical non-Ghuba templates without falling through to uncategorized", () => {
+  const mustMap = [
+    { id: "services@v1", cat: "services", variant: "services", expected: "service-provider" },
+    { id: "salon-bookings@v1", cat: "bookings", variant: "salon-bookings", expected: "booking" },
+    { id: "real-estate@v1", cat: "realestate", variant: "real-estate", expected: "real-estate" },
+    { id: "furniture@v1", cat: "furniture", variant: "furniture", expected: "ecommerce" },
+    { id: "fashion@v1", cat: "fashion", variant: "fashion", expected: "ecommerce" },
+  ];
+  for (const m of mustMap) {
+    const res = resolveVerticalTaxonomy({ category: m.cat, variant: m.variant, website: { templateKey: m.id } });
+    assert.strictEqual(res.verticalKey, m.expected, `${m.id} resolved to ${res.verticalKey} instead of ${m.expected}`);
+  }
+});
+
+test("G6: Remediated BookStore, Agrovet, Courses3, Travel, PropertyManagement, and root non-Ghuba layout guards hold", () => {
+  const bookGrid = fs.readFileSync(path.join(LAYOUTS_DIR, "EcommerceBookLayout/body/components/ProductShowcaseGrid/index.tsx"), "utf8");
+  assert.ok(!bookGrid.includes("/babyecommerce/"), "EcommerceBookLayout ProductShowcaseGrid must not link to /babyecommerce/");
+  assert.ok(!bookGrid.includes("Kids Pampers"), "EcommerceBookLayout ProductShowcaseGrid must not hardcode baby products");
+
+  const agroCta = fs.readFileSync(path.join(LAYOUTS_DIR, "EcommerceAgrovetLayout/body/components/AgroCTA/FinalAgroCTA.tsx"), "utf8");
+  assert.ok(agroCta.includes('buildUrl("/agrovetecommerce/products")'), "AgroCTA must use buildUrl('/agrovetecommerce/products')");
+
+  const courses3Header = fs.readFileSync(path.join(LAYOUTS_DIR, "CoursesLayout3/header/Header.tsx"), "utf8");
+  assert.ok(!courses3Header.includes("/admin/${user?.id}"), "CoursesLayout3 Header must not link to /admin/${user?.id}");
+
+  const travelFooter = fs.readFileSync(path.join(LAYOUTS_DIR, "TravelLayout/footer/Footer.tsx"), "utf8");
+  assert.ok(!travelFooter.includes("alert(`Subscribed:"), "TravelLayout Footer must not use stub alert() for newsletter");
+
+  const siteLayout = fs.readFileSync(path.join(APP_SITE_DIR, "layout.tsx"), "utf8");
+  assert.ok(siteLayout.includes('!isGhuba ? "overflow-x-clip" : ""'), "app/site/[slug]/layout.tsx must enforce overflow-x-clip for non-Ghuba storefronts");
+});
+
+test("G7: Permanent Theme Dependency Matrix exists and tracks all 56 non-Ghuba themes", () => {
+  const matrixPath = path.join(ROOT, "docs", "THEME_CERTIFICATION_DEPENDENCY_MATRIX.json");
+  assert.ok(fs.existsSync(matrixPath), "docs/THEME_CERTIFICATION_DEPENDENCY_MATRIX.json must exist");
+  const json = JSON.parse(fs.readFileSync(matrixPath, "utf8"));
+  assert.strictEqual(json.totalNonGhubaThemes, 56, `Expected 56 non-Ghuba themes in matrix, got ${json.totalNonGhubaThemes}`);
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -32,7 +32,9 @@ export async function generateMetadata({ params }: CustomStorePageProps): Promis
     return { title: "Page Not Found" };
   }
 
-  if (["productlist", "ghuba/productlist", "products"].includes(currentSlug)) {
+  const isGhuba = isGhubaMarketplace(slug, raw);
+
+  if (isGhuba && ["productlist", "ghuba/productlist", "products"].includes(currentSlug)) {
     return SEOService.generate({
       siteType: "GHUBA",
       pageType: "CATEGORY",
@@ -59,8 +61,6 @@ export async function generateMetadata({ params }: CustomStorePageProps): Promis
 
   const pageTitle = page?.seo?.metaTitle || page?.title || currentSlug.replace(/-/g, " ");
   const pageDesc = page?.seo?.metaDescription || raw.description || undefined;
-
-  const isGhuba = isGhubaMarketplace(slug, raw);
 
   const seoResult = SEOService.generate({
     siteType: isGhuba ? "GHUBA" : "TENANT_STORE",
@@ -114,8 +114,9 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
     );
   }
 
-  // Direct render for Ghuba product list requests
-  if (["productlist", "ghuba/productlist", "products"].includes(currentSlug)) {
+  // Direct render for Ghuba product list requests (strictly scoped to Ghuba Marketplace only)
+  const isGhubaStore = isGhubaMarketplace(slug, raw);
+  if (isGhubaStore && ["productlist", "ghuba/productlist", "products"].includes(currentSlug)) {
     const ProductList = (await import("../ghuba/productlist/page")).default;
     return (
       <main className="text-gray-900 dark:text-gray-100 min-h-screen w-full mx-auto bg-white dark:bg-gray-950">

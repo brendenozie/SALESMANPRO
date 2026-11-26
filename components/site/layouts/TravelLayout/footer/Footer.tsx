@@ -49,13 +49,13 @@ export default function Footer() {
     addresses?.length > 0
       ? addresses.slice(0, 3)
       : [
-          {
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-            contactPhone: contactPhone,
-            contactEmail: contactEmail,
-          },
-        ];
+        {
+          label: "Global Headquarters",
+          address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+          contactPhone: contactPhone,
+          contactEmail: contactEmail,
+        },
+      ];
 
   const navLinks = [
     { label: "Home", href: `/` },
@@ -65,18 +65,32 @@ export default function Footer() {
     { label: "Contact", href: `/#contact` },
   ];
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const [subscribeStatus, setSubscribeStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert(`Subscribed: ${newsletterEmail}`);
-    setNewsletterEmail("");
+    if (!newsletterEmail.trim()) return;
+    setSubscribeStatus('loading');
+    try {
+      const targetSlug = storeFormData?.slug || '';
+      const res = await fetch(`/api/site/${encodeURIComponent(targetSlug)}/newsletter/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: newsletterEmail.trim(), companyId: storeFormData?.id }),
+      });
+      if (!res.ok) throw new Error('Failed to subscribe');
+      setSubscribeStatus('success');
+      setNewsletterEmail("");
+    } catch {
+      setSubscribeStatus('error');
+    }
   };
 
   const formattedSocialLinks: SocialLink[] = Array.isArray(socialLinks)
     ? socialLinks
     : Object.entries(socialLinks || {}).map(([channel, url]) => ({
-        channel,
-        url: String(url),
-      }));
+      channel,
+      url: String(url),
+    }));
 
   return (
     <footer className="bg-gray-900 text-gray-300 pt-12 pb-6">

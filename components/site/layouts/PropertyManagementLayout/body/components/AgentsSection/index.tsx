@@ -81,9 +81,9 @@ export default function AgentsSection({ agents, slug }: any) {
           viewport={{ once: true, amount: 0.2 }}
         >
           {agents.map((agent:any) => (
-            <Link key={agent.id} href={`/agent/${agent.id}`} passHref>
+            <Link key={agent.id} href={slug ? `/site/${slug}/propertymanagement/contact` : `/propertymanagement/contact`} className="block">
               {/* Gradient Border Card Wrapper */}
-              <motion.a
+              <motion.div
                 className="block p-0.5 rounded-3xl shadow-xl transition-all duration-500 group
                            bg-white dark:bg-gray-850 hover:bg-gradient-to-br hover:from-emerald-400 hover:to-teal-500" 
                 variants={itemVariants}
@@ -201,7 +201,7 @@ export default function AgentsSection({ agents, slug }: any) {
                     onClick={(e:any) => {
                       e.preventDefault(); 
                       e.stopPropagation(); 
-                      window.location.href = `/agent/${agent.id}`;
+                      window.location.href = slug ? `/site/${slug}/propertymanagement/contact` : `/propertymanagement/contact`;
                     }}
                     aria-label={`View detailed profile for ${agent.user.name}`}
                   >
@@ -209,7 +209,7 @@ export default function AgentsSection({ agents, slug }: any) {
                     <ArrowRightIcon className="ml-2 w-5 h-5" />
                   </motion.button>
                 </div>
-              </motion.a>
+              </motion.div>
             </Link>
           ))}
         </motion.div>
@@ -223,8 +223,8 @@ export default function AgentsSection({ agents, slug }: any) {
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.3, duration: 0.7 }}
           >
-            <Link href={`/agents`} passHref>
-              <motion.a
+            <Link href={slug ? `/site/${slug}/propertymanagement/contact` : `/propertymanagement/contact`}>
+              <motion.div
                 className="inline-flex items-center justify-center px-10 py-4 border border-transparent text-lg font-extrabold rounded-full shadow-xl
                            text-white bg-gradient-to-br from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600
                            dark:from-teal-700 dark:to-emerald-800 dark:hover:from-teal-800 dark:hover:to-emerald-900
@@ -235,7 +235,7 @@ export default function AgentsSection({ agents, slug }: any) {
               >
                 Explore Our Full Team
                 <svg className="ml-2 w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" d="M10.293 15.707a1 1 0 010-1.414L14.586 10l-4.293-4.293a1 1 0 111.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path><path fillRule="evenodd" d="M4.293 15.707a1 1 0 010-1.414L8.586 10 4.293 5.707a1 1 0 011.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path></svg>
-              </motion.a>
+              </motion.div>
             </Link>
           </motion.div>
         )}

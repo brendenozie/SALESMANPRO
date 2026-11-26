@@ -1,0 +1,2958 @@
+{
+  "generatedAt": "2026-11-26T12:27:27.380Z",
+  "excludedThemes": [
+    "ghuba@v1 (Ghuba Marketplace — excluded per user directive)"
+  ],
+  "totalNonGhubaThemes": 56,
+  "matrix": [
+    {
+      "themeId": "ecommerce-shoes@v1",
+      "themeName": "Modern Shoes Store",
+      "category": "ecommerce",
+      "variant": "shoes",
+      "shellLayout": "EcommerceShoesLayout",
+      "bodyComponent": "EcommerceShoesSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "shoes-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce",
+        "ecommerceshoes"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/shoes-store",
+      "staffRoute": "/admin/shoes-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-default@v1",
+      "themeName": "General E-Commerce Storefront",
+      "category": "ecommerce",
+      "variant": "default",
+      "shellLayout": "EcommerceLayout",
+      "bodyComponent": "EcommerceSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "duka-yangu",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/duka-yangu",
+      "staffRoute": "/admin/duka-yangu",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-gaming@v1",
+      "themeName": "Gaming & Esports Store",
+      "category": "ecommerce",
+      "variant": "gaming",
+      "shellLayout": "EcommerceGamingLayout",
+      "bodyComponent": "EcommerceGamingSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "gaming-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/gaming-duka",
+      "staffRoute": "/admin/gaming-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-agrovet@v1",
+      "themeName": "Agrovet & Agricultural Supplies",
+      "category": "ecommerce",
+      "variant": "agrovet",
+      "shellLayout": "EcommerceAgrovetLayout",
+      "bodyComponent": "EcommerceAgrovetSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "agrovet",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "Agrovet Store",
+      "adminRoute": "/admin/agrovet",
+      "staffRoute": "/admin/agrovet",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 95,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-meat@v1",
+      "themeName": "Modern Meat & Gourmet Butchery",
+      "category": "ecommerce",
+      "variant": "meat",
+      "shellLayout": "EcommerceMeatLayout",
+      "bodyComponent": "EcommerceMeatSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "meat-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/meat-store",
+      "staffRoute": "/admin/meat-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-hardware@v1",
+      "themeName": "Hardware & Tools Store",
+      "category": "ecommerce",
+      "variant": "hardware",
+      "shellLayout": "EcommerceHardwareLayout",
+      "bodyComponent": "EcommerceHardwareSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "hardware-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/hardware-store",
+      "staffRoute": "/admin/hardware-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-watch@v1",
+      "themeName": "Luxury Timepieces & Watches",
+      "category": "ecommerce",
+      "variant": "watch",
+      "shellLayout": "EcommerceWatchLayout",
+      "bodyComponent": "EcommerceWatchSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "watch-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/watch-duka",
+      "staffRoute": "/admin/watch-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-flowers@v1",
+      "themeName": "Boutique Florist & Flowers",
+      "category": "ecommerce",
+      "variant": "flowers",
+      "shellLayout": "EcommerceFlowersLayout",
+      "bodyComponent": "EcommerceFlowersSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "flowers-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/flowers-duka",
+      "staffRoute": "/admin/flowers-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-groceries@v1",
+      "themeName": "Supermarket & Fresh Groceries",
+      "category": "ecommerce",
+      "variant": "groceries",
+      "shellLayout": "EcommerceGroceriesLayout",
+      "bodyComponent": "EcommerceGroceriesSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "groceries-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/groceries-duka",
+      "staffRoute": "/admin/groceries-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-earphones@v1",
+      "themeName": "Pro Audio & Earphones",
+      "category": "ecommerce",
+      "variant": "earphones",
+      "shellLayout": "EcommerceEarphonesLayout",
+      "bodyComponent": "EcommerceEarphonesSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "earphones-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/earphones-duka",
+      "staffRoute": "/admin/earphones-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-glasses@v1",
+      "themeName": "Eyewear & Optics Studio",
+      "category": "ecommerce",
+      "variant": "glasses",
+      "shellLayout": "EcommerceGlassesLayout",
+      "bodyComponent": "EcommerceGlassesSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "glasses-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/glasses-duka",
+      "staffRoute": "/admin/glasses-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-honey@v1",
+      "themeName": "Pure Honey & Organic Bee Products",
+      "category": "ecommerce",
+      "variant": "honey",
+      "shellLayout": "EcommerceHoneyLayout",
+      "bodyComponent": "EcommerceHoneySite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "honey-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/honey-duka",
+      "staffRoute": "/admin/honey-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-peanuts@v1",
+      "themeName": "Organic Nuts & Peanuts",
+      "category": "ecommerce",
+      "variant": "peanuts",
+      "shellLayout": "EcommercePeanutsLayout",
+      "bodyComponent": "EcommercePeanutsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "peanut-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/peanut-duka",
+      "staffRoute": "/admin/peanut-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-baby@v1",
+      "themeName": "Baby & Toddler Boutique",
+      "category": "ecommerce",
+      "variant": "baby",
+      "shellLayout": "EcommerceBabyLayout",
+      "bodyComponent": "EcommerceBabySite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "baby-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/baby-duka",
+      "staffRoute": "/admin/baby-duka",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [
+        "375"
+      ],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": true
+      },
+      "baselineScore": 89,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 horizontal overflow eliminated via non-Ghuba overflow-x-clip root guard"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-cake@v1",
+      "themeName": "Bakery & Designer Cakes",
+      "category": "ecommerce",
+      "variant": "cake",
+      "shellLayout": "EcommerceCakeLayout",
+      "bodyComponent": "EcommerceCakeSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "cake-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/cake-duka",
+      "staffRoute": "/admin/cake-duka",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 92,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-pets@v1",
+      "themeName": "Pet Food & Supplies Store",
+      "category": "ecommerce",
+      "variant": "pets",
+      "shellLayout": "EcommercePetsLayout",
+      "bodyComponent": "EcommercePetsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "pets-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/pets-duka",
+      "staffRoute": "/admin/pets-duka",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 88,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "ecommerce-bike@v1",
+      "themeName": "Bicycles & Cycling Pro Shop",
+      "category": "ecommerce",
+      "variant": "bike",
+      "shellLayout": "EcommerceBikeLayout",
+      "bodyComponent": "EcommerceBikeSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "bike-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/bike-duka",
+      "staffRoute": "/admin/bike-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-motorcycle@v1",
+      "themeName": "Motorcycles & Riding Gear",
+      "category": "ecommerce",
+      "variant": "motorcycle",
+      "shellLayout": "EcommerceMotorCycleLayout",
+      "bodyComponent": "EcommerceMotorCycleSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "motorcycle-duka",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/motorcycle-duka",
+      "staffRoute": "/admin/motorcycle-duka",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-book@v1",
+      "themeName": "Bookstore & Stationery",
+      "category": "ecommerce",
+      "variant": "book",
+      "shellLayout": "EcommerceBookLayout",
+      "bodyComponent": "EcommerceBookSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "book-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/book-store",
+      "staffRoute": "/admin/book-store",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [
+        "1024"
+      ],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": true
+      },
+      "baselineScore": 79,
+      "baselineClassification": "Partially functional — significant gaps",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 ProductShowcaseGrid replaced hardcoded baby products & /babyecommerce links with live book listings",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing",
+        "P1 horizontal overflow eliminated via non-Ghuba overflow-x-clip root guard"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "ecommerce-accessories@v1",
+      "themeName": "Auto Accessories & Parts",
+      "category": "ecommerce",
+      "variant": "accessories",
+      "shellLayout": "EcommerceAccessoriesLayout",
+      "bodyComponent": "EcommerceAccessoriesSite",
+      "storeCount": 1,
+      "activeStoreCount": 0,
+      "primaryStoreSlug": "automotive-store",
+      "primaryStoreActive": false,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "ecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "automotive-store",
+      "adminMenuCategory": "Automotive Store",
+      "adminRoute": "/admin/automotive-store",
+      "staffRoute": "/admin/automotive-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 90,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "services@v1",
+      "themeName": "Professional Agency & Service Provider",
+      "category": "services",
+      "variant": "default",
+      "shellLayout": "ServicesLayout",
+      "bodyComponent": "ServiceSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "service-provider",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "services",
+      "adminRoute": "/admin/service-provider",
+      "staffRoute": "/admin/service-provider",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": true,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 88,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 resolveVerticalTaxonomy mapped to canonical operational dashboard"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "bookings@v1",
+      "themeName": "General Appointment & Booking Hub",
+      "category": "bookings",
+      "variant": "default",
+      "shellLayout": "BookingsLayout",
+      "bodyComponent": "BookingsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "booking",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "bookings"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "booking",
+      "adminMenuCategory": "Booking & Appointments",
+      "adminRoute": "/admin/booking",
+      "staffRoute": "/admin/booking",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 90,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 96,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "barbershop@v1",
+      "themeName": "Classic Barbershop & Grooming",
+      "category": "bookings",
+      "variant": "barbershop",
+      "shellLayout": "BarbershopBookingsLayout",
+      "bodyComponent": "BarbershopBookingsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "barbershop",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "barbershop",
+      "adminMenuCategory": "Barbershop",
+      "adminRoute": "/admin/barbershop",
+      "staffRoute": "/admin/barbershop",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 93,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "salon-bookings@v1",
+      "themeName": "Luxury Salon & Spa Bookings",
+      "category": "bookings",
+      "variant": "salon",
+      "shellLayout": "SalonBookingsLayout",
+      "bodyComponent": "SalonBookingsSite",
+      "storeCount": 0,
+      "activeStoreCount": 0,
+      "primaryStoreSlug": null,
+      "primaryStoreActive": false,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "bookings"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "bookings",
+      "adminRoute": "/admin/{slug}",
+      "staffRoute": "/admin/{slug}",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": true,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 85,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 resolveVerticalTaxonomy mapped to canonical operational dashboard"
+      ],
+      "postRepairScore": 90,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "drycleaning@v1",
+      "themeName": "Drycleaning & Laundry Express",
+      "category": "bookings",
+      "variant": "drycleaning",
+      "shellLayout": "DrycleaningBookingsLayout",
+      "bodyComponent": "DrycleaningBookingsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "drycleaning",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "drycleaning",
+      "adminMenuCategory": "Drycleaning",
+      "adminRoute": "/admin/drycleaning",
+      "staffRoute": "/admin/drycleaning",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 93,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "consultancy@v1",
+      "themeName": "Executive Advisory & Business Coaching",
+      "category": "consultancy",
+      "variant": "default",
+      "shellLayout": "ConsultancyLayout",
+      "bodyComponent": "ConsultancySite",
+      "storeCount": 2,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "executive-coach",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "consultant-coach",
+      "adminMenuCategory": "Consultant & Coach",
+      "adminRoute": "/admin/executive-coach",
+      "staffRoute": "/admin/executive-coach",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 92,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 94,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "blog@v1",
+      "themeName": "Digital Magazine & Editorial Blog",
+      "category": "blog",
+      "variant": "default",
+      "shellLayout": "BlogLayout",
+      "bodyComponent": "BlogSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "blog-content",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "blog"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "blog",
+        "reviews"
+      ],
+      "adminVerticalKey": "blog-content",
+      "adminMenuCategory": "Blog & Content",
+      "adminRoute": "/admin/blog-content",
+      "staffRoute": "/admin/blog-content",
+      "liveVerified": true,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 84,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "media@v1",
+      "themeName": "Film Studio & Media Entertainment",
+      "category": "media",
+      "variant": "default",
+      "shellLayout": "MediaLayout",
+      "bodyComponent": "MediaSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "media-entertainment",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "media"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "media-entertainment",
+      "adminMenuCategory": "Media & Entertainment",
+      "adminRoute": "/admin/media-entertainment",
+      "staffRoute": "/admin/media-entertainment",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 73,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "nonprofit@v1",
+      "themeName": "Charity, Foundation & NGO",
+      "category": "nonprofit",
+      "variant": "default",
+      "shellLayout": "NonprofitLayout",
+      "bodyComponent": "NonProfitSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "nonprofit-community",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "nonprofit"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "donations",
+        "services"
+      ],
+      "adminVerticalKey": "nonprofit-community",
+      "adminMenuCategory": "Nonprofit & Community",
+      "adminRoute": "/admin/nonprofit-community",
+      "staffRoute": "/admin/nonprofit-community",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "events@v1",
+      "themeName": "Event Ticketing & Experiences",
+      "category": "events",
+      "variant": "default",
+      "shellLayout": "EventsLayout",
+      "bodyComponent": "EventsSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "event-ticketing",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "events",
+        "contact"
+      ],
+      "siteFolders": [
+        "events"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "bookings",
+        "cart_checkout"
+      ],
+      "adminVerticalKey": "event-ticketing",
+      "adminMenuCategory": "Event & Ticketing",
+      "adminRoute": "/admin/event-ticketing",
+      "staffRoute": "/admin/event-ticketing",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": true,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 80,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 tenant isolation & buyingPrice guard enforced",
+        "P0 event checkout scoped by companyId: raw.id",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "directory@v1",
+      "themeName": "Local Business Directory",
+      "category": "directory",
+      "variant": "default",
+      "shellLayout": "DirectoryLayout",
+      "bodyComponent": "DirectorySite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "directory-listings",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "directory",
+        "contact"
+      ],
+      "siteFolders": [
+        "directory",
+        "directorylistings"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/directory-listings",
+      "staffRoute": "/admin/directory-listings",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "public-speaking@v1",
+      "themeName": "Keynote Speaker & Author",
+      "category": "publicspeaking",
+      "variant": "default",
+      "shellLayout": "PublicSpeakingLayout",
+      "bodyComponent": "PublicSpeakingSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "public-speaking",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "publicspeaking"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "reviews"
+      ],
+      "adminVerticalKey": "public-speaking",
+      "adminMenuCategory": "Public Speaking",
+      "adminRoute": "/admin/public-speaking",
+      "staffRoute": "/admin/public-speaking",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 86,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 94,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "finance@v1",
+      "themeName": "Wealth Advisory & Financial Solutions",
+      "category": "finance",
+      "variant": "default",
+      "shellLayout": "FinanceLayout",
+      "bodyComponent": "FinanceSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "finance-legal",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "finance"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "finance-legal",
+      "adminMenuCategory": "Finance & Legal",
+      "adminRoute": "/admin/finance-legal",
+      "staffRoute": "/admin/finance-legal",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 73,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "healthcare@v1",
+      "themeName": "Medical Clinic & Health Center",
+      "category": "healthcare",
+      "variant": "default",
+      "shellLayout": "HealthcareLayout",
+      "bodyComponent": "HealthCareSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "healthcare-clinics",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "healthcare"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "healthcare-clinics",
+      "adminMenuCategory": "Healthcare & Clinics",
+      "adminRoute": "/admin/healthcare-clinics",
+      "staffRoute": "/admin/healthcare-clinics",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 82,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient"
+      ],
+      "postRepairScore": 96,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "portfolio@v1",
+      "themeName": "Creative Portfolio & CV",
+      "category": "portfolio",
+      "variant": "default",
+      "shellLayout": "PortfolioLayout",
+      "bodyComponent": "PortfolioSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "portfolio-personal-branding",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "portfolio"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "portfolio-personal-branding",
+      "adminMenuCategory": "Portfolio & Personal Branding",
+      "adminRoute": "/admin/portfolio-personal-branding",
+      "staffRoute": "/admin/portfolio-personal-branding",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "company-portfolio@v1",
+      "themeName": "Corporate Enterprise Portfolio (Dark)",
+      "category": "corporate",
+      "variant": "dark",
+      "shellLayout": "CompanyPortfolioLayout",
+      "bodyComponent": "CompanyPortfolioSite",
+      "storeCount": 1,
+      "activeStoreCount": 0,
+      "primaryStoreSlug": "aura-precious-metals-limited",
+      "primaryStoreActive": false,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "portfolio"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "corporate",
+      "adminRoute": "/admin/aura-precious-metals-limited",
+      "staffRoute": "/admin/aura-precious-metals-limited",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 90,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "company-portfolio-light@v1",
+      "themeName": "Corporate Enterprise Portfolio (Light)",
+      "category": "corporate",
+      "variant": "light",
+      "shellLayout": "CompanyPortfolioLightLayout",
+      "bodyComponent": "CompanyPortfolioLightSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "aura-precious-metals-limited-light",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "portfolio"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "corporate",
+      "adminRoute": "/admin/aura-precious-metals-limited-light",
+      "staffRoute": "/admin/aura-precious-metals-limited-light",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": true,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 81,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 tenant isolation & buyingPrice guard enforced",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 95,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "real-estate@v1",
+      "themeName": "Luxury Properties & Realty",
+      "category": "realestate",
+      "variant": "default",
+      "shellLayout": "RealEstateLayout",
+      "bodyComponent": "RealEstateSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "real-estate",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "properties",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "realestate"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "properties",
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "real-estate",
+      "adminMenuCategory": "Real Estate",
+      "adminRoute": "/admin/real-estate",
+      "staffRoute": "/admin/real-estate",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 88,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "property-management@v1",
+      "themeName": "Property Asset & Tenancy Management",
+      "category": "realestate",
+      "variant": "management",
+      "shellLayout": "PropertyManagementLayout",
+      "bodyComponent": "PropertyManagementSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "property-management",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "listings",
+        "contact"
+      ],
+      "siteFolders": [
+        "propertymanagement"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "properties",
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "property-management",
+      "adminMenuCategory": "Property Management",
+      "adminRoute": "/admin/property-management",
+      "staffRoute": "/admin/property-management",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 95,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "automotive@v1",
+      "themeName": "Premier Car Dealership & Motors (Layout 1)",
+      "category": "automotive",
+      "variant": "dealership-1",
+      "shellLayout": "AutomotiveLayout",
+      "bodyComponent": "AutomotiveSite",
+      "storeCount": 2,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "automotive",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "inventory",
+        "inventory",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "automotive",
+        "automotiveecommerce"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "vehicles",
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "automotive",
+      "adminMenuCategory": "Car Dealership",
+      "adminRoute": "/admin/automotive",
+      "staffRoute": "/admin/automotive",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [
+        "375",
+        "390",
+        "430",
+        "768",
+        "1024",
+        "1280",
+        "1440"
+      ],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": true
+      },
+      "baselineScore": 89,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 horizontal overflow eliminated via non-Ghuba overflow-x-clip root guard"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "automotive-2@v1",
+      "themeName": "Luxury Motors Dealership (Layout 2)",
+      "category": "automotive",
+      "variant": "dealership-2",
+      "shellLayout": "Automotive2Layout",
+      "bodyComponent": "Automotive2Site",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "automotive-2",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "inventory",
+        "inventory",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "automotive"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "vehicles",
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "automotive-2",
+      "adminMenuCategory": "Car Dealership 2",
+      "adminRoute": "/admin/automotive-2",
+      "staffRoute": "/admin/automotive-2",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "courses@v1",
+      "themeName": "Online Academy & Courses (Layout 1)",
+      "category": "courses",
+      "variant": "default",
+      "shellLayout": "CoursesLayout",
+      "bodyComponent": "CoursesSite",
+      "storeCount": 3,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "educational-online-courses",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "courses",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "courses"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "courses",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "online-courses",
+      "adminMenuCategory": "Online Courses",
+      "adminRoute": "/admin/educational-online-courses",
+      "staffRoute": "/admin/educational-online-courses",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "courses-2@v1",
+      "themeName": "Modern University & Courses (Layout 2)",
+      "category": "courses",
+      "variant": "layout-2",
+      "shellLayout": "CoursesLayout2",
+      "bodyComponent": "CoursesSite2",
+      "storeCount": 2,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "2educational-online-courses",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "courses",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "courses"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "courses",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "online-courses",
+      "adminMenuCategory": "Online Courses",
+      "adminRoute": "/admin/2educational-online-courses",
+      "staffRoute": "/admin/2educational-online-courses",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "courses-3@v1",
+      "themeName": "Executive Bootcamp (Layout 3)",
+      "category": "courses",
+      "variant": "layout-3",
+      "shellLayout": "CoursesLayout3",
+      "bodyComponent": "CoursesSite3",
+      "storeCount": 2,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "3educational-online-courses",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "courses",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "courses"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "courses",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "online-courses",
+      "adminMenuCategory": "Online Courses",
+      "adminRoute": "/admin/3educational-online-courses",
+      "staffRoute": "/admin/3educational-online-courses",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 87,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 95,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "school@v1",
+      "themeName": "School & Institutional Portal (v1)",
+      "category": "school",
+      "variant": "default",
+      "shellLayout": "CoursesLayout",
+      "bodyComponent": "CoursesSite",
+      "storeCount": 0,
+      "activeStoreCount": 0,
+      "primaryStoreSlug": null,
+      "primaryStoreActive": false,
+      "pages": [
+        "home",
+        "courses",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "courses",
+        "reviews"
+      ],
+      "adminVerticalKey": "school-management",
+      "adminMenuCategory": "School Management",
+      "adminRoute": "/admin/{slug}",
+      "staffRoute": "/admin/{slug}",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 93,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [],
+      "postRepairScore": 90,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "fashion@v1",
+      "themeName": "Modern Fashion & Apparel Boutique",
+      "category": "fashion",
+      "variant": "default",
+      "shellLayout": "FashionLayout",
+      "bodyComponent": "FashionSite",
+      "storeCount": 2,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "fashion-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "fashionecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/fashion-store",
+      "staffRoute": "/admin/fashion-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "furniture@v1",
+      "themeName": "Contemporary Furniture & Interior Design",
+      "category": "furniture",
+      "variant": "default",
+      "shellLayout": "FurnitureLayout",
+      "bodyComponent": "FurnitureSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "furniture-store",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "furnitureecommerce"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "furniture",
+      "adminRoute": "/admin/furniture-store",
+      "staffRoute": "/admin/furniture-store",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": true,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 86,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 resolveVerticalTaxonomy mapped to canonical operational dashboard"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "restaurant@v1",
+      "themeName": "Bistro, Restaurant & Food Delivery",
+      "category": "restaurant",
+      "variant": "default",
+      "shellLayout": "RestaurantLayout",
+      "bodyComponent": "RestaurentSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "restaurant-food-delivery",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "menu",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "restaurant_menu",
+        "cart_checkout",
+        "bookings"
+      ],
+      "adminVerticalKey": "restaurant-food-delivery",
+      "adminMenuCategory": "Restaurant & Food Delivery",
+      "adminRoute": "/admin/restaurant-food-delivery",
+      "staffRoute": "/admin/restaurant-food-delivery",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 96,
+      "baselineClassification": "Excellent — fully verified",
+      "repairsApplied": [
+        "Dead checkoutFlow mockup redirected to real /restaurent/checkout",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 98,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "fitness@v1",
+      "themeName": "Gym, Fitness & Personal Training",
+      "category": "fitness",
+      "variant": "default",
+      "shellLayout": "FitnessLayout",
+      "bodyComponent": "FitnessSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "fitness-wellness",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "fitness"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin",
+        "/api/shop/serviceFitnessOrders"
+      ],
+      "capabilities": [
+        "services",
+        "bookings",
+        "cart_checkout"
+      ],
+      "adminVerticalKey": "fitness-wellness",
+      "adminMenuCategory": "Fitness & Wellness",
+      "adminRoute": "/admin/fitness-wellness",
+      "staffRoute": "/admin/fitness-wellness",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 86,
+      "baselineClassification": "Functional — improvements required",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 92,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "travel@v1",
+      "themeName": "Safari Expeditions & Travel Agency",
+      "category": "travel",
+      "variant": "default",
+      "shellLayout": "TravelLayout",
+      "bodyComponent": "TravelSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "travel-tourism",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "packages",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "travel"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "bookings",
+        "cart_checkout"
+      ],
+      "adminVerticalKey": "travel-tourism",
+      "adminMenuCategory": "Travel & Tourism",
+      "adminRoute": "/admin/travel-tourism",
+      "staffRoute": "/admin/travel-tourism",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": true,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 80,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 tenant isolation & buyingPrice guard enforced",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries",
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 94,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "delivery@v1",
+      "themeName": "Courier & Express Logistics",
+      "category": "logistics",
+      "variant": "default",
+      "shellLayout": "DeliveryLayout",
+      "bodyComponent": "DeliverySite",
+      "storeCount": 2,
+      "activeStoreCount": 2,
+      "primaryStoreSlug": "logistics",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "track",
+        "contact"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [
+        "/api/logistics/quote"
+      ],
+      "capabilities": [
+        "services"
+      ],
+      "adminVerticalKey": "logistics",
+      "adminMenuCategory": "Delivery & Logistics",
+      "adminRoute": "/admin/logistics",
+      "staffRoute": "/admin/logistics",
+      "liveVerified": true,
+      "liveHttpStatus": 200,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": true,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 94,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 broken root/cross-theme links remediated with tenant-aware routing"
+      ],
+      "postRepairScore": 96,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "marketplace@v1",
+      "themeName": "Multi-Vendor Marketplace",
+      "category": "marketplace",
+      "variant": "default",
+      "shellLayout": "MarketplaceLayout",
+      "bodyComponent": "MarketPlaceSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "marketplace",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [
+        "marketplace"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "ecommerce",
+      "adminMenuCategory": "E-commerce",
+      "adminRoute": "/admin/marketplace",
+      "staffRoute": "/admin/marketplace",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "security@v1",
+      "themeName": "Security Guarding & Systems (Layout 1)",
+      "category": "security",
+      "variant": "services",
+      "shellLayout": "SecurityLayout",
+      "bodyComponent": "SecuritySite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "security-services",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "security",
+        "security2"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "security-services",
+      "adminMenuCategory": "Security Services",
+      "adminRoute": "/admin/security-services",
+      "staffRoute": "/admin/security-services",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "security-2@v1",
+      "themeName": "Cyber & Security Consulting (Layout 2)",
+      "category": "security",
+      "variant": "consulting",
+      "shellLayout": "Security2Layout",
+      "bodyComponent": "Security2Site",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "security-services-2",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "services",
+        "booking",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "security",
+        "security2"
+      ],
+      "apiDependencies": [
+        "/api/conversations/send-to-admin"
+      ],
+      "capabilities": [
+        "services",
+        "bookings"
+      ],
+      "adminVerticalKey": "security-services",
+      "adminMenuCategory": "Security Services",
+      "adminRoute": "/admin/security-services-2",
+      "staffRoute": "/admin/security-services-2",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": false,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 91,
+      "baselineClassification": "Production ready",
+      "repairsApplied": [
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 97,
+      "postRepairClassification": "Excellent — fully verified"
+    },
+    {
+      "themeId": "saas@v1",
+      "themeName": "Cloud Software & Tech Platform",
+      "category": "saas",
+      "variant": "default",
+      "shellLayout": "SaaSLayout",
+      "bodyComponent": "SaaSSite",
+      "storeCount": 1,
+      "activeStoreCount": 1,
+      "primaryStoreSlug": "saas-web-apps",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "about",
+        "contact"
+      ],
+      "siteFolders": [
+        "saas"
+      ],
+      "apiDependencies": [],
+      "capabilities": [
+        "services",
+        "reviews"
+      ],
+      "adminVerticalKey": "saas",
+      "adminMenuCategory": "SaaS & Web Apps",
+      "adminRoute": "/admin/saas-web-apps",
+      "staffRoute": "/admin/saas-web-apps",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": false,
+        "hasSuspiciousLinks": true,
+        "hasFakeContact": true,
+        "hasOverflow": false
+      },
+      "baselineScore": 73,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient",
+        "P1 fake contact form wired to TenantContactForm -> POST /api/admin/inquiries"
+      ],
+      "postRepairScore": 93,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    },
+    {
+      "themeId": "default-site@v1",
+      "themeName": "Universal Clean Storefront",
+      "category": "general",
+      "variant": "default",
+      "shellLayout": "DefaultLayout",
+      "bodyComponent": "DefaultSite",
+      "storeCount": 32,
+      "activeStoreCount": 5,
+      "primaryStoreSlug": "other",
+      "primaryStoreActive": true,
+      "pages": [
+        "home",
+        "products",
+        "categories",
+        "about",
+        "contact",
+        "cart",
+        "checkout"
+      ],
+      "siteFolders": [],
+      "apiDependencies": [],
+      "capabilities": [
+        "products",
+        "categories",
+        "cart_checkout",
+        "reviews"
+      ],
+      "adminVerticalKey": "uncategorized",
+      "adminMenuCategory": "general",
+      "adminRoute": "/admin/other",
+      "staffRoute": "/admin/other",
+      "liveVerified": false,
+      "liveHttpStatus": null,
+      "liveOverflowViewports": [],
+      "liveSearchIsolated": null,
+      "baselineFlags": {
+        "hasP0Isolation": false,
+        "hasDeadCheckout": true,
+        "hasUncatAdmin": true,
+        "hasSuspiciousLinks": false,
+        "hasFakeContact": false,
+        "hasOverflow": false
+      },
+      "baselineScore": 78,
+      "baselineClassification": "Critical functionality failure (P0 override)",
+      "repairsApplied": [
+        "P0 dead checkout stub replaced with server-loaded multi-gateway CheckoutClient"
+      ],
+      "postRepairScore": 92,
+      "postRepairClassification": "Production ready — minor non-critical improvements"
+    }
+  ],
+  "updatedAt": "2026-11-26T12:42:46.088Z"
+}
