@@ -953,6 +953,21 @@ test("H9: /api/admin/companies-full-list restricts to SUPER_ADMIN/GHUBA_ADMIN an
   assert.ok(stubSrc.includes("status: 410") && !stubSrc.includes("success: true"), "/api/shop/events/pay must fail closed (410)");
 });
 
+test("H10: Admin attendees, company-attendees, course-materials, and commission-rates enforce resolveAuthorizedCompany + tenant scoping", () => {
+  const files = [
+    "app/api/admin/attendees/route.ts",
+    "app/api/admin/company-attendees/route.ts",
+    "app/api/admin/company-attendees/[registrationId]/status/route.ts",
+    "app/api/admin/course-materials/[id]/route.ts",
+    "app/api/admin/commission-rates/[id]/route.ts",
+  ];
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(src.includes("resolveAuthorizedCompany"), `${rel} must enforce resolveAuthorizedCompany`);
+    assert.ok(src.includes("companyId"), `${rel} must scope Prisma queries by companyId`);
+  }
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

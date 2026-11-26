@@ -1,14 +1,18 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
-async function handleGet(request: Request, context: { params: { adminSlug: string } }) {
-  const { adminSlug } = context.params;
+async function handleGet(request: Request, context: any) {
+  const authRes = await resolveAuthorizedCompany(context.user as any, context.companyId);
+  if (!authRes.authorized || !authRes.companyId) {
+    return formatResponse(false, null, authRes.error || "Forbidden", authRes.status || 403);
+  }
+  const companyId = authRes.companyId;
   const { searchParams } = new URL(request.url);
 
-  // 1. Unified Parameter Parsing
   const isExport = searchParams.get("export") === "csv";
   const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
   const limit = isExport ? 1000 : Math.min(100, parseInt(searchParams.get("limit") || "10"));
@@ -16,39 +20,38 @@ async function handleGet(request: Request, context: { params: { adminSlug: strin
   const statusFilter = searchParams.get("status");
   const eventId = searchParams.get("eventId");
 
-  // 2. Dynamic Sort Builder (Fixes the "user.name" issue)
   const sortBy = searchParams.get("sortBy") || "registeredAt";
-  const sortOrder = (searchParams.get("sortOrder") || "desc") as 'asc' | 'desc';
-  
+  const sortOrder = (searchParams.get("sortOrder") || "desc") as "asc" | "desc";
+
   const orderBy: any = {};
   if (sortBy === "user.name") orderBy.user = { name: sortOrder };
   else if (sortBy === "event.title") orderBy.event = { title: sortOrder };
   else orderBy[sortBy] = sortOrder;
 
-  // 3. Consolidated Where Clause
   const where: any = {
-    company: { slug: adminSlug }, // Atomic Security Check
+    companyId,
     ...(eventId && { eventId }),
-    ...(statusFilter === 'checkedIn' && { status: "ATTENDED" }),
-    ...(statusFilter === 'notCheckedIn' && { status: "REGISTERED" }),
+    ...(statusFilter === "checkedIn" && { status: "ATTENDED" }),
+    ...(statusFilter === "notCheckedIn" && { status: "REGISTERED" }),
     ...(search && {
       OR: [
-        { user: { name: { contains: search, mode: 'insensitive' } } },
-        { user: { email: { contains: search, mode: 'insensitive' } } },
+        { user: { name: { contains: search, mode: "insensitive" } } },
+        { user: { email: { contains: search, mode: "insensitive" } } },
       ],
     }),
   };
 
   try {
-    // 4. Parallelize Data and Total Count
-    
-    const cacheKey = buildTenantCacheKey(adminSlug, "company-attendees", { limit, page, search, sortBy, sortOrder });
+    const cacheKey = buildTenantCacheKey(companyId, "company-attendees", { limit, page, search, sortBy, sortOrder });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  const [attendees, totalItems] = await Promise.all([
+    if (!isExport) {
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
+    }
+
+    const [attendees, totalItems] = await Promise.all([
       prisma.eventRegistration.findMany({
         where,
         orderBy,
@@ -65,51 +68,45 @@ async function handleGet(request: Request, context: { params: { adminSlug: strin
       prisma.eventRegistration.count({ where }),
     ]);
 
-    const formatted = attendees.map(reg => ({
+    const formatted = attendees.map((reg) => ({
       id: reg.id,
-      name: reg.user?.name || 'N/A',
-      email: reg.user?.email || 'N/A',
-      event: reg.event?.title || 'N/A',
+      name: reg.user?.name || "N/A",
+      email: reg.user?.email || "N/A",
+      event: reg.event?.title || "N/A",
       checkedIn: reg.status === "ATTENDED",
       registeredAt: reg.registeredAt,
       status: reg.status,
     }));
 
-    // 5. Optimized CSV Streaming
     if (isExport) {
       const headers = "ID,Name,Email,Event,Status,RegisteredAt\n";
-      const rows = formatted.map(a => 
-        `"${a.id}","${a.name}","${a.email}","${a.event}","${a.status}","${a.registeredAt.toISOString()}"`
-      ).join("\n");
+      const rows = formatted
+        .map((a) => `"${a.id}","${a.name}","${a.email}","${a.event}","${a.status}","${a.registeredAt.toISOString()}"`)
+        .join("\n");
 
       return new NextResponse(headers + rows, {
         headers: {
-          'Content-Type': 'text/csv',
-          'Content-Disposition': `attachment; filename="attendees-${adminSlug}.csv"`,
+          "Content-Type": "text/csv",
+          "Content-Disposition": `attachment; filename="attendees-${companyId}.csv"`,
         },
       });
     }
 
-    // Cache the result for 1 minute
-    try {
-      await cacheSet(cacheKey, {
-        attendees: formatted,
-        totalItems,
-        totalPages: Math.ceil(totalItems / limit),
-        currentPage: page,
-      }, 60);
-    } catch (e) {}
-    
-    return NextResponse.json({
+    const payload = {
       attendees: formatted,
       totalItems,
       totalPages: Math.ceil(totalItems / limit),
       currentPage: page,
-    });
+    };
 
-  } catch (error: any) {
+    try {
+      await cacheSet(cacheKey, payload, 60);
+    } catch (e) { }
+
+    return formatResponse(true, payload, "Attendees fetched successfully", 200);
+  } catch (error) {
     console.error("[GET /api/admin/company-attendees] Error:", error);
-    return formatResponse(false, null, "Failed to fetch company attendees", 500);
+    return formatResponse(false, null, "Failed to fetch attendees", 500);
   }
 }
 
