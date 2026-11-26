@@ -106,7 +106,7 @@ async function runTests() {
   const queues = await getAllQueueStatuses();
   assert(Array.isArray(queues), "Queue monitor returns an array of queue statuses");
   assert(queues.length >= 10, "Monitors at least 10 core application BullMQ queues");
-  const whatsappQ = queues.find((q) => q.name === "whatsapp-messages");
+  const whatsappQ = queues.find((q) => q.name === "whatsapp-inbound");
   assert(Boolean(whatsappQ), "WhatsApp queue is present in monitored queue set");
 
   console.log("\n================================================================================");
