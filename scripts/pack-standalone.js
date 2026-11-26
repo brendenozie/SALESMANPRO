@@ -122,6 +122,46 @@ if (fs.existsSync(path.join(ROOT_DIR, 'dist-worker'))) {
     copyFile(aliasSrc, path.join(STANDALONE_DIR, 'dist-worker', 'resolve-alias.js'));
     copyFile(aliasSrc, path.join(STANDALONE_DIR, 'workers', 'resolve-alias.js'));
   }
+
+  // 4b. Copy worker-only runtime packages (and their transitive dependencies) that Next.js standalone
+  //     file tracing may omit because they are imported by dist-worker rather than app routes.
+  const WORKER_REQUIRED_PACKAGES = ['web-push'];
+  const rootNodeModules = path.join(ROOT_DIR, 'node_modules');
+  const standaloneNodeModules = path.join(STANDALONE_DIR, 'node_modules');
+  const copiedPackages = new Set();
+
+  function copyPackageWithDeps(pkgName) {
+    if (!pkgName || copiedPackages.has(pkgName)) return;
+    copiedPackages.add(pkgName);
+
+    const srcPkgDir = path.join(rootNodeModules, pkgName);
+    const destPkgDir = path.join(standaloneNodeModules, pkgName);
+    if (!fs.existsSync(srcPkgDir)) {
+      console.warn(`[pack-standalone] Warning: Worker dependency "${pkgName}" not found in root node_modules.`);
+      return;
+    }
+    if (!fs.existsSync(destPkgDir)) {
+      copyDirRecursive(srcPkgDir, destPkgDir);
+      console.log(`-> Bundled worker dependency: ${pkgName}`);
+    }
+
+    const pkgJsonPath = path.join(srcPkgDir, 'package.json');
+    if (fs.existsSync(pkgJsonPath)) {
+      try {
+        const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+        const deps = Object.keys(pkgJson.dependencies || {});
+        for (const dep of deps) {
+          copyPackageWithDeps(dep);
+        }
+      } catch (err) {
+        console.warn(`[pack-standalone] Warning reading package.json for ${pkgName}:`, err.message);
+      }
+    }
+  }
+
+  for (const pkg of WORKER_REQUIRED_PACKAGES) {
+    copyPackageWithDeps(pkg);
+  }
 }
 
 // 5. Copy PM2 ecosystem configuration

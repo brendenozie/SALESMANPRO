@@ -69,7 +69,7 @@ async function ensureVariant(categoryId: string, categoryName: string, variant: 
 async function main() {
   const schoolVariant: VariantSeed = {
     name: "School Portal",
-    link: "https://educational-online-courses.salesmanpro.site",
+    link: "https://educational-online-courses.salesmanpro.store",
     description:
       "Institutional K-12 school storefront with admissions, academic departments, campus notices, and Parent/Student/Teacher portal access.",
     tag: "New",
@@ -77,7 +77,7 @@ async function main() {
 
   const salonVariant: VariantSeed = {
     name: "Salon & Spa",
-    link: "https://salon-spa-demo.salesmanpro.site",
+    link: "https://salon-spa-demo.salesmanpro.store",
     description:
       "Luxury beauty salon, hair studio, and spa booking storefront with treatment menus, stylist schedules, and online appointments.",
     tag: "New",
