@@ -35,6 +35,11 @@ const TRACKING_QUERY_PARAMS = new Set([
 export function cleanHost(rawHost?: string | null): string {
   if (!rawHost) return "";
   return rawHost
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split("/")[0]
+    .split("?")[0]
+    .split("#")[0]
     .split(":")[0]
     .trim()
     .toLowerCase()
@@ -96,6 +101,7 @@ export function resolveCanonicalHost(
       const cleanCustom = cleanHost(tenant.domain);
       if (
         cleanCustom &&
+        cleanCustom.includes(".") &&
         cleanCustom !== PRIMARY_PLATFORM_DOMAIN &&
         cleanCustom !== PRIMARY_GHUBA_DOMAIN &&
         !cleanCustom.endsWith(`.${PRIMARY_PLATFORM_DOMAIN}`) &&

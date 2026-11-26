@@ -43,12 +43,12 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     addresses:
       typeof raw.addresses === "string"
         ? (function () {
-            try {
-              return JSON.parse(raw.addresses);
-            } catch {
-              return [];
-            }
-          })()
+          try {
+            return JSON.parse(raw.addresses);
+          } catch {
+            return [];
+          }
+        })()
         : Array.isArray(raw.addresses)
           ? raw.addresses
           : [],
@@ -120,88 +120,68 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     })),
     seo: raw.SEO
       ? {
-          id: String(raw.SEO.id),
-          title: raw.SEO.title ?? null,
-          description: raw.SEO.description ?? null,
-          keywords: Array.isArray(raw.SEO.keywords) ? raw.SEO.keywords : [],
-        }
+        id: String(raw.SEO.id),
+        title: raw.SEO.title ?? null,
+        description: raw.SEO.description ?? null,
+        keywords: Array.isArray(raw.SEO.keywords) ? raw.SEO.keywords : [],
+      }
       : null,
     analyticsConfig: raw.AnalyticsConfig
       ? {
-          id: String(raw.AnalyticsConfig.id),
-          googleAnalyticsId:
-            raw.AnalyticsConfig.googleAnalyticsId ?? "G-JQJSSHQD25",
-          googleAdsId: raw.AnalyticsConfig.googleAdsId ?? null,
-          facebookPixelId: raw.AnalyticsConfig.facebookPixelId ?? null,
-          tiktokPixelId: raw.AnalyticsConfig.tiktokPixelId ?? null,
-          hotjarSiteId: raw.AnalyticsConfig.hotjarSiteId ?? null,
-          isActive:
-            typeof raw.AnalyticsConfig.isActive === "boolean"
-              ? raw.AnalyticsConfig.isActive
-              : false,
-        }
+        id: String(raw.AnalyticsConfig.id),
+        googleAnalyticsId:
+          raw.AnalyticsConfig.googleAnalyticsId ?? "G-JQJSSHQD25",
+        googleAdsId: raw.AnalyticsConfig.googleAdsId ?? null,
+        facebookPixelId: raw.AnalyticsConfig.facebookPixelId ?? null,
+        tiktokPixelId: raw.AnalyticsConfig.tiktokPixelId ?? null,
+        hotjarSiteId: raw.AnalyticsConfig.hotjarSiteId ?? null,
+        isActive:
+          typeof raw.AnalyticsConfig.isActive === "boolean"
+            ? raw.AnalyticsConfig.isActive
+            : false,
+      }
       : null,
     paymentSettings: raw.PaymentSettings
       ? ({
-          id: String(raw.PaymentSettings.id),
-          // legacy keys (kept for reference)
-          // stripeKey: raw.PaymentSettings.stripeKey ?? null,
-          // paypalKey: raw.PaymentSettings.paypalKey ?? null,
-          // mpesa
-          mpesaShortcode: raw.PaymentSettings.mpesaShortcode ?? null,
-          mpesaPasskey: raw.PaymentSettings.mpesaPasskey ?? null,
-          mpesaConsumerKey: raw.PaymentSettings.mpesaConsumerKey ?? null,
-          mpesaConsumerSecret: raw.PaymentSettings.mpesaConsumerSecret ?? null,
-          mpesaCallbackUrl: raw.PaymentSettings.mpesaCallbackUrl ?? null,
-
-          // stripe
-          isStripeEnabled: raw.PaymentSettings.isStripeEnabled ?? false,
-          stripePublishableKey:
-            raw.PaymentSettings.stripePublishableKey ?? null,
-          stripeSecretKey: raw.PaymentSettings.stripeSecretKey ?? null,
-
-          // paypal
-          isPaypalEnabled: raw.PaymentSettings.isPaypalEnabled ?? false,
-          paypalClientId: raw.PaymentSettings.paypalClientId ?? null,
-          paypalSecret: raw.PaymentSettings.paypalSecret ?? null,
-
-          // mpesa toggle (fixed typo)
-          isMpesaEnabled: raw.PaymentSettings.isMpesaEnabled ?? false,
-
-          // other providers
-          isPaystackEnabled: raw.PaymentSettings.isPaystackEnabled ?? false,
-          paystackPublicKey: raw.PaymentSettings.paystackPublicKey ?? null,
-          paystackSecretKey: raw.PaymentSettings.paystackSecretKey ?? null,
-
-          isGhubaEnabled: raw.PaymentSettings.isGhubaEnabled ?? false,
-          ghubaMerchantId: raw.PaymentSettings.ghubaMerchantId ?? null,
-          ghubaApiKey: raw.PaymentSettings.ghubaApiKey ?? null,
-          ghubaSecret_tag: raw.PaymentSettings.ghubaSecret_tag ?? null,
-
-          // any additional unknown keys are preserved by spreading (if present)
-          ...raw.PaymentSettings,
-        } as any)
+        id: String(raw.PaymentSettings.id),
+        // STRICT PUBLIC ALLOW-LIST ONLY — never serialize secret keys, passkeys,
+        // consumer keys/secrets, API keys, or *_encrypted / *_iv / *_tag blobs to public SSR HTML.
+        isMpesaEnabled: Boolean(raw.PaymentSettings.isMpesaEnabled),
+        isStripeEnabled: Boolean(raw.PaymentSettings.isStripeEnabled),
+        stripePublishableKey: raw.PaymentSettings.stripePublishableKey ?? null,
+        isPaypalEnabled: Boolean(raw.PaymentSettings.isPaypalEnabled),
+        paypalClientId: raw.PaymentSettings.paypalClientId ?? null,
+        isPaystackEnabled: Boolean(raw.PaymentSettings.isPaystackEnabled),
+        paystackPublicKey: raw.PaymentSettings.paystackPublicKey ?? null,
+        isGhubaEnabled: Boolean(raw.PaymentSettings.isGhubaEnabled),
+        whatsappPaymentsEnabled: Boolean(raw.PaymentSettings.whatsappPaymentsEnabled),
+        whatsappPaymentConfirmationRequired:
+          typeof raw.PaymentSettings.whatsappPaymentConfirmationRequired === "boolean"
+            ? raw.PaymentSettings.whatsappPaymentConfirmationRequired
+            : true,
+        whatsappPaymentInstructions: raw.PaymentSettings.whatsappPaymentInstructions ?? null,
+      } as any)
       : null,
     shippingSettings: raw.ShippingSettings
       ? {
-          id: String(raw.ShippingSettings.id),
-          carrierName: raw.ShippingSettings.carrierName ?? null,
-          trackingUrl: raw.ShippingSettings.trackingUrl ?? null,
-          regions: raw.ShippingSettings.regions ?? [],
-          enablePickup:
-            typeof raw.ShippingSettings.enablePickup === "boolean"
-              ? raw.ShippingSettings.enablePickup
-              : null,
-          pickupInstructions: raw.ShippingSettings.pickupInstructions ?? null,
-          standardRate:
-            typeof raw.ShippingSettings.standardRate === "number"
-              ? raw.ShippingSettings.standardRate
-              : null,
-          expressRate:
-            typeof raw.ShippingSettings.expressRate === "number"
-              ? raw.ShippingSettings.expressRate
-              : null,
-        }
+        id: String(raw.ShippingSettings.id),
+        carrierName: raw.ShippingSettings.carrierName ?? null,
+        trackingUrl: raw.ShippingSettings.trackingUrl ?? null,
+        regions: raw.ShippingSettings.regions ?? [],
+        enablePickup:
+          typeof raw.ShippingSettings.enablePickup === "boolean"
+            ? raw.ShippingSettings.enablePickup
+            : null,
+        pickupInstructions: raw.ShippingSettings.pickupInstructions ?? null,
+        standardRate:
+          typeof raw.ShippingSettings.standardRate === "number"
+            ? raw.ShippingSettings.standardRate
+            : null,
+        expressRate:
+          typeof raw.ShippingSettings.expressRate === "number"
+            ? raw.ShippingSettings.expressRate
+            : null,
+      }
       : null,
     StoreCategory: raw.StoreCategory?.map((sc: any) => ({
       id: sc.categoryId,
@@ -230,21 +210,21 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       option: m.option,
       product: m.product
         ? {
-            id: m.product.id,
-            name: m.product.name,
-            description: m.product.description ?? "",
-            brand: m.product.brand ?? undefined,
-            color: Array.isArray(m.product.color)
-              ? m.product.color.filter(
-                  (c: any): c is string => typeof c === "string" && c !== null,
-                )
-              : [],
-            size: Array.isArray(m.product.size)
-              ? m.product.size.filter(
-                  (s: any): s is string => typeof s === "string" && s !== null,
-                )
-              : [],
-          }
+          id: m.product.id,
+          name: m.product.name,
+          description: m.product.description ?? "",
+          brand: m.product.brand ?? undefined,
+          color: Array.isArray(m.product.color)
+            ? m.product.color.filter(
+              (c: any): c is string => typeof c === "string" && c !== null,
+            )
+            : [],
+          size: Array.isArray(m.product.size)
+            ? m.product.size.filter(
+              (s: any): s is string => typeof s === "string" && s !== null,
+            )
+            : [],
+        }
         : undefined,
       sellingPrice: m.sellingPrice ?? 0,
       pricingTiers: Array.isArray(m.pricingTiers) ? m.pricingTiers : [],
@@ -257,22 +237,22 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     locale: raw.locale ?? "en-US",
     blogs: Array.isArray(raw.blogs)
       ? raw.blogs.map((b: any) => ({
-          id: b.id,
-          title: b.title,
-          slug: b.slug,
-          content: b.content,
-          coverImage: b.coverImage ?? "",
-          categories: b.categories ?? [],
-          tags: b.tags ?? [],
-          author: b.author
-            ? {
-                name: b.author.name,
-                profileImage: b.author.profileImage,
-              }
-            : undefined,
-          status: b.status,
-          publishedAt: b.publishedAt,
-        }))
+        id: b.id,
+        title: b.title,
+        slug: b.slug,
+        content: b.content,
+        coverImage: b.coverImage ?? "",
+        categories: b.categories ?? [],
+        tags: b.tags ?? [],
+        author: b.author
+          ? {
+            name: b.author.name,
+            profileImage: b.author.profileImage,
+          }
+          : undefined,
+        status: b.status,
+        publishedAt: b.publishedAt,
+      }))
       : [],
 
     pageSections: Array.isArray(raw.PageSection) ? raw.PageSection : [],
@@ -312,83 +292,83 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     // Correctly map the Doctor array to the doctors key
     Doctor: Array.isArray(raw.Doctor)
       ? raw.Doctor.map((doctor: any) => ({
-          id: doctor.id,
-          name: doctor.User.name, // Assuming the doctor's name is on a nested User object
-          subtitle: doctor.specialty,
-          imageUrl: doctor.profilePicture,
-          specializations: [], // Assuming no specializations array on the doctor object
-        }))
+        id: doctor.id,
+        name: doctor.User.name, // Assuming the doctor's name is on a nested User object
+        subtitle: doctor.specialty,
+        imageUrl: doctor.profilePicture,
+        specializations: [], // Assuming no specializations array on the doctor object
+      }))
       : [],
     Expert: Array.isArray(raw.Expert)
       ? raw.Expert.map((expert: any) => ({
-          id: expert.id,
-          name: expert.user.name, // Assuming the expert's name is on a nested user object
-          subtitle: expert.specialty ?? "", // Assuming there's a specialty field
-          img: expert.user.image ?? "/images/default-expert.jpg", // Fallback to a default image if none provided
-          bio: expert.bio ?? "", // Assuming there's a bio field
+        id: expert.id,
+        name: expert.user.name, // Assuming the expert's name is on a nested user object
+        subtitle: expert.specialty ?? "", // Assuming there's a specialty field
+        img: expert.user.image ?? "/images/default-expert.jpg", // Fallback to a default image if none provided
+        bio: expert.bio ?? "", // Assuming there's a bio field
 
-          // linkedin: expert.linkedin ?? '', // Assuming there's a linkedin field
-          email: expert.email ?? "", // Assuming there's an email field
-          specializations: expert.specializations ?? [], // Assuming there's a specializations array
-          role: expert.role ?? "", // Assuming there's a role field
-          // Add other fields as necessary
-        }))
+        // linkedin: expert.linkedin ?? '', // Assuming there's a linkedin field
+        email: expert.email ?? "", // Assuming there's an email field
+        specializations: expert.specializations ?? [], // Assuming there's a specializations array
+        role: expert.role ?? "", // Assuming there's a role field
+        // Add other fields as necessary
+      }))
       : [],
     Educator: Array.isArray(raw.educators)
       ? raw.educators.map((educator: any) => ({
-          id: educator.id,
-          name: educator.user?.name ?? "", // comes from related User
-          subtitle: educator.specialty ?? "", // Prisma has single specialty
-          imageUrl: educator.photoUrl ?? educator.profilePicture ?? null,
-          certifications: educator.certifications ?? [], // array of strings
-          status: educator.status ?? "ACTIVE", // enum value
-          companyId: educator.companyId ?? null, // keep reference if needed
-          phone: educator.phone ?? null, // optional
-          bio: educator.bio ?? null, // optional
-          address: educator.address ?? null, // optional
-        }))
+        id: educator.id,
+        name: educator.user?.name ?? "", // comes from related User
+        subtitle: educator.specialty ?? "", // Prisma has single specialty
+        imageUrl: educator.photoUrl ?? educator.profilePicture ?? null,
+        certifications: educator.certifications ?? [], // array of strings
+        status: educator.status ?? "ACTIVE", // enum value
+        companyId: educator.companyId ?? null, // keep reference if needed
+        phone: educator.phone ?? null, // optional
+        bio: educator.bio ?? null, // optional
+        address: educator.address ?? null, // optional
+      }))
       : [],
     Podcast: Array.isArray(raw.Podcast) ? raw.Podcast : [],
     // Correctly map the services array to the services key
     services: Array.isArray(raw.services)
       ? raw.services.map((service: any) => ({
-          id: service.id,
-          name: service.name,
-          description: service.description,
-          icon: "StethoscopeIcon", // You might need a way to map icons from your data
-        }))
+        id: service.id,
+        name: service.name,
+        description: service.description,
+        icon: "StethoscopeIcon", // You might need a way to map icons from your data
+      }))
       : [],
     CompanyLocation: Array.isArray(raw.CompanyLocation)
       ? raw.CompanyLocation.map(
-          (cl: ICompanyLocation & { location: ILocation }) => ({
-            id: cl.location.id,
-            name: cl.displayName ?? cl.location.name,
-            slug: cl.location.slug,
-            description: cl.location.description,
-            addressLine1: cl.addressLine1Override ?? cl.location.addressLine1,
-            addressLine2: cl.addressLine2Override ?? cl.location.addressLine2,
-            city: cl.cityOverride ?? cl.location.city,
-            state: cl.stateOverride ?? cl.location.state,
-            postalCode: cl.postalCodeOverride ?? cl.location.postalCode,
-            country: cl.countryOverride ?? cl.location.country,
-            latitude: cl.latitudeOverride ?? cl.location.latitude,
-            longitude: cl.longitudeOverride ?? cl.location.longitude,
-            seoTitle: cl.location.seoTitle,
-            seoDescription: cl.location.seoDescription,
-            metaKeywords: cl.location.metaKeywords,
-            sortOrder: cl.sortOrder ?? cl.location.sortOrder,
-            visible: cl.visible ?? cl.location.visible,
-            createdAt: cl.location.createdAt,
-            updatedAt: cl.location.updatedAt,
-            createdBy: cl.location.createdBy,
-            updatedBy: cl.location.updatedBy,
-            status: cl.location.status,
-            parentId: cl.location.parentId,
-            children: cl.location.children,
-            localization: cl.location.localization,
-            attributes: cl.location.attributes,
-          }),
-        )
+        (cl: ICompanyLocation & { location: ILocation }) => ({
+          id: cl.location.id,
+          name: cl.displayName ?? cl.location.name,
+          slug: cl.location.slug,
+          description: cl.location.description,
+          addressLine1: cl.addressLine1Override ?? cl.location.addressLine1,
+          addressLine2: cl.addressLine2Override ?? cl.location.addressLine2,
+          city: cl.cityOverride ?? cl.location.city,
+          state: cl.stateOverride ?? cl.location.state,
+          postalCode: cl.postalCodeOverride ?? cl.location.postalCode,
+          country: cl.countryOverride ?? cl.location.country,
+          latitude: cl.latitudeOverride ?? cl.location.latitude,
+          longitude: cl.longitudeOverride ?? cl.location.longitude,
+          seoTitle: cl.location.seoTitle,
+          seoDescription: cl.location.seoDescription,
+          metaKeywords: cl.location.metaKeywords,
+          sortOrder: cl.sortOrder ?? cl.location.sortOrder,
+          visible: cl.visible ?? cl.location.visible,
+          createdAt: cl.location.createdAt,
+          updatedAt: cl.location.updatedAt,
+          createdBy: cl.location.createdBy,
+          updatedBy: cl.location.updatedBy,
+          status: cl.location.status,
+          parentId: cl.location.parentId,
+          children: cl.location.children,
+          localization: cl.location.localization,
+          attributes: cl.location.attributes,
+        }),
+      )
       : [],
     courses: Array.isArray(raw.courses) ? raw.courses : [],
     companyCategoryId: null,
@@ -409,85 +389,85 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
         : [],
     destinations: Array.isArray(raw.Destination)
       ? raw.Destination.map((d: any) => ({
-          id: d.id,
-          name: d.name,
-          slug: d.slug,
-          country: d.country,
-          continent: d.continent,
-          description: d.description,
-          longDescription: d.longDescription ?? "",
-          images: Array.isArray(d.images) ? d.images : [],
-          bannerImage: d.bannerImage,
-          activities: Array.isArray(d.activities) ? d.activities : [],
-          bestTimeToVisit: d.bestTimeToVisit ?? "",
-          averageRating: d.averageRating ?? null,
-          published: d.published ?? false,
-        }))
+        id: d.id,
+        name: d.name,
+        slug: d.slug,
+        country: d.country,
+        continent: d.continent,
+        description: d.description,
+        longDescription: d.longDescription ?? "",
+        images: Array.isArray(d.images) ? d.images : [],
+        bannerImage: d.bannerImage,
+        activities: Array.isArray(d.activities) ? d.activities : [],
+        bestTimeToVisit: d.bestTimeToVisit ?? "",
+        averageRating: d.averageRating ?? null,
+        published: d.published ?? false,
+      }))
       : [],
 
     // ✅ Add TourPackages
     tourPackages: Array.isArray(raw.TourPackage)
       ? raw.TourPackage.map((tp: any) => ({
-          id: tp.id,
-          name: tp.name,
-          slug: tp.slug,
-          description: tp.description,
-          longDescription: tp.longDescription ?? "",
-          duration: tp.duration,
-          price: tp.price,
-          status: tp.status,
-          imageUrl: tp.imageUrl,
-          images: Array.isArray(tp.images) ? tp.images : [],
-          destinations:
-            tp.destinations?.map((d: any) => ({
-              id: d.id,
-              name: d.name,
-              slug: d.slug,
-              country: d.country,
-            })) ?? [],
-        }))
+        id: tp.id,
+        name: tp.name,
+        slug: tp.slug,
+        description: tp.description,
+        longDescription: tp.longDescription ?? "",
+        duration: tp.duration,
+        price: tp.price,
+        status: tp.status,
+        imageUrl: tp.imageUrl,
+        images: Array.isArray(tp.images) ? tp.images : [],
+        destinations:
+          tp.destinations?.map((d: any) => ({
+            id: d.id,
+            name: d.name,
+            slug: d.slug,
+            country: d.country,
+          })) ?? [],
+      }))
       : [],
 
     partnerLogos:
       Array.isArray(raw.partnerLogos) && raw.partnerLogos.length > 0
         ? raw.partnerLogos
         : [
-            {
-              id: "default",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default2",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default3",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default4",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default5",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default6",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-            {
-              id: "default7",
-              imageUrl:
-                "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
-            },
-          ],
+          {
+            id: "default",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default2",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default3",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default4",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default5",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default6",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+          {
+            id: "default7",
+            imageUrl:
+              "https://placehold.co/160x40/ffffff/000000?text=Logo+Placeholder",
+          },
+        ],
     founderQuote: raw.founderQuote ?? null,
     founderName: raw.founderName ?? null,
     founderImage: raw.founderImage ?? null,
@@ -499,11 +479,11 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
 
     galleries: raw.galleries
       ? raw.galleries.map((g: any) => ({
-          id: g.id,
-          title: g.title,
-          description: g.description,
-          items: Array.isArray(g.items) ? g.items : [],
-        }))
+        id: g.id,
+        title: g.title,
+        description: g.description,
+        items: Array.isArray(g.items) ? g.items : [],
+      }))
       : [],
 
     subscription: raw.subscription ?? null,

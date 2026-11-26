@@ -22,6 +22,8 @@ import {
   issueDownloadEntitlementsForPaidOrder,
   authorizeAndGenerateSignedDownloadUrl,
 } from "@/lib/digital-products/entitlement-service";
+import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm";
+import { cleanHost, buildCanonicalUrl } from "@/lib/seo/canonical-builder";
 
 const ROOT = process.cwd();
 const LAYOUTS_DIR = path.join(ROOT, "components", "site", "layouts");
@@ -688,6 +690,69 @@ test("G11: next.config.js allows *.s3.amazonaws.com / placeholder image hosts an
   const cardIdx = travelLoc.indexOf("const DestinationCard");
   const hookIdx = travelLoc.indexOf("useEditableContent()", cardIdx);
   assert.ok(cardIdx >= 0 && hookIdx > cardIdx && hookIdx < cardIdx + 200, "DestinationCard must declare buildUrl via useEditableContent()");
+});
+
+test("G12: Public SSR StoreForm strips secret paymentSettings keys and canonical-builder strips https:// protocol prefixes (tenant + Ghuba)", () => {
+  const transformed: any = transformCompanyToStoreForm({
+    id: "507f1f77bcf86cd799439011",
+    name: "SaaS & Web Apps",
+    slug: "saas-web-apps",
+    PaymentSettings: {
+      id: "ps1",
+      isMpesaEnabled: true,
+      mpesaShortcode: "123456",
+      mpesaPasskey: "SUPER_SECRET_PASSKEY",
+      mpesaConsumerKey: "DARAJAKEY",
+      mpesaConsumerSecret: "DARAJASECRET",
+      isStripeEnabled: true,
+      stripePublishableKey: "pk_live_123",
+      stripeSecretKey: "sk_live_SECRET",
+      isPaystackEnabled: true,
+      paystackPublicKey: "pk_paystack_123",
+      paystackSecretKey: "sk_paystack_SECRET",
+      isPaypalEnabled: true,
+      paypalClientId: "paypal_client_123",
+      paypalSecret: "paypal_SECRET",
+      ghubaApiKey: "ghuba_SECRET",
+      mpesaSecret_encrypted: "enc_blob",
+    },
+  });
+  const ps = transformed.paymentSettings || {};
+  assert.strictEqual(ps.isMpesaEnabled, true);
+  assert.strictEqual(ps.stripePublishableKey, "pk_live_123");
+  assert.strictEqual(ps.paystackPublicKey, "pk_paystack_123");
+  assert.strictEqual(ps.paypalClientId, "paypal_client_123");
+  for (const forbidden of [
+    "mpesaPasskey",
+    "mpesaConsumerKey",
+    "mpesaConsumerSecret",
+    "stripeSecretKey",
+    "paystackSecretKey",
+    "paypalSecret",
+    "ghubaApiKey",
+    "mpesaSecret_encrypted",
+  ]) {
+    assert.strictEqual(ps[forbidden], undefined, `Public paymentSettings must NOT expose ${forbidden}`);
+  }
+
+  assert.strictEqual(cleanHost("https://www.saas-web-apps.ghuba.shop/"), "saas-web-apps.ghuba.shop");
+  assert.strictEqual(cleanHost("http://www.ghuba.shop:443/products"), "ghuba.shop");
+  assert.strictEqual(
+    buildCanonicalUrl({
+      siteType: "TENANT_STORE",
+      tenant: { slug: "saas-web-apps", domain: "https://www.saas-web-apps.ghuba.shop" },
+      path: "/",
+    }),
+    "https://saas-web-apps.ghuba.shop"
+  );
+  assert.strictEqual(
+    buildCanonicalUrl({
+      siteType: "GHUBA",
+      tenant: { slug: "ghuba", domain: "https://www.ghuba.shop" },
+      path: "/",
+    }),
+    "https://ghuba.shop"
+  );
 });
 
 runAllTests().catch((err) => {
