@@ -86,17 +86,17 @@
 | **REP-003** | `CRIT-003`: Parent/child academic IDOR on `/api/admin/dashboard/parent/[slug]` | `app/api/admin/dashboard/parent/[slug]/route.ts` | `test:theme-ecosystem` **H2 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-004** | `CRIT-005`: Broken `params.courseId`/`adminSlug` + event mass assignment | `app/api/admin/courses/[id]/curriculum/route.ts`, `app/api/admin/company-events/[eventId]/route.ts`, `app/api/admin/company-check-in/[registrationId]/route.ts` | `test:theme-ecosystem` **H3 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-005** | `CRIT-004` (`ADV-002`): Shared `TillPaymentService` cross-tenant check | _None — Shared with Ghuba_ | Held pending explicit Ghuba approval | **ADVISORY ONLY — NOT IMPLEMENTED** |
+| **REP-006** | `MAJ-001`: 117 dead admin sidebar links (`53` unique 404 paths) across 80 vertical menus | `constant/CATEGORY_MENUS.ts` | `test:theme-ecosystem` **H6 PASSED** (`0` dead links) | **REMEDIATED & VERIFIED** |
 | **REP-007** | `MAJ-002`: Media dead `/media/video/*` demo fallbacks + Short-Form `/feed` wiring | `components/site/layouts/MediaLayout/body/components/LatestVideosSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-008** | `MAJ-005` & `IMP-001`: Corporate taxonomy fallthrough + Automotive `siteType: "GHUBA"` SEO leak | `lib/vertical-dashboard-resolver.ts`, `app/site/[slug]/automotive/listings/[id]/page.tsx` | `test:theme-ecosystem` **H4–H5**, `test:seo` **6/6 PASSED** | **REMEDIATED & VERIFIED** |
 | **RUNTIME-001** | Live Playwright crash: `ReferenceError: idx is not defined` + broken `alt=` JSX in Baby `PromoSection` | `components/site/layouts/EcommerceBabyLayout/body/components/PromoSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 
 **Post-Batch Verification Suites:**
-- `npm run test:theme-ecosystem`: **45/45 PASSED** (Layers A–H)
+- `npm run test:theme-ecosystem`: **46/46 PASSED** (Layers A–H, including H6 zero-dead-links gate)
 - `npm run test:route-access`: **21/21 PASSED**
 - `npm run test:seo`: **6/6 PASSED**
 - **Ghuba Safety Check (`git diff --name-only`):** **0 Ghuba files modified** (`GHUBA_MODIFIED_COUNT: 0`).
 
 **Remaining Open Items:**
 1. **`ADV-002` (`REP-005`):** Requires explicit user approval before modifying shared `lib/payments/tillService.ts`.
-2. **`REP-006` (Batch 2A):** Remap/reconcile 117 dead sidebar links (`53` unique paths) in `constant/CATEGORY_MENUS.ts`.
-3. **`REP-009` / `REP-010` (Batch 3):** Seed missing vertical demo stores (`saas@v1`, etc.), clean remaining hardcoded placeholders, and run production (`next start`) Core Web Vitals re-certification.
+2. **`REP-009` / `REP-010` (Batch 3):** Seed missing vertical demo stores (`saas@v1`, etc.), clean remaining hardcoded placeholders, and run production (`next start`) Core Web Vitals re-certification.

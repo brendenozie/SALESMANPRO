@@ -462,7 +462,7 @@ const commonEcommerce = (
     },
     {
       label: "Transport",
-      href: `/admin/${adminSlug}/transport`,
+      href: `/admin/${adminSlug}/store-transport-routes`,
       icon: HomeIcon,
       minTier: "Ghuba Pro",
       subItems: [
@@ -1192,55 +1192,55 @@ export const getCategoryMenus = (
       },
       {
         label: "General Settings",
-        href: `/admin/${adminSlug}/saas-settings`,
+        href: `/admin/${adminSlug}/settings`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Analytics",
-        href: `/admin/${adminSlug}/saas-analytics`,
+        href: `/admin/${adminSlug}/analytics`,
         icon: ChartBarIcon,
         minTier: "Ghuba Growth",
       },
       {
         label: "Reports",
-        href: `/admin/${adminSlug}/saas-reports`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: DocumentChartBarIcon,
         minTier: "Ghuba Growth",
       },
       {
         label: "Support Tickets",
-        href: `/admin/${adminSlug}/saas-support`,
+        href: `/admin/${adminSlug}/messages`,
         icon: LifebuoyIcon,
         minTier: "Ghuba Basic",
       },
       {
         label: "Announcements",
-        href: `/admin/${adminSlug}/saas-announcements`,
+        href: `/admin/${adminSlug}/schoolAnnouncements`,
         icon: MegaphoneIcon,
         minTier: "Ghuba Basic",
       },
       {
         label: "Content (CMS)",
-        href: `/admin/${adminSlug}/saas-content`,
+        href: `/admin/${adminSlug}/content-library`,
         icon: DocumentTextIcon,
         minTier: "Ghuba Growth",
       },
       {
         label: "API Keys",
-        href: `/admin/${adminSlug}/saas-api-keys`,
+        href: `/admin/${adminSlug}/settings`,
         icon: KeyIcon,
         minTier: "Ghuba Pro",
       },
       {
         label: "Audit Log",
-        href: `/admin/${adminSlug}/saas-audit-log`,
+        href: `/admin/${adminSlug}/inventory-audits`,
         icon: ClipboardDocumentCheckIcon,
         minTier: "Ghuba Pro",
       },
       {
         label: "System Status",
-        href: `/admin/${adminSlug}/saas-status`,
+        href: `/admin/${adminSlug}/saas-dashboard`,
         icon: ServerStackIcon,
         minTier: "Ghuba Basic",
       },
@@ -1397,13 +1397,13 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         minTier: "Ghuba Pro",
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/service-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Pro",
           },
           {
@@ -2402,14 +2402,14 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         minTier: "Ghuba Pro",
 
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/booking-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Pro",
           },
           {
@@ -2720,14 +2720,14 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         minTier: "Ghuba Pro",
 
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/booking-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Pro",
           },
           {
@@ -3050,14 +3050,14 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         minTier: "Ghuba Pro",
 
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/portfolio-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Pro",
           },
           {
@@ -3229,7 +3229,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Reports",
-        href: `/admin/${adminSlug}/reports`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: ChatBubbleBottomCenterTextIcon,
         minTier: "Ghuba Growth",
       },
@@ -3643,7 +3643,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Library",
-        href: `/admin/${adminSlug}/library`,
+        href: `/admin/${adminSlug}/library-books`,
         icon: HomeIcon,
         subItems: [
           {
@@ -3715,7 +3715,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         subItems: [
           {
@@ -3838,7 +3838,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Hostel",
-        href: `/admin/${adminSlug}/hostel`,
+        href: `/admin/${adminSlug}/hostel-blocks`,
         icon: HomeIcon,
         subItems: [
           {
@@ -3887,7 +3887,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Staff",
-        href: `/admin/${adminSlug}/staff`,
+        href: `/admin/${adminSlug}/staff-members`,
         icon: HomeIcon,
         subItems: [
           {
@@ -4384,7 +4384,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         subItems: [
           {
@@ -4606,14 +4606,14 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         minTier: "Ghuba Pro",
 
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/service-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Pro",
           },
           {
@@ -4745,7 +4745,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Reports",
-        href: `/admin/${adminSlug}/reports`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: ChatBubbleBottomCenterTextIcon,
         minTier: "Ghuba Growth",
       },
@@ -4928,7 +4928,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         subItems: [
           {
@@ -5299,25 +5299,25 @@ export const getCategoryMenus = (
     "Content Management": filterTiers([
       {
         label: "Pages",
-        href: `/admin/${adminSlug}/pages`,
+        href: `/admin/${adminSlug}/website-builder`,
         icon: DocumentTextIcon,
         minTier: "Ghuba Starter",
       }, // For static pages like About Us, Contact
       {
         label: "Blog Posts",
-        href: `/admin/${adminSlug}/blog`,
+        href: `/admin/${adminSlug}/blogs`,
         icon: NewspaperIcon,
         minTier: "Ghuba Starter",
       }, // If you have a blog
       {
         label: "Announcements",
-        href: `/admin/${adminSlug}/announcements`,
+        href: `/admin/${adminSlug}/schoolAnnouncements`,
         icon: MegaphoneIcon,
         minTier: "Ghuba Starter",
       }, // For site-wide announcements
       {
         label: "Media Library",
-        href: `/admin/${adminSlug}/media`,
+        href: `/admin/${adminSlug}/ai-media-library`,
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
       }, // Central place for images, videos
@@ -5329,7 +5329,7 @@ export const getCategoryMenus = (
       }, // For discounts, promo codes
       {
         label: "Sponsors",
-        href: `/admin/${adminSlug}/sponsors`,
+        href: `/admin/${adminSlug}/media-sponsors`,
         icon: HandRaisedIcon,
         minTier: "Ghuba Growth",
       }, // If events have sponsors
@@ -5368,19 +5368,19 @@ export const getCategoryMenus = (
     "User Management": filterTiers([
       {
         label: "Users",
-        href: `/admin/${adminSlug}/users`,
+        href: `/admin/${adminSlug}/staff-members`,
         icon: UserGroupIcon,
         minTier: "Ghuba Starter",
       }, // Manage all platform users
       {
         label: "Roles & Permissions",
-        href: `/admin/${adminSlug}/roles`,
+        href: `/admin/${adminSlug}/staff-roles`,
         icon: KeyIcon,
         minTier: "Ghuba Starter",
       }, // If you have different admin/organizer roles
       {
         label: "Organizers",
-        href: `/admin/${adminSlug}/organizers`,
+        href: `/admin/${adminSlug}/manage-events`,
         icon: BuildingOfficeIcon,
         minTier: "Ghuba Starter",
       }, // Manage event organizers (if distinct from general users)
@@ -5395,25 +5395,25 @@ export const getCategoryMenus = (
     "Financials & Reports": filterTiers([
       {
         label: "Payouts",
-        href: `/admin/${adminSlug}/payouts`,
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         minTier: "Ghuba Starter",
       }, // Track money paid out to organizers
       {
         label: "Transactions",
-        href: `/admin/${adminSlug}/transactions`,
+        href: `/admin/${adminSlug}/payments`,
         icon: ReceiptPercentIcon,
         minTier: "Ghuba Starter",
       }, // Detailed transaction logs
       {
         label: "Revenue Reports",
-        href: `/admin/${adminSlug}/reports/revenue`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: ChartBarIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Sales Reports",
-        href: `/admin/${adminSlug}/reports/sales`,
+        href: `/admin/${adminSlug}/sales`,
         icon: ChartPieIcon,
         minTier: "Ghuba Starter",
       },
@@ -5428,25 +5428,25 @@ export const getCategoryMenus = (
     Settings: filterTiers([
       {
         label: "General Settings",
-        href: `/admin/${adminSlug}/settings/general`,
+        href: `/admin/${adminSlug}/settings`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Profile",
-        href: `/admin/${adminSlug}/settings/profile`,
+        href: `/admin/${adminSlug}/settings`,
         icon: UserCircleIcon,
         minTier: "Ghuba Starter",
       }, // Admin user profile settings
       {
         label: "Integrations",
-        href: `/admin/${adminSlug}/settings/integrations`,
+        href: `/admin/${adminSlug}/mascot/integrations`,
         icon: PuzzlePieceIcon,
         minTier: "Ghuba Starter",
       }, // API keys, third-party connections
       {
         label: "Audit Log",
-        href: `/admin/${adminSlug}/settings/audit-log`,
+        href: `/admin/${adminSlug}/inventory-audits`,
         icon: ListBulletIcon,
         minTier: "Ghuba Starter",
       }, // Track admin actions
@@ -5461,18 +5461,18 @@ export const getCategoryMenus = (
     // {
     //   category: "Content Management",
     //   items: [
-    //     { label: "Blog Posts", href: `/admin/${adminSlug}/blog`, icon: NewspaperIcon }, // Manage articles, news, and updates
-    //     { label: "Testimonials", href: `/admin/${adminSlug}/testimonials`, icon: StarIcon }, // Manage client reviews and testimonials
-    //     { label: "FAQs", href: `/admin/${adminSlug}/faqs`, icon: QuestionMarkCircleIcon }, // Manage frequently asked questions
-    //     { label: "Pages", href: `/admin/${adminSlug}/pages`, icon: DocumentIcon }, // Manage static pages (e.g., About Us, Contact)
+    //     { label: "Blog Posts", href: `/admin/${adminSlug}/blogs`, icon: NewspaperIcon }, // Manage articles, news, and updates
+    //     { label: "Testimonials", href: `/admin/${adminSlug}/properties-testimonials`, icon: StarIcon }, // Manage client reviews and testimonials
+    //     { label: "FAQs", href: `/admin/${adminSlug}/properties-faqs`, icon: QuestionMarkCircleIcon }, // Manage frequently asked questions
+    //     { label: "Pages", href: `/admin/${adminSlug}/website-builder`, icon: DocumentIcon }, // Manage static pages (e.g., About Us, Contact)
     //   ],
     // },
     // {
     //   category: "Financial & Reports",
     //   items: [
-    //     { label: "Transactions", href: `/admin/${adminSlug}/transactions`, icon: CreditCardIcon }, // View and manage financial transactions
+    //     { label: "Transactions", href: `/admin/${adminSlug}/payments`, icon: CreditCardIcon }, // View and manage financial transactions
     //     { label: "Commissions", href: `/admin/${adminSlug}/commissions`, icon: CurrencyDollarIcon }, // Track agent commissions
-    //     { label: "Reports", href: `/admin/${adminSlug}/reports`, icon: ChartBarIcon }, // Generate various business reports (sales, agent performance)
+    //     { label: "Reports", href: `/admin/${adminSlug}/revenuereport`, icon: ChartBarIcon }, // Generate various business reports (sales, agent performance)
     //     // The "POS" (Point of Sale) could be here if you have direct sales of other items,
     //     // but for real estate, it's less common unless you're selling related merchandise.
     //     // If it's for direct property sales/reservations, "Offers & Contracts" might be more suitable.
@@ -5483,7 +5483,7 @@ export const getCategoryMenus = (
     // {
     //   category: "Settings & Administration",
     //   items: [
-    //     { label: "Users & Roles", href: `/admin/${adminSlug}/users`, icon: KeyIcon }, // Manage admin users, permissions, and roles
+    //     { label: "Users & Roles", href: `/admin/${adminSlug}/staff-members`, icon: KeyIcon }, // Manage admin users, permissions, and roles
     //     { label: "Site Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon }, // General website settings (branding, contact info)
     //     { label: "Notifications", href: `/admin/${adminSlug}/notifications`, icon: BellIcon }, // Manage notification settings
     //     { label: "Integrations", href: `/admin/${adminSlug}/integrations`, icon: PuzzlePieceIcon }, // Manage third-party integrations (e.g., CRM, email marketing)
@@ -5563,31 +5563,31 @@ export const getCategoryMenus = (
       },
       {
         label: "General Settings",
-        href: `/admin/${adminSlug}/saas-settings`,
+        href: `/admin/${adminSlug}/settings`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Analytics",
-        href: `/admin/${adminSlug}/saas-analytics`,
+        href: `/admin/${adminSlug}/analytics`,
         icon: ChartBarIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Reports",
-        href: `/admin/${adminSlug}/saas-reports`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: DocumentChartBarIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Support Tickets",
-        href: `/admin/${adminSlug}/saas-support`,
+        href: `/admin/${adminSlug}/messages`,
         icon: LifebuoyIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Announcements",
-        href: `/admin/${adminSlug}/saas-announcements`,
+        href: `/admin/${adminSlug}/schoolAnnouncements`,
         icon: MegaphoneIcon,
         minTier: "Ghuba Starter",
       },
@@ -5599,25 +5599,25 @@ export const getCategoryMenus = (
       },
       {
         label: "Content (CMS)",
-        href: `/admin/${adminSlug}/saas-content`,
+        href: `/admin/${adminSlug}/content-library`,
         icon: DocumentTextIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "API Keys",
-        href: `/admin/${adminSlug}/saas-api-keys`,
+        href: `/admin/${adminSlug}/settings`,
         icon: KeyIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Audit Log",
-        href: `/admin/${adminSlug}/saas-audit-log`,
+        href: `/admin/${adminSlug}/inventory-audits`,
         icon: ClipboardDocumentCheckIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "System Status",
-        href: `/admin/${adminSlug}/saas-status`,
+        href: `/admin/${adminSlug}/saas-dashboard`,
         icon: ServerStackIcon,
         minTier: "Ghuba Starter",
       },
@@ -5762,55 +5762,55 @@ export const getCategoryMenus = (
       },
       {
         label: "General Settings",
-        href: `/admin/${adminSlug}/saas-settings`,
+        href: `/admin/${adminSlug}/settings`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Analytics",
-        href: `/admin/${adminSlug}/saas-analytics`,
+        href: `/admin/${adminSlug}/analytics`,
         icon: ChartBarIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Reports",
-        href: `/admin/${adminSlug}/saas-reports`,
+        href: `/admin/${adminSlug}/revenuereport`,
         icon: DocumentChartBarIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Support Tickets",
-        href: `/admin/${adminSlug}/saas-support`,
+        href: `/admin/${adminSlug}/messages`,
         icon: LifebuoyIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Announcements",
-        href: `/admin/${adminSlug}/saas-announcements`,
+        href: `/admin/${adminSlug}/schoolAnnouncements`,
         icon: MegaphoneIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Content (CMS)",
-        href: `/admin/${adminSlug}/saas-content`,
+        href: `/admin/${adminSlug}/content-library`,
         icon: DocumentTextIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "API Keys",
-        href: `/admin/${adminSlug}/saas-api-keys`,
+        href: `/admin/${adminSlug}/settings`,
         icon: KeyIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Audit Log",
-        href: `/admin/${adminSlug}/saas-audit-log`,
+        href: `/admin/${adminSlug}/inventory-audits`,
         icon: ClipboardDocumentCheckIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "System Status",
-        href: `/admin/${adminSlug}/saas-status`,
+        href: `/admin/${adminSlug}/saas-dashboard`,
         icon: ServerStackIcon,
         minTier: "Ghuba Starter",
       },
@@ -7015,12 +7015,12 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/travel-transport-vehicles`,
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
             minTier: "Ghuba Growth",
           },
           {
@@ -7339,7 +7339,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Property Units",
-        // href: `/admin/${adminSlug}/hostel`,
+        // href: `/admin/${adminSlug}/hostel-blocks`,
         icon: HomeIcon,
         subItems: [
           {
@@ -7721,7 +7721,7 @@ export const getCategoryMenus = (
     "Marketing & Engagement": filterTiers([
       {
         label: "Content Management",
-        href: `/admin/${adminSlug}/content`,
+        href: `/admin/${adminSlug}/content-library`,
         icon: PencilSquareIcon,
         minTier: "Ghuba Starter",
       }, // Blog posts, articles, website content
@@ -7763,13 +7763,13 @@ export const getCategoryMenus = (
       },
       {
         label: "Testimonials",
-        href: `/admin/${adminSlug}/testimonials`,
+        href: `/admin/${adminSlug}/properties-testimonials`,
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Starter",
       }, // Manage client testimonials
       {
         label: "FAQs",
-        href: `/admin/${adminSlug}/faqs`,
+        href: `/admin/${adminSlug}/properties-faqs`,
         icon: QuestionMarkCircleIcon,
         minTier: "Ghuba Starter",
       }, // Manage frequently asked questions
@@ -7796,7 +7796,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Refunds",
-        href: `/admin/${adminSlug}/refunds`,
+        href: `/admin/${adminSlug}/payments`,
         icon: ArrowUturnLeftIcon,
         minTier: "Ghuba Starter",
       },
@@ -8584,7 +8584,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Transport",
-        href: `/admin/${adminSlug}/transport`,
+        href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
         subItems: [
           {
@@ -8867,19 +8867,19 @@ export const getCategoryMenus = (
       // },
       {
         label: "Content Calendar",
-        href: `/admin/${adminSlug}/social-calendar`,
+        href: `/admin/${adminSlug}/social/calendar`,
         icon: CalendarDaysIcon,
         minTier: "Ghuba Growth",
       },
       {
         label: "Post Management",
-        href: `/admin/${adminSlug}/social-posts`,
+        href: `/admin/${adminSlug}/social`,
         icon: PencilSquareIcon,
         minTier: "Ghuba Starter",
       },
       {
         label: "Analytics & Reports",
-        href: `/admin/${adminSlug}/social-analytics`,
+        href: `/admin/${adminSlug}/social/analytics`,
         icon: ChartBarIcon,
         // minTier removed: payments dashboard always accessible
       },
@@ -8897,7 +8897,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Messages & Engagement",
-        href: `/admin/${adminSlug}/social-messages`,
+        href: `/admin/${adminSlug}/messages`,
         icon: ChatBubbleBottomCenterTextIcon,
         minTier: "Ghuba Growth",
       },
@@ -8981,7 +8981,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Settings",
-        href: `/admin/${adminSlug}/social-settings`,
+        href: `/admin/${adminSlug}/social`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
       },
@@ -9059,12 +9059,12 @@ export const getCategoryMenus = (
       },
       {
         label: "Today's Deliveries",
-        href: `/admin/${adminSlug}/deliveries/today`,
+        href: `/admin/${adminSlug}/deliveries`,
         icon: ClockIcon,
       },
       {
         label: "Delivery History",
-        href: `/admin/${adminSlug}/deliveries/history`,
+        href: `/admin/${adminSlug}/deliveries`,
         icon: CalendarIcon,
       },
 
@@ -9076,46 +9076,46 @@ export const getCategoryMenus = (
       },
       {
         label: "Proof of Delivery",
-        href: `/admin/${adminSlug}/deliveries/proof`,
+        href: `/admin/${adminSlug}/deliveries-dispatch`,
         icon: CameraIcon,
       },
 
       // Navigation
-      { label: "Live Map", href: `/admin/${adminSlug}/map`, icon: MapIcon },
+      { label: "Live Map", href: `/admin/${adminSlug}/logistics-routes`, icon: MapIcon },
       {
         label: "Route Optimization",
-        href: `/admin/${adminSlug}/routes/optimize`,
+        href: `/admin/${adminSlug}/logistics-routes`,
         icon: ArrowsRightLeftIcon,
       },
 
       // Vehicle
       {
         label: "Vehicle Status",
-        href: `/admin/${adminSlug}/vehicle`,
+        href: `/admin/${adminSlug}/deliveries-vehicles`,
         icon: TruckIcon,
       },
       {
         label: "Fuel & Mileage",
-        href: `/admin/${adminSlug}/vehicle/fuel`,
+        href: `/admin/${adminSlug}/store-transport-fuel-logs`,
         icon: BoltIcon,
       },
 
       // Earnings & Performance
       {
         label: "Earnings",
-        href: `/admin/${adminSlug}/earnings`,
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
       },
       {
         label: "Performance",
-        href: `/admin/${adminSlug}/performance`,
+        href: `/admin/${adminSlug}/staff-performance-reviews`,
         icon: ChartBarIcon,
       },
 
       // Profile
       {
         label: "My Profile",
-        href: `/admin/${adminSlug}/profile`,
+        href: `/admin/${adminSlug}/settings`,
         icon: UserCircleIcon,
       },
       {
@@ -10193,7 +10193,7 @@ export const getCategoryMenus = (
           },
           {
             label: "Security Reports",
-            href: `/admin/${adminSlug}/reports`,
+            href: `/admin/${adminSlug}/revenuereport`,
             minTier: "Ghuba Growth",
           },
         ],

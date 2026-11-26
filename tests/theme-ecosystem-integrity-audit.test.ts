@@ -884,6 +884,47 @@ test("H5: resolveVerticalTaxonomy resolves company-portfolio templates without f
   assert.strictEqual(resolveVerticalTaxonomy({ category: "corporate", variant: "light", slug: "company-portfolio-light" }).verticalKey, "company-portfolio");
 });
 
+test("H6: All 80 vertical admin sidebar menus in CATEGORY_MENUS.ts have zero dead (404) /admin/[slug]/* links", () => {
+  const { getCategoryMenus } = require("@/constant/CATEGORY_MENUS");
+  const adminBase = path.join(ROOT, "app", "admin");
+  const existingRoutes = new Set<string>();
+  const walkAdminPages = (dir: string) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walkAdminPages(full);
+      else if (/^page\.(tsx|ts|jsx|js)$/.test(e.name)) {
+        const rel = path.relative(adminBase, path.dirname(full)).replace(/\\/g, "/");
+        existingRoutes.add(rel ? `/admin/${rel}` : "/admin");
+      }
+    }
+  };
+  walkAdminPages(adminBase);
+
+  const menus = getCategoryMenus("demo-slug");
+  const dead: string[] = [];
+  const checkItems = (items: any[]) => {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      const href: string = item?.href || item?.path || "";
+      if (href && !href.startsWith("http") && !href.startsWith("#")) {
+        const clean = href.split("?")[0].replace(/\/+$/, "");
+        const norm = clean.replace(/^\/admin\/demo-slug/, "/admin/[slug]");
+        if (norm.startsWith("/admin/[slug]") && !existingRoutes.has(norm)) {
+          dead.push(norm);
+        }
+      }
+      if (Array.isArray(item?.subItems)) checkItems(item.subItems);
+      if (Array.isArray(item?.children)) checkItems(item.children);
+      if (Array.isArray(item?.items)) checkItems(item.items);
+    }
+  };
+  for (const items of Object.values(menus as Record<string, any[]>)) {
+    checkItems(items);
+  }
+  assert.deepStrictEqual([...new Set(dead)], [], `Dead admin sidebar links found: ${[...new Set(dead)].join(", ")}`);
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);
