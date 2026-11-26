@@ -995,6 +995,27 @@ test("H12: Course assignments and assignment questions admin [id] routes enforce
   }
 });
 
+test("H13: school@v1 is decoupled from CoursesLayout into dedicated SchoolLayout + SchoolSite with overflow-x-clip & buildUrl", () => {
+  const schoolTpl = TEMPLATE_REGISTRY["school@v1"];
+  assert.strictEqual(schoolTpl.shellLayout, "SchoolLayout", "school@v1 must use dedicated SchoolLayout");
+  assert.strictEqual((schoolTpl as any).bodyComponent, "SchoolSite", "school@v1 must use dedicated SchoolSite");
+
+  const requiredFiles = [
+    "SchoolLayout/SchoolLayout.tsx",
+    "SchoolLayout/header/Header.tsx",
+    "SchoolLayout/footer/Footer.tsx",
+    "SchoolLayout/body/SchoolSite.tsx",
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(LAYOUTS_DIR, rel)), `Missing ${rel}`);
+  }
+  const shellSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "SchoolLayout/SchoolLayout.tsx"), "utf8");
+  assert.ok(shellSrc.includes("overflow-x-clip"), "SchoolLayout must enforce overflow-x-clip");
+  const siteSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "SchoolLayout/body/SchoolSite.tsx"), "utf8");
+  assert.ok(siteSrc.includes("buildUrl("), "SchoolSite must wrap tenant links with buildUrl()");
+  assert.ok(siteSrc.includes("/school"), "SchoolSite must link to Parent & Student Portal (/school)");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

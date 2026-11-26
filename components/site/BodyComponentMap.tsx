@@ -22,6 +22,7 @@ const ConsultancySite = dynamic(() => import('@/components/site/layouts/Consulta
 const CoursesSite = dynamic(() => import('@/components/site/layouts/CoursesLayout/body/CoursesSite'));
 const CoursesSite2 = dynamic(() => import('@/components/site/layouts/CoursesLayout2/body/CoursesSite2'));
 const CoursesSite3 = dynamic(() => import('@/components/site/layouts/CoursesLayout3/body/CoursesSite3'));
+const SchoolSite = dynamic(() => import('@/components/site/layouts/SchoolLayout/body/SchoolSite'));
 const DirectorySite = dynamic(() => import('@/components/site/layouts/DirectoryLayout/body/DirectorySite'));
 const EcommerceSite = dynamic(() => import('@/components/site/layouts/EcommerceLayout/body/EcommerceSite'));
 const EcommerceShoesSite = dynamic(() => import('@/components/site/layouts/EcommerceShoesLayout/body/EcommerceShoesSite'));
@@ -104,6 +105,7 @@ export const BodyComponentMap: Record<string, BodyComponentType> = {
   'CoursesSite': CoursesSite,
   'CoursesSite2': CoursesSite2,
   'CoursesSite3': CoursesSite3,
+  'SchoolSite': SchoolSite,
   'DeliverySite': DeliverySite,
   'FitnessSite': FitnessSite,
   'FinanceSite': FinanceSite,

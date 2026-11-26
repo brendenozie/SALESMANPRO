@@ -117,6 +117,9 @@ const CoursesLayout2 = dynamic(
 const CoursesLayout3 = dynamic(
   () => import("@/components/site/layouts/CoursesLayout3/CoursesLayout3"),
 );
+const SchoolLayout = dynamic(
+  () => import("@/components/site/layouts/SchoolLayout/SchoolLayout"),
+);
 const DirectoryLayout = dynamic(
   () => import("@/components/site/layouts/DirectoryLayout/DirectoryLayout"),
 );
@@ -361,6 +364,10 @@ export const categoryHeaderFooterLayoutMap: Record<string, LayoutHeaderFooterCom
   CoursesLayout: CoursesLayout,
   CoursesLayout2: CoursesLayout2,
   CoursesLayout3: CoursesLayout3,
+  SchoolLayout: SchoolLayout,
+  school: SchoolLayout,
+  "school management": SchoolLayout,
+  "school portal": SchoolLayout,
   DeliveryLayout: DeliveryLayout,
   FitnessLayout: FitnessLayout,
   FinanceLayout: FinanceLayout,
