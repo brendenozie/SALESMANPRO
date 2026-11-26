@@ -13,27 +13,27 @@ const CORS_HEADERS = {
 const DEFAULT_MANIFEST = {
   appName: "Ghuba",
   packageId: "ke.co.tulivuapps.ghuba",
-  version: process.env.GHUBA_APP_VERSION || "2.2.4",
-  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 108),
+  version: process.env.GHUBA_APP_VERSION || "2.2.5",
+  versionCode: Number(process.env.GHUBA_APP_VERSION_CODE || 109),
   minSupportedVersionCode: Number(process.env.GHUBA_APP_MIN_VERSION_CODE || 100),
-  releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-25",
+  releaseDate: process.env.GHUBA_APP_RELEASE_DATE || "2026-11-26",
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.4/ghuba-v2.2.4-arm64.apk",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.5/ghuba-v2.2.5-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-  "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.4/ghuba-v2.2.4-universal.apk",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.2.5/ghuba-v2.2.5-universal.apk",
   arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "59.0 MB",
   universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "59.0 MB",
   arm64Sha256:
     process.env.GHUBA_APK_ARM64_SHA256 ||
-  "4784668565d649fc1fda98c373b9be6f8553954c501066e047edc2f9ea022264",
+    "655defb434b534722d7a635f5889605783f3551a5f6d315ba489de3a7174ef18",
   releaseNotes: [
+    "Translucent frosted-glass floating bottom navbar with high-contrast active tab & pill styling in Light and Dark modes",
+    "Updated SalesmanPro handoff to open store admin directly (/admin/<storeSlug>/) and direct SalesmanPro APK download",
     "Fixed Seller Studio photo/video S3 upload, inline validation, and step navigation",
     "Fixed Reels Quick Buy Confirm & Pay visibility above navbar and multi-image horizontal swiping",
-    "New translucent high-contrast buttons & active chips across Light and Dark modes",
-    "Updated SalesmanPro handoff web URL & direct SalesmanPro APK download",
     "New 3-step Seller Listing Studio with cover photo selector, searchable Make/Model pickers, and live buyer card preview",
   ],
 };
