@@ -5,7 +5,7 @@
  */
 
 import { Worker, Job } from "bullmq";
-import { redisConnection } from "@/lib/redis";
+import { bullmqRedisConnection } from "@/lib/redis";
 import {
   EMAIL_QUEUE_NAME,
   EmailJobData,
@@ -29,7 +29,7 @@ export function createEmailWorker(): Worker<EmailJobData> {
       return result;
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 5,
     }
   );
@@ -104,7 +104,7 @@ export function createEmailBroadcastWorker(): Worker<EmailBroadcastJobData> {
       return { broadcastId, total: recipients.length, sentCount, failedCount };
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 2,
       stalledInterval: 120000,
       drainDelay: 5,

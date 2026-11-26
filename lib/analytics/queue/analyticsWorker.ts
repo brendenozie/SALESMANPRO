@@ -5,7 +5,7 @@
  */
 
 import { Worker, Job } from "bullmq";
-import { redisConnection, isRedisAvailable } from "@/lib/redis";
+import { bullmqRedisConnection, isRedisAvailable } from "@/lib/redis";
 import { ANALYTICS_QUEUE_NAME, AnalyticsJobData } from "./analyticsQueue";
 import { processTelemetryBatch } from "../aggregationService";
 
@@ -27,7 +27,7 @@ export function createAnalyticsWorker(): Worker<AnalyticsJobData> | null {
       };
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 5,
       stalledInterval: 120000,
       drainDelay: 5,

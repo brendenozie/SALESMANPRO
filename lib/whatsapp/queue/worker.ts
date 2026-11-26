@@ -5,7 +5,7 @@
  */
 
 import { Worker, Job } from "bullmq";
-import { redisConnection } from "@/lib/redis";
+import { bullmqRedisConnection } from "@/lib/redis";
 import { WHATSAPP_QUEUE_NAME, WhatsAppJobData } from "./queue";
 import { processWhatsAppMessageJob } from "../messageProcessor";
 import { touchWhatsAppWorkerHeartbeat } from "../workerHealth";
@@ -53,7 +53,7 @@ export function createWhatsAppWorker() {
       });
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 5,
       limiter: {
         max: 50,

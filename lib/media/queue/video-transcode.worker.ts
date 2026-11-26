@@ -11,7 +11,7 @@
 
 import { Worker, Job } from "bullmq";
 import prisma from "@/server/db/prismadb";
-import { redisConnection } from "@/lib/redis";
+import { bullmqRedisConnection } from "@/lib/redis";
 import { transcodeVideoToHLS, TranscodeJobInput } from "../transcoding/videoTranscoder";
 
 const isBuildPhase =
@@ -104,9 +104,11 @@ export function createVideoTranscodeWorker(): Worker | null {
       return result;
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: CONCURRENCY_LIMIT,
       lockDuration: 900000, // 15-minute lock duration
+      stalledInterval: 120000,
+      drainDelay: 10,
     }
   );
 

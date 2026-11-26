@@ -7,7 +7,7 @@
  */
 
 import { Queue, Worker, Job } from "bullmq";
-import { redisConnection, isRedisAvailable } from "@/lib/redis";
+import { redisConnection, bullmqRedisConnection, isRedisAvailable } from "@/lib/redis";
 import prisma from "@/server/db/prismadb";
 import { CommunicationService } from "../communicationService";
 import { AudienceResolver } from "../audienceResolver";
@@ -227,7 +227,7 @@ export function createOutreachWorker() {
       return { success: true, sent, failed };
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 2,
       stalledInterval: 120000,
       drainDelay: 5,

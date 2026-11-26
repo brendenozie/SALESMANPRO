@@ -6,7 +6,7 @@
  */
 
 import { Worker, Job } from "bullmq";
-import { redisConnection } from "../../redis";
+import { bullmqRedisConnection } from "../../redis";
 import prisma from "../../../server/db/prismadb";
 import {
   BACKUP_QUEUE_NAME,
@@ -136,7 +136,7 @@ export function createBackupWorker(): BackupWorkerInstances {
       }
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 1, // Only 1 backup at a time per worker instance
       stalledInterval: 120000,
       drainDelay: 10,
@@ -164,7 +164,7 @@ export function createBackupWorker(): BackupWorkerInstances {
       }
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 1, // Restores must run sequentially
       stalledInterval: 120000,
       drainDelay: 10,
@@ -184,7 +184,7 @@ export function createBackupWorker(): BackupWorkerInstances {
       }
     },
     {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       concurrency: 1,
       stalledInterval: 120000,
       drainDelay: 10,
