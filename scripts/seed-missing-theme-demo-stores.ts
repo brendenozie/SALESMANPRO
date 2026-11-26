@@ -57,6 +57,14 @@ const MISSING_DEMO_STORES: DemoStoreSpec[] = [
     templateKey: "company-portfolio@v1",
     description: "Institutional corporate portfolio showcasing enterprise infrastructure and governance.",
   },
+  {
+    slug: "saas-platform-demo",
+    name: "CloudPulse SaaS Platform",
+    category: "SaaS & Web Apps",
+    variant: "Default",
+    templateKey: "saas@v1",
+    description: "Cloud software platform with subscription plans, analytics, and enterprise onboarding.",
+  },
 ];
 
 async function main() {

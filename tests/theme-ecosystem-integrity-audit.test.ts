@@ -925,6 +925,17 @@ test("H6: All 80 vertical admin sidebar menus in CATEGORY_MENUS.ts have zero dea
   assert.deepStrictEqual([...new Set(dead)], [], `Dead admin sidebar links found: ${[...new Set(dead)].join(", ")}`);
 });
 
+test("H7: Groceries NewsletterSection strips support@yourstore.com fallback and staging seed covers saas@v1", () => {
+  const grocSrc = fs.readFileSync(
+    path.join(LAYOUTS_DIR, "EcommerceGroceriesLayout/body/components/NewsletterSection/NewsletterSection.tsx"),
+    "utf8",
+  );
+  assert.ok(!grocSrc.includes("support@yourstore.com"), "Groceries NewsletterSection must not fall back to support@yourstore.com");
+
+  const seedSrc = fs.readFileSync(path.join(ROOT, "scripts", "seed-missing-theme-demo-stores.ts"), "utf8");
+  assert.ok(seedSrc.includes("saas-platform-demo") && seedSrc.includes("saas@v1"), "Staging seed must include saas@v1 demo store");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

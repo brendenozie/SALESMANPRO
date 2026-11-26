@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
-import { 
-  EnvelopeIcon, 
-  PhoneIcon, 
+import {
+  EnvelopeIcon,
+  PhoneIcon,
   MapPinIcon,
   ChatBubbleLeftRightIcon,
   ArrowRightIcon,
@@ -16,15 +16,15 @@ export default function ContactSection() {
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#10B981';
 
-  // Dynamic values sourced from context with elegant defaults
-  const emailVal = storeFormData?.contactEmail || 'support@yourstore.com';
-  const phoneVal = storeFormData?.contactPhone || '+254 700 000 000';
-  const addressVal = storeFormData?.address || 'Nairobi, Kenya';
+  // Dynamic values sourced from store context (no fake yourstore.com fallback)
+  const emailVal = storeFormData?.contactEmail || '';
+  const phoneVal = storeFormData?.contactPhone || '';
+  const addressVal = storeFormData?.address || '';
 
   const contactChannels = [
-    { icon: EnvelopeIcon, label: "Email Us", value: emailVal },
-    { icon: PhoneIcon, label: "Call Us", value: phoneVal },
-    { icon: MapPinIcon, label: "Our Headquarters", value: addressVal }
+    ...(emailVal ? [{ icon: EnvelopeIcon, label: "Email Us", value: emailVal }] : []),
+    ...(phoneVal ? [{ icon: PhoneIcon, label: "Call Us", value: phoneVal }] : []),
+    ...(addressVal ? [{ icon: MapPinIcon, label: "Our Headquarters", value: addressVal }] : []),
   ];
 
   const [errorMessage, setErrorMessage] = useState('');
@@ -45,43 +45,43 @@ export default function ContactSection() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-      const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.name || !formData.email || !formData.message) return;
-    
-        setStatus('loading');
-        setErrorMessage('');
-    
-        try {
-          const response = await fetch('/api/conversations/send-to-admin', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              storeId: storeFormData?._id || storeFormData?.id,
-              ...formData,
-            }),
-          });
-    
-          if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            throw new Error(errData?.message || 'Failed to dispatch message. Please try again.');
-          }
-    
-          setStatus('success');
-          setFormData({ name: '', email: '', message: '' });
-        } catch (err: any) {
-          console.error('Contact Submission Error:', err);
-          setStatus('error');
-          setErrorMessage(err?.message || 'Inquiry delivery failed.');
-        }
-      };
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name || !formData.email || !formData.message) return;
+
+    setStatus('loading');
+    setErrorMessage('');
+
+    try {
+      const response = await fetch('/api/conversations/send-to-admin', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          storeId: storeFormData?._id || storeFormData?.id,
+          ...formData,
+        }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.message || 'Failed to dispatch message. Please try again.');
+      }
+
+      setStatus('success');
+      setFormData({ name: '', email: '', message: '' });
+    } catch (err: any) {
+      console.error('Contact Submission Error:', err);
+      setStatus('error');
+      setErrorMessage(err?.message || 'Inquiry delivery failed.');
+    }
+  };
 
   return (
     <section className="py-24 px-6 bg-white overflow-hidden">
       <div className="max-w-7xl mx-auto">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -90,7 +90,7 @@ export default function ContactSection() {
           {/* Left Side: Contact Methods & Context */}
           <div className="p-12 md:p-16 lg:p-20 flex flex-col justify-center space-y-10">
             <div className="space-y-4">
-              <div 
+              <div
                 className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg mb-6"
                 style={{ backgroundColor: primary, color: '#fff' }}
               >
@@ -107,7 +107,7 @@ export default function ContactSection() {
 
             <ul className="space-y-6">
               {contactChannels.map((channel, idx) => (
-                <motion.li 
+                <motion.li
                   key={idx}
                   initial={{ opacity: 0, x: -10 }}
                   whileInView={{ opacity: 1, x: 0 }}
@@ -136,12 +136,12 @@ export default function ContactSection() {
             <div className="relative z-10 w-full">
               <AnimatePresence mode="wait">
                 {status !== 'success' ? (
-                  <motion.form 
+                  <motion.form
                     key="contact-form"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    onSubmit={handleSubmit} 
+                    onSubmit={handleSubmit}
                     className="space-y-5"
                   >
                     <div className="space-y-2">
@@ -208,7 +208,7 @@ export default function ContactSection() {
                     </motion.button>
                   </motion.form>
                 ) : (
-                  <motion.div 
+                  <motion.div
                     key="success-message"
                     initial={{ scale: 0.95, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}

@@ -89,14 +89,15 @@
 | **REP-006** | `MAJ-001`: 117 dead admin sidebar links (`53` unique 404 paths) across 80 vertical menus | `constant/CATEGORY_MENUS.ts` | `test:theme-ecosystem` **H6 PASSED** (`0` dead links) | **REMEDIATED & VERIFIED** |
 | **REP-007** | `MAJ-002`: Media dead `/media/video/*` demo fallbacks + Short-Form `/feed` wiring | `components/site/layouts/MediaLayout/body/components/LatestVideosSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 | **REP-008** | `MAJ-005` & `IMP-001`: Corporate taxonomy fallthrough + Automotive `siteType: "GHUBA"` SEO leak | `lib/vertical-dashboard-resolver.ts`, `app/site/[slug]/automotive/listings/[id]/page.tsx` | `test:theme-ecosystem` **H4–H5**, `test:seo` **6/6 PASSED** | **REMEDIATED & VERIFIED** |
+| **REP-009** | `MAJ-004` & `IMP-002`: Unseeded `saas@v1` template + `support@yourstore.com` fallback in Groceries Newsletter | `scripts/seed-missing-theme-demo-stores.ts`, `components/site/layouts/EcommerceGroceriesLayout/body/components/NewsletterSection/NewsletterSection.tsx` | `test:theme-ecosystem` **H7 PASSED** + `56/56` non-Ghuba templates seeded | **REMEDIATED & VERIFIED** |
 | **RUNTIME-001** | Live Playwright crash: `ReferenceError: idx is not defined` + broken `alt=` JSX in Baby `PromoSection` | `components/site/layouts/EcommerceBabyLayout/body/components/PromoSection/index.tsx` | `test:theme-ecosystem` **H4 PASSED** | **REMEDIATED & VERIFIED** |
 
 **Post-Batch Verification Suites:**
-- `npm run test:theme-ecosystem`: **46/46 PASSED** (Layers A–H, including H6 zero-dead-links gate)
+- `npm run test:theme-ecosystem`: **47/47 PASSED** (Layers A–H, including `H1`–`H7`)
 - `npm run test:route-access`: **21/21 PASSED**
 - `npm run test:seo`: **6/6 PASSED**
 - **Ghuba Safety Check (`git diff --name-only`):** **0 Ghuba files modified** (`GHUBA_MODIFIED_COUNT: 0`).
 
 **Remaining Open Items:**
 1. **`ADV-002` (`REP-005`):** Requires explicit user approval before modifying shared `lib/payments/tillService.ts`.
-2. **`REP-009` / `REP-010` (Batch 3):** Seed missing vertical demo stores (`saas@v1`, etc.), clean remaining hardcoded placeholders, and run production (`next start`) Core Web Vitals re-certification.
+2. **`REP-010`:** Run production-build (`npm run build && npm run start`) Core Web Vitals (`TTFB <= 800ms`, `LCP <= 2.5s`, `CLS <= 0.1`) re-certification.
