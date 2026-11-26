@@ -1,11 +1,11 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-11-24T21:25:01.901Z",
+  "generatedAt": "2026-11-26T11:24:42.173Z",
   "totals": {
-    "totalRoutes": 3840,
+    "totalRoutes": 3843,
     "pages": 1400,
-    "apiRouteFiles": 1477,
-    "apiMethodHandlers": 2437,
+    "apiRouteFiles": 1480,
+    "apiMethodHandlers": 2440,
     "serverActionFiles": 3,
     "serverActionHandlers": 3,
     "layoutsCount": 36,
@@ -15,9 +15,9 @@
     "PUBLIC": 897,
     "AUTHENTICATED_USER": 7,
     "STORE_TENANT": 158,
-    "ADMIN": 1892,
+    "ADMIN": 1893,
     "SUPER_ADMIN": 139,
-    "API": 627,
+    "API": 629,
     "INTERNAL_SYSTEM": 26,
     "DEVELOPMENT_TESTING": 19,
     "MOBILE_DESKTOP": 52,
@@ -25,14 +25,14 @@
   },
   "byType": {
     "PAGE": 1400,
-    "API": 2427,
+    "API": 2430,
     "SERVER_ACTION": 3,
     "INTERNAL": 10
   },
   "byRiskLevel": {
-    "LOW": 1287,
-    "MEDIUM": 1312,
-    "HIGH": 1048,
+    "LOW": 1288,
+    "MEDIUM": 1313,
+    "HIGH": 1049,
     "CRITICAL": 193
   },
   "entries": [
@@ -118696,6 +118696,61 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/admin/leads/sent",
+      "pathPattern": "/api/admin/leads/sent",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/leads/sent",
+      "description": "API route handler (GET) for /api/admin/leads/sent",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.leads",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/leads/sent/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.leads",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/admin/leads/update-status",
       "pathPattern": "/api/admin/leads/update-status",
       "httpMethod": "POST",
@@ -159697,6 +159752,60 @@
       ]
     },
     {
+      "routeId": "api:POST:/api/ai/mascot/documents/manipulate",
+      "pathPattern": "/api/ai/mascot/documents/manipulate",
+      "httpMethod": "POST",
+      "name": "POST /api/ai/mascot/documents/manipulate",
+      "description": "API route handler (POST) for /api/ai/mascot/documents/manipulate",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "ai",
+      "vertical": "ai",
+      "sourceFile": "app/api/ai/mascot/documents/manipulate/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "MascotContextResolver"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "11980320be06a157",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "AUTHENTICATED",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "ai.mascot",
+      "dependencies": [
+        "ai.mascot",
+        "ai.infrastructure"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Enforce session auth, tenant scope, and Route Access policy check.",
+      "tags": [
+        "api",
+        "ai",
+        "ai",
+        "post"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/ai/mascot/documents",
       "pathPattern": "/api/ai/mascot/documents",
       "httpMethod": "POST",
@@ -170111,6 +170220,55 @@
         "marketplace",
         "ghuba",
         "options"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/ghuba/seller/attributes",
+      "pathPattern": "/api/ghuba/seller/attributes",
+      "httpMethod": "GET",
+      "name": "GET /api/ghuba/seller/attributes",
+      "description": "API route handler (GET) for /api/ghuba/seller/attributes",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/api/ghuba/seller/attributes/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "tags": [
+        "api",
+        "marketplace",
+        "ghuba",
+        "get"
       ]
     },
     {

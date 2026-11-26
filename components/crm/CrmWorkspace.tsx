@@ -16,6 +16,7 @@ import {
   XMarkIcon,
   ArrowDownTrayIcon,
   ShieldCheckIcon,
+  PaperAirplaneIcon,
 } from "@heroicons/react/24/outline";
 import {
   CrmScope,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/crm/constants";
 import LeadProfileDrawer from "./LeadProfileDrawer";
 import CampaignStudioTab from "./CampaignStudioTab";
+import SentLeadsTab from "./SentLeadsTab";
 
 interface CrmWorkspaceProps {
   companyId: string;
@@ -48,7 +50,7 @@ export default function CrmWorkspace({
     defaultScope || (isSuperAdmin && companyId === GHUBA_PLATFORM_COMPANY_ID ? "PLATFORM" : "STORE");
 
   const [crmScope, setCrmScope] = useState<CrmScope>(initialScope);
-  const [activeTab, setActiveTab] = useState<"overview" | "leads" | "campaigns" | "import">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "leads" | "sent" | "campaigns" | "import">("overview");
   const [layoutMode, setLayoutMode] = useState<"table" | "kanban">("table");
 
   // Analytics state
@@ -250,11 +252,10 @@ export default function CrmWorkspace({
                 : `${companyName} — Store CRM`}
             </h1>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                crmScope === "PLATFORM"
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${crmScope === "PLATFORM"
                   ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
                   : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-              }`}
+                }`}
             >
               {crmScope === "PLATFORM" ? "Super Admin Acquisition" : "Isolated Store CRM"}
             </span>
@@ -272,21 +273,19 @@ export default function CrmWorkspace({
             <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 text-xs">
               <button
                 onClick={() => setCrmScope("PLATFORM")}
-                className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                  crmScope === "PLATFORM"
+                className={`rounded-md px-3 py-1.5 font-semibold transition ${crmScope === "PLATFORM"
                     ? "bg-indigo-600 text-white"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
+                  }`}
               >
                 Platform Acquisition CRM
               </button>
               <button
                 onClick={() => setCrmScope("STORE")}
-                className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                  crmScope === "STORE"
+                className={`rounded-md px-3 py-1.5 font-semibold transition ${crmScope === "STORE"
                     ? "bg-emerald-600 text-white"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
+                  }`}
               >
                 {companyName} Store CRM
               </button>
@@ -345,6 +344,7 @@ export default function CrmWorkspace({
           [
             ["overview", "Overview Dashboard", ChartBarIcon],
             ["leads", `Leads (${ov?.totalLeads?.toLocaleString() ?? "..."})`, UserGroupIcon],
+            ["sent", `Sent Leads (${ov?.contactedLeads?.toLocaleString() ?? "..."})`, PaperAirplaneIcon],
             ["campaigns", "Email & Outreach Campaigns", MegaphoneIcon],
             ["import", "Import & Data Quality", ArrowUpTrayIcon],
           ] as const
@@ -352,11 +352,10 @@ export default function CrmWorkspace({
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`inline-flex items-center gap-2 whitespace-nowrap py-3 font-medium border-b-2 transition ${
-              activeTab === key
+            className={`inline-flex items-center gap-2 whitespace-nowrap py-3 font-medium border-b-2 transition ${activeTab === key
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
+              }`}
           >
             <Icon className="h-4 w-4" />
             {label}
@@ -452,11 +451,10 @@ export default function CrmWorkspace({
               <button
                 key={v.key}
                 onClick={() => setActiveView(v.key)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  activeView === v.key
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${activeView === v.key
                     ? "bg-indigo-600 text-white"
                     : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
+                  }`}
               >
                 {v.label}
               </button>
@@ -492,18 +490,16 @@ export default function CrmWorkspace({
             <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
               <button
                 onClick={() => setLayoutMode("table")}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${
-                  layoutMode === "table" ? "bg-slate-900 text-white dark:bg-indigo-600" : "text-slate-500"
-                }`}
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${layoutMode === "table" ? "bg-slate-900 text-white dark:bg-indigo-600" : "text-slate-500"
+                  }`}
               >
                 <TableCellsIcon className="h-4 w-4" />
                 Table
               </button>
               <button
                 onClick={() => setLayoutMode("kanban")}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${
-                  layoutMode === "kanban" ? "bg-slate-900 text-white dark:bg-indigo-600" : "text-slate-500"
-                }`}
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${layoutMode === "kanban" ? "bg-slate-900 text-white dark:bg-indigo-600" : "text-slate-500"
+                  }`}
               >
                 <Squares2X2Icon className="h-4 w-4" />
                 Kanban
@@ -635,11 +631,10 @@ export default function CrmWorkspace({
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                              lead.doNotContact || lead.consentStatus === "UNSUBSCRIBED"
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${lead.doNotContact || lead.consentStatus === "UNSUBSCRIBED"
                                 ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
                                 : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                            }`}
+                              }`}
                           >
                             {lead.doNotContact ? "DNC" : lead.consentStatus || "OPTED_IN"}
                           </span>
@@ -726,6 +721,15 @@ export default function CrmWorkspace({
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 2B: SENT LEADS */}
+      {activeTab === "sent" && (
+        <SentLeadsTab
+          companyId={effectiveCompanyId}
+          crmScope={crmScope}
+          onOpenLead={(id) => setSelectedLeadId(id)}
+        />
       )}
 
       {/* TAB 3: CAMPAIGNS */}

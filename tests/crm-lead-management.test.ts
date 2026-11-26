@@ -24,6 +24,10 @@ import {
   SALESMANPRO_ACQUISITION_SEQUENCE,
 } from "@/lib/crm/acquisitionTemplates";
 import {
+  BUSINESS_BENEFITS_MATRIX,
+  INDUSTRY_OUTREACH_LIBRARY,
+} from "@/lib/crm/industryMessagingLibrary";
+import {
   getCapabilitiesForVertical,
   VERIFIED_CAPABILITY_CATALOG,
 } from "@/lib/crm/capabilityCatalog";
@@ -117,7 +121,11 @@ test("Explainable Lead Scoring computes transparent breakdown and zeroes DNC lea
 test("Acquisition Personalization cleans noisy names and adds visible unsubscribe link", () => {
   assert.strictEqual(extractSafeFirstName("Samwel smllantei@gmail.com"), "Samwel");
   assert.strictEqual(extractSafeFirstName("  Larry  king "), "Larry");
+  assert.strictEqual(extractSafeFirstName("undefined"), "");
+  assert.strictEqual(extractSafeFirstName("null"), "");
   assert.strictEqual(SALESMANPRO_ACQUISITION_SEQUENCE.length, 6);
+  assert.strictEqual(INDUSTRY_OUTREACH_LIBRARY.length, 20);
+  assert.strictEqual(BUSINESS_BENEFITS_MATRIX.length, 12);
 
   const step1 = SALESMANPRO_ACQUISITION_SEQUENCE[0];
   const rendered = personalizeAcquisitionMessage(step1, {

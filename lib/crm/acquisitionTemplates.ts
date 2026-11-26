@@ -49,7 +49,14 @@ export function extractSafeFirstName(name?: string | null): string {
     .trim();
   if (!cleaned) return "";
   const first = cleaned.split(" ")[0];
-  if (!first || first.length < 2 || /\d/.test(first)) return "";
+  if (
+    !first ||
+    first.length < 2 ||
+    /\d/.test(first) ||
+    ["undefined", "null", "none", "n/a", "unknown"].includes(first.toLowerCase())
+  ) {
+    return "";
+  }
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 

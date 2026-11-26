@@ -1,23 +1,23 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
+Generated at: `2026-11-26T11:24:42.173Z` (scan duration: 102808ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3840** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3843** |
 | App Router Pages (`app/**/page.*`) | **1400** |
-| API Route Handler Files (`app/**/route.*`) | **1477** |
-| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2437** |
+| API Route Handler Files (`app/**/route.*`) | **1480** |
+| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2440** |
 | Server Action Files (`"use server"`) | **3** |
 | Exported Server Action Functions | **3** |
 | App Router Layouts (`app/**/layout.*`) | **36** |
 | Legacy Pages Router Files (`pages/`) | **0** |
 | Critical Un-toggleable Infrastructure Routes | **64** |
-| Routes With Server or Middleware Protection | **2800** |
+| Routes With Server or Middleware Protection | **2802** |
 | Routes With Insufficient Protection Signals | **6** |
-| Routes With Module Dependencies | **380** |
+| Routes With Module Dependencies | **381** |
 | Overlapping / Duplicate Route Policy Groups | **19** |
 
 ## 2. Route Classification Breakdown (10 Required Classes)
@@ -27,9 +27,9 @@ Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
 | `PUBLIC` | 897 |
 | `AUTHENTICATED_USER` | 7 |
 | `STORE_TENANT` | 158 |
-| `ADMIN` | 1892 |
+| `ADMIN` | 1893 |
 | `SUPER_ADMIN` | 139 |
-| `API` | 627 |
+| `API` | 629 |
 | `INTERNAL_SYSTEM` | 26 |
 | `DEVELOPMENT_TESTING` | 19 |
 | `MOBILE_DESKTOP` | 52 |
@@ -39,9 +39,9 @@ Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1287 |
-| `MEDIUM` | 1312 |
-| `HIGH` | 1048 |
+| `LOW` | 1288 |
+| `MEDIUM` | 1313 |
+| `HIGH` | 1049 |
 | `CRITICAL` | 193 |
 
 ## 4. Top Modules & Verticals
@@ -49,16 +49,16 @@ Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
 ### By Vertical
 | Vertical | Entries |
 |---|---|
-| `commerce` | 2053 |
+| `commerce` | 2054 |
 | `platform` | 439 |
-| `ai` | 198 |
+| `ai` | 199 |
 | `realestate` | 173 |
 | `logistics` | 142 |
 | `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `marketplace` | 91 |
+| `marketplace` | 92 |
 | `payments` | 78 |
 | `restaurant` | 34 |
 | `communication` | 32 |
@@ -71,14 +71,14 @@ Generated at: `2026-11-24T21:25:01.901Z` (scan duration: 5087ms)
 ### Top 25 Modules
 | Module | Entries |
 |---|---|
-| `ai` | 198 |
+| `ai` | 199 |
 | `property` | 173 |
 | `logistics` | 142 |
 | `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `ghuba` | 91 |
+| `ghuba` | 92 |
 | `payments` | 78 |
 | `admin.library` | 53 |
 | `storefront.[slug]` | 45 |
