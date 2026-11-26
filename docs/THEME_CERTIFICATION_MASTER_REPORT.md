@@ -33,7 +33,7 @@
   - **Excellent (95–100):** 31 themes
   - **Production Ready (90–94):** 25 themes
   - **Functional (80–89):** 0 themes
-- **Permanent Release Gate:** Expanded `tests/theme-ecosystem-integrity-audit.test.ts` from 27 → **34 automated tests** (added Layer G: G1–G7) + permanent machine-readable dependency matrix at `docs/THEME_CERTIFICATION_DEPENDENCY_MATRIX.json`.
+- **Permanent Release Gate:** Expanded `tests/theme-ecosystem-integrity-audit.test.ts` from 27 → **36 automated tests** (added Layer G: G1–G9) + permanent machine-readable dependency matrix at `docs/THEME_CERTIFICATION_DEPENDENCY_MATRIX.json`.
 
 ---
 
@@ -131,5 +131,6 @@
 | DEF-010 | **P1** | `courses-3@v1` (`CoursesLayout3/header/Header.tsx`) | My Learning linked to `/admin/${user?.id}`, logo to `/site`, unscoped course search | Wired to `buildUrl('/courses/profile')`, `buildUrl('/')`, and passed `companyId` to course search | **FIXED** |
 | DEF-011 | **P1** | `ecommerce-agrovet@v1`, `company-portfolio-light@v1`, `consultancy@v1`, `public-speaking@v1`, `delivery@v1`, `property-management@v1`, `travel@v1` | Dead `/shop`, `/listing/${id}`, `/agent/${id}`, wrong-theme `/companyprofile/blog`, nested `<motion.a>`, stubbed newsletter `alert()` | Fixed all links with `buildUrl`/`getTenantProductPublicUrl`, replaced `<motion.a>` with `<motion.div>`, wired Travel newsletter to `POST /api/site/[slug]/newsletter/subscribe` | **FIXED** |
 | DEF-012 | **P1** | `baby-duka`, `book-store`, `automotive` (+ 52 layouts) | Horizontal overflow on 375px / 1024px / all viewports | Enforced `overflow-x-clip` on root non-Ghuba shell in `app/site/[slug]/layout.tsx` | **FIXED** |
-| DEF-013 | **P2** | Remaining ecommerce footers & `profile/page.tsx` "Add Address" button | Legacy footer template strings & stubbed "New address form" alert in profile tabs | Documented in P2 backlog for staged rollout without disrupting live stores | **OPEN (P2)** |
+| DEF-013 | **P2** | 27 ecommerce `profile/page.tsx` routes + 9 ecommerce `Footer.tsx` files | Stubbed `"New address form goes here!"` alert + un-prefixed footer links (`/help-center`, `/track-order`) | Built shared `CustomerAddressesPanel.tsx` wired to `/api/site/addresses`, upgraded all 27 profile pages, and wrapped all 9 ecommerce footers in `buildUrl()` with normalized slugs | **FIXED** |
+| DEF-015 | **P1** | `app/api/site/addresses/route.ts` | `GETHandler` read `context?.params?.userId` (`undefined`) without checking session, risking cross-user address PII exposure | Enforced `getServerSession(authOptions)` + strict `where: { userId }` scope (401 when unauthenticated) | **FIXED** |
 | DEF-014 | **P2** | Unseeded/inactive demo stores (`salon-bookings@v1`, `school@v1`, `ecommerce-accessories@v1`, `company-portfolio@v1`) | 0 active subscriptions in local DB for these 4 templates | Provision active staging seed stores for full live browser coverage | **OPEN (P2)** |

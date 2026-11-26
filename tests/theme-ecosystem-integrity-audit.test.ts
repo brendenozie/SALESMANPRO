@@ -623,6 +623,39 @@ test("G7: Permanent Theme Dependency Matrix exists and tracks all 56 non-Ghuba t
   assert.strictEqual(json.totalNonGhubaThemes, 56, `Expected 56 non-Ghuba themes in matrix, got ${json.totalNonGhubaThemes}`);
 });
 
+test("G8: /api/site/addresses enforces session auth & userId scope and zero non-Ghuba profile pages have stubbed address alert", () => {
+  const addrRoute = fs.readFileSync(path.join(ROOT, "app", "api", "site", "addresses", "route.ts"), "utf8");
+  assert.ok(addrRoute.includes("if (!userId) return NextResponse.json({ error: \"Unauthenticated\" }"), "/api/site/addresses GET must enforce session authentication");
+
+  const offenders: string[] = [];
+  for (const entry of fs.readdirSync(APP_SITE_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === "ghuba" || entry.name.startsWith("[")) continue;
+    const f = path.join(APP_SITE_DIR, entry.name, "profile", "page.tsx");
+    if (!fs.existsSync(f)) continue;
+    const c = fs.readFileSync(f, "utf8");
+    if (c.includes("New address form goes here!")) offenders.push(entry.name);
+  }
+  assert.deepStrictEqual(offenders, [], `Stubbed address alert still present in: ${offenders.join(", ")}`);
+});
+
+test("G9: All 9 remediated ecommerce footers wrap links in buildUrl()", () => {
+  const footers = [
+    "EcommerceLayout/footer/Footer.tsx",
+    "EcommerceGamingLayout/footer/Footer.tsx",
+    "EcommerceHardwareLayout/footer/Footer.tsx",
+    "EcommerceGroceriesLayout/footer/Footer.tsx",
+    "EcommerceEarphonesLayout/footer/Footer.tsx",
+    "EcommercePeanutsLayout/footer/Footer.tsx",
+    "EcommercePetsLayout/footer/Footer.tsx",
+    "EcommerceBookLayout/footer/Footer.tsx",
+    "EcommerceAccessoriesLayout/footer/Footer.tsx",
+  ];
+  for (const rel of footers) {
+    const c = fs.readFileSync(path.join(LAYOUTS_DIR, rel), "utf8");
+    assert.ok(c.includes("buildUrl("), `${rel} must wrap footer links with buildUrl()`);
+  }
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

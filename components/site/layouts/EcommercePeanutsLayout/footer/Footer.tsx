@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   FaceSmileIcon,
   MapPinIcon,
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name,
     description,
@@ -93,7 +95,7 @@ export default function Footer() {
             <ul className="space-y-4 text-sm font-bold">
               {['About', 'Contact', 'Privacy', 'Terms'].map((item) => (
                 <li key={item}>
-                  <Link href={`/peanutecommerce/${item.toLowerCase()}`} className="hover:text-[#F3A852] transition-colors uppercase tracking-widest text-[11px]">
+                  <Link href={buildUrl(`/peanutecommerce/${item.toLowerCase()}`)} className="hover:text-[#F3A852] transition-colors uppercase tracking-widest text-[11px]">
                     {item}
                   </Link>
                 </li>
@@ -107,7 +109,7 @@ export default function Footer() {
             <ul className="space-y-4 text-sm font-bold">
               {['Help Center', 'Returns', 'Shipping', 'Track Order'].map((item) => (
                 <li key={item}>
-                  <Link href={`/peanutecommerce/${item.replace(' ', '-').toLowerCase()}`} className="hover:text-[#F3A852] transition-colors uppercase tracking-widest text-[11px]">
+                  <Link href={buildUrl(`/peanutecommerce/${item.replace(' ', '-').toLowerCase()}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-[#F3A852] transition-colors uppercase tracking-widest text-[11px]">
                     {item}
                   </Link>
                 </li>

@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   GlobeAltIcon, 
   EnvelopeIcon, 
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name = "Store Name",
     description,
@@ -99,7 +101,7 @@ export default function Footer() {
             <ul className="space-y-4">
               {['About', 'Contact', 'Privacy', 'Terms'].map((item) => (
                 <li key={item}>
-                  <Link href={`/ecommerce/${item.toLowerCase()}`} className="text-sm font-bold text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+                  <Link href={buildUrl(`/ecommerce/${item.toLowerCase()}`)} className="text-sm font-bold text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
                     {item}
                   </Link>
                 </li>
@@ -115,7 +117,7 @@ export default function Footer() {
             <ul className="space-y-4">
               {['Help Center', 'Returns', 'Shipping', 'Track Order'].map((item) => (
                 <li key={item}>
-                  <Link href={`/ecommerce/${item.toLowerCase().replace(' ', '-')}`} className="text-sm font-bold text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+                  <Link href={buildUrl(`/ecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="text-sm font-bold text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
                     {item}
                   </Link>
                 </li>

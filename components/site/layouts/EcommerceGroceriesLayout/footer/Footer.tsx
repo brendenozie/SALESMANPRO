@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   FaceSmileIcon, 
   MapPinIcon, 
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name,
     description,
@@ -100,7 +102,7 @@ export default function Footer() {
               <ul className="space-y-4">
                 {['About', 'Contact', 'Privacy Policy', 'Terms'].map((item) => (
                   <li key={item}>
-                    <Link href={`/groceriesecommerce/${item.toLowerCase().replace(' ', '-')}`} className="text-gray-600 font-bold hover:text-gray-900 transition-colors text-sm">
+                    <Link href={buildUrl(`/groceriesecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="text-gray-600 font-bold hover:text-gray-900 transition-colors text-sm">
                       {item}
                     </Link>
                   </li>
@@ -112,7 +114,7 @@ export default function Footer() {
               <ul className="space-y-4">
                 {['Help Center', 'Returns', 'Shipping', 'Track Order'].map((item) => (
                   <li key={item}>
-                    <Link href={`/groceriesecommerce/${item.toLowerCase().replace(' ', '-')}`} className="text-gray-600 font-bold hover:text-gray-900 transition-colors text-sm">
+                    <Link href={buildUrl(`/groceriesecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="text-gray-600 font-bold hover:text-gray-900 transition-colors text-sm">
                       {item}
                     </Link>
                   </li>

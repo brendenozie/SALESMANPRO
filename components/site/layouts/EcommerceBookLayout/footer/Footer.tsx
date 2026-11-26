@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   ArrowUpRightIcon,
   GlobeAltIcon,
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name,
     description,
@@ -104,7 +106,7 @@ export default function Footer() {
             <ul className="space-y-4 font-mono text-[10px] uppercase tracking-widest">
               {['Inventory', 'New Arrivals', 'Care Guides', 'The Studio'].map((item) => (
                 <li key={item}>
-                  <Link href={`/bookecommerce/${item.toLowerCase().replace(' ', '-')}`} className="flex items-center gap-2 group text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                  <Link href={buildUrl(`/bookecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="flex items-center gap-2 group text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors">
                     {item}
                     <ArrowUpRightIcon className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </Link>
@@ -118,7 +120,7 @@ export default function Footer() {
             <ul className="space-y-4 font-mono text-[10px] uppercase tracking-widest text-zinc-500">
               {['Terms', 'Privacy', 'Logistics', 'Cookies'].map((item) => (
                 <li key={item}>
-                  <Link href={`/bookecommerce/${item.toLowerCase().replace(' ', '-')}`} className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                  <Link href={buildUrl(`/bookecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-zinc-900 dark:hover:text-white transition-colors">
                     {item}
                   </Link>
                 </li>

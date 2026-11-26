@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   CpuChipIcon, 
   GlobeAltIcon, 
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name = "EMPIRE_GEMS",
     description,
@@ -104,7 +106,7 @@ export default function Footer() {
             <ul className="space-y-4 font-mono text-[11px] uppercase tracking-widest font-bold">
               {['About', 'Contact', 'Privacy Policy', 'Terms of Service'].map((item) => (
                 <li key={item}>
-                  <Link href={`/gamingecommerce/${item.toLowerCase().replace(/ /g, '-')}`} 
+                  <Link href={buildUrl(`/gamingecommerce/${item.toLowerCase().replace(/ /g, '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} 
                         className="hover:text-red-600 dark:hover:text-red-500 hover:pl-2 transition-all duration-300 flex items-center gap-2 group">
                     <span className="opacity-0 group-hover:opacity-100 text-red-600">{'>'}</span> {item}
                   </Link>
@@ -121,7 +123,7 @@ export default function Footer() {
             <ul className="space-y-4 font-mono text-[11px] uppercase tracking-widest font-bold">
               {['Help Center', 'Returns', 'Shipping', 'Track Order'].map((item) => (
                 <li key={item}>
-                  <Link href={`/gamingecommerce/${item.toLowerCase().replace(/ /g, '-')}`} 
+                  <Link href={buildUrl(`/gamingecommerce/${item.toLowerCase().replace(/ /g, '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} 
                         className="hover:text-red-600 dark:hover:text-red-500 hover:pl-2 transition-all duration-300 flex items-center gap-2 group">
                     <span className="opacity-0 group-hover:opacity-100 text-red-600">{'>'}</span> {item}
                   </Link>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from "react";
+import CustomerAddressesPanel from "@/components/site/CustomerAddressesPanel";
 import { motion, AnimatePresence } from "framer-motion";
 import useSWR from "swr"; // Data fetching hook
 import { useSession, signOut } from "next-auth/react"; // Authentication hooks
@@ -222,7 +223,7 @@ const WishlistTabContent = ({ wishlist, moveToCart }: { wishlist: any[] | undefi
  */
 const AddressesTabContent = ({ addresses, deleteAddress, setDefault, mutateAddresses }: { addresses: any[] | undefined, deleteAddress: (id: string) => void, setDefault: (id: string) => void, mutateAddresses: () => void }) => {
     // NOTE: In a real app, you'd have a separate modal/form for adding/editing.
-    const handleAddNew = () => alert("New address form goes here! Functionality needs to be built.");
+    const handleAddNew = () => {};
 
     return (
         <div className="space-y-6">
@@ -301,7 +302,7 @@ export default function AccountDashboard() {
   const { data: profile, mutate: mutateProfile } = useSWR("/api/site/profile", fetcher);
   const { data: orders } = useSWR("/api/site/orders", fetcher);
   const { data: wishlist, mutate: mutateWishlist } = useSWR("/api/site/wishlist", fetcher);
-  const { data: addresses, mutate: mutateAddresses } = useSWR("/api/site/address", fetcher);
+  const { data: addresses, mutate: mutateAddresses } = useSWR("/api/site/addresses", fetcher);
 
   // --- Guard Clauses ---
   if (status === "loading") {

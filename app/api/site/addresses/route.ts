@@ -10,11 +10,13 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
-async function GETHandler(req: Request, context : any) {
-  const userId = context?.params?.userId;
+async function GETHandler(_req: Request) {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   const addresses = await prisma.address.findMany({
-    where: { userId: userId },
+    where: { userId },
     take: 50,
     orderBy: { createdAt: "desc" },
   });

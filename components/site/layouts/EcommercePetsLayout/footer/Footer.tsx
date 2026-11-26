@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   EnvelopeIcon, 
   PhoneIcon, 
@@ -25,6 +26,7 @@ interface AddressItem {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name,
     description,
@@ -110,7 +112,7 @@ export default function Footer() {
               <ul className="space-y-4 text-sm font-medium">
                 {['About', 'Contact', 'Privacy Policy', 'Terms of Service'].map((link) => (
                   <li key={link}>
-                    <Link href={`/petsecommerce/${link.toLowerCase().replace(/ /g, '-')}`} className="hover:text-white hover:translate-x-1 transition-all inline-block">
+                    <Link href={buildUrl(`/petsecommerce/${link.toLowerCase().replace(/ /g, '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-white hover:translate-x-1 transition-all inline-block">
                       {link}
                     </Link>
                   </li>
@@ -122,7 +124,7 @@ export default function Footer() {
               <ul className="space-y-4 text-sm font-medium">
                 {['Help Center', 'Returns', 'Shipping', 'Track Order'].map((link) => (
                   <li key={link}>
-                    <Link href={`/petsecommerce/${link.toLowerCase().replace(/ /g, '-')}`} className="hover:text-white hover:translate-x-1 transition-all inline-block">
+                    <Link href={buildUrl(`/petsecommerce/${link.toLowerCase().replace(/ /g, '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-white hover:translate-x-1 transition-all inline-block">
                       {link}
                     </Link>
                   </li>

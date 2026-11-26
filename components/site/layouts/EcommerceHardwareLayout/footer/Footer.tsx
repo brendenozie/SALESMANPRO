@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { 
   EnvelopeIcon, 
   PhoneIcon, 
@@ -27,6 +28,7 @@ interface AddressItem {
 
 export default function CommandFooter() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const {
     name,
     description,
@@ -114,7 +116,7 @@ export default function CommandFooter() {
               <ul className="space-y-4 text-xs font-black uppercase tracking-widest">
                 {['Direct API', 'Storefronts', 'Logistics', 'Procurement', 'Security'].map((item) => (
                   <li key={item}>
-                    <Link href={`/hardwareecommerce/${item.toLowerCase().replace(' ', '-')}`} className="hover:text-amber-500 transition-colors">
+                    <Link href={buildUrl(`/hardwareecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-amber-500 transition-colors">
                       {item}
                     </Link>
                   </li>
@@ -127,7 +129,7 @@ export default function CommandFooter() {
               <ul className="space-y-4 text-xs font-black uppercase tracking-widest">
                 {['Documentation', 'Developer Hub', 'Regional Nodes', 'Cloud Status', 'Support'].map((item) => (
                   <li key={item}>
-                    <Link href={`/hardwareecommerce/${item.toLowerCase().replace(' ', '-')}`} className="hover:text-amber-500 transition-colors">
+                    <Link href={buildUrl(`/hardwareecommerce/${item.toLowerCase().replace(' ', '-')}`.replace('/help-center', '/help').replace('/track-order', '/trackorder'))} className="hover:text-amber-500 transition-colors">
                       {item}
                     </Link>
                   </li>
