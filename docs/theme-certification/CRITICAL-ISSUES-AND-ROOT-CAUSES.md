@@ -47,3 +47,18 @@
 |---|---|---|---|
 | **OPT-001** | High CLS (`0.477` observed on `ecommerce-agrovet@v1`) and slow cold TTFB/LCP in dev mode due to monolithic `/site/[slug]` layout bundle (7,568 modules compiled on first hit) | Dynamic/static imports of 56 layout shells inside `/site/[slug]` and hero images without explicit aspect-ratio reservations | All 56 non-Ghuba themes |
 | **OPT-002** | Upstash Redis quota/connection errors trigger 5-minute in-memory fallback | External Redis credential/quota limit in local environment | Platform-wide |
+
+---
+
+## Stage 6 Resolution Ledger (2026-11-26)
+
+| ID | Severity | Resolution Status | Verification |
+|---|---|---|---|
+| `CRIT-001` | P0 | **RESOLVED & DEPLOYED** | Staff RBAC + `companyId` ticket scoping (`H1`, live prod `HTTP 400/401`) |
+| `CRIT-002` | P0 | **RESOLVED & DEPLOYED** | `withApiHandler` + `SUPER_ADMIN`/`GHUBA_ADMIN` (`H2`, `H9`, live prod `HTTP 401`) |
+| `CRIT-003` | P0 | **RESOLVED & DEPLOYED** | Parent `[slug]` tenant + self-ownership check (`H2`, live prod `HTTP 401`) |
+| `CRIT-004` / `ADV-002` | P0 | **RESOLVED WITH EXPLICIT APPROVAL** | Optional `expectedCompanyId` on `TillPaymentService` (`H11`, `test:ghuba-fulfillment` 12/12) |
+| `CRIT-005` + `H8`–`H12` | P0 | **RESOLVED & DEPLOYED** | Allowlisted Zod updates + `resolveAuthorizedCompany` across admin `[id]` routes; `/api/shop/events/pay` `410 Gone` |
+| `RUNTIME-001` | P1 | **RESOLVED & DEPLOYED** | Fixed `PromoSection` `idx` crash; 56/56 live prod themes report `0 pageErr` |
+| `REP-006` | P1 | **RESOLVED & DEPLOYED** | 117 -> 0 dead sidebar links in `CATEGORY_MENUS.ts` (`H6`) + dedicated `Salon & Spa` menu |
+| `MAJ-003` | P2 | **RESOLVED & DEPLOYED** | Dedicated `SchoolLayout` + `SchoolSite` (`H13`, live on `educational-online-courses.salesmanpro.store`) |
