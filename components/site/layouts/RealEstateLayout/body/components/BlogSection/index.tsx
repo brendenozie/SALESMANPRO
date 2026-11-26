@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import { CalendarDaysIcon, UserCircleIcon } from '@heroicons/react/24/solid'; // New icons for date and author
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 // Mocking the image loader since Next.js Image is not available
 const customLoader = ({ src, width, quality }:any) => {
@@ -42,6 +42,7 @@ const itemVariants = {
 // BlogSection
 //──────────────────────────────────────────────────────────────────────────────
 export default function BlogSection({ posts, slug }: any) {
+  const { buildUrl } = useEditableContent();
   // Handle empty posts array gracefully
   if (!posts || posts.length === 0) {
     return (
@@ -94,7 +95,7 @@ export default function BlogSection({ posts, slug }: any) {
           {posts.map((post:any) => {
             const postId = post.id || post.slug || "post";
             return (
-            <Link key={post.id} href={`/realestate/blog/${post.slug}`} passHref>
+            <Link key={post.id} href={buildUrl(`/realestate/blog/${post.slug}`)} passHref>
               <motion.article
                 className="block bg-white dark:bg-gray-850 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-300 group
                            focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-500 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900"
@@ -207,7 +208,7 @@ export default function BlogSection({ posts, slug }: any) {
                         </span>
                       </div>
                     </div>
-                    <Link href={`/realestate/blog/${post.slug}`} passHref>
+                    <Link href={buildUrl(`/realestate/blog/${post.slug}`)} passHref>
                       <motion.a
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}

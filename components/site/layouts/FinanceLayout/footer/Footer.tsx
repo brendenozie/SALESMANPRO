@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { motion } from 'framer-motion';
 
 interface AddressItem {
@@ -108,6 +109,7 @@ const SocialIcons: Record<SocialChannel, ({ className }: { className: string }) 
 };
 
 export default function CorporateAppFooter() {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
   const {
     name,
@@ -167,7 +169,7 @@ export default function CorporateAppFooter() {
               {['About Us', 'Services', 'Testimonials', 'Contact'].map((item) => (
                 <li key={item}>
                   <a 
-                    href={`/finance/${item.toLowerCase().replace(/\s+/g, '')}`} 
+                    href={buildUrl(`/finance/${item.toLowerCase().replace(/\s+/g, '')}`)} 
                     className="text-slate-600 hover:text-slate-900 transition-colors duration-200 block"
                   >
                     {item}

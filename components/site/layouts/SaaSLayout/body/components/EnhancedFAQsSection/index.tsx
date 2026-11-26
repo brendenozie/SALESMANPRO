@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   PlusIcon,
@@ -75,6 +75,7 @@ const dummyFaqs = [
 // EnhancedFAQsSection
 //──────────────────────────────────────────────────────────────────────────────
 export default function EnhancedFAQsSection({ faqs = [] }: { faqs?: any[] }) {
+  const { buildUrl } = useEditableContent();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const displayFaqs = faqs.length > 0 ? faqs : dummyFaqs;
 
@@ -221,7 +222,7 @@ export default function EnhancedFAQsSection({ faqs = [] }: { faqs?: any[] }) {
           >
             Our dedicated support team is here to help! Reach out to us directly, and we'll be happy to assist you.
           </motion.p>
-          <Link href="/contact" passHref>
+          <Link href={buildUrl("/saas/contact")} passHref>
             <motion.button
               className="inline-flex items-center gap-3 bg-white text-indigo-700 font-semibold py-3 px-8 rounded-full shadow-lg hover:bg-indigo-100 transform hover:-translate-y-1 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white"
               variants={itemVariants}

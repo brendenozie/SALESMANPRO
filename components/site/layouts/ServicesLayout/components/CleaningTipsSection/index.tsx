@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLongRightIcon } from '@heroicons/react/24/outline'; // Using a sleeker arrow icon
 import { useStoreContext } from '@/contexts/StoreContext'; // Assuming you want to use storeFormData for dynamic colors or data
-import { EditableElement } from '@/contexts/EditableContentContext';
+import {EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?src=${src}&w=${width}&q=${quality || 75}`;
@@ -46,6 +46,7 @@ interface CleaningTipsSectionProps {
 }
 
 export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTipsSectionProps) {
+  const { buildUrl } = useEditableContent();
   // const { storeFormData } = useStoreContext(); // Access storeFormData for theme settings
 
   // Use dynamic tips from storeFormData if available, otherwise fallback to default
@@ -185,7 +186,7 @@ export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTi
       {/* Optional: View All Tips button */}
       {tips.length > 3 && ( // Only show if you have more than 3 tips typically displayed
         <motion.div className="text-center mt-16" initial="hidden" whileInView="visible" variants={titleVariants} viewport={{ once: true }}>
-          <Link href="/blog" passHref> {/* Link to your main blog/tips page */}
+          <Link href={buildUrl("/service-provider/about")} passHref> {/* Link to your main blog/tips page */}
             <button
               className="inline-flex items-center px-8 py-4 rounded-full font-bold text-lg shadow-md transition-all duration-300 ease-in-out hover:scale-105"
               style={{ backgroundColor: primaryColor, color: 'white' }}

@@ -656,6 +656,28 @@ test("G9: All 9 remediated ecommerce footers wrap links in buildUrl()", () => {
   }
 });
 
+test("G10: Vertical layout sections & footers use buildUrl() and safe DEF-014 staging seed script exists", () => {
+  const verticalFiles = [
+    "BarbershopBookingsLayout/footer/Footer.tsx",
+    "DrycleaningBookingsLayout/footer/Footer.tsx",
+    "FinanceLayout/footer/Footer.tsx",
+    "FitnessLayout/footer/Footer.tsx",
+    "FitnessLayout/body/components/FAQsSection/index.tsx",
+    "CoursesLayout/body/components/AboutSection/index.tsx",
+    "SaaSLayout/body/components/EnhancedFAQsSection/index.tsx",
+    "SaaSLayout/body/components/EnhancedPricingSection/index.tsx",
+    "RealEstateLayout/body/components/BlogSection/index.tsx",
+    "CompanyPortfolioLayout/body/components/NewsSection/index.tsx",
+    "TravelLayout/body/components/TrendingLocationsSection/index.tsx",
+  ];
+  for (const rel of verticalFiles) {
+    const c = fs.readFileSync(path.join(LAYOUTS_DIR, rel), "utf8");
+    assert.ok(c.includes("buildUrl("), `${rel} must wrap links with buildUrl()`);
+  }
+  const seedPath = path.join(ROOT, "scripts", "seed-missing-theme-demo-stores.ts");
+  assert.ok(fs.existsSync(seedPath), "scripts/seed-missing-theme-demo-stores.ts must exist for DEF-014");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { motion } from 'framer-motion';
 import { 
   PlayIcon,
@@ -27,6 +28,7 @@ const getStatIcon = (label: string) => {
 };
 
 export default function AboutSection({ storeFormData }: any) {
+  const { buildUrl } = useEditableContent();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#1e3a8a';
   const secondaryColor = storeFormData?.themeSettings?.secondaryColor || '#d4af37';
 
@@ -133,7 +135,7 @@ export default function AboutSection({ storeFormData }: any) {
           <div className="absolute -bottom-6 right-20">
             <EditableElement targetId="courses.home.about.cta" fieldType="text" label="Mission CTA">
               <motion.a
-                href="/about"
+                href={buildUrl("/courses/about")}
                 whileHover={{ x: 10 }}
                 className="bg-slate-900 text-white px-10 py-6 rounded-full flex items-center gap-4 shadow-2xl"
               >

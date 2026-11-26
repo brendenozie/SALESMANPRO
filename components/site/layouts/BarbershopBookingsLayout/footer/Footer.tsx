@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStoreContext } from "@/contexts/StoreContext";
@@ -13,6 +14,7 @@ import {
 } from "@heroicons/react/24/solid";
 
 export default function Footer() {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
   const {
     name,
@@ -235,7 +237,7 @@ export default function Footer() {
               </h4>
               <ul className="space-y-5 text-sm font-bold uppercase tracking-widest text-zinc-400 dark:text-white/40">
                 <li>
-                  <Link href="/services" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                  <Link href={buildUrl("/bookings/products")} className="hover:text-zinc-900 dark:hover:text-white transition-colors">
                     Our Services
                   </Link>
                 </li>

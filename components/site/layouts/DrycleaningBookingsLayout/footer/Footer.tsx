@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
@@ -13,6 +14,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 export default function Footer() {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
   const {
     name,
@@ -121,10 +123,10 @@ export default function Footer() {
             <div className="space-y-6">
               <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-teal-600">The Menu</h4>
               <ul className="space-y-4 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
-                <li><Link href="/services" className="hover:text-slate-900 dark:hover:text-white transition-colors">Services</Link></li>
+                <li><Link href={buildUrl("/bookings/products")} className="hover:text-slate-900 dark:hover:text-white transition-colors">Services</Link></li>
                 <li><Link href="/pricing" className="hover:text-slate-900 dark:hover:text-white transition-colors">Tiers</Link></li>
                 <li><Link href="/gallery" className="hover:text-slate-900 dark:hover:text-white transition-colors">Portfolio</Link></li>
-                <li><Link href="/about" className="hover:text-slate-900 dark:hover:text-white transition-colors">Our Story</Link></li>
+                <li><Link href={buildUrl("/bookings/about")} className="hover:text-slate-900 dark:hover:text-white transition-colors">Our Story</Link></li>
               </ul>
             </div>
 

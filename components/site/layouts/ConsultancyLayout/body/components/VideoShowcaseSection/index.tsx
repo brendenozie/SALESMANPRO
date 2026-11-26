@@ -6,7 +6,7 @@ import { PlayCircleIcon, XMarkIcon, VideoCameraIcon } from "@heroicons/react/24/
 import Image from "next/image";
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import Link from "next/link"; // Added Link for potential "View All" CTA
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
 
@@ -72,6 +72,7 @@ const Lightbox: React.FC<{
 
 // --- VideoShowcase Component (Visually Enhanced) ---
 export default function VideoShowcase({ blogs }: VideoShowcaseProps) {
+  const { buildUrl } = useEditableContent();
   const [isOpen, setIsOpen] = useState<string | null>(null);
 
   // --- Sample Data (for design preview) ---
@@ -205,7 +206,7 @@ export default function VideoShowcase({ blogs }: VideoShowcaseProps) {
             elementRole="button"
             className="inline-block"
           >
-            <Link href="/blog" passHref>
+            <Link href={buildUrl("/consultant/about")} passHref>
               <motion.span
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}

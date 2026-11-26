@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { EditableElement } from '@/components/site/EditableElement';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -140,6 +141,7 @@ const itemVariants = {
 };
 
 export default function NewsSection({ pagedata }: { pagedata: any }) {
+  const { buildUrl } = useEditableContent();
   // const { storeFormData } = useStoreContext();
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
@@ -291,7 +293,7 @@ export default function NewsSection({ pagedata }: { pagedata: any }) {
               {/* Action Vector Footers */}
               <div className="px-6 md:px-8 pb-6 pt-2">
                 <Link
-                  href={`/companyprofile/blog/${brief.slug}`}
+                  href={buildUrl(`/companyprofile/blog/${brief.slug}`)}
                   // onClick={(e) => { 
                   //   e.preventDefault(); 
                   //   mockRouterPush(`/${organizationSlug}/blog/${brief.slug}`); 

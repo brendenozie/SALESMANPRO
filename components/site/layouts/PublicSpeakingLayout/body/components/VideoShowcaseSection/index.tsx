@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import React, { useState } from "react";
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { AnimatePresence, motion } from "framer-motion";
 import { PlayCircleIcon, XMarkIcon, VideoCameraIcon } from "@heroicons/react/24/solid"; // Added VideoCameraIcon
 import Image from "next/image";
@@ -72,6 +73,7 @@ const Lightbox: React.FC<{
 
 // --- VideoShowcase Component (Visually Enhanced) ---
 export default function VideoShowcase({ blogs }: VideoShowcaseProps) {
+  const { buildUrl } = useEditableContent();
   const [isOpen, setIsOpen] = useState<string | null>(null);
 
   // --- Sample Data (for design preview) ---
@@ -187,7 +189,7 @@ export default function VideoShowcase({ blogs }: VideoShowcaseProps) {
           viewport={{ once: true }}
           transition={{ duration: 0.7, delay: 0.4 }}
         >
-          <Link href="/blog" passHref>
+          <Link href={buildUrl("/publicspeaking/about")} passHref>
             <motion.span
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}

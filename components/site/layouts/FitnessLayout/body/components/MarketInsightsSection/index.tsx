@@ -13,7 +13,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { IBlog } from "@/types/typings";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 const loader = ({ src }: { src: string }) => src;
 
@@ -54,6 +54,7 @@ const itemVariants = {
 };
 
 export default function WellnessHubSection({ blogs = [] }: { blogs?: IBlog[] }) {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f97316";
 
@@ -142,7 +143,7 @@ export default function WellnessHubSection({ blogs = [] }: { blogs?: IBlog[] }) 
           {data.map((blog) => (
             <motion.a
               key={blog.id}
-              href={`/fitness/blog/${blog.slug}`}
+              href={buildUrl(`/fitness/blog/${blog.slug}`)}
               variants={itemVariants}
               whileHover={{ y: -6 }}
               className="group relative bg-white dark:bg-neutral-900/30 p-8 sm:p-10 flex flex-col h-[460px] sm:h-[500px] rounded-[2.5rem] overflow-hidden border border-neutral-200/80 dark:border-neutral-900/60 shadow-sm hover:shadow-xl transition-all duration-500"

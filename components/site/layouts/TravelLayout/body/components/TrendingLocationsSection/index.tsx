@@ -12,7 +12,7 @@ import {
   SparklesIcon,
 } from "@heroicons/react/24/solid";
 import { useStoreContext } from "@/contexts/StoreContext";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 // import { IDestination } from "@/types/typings"; // Uncomment if you have this type file
 
 // --- Types (Inline for portability, replace with your global types) ---
@@ -79,7 +79,7 @@ const fallbackDestinations = [
 
 const DestinationCard = ({ data }: { data: any }) => {
   return (
-      <Link href={`/travel/destinations/${data.id}`} className="block h-full">
+      <Link href={buildUrl(`/travel/destinations/${data.id}`)} className="block h-full">
         <motion.div
           className="group relative h-[450px] w-[320px] rounded-[2rem] overflow-hidden cursor-pointer shadow-md hover:shadow-2xl transition-shadow duration-500"
           whileHover={{ y: -10 }}
@@ -139,6 +139,7 @@ const DestinationCard = ({ data }: { data: any }) => {
 }
 
       export default function TrendingLocations({destinations = [], name}: TrendingLocationsProps) {
+  const { buildUrl } = useEditableContent();
   // const {storeFormData} = useStoreContext();
   // const {destinations = []} = storeFormData || { };
   

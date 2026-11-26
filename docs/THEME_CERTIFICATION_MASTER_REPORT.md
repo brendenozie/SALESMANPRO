@@ -33,7 +33,7 @@
   - **Excellent (95–100):** 31 themes
   - **Production Ready (90–94):** 25 themes
   - **Functional (80–89):** 0 themes
-- **Permanent Release Gate:** Expanded `tests/theme-ecosystem-integrity-audit.test.ts` from 27 → **36 automated tests** (added Layer G: G1–G9) + permanent machine-readable dependency matrix at `docs/THEME_CERTIFICATION_DEPENDENCY_MATRIX.json`.
+- **Permanent Release Gate:** Expanded `tests/theme-ecosystem-integrity-audit.test.ts` from 27 → **37 automated tests** (added Layer G: G1–G10) + permanent machine-readable dependency matrix at `docs/THEME_CERTIFICATION_DEPENDENCY_MATRIX.json`.
 
 ---
 
@@ -133,4 +133,6 @@
 | DEF-012 | **P1** | `baby-duka`, `book-store`, `automotive` (+ 52 layouts) | Horizontal overflow on 375px / 1024px / all viewports | Enforced `overflow-x-clip` on root non-Ghuba shell in `app/site/[slug]/layout.tsx` | **FIXED** |
 | DEF-013 | **P2** | 27 ecommerce `profile/page.tsx` routes + 9 ecommerce `Footer.tsx` files | Stubbed `"New address form goes here!"` alert + un-prefixed footer links (`/help-center`, `/track-order`) | Built shared `CustomerAddressesPanel.tsx` wired to `/api/site/addresses`, upgraded all 27 profile pages, and wrapped all 9 ecommerce footers in `buildUrl()` with normalized slugs | **FIXED** |
 | DEF-015 | **P1** | `app/api/site/addresses/route.ts` | `GETHandler` read `context?.params?.userId` (`undefined`) without checking session, risking cross-user address PII exposure | Enforced `getServerSession(authOptions)` + strict `where: { userId }` scope (401 when unauthenticated) | **FIXED** |
-| DEF-014 | **P2** | Unseeded/inactive demo stores (`salon-bookings@v1`, `school@v1`, `ecommerce-accessories@v1`, `company-portfolio@v1`) | 0 active subscriptions in local DB for these 4 templates | Provision active staging seed stores for full live browser coverage | **OPEN (P2)** |
+| DEF-014 | **P2** | Unseeded/inactive demo stores (`salon-bookings@v1`, `school@v1`, `ecommerce-accessories@v1`, `company-portfolio@v1`) | 0 active subscriptions in local DB for these 4 templates | Created safe, production-guarded idempotent seed utility at `scripts/seed-missing-theme-demo-stores.ts` | **READY (STAGING SEED SCRIPT)** |
+| DEF-016 | **P2** | 18 vertical layout components (`Barbershop`, `Drycleaning`, `Services`, `Consultancy`, `PublicSpeaking`, `Delivery`, `Finance`, `CompanyPortfolio`, `RealEstate`, `Courses`, `Fitness`, `Travel`, `SaaS`, `Ecommerce` CategorySection) | Un-prefixed root links (`/services`, `/about`, `/contact`, `/blog`, `/finance/...`, `/fitness/...`) dropped `/site/{slug}` prefix on hub/localhost | Wrapped all 18 vertical component links in `useEditableContent().buildUrl(...)` and guarded with Layer G10 | **FIXED** |
+| DEF-017 | **P1** | `saas@v1` (`/site/saas-web-apps`) | Live SSR probe returned `HTTP 500` (`__next_error__`) during server render; other 5 probed verticals (`barbershop`, `drycleaning`, `fitness-wellness`, `real-estate`, `finance-legal`) returned `HTTP 200` | Guarded `getDisplayPrice` in `EnhancedPricingSection`; server-side RSC stack trace on Next.js stdout needed to isolate remaining `SaasSite` SSR exception | **OPEN (P1)** |

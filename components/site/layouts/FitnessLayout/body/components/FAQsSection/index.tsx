@@ -9,7 +9,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useStoreContext } from "@/contexts/StoreContext";
 import { FAQ } from '@/types/typings';
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 const sectionVariants = {
   hidden: { opacity: 0 },
@@ -68,6 +68,7 @@ const dummyFaqs: FAQ[] = [
 ];
 
 export default function FaqsSection({ faqs = dummyFaqs }: { faqs?: FAQ[] }) {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f97316";
   const [openId, setOpenId] = useState<string | null>(null);
@@ -243,7 +244,7 @@ export default function FaqsSection({ faqs = dummyFaqs }: { faqs?: FAQ[] }) {
             </div>
             
             <a
-              href="/contact"
+              href={buildUrl("/fitness/contact")}
               className="group flex items-center justify-center gap-3 text-white font-black uppercase tracking-[0.15em] text-[11px] px-8 py-4.5 rounded-xl transition-all duration-300 shadow-md hover:opacity-90 w-full md:w-auto"
               style={{ backgroundColor: primaryColor }}
             >

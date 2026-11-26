@@ -13,7 +13,7 @@ import {
   ArrowUpRightIcon
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 interface AddressItem {
   label?: string;
@@ -26,6 +26,7 @@ interface AddressItem {
 }
 
 export default function Footer() {
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext();
 
   if (!storeFormData) return null;
@@ -131,7 +132,7 @@ export default function Footer() {
                 {['Programs', 'Trainers', 'Intelligence', 'Community'].map((item) => (
                   <li key={item}>
                     <Link 
-                      href={`/fitness/${item.toLowerCase()}`} 
+                      href={buildUrl(`/fitness/${item.toLowerCase()}`)} 
                       className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-2 group"
                     >
                       <div 

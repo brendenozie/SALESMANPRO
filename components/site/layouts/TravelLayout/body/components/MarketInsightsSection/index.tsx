@@ -12,7 +12,7 @@ import {
   SparklesIcon,
   ClockIcon,
 } from "@heroicons/react/24/solid";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 // --- Shared Utilities ---
 const customLoader = ({ src, width, quality }: any) =>
@@ -203,6 +203,7 @@ const BlogPostItem = ({ post }: any) => (
 
 // --- Main Component ---
 export default function MarketInsights({ virtualTours, regionCosts, blogPosts }: any) {
+  const { buildUrl } = useEditableContent();
   const [modalVideoUrl, setModalVideoUrl] = useState(null);
 
   const tours = virtualTours?.length ? virtualTours : fallbackTours;
@@ -390,7 +391,7 @@ export default function MarketInsights({ virtualTours, regionCosts, blogPosts }:
                         <h3 className="text-lg font-bold text-gray-900">{val}</h3>
                       )}
                     </EditableElement>
-                    <Link href="/blog" className="text-xs font-bold text-indigo-600 hover:underline">
+                    <Link href={buildUrl("/travel/about")} className="text-xs font-bold text-indigo-600 hover:underline">
                       <EditableElement
                         targetId="travel.home.marketInsights.readsViewAll"
                         label="Reads View All"

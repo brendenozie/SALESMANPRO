@@ -2,6 +2,7 @@
 import { EditableElement } from '@/components/site/EditableElement';
 
 import React, { useMemo } from "react";
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import { motion, Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -145,6 +146,7 @@ function SubcategoryTile({ sub, index }: { sub: ISubcategory; index: number }) {
 }
 
 export default function RetailCategories({ store }: { store: StoreForm | null }) {
+  const { buildUrl } = useEditableContent();
   const categoriesToShow = useMemo(() => {
     return (store?.StoreCategory ?? [])
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -282,7 +284,7 @@ export default function RetailCategories({ store }: { store: StoreForm | null })
                 <RectangleGroupIcon className="w-8 h-8 sm:w-12 sm:h-12 text-indigo-400 relative z-10" />
                 <div className="relative z-10 mt-auto">
                   <p className="text-lg sm:text-2xl md:text-3xl font-bold leading-tight mb-3 sm:mb-4">Want Personal Styling?</p>
-                  <Link href="/contact" className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-indigo-400 hover:text-white transition-colors">
+                  <Link href={buildUrl("/ecommerce/contact")} className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-indigo-400 hover:text-white transition-colors">
                     Talk to Us <ArrowRightIcon className="w-3.5 h-3.5" />
                   </Link>
                 </div>
