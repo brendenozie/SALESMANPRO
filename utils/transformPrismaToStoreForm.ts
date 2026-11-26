@@ -183,19 +183,52 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
             : null,
       }
       : null,
-    StoreCategory: raw.StoreCategory?.map((sc: any) => ({
-      id: sc.categoryId,
-      displayName: sc.displayName ?? sc.category.name,
-      image: sc.image ?? sc.category?.image ?? undefined,
-      icon: sc.icon ?? undefined,
-      subcategories: Array.isArray(sc.subcategories)
-        ? sc.subcategories
-        : typeof sc.subcategories === "string"
-          ? JSON.parse(sc.subcategories)
-          : [],
-      sortOrder: sc.sortOrder,
-      visible: sc.visible,
-    })),
+    StoreCategory: raw.StoreCategory?.map((sc: any) => {
+      let parsedSubs: any[] = [];
+      try {
+        parsedSubs = Array.isArray(sc.subcategories)
+          ? sc.subcategories
+          : typeof sc.subcategories === "string"
+            ? JSON.parse(sc.subcategories)
+            : [];
+      } catch {
+        parsedSubs = [];
+      }
+      // Trim bloated nested subcategory metadata (keywords, deep trees, long prose)
+      // to keep SSR StoreContextProvider / StoreDataSync HTML payloads fast and lean.
+      const leanSubs = Array.isArray(parsedSubs)
+        ? parsedSubs.slice(0, 24).map((sub: any) =>
+            sub && typeof sub === "object"
+              ? {
+                  id: sub.id,
+                  name: sub.name,
+                  slug: sub.slug,
+                  image: sub.image,
+                  icon: sub.icon,
+                  visible: sub.visible,
+                  sortOrder: sub.sortOrder,
+                  ...(typeof sub.description === "string" && sub.description.length > 0
+                    ? {
+                        description:
+                          sub.description.length > 100
+                            ? `${sub.description.slice(0, 97)}...`
+                            : sub.description,
+                      }
+                    : {}),
+                }
+              : sub
+          )
+        : [];
+      return {
+        id: sc.categoryId,
+        displayName: sc.displayName ?? sc.category?.name,
+        image: sc.image ?? sc.category?.image ?? undefined,
+        icon: sc.icon ?? undefined,
+        subcategories: leanSubs,
+        sortOrder: sc.sortOrder,
+        visible: sc.visible,
+      };
+    }),
     marketplaceListings: raw.marketplaceListings?.map((m: any) => ({
       id: m.id,
       title: m.title,

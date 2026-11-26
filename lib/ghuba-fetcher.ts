@@ -351,23 +351,40 @@ export const getGhubaHomepageCached = unstable_cache(
       };
     });
 
+    const trimCardListing = (item: any) => ({
+      ...item,
+      images: Array.isArray(item?.images) ? item.images.slice(0, 2) : item?.images,
+    });
+
+    const leanCategories = categories.map((c: any) => ({
+      ...c,
+      allBrands: Array.isArray(c.allBrands) ? c.allBrands.slice(0, 8) : c.allBrands,
+    }));
+
     return {
       generatedAt: new Date().toISOString(),
-      categories,
-      featuredCategory,
+      categories: leanCategories,
+      featuredCategory: featuredCategory
+        ? {
+            ...featuredCategory,
+            allBrands: Array.isArray((featuredCategory as any).allBrands)
+              ? (featuredCategory as any).allBrands.slice(0, 8)
+              : (featuredCategory as any).allBrands,
+          }
+        : null,
       sections: {
-        sponsored: sponsoredListings,
-        featured,
-        flashDeals,
-        newArrivals,
-        discounts,
-        featuredCategoryProducts,
+        sponsored: sponsoredListings.map(trimCardListing),
+        featured: featured.map(trimCardListing),
+        flashDeals: flashDeals.map(trimCardListing),
+        newArrivals: newArrivals.map(trimCardListing),
+        discounts: discounts.map(trimCardListing),
+        featuredCategoryProducts: featuredCategoryProducts.map(trimCardListing),
         stores,
         reels,
       },
     };
   },
-  ["ghuba:homepage:data:v9"], // Bump cache version for real stores and reels
+  ["ghuba:homepage:data:v10"], // Lean card images & capped brand lists for faster SSR/LCP
   {
     tags: ["ghuba-homepage"],
     revalidate: 300, // Matches your stale-while-revalidate=300

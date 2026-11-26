@@ -23,6 +23,8 @@ import {
   authorizeAndGenerateSignedDownloadUrl,
 } from "@/lib/digital-products/entitlement-service";
 import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm";
+import { buildPageTitle } from "@/lib/seo/title-builder";
+import { buildPageDescription } from "@/lib/seo/description-builder";
 import { cleanHost, buildCanonicalUrl } from "@/lib/seo/canonical-builder";
 
 const ROOT = process.cwd();
@@ -753,6 +755,75 @@ test("G12: Public SSR StoreForm strips secret paymentSettings keys and canonical
     }),
     "https://ghuba.shop"
   );
+});
+
+test("G13: Tenant SEO rejects polluted Ghuba/Aurum/placeholder titles and StoreForm trims bloated subcategories", () => {
+  // Non-Ghuba tenant must NOT inherit polluted Ghuba SEO title/description
+  const babyTitle = buildPageTitle({
+    siteType: "TENANT_STORE",
+    pageType: "HOME",
+    tenant: { id: "1", slug: "baby-duka", name: "Baby Duka" },
+    customSEO: { title: "Ghuba Online Marketplace | Shop Fashion, Electronics & Daily Essentials" },
+  });
+  assert.ok(babyTitle.includes("Baby Duka"), `Expected Baby Duka title, got: ${babyTitle}`);
+  assert.ok(!babyTitle.includes("Ghuba"), `Tenant title must not leak Ghuba: ${babyTitle}`);
+
+  // Non-Aurum tenant must NOT inherit polluted Aurum title
+  const saasTitle = buildPageTitle({
+    siteType: "TENANT_STORE",
+    pageType: "HOME",
+    tenant: { id: "2", slug: "saas-web-apps", name: "SaaS & Web Apps" },
+    customSEO: { title: "Aurum Precious Metals Limited | Company Portfolio" },
+  });
+  assert.ok(saasTitle.includes("SaaS & Web Apps"), `Expected SaaS title, got: ${saasTitle}`);
+  assert.ok(!saasTitle.includes("Aurum"), `Tenant title must not leak Aurum: ${saasTitle}`);
+
+  // Placeholder title/description rejected
+  const placeholderTitle = buildPageTitle({
+    siteType: "TENANT_STORE",
+    pageType: "HOME",
+    tenant: { id: "3", slug: "book-store", name: "Book Store" },
+    customSEO: { title: "Page Title" },
+  });
+  assert.ok(placeholderTitle.includes("Book Store"), `Expected Book Store title, got: ${placeholderTitle}`);
+
+  const babyDesc = buildPageDescription({
+    siteType: "TENANT_STORE",
+    pageType: "HOME",
+    tenant: { id: "1", slug: "baby-duka", name: "Baby Duka" },
+    customSEO: { description: "Discover great deals at Ghuba Online Marketplace. Shop top-quality electronics..." },
+  });
+  assert.ok(!babyDesc.includes("Ghuba Online Marketplace"), `Tenant description must not leak Ghuba: ${babyDesc}`);
+
+  // Ghuba itself still keeps its Ghuba title
+  const ghubaTitle = buildPageTitle({
+    siteType: "GHUBA",
+    pageType: "HOME",
+    tenant: { id: "0", slug: "ghuba", name: "Ghuba" },
+    customSEO: { title: "Ghuba Online Marketplace | Shop Fashion, Electronics & Daily Essentials" },
+  });
+  assert.ok(ghubaTitle.includes("Ghuba"), `Expected Ghuba title, got: ${ghubaTitle}`);
+
+  // StoreCategory subcategory trimming caps count & strips bloated keywords/nested trees
+  const bloatedSubs = Array.from({ length: 40 }, (_, i) => ({
+    id: `sub-${i}`,
+    name: `Sub ${i}`,
+    slug: `sub-${i}`,
+    keywords: ["a", "b", "c"],
+    subcategories: [{ id: "nested" }],
+    description: "x".repeat(250),
+  }));
+  const trimmed = transformCompanyToStoreForm({
+    id: "cmp_trim",
+    name: "Trim Test",
+    slug: "trim-test",
+    StoreCategory: [{ categoryId: "c1", displayName: "Cat 1", subcategories: bloatedSubs, sortOrder: 0, visible: true }],
+  });
+  const subs = trimmed.StoreCategory?.[0]?.subcategories || [];
+  assert.strictEqual(subs.length, 24, "Subcategories should be capped at 24 on SSR");
+  assert.strictEqual((subs[0] as any).keywords, undefined, "keywords should be stripped from SSR subcategories");
+  assert.strictEqual((subs[0] as any).subcategories, undefined, "nested subcategories should be stripped");
+  assert.ok((subs[0] as any).description.length <= 100, "subcategory description should be capped at 100 chars");
 });
 
 runAllTests().catch((err) => {

@@ -270,6 +270,15 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
   const variant = normalize(storeFormData.variant || '');
   const isGhuba = isGhubaMarketplace(slug, raw);
 
+  // Ghuba renders its categories/catalog from ghubaData; avoid serializing 400+ nested
+  // subcategories into StoreContextProvider initialData on every ghuba.shop page load.
+  if (isGhuba && Array.isArray(storeFormData.StoreCategory)) {
+    storeFormData.StoreCategory = storeFormData.StoreCategory.slice(0, 16).map((sc: any) => ({
+      ...sc,
+      subcategories: [],
+    }));
+  }
+
   // Resolve canonical template identity deterministically
   const canonicalTemplate = isGhuba
     ? resolveCanonicalTemplate("portal", "ghuba", "ghuba@v1")

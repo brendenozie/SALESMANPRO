@@ -25,10 +25,50 @@ export function truncateTitle(title: string, maxLength: number = 65): string {
   return `${sliced}…`;
 }
 
+const PLACEHOLDER_SEO_TITLES = new Set([
+  "page title",
+  "seo title",
+  "seo myduka title",
+  "meta title",
+  "untitled",
+  "home",
+]);
+
+/**
+ * Rejects placeholder or cross-tenant polluted SEO titles (e.g. from shared cloned SEO rows).
+ */
+export function isUsableCustomSeoTitle(
+  rawTitle?: string | null,
+  siteType?: SEOContext["siteType"],
+  storeName?: string | null
+): boolean {
+  const title = cleanText(rawTitle);
+  if (!title) return false;
+  const lower = title.toLowerCase();
+  if (PLACEHOLDER_SEO_TITLES.has(lower)) return false;
+
+  const storeLower = cleanText(storeName).toLowerCase();
+  if (siteType === "TENANT_STORE") {
+    if (lower.includes("ghuba online marketplace") && !storeLower.includes("ghuba")) {
+      return false;
+    }
+    if (lower.includes("aurum precious metals") && !storeLower.includes("aurum")) {
+      return false;
+    }
+    if (
+      lower === "company portfolio | showcasing our success and expertise" &&
+      !storeLower.includes("portfolio")
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function buildPageTitle(ctx: SEOContext): string {
-  // 1. Explicit merchant custom SEO title override
-  if (ctx.customSEO?.title) {
-    return cleanText(ctx.customSEO.title);
+  // 1. Explicit merchant custom SEO title override (guarded against placeholders & cross-tenant pollution)
+  if (isUsableCustomSeoTitle(ctx.customSEO?.title, ctx.siteType, ctx.tenant?.name)) {
+    return cleanText(ctx.customSEO!.title);
   }
 
   const { siteType, pageType, tenant, entity } = ctx;

@@ -41,6 +41,15 @@ export const loadStore = requestCache(async (slug: string): Promise<LoadedStore>
 
   const isGhuba = isGhubaMarketplace(slug, raw);
 
+  // Ghuba homepage renders catalog & categories from ghubaData (getGhubaHomepageCached),
+  // so strip redundant StoreCategory subcategory trees from pageData to prevent 1MB+ SSR HTML bloat.
+  if (isGhuba && Array.isArray(pageData?.StoreCategory)) {
+    pageData.StoreCategory = pageData.StoreCategory.slice(0, 16).map((sc: any) => ({
+      ...sc,
+      subcategories: [],
+    }));
+  }
+
   const categoryInput = pageData.category || "other";
   const variantInput = pageData.variant || "";
 

@@ -19,10 +19,39 @@ export function truncateDescription(desc: string, maxLength: number = 158): stri
   return `${sliced}…`;
 }
 
+const PLACEHOLDER_SEO_DESCRIPTIONS = new Set([
+  "meta description",
+  "seo meta description",
+  "seo sample description",
+  "best vehicle deals best vehicle deals",
+]);
+
+function isUsableCustomSeoDescription(
+  rawDesc?: string | null,
+  siteType?: SEOContext["siteType"],
+  storeName?: string | null
+): boolean {
+  const desc = cleanText(rawDesc);
+  if (!desc) return false;
+  const lower = desc.toLowerCase();
+  if (PLACEHOLDER_SEO_DESCRIPTIONS.has(lower)) return false;
+
+  const storeLower = cleanText(storeName).toLowerCase();
+  if (siteType === "TENANT_STORE") {
+    if (lower.includes("ghuba online marketplace") && !storeLower.includes("ghuba")) {
+      return false;
+    }
+    if (lower.includes("aurum precious metals") && !storeLower.includes("aurum")) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function buildPageDescription(ctx: SEOContext): string {
-  // 1. Explicit custom SEO description override
-  if (ctx.customSEO?.description) {
-    return truncateDescription(ctx.customSEO.description);
+  // 1. Explicit custom SEO description override (guarded against placeholders & cross-tenant pollution)
+  if (isUsableCustomSeoDescription(ctx.customSEO?.description, ctx.siteType, ctx.tenant?.name)) {
+    return truncateDescription(ctx.customSEO!.description!);
   }
 
   const { siteType, pageType, tenant, entity } = ctx;
