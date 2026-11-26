@@ -1,0 +1,3215 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-11-26T19:51:12.199Z",
+  "totalThemes": 57,
+  "nonGhubaThemes": 56,
+  "excludedThemes": [
+    "ghuba@v1"
+  ],
+  "themes": [
+    {
+      "themeId": "ecommerce-shoes@v1",
+      "displayName": "Modern Shoes Store",
+      "shellLayout": "EcommerceShoesLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Modern Shoes Store with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "ecommerceshoes",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "shoes-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-default@v1",
+      "displayName": "General E-Commerce Storefront",
+      "shellLayout": "EcommerceLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for General E-Commerce Storefront with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "ecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "duka-yangu",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-gaming@v1",
+      "displayName": "Gaming & Esports Store",
+      "shellLayout": "EcommerceGamingLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Gaming & Esports Store with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "gamingecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "gaming-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-agrovet@v1",
+      "displayName": "Agrovet & Agricultural Supplies",
+      "shellLayout": "EcommerceAgrovetLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Agrovet & Agricultural Supplies with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "agrovetecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "agrovet",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-meat@v1",
+      "displayName": "Modern Meat & Gourmet Butchery",
+      "shellLayout": "EcommerceMeatLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Modern Meat & Gourmet Butchery with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "meatecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "meat-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-hardware@v1",
+      "displayName": "Hardware & Tools Store",
+      "shellLayout": "EcommerceHardwareLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Hardware & Tools Store with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "hardwareecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "hardware-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-watch@v1",
+      "displayName": "Luxury Timepieces & Watches",
+      "shellLayout": "EcommerceWatchLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Luxury Timepieces & Watches with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "watchecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "watch-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-flowers@v1",
+      "displayName": "Boutique Florist & Flowers",
+      "shellLayout": "EcommerceFlowersLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Boutique Florist & Flowers with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "flowersecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "flowers-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-groceries@v1",
+      "displayName": "Supermarket & Fresh Groceries",
+      "shellLayout": "EcommerceGroceriesLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Supermarket & Fresh Groceries with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "groceriesecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "groceries-duka",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-earphones@v1",
+      "displayName": "Pro Audio & Earphones",
+      "shellLayout": "EcommerceEarphonesLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Pro Audio & Earphones with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "earphonesecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "earphones-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-glasses@v1",
+      "displayName": "Eyewear & Optics Studio",
+      "shellLayout": "EcommerceGlassesLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Eyewear & Optics Studio with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "glassesecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "glasses-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-honey@v1",
+      "displayName": "Pure Honey & Organic Bee Products",
+      "shellLayout": "EcommerceHoneyLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Pure Honey & Organic Bee Products with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "honeyecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "honey-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-peanuts@v1",
+      "displayName": "Organic Nuts & Peanuts",
+      "shellLayout": "EcommercePeanutsLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Organic Nuts & Peanuts with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "peanutecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "peanut-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-baby@v1",
+      "displayName": "Baby & Toddler Boutique",
+      "shellLayout": "EcommerceBabyLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Baby & Toddler Boutique with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "babyecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "baby-duka",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-cake@v1",
+      "displayName": "Bakery & Designer Cakes",
+      "shellLayout": "EcommerceCakeLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Bakery & Designer Cakes with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "cakeecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "cake-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-pets@v1",
+      "displayName": "Pet Food & Supplies Store",
+      "shellLayout": "EcommercePetsLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Pet Food & Supplies Store with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "petsecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "pets-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-bike@v1",
+      "displayName": "Bicycles & Cycling Pro Shop",
+      "shellLayout": "EcommerceBikeLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Bicycles & Cycling Pro Shop with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "bikeecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "bike-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-motorcycle@v1",
+      "displayName": "Motorcycles & Riding Gear",
+      "shellLayout": "EcommerceMotorCycleLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Motorcycles & Riding Gear with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "motorcycleecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "motorcycle-duka",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-book@v1",
+      "displayName": "Bookstore & Stationery",
+      "shellLayout": "EcommerceBookLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Bookstore & Stationery with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "bookecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "book-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ecommerce-accessories@v1",
+      "displayName": "Auto Accessories & Parts",
+      "shellLayout": "EcommerceAccessoriesLayout",
+      "businessCategory": "Automotive Commerce (Parts & Accessories)",
+      "verticalKey": "automotive-store",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Sell automotive parts, spares, and accessories with vehicle compatibility, stock control, cart, checkout, payment, and order fulfillment (distinct from vehicle showcase).",
+      "primaryCustomerJourney": "Landing -> Parts Catalogue & Vehicle Compatibility Filter -> Part Detail -> Add to Cart -> Checkout & Delivery -> Verified Payment -> Order Confirmation & Tracking",
+      "requiredLandingPageElements": [
+        "Auto-parts hero & CTA",
+        "Part categories (brakes, lighting, interiors, oils)",
+        "Featured parts & promotions",
+        "Store contact & delivery info"
+      ],
+      "requiredListingOrCatalogueExperience": "Searchable parts catalogue with category, brand/make compatibility filters, stock badges, SKU/part numbers, and pricing.",
+      "requiredDetailPageExperience": "Part specifications, compatibility notes, price, stock availability, variant/size selection, Add to Cart, and related parts.",
+      "requiredTransactions": "Cart, quantity updates, checkout, delivery/collection selection, order creation, and returns workflow.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A (optional workshop fitting add-on).",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice download.",
+      "requiredCustomerAccountFeatures": [
+        "Order history",
+        "Tracking",
+        "Saved addresses",
+        "Wishlist",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Parts/product CRUD & SKU inventory",
+        "Order & fulfillment management",
+        "Payment settings",
+        "Promotions & returns"
+      ],
+      "requiredStaffFeatures": [
+        "Order packing/dispatch",
+        "POS counter sales",
+        "Stock updates"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Low-stock alerts",
+        "Order fulfillment SLA"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Delivery/courier dispatch",
+        "eTIMS/invoicing"
+      ],
+      "expectedCompletionCriteria": "Customer completes full parts purchase with server-verified payment, stock decrement, receipt, and tenant-isolated order management.",
+      "siteRoutePrefix": "automotiveecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "automotive-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "services@v1",
+      "displayName": "Professional Agency & Service Provider",
+      "shellLayout": "ServicesLayout",
+      "businessCategory": "Service Providers & Field Operations",
+      "verticalKey": "service-provider",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present bookable services, staff/provider profiles, real business-hour slot availability, conflict-free appointment booking, job cards, and payments.",
+      "primaryCustomerJourney": "Landing -> Service Categories -> Service Detail -> Choose Provider, Date & Available Slot -> Book & Pay/Deposit -> Confirmation -> Booking History",
+      "requiredLandingPageElements": [
+        "Service-led hero & Book Now CTA",
+        "Service categories & starting prices",
+        "Staff/provider highlights or process steps",
+        "Business hours & location"
+      ],
+      "requiredListingOrCatalogueExperience": "Categorized services with duration, pricing, add-ons, and provider availability.",
+      "requiredDetailPageExperience": "Service description, duration, price, add-ons, real-time available time slots (no double-booking), and booking checkout.",
+      "requiredTransactions": "Appointment booking with server-side conflict check and optional deposit/payment.",
+      "requiredPayments": "Deposit, full online payment, or pay-at-venue with server-side payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Conflict-free slot booking validated against business hours, buffers, and staff schedules.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, job card/receipt, and status notifications.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past bookings",
+        "Reschedule/cancel",
+        "Receipts & service history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, durations & add-ons CRUD",
+        "Staff/providers & working hours",
+        "Booking calendar & conflict rules",
+        "Job cards / garment processing stages",
+        "Queue/walk-ins & POS"
+      ],
+      "requiredStaffFeatures": [
+        "Provider/barber/stylist: personal schedule, assigned bookings, job completion status"
+      ],
+      "requiredReporting": [
+        "Bookings & utilization by staff",
+        "Service revenue",
+        "No-show/cancellation rate"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "SMS/WhatsApp booking reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures service & hours -> customer sees accurate slots -> conflicting booking is rejected -> booking persists to admin calendar & customer history.",
+      "siteRoutePrefix": "service-provider",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "service-provider",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "bookings@v1",
+      "displayName": "General Appointment & Booking Hub",
+      "shellLayout": "BookingsLayout",
+      "businessCategory": "Booking & Appointment Platforms",
+      "verticalKey": "booking",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present bookable services, staff/provider profiles, real business-hour slot availability, conflict-free appointment booking, job cards, and payments.",
+      "primaryCustomerJourney": "Landing -> Service Categories -> Service Detail -> Choose Provider, Date & Available Slot -> Book & Pay/Deposit -> Confirmation -> Booking History",
+      "requiredLandingPageElements": [
+        "Service-led hero & Book Now CTA",
+        "Service categories & starting prices",
+        "Staff/provider highlights or process steps",
+        "Business hours & location"
+      ],
+      "requiredListingOrCatalogueExperience": "Categorized services with duration, pricing, add-ons, and provider availability.",
+      "requiredDetailPageExperience": "Service description, duration, price, add-ons, real-time available time slots (no double-booking), and booking checkout.",
+      "requiredTransactions": "Appointment booking with server-side conflict check and optional deposit/payment.",
+      "requiredPayments": "Deposit, full online payment, or pay-at-venue with server-side payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Conflict-free slot booking validated against business hours, buffers, and staff schedules.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, job card/receipt, and status notifications.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past bookings",
+        "Reschedule/cancel",
+        "Receipts & service history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, durations & add-ons CRUD",
+        "Staff/providers & working hours",
+        "Booking calendar & conflict rules",
+        "Job cards / garment processing stages",
+        "Queue/walk-ins & POS"
+      ],
+      "requiredStaffFeatures": [
+        "Provider/barber/stylist: personal schedule, assigned bookings, job completion status"
+      ],
+      "requiredReporting": [
+        "Bookings & utilization by staff",
+        "Service revenue",
+        "No-show/cancellation rate"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "SMS/WhatsApp booking reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures service & hours -> customer sees accurate slots -> conflicting booking is rejected -> booking persists to admin calendar & customer history.",
+      "siteRoutePrefix": "bookings",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "booking",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "barbershop@v1",
+      "displayName": "Classic Barbershop & Grooming",
+      "shellLayout": "BarbershopBookingsLayout",
+      "businessCategory": "Barbershop & Grooming Appointments",
+      "verticalKey": "barbershop",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present bookable services, staff/provider profiles, real business-hour slot availability, conflict-free appointment booking, job cards, and payments.",
+      "primaryCustomerJourney": "Landing -> Service Categories -> Service Detail -> Choose Provider, Date & Available Slot -> Book & Pay/Deposit -> Confirmation -> Booking History",
+      "requiredLandingPageElements": [
+        "Service-led hero & Book Now CTA",
+        "Service categories & starting prices",
+        "Staff/provider highlights or process steps",
+        "Business hours & location"
+      ],
+      "requiredListingOrCatalogueExperience": "Categorized services with duration, pricing, add-ons, and provider availability.",
+      "requiredDetailPageExperience": "Service description, duration, price, add-ons, real-time available time slots (no double-booking), and booking checkout.",
+      "requiredTransactions": "Appointment booking with server-side conflict check and optional deposit/payment.",
+      "requiredPayments": "Deposit, full online payment, or pay-at-venue with server-side payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Conflict-free slot booking validated against business hours, buffers, and staff schedules.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, job card/receipt, and status notifications.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past bookings",
+        "Reschedule/cancel",
+        "Receipts & service history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, durations & add-ons CRUD",
+        "Staff/providers & working hours",
+        "Booking calendar & conflict rules",
+        "Job cards / garment processing stages",
+        "Queue/walk-ins & POS"
+      ],
+      "requiredStaffFeatures": [
+        "Provider/barber/stylist: personal schedule, assigned bookings, job completion status"
+      ],
+      "requiredReporting": [
+        "Bookings & utilization by staff",
+        "Service revenue",
+        "No-show/cancellation rate"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "SMS/WhatsApp booking reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures service & hours -> customer sees accurate slots -> conflicting booking is rejected -> booking persists to admin calendar & customer history.",
+      "siteRoutePrefix": "bookings",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "barbershop",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "salon-bookings@v1",
+      "displayName": "Luxury Salon & Spa Bookings",
+      "shellLayout": "SalonBookingsLayout",
+      "businessCategory": "Salon & Spa Bookings",
+      "verticalKey": "booking",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present bookable services, staff/provider profiles, real business-hour slot availability, conflict-free appointment booking, job cards, and payments.",
+      "primaryCustomerJourney": "Landing -> Service Categories -> Service Detail -> Choose Provider, Date & Available Slot -> Book & Pay/Deposit -> Confirmation -> Booking History",
+      "requiredLandingPageElements": [
+        "Service-led hero & Book Now CTA",
+        "Service categories & starting prices",
+        "Staff/provider highlights or process steps",
+        "Business hours & location"
+      ],
+      "requiredListingOrCatalogueExperience": "Categorized services with duration, pricing, add-ons, and provider availability.",
+      "requiredDetailPageExperience": "Service description, duration, price, add-ons, real-time available time slots (no double-booking), and booking checkout.",
+      "requiredTransactions": "Appointment booking with server-side conflict check and optional deposit/payment.",
+      "requiredPayments": "Deposit, full online payment, or pay-at-venue with server-side payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Conflict-free slot booking validated against business hours, buffers, and staff schedules.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, job card/receipt, and status notifications.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past bookings",
+        "Reschedule/cancel",
+        "Receipts & service history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, durations & add-ons CRUD",
+        "Staff/providers & working hours",
+        "Booking calendar & conflict rules",
+        "Job cards / garment processing stages",
+        "Queue/walk-ins & POS"
+      ],
+      "requiredStaffFeatures": [
+        "Provider/barber/stylist: personal schedule, assigned bookings, job completion status"
+      ],
+      "requiredReporting": [
+        "Bookings & utilization by staff",
+        "Service revenue",
+        "No-show/cancellation rate"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "SMS/WhatsApp booking reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures service & hours -> customer sees accurate slots -> conflicting booking is rejected -> booking persists to admin calendar & customer history.",
+      "siteRoutePrefix": "bookings",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "salon-spa-demo",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "drycleaning@v1",
+      "displayName": "Drycleaning & Laundry Express",
+      "shellLayout": "DrycleaningBookingsLayout",
+      "businessCategory": "Drycleaning & Garment Care",
+      "verticalKey": "drycleaning",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Accept drycleaning/laundry orders by garment category with pickup/drop-off scheduling, item counts, processing stage tracking, and payment.",
+      "primaryCustomerJourney": "Landing -> Garment Services & Pricing -> Select Items & Pickup/Drop-off Slot -> Checkout/Booking -> Processing Stages -> Delivery/Collection",
+      "requiredLandingPageElements": [
+        "Service-led hero & Book Now CTA",
+        "Service categories & starting prices",
+        "Staff/provider highlights or process steps",
+        "Business hours & location"
+      ],
+      "requiredListingOrCatalogueExperience": "Categorized services with duration, pricing, add-ons, and provider availability.",
+      "requiredDetailPageExperience": "Service description, duration, price, add-ons, real-time available time slots (no double-booking), and booking checkout.",
+      "requiredTransactions": "Garment service order with pickup/drop-off & stage tracking",
+      "requiredPayments": "Deposit, full online payment, or pay-at-venue with server-side payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Conflict-free slot booking validated against business hours, buffers, and staff schedules.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, job card/receipt, and status notifications.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past bookings",
+        "Reschedule/cancel",
+        "Receipts & service history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, durations & add-ons CRUD",
+        "Staff/providers & working hours",
+        "Booking calendar & conflict rules",
+        "Job cards / garment processing stages",
+        "Queue/walk-ins & POS"
+      ],
+      "requiredStaffFeatures": [
+        "Provider/barber/stylist: personal schedule, assigned bookings, job completion status"
+      ],
+      "requiredReporting": [
+        "Bookings & utilization by staff",
+        "Service revenue",
+        "No-show/cancellation rate"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "SMS/WhatsApp booking reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures service & hours -> customer sees accurate slots -> conflicting booking is rejected -> booking persists to admin calendar & customer history.",
+      "siteRoutePrefix": "bookings",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "drycleaning",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "consultancy@v1",
+      "displayName": "Executive Advisory & Business Coaching",
+      "shellLayout": "ConsultancyLayout",
+      "businessCategory": "Executive Consulting & Coaching",
+      "verticalKey": "consultant-coach",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Present authority credentials, advisory/speaking services, consultation packages, calendar booking, paid/deposit consultations, and client/engagement management (NOT reduced to a static portfolio).",
+      "primaryCustomerJourney": "Landing -> Services/Topics/Programmes -> Consultation or Engagement Detail -> Book Slot or Submit Engagement Request -> Payment/Deposit (if paid) -> Confirmation & Client History",
+      "requiredLandingPageElements": [
+        "Authority hero & Book Consultation/Speaker CTA",
+        "Expertise/speaking topics or advisory services",
+        "Credentials, testimonials & past engagements",
+        "Contact & enquiry form"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured service/coaching packages, consultation types, or speaking topics with transparent pricing or request-quote options.",
+      "requiredDetailPageExperience": "Package/service deliverables, duration, advisor/speaker profile, availability/booking calendar, and enquiry/booking CTA.",
+      "requiredTransactions": "Consultation booking, coaching programme enrolment, or speaking engagement request + invoicing.",
+      "requiredPayments": "Server-verified consultation fee, deposit, or invoice payment.",
+      "requiredBookingOrEnrolmentFunctionality": "Calendar-based consultation scheduling or event engagement booking.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, invoices/receipts, and permission-protected client resources/session notes.",
+      "requiredCustomerAccountFeatures": [
+        "Booked consultations/engagements",
+        "Invoices & receipts",
+        "Shared resources/documents"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, packages & speaking topics CRUD",
+        "Calendar & availability",
+        "Leads/enquiries & client records",
+        "Invoices, payments & engagement history"
+      ],
+      "requiredStaffFeatures": [
+        "Advisor/associate: assigned client engagements & schedules (confidentiality-scoped)"
+      ],
+      "requiredReporting": [
+        "Consultation bookings & pipeline",
+        "Revenue by service/package"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Calendar/video meeting links",
+        "Email confirmations"
+      ],
+      "expectedCompletionCriteria": "Customer can book a consultation or submit a structured engagement request; payment/booking persists to admin & customer account with strict confidentiality.",
+      "siteRoutePrefix": "consultant",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "executive-coach",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "blog@v1",
+      "displayName": "Digital Magazine & Editorial Blog",
+      "shellLayout": "BlogLayout",
+      "businessCategory": "Blog & Digital Publishing",
+      "verticalKey": "blog-content",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Publish articles, podcasts, categories, and author profiles with draft/publish/schedule controls, SEO metadata, search, and newsletter subscriptions.",
+      "primaryCustomerJourney": "Landing -> Featured & Latest Articles / Categories / Search -> Article Detail (or Podcast Player) -> Newsletter Subscribe / Save / Comment",
+      "requiredLandingPageElements": [
+        "Editorial hero / featured story",
+        "Category navigation",
+        "Latest posts grid",
+        "Newsletter signup & author/about info"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable articles and podcasts by category, tag, and search with pagination.",
+      "requiredDetailPageExperience": "Full formatted article, author attribution, publish date, reading time, SEO metadata, related posts, and share/comment actions.",
+      "requiredTransactions": "Newsletter subscription and optional paid/restricted content access.",
+      "requiredPayments": "N/A (or optional membership/paid post entitlement).",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Published articles, podcasts, and newsletter campaigns.",
+      "requiredCustomerAccountFeatures": [
+        "Saved/bookmarked articles",
+        "Newsletter preferences",
+        "Profile"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Posts CRUD, drafts, publish/unpublish & scheduling",
+        "Categories, tags & authors",
+        "SEO metadata",
+        "Comments moderation",
+        "Newsletter subscribers & campaigns"
+      ],
+      "requiredStaffFeatures": [
+        "Writer/contributor: draft & submit posts",
+        "Editor: publish & moderate"
+      ],
+      "requiredReporting": [
+        "Article views",
+        "Subscriber growth",
+        "Top categories"
+      ],
+      "requiredIntegrations": [
+        "SEO metadata/sitemaps",
+        "Email newsletter delivery"
+      ],
+      "expectedCompletionCriteria": "Admin publishes/edits/unpublishes article -> public blog reflects changes immediately without stale cache.",
+      "siteRoutePrefix": "blog",
+      "implementedSiteRoutesCount": 19,
+      "liveTestStoreSlug": "blog-content",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "media@v1",
+      "displayName": "Film Studio & Media Entertainment",
+      "shellLayout": "MediaLayout",
+      "businessCategory": "Media, Entertainment & Short-Form Content",
+      "verticalKey": "media-entertainment",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Operate a content platform showcasing videos, audio, articles, and store-scoped short-form reels with free vs paid entitlement gating and playback.",
+      "primaryCustomerJourney": "Landing -> Content Categories / Short-Form Feed -> Content Detail / Video Player -> Free Playback or Paid Purchase/Subscription -> Verified Access -> Watch History & Saved Content",
+      "requiredLandingPageElements": [
+        "Content-led hero",
+        "Featured videos/releases",
+        "Short-form content entry/feed",
+        "Content categories & creator branding"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable video, audio, article, and short-form reel feeds showing real DB media (NOT hardcoded demo videos) and free/paid badges.",
+      "requiredDetailPageExperience": "Media player (HLS/MP4/vertical short-form), description, creator info, free preview vs paywall gate, save/bookmark, and related content.",
+      "requiredTransactions": "One-time media purchase or subscription access with server-side payment verification.",
+      "requiredPayments": "Server-verified payment before issuing content entitlement.",
+      "requiredBookingOrEnrolmentFunctionality": "Content subscription or pay-per-view entitlement activation.",
+      "requiredContentOrDigitalDelivery": "Entitlement-gated streaming/playback URLs (must not expose paid media URLs to unauthorized users).",
+      "requiredCustomerAccountFeatures": [
+        "Purchased/entitled media",
+        "Saved content",
+        "Watch/listening history",
+        "Subscription status & receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Media library & video/audio/reel upload",
+        "Free vs paid pricing & access rules",
+        "Featured/publish controls",
+        "Content & revenue analytics"
+      ],
+      "requiredStaffFeatures": [
+        "Content editor/producer: upload & draft content",
+        "Moderator: comments & publishing"
+      ],
+      "requiredReporting": [
+        "Views & engagement",
+        "Paid content revenue",
+        "Active subscribers"
+      ],
+      "requiredIntegrations": [
+        "Private S3 / HLS video transcoding",
+        "Payment gateways",
+        "Short-form reel player"
+      ],
+      "expectedCompletionCriteria": "Admin publishes real video/short-form content; storefront shows DB content (no dead demo links); paid content blocks playback until payment verified; short-form feed works on mobile.",
+      "siteRoutePrefix": "media",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "media-entertainment",
+      "knownLimitations": [
+        "LatestVideosSection falls back to hardcoded demo videos with dead /media/video/* links when store has 0 videos; short-form reels live at /site/[slug]/feed rather than integrated in MediaLayout."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "nonprofit@v1",
+      "displayName": "Charity, Foundation & NGO",
+      "shellLayout": "NonprofitLayout",
+      "businessCategory": "Non-Profit & Charity Organizations",
+      "verticalKey": "nonprofit-community",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Communicate mission and impact, run fundraising campaigns with live progress targets, accept verified donations with receipts, and manage volunteers.",
+      "primaryCustomerJourney": "Landing -> Campaigns & Impact Programs -> Campaign Detail (Target vs Raised) -> Select Donation Amount -> Verified Payment -> Donation Receipt & Impact History",
+      "requiredLandingPageElements": [
+        "Mission-led hero & Donate CTA",
+        "Active fundraising campaigns with progress bars",
+        "Impact metrics",
+        "Volunteer CTA & transparency info"
+      ],
+      "requiredListingOrCatalogueExperience": "Active campaigns with fundraising targets, amount raised, and program categories.",
+      "requiredDetailPageExperience": "Campaign story, target vs raised progress, preset/custom donation amounts, recurring option, and Donate CTA.",
+      "requiredTransactions": "One-time or recurring donation checkout and volunteer registration.",
+      "requiredPayments": "Server-verified donation payment updating campaign raised total and issuing donor receipt.",
+      "requiredBookingOrEnrolmentFunctionality": "Volunteer registration and charity event RSVP.",
+      "requiredContentOrDigitalDelivery": "Official donation receipt & tax/acknowledgement summary.",
+      "requiredCustomerAccountFeatures": [
+        "Donation history & receipts",
+        "Volunteer applications"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Org profile & impact metrics",
+        "Campaigns & targets CRUD",
+        "Donations & donor directory",
+        "Volunteer management",
+        "Campaign financial reports"
+      ],
+      "requiredStaffFeatures": [
+        "Coordinator: campaign updates & volunteer scheduling"
+      ],
+      "requiredReporting": [
+        "Total funds raised by campaign",
+        "Donor retention",
+        "Volunteer hours"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Automated donor receipt emails"
+      ],
+      "expectedCompletionCriteria": "Admin creates campaign -> appears on storefront -> donor completes verified test donation -> campaign total & donor record update accurately.",
+      "siteRoutePrefix": "nonprofit",
+      "implementedSiteRoutesCount": 20,
+      "liveTestStoreSlug": "nonprofit-community",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "events@v1",
+      "displayName": "Event Ticketing & Experiences",
+      "shellLayout": "EventsLayout",
+      "businessCategory": "Events & Ticketing",
+      "verticalKey": "event-ticketing",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Showcase upcoming events, sell tiered tickets with capacity enforcement, verify payment server-side, issue unique QR tickets, and support staff check-in.",
+      "primaryCustomerJourney": "Landing -> Upcoming Events Discovery -> Event Detail (Date, Venue, Ticket Tiers) -> Select Tickets & Attendee Info -> Verified Payment -> QR Ticket Issuance -> Account Ticket Retrieval -> Staff Check-In",
+      "requiredLandingPageElements": [
+        "Featured/upcoming events hero",
+        "Event categories & dates",
+        "Venue/online indicators",
+        "CTA to browse events/buy tickets"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable upcoming events by category, date, price, and location with sold-out indicators.",
+      "requiredDetailPageExperience": "Event schedule, venue/online link, description, ticket tiers with prices & remaining capacity, capacity guard, and checkout CTA.",
+      "requiredTransactions": "Ticket purchase with atomic capacity decrement, attendee records, and unique QR ticket code issuance.",
+      "requiredPayments": "Server-verified M-Pesa/Paystack/Stripe/PayPal for paid tickets; free-ticket bypass for 0-cost tickets. Public callers MUST NOT be able to mark paid tickets as PAID via POS/cash.",
+      "requiredBookingOrEnrolmentFunctionality": "Ticket registration, capacity enforcement, and QR check-in validation.",
+      "requiredContentOrDigitalDelivery": "Unique ticket reference + QR code retrievable in customer account and email/receipt.",
+      "requiredCustomerAccountFeatures": [
+        "Issued tickets & QR codes",
+        "Order receipts",
+        "Upcoming/past attended events"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Event CRUD & publishing",
+        "Ticket tiers, pricing & capacity config",
+        "Attendee & registration list",
+        "QR check-in scanner",
+        "Sales & attendance reports"
+      ],
+      "requiredStaffFeatures": [
+        "Door check-in & QR validation",
+        "POS box-office ticket sales (authenticated staff only)"
+      ],
+      "requiredReporting": [
+        "Ticket sales by tier",
+        "Attendance/check-in rate",
+        "Event revenue"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "QR code generation",
+        "Email/SMS ticket delivery"
+      ],
+      "expectedCompletionCriteria": "Admin creates & publishes event with ticket tiers; customer buys ticket with verified payment; capacity updates atomically; customer retrieves QR ticket; staff validates check-in.",
+      "siteRoutePrefix": "events",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "event-ticketing",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names).",
+        "P0 Payment Integrity Blocker: POST /api/events/checkout allows unauthenticated public callers to pass paymentMethod='cash'/'card'/'pos' and immediately mark tickets PAID; ticket lookup does not enforce eventId/companyId match."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "directory@v1",
+      "displayName": "Local Business Directory",
+      "shellLayout": "DirectoryLayout",
+      "businessCategory": "Local Business Directory",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Local Business Directory storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "directory",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "directory-listings",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "public-speaking@v1",
+      "displayName": "Keynote Speaker & Author",
+      "shellLayout": "PublicSpeakingLayout",
+      "businessCategory": "Public Speaking & Keynote Engagements",
+      "verticalKey": "public-speaking",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Present authority credentials, advisory/speaking services, consultation packages, calendar booking, paid/deposit consultations, and client/engagement management (NOT reduced to a static portfolio).",
+      "primaryCustomerJourney": "Landing -> Services/Topics/Programmes -> Consultation or Engagement Detail -> Book Slot or Submit Engagement Request -> Payment/Deposit (if paid) -> Confirmation & Client History",
+      "requiredLandingPageElements": [
+        "Authority hero & Book Consultation/Speaker CTA",
+        "Expertise/speaking topics or advisory services",
+        "Credentials, testimonials & past engagements",
+        "Contact & enquiry form"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured service/coaching packages, consultation types, or speaking topics with transparent pricing or request-quote options.",
+      "requiredDetailPageExperience": "Package/service deliverables, duration, advisor/speaker profile, availability/booking calendar, and enquiry/booking CTA.",
+      "requiredTransactions": "Consultation booking, coaching programme enrolment, or speaking engagement request + invoicing.",
+      "requiredPayments": "Server-verified consultation fee, deposit, or invoice payment.",
+      "requiredBookingOrEnrolmentFunctionality": "Calendar-based consultation scheduling or event engagement booking.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, invoices/receipts, and permission-protected client resources/session notes.",
+      "requiredCustomerAccountFeatures": [
+        "Booked consultations/engagements",
+        "Invoices & receipts",
+        "Shared resources/documents"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, packages & speaking topics CRUD",
+        "Calendar & availability",
+        "Leads/enquiries & client records",
+        "Invoices, payments & engagement history"
+      ],
+      "requiredStaffFeatures": [
+        "Advisor/associate: assigned client engagements & schedules (confidentiality-scoped)"
+      ],
+      "requiredReporting": [
+        "Consultation bookings & pipeline",
+        "Revenue by service/package"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Calendar/video meeting links",
+        "Email confirmations"
+      ],
+      "expectedCompletionCriteria": "Customer can book a consultation or submit a structured engagement request; payment/booking persists to admin & customer account with strict confidentiality.",
+      "siteRoutePrefix": "publicspeaking",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "public-speaking",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "finance@v1",
+      "displayName": "Wealth Advisory & Financial Solutions",
+      "shellLayout": "FinanceLayout",
+      "businessCategory": "Finance & Legal Advisory",
+      "verticalKey": "finance-legal",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Present authority credentials, advisory/speaking services, consultation packages, calendar booking, paid/deposit consultations, and client/engagement management (NOT reduced to a static portfolio).",
+      "primaryCustomerJourney": "Landing -> Services/Topics/Programmes -> Consultation or Engagement Detail -> Book Slot or Submit Engagement Request -> Payment/Deposit (if paid) -> Confirmation & Client History",
+      "requiredLandingPageElements": [
+        "Authority hero & Book Consultation/Speaker CTA",
+        "Expertise/speaking topics or advisory services",
+        "Credentials, testimonials & past engagements",
+        "Contact & enquiry form"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured service/coaching packages, consultation types, or speaking topics with transparent pricing or request-quote options.",
+      "requiredDetailPageExperience": "Package/service deliverables, duration, advisor/speaker profile, availability/booking calendar, and enquiry/booking CTA.",
+      "requiredTransactions": "Consultation booking, coaching programme enrolment, or speaking engagement request + invoicing.",
+      "requiredPayments": "Server-verified consultation fee, deposit, or invoice payment.",
+      "requiredBookingOrEnrolmentFunctionality": "Calendar-based consultation scheduling or event engagement booking.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, invoices/receipts, and permission-protected client resources/session notes.",
+      "requiredCustomerAccountFeatures": [
+        "Booked consultations/engagements",
+        "Invoices & receipts",
+        "Shared resources/documents"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Services, packages & speaking topics CRUD",
+        "Calendar & availability",
+        "Leads/enquiries & client records",
+        "Invoices, payments & engagement history"
+      ],
+      "requiredStaffFeatures": [
+        "Advisor/associate: assigned client engagements & schedules (confidentiality-scoped)"
+      ],
+      "requiredReporting": [
+        "Consultation bookings & pipeline",
+        "Revenue by service/package"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Calendar/video meeting links",
+        "Email confirmations"
+      ],
+      "expectedCompletionCriteria": "Customer can book a consultation or submit a structured engagement request; payment/booking persists to admin & customer account with strict confidentiality.",
+      "siteRoutePrefix": "finance",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "finance-legal",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "healthcare@v1",
+      "displayName": "Medical Clinic & Health Center",
+      "shellLayout": "HealthcareLayout",
+      "businessCategory": "Healthcare & Clinics",
+      "verticalKey": "healthcare-clinics",
+      "auditDepth": "Very Extensive",
+      "intendedPurpose": "Enable patients to discover clinic departments, services, and doctors, book conflict-free appointments, and access strictly privacy-protected patient records and billing.",
+      "primaryCustomerJourney": "Landing -> Departments/Doctors/Services -> Select Practitioner & Available Slot -> Book Appointment -> Confirmation -> Patient Portal (Appointments, Invoices, Prescriptions)",
+      "requiredLandingPageElements": [
+        "Clinic identity & emergency/contact info",
+        "Departments & medical services",
+        "Featured doctors/practitioners",
+        "Book Appointment CTA"
+      ],
+      "requiredListingOrCatalogueExperience": "Clinic services and active doctors with specialties, consultation fees, and real-time slot availability.",
+      "requiredDetailPageExperience": "Doctor/service details, duration, consultation fee, available time slots excluding booked slots, and booking form.",
+      "requiredTransactions": "Appointment booking, consultation billing/invoicing, and payment.",
+      "requiredPayments": "Optional consultation deposit or clinic billing payment verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Doctor-specific appointment scheduling with conflict prevention against existing bookings.",
+      "requiredContentOrDigitalDelivery": "Appointment confirmation, patient invoices/receipts, and role-protected visit/prescription records.",
+      "requiredCustomerAccountFeatures": [
+        "Upcoming & past appointments",
+        "Patient invoices & receipts",
+        "Role-protected visit/prescription summary"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Clinic profile & departments",
+        "Doctors & staff schedules",
+        "Services & consultation fees",
+        "Patient registry & appointments",
+        "Billing & clinic reports"
+      ],
+      "requiredStaffFeatures": [
+        "Doctor: assigned patients, visit notes, diagnoses, prescriptions only",
+        "Receptionist: appointment scheduling & check-in"
+      ],
+      "requiredReporting": [
+        "Appointment volume",
+        "Practitioner utilization",
+        "Clinic billing revenue"
+      ],
+      "requiredIntegrations": [
+        "SMS/email appointment reminders",
+        "Payment gateways"
+      ],
+      "expectedCompletionCriteria": "Booked slots cannot be double-booked; patient medical/billing data is strictly isolated by patient & tenant; zero public exposure of patient records.",
+      "siteRoutePrefix": "healthcare",
+      "implementedSiteRoutesCount": 20,
+      "liveTestStoreSlug": "healthcare-clinics",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "portfolio@v1",
+      "displayName": "Creative Portfolio & CV",
+      "shellLayout": "PortfolioLayout",
+      "businessCategory": "Portfolio & Personal Branding",
+      "verticalKey": "portfolio-personal-branding",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Portfolio & Personal Branding storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "portfolio",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "portfolio-personal-branding",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "company-portfolio@v1",
+      "displayName": "Corporate Enterprise Portfolio (Dark)",
+      "shellLayout": "CompanyPortfolioLayout",
+      "businessCategory": "Corporate Enterprise Portfolio (Dark)",
+      "verticalKey": "uncategorized",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Corporate Enterprise Portfolio (Dark) storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "companyprofile",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "aura-precious-metals-limited",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names).",
+        "resolveVerticalTaxonomy() falls through to 'uncategorized' when invoked with template category/variant."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "company-portfolio-light@v1",
+      "displayName": "Corporate Enterprise Portfolio (Light)",
+      "shellLayout": "CompanyPortfolioLightLayout",
+      "businessCategory": "Corporate Enterprise Portfolio (Light)",
+      "verticalKey": "uncategorized",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Corporate Enterprise Portfolio (Light) storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "companyprofilelight",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "aura-precious-metals-limited-light",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names).",
+        "resolveVerticalTaxonomy() falls through to 'uncategorized' when invoked with template category/variant."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "real-estate@v1",
+      "displayName": "Luxury Properties & Realty",
+      "shellLayout": "RealEstateLayout",
+      "businessCategory": "Real Estate & Property Discovery",
+      "verticalKey": "real-estate",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Showcase sale and rental properties with location, bedrooms/bathrooms, area, galleries, agent details, enquiries, and viewing scheduling (distinct from tenancy/property management).",
+      "primaryCustomerJourney": "Landing -> Sale/Rent Search & Filters -> Property Detail (Gallery, Specs, Map/Location, Agent) -> Save Property / Submit Enquiry / Schedule Viewing -> Agent Follow-Up",
+      "requiredLandingPageElements": [
+        "Property search hero",
+        "Featured sale & rental properties",
+        "Property type categories",
+        "Agency credentials & contact"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable listings by Sale/Rent, location, property type, bedrooms, bathrooms, and price range.",
+      "requiredDetailPageExperience": "Multi-photo gallery, bedrooms/bathrooms/area, amenities, location/map, agent profile, Save Property, Enquiry form, and Schedule Viewing.",
+      "requiredTransactions": "Property enquiry, viewing/showing appointment request, and optional offer submission.",
+      "requiredPayments": "N/A or optional reservation/application fee.",
+      "requiredBookingOrEnrolmentFunctionality": "Property viewing/showing scheduling with date/time confirmation.",
+      "requiredContentOrDigitalDelivery": "Optional property brochure/floorplan download.",
+      "requiredCustomerAccountFeatures": [
+        "Saved properties",
+        "Viewing appointments",
+        "Enquiry history"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Property listings CRUD & publish status",
+        "Agent management",
+        "Leads/enquiries & showings calendar",
+        "Offers & contracts"
+      ],
+      "requiredStaffFeatures": [
+        "Agent: assigned listings, viewing schedules, lead follow-up"
+      ],
+      "requiredReporting": [
+        "Listing views & enquiries",
+        "Showings-to-offer conversion",
+        "Agent performance"
+      ],
+      "requiredIntegrations": [
+        "Maps/geolocation",
+        "Email/WhatsApp lead alerts"
+      ],
+      "expectedCompletionCriteria": "Customer filters sale/rent properties, opens real DB detail page, schedules a viewing or submits an enquiry, and admin/agent sees it scoped to their tenant.",
+      "siteRoutePrefix": "realestate",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "real-estate",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "property-management@v1",
+      "displayName": "Property Asset & Tenancy Management",
+      "shellLayout": "PropertyManagementLayout",
+      "businessCategory": "Property Management & Tenancy Operations",
+      "verticalKey": "property-management",
+      "auditDepth": "Very Extensive",
+      "intendedPurpose": "Manage buildings, units, landlords/owners, tenants, leases, rent schedules, invoices, rent payments, arrears, and maintenance requests (distinct from brokerage listings).",
+      "primaryCustomerJourney": "Public Vacancy & Management Portal -> Unit/Property Inquiry or Tenant Portal Login -> Lease Details, Rent Invoices, Rent Payment, Maintenance Ticket Submission -> Admin Lease/Rent/Maintenance Management",
+      "requiredLandingPageElements": [
+        "Property management hero",
+        "Available rental units",
+        "Owner/landlord management services",
+        "Tenant portal login & contact"
+      ],
+      "requiredListingOrCatalogueExperience": "Available units with monthly rent, deposit, unit specs, building info, and vacancy status.",
+      "requiredDetailPageExperience": "Unit specs, lease terms, rent/deposit breakdown, viewing/application CTA, and property manager contact.",
+      "requiredTransactions": "Tenancy application, monthly rent invoicing, rent payment & receipt, maintenance request lifecycle.",
+      "requiredPayments": "Server-verified rent & deposit payments reconciled against tenant lease ledger.",
+      "requiredBookingOrEnrolmentFunctionality": "Unit viewing and lease onboarding.",
+      "requiredContentOrDigitalDelivery": "Lease agreements, rent statements, and payment receipts.",
+      "requiredCustomerAccountFeatures": [
+        "Active lease details",
+        "Rent invoices & payment history",
+        "Arrears balance",
+        "Maintenance requests & status"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Buildings & units CRUD",
+        "Tenants & leases management",
+        "Rent schedules, invoices & arrears",
+        "Maintenance tickets & inspections",
+        "Occupancy & owner reports"
+      ],
+      "requiredStaffFeatures": [
+        "Caretaker/technician: assigned maintenance jobs",
+        "Property officer: inspections & tenant onboarding"
+      ],
+      "requiredReporting": [
+        "Occupancy rate",
+        "Rent collection vs arrears",
+        "Maintenance SLA"
+      ],
+      "requiredIntegrations": [
+        "M-Pesa/Paystack rent collection",
+        "SMS/email rent reminders"
+      ],
+      "expectedCompletionCriteria": "Admin configures units/tenants/leases/rent; vacant units reflect on public storefront; tenant can pay rent/log maintenance; strict tenant isolation.",
+      "siteRoutePrefix": "propertymanagement",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "property-management",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "automotive@v1",
+      "displayName": "Premier Car Dealership & Motors (Layout 1)",
+      "shellLayout": "AutomotiveLayout",
+      "businessCategory": "Automotive Showcase & Vehicle Discovery",
+      "verticalKey": "automotive",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present vehicles professionally so buyers can discover, filter, inspect specs/mileage/condition, enquire, and schedule viewings or test drives (NOT a generic shopping cart).",
+      "primaryCustomerJourney": "Landing -> Vehicle Categories/Search & Filters -> Vehicle Detail (Specs, Gallery, Condition, Mileage, Transmission, Fuel) -> Enquire / Schedule Test Drive or Viewing -> Dealer Confirmation -> Customer Enquiry History",
+      "requiredLandingPageElements": [
+        "Vehicle-led hero with CTA to inventory",
+        "Featured vehicles",
+        "Make/body-type categories",
+        "Dealer trust indicators & contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable vehicle inventory by make, model, year, price, mileage, transmission, fuel type, and condition with gallery cards and availability status.",
+      "requiredDetailPageExperience": "Full vehicle specs (year, mileage, transmission, fuel, engine, condition), multi-image gallery, price or price-on-request, save vehicle, dealer info, enquiry form, and test-drive/viewing booking CTA.",
+      "requiredTransactions": "Vehicle enquiry submission, viewing request, and test-drive booking (generic cart NOT required).",
+      "requiredPayments": "Optional deposit / reservation fee or N/A for enquiry-first dealership model.",
+      "requiredBookingOrEnrolmentFunctionality": "Test-drive and showroom viewing appointment scheduling with confirmation.",
+      "requiredContentOrDigitalDelivery": "N/A (optional vehicle spec sheet / brochure download).",
+      "requiredCustomerAccountFeatures": [
+        "Saved vehicles",
+        "Enquiry history",
+        "Scheduled test drives & viewings",
+        "Profile management"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Vehicle inventory CRUD & specs",
+        "Publication status (available/reserved/sold)",
+        "Enquiries & leads management",
+        "Test-drive/viewing schedule",
+        "Salesperson assignment"
+      ],
+      "requiredStaffFeatures": [
+        "Assigned leads follow-up",
+        "Test-drive check-in",
+        "Vehicle listing updates (role-scoped)"
+      ],
+      "requiredReporting": [
+        "Inventory turnover",
+        "Lead-to-viewing conversion",
+        "Salesperson pipeline"
+      ],
+      "requiredIntegrations": [
+        "WhatsApp/email lead notifications",
+        "SMS viewing confirmations"
+      ],
+      "expectedCompletionCriteria": "Customer can discover a vehicle, inspect real DB specs, submit an enquiry or book a test drive, see it persisted in DB & profile, and dealer admin can manage it with strict tenant isolation.",
+      "siteRoutePrefix": "automotive",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "automotive",
+      "knownLimitations": [
+        "generateMetadata() on automotive/listings/[id]/page.tsx passes siteType: 'GHUBA' instead of 'TENANT_STORE'."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "automotive-2@v1",
+      "displayName": "Luxury Motors Dealership (Layout 2)",
+      "shellLayout": "Automotive2Layout",
+      "businessCategory": "Automotive Showcase & Vehicle Discovery",
+      "verticalKey": "automotive-2",
+      "auditDepth": "Extended",
+      "intendedPurpose": "Present vehicles professionally so buyers can discover, filter, inspect specs/mileage/condition, enquire, and schedule viewings or test drives (NOT a generic shopping cart).",
+      "primaryCustomerJourney": "Landing -> Vehicle Categories/Search & Filters -> Vehicle Detail (Specs, Gallery, Condition, Mileage, Transmission, Fuel) -> Enquire / Schedule Test Drive or Viewing -> Dealer Confirmation -> Customer Enquiry History",
+      "requiredLandingPageElements": [
+        "Vehicle-led hero with CTA to inventory",
+        "Featured vehicles",
+        "Make/body-type categories",
+        "Dealer trust indicators & contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable vehicle inventory by make, model, year, price, mileage, transmission, fuel type, and condition with gallery cards and availability status.",
+      "requiredDetailPageExperience": "Full vehicle specs (year, mileage, transmission, fuel, engine, condition), multi-image gallery, price or price-on-request, save vehicle, dealer info, enquiry form, and test-drive/viewing booking CTA.",
+      "requiredTransactions": "Vehicle enquiry submission, viewing request, and test-drive booking (generic cart NOT required).",
+      "requiredPayments": "Optional deposit / reservation fee or N/A for enquiry-first dealership model.",
+      "requiredBookingOrEnrolmentFunctionality": "Test-drive and showroom viewing appointment scheduling with confirmation.",
+      "requiredContentOrDigitalDelivery": "N/A (optional vehicle spec sheet / brochure download).",
+      "requiredCustomerAccountFeatures": [
+        "Saved vehicles",
+        "Enquiry history",
+        "Scheduled test drives & viewings",
+        "Profile management"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Vehicle inventory CRUD & specs",
+        "Publication status (available/reserved/sold)",
+        "Enquiries & leads management",
+        "Test-drive/viewing schedule",
+        "Salesperson assignment"
+      ],
+      "requiredStaffFeatures": [
+        "Assigned leads follow-up",
+        "Test-drive check-in",
+        "Vehicle listing updates (role-scoped)"
+      ],
+      "requiredReporting": [
+        "Inventory turnover",
+        "Lead-to-viewing conversion",
+        "Salesperson pipeline"
+      ],
+      "requiredIntegrations": [
+        "WhatsApp/email lead notifications",
+        "SMS viewing confirmations"
+      ],
+      "expectedCompletionCriteria": "Customer can discover a vehicle, inspect real DB specs, submit an enquiry or book a test drive, see it persisted in DB & profile, and dealer admin can manage it with strict tenant isolation.",
+      "siteRoutePrefix": "automotive",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "automotive-2",
+      "knownLimitations": [
+        "generateMetadata() on automotive/listings/[id]/page.tsx passes siteType: 'GHUBA' instead of 'TENANT_STORE'."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "courses@v1",
+      "displayName": "Online Academy & Courses (Layout 1)",
+      "shellLayout": "CoursesLayout",
+      "businessCategory": "Courses, Academies & Online Learning",
+      "verticalKey": "online-courses",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Deliver structured online courses with curriculum modules, video/document lessons, free/paid enrollment, server-enforced entitlement, progress tracking, and certificates.",
+      "primaryCustomerJourney": "Landing -> Course Catalogue & Subjects -> Course Detail (Syllabus, Instructor, Price) -> Enrol (Free) or Checkout (Paid) -> Lesson Player & Progress Tracking -> Completion & Certificate",
+      "requiredLandingPageElements": [
+        "Academy hero & CTA",
+        "Featured courses",
+        "Subject categories",
+        "Instructor highlights & student testimonials"
+      ],
+      "requiredListingOrCatalogueExperience": "Searchable/filterable course catalogue by category, level, price (free vs paid), and instructor.",
+      "requiredDetailPageExperience": "Course overview, curriculum syllabus preview, instructor bio, duration, pricing, and Enrol / Buy Course CTA.",
+      "requiredTransactions": "Free course instant enrollment; paid course checkout with server-verified payment (and scholarship/coupon benefits) before unlocking lessons.",
+      "requiredPayments": "Server-authoritative pricing & payment verification; paid courses MUST NOT grant lesson video/file access prior to confirmed payment or authorized grant.",
+      "requiredBookingOrEnrolmentFunctionality": "Course enrollment record with status progression (ENROLLED -> IN_PROGRESS -> COMPLETED).",
+      "requiredContentOrDigitalDelivery": "Entitlement-gated lesson videos, downloadable PDFs/materials, and completion certificates.",
+      "requiredCustomerAccountFeatures": [
+        "Enrolled courses",
+        "Resume learning & progress %",
+        "Quiz/assignment submissions",
+        "Certificates & receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Course & module/lesson CRUD",
+        "Video/material upload",
+        "Pricing, coupons & complimentary grants",
+        "Student enrollment management",
+        "Completion & revenue reports"
+      ],
+      "requiredStaffFeatures": [
+        "Instructor: course curriculum editing, assignment grading, student Q&A"
+      ],
+      "requiredReporting": [
+        "Enrollments by course",
+        "Completion rates",
+        "Course revenue"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Private S3 media/video streaming",
+        "Certificate PDF generation"
+      ],
+      "expectedCompletionCriteria": "Student enrolls in free course without payment; paid course blocks lesson access until payment verified; progress & completion persist across sessions.",
+      "siteRoutePrefix": "courses",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "educational-online-courses",
+      "knownLimitations": [
+        "P0 Security/Functional Blocker: GET /api/admin/courses/[id]/curriculum reads params.courseId instead of params.id (400 error) and lacks companyId/enrollment check."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "courses-2@v1",
+      "displayName": "Modern University & Courses (Layout 2)",
+      "shellLayout": "CoursesLayout2",
+      "businessCategory": "Courses, Academies & Online Learning",
+      "verticalKey": "online-courses",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Deliver structured online courses with curriculum modules, video/document lessons, free/paid enrollment, server-enforced entitlement, progress tracking, and certificates.",
+      "primaryCustomerJourney": "Landing -> Course Catalogue & Subjects -> Course Detail (Syllabus, Instructor, Price) -> Enrol (Free) or Checkout (Paid) -> Lesson Player & Progress Tracking -> Completion & Certificate",
+      "requiredLandingPageElements": [
+        "Academy hero & CTA",
+        "Featured courses",
+        "Subject categories",
+        "Instructor highlights & student testimonials"
+      ],
+      "requiredListingOrCatalogueExperience": "Searchable/filterable course catalogue by category, level, price (free vs paid), and instructor.",
+      "requiredDetailPageExperience": "Course overview, curriculum syllabus preview, instructor bio, duration, pricing, and Enrol / Buy Course CTA.",
+      "requiredTransactions": "Free course instant enrollment; paid course checkout with server-verified payment (and scholarship/coupon benefits) before unlocking lessons.",
+      "requiredPayments": "Server-authoritative pricing & payment verification; paid courses MUST NOT grant lesson video/file access prior to confirmed payment or authorized grant.",
+      "requiredBookingOrEnrolmentFunctionality": "Course enrollment record with status progression (ENROLLED -> IN_PROGRESS -> COMPLETED).",
+      "requiredContentOrDigitalDelivery": "Entitlement-gated lesson videos, downloadable PDFs/materials, and completion certificates.",
+      "requiredCustomerAccountFeatures": [
+        "Enrolled courses",
+        "Resume learning & progress %",
+        "Quiz/assignment submissions",
+        "Certificates & receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Course & module/lesson CRUD",
+        "Video/material upload",
+        "Pricing, coupons & complimentary grants",
+        "Student enrollment management",
+        "Completion & revenue reports"
+      ],
+      "requiredStaffFeatures": [
+        "Instructor: course curriculum editing, assignment grading, student Q&A"
+      ],
+      "requiredReporting": [
+        "Enrollments by course",
+        "Completion rates",
+        "Course revenue"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Private S3 media/video streaming",
+        "Certificate PDF generation"
+      ],
+      "expectedCompletionCriteria": "Student enrolls in free course without payment; paid course blocks lesson access until payment verified; progress & completion persist across sessions.",
+      "siteRoutePrefix": "courses",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "2educational-online-courses",
+      "knownLimitations": [
+        "P0 Security/Functional Blocker: GET /api/admin/courses/[id]/curriculum reads params.courseId instead of params.id (400 error) and lacks companyId/enrollment check."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "courses-3@v1",
+      "displayName": "Executive Bootcamp (Layout 3)",
+      "shellLayout": "CoursesLayout3",
+      "businessCategory": "Courses, Academies & Online Learning",
+      "verticalKey": "online-courses",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Deliver structured online courses with curriculum modules, video/document lessons, free/paid enrollment, server-enforced entitlement, progress tracking, and certificates.",
+      "primaryCustomerJourney": "Landing -> Course Catalogue & Subjects -> Course Detail (Syllabus, Instructor, Price) -> Enrol (Free) or Checkout (Paid) -> Lesson Player & Progress Tracking -> Completion & Certificate",
+      "requiredLandingPageElements": [
+        "Academy hero & CTA",
+        "Featured courses",
+        "Subject categories",
+        "Instructor highlights & student testimonials"
+      ],
+      "requiredListingOrCatalogueExperience": "Searchable/filterable course catalogue by category, level, price (free vs paid), and instructor.",
+      "requiredDetailPageExperience": "Course overview, curriculum syllabus preview, instructor bio, duration, pricing, and Enrol / Buy Course CTA.",
+      "requiredTransactions": "Free course instant enrollment; paid course checkout with server-verified payment (and scholarship/coupon benefits) before unlocking lessons.",
+      "requiredPayments": "Server-authoritative pricing & payment verification; paid courses MUST NOT grant lesson video/file access prior to confirmed payment or authorized grant.",
+      "requiredBookingOrEnrolmentFunctionality": "Course enrollment record with status progression (ENROLLED -> IN_PROGRESS -> COMPLETED).",
+      "requiredContentOrDigitalDelivery": "Entitlement-gated lesson videos, downloadable PDFs/materials, and completion certificates.",
+      "requiredCustomerAccountFeatures": [
+        "Enrolled courses",
+        "Resume learning & progress %",
+        "Quiz/assignment submissions",
+        "Certificates & receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Course & module/lesson CRUD",
+        "Video/material upload",
+        "Pricing, coupons & complimentary grants",
+        "Student enrollment management",
+        "Completion & revenue reports"
+      ],
+      "requiredStaffFeatures": [
+        "Instructor: course curriculum editing, assignment grading, student Q&A"
+      ],
+      "requiredReporting": [
+        "Enrollments by course",
+        "Completion rates",
+        "Course revenue"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Private S3 media/video streaming",
+        "Certificate PDF generation"
+      ],
+      "expectedCompletionCriteria": "Student enrolls in free course without payment; paid course blocks lesson access until payment verified; progress & completion persist across sessions.",
+      "siteRoutePrefix": "courses",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "3educational-online-courses",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names).",
+        "P0 Security/Functional Blocker: GET /api/admin/courses/[id]/curriculum reads params.courseId instead of params.id (400 error) and lacks companyId/enrollment check."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "school@v1",
+      "displayName": "School & Institutional Portal (v1)",
+      "shellLayout": "CoursesLayout",
+      "businessCategory": "Schools & Education Management",
+      "verticalKey": "school-management",
+      "auditDepth": "Very Extensive",
+      "intendedPurpose": "Operate a physical/institutional school portal covering admissions, student/parent/teacher portals, classes, timetables, attendance, exams, report cards, and fee management (NOT a self-serve course shop).",
+      "primaryCustomerJourney": "School Public Portal (Identity, Admissions, Notices) -> Role-Specific Login -> Student/Parent/Teacher/Admin Portals -> Attendance, Assignments, Grades, Fees & Receipts",
+      "requiredLandingPageElements": [
+        "School identity, motto & hero",
+        "Admissions CTA",
+        "Academic programmes & departments",
+        "Notices/events & school contact"
+      ],
+      "requiredListingOrCatalogueExperience": "Public academic programmes, departments, admissions info, and school announcements (not generic ecommerce product cards).",
+      "requiredDetailPageExperience": "Programme/department details, admissions requirements, fee structure overview, and enquiry/application CTA.",
+      "requiredTransactions": "Admissions application, student fee invoicing, fee payment (e.g. M-Pesa STK/bank), and official fee receipt.",
+      "requiredPayments": "Fee payment initiation and server-side verification mapped to specific student fee ledger.",
+      "requiredBookingOrEnrolmentFunctionality": "Admissions workflow and class/stream student enrollment by school leadership.",
+      "requiredContentOrDigitalDelivery": "Report cards, fee statements, receipts, timetables, and learning handouts.",
+      "requiredCustomerAccountFeatures": [
+        "Parent portal (authorized children only)",
+        "Student portal (timetable, assignments, grades, attendance)",
+        "Fee balance & receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Academic years/terms",
+        "Admissions & student records",
+        "Parent/guardian linking",
+        "Teachers, classes, streams & subjects",
+        "Timetables, exams & report cards",
+        "Fee structures, invoices & payments",
+        "Transport, library, hostel & welfare"
+      ],
+      "requiredStaffFeatures": [
+        "Teacher: assigned classes only (attendance, lesson plans, assignments, grading)",
+        "Driver: assigned transport routes",
+        "Bursar/accountant: fee collection"
+      ],
+      "requiredReporting": [
+        "Fee collection & arrears",
+        "Attendance analytics",
+        "Exam performance & report cards"
+      ],
+      "requiredIntegrations": [
+        "Fee payment gateways",
+        "Parent SMS/WhatsApp/email notices"
+      ],
+      "expectedCompletionCriteria": "Strict role isolation (Admin/Teacher/Parent/Student); parent sees ONLY their own children; fee payment updates student ledger; admissions & academic records persist per tenant.",
+      "siteRoutePrefix": "courses",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "school-portal-demo",
+      "knownLimitations": [
+        "P0 Security Blocker: GET /api/admin/dashboard/parent/[slug]?userId=... trusts query userId without checking session ownership or tenant scope; School template shares CoursesLayout shell rather than a dedicated institutional shell."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "fashion@v1",
+      "displayName": "Modern Fashion & Apparel Boutique",
+      "shellLayout": "FashionLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Modern Fashion & Apparel Boutique with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "fashionecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "fashion-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "furniture@v1",
+      "displayName": "Contemporary Furniture & Interior Design",
+      "shellLayout": "FurnitureLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Contemporary Furniture & Interior Design with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "furnitureecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "furniture-store",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "restaurant@v1",
+      "displayName": "Bistro, Restaurant & Food Delivery",
+      "shellLayout": "RestaurantLayout",
+      "businessCategory": "Restaurants & Food Delivery",
+      "verticalKey": "restaurant-food-delivery",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Present live restaurant menus with modifiers/add-ons, availability toggles, delivery zones/pickup, table reservations, kitchen workflow, and order dispatch.",
+      "primaryCustomerJourney": "Landing -> Menu Categories & Availability -> Dish Detail (Sizes/Add-ons) -> Cart -> Delivery/Pickup Checkout -> Verified Payment -> Kitchen Prep -> Dispatch/Collection -> Order History",
+      "requiredLandingPageElements": [
+        "Appetizing menu-led hero",
+        "Featured dishes & specials",
+        "Opening hours & delivery/pickup info",
+        "Table reservation CTA"
+      ],
+      "requiredListingOrCatalogueExperience": "Menu grouped by categories with real-time unavailable/sold-out badges, prices, dietary tags, and quick-add.",
+      "requiredDetailPageExperience": "Dish description, image, size variations, add-ons/modifiers, special kitchen instructions, and Add to Order.",
+      "requiredTransactions": "Food order checkout (delivery/pickup) and table reservations.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, or Cash on Delivery with server verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Table reservation with party size, date, and time slot.",
+      "requiredContentOrDigitalDelivery": "Order receipt & live preparation/delivery status updates.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & live order status",
+        "Saved delivery addresses",
+        "Table reservations"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Menu items, modifiers & availability toggles",
+        "Delivery zones & fees",
+        "Kitchen Display / order status workflow",
+        "Tables, areas & reservations",
+        "Ingredients & recipes",
+        "POS & thermal printers"
+      ],
+      "requiredStaffFeatures": [
+        "Kitchen staff: prep status updates",
+        "Waiter/cashier: table POS & bill split",
+        "Driver: delivery dispatch"
+      ],
+      "requiredReporting": [
+        "Daily sales & top dishes",
+        "Kitchen prep times",
+        "Ingredient stock consumption"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "POS receipt/kitchen printers",
+        "Delivery dispatch"
+      ],
+      "expectedCompletionCriteria": "Admin marks item unavailable -> customer cannot order it; complete food order flows through payment, kitchen prep, and completion.",
+      "siteRoutePrefix": "restaurent",
+      "implementedSiteRoutesCount": 18,
+      "liveTestStoreSlug": "restaurant-food-delivery",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "fitness@v1",
+      "displayName": "Gym, Fitness & Personal Training",
+      "shellLayout": "FitnessLayout",
+      "businessCategory": "Gyms, Fitness & Wellness",
+      "verticalKey": "fitness-wellness",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Sell gym memberships, personal training packages, and class bookings with membership activation/expiry, trainer schedules, and attendance tracking.",
+      "primaryCustomerJourney": "Landing -> Membership Plans / Classes / Trainers -> Plan or Class Detail -> Join / Book -> Verified Payment -> Active Membership & Class Schedule in Account",
+      "requiredLandingPageElements": [
+        "Fitness hero & Join CTA",
+        "Membership plans & pricing",
+        "Class schedule highlights",
+        "Trainers & studio facilities"
+      ],
+      "requiredListingOrCatalogueExperience": "Membership tiers (duration, perks, price), fitness classes with capacity, and trainer profiles.",
+      "requiredDetailPageExperience": "Plan/class details, duration, trainer, schedule, capacity, and Join / Book CTA.",
+      "requiredTransactions": "Membership sign-up/renewal, class booking, and optional fitness shop purchase.",
+      "requiredPayments": "Server-verified payment activating membership entitlement and expiry date.",
+      "requiredBookingOrEnrolmentFunctionality": "Membership activation and class slot reservation with capacity limits.",
+      "requiredContentOrDigitalDelivery": "Membership confirmation, pass/check-in reference, and receipts.",
+      "requiredCustomerAccountFeatures": [
+        "Active membership & expiry date",
+        "Booked classes",
+        "Payment receipts & renewal"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Membership plans & pricing",
+        "Class schedules & capacity",
+        "Trainers & staff schedules",
+        "Member directory, attendance & expiry reminders",
+        "Revenue reports"
+      ],
+      "requiredStaffFeatures": [
+        "Trainer: assigned classes & member attendance",
+        "Front desk: member check-in"
+      ],
+      "requiredReporting": [
+        "Active/expiring memberships",
+        "Class attendance",
+        "Recurring membership revenue"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Automated membership expiry reminders"
+      ],
+      "expectedCompletionCriteria": "Customer joins membership -> verified payment activates membership -> admin sees active member & expiry -> customer sees status in profile.",
+      "siteRoutePrefix": "fitness",
+      "implementedSiteRoutesCount": 20,
+      "liveTestStoreSlug": "fitness-wellness",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "travel@v1",
+      "displayName": "Safari Expeditions & Travel Agency",
+      "shellLayout": "TravelLayout",
+      "businessCategory": "Travel, Tourism & Hospitality",
+      "verticalKey": "travel-tourism",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Showcase destinations, safari/tour packages, itineraries, departure dates, and availability, supporting full reservation, deposit/full payment, and booking management.",
+      "primaryCustomerJourney": "Landing -> Destinations & Tour Packages -> Package Detail (Itinerary, Dates, Pricing, Guest Count) -> Reserve Package -> Verified Payment -> Booking Confirmation & Itinerary",
+      "requiredLandingPageElements": [
+        "Destination-led hero & search",
+        "Featured tour packages",
+        "Top destinations",
+        "Trust/reviews & travel agent contact"
+      ],
+      "requiredListingOrCatalogueExperience": "Filterable destinations and tour packages by duration, price, category, and departure dates.",
+      "requiredDetailPageExperience": "Day-by-day itinerary, inclusions/exclusions, departure dates, guest pricing, gallery, and Reserve/Book CTA.",
+      "requiredTransactions": "Tour reservation with guest details, deposit or full payment, and booking confirmation.",
+      "requiredPayments": "Server-verified deposit/full payment (e.g., Paystack/M-Pesa/Stripe) updating `amountPaid` & `balanceDue`.",
+      "requiredBookingOrEnrolmentFunctionality": "Departure date & guest count reservation.",
+      "requiredContentOrDigitalDelivery": "Booking confirmation, itinerary voucher, and payment receipt.",
+      "requiredCustomerAccountFeatures": [
+        "Reservations & payment balance",
+        "Itineraries",
+        "Cancellation/change requests"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Destinations & tour packages CRUD",
+        "Departures & availability",
+        "Customer reservations & payment tracking",
+        "Tour reviews & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Travel agent: reservation follow-up & itinerary coordination"
+      ],
+      "requiredReporting": [
+        "Bookings by destination/package",
+        "Revenue & pending balances"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Booking confirmation notifications"
+      ],
+      "expectedCompletionCriteria": "Admin creates package/departure -> appears on storefront -> customer reserves & pays -> verified payment confirms booking in DB & admin.",
+      "siteRoutePrefix": "travel",
+      "implementedSiteRoutesCount": 17,
+      "liveTestStoreSlug": "travel-tourism",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "delivery@v1",
+      "displayName": "Courier & Express Logistics",
+      "shellLayout": "DeliveryLayout",
+      "businessCategory": "Logistics & Delivery Services",
+      "verticalKey": "logistics",
+      "auditDepth": "Extensive",
+      "intendedPurpose": "Enable customers to request pickups/shipments, calculate delivery charges, track shipments in real time, and let admins dispatch drivers/fleet with proof of delivery.",
+      "primaryCustomerJourney": "Landing -> Request Delivery (Pickup/Drop-off, Package Details) -> Quote & Payment -> Tracking Code Issued -> Live Shipment Tracking -> Proof of Delivery",
+      "requiredLandingPageElements": [
+        "Logistics hero with Track Shipment & Book Delivery CTAs",
+        "Service tiers & coverage zones",
+        "Pricing/quote calculator",
+        "Contact & dispatch info"
+      ],
+      "requiredListingOrCatalogueExperience": "Delivery service tiers, fleet options, and coverage zones.",
+      "requiredDetailPageExperience": "Delivery request form (pickup/drop-off, parcel weight/type, recipient) and live shipment tracking page.",
+      "requiredTransactions": "Delivery request creation, charge calculation, payment, and tracking code issuance.",
+      "requiredPayments": "Prepaid or pay-on-delivery with server verification.",
+      "requiredBookingOrEnrolmentFunctionality": "Pickup slot scheduling & driver assignment.",
+      "requiredContentOrDigitalDelivery": "Waybill/tracking number, status updates, and proof-of-delivery receipt.",
+      "requiredCustomerAccountFeatures": [
+        "Active shipments & live status",
+        "Shipment history",
+        "Saved pickup/drop-off addresses",
+        "Invoices"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Shipment & delivery requests queue",
+        "Drivers & fleet management",
+        "Dispatch & route assignments",
+        "Delivery zones & pricing",
+        "Failed delivery & POD tracking"
+      ],
+      "requiredStaffFeatures": [
+        "Driver: assigned routes/deliveries, status transitions, POD capture"
+      ],
+      "requiredReporting": [
+        "On-time delivery rate",
+        "Driver utilization",
+        "Delivery revenue"
+      ],
+      "requiredIntegrations": [
+        "Maps/geocoding",
+        "Payment gateways",
+        "SMS/WhatsApp tracking alerts"
+      ],
+      "expectedCompletionCriteria": "Customer creates delivery request -> receives tracking ID -> admin assigns driver -> status updates reflect on public tracking page.",
+      "siteRoutePrefix": "logistics",
+      "implementedSiteRoutesCount": 18,
+      "liveTestStoreSlug": "logistics",
+      "knownLimitations": [
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "marketplace@v1",
+      "displayName": "Multi-Vendor Marketplace",
+      "shellLayout": "MarketplaceLayout",
+      "businessCategory": "Multi-Vendor Storefront",
+      "verticalKey": "ecommerce",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Multi-Vendor Marketplace with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "marketplace",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": "marketplace",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "ghuba@v1",
+      "displayName": "Ghuba Super App Ecosystem",
+      "shellLayout": "GhubaLayout",
+      "businessCategory": "Marketplace Super-App (EXCLUDED — PROTECTED)",
+      "verticalKey": "uncategorized",
+      "auditDepth": "EXCLUDED",
+      "intendedPurpose": "Ghuba Marketplace multi-vendor super-app. Strictly excluded from all modifications, refactoring, and testing.",
+      "primaryCustomerJourney": "EXCLUDED — PROTECTED",
+      "requiredLandingPageElements": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "requiredListingOrCatalogueExperience": "EXCLUDED — PROTECTED",
+      "requiredDetailPageExperience": "EXCLUDED — PROTECTED",
+      "requiredTransactions": "EXCLUDED — PROTECTED",
+      "requiredPayments": "EXCLUDED — PROTECTED",
+      "requiredBookingOrEnrolmentFunctionality": "EXCLUDED — PROTECTED",
+      "requiredContentOrDigitalDelivery": "EXCLUDED — PROTECTED",
+      "requiredCustomerAccountFeatures": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "requiredStaffFeatures": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "requiredReporting": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "requiredIntegrations": [
+        "EXCLUDED — PROTECTED"
+      ],
+      "expectedCompletionCriteria": "Zero modifications permitted under Section 2 Ghuba Protection Rule.",
+      "siteRoutePrefix": "ghuba",
+      "implementedSiteRoutesCount": 27,
+      "liveTestStoreSlug": null,
+      "knownLimitations": [
+        "EXCLUDED — PROTECTED under Section 2 Ghuba Protection Rule."
+      ],
+      "currentCertificationStatus": "EXCLUDED — PROTECTED"
+    },
+    {
+      "themeId": "security@v1",
+      "displayName": "Security Guarding & Systems (Layout 1)",
+      "shellLayout": "SecurityLayout",
+      "businessCategory": "Security Services & Guarding",
+      "verticalKey": "security-services",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Security Services & Guarding storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "security",
+      "implementedSiteRoutesCount": 16,
+      "liveTestStoreSlug": "security-services",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "security-2@v1",
+      "displayName": "Cyber & Security Consulting (Layout 2)",
+      "shellLayout": "Security2Layout",
+      "businessCategory": "Cyber & Security Consulting",
+      "verticalKey": "security-services",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized Cyber & Security Consulting storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "N/A or invoice-based.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "security2",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "security-services-2",
+      "knownLimitations": [],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    },
+    {
+      "themeId": "saas@v1",
+      "displayName": "Cloud Software & Tech Platform",
+      "shellLayout": "SaaSLayout",
+      "businessCategory": "SaaS & Cloud Software Platform",
+      "verticalKey": "saas",
+      "auditDepth": "Standard+",
+      "intendedPurpose": "Deliver a specialized SaaS & Cloud Software Platform storefront focused on professional identity, service/project/solution discovery, lead capture, and structured enquiries.",
+      "primaryCustomerJourney": "Landing -> Services / Projects / Listings Discovery -> Detail View -> Enquiry / Quote / Demo Request -> Confirmation & Admin Lead Follow-Up",
+      "requiredLandingPageElements": [
+        "Brand-aligned hero & primary CTA",
+        "Core services/projects/features showcase",
+        "Credibility indicators (clients, stats, testimonials)",
+        "Contact & lead capture"
+      ],
+      "requiredListingOrCatalogueExperience": "Structured showcase of projects, services, case studies, or directory entries with filtering/search.",
+      "requiredDetailPageExperience": "Detailed project/service/listing view with deliverables, gallery/specs, and direct enquiry or quote CTA.",
+      "requiredTransactions": "Structured enquiry, quote request, or demo/consultation request (ecommerce cart optional/N/A).",
+      "requiredPayments": "Subscription/plan checkout if SaaS billing enabled; otherwise quote/invoice.",
+      "requiredBookingOrEnrolmentFunctionality": "Optional discovery call / security assessment booking.",
+      "requiredContentOrDigitalDelivery": "Case study/company profile downloads or SaaS onboarding.",
+      "requiredCustomerAccountFeatures": [
+        "Submitted enquiries/requests",
+        "Profile & saved items"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Brand profile, hero & page content",
+        "Services/projects/case studies CRUD",
+        "Enquiries/leads CRM",
+        "Blog/news & SEO settings"
+      ],
+      "requiredStaffFeatures": [
+        "Sales/account manager: lead follow-up & proposals"
+      ],
+      "requiredReporting": [
+        "Enquiries & lead conversion",
+        "Traffic/engagement"
+      ],
+      "requiredIntegrations": [
+        "Email/WhatsApp lead notifications",
+        "SEO"
+      ],
+      "expectedCompletionCriteria": "Storefront displays real DB company profile & offerings; customer submits real DB-persisted enquiry (no fake alert/setTimeout); admin receives & manages lead.",
+      "siteRoutePrefix": "saas",
+      "implementedSiteRoutesCount": 14,
+      "liveTestStoreSlug": null,
+      "knownLimitations": [
+        "No live store seeded in MongoDB for this template.",
+        "Layout components contain hardcoded placeholder strings (e.g., example.com / Lorem ipsum / demo names)."
+      ],
+      "currentCertificationStatus": "OPERATIONALLY INCOMPLETE (BLOCKED)"
+    },
+    {
+      "themeId": "default-site@v1",
+      "displayName": "Universal Clean Storefront",
+      "shellLayout": "DefaultLayout",
+      "businessCategory": "Conventional E-Commerce Store",
+      "verticalKey": "uncategorized",
+      "auditDepth": "Standard",
+      "intendedPurpose": "Operate a full online retail shop for Universal Clean Storefront with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.",
+      "primaryCustomerJourney": "Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History",
+      "requiredLandingPageElements": [
+        "Niche-appropriate product-led hero with valid CTA",
+        "Product categories",
+        "Featured/latest products from DB",
+        "Promotions & store contact details"
+      ],
+      "requiredListingOrCatalogueExperience": "Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.",
+      "requiredDetailPageExperience": "Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.",
+      "requiredTransactions": "Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.",
+      "requiredPayments": "M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.",
+      "requiredBookingOrEnrolmentFunctionality": "N/A.",
+      "requiredContentOrDigitalDelivery": "Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.",
+      "requiredCustomerAccountFeatures": [
+        "Order history & tracking",
+        "Saved shipping addresses",
+        "Wishlist/favourites",
+        "Digital downloads (if applicable)",
+        "Receipts"
+      ],
+      "requiredOwnerAdminFeatures": [
+        "Products, categories, variants & inventory CRUD",
+        "Order processing & fulfillment",
+        "POS & cashier sessions",
+        "Payment & shipping settings",
+        "Promotions & coupons",
+        "Customers & reports"
+      ],
+      "requiredStaffFeatures": [
+        "Cashier: POS sales",
+        "Fulfillment staff: order packing/dispatch",
+        "Inventory clerk: stock adjustments"
+      ],
+      "requiredReporting": [
+        "Sales revenue",
+        "Top products",
+        "Inventory valuation & low stock",
+        "Order conversion"
+      ],
+      "requiredIntegrations": [
+        "Payment gateways",
+        "Shipping/delivery",
+        "eTIMS/fiscal receipts",
+        "WhatsApp/email order notifications"
+      ],
+      "expectedCompletionCriteria": "Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.",
+      "siteRoutePrefix": "ecommerce",
+      "implementedSiteRoutesCount": 15,
+      "liveTestStoreSlug": "thevehicleshop",
+      "knownLimitations": [
+        "resolveVerticalTaxonomy() falls through to 'uncategorized' when invoked with template category/variant."
+      ],
+      "currentCertificationStatus": "BLOCKED — CRITICAL FAILURE"
+    }
+  ]
+}

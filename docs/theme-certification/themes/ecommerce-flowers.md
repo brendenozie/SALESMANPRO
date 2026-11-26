@@ -1,0 +1,58 @@
+# THEME CERTIFICATION REPORT: `ecommerce-flowers@v1` — Boutique Florist & Flowers
+
+**Date:** 2026-11-26  
+**Business Category:** Conventional E-Commerce Store (`ecommerce`)  
+**Audit Depth:** Standard  
+**Shell Layout:** `components/site/layouts/EcommerceFlowersLayout`  
+**Live Test Store:** `/site/flowers-duka` (Flowers Duka)  
+**Customer-Facing Score:** **77 / 100**  
+**Administration Score:** **82 / 100**  
+**Certification Status:** **BLOCKED — CRITICAL FAILURE**
+
+---
+
+## 1. Intended Business Purpose & Operational Contract
+- **Intended Purpose:** Operate a full online retail shop for Boutique Florist & Flowers with product discovery, variants, stock control, cart, checkout, verified payment, receipts, and order management.
+- **Primary Customer Journey:** Landing -> Category/Search/Filter -> Product Detail (Variants, Stock, Price) -> Add to Cart -> Checkout & Delivery/Collection -> Verified Payment -> Order Confirmation, Receipt & Account History
+- **Required Landing Elements:** Niche-appropriate product-led hero with valid CTA; Product categories; Featured/latest products from DB; Promotions & store contact details
+- **Required Listing / Catalogue:** Category & subcategory navigation, search, price/attribute filters, sorting, pagination, stock badges, and tenant-scoped product cards.
+- **Required Detail Page:** Product gallery, title, description, price, stock status, variants/options, Add to Cart, wishlist/save, related products, and tokenized tenant URL.
+- **Required Transactions:** Cart add/update/remove, promo code validation, shipping/collection calculation (digital-only shipping bypass), order creation, and order tracking.
+- **Required Payments:** M-Pesa, Paystack, Stripe, PayPal, Till (two-stage verified), or COD with server-side verification before marking PAID.
+- **Required Booking / Enrolment:** N/A.
+- **Required Content / Digital Delivery:** Order receipt/invoice; for digital products (e.g., e-books in book-store), signed S3 download entitlements issued ONLY after verified payment.
+- **Required Customer Account:** Order history & tracking; Saved shipping addresses; Wishlist/favourites; Digital downloads (if applicable); Receipts
+- **Expected Owner & Staff Operations:** Owner: Products, categories, variants & inventory CRUD, Order processing & fulfillment, POS & cashier sessions, Payment & shipping settings, Promotions & coupons, Customers & reports. Staff: Cashier: POS sales, Fulfillment staff: order packing/dispatch, Inventory clerk: stock adjustments.
+
+---
+
+## 2. Live Browser Walkthrough & Runtime Evidence
+- **Live Walkthrough Status:** Live store `/site/flowers-duka` mapped in MongoDB (listings=40, products=0, orders=0); covered by automated 40/40 theme-ecosystem integrity suite and static layout audit (26 files, buildUrl=true, placeholders=false).
+
+---
+
+## 3. Category Scorecard (Customer-Facing)
+| Category | Weight | Score | Notes |
+|---|---:|---:|---|
+| Business identity & theme responsibilities | 10 | 9 | Aligned to vertical |
+| Landing page & discovery | 8 | 6 | Static & suite verified |
+| Listings, catalogue & detail pages | 12 | 10 | 15 routes under `/site/[slug]/flowersecommerce`; 66/66 detail pages tenant-scoped |
+| Business-specific workflows | 15 | 13 | Evaluated against Conventional E-Commerce Store benchmark |
+| Transaction, booking, enrolment or access | 15 | 12 | Core backend wired |
+| Payments & financial correctness | 10 | 7 | External live sandbox webhooks NOT VERIFIED; Till advisory CRIT-004 |
+| Customer profile & persistence | 8 | 7 | CustomerDownloadsPanel & /api/site/addresses verified |
+| Backend, database & tenant correctness | 8 | 6 | MongoDB Prisma models & API routes audited |
+| Admin, staff & permission separation | 8 | 4 | Blocked by platform CRIT-002 (`/api/admin/companies`) |
+| Performance, responsive & usability | 6 | 3 | Static overflow-x-clip verified |
+| **Total** | **100** | **77** | **BLOCKED — CRITICAL FAILURE** |
+
+---
+
+## 4. Critical Blockers, Known Limitations & Recommended Changes
+- **Critical Blockers:**
+  - CRIT-002 (P0): GET /api/admin/companies allows any tenant ADMIN/STAFF to enumerate 200 platform companies.
+  - CRIT-004 (P0 Advisory — Shared w/ Ghuba): TillPaymentService.adminConfirmPayment/rejectPayment missing order.companyId check.
+- **Known Limitations:**
+  - None beyond platform-level P0s.
+- **Acceptance Criteria:** Customer completes end-to-end purchase with real DB products, verified payment, stock update, persisted order history, and tenant-isolated admin fulfillment.
+- **Regression Gate:** `npm run test:theme-ecosystem`, `npm run test:route-access`, plus Playwright walkthrough on `/site/flowers-duka`.
