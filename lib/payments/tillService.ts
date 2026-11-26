@@ -48,6 +48,7 @@ export interface ReviewTillPaymentInput {
   adminUserId: string;
   adminName?: string;
   notes?: string;
+  expectedCompanyId?: string;
 }
 
 export interface VerifyTillPaymentInput {
@@ -66,6 +67,7 @@ export interface RejectTillPaymentInput {
   subscriptionId?: string;
   reviewerUserId: string;
   reason: string;
+  expectedCompanyId?: string;
 }
 
 export class TillPaymentService {
@@ -191,7 +193,7 @@ export class TillPaymentService {
    * Advances status to PENDING_SUPER_ADMIN_VERIFICATION.
    */
   public static async adminConfirmPayment(input: ReviewTillPaymentInput) {
-    const { orderId, subscriptionId, adminUserId, adminName, notes } = input;
+    const { orderId, subscriptionId, adminUserId, adminName, notes, expectedCompanyId } = input;
 
     if (orderId) {
       const order = await prisma.customerOrder.findUnique({
@@ -199,6 +201,9 @@ export class TillPaymentService {
       });
 
       if (!order) throw new Error(`Order ${orderId} not found.`);
+      if (expectedCompanyId && order.companyId !== expectedCompanyId) {
+        throw new Error("FORBIDDEN_CROSS_TENANT_ORDER");
+      }
 
       const audits = (order.orderAudits as any) || {};
       const status = audits.manualVerificationStatus || "PENDING_ADMIN_REVIEW";
@@ -363,7 +368,7 @@ export class TillPaymentService {
    * 4. Rejection of unverified or fraudulent payment submissions.
    */
   public static async rejectPayment(input: RejectTillPaymentInput) {
-    const { orderId, subscriptionId, reviewerUserId, reason } = input;
+    const { orderId, subscriptionId, reviewerUserId, reason, expectedCompanyId } = input;
 
     if (!reason || reason.trim().length === 0) {
       throw new Error("A specific rejection reason is mandatory.");
@@ -375,6 +380,9 @@ export class TillPaymentService {
       });
 
       if (!order) throw new Error(`Order ${orderId} not found.`);
+      if (expectedCompanyId && order.companyId !== expectedCompanyId) {
+        throw new Error("FORBIDDEN_CROSS_TENANT_ORDER");
+      }
 
       const audits = (order.orderAudits as any) || {};
 

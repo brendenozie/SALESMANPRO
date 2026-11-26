@@ -53,16 +53,30 @@ export async function POST(req: Request) {
       });
       return NextResponse.json(result);
     } else {
+      const userCompanyId = (session.user as any)?.companyId;
+      if (!userCompanyId) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: Store context required" },
+          { status: 403 },
+        );
+      }
       const result = await TillPaymentService.adminConfirmPayment({
         orderId,
         subscriptionId,
         adminUserId: session.user.id,
         adminName: session.user.name || session.user.email || "Store Admin",
         notes,
+        expectedCompanyId: userCompanyId,
       });
       return NextResponse.json(result);
     }
   } catch (err: any) {
+    if (String(err?.message || "").includes("FORBIDDEN_CROSS_TENANT_ORDER")) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: Order does not belong to your store" },
+        { status: 403 },
+      );
+    }
     console.error("Till confirm error:", err);
     return NextResponse.json(
       { success: false, message: "Server error" },

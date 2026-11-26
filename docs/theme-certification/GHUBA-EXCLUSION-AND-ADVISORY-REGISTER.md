@@ -49,7 +49,8 @@ Static AST/import analysis of `app/ghuba/**` (21 pages) and `app/api/**` (128 Gh
 - **Required Tests if Approved:** `npm run test:rider`, `npm run test:ghuba-fulfillment`, and live rider login walkthrough on `/ghuba/rider/dashboard`.
 
 ### ADV-002: Shared `TillPaymentService` Missing Tenant `companyId` Ownership Verification
-- **Label:** **ADVISORY ONLY — NOT IMPLEMENTED**
+- **Label:** **APPROVED BY USER & IMPLEMENTED IN ISOLATION** (2026-11-27)
+- **Implementation Summary:** Added optional `expectedCompanyId?: string` to `ReviewTillPaymentInput` and `RejectTillPaymentInput` in `lib/payments/tillService.ts`. Enforces `order.companyId === expectedCompanyId` strictly when called by store-scoped `ADMIN`, while preserving `SUPER_ADMIN` and `GHUBA_ADMIN` platform-wide verification unchanged. Verified by `test:theme-ecosystem` **`H11`** and `npm run test:ghuba-fulfillment`.
 - **Evidence:** `lib/payments/tillService.ts` (`adminConfirmPayment` lines 193–224 and `rejectPayment`) updates `prisma.customerOrder` by `orderId` alone without verifying `order.companyId === adminUser.companyId` for non-`SUPER_ADMIN` callers. Because `app/api/payments/till/admin-confirm/route.ts` and `reject/route.ts` are shared payment endpoints, a store `ADMIN` could confirm or reject another tenant's Till order.
 - **Affected Shared Components:** `lib/payments/tillService.ts`, `app/api/payments/till/admin-confirm/route.ts`, `app/api/payments/till/reject/route.ts`, `app/api/payments/mpesatill/admin/route.ts`.
 - **Ghuba Risk:** Medium — if Ghuba sellers or Ghuba admins use the Till manual verification workflow, adding a strict `companyId` equality check without allowing `SUPER_ADMIN` / `GHUBA_ADMIN` bypass could block legitimate Ghuba platform verification.

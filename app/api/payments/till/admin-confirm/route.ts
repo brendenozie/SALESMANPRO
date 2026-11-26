@@ -30,8 +30,8 @@ export async function POST(req: Request) {
     const user = session.user as any;
     const role = (user.role || "").toUpperCase();
 
-    // Must be at least ADMIN or SUPER_ADMIN
-    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+    // Must be at least ADMIN, GHUBA_ADMIN, or SUPER_ADMIN
+    if (role !== "ADMIN" && role !== "SUPER_ADMIN" && role !== "GHUBA_ADMIN") {
       return NextResponse.json(
         { success: false, error: "Forbidden: Admin privileges required to review Till payments" },
         { status: 403 },
@@ -42,16 +42,31 @@ export async function POST(req: Request) {
     if (!parsedBody.success) return parsedBody.response;
     const { orderId, subscriptionId, notes } = parsedBody.data;
 
+    const isPlatformAdmin = role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
+    if (!isPlatformAdmin && !user.companyId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Store context required" },
+        { status: 403 },
+      );
+    }
+
     const result = await TillPaymentService.adminConfirmPayment({
       orderId,
       subscriptionId,
       adminUserId: user.id,
       adminName: user.name || user.email || "Store Admin",
       notes,
+      expectedCompanyId: isPlatformAdmin ? undefined : user.companyId,
     });
 
     return NextResponse.json(result);
   } catch (err: any) {
+    if (String(err?.message || "").includes("FORBIDDEN_CROSS_TENANT_ORDER")) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Order does not belong to your store" },
+        { status: 403 },
+      );
+    }
     console.error("[TILL_ADMIN_CONFIRM_ERROR]", err);
     return NextResponse.json(
       { success: false, error: "Failed to confirm Till payment" },

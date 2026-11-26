@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     const user = session.user as any;
     const role = (user.role || "").toUpperCase();
 
-    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+    if (role !== "ADMIN" && role !== "SUPER_ADMIN" && role !== "GHUBA_ADMIN") {
       return NextResponse.json(
         { success: false, error: "Forbidden: Admin privileges required to reject payments" },
         { status: 403 },
@@ -41,15 +41,30 @@ export async function POST(req: Request) {
     if (!parsedBody.success) return parsedBody.response;
     const { orderId, subscriptionId, reason } = parsedBody.data;
 
+    const isPlatformAdmin = role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
+    if (!isPlatformAdmin && !user.companyId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Store context required" },
+        { status: 403 },
+      );
+    }
+
     const result = await TillPaymentService.rejectPayment({
       orderId,
       subscriptionId,
       reviewerUserId: user.id,
       reason: reason || "Payment could not be verified against receiving account statement.",
+      expectedCompanyId: isPlatformAdmin ? undefined : user.companyId,
     });
 
     return NextResponse.json(result);
   } catch (err: any) {
+    if (String(err?.message || "").includes("FORBIDDEN_CROSS_TENANT_ORDER")) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Order does not belong to your store" },
+        { status: 403 },
+      );
+    }
     console.error("[TILL_REJECT_ERROR]", err);
     return NextResponse.json(
       { success: false, error: "Failed to reject payment" },

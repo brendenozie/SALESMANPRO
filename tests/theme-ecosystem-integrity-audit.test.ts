@@ -968,6 +968,33 @@ test("H10: Admin attendees, company-attendees, course-materials, and commission-
   }
 });
 
+test("H11: Authorized ADV-002 TillPaymentService enforces expectedCompanyId for store ADMINs while preserving SUPER_ADMIN/GHUBA_ADMIN", () => {
+  const tillSrc = fs.readFileSync(path.join(ROOT, "lib", "payments", "tillService.ts"), "utf8");
+  assert.ok(tillSrc.includes("expectedCompanyId?: string"), "TillPaymentService must declare optional expectedCompanyId");
+  assert.ok(tillSrc.includes("FORBIDDEN_CROSS_TENANT_ORDER"), "TillPaymentService must reject cross-tenant orderId mutations");
+
+  for (const rel of [
+    "app/api/payments/till/admin-confirm/route.ts",
+    "app/api/payments/till/reject/route.ts",
+    "app/api/payments/mpesatill/admin/route.ts",
+  ]) {
+    const s = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(s.includes("expectedCompanyId"), `${rel} must pass expectedCompanyId for store ADMINs`);
+    assert.ok(s.includes("FORBIDDEN_CROSS_TENANT_ORDER"), `${rel} must map cross-tenant error to HTTP 403`);
+  }
+});
+
+test("H12: Course assignments and assignment questions admin [id] routes enforce resolveAuthorizedCompany + tenant scoping", () => {
+  for (const rel of [
+    "app/api/admin/course-assignments/[id]/route.ts",
+    "app/api/admin/assignment-questions/[id]/route.ts",
+  ]) {
+    const s = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(s.includes("resolveAuthorizedCompany"), `${rel} must enforce resolveAuthorizedCompany`);
+    assert.ok(s.includes("companyId"), `${rel} must scope GET/PATCH/DELETE by companyId`);
+  }
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);
