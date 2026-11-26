@@ -54,6 +54,9 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Theme Ecosystem Certification Release Gate (56 Non-Ghuba Themes)
+        run: npm run test:theme-ecosystem
+
       - name: Build Worker Services
         env:
           NODE_OPTIONS: '--max-old-space-size=6144'

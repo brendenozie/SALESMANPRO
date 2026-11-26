@@ -101,7 +101,7 @@ export default function SaasFooter() {
           <ul className="space-y-4">
             {storeFormData?.contactEmail && (
               <li className="flex items-center space-x-2">
-                <MegaphoneIcon      className="h-5 w-5 text-indigo-400" />
+                <MegaphoneIcon className="h-5 w-5 text-indigo-400" />
                 <a
                   href={`mailto:${storeFormData?.contactEmail}`}
                   className="hover:text-white transition-colors text-sm truncate"
@@ -201,7 +201,7 @@ export default function SaasFooter() {
 
           {/* Social Icons */}
           <div className="flex space-x-4">
-            {storeFormData?.socialLinks.map((s) => (
+            {(storeFormData?.socialLinks || []).map((s) => (
               <motion.a
                 key={s.channel}
                 href={s.url}
@@ -210,10 +210,10 @@ export default function SaasFooter() {
                 whileHover={{ scale: 1.1 }}
                 className="bg-gray-800 p-2 rounded-full"
                 style={{ color: primary }}
-                onMouseEnter={(e : any) =>
+                onMouseEnter={(e: any) =>
                   (e.currentTarget.style.color = secondary)
                 }
-                onMouseLeave={(e : any) => (e.currentTarget.style.color = primary)}
+                onMouseLeave={(e: any) => (e.currentTarget.style.color = primary)}
               >
                 {s.channel.toString().toLowerCase() === "twitter" && (
                   <Image decoding="async"
@@ -252,13 +252,13 @@ export default function SaasFooter() {
       </div>
       <div className="flex items-center gap-1.5 px-4 py-2 mt-4 justify-center">
         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Powered by</span>
-        <a 
-          href="https://salesmanpro.store" 
+        <a
+          href="https://salesmanpro.store"
           className="text-[10px] font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 transition-colors"
         >
           salesmanpro.store
         </a>
-    </div>
+      </div>
 
     </footer>
   );

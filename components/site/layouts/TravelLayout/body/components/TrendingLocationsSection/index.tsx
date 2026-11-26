@@ -78,6 +78,7 @@ const fallbackDestinations = [
 // --- Components ---
 
 const DestinationCard = ({ data }: { data: any }) => {
+  const { buildUrl } = useEditableContent();
   return (
       <Link href={buildUrl(`/travel/destinations/${data.id}`)} className="block h-full">
         <motion.div

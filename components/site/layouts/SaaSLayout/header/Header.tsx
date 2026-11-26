@@ -11,6 +11,7 @@ import {
   RocketLaunchIcon, // A more engaging icon for "Get Started"
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { useEditableContent } from "@/contexts/EditableContentContext";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
 
 // Re-using the loader from your SaasSite component for consistency
@@ -26,6 +27,7 @@ const loader = ({
 
 export default function SaasHeader() {
   const { storeFormData } = useStoreContext();
+  const { buildUrl } = useEditableContent();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -39,13 +41,13 @@ export default function SaasHeader() {
   const siteLogoUrl = storeFormData?.logoUrl || ""; // Make sure this is "" if not present
 
   const navItems = [
-    { label: "Home", href: `/${siteSlug}` },
-    { label: "Features", href: `/${siteSlug}#features` },
-    { label: "Pricing", href: `/${siteSlug}#pricing` },
-    { label: "Testimonials", href: `/${siteSlug}#testimonials` }, // Added for new section
-    { label: "FAQs", href: `/${siteSlug}#faqs` }, // Added for new section
-    { label: "Docs", href: `/${siteSlug}/docs` },
-    { label: "About", href: `/${siteSlug}/about` },
+    { label: "Home", href: buildUrl("/") },
+    { label: "Features", href: buildUrl("/#features") },
+    { label: "Pricing", href: buildUrl("/#pricing") },
+    { label: "Testimonials", href: buildUrl("/#testimonials") },
+    { label: "FAQs", href: buildUrl("/#faqs") },
+    { label: "About", href: buildUrl("/saas/about") },
+    { label: "Contact", href: buildUrl("/saas/contact") },
   ];
 
   return (

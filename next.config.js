@@ -226,8 +226,13 @@ const nextConfig = {
       { protocol: "https", hostname: "res.cloudinary.com" },
       { protocol: "https", hostname: "*.cloudfront.net" },
       { protocol: "https", hostname: "*.s3.*.amazonaws.com" },
+      { protocol: "https", hostname: "*.s3.amazonaws.com" },
       { protocol: "https", hostname: "*.salesmanpro.store" },
       { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "unsplash.com" },
+      { protocol: "https", hostname: "placehold.co" },
+      { protocol: "https", hostname: "ui-avatars.com" },
+      { protocol: "https", hostname: "img.icons8.com" },
     ],
   },
 

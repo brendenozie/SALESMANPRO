@@ -72,7 +72,7 @@ async function main() {
     throw new Error("No ADMIN or SUPER_ADMIN user found to own staging demo stores.");
   }
 
-  const defaultPlan = await prisma.subscriptionPlan.findFirst({
+  const defaultPlan = await (prisma as any).plan.findFirst({
     orderBy: { price: "asc" },
     select: { id: true, name: true },
   });
@@ -108,13 +108,16 @@ async function main() {
             name: spec.name,
             templateKey: spec.templateKey,
             status: "PUBLISHED",
+            theme: {},
+            navigation: {},
           },
         },
         ...(defaultPlan
           ? {
               subscriptionCompanies: {
                 create: {
-                  planId: defaultPlan.id,
+                  plan: { connect: { id: defaultPlan.id } },
+                  user: { connect: { id: owner.id } },
                   status: "ACTIVE",
                   renewalDate,
                   billingCycle: "ANNUAL",

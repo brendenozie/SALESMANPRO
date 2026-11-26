@@ -678,6 +678,18 @@ test("G10: Vertical layout sections & footers use buildUrl() and safe DEF-014 st
   assert.ok(fs.existsSync(seedPath), "scripts/seed-missing-theme-demo-stores.ts must exist for DEF-014");
 });
 
+test("G11: next.config.js allows *.s3.amazonaws.com / placeholder image hosts and Travel DestinationCard calls useEditableContent()", () => {
+  const nextCfg = fs.readFileSync(path.join(ROOT, "next.config.js"), "utf8");
+  assert.ok(nextCfg.includes("*.s3.amazonaws.com"), "next.config.js must include *.s3.amazonaws.com remotePattern for legacy S3 store logos");
+  assert.ok(nextCfg.includes("placehold.co"), "next.config.js must include placehold.co remotePattern");
+  assert.ok(nextCfg.includes("ui-avatars.com"), "next.config.js must include ui-avatars.com remotePattern");
+
+  const travelLoc = fs.readFileSync(path.join(LAYOUTS_DIR, "TravelLayout/body/components/TrendingLocationsSection/index.tsx"), "utf8");
+  const cardIdx = travelLoc.indexOf("const DestinationCard");
+  const hookIdx = travelLoc.indexOf("useEditableContent()", cardIdx);
+  assert.ok(cardIdx >= 0 && hookIdx > cardIdx && hookIdx < cardIdx + 200, "DestinationCard must declare buildUrl via useEditableContent()");
+});
+
 runAllTests().catch((err) => {
   console.error(err);
   process.exit(1);
