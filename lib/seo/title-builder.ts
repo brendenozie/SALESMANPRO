@@ -147,7 +147,11 @@ export function buildPageTitle(ctx: SEOContext): string {
   switch (pageType) {
     case "HOME": {
       const tagline = cleanText(tenant?.tagline);
-      if (tagline && tagline.length < 35) {
+      const isPlaceholderTagline =
+        !tagline ||
+        /\b(tagline|jambo tron|placeholder|lorem ipsum|sample|testother)\b/i.test(tagline) ||
+        tagline.includes("**");
+      if (!isPlaceholderTagline && tagline.length < 35) {
         return truncateTitle(`${storeName} — ${tagline}`);
       }
       return truncateTitle(`${storeName} — Official Storefront`);

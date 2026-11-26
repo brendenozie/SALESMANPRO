@@ -778,14 +778,21 @@ test("G13: Tenant SEO rejects polluted Ghuba/Aurum/placeholder titles and StoreF
   assert.ok(saasTitle.includes("SaaS & Web Apps"), `Expected SaaS title, got: ${saasTitle}`);
   assert.ok(!saasTitle.includes("Aurum"), `Tenant title must not leak Aurum: ${saasTitle}`);
 
-  // Placeholder title/description rejected
+  // Placeholder title/description & placeholder taglines rejected
   const placeholderTitle = buildPageTitle({
     siteType: "TENANT_STORE",
     pageType: "HOME",
-    tenant: { id: "3", slug: "book-store", name: "Book Store" },
+    tenant: { id: "3", slug: "book-store", name: "Book Store", tagline: "My Duka tagline" },
     customSEO: { title: "Page Title" },
   });
-  assert.ok(placeholderTitle.includes("Book Store"), `Expected Book Store title, got: ${placeholderTitle}`);
+  assert.strictEqual(placeholderTitle, "Book Store — Official Storefront");
+
+  const jamboTitle = buildPageTitle({
+    siteType: "TENANT_STORE",
+    pageType: "HOME",
+    tenant: { id: "4", slug: "saas-web-apps", name: "SaaS & Web Apps", tagline: "the best jambo tron tag" },
+  });
+  assert.strictEqual(jamboTitle, "SaaS & Web Apps — Official Storefront");
 
   const babyDesc = buildPageDescription({
     siteType: "TENANT_STORE",

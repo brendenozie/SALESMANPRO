@@ -66,89 +66,65 @@ const listingWhere = {
 
 export const getGhubaHomepageCached = unstable_cache(
   async () => {
-    const rawCategories = await prisma.productCategory.findMany({
-      where: {
-        visible: true,
-        marketplaceListings: {
-          some: {
-            status: "ACTIVE" as ListingStatus,
-            isAvailable: true,
-          },
-        },
-      },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        image: true,
-        icon: true,
-        isFeatured: true,
-        allBrands: true,
-        _count: {
-          select: {
-            marketplaceListings: {
-              where: {
-                status: "ACTIVE" as ListingStatus,
-                isAvailable: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // Prioritize featured categories, then categories with the highest active product density
-    const categories = rawCategories
-      .sort((a, b) => {
-        if (a.isFeatured && !b.isFeatured) return -1;
-        if (!a.isFeatured && b.isFeatured) return 1;
-        return (b._count?.marketplaceListings || 0) - (a._count?.marketplaceListings || 0);
-      })
-      .slice(0, 12);
-
-    const featuredCategory = categories.find((c) => c.isFeatured) ?? categories[0] ?? null;
-
+    // Run all independent homepage queries in a single parallel batch (eliminates sequential DB round-trips)
     const [
+      rawCategories,
       flashDeals,
       newArrivals,
       discounts,
       featured,
-      featuredCategoryProducts,
       merchantCompanies,
       reelListings,
+      sponsoredListings,
     ] = await Promise.all([
+      prisma.productCategory.findMany({
+        where: { visible: true },
+        orderBy: [{ isFeatured: "desc" }],
+        take: 24,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          image: true,
+          icon: true,
+          isFeatured: true,
+          allBrands: true,
+          _count: {
+            select: {
+              marketplaceListings: {
+                where: {
+                  status: "ACTIVE" as ListingStatus,
+                  isAvailable: true,
+                },
+              },
+            },
+          },
+        },
+      }),
       prisma.marketplaceListings.findMany({
         where: { ...listingWhere, isFlashDeal: true },
-        take: 12,
+        take: 8,
         orderBy: { createdAt: "desc" },
         select: listingSelect,
       }),
       prisma.marketplaceListings.findMany({
         where: { ...listingWhere, isNewArrival: true },
-        take: 12,
+        take: 8,
         orderBy: { createdAt: "desc" },
         select: listingSelect,
       }),
       prisma.marketplaceListings.findMany({
         where: { ...listingWhere, isDiscounted: true },
-        take: 12,
+        take: 8,
         orderBy: { createdAt: "desc" },
         select: listingSelect,
       }),
       prisma.marketplaceListings.findMany({
         where: { ...listingWhere, isFeatured: true },
-        take: 12,
+        take: 8,
         orderBy: { createdAt: "desc" },
         select: listingSelect,
       }),
-      featuredCategory
-        ? prisma.marketplaceListings.findMany({
-            where: { ...listingWhere, productCategoryId: featuredCategory.id },
-            take: 12,
-            orderBy: { createdAt: "desc" },
-            select: listingSelect,
-          })
-        : Promise.resolve([]),
       prisma.company.findMany({
         where: {
           marketplaceListings: {
@@ -272,42 +248,61 @@ export const getGhubaHomepageCached = unstable_cache(
           });
         }
       })(),
+      (async () => {
+        try {
+          const activeSponsoredCampaigns = await prisma.adCampaign.findMany({
+            where: {
+              status: "ACTIVE",
+              listingId: { not: null },
+            },
+            select: {
+              id: true,
+              listingId: true,
+              bidAmountKES: true,
+            },
+            orderBy: { bidAmountKES: "desc" },
+            take: 6,
+          });
+
+          const sponsoredListingIds = activeSponsoredCampaigns
+            .map((c) => c.listingId)
+            .filter((id): id is string => Boolean(id));
+
+          if (sponsoredListingIds.length === 0) return [];
+          const rawSponsored = await prisma.marketplaceListings.findMany({
+            where: { id: { in: sponsoredListingIds }, ...listingWhere },
+            select: listingSelect,
+          });
+          return rawSponsored.map((l) => ({
+            ...l,
+            isSponsored: true,
+          }));
+        } catch {
+          return [];
+        }
+      })(),
     ]);
 
-    // Query active sponsored listing campaigns for Ghuba homepage top placements
-    let sponsoredListings: any[] = [];
-    try {
-      const activeSponsoredCampaigns = await prisma.adCampaign.findMany({
-        where: {
-          status: "ACTIVE",
-          listingId: { not: null },
-        },
-        select: {
-          id: true,
-          listingId: true,
-          bidAmountKES: true,
-        },
-        orderBy: { bidAmountKES: "desc" },
-        take: 6,
-      });
+    // Prioritize featured categories with active products
+    const categories = rawCategories
+      .filter((c) => (c._count?.marketplaceListings || 0) > 0)
+      .sort((a, b) => {
+        if (a.isFeatured && !b.isFeatured) return -1;
+        if (!a.isFeatured && b.isFeatured) return 1;
+        return (b._count?.marketplaceListings || 0) - (a._count?.marketplaceListings || 0);
+      })
+      .slice(0, 12);
 
-      const sponsoredListingIds = activeSponsoredCampaigns
-        .map((c) => c.listingId)
-        .filter((id): id is string => Boolean(id));
+    const featuredCategory = categories.find((c) => c.isFeatured) ?? categories[0] ?? null;
 
-      if (sponsoredListingIds.length > 0) {
-        const rawSponsored = await prisma.marketplaceListings.findMany({
-          where: { id: { in: sponsoredListingIds }, ...listingWhere },
+    const featuredCategoryProducts = featuredCategory
+      ? await prisma.marketplaceListings.findMany({
+          where: { ...listingWhere, productCategoryId: featuredCategory.id },
+          take: 8,
+          orderBy: { createdAt: "desc" },
           select: listingSelect,
-        });
-        sponsoredListings = rawSponsored.map((l) => ({
-          ...l,
-          isSponsored: true,
-        }));
-      }
-    } catch {
-      // Fallback gracefully if ad tables are being seeded
-    }
+        })
+      : [];
 
     // Format real merchant companies for Store Spotlight
     const stores = (merchantCompanies || []).map((c) => ({
@@ -384,7 +379,7 @@ export const getGhubaHomepageCached = unstable_cache(
       },
     };
   },
-  ["ghuba:homepage:data:v10"], // Lean card images & capped brand lists for faster SSR/LCP
+  ["ghuba:homepage:data:v11"], // Parallelized DB queries & 8-card carousel cap for faster SSR/LCP
   {
     tags: ["ghuba-homepage"],
     revalidate: 300, // Matches your stale-while-revalidate=300
