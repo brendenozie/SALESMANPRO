@@ -431,7 +431,7 @@ export default function GhubaSellerHubPage() {
                   <span>Buy More Slots</span>
                 </button>
                 <a
-                  href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}`}
+                  href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}/`}
                   className="px-4 py-2 rounded-full bg-zinc-900 dark:bg-zinc-800 text-white font-bold hover:bg-zinc-800 transition-colors"
                 >
                   Continue on SalesmanPro Web
@@ -656,7 +656,7 @@ export default function GhubaSellerHubPage() {
 
             <div className="pt-4 flex flex-wrap items-center gap-3">
               <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}`}
+                href={`/api/auth/handover?target=https://salesmanpro.store/admin/${store.slug}/`}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition-all active:scale-95"
               >
                 Continue on SalesmanPro Web
