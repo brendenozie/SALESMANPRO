@@ -602,15 +602,12 @@ export default function GhubaCapacityUpgradeModal({
                 <div className="p-5 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 text-white space-y-3">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold uppercase tracking-wider">
                     <SparklesIcon className="w-3.5 h-3.5" />
-                    Complete Business Solution
                     Powered by SalesmanPro
                   </div>
                   <h4 className="text-lg font-black">
-                    Looking for More than Just Marketplace Slots?
                     Advanced ERP, Accounting, Website Builder &amp; POS
                   </h4>
                   <p className="text-xs text-zinc-300 leading-relaxed">
-                    SalesmanPro transforms your single-channel marketplace store into an omnichannel business operating physical POS counters, an independent online storefront, and automated financial accounting.
                     Ghuba handles your marketplace listings, capacity slots, and orders. For full website customization, accounting, financial reports, staff permissions, multi-branch inventory, and counter POS, continue on SalesmanPro.
                   </p>
                 </div>
@@ -654,35 +651,31 @@ export default function GhubaCapacityUpgradeModal({
                   </table>
                 </div>
 
-                <div className="text-center pt-2">
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <a
-                      href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
-                      className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 hover:text-amber-500 underline"
-                      href="/api/auth/handover?target=https://salesmanpro.store"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition-colors"
-                    >
-                      View SalesmanPro Subscription Plans
-                      Continue on SalesmanPro Web
-                      <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-                    </a>
-                    <a
-                      href="https://salesmanpro.store/signin"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
-                    >
-                      Sign In
-                    </a>
-                    <a
-                      href="https://salesmanpro.store/download-mobile/app-release.apk"
-                      download="SalesmanPro.apk"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/10 transition-colors"
-                    >
-                      Get App (.apk)
-                    </a>
-                  </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <a
+                    href="/api/auth/handover?target=https://salesmanpro.store"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition-colors"
+                  >
+                    Continue on SalesmanPro Web
+                    <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href="https://salesmanpro.store/signin"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                  >
+                    Sign In
+                  </a>
+                  <a
+                    href="https://salesmanpro.store/download-mobile/app-release.apk"
+                    download="SalesmanPro.apk"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/10 transition-colors"
+                  >
+                    Get App (.apk)
+                  </a>
                 </div>
-            )}
               </div>
+            )}
+          </div>
 
           {/* Footer Actions */}
             {!stkPending && !paymentSuccess && (
