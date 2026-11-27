@@ -1,146 +1,228 @@
 'use client';
+
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { EditableElement } from '@/components/site/EditableElement';
-
-import React from 'react';
-
 import useSWR from 'swr';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
 import ProductCard from '../ProductCard';
 import { SkeletonGrid } from '../SkeletonGrid/SkeletonGrid';
-import { ArrowRightCircleIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'; // Added Chevron icons
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SparklesIcon,
+} from '@heroicons/react/24/outline';
 import { createCachedFetcher } from '@/lib/swrCachedFetcher';
+import { useStoreContext } from '@/contexts/StoreContext';
 
-// Import Slick components and styles
-import Slider from 'react-slick';
-import 'slick-carousel/slick/slick.css';
-import 'slick-carousel/slick/slick-theme.css'; 
-// Note: You might need to adjust the paths/import for slick.css/slick-theme.css 
-// based on your project's CSS setup if the imports above don't work globally.
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-// --- Custom Arrow Components for Slick ---
-// We'll use these to style the navigation arrows with Heroicons and Tailwind
-const PrevArrow = ({ onClick }: { onClick?: () => void }) => (
-  <button 
-    className="absolute left-0 top-1/2 transform -translate-y-1/2 z-10 bg-white p-2 rounded-full shadow-lg border border-gray-200 hidden sm:block md:hidden"
-    onClick={onClick}
-    aria-label="Previous"
-  >
-    <ChevronLeftIcon className="w-6 h-6 text-gray-700" />
-  </button>
-);
-
-const NextArrow = ({ onClick }: { onClick?: () => void }) => (
-  <button 
-    className="absolute right-0 top-1/2 transform -translate-y-1/2 z-10 bg-white p-2 rounded-full shadow-lg border border-gray-200 hidden sm:block md:hidden"
-    onClick={onClick}
-    aria-label="Next"
-  >
-    <ChevronRightIcon className="w-6 h-6 text-gray-700" />
-  </button>
-);
-
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 export default function DailyBestSells({ id }: { id: string }) {
+  const { storeFormData } = useStoreContext();
+  const primaryColor = storeFormData?.themeSettings?.primaryColor || '#FFB344';
 
-  const url = `${apiBaseUrl}/site/productsByFlag?companyId=${id}&flag=isOnOffer&limit=8`;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [fallbackData, setFallbackData] = useState<any>(undefined);
+
+  const url = id
+    ? `${apiBaseUrl}/site/productsByFlag?companyId=${id}&flag=isOnOffer&limit=8`
+    : null;
   const cacheKey = `products-${id}-isOnOffer`;
   const fallbackKey = `swr-cache:${cacheKey}:${url}`;
 
+  // Hydrate cached data safely on client mount
+  useEffect(() => {
+    if (!url) return;
+    try {
+      const cached = localStorage.getItem(fallbackKey);
+      if (cached) {
+        setFallbackData(JSON.parse(cached));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fallbackKey, url]);
+
   const fetcher = createCachedFetcher(cacheKey);
 
-  const fallbackData =
-    typeof window !== 'undefined'
-      ? (() => {
-          try {
-            return JSON.parse(localStorage.getItem(fallbackKey) || 'null');
-          } catch {
-            return null;
-          }
-        })()
-      : null;
-
   const { data, error, isLoading } = useSWR(url, fetcher, {
-    fallbackData: fallbackData || undefined,
+    fallbackData,
     revalidateOnFocus: true,
     dedupingInterval: 30000,
     refreshInterval: 120000,
   });
 
-  // --- React Slick Configuration ---
-  const settings = {
-    // Show one card at a time on small screens
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    arrows: true, // Show arrows for navigation
-    dots: true, // Show pagination dots
-    infinite: false, // Don't loop the products
-    // Custom arrows are only shown on small screens (md:hidden)
-    nextArrow: <NextArrow />, 
-    prevArrow: <PrevArrow />,
-    // Responsive settings to switch to grid on desktop
-    responsive: [
-      {
-        breakpoint: 768, // md breakpoint in Tailwind
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1,
-        }
-      },
-      {
-        breakpoint: 640, // sm breakpoint in Tailwind
-        settings: {
-          slidesToShow: 1,
-          slidesToScroll: 1,
-          // Added centerPadding and centerMode for a 'peek' effect on very small screens
-          centerMode: true,
-          centerPadding: '20px', 
-        }
-      }
-    ]
+  const products: any[] = Array.isArray(data?.data) ? data.data : [];
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || products.length === 0) return;
+    const cardWidth = el.scrollWidth / products.length;
+    if (cardWidth > 0) {
+      const idx = Math.round(el.scrollLeft / cardWidth);
+      setActiveSlide(Math.min(Math.max(idx, 0), products.length - 1));
+    }
+  }, [products.length]);
+
+  const scrollByStep = (direction: 'left' | 'right') => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const step = Math.max(el.clientWidth * 0.85, 280);
+    el.scrollTo({
+      left: direction === 'left' ? el.scrollLeft - step : el.scrollLeft + step,
+      behavior: 'smooth',
+    });
   };
 
-  if (isLoading) <div className="py-20 bg-gray-50 dark:bg-gray-900"><SkeletonGrid count={8} /></div>;
-  if (error) return <div className="text-center text-gray-500"></div>;
-  if (!data?.data?.length)
-    return <div className="text-center text-gray-500"></div>;
+  const scrollToIndex = (index: number) => {
+    const el = scrollRef.current;
+    if (!el || products.length === 0) return;
+    const target = (el.scrollWidth / products.length) * index;
+    el.scrollTo({ left: target, behavior: 'smooth' });
+    setActiveSlide(index);
+  };
+
+  if (isLoading && products.length === 0) {
+    return (
+      <section className="py-16 sm:py-24 bg-[#FDFCFB] dark:bg-stone-950 transition-colors duration-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <SkeletonGrid count={4} />
+        </div>
+      </section>
+    );
+  }
+
+  if (error || products.length === 0) {
+    return null;
+  }
 
   return (
-    <section className="py-8 sm:py-12 bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center mb-6">
-          <EditableElement
+    <section
+      aria-label="Daily Best Sells"
+      className="relative py-16 sm:py-24 lg:py-28 bg-[#FDFCFB] dark:bg-stone-950 transition-colors duration-500 overflow-hidden"
+    >
+      {/* Subtle Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="absolute -top-20 right-0 w-[400px] h-[400px] rounded-full blur-[130px] opacity-15 pointer-events-none"
+        style={{ backgroundColor: primaryColor }}
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 relative z-10">
+        {/* Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-12">
+          <div>
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 shadow-2xs mb-3"
+            >
+              <SparklesIcon className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
+              <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                Today&apos;s Top Picks
+              </span>
+            </motion.div>
+
+            <EditableElement
               targetId="home.daily-best-sells.title"
               componentKey="DailyBestSells"
               elementKey="title"
               label="DailyBestSells Title"
             >
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Daily Best Sells</h2>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-stone-900 dark:text-white tracking-tight leading-tight">
+                Daily Best{' '}
+                <span className="font-serif italic font-bold text-stone-700 dark:text-stone-200">
+                  Sells
+                </span>
+              </h2>
             </EditableElement>
-          <button
-          onClick={() => window.location.href = `/petsecommerce/products?flag=isOnOffer`}
-           className="flex items-center text-green-600 font-semibold text-sm sm:text-base hover:underline transition duration-150 ease-in-out">
-            See All <ArrowRightCircleIcon className="w-5 h-5 ml-1 sm:w-6 sm:h-6 sm:ml-2" />
-          </button>
+          </div>
+
+          <Link
+            href="/petsecommerce/products?flag=isOnOffer"
+            className="group inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-xs font-extrabold uppercase tracking-wider text-stone-800 dark:text-stone-100 hover:bg-stone-900 hover:text-white dark:hover:bg-white dark:hover:text-stone-900 transition-colors shadow-2xs self-start sm:self-auto"
+          >
+            <span>See All</span>
+            <ArrowRightIcon className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
+          </Link>
         </div>
 
-        {/* --- Responsive Product Display --- */}
-        
-        {/* 1. Mobile Carousel (Visible below md) */}
-        <div className="md:hidden relative px-4"> 
-          <Slider {...settings}>
-            {data.data.map((product: any) => (
-              <div key={product.id} className="px-1 outline-none">
+        {/* Mobile & Tablet (< lg): Smooth Snap Carousel + Controls */}
+        <div className="lg:hidden">
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            className="flex overflow-x-auto scrollbar-hide gap-4 sm:gap-5 pb-4 -mx-4 px-4 snap-x snap-mandatory"
+          >
+            {products.map((product: any, idx: number) => (
+              <div
+                key={product.id || idx}
+                className="flex-none w-[82vw] sm:w-[46%] md:w-[36%] snap-start"
+              >
                 <ProductCard product={product} />
               </div>
             ))}
-          </Slider>
+          </div>
+
+          {/* Carousel Arrows & Pagination Dots */}
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => scrollByStep('left')}
+                aria-label="Previous best sellers"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+              >
+                <ChevronLeftIcon className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollByStep('right')}
+                aria-label="Next best sellers"
+                style={{ backgroundColor: primaryColor }}
+                className="w-10 h-10 rounded-xl text-stone-950 font-bold flex items-center justify-center shadow-xs hover:brightness-105 transition-all cursor-pointer"
+              >
+                <ChevronRightIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {products.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Go to product ${idx + 1}`}
+                  onClick={() => scrollToIndex(idx)}
+                  className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                    activeSlide === idx
+                      ? 'w-7'
+                      : 'w-2 bg-stone-300 dark:bg-stone-700'
+                  }`}
+                  style={{
+                    backgroundColor:
+                      activeSlide === idx ? primaryColor : undefined,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* 2. Desktop Grid (Visible at md and above) */}
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {data.data.map((product: any) => (
-            <ProductCard key={product.id} product={product} />
+        {/* Desktop (lg+): Balanced 4-Column Grid */}
+        <div className="hidden lg:grid lg:grid-cols-4 gap-6 xl:gap-7">
+          {products.map((product: any, idx: number) => (
+            <motion.div
+              key={product.id || idx}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.35) }}
+            >
+              <ProductCard product={product} />
+            </motion.div>
           ))}
         </div>
       </div>

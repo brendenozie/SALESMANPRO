@@ -1,17 +1,16 @@
 'use client';
-import { EditableElement } from '@/contexts/EditableContentContext';
 
 import React from 'react';
+import { EditableElement } from '@/contexts/EditableContentContext';
 import { motion } from 'framer-motion';
-// Using Hero Icons as per saved preference
 import {
   TruckIcon,
   ShieldCheckIcon,
   SparklesIcon,
   ChatBubbleLeftRightIcon,
   HeartIcon,
-  FaceSmileIcon,
-  GiftIcon
+  GiftIcon,
+  CheckBadgeIcon,
 } from '@heroicons/react/24/outline';
 
 interface Props {
@@ -20,88 +19,159 @@ interface Props {
 }
 
 export default function StoreFeatures({
-  primaryColor = '#0EA5E9',
-  secondaryColor = '#F43F5E',
+  primaryColor = '#FFB344',
+  secondaryColor = '#9575CD',
 }: Props) {
-  
   const features = [
     {
       icon: TruckIcon,
       title: 'Lightning Delivery',
-      description: 'Free city-wide shipping so your pet never has to wait for their favorite treats.',
-      grid: 'md:col-span-2 md:row-span-1',
-      bg: 'bg-blue-50/50',
-      tag: 'Fast & Free',
+      description:
+        'Same-day city-wide dispatch so your furry friend never has to wait for dinner or favorite treats.',
+      grid: 'sm:col-span-2 lg:col-span-2',
+      gradient:
+        'from-amber-50/90 via-white to-orange-50/50 dark:from-amber-950/30 dark:via-stone-900 dark:to-stone-900',
+      border: 'border-amber-200/70 dark:border-amber-800/40',
+      iconTint: primaryColor,
+      tag: 'Same-Day Dispatch',
+      metric: 'Free on orders over KSh 3,500',
     },
     {
       icon: HeartIcon,
-      title: 'Pet First',
-      description: 'Tested by our furry CEO and a team of picky testers.',
-      grid: 'md:col-span-1 md:row-span-1',
-      bg: 'bg-rose-50/50',
+      title: 'Vet & Pet Approved',
+      description:
+        'Every ingredient, chew, and bed is screened for safety and tested by picky furry critics.',
+      grid: 'sm:col-span-1 lg:col-span-2',
+      gradient:
+        'from-rose-50/90 via-white to-pink-50/50 dark:from-rose-950/30 dark:via-stone-900 dark:to-stone-900',
+      border: 'border-rose-200/70 dark:border-rose-800/40',
+      iconTint: '#F43F5E',
+      tag: '100% Non-Toxic',
+      metric: 'Curated by pet nutritionists',
     },
     {
       icon: ShieldCheckIcon,
       title: 'Secure Paw-ments',
-      description: '100% encrypted & pet-parent approved security.',
-      grid: 'md:col-span-1 md:row-span-1',
-      bg: 'bg-emerald-50/50',
+      description:
+        'Seamless mobile money, card checkout, and hassle-free 14-day size or taste exchanges.',
+      grid: 'sm:col-span-1 lg:col-span-2',
+      gradient:
+        'from-emerald-50/90 via-white to-teal-50/50 dark:from-emerald-950/30 dark:via-stone-900 dark:to-stone-900',
+      border: 'border-emerald-200/70 dark:border-emerald-800/40',
+      iconTint: '#10B981',
+      tag: 'Easy Exchanges',
+      metric: 'Encrypted M-Pesa & Card checkout',
     },
     {
       icon: ChatBubbleLeftRightIcon,
-      title: '24/7 Expert Advice',
-      description: 'Real humans (and pet lovers) ready to help you choose the perfect fit for your companion.',
-      grid: 'md:col-span-2 md:row-span-1',
-      bg: 'bg-amber-50/50',
-      tag: 'Always Here',
+      title: '24/7 Pet Care Concierge',
+      description:
+        'Not sure which harness size or kibble formula fits best? Chat directly with real pet specialists anytime.',
+      grid: 'sm:col-span-1 lg:col-span-3',
+      gradient:
+        'from-violet-50/90 via-white to-purple-50/50 dark:from-violet-950/30 dark:via-stone-900 dark:to-stone-900',
+      border: 'border-violet-200/70 dark:border-violet-800/40',
+      iconTint: secondaryColor,
+      tag: 'Real Humans',
+      metric: 'Avg. WhatsApp reply under 3 mins',
     },
     {
       icon: GiftIcon,
-      title: 'Loyalty Treats',
-      description: 'Earn points with every purchase for future surprises.',
-      grid: 'md:col-span-2 md:row-span-1',
-      bg: 'bg-purple-50/50',
+      title: 'Paw-Points & Birthday Treats',
+      description:
+        'Earn loyalty rewards on every bag of food or toy, plus a complimentary surprise on your pet’s birthday.',
+      grid: 'sm:col-span-1 lg:col-span-3',
+      gradient:
+        'from-sky-50/90 via-white to-cyan-50/50 dark:from-sky-950/30 dark:via-stone-900 dark:to-stone-900',
+      border: 'border-sky-200/70 dark:border-sky-800/40',
+      iconTint: '#0EA5E9',
+      tag: 'VIP Club',
+      metric: '5% back in treat credits',
     },
   ];
 
   return (
-    <section className="relative bg-white py-24 overflow-hidden">
-      <div className="container mx-auto px-6">
-        
-        {/* Header: Centered & Welcoming */}
-        <div className="flex flex-col md:flex-row items-end justify-between gap-6 mb-16">
+    <section
+      aria-label="Why Pet Parents Choose Us"
+      className="relative bg-white dark:bg-stone-950 py-16 sm:py-24 lg:py-28 transition-colors duration-500 overflow-hidden"
+    >
+      {/* Subtle Ambient Corner Glows */}
+      <div
+        className="absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full blur-[130px] opacity-15 pointer-events-none"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div
+        className="absolute -bottom-24 -right-24 w-[420px] h-[420px] rounded-full blur-[140px] opacity-15 pointer-events-none"
+        style={{ backgroundColor: secondaryColor }}
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 relative z-10">
+        {/* Section Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-16">
           <div className="max-w-2xl">
-            <motion.div 
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="flex items-center gap-2 mb-4"
-            >
-              <div className="h-px w-8 bg-slate-300" />
-              <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Our Promise to You</span>
-            </motion.div>
-            <motion.h2 
-              initial={{ opacity: 0, y: 20 }}
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="text-4xl md:text-5xl font-black text-slate-900 leading-tight"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-50 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 shadow-2xs mb-4"
             >
-              Giving your pet the <br />
-              <span className="italic font-serif font-light" style={{ color: primaryColor }}>best life possible.</span>
-            </motion.h2>
+              <SparklesIcon className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
+              <EditableElement
+                targetId="home.features.badge"
+                componentKey="StoreFeaturesSection"
+                elementKey="badge"
+                label="Features Section Badge"
+                inline
+              >
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.22em] text-stone-500 dark:text-stone-400">
+                  Our Promise to Pet Parents
+                </span>
+              </EditableElement>
+            </motion.div>
+
+            <EditableElement
+              targetId="home.features.heading"
+              componentKey="StoreFeaturesSection"
+              elementKey="heading"
+              label="Features Section Heading"
+            >
+              <motion.h2
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="text-3xl sm:text-5xl lg:text-6xl font-black text-stone-900 dark:text-white leading-[1.06] tracking-tight"
+              >
+                Giving your pet the{' '}
+                <span
+                  className="block sm:inline font-serif italic font-bold"
+                  style={{ color: primaryColor }}
+                >
+                  best life possible.
+                </span>
+              </motion.h2>
+            </EditableElement>
           </div>
-          
-          <motion.p 
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            className="text-slate-500 font-medium max-w-xs text-left md:text-right"
+
+          <EditableElement
+            targetId="home.features.subtext"
+            componentKey="StoreFeaturesSection"
+            elementKey="subtext"
+            label="Features Section Subtext"
+            type="textarea"
           >
-            We don&apos;t just sell products; we curate experiences that strengthen the bond between you and your best friend.
-          </motion.p>
+            <motion.p
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              className="text-stone-600 dark:text-stone-400 text-sm sm:text-base font-medium leading-relaxed max-w-md lg:text-right"
+            >
+              We don&apos;t just stock shelves—we curate joyful, safe, and durable essentials that deepen the bond with your best friend.
+            </motion.p>
+          </EditableElement>
         </div>
 
-        {/* Feature Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 auto-rows-[240px]">
+        {/* Balanced 6-Column Bento Grid (3 cards on top row, 2 wider cards on bottom row) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 sm:gap-5 lg:gap-6">
           {features.map((feature, index) => {
             const Icon = feature.icon;
 
@@ -110,48 +180,52 @@ export default function StoreFeatures({
                 key={feature.title}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                whileHover={{ y: -5 }}
-                className={`group relative p-8 rounded-[2.5rem] overflow-hidden border border-slate-100 transition-all duration-500 hover:shadow-xl hover:shadow-slate-200/50 ${feature.grid} ${feature.bg}`}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: index * 0.07 }}
+                whileHover={{ y: -4 }}
+                className={`group relative p-6 sm:p-8 rounded-[2rem] sm:rounded-[2.25rem] overflow-hidden bg-gradient-to-br ${feature.gradient} border ${feature.border} transition-all duration-300 hover:shadow-[0_20px_45px_-12px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_20px_45px_-12px_rgba(0,0,0,0.45)] flex flex-col justify-between min-h-[230px] sm:min-h-[250px] ${feature.grid}`}
               >
-                {/* Decorative Pattern Background */}
-                <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-125 transition-transform duration-700">
-                   <FaceSmileIcon className="w-32 h-32" />
+                {/* Oversized Thematic Watermark Icon */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -bottom-6 -right-6 opacity-[0.045] dark:opacity-[0.06] group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-700 pointer-events-none"
+                >
+                  <Icon className="w-40 h-40 sm:w-44 sm:h-44" />
                 </div>
 
-                <div className="relative z-10 h-full flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div 
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center bg-white shadow-sm"
-                        style={{ color: primaryColor }}
-                      >
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      
-                      {feature.tag && (
-                        <span className="text-[10px] font-black uppercase tracking-widest bg-white/80 backdrop-blur-md px-3 py-1 rounded-full text-slate-600 border border-white">
-                          {feature.tag}
-                        </span>
-                      )}
-                    </div>
-                    
-                    <EditableElement
-                      targetId={`home.features.items.${index}.title`}
-                      componentKey="StoreFeaturesSection"
-                      elementKey="title"
-                      label={`Feature ${index + 1} Title`}
-                      defaultValue={feature.title}
+                {/* Top Row: Icon Badge + Tag */}
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-3 mb-5">
+                    <div
+                      className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center bg-white dark:bg-stone-800 shadow-sm border border-stone-100 dark:border-stone-700/70 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3"
+                      style={{ color: feature.iconTint }}
                     >
-                      {(val) => (
-                        <h3 className="text-xl font-bold text-slate-900 mb-2">
-                          {val ?? feature.title}
-                        </h3>
-                      )}
-                    </EditableElement>
+                      <Icon className="w-6 h-6" />
+                    </div>
+
+                    {feature.tag && (
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] bg-white/90 dark:bg-stone-800/90 backdrop-blur-xs px-3 py-1.5 rounded-full text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-700 shadow-2xs">
+                        {feature.tag}
+                      </span>
+                    )}
                   </div>
 
+                  {/* Card Title */}
+                  <EditableElement
+                    targetId={`home.features.items.${index}.title`}
+                    componentKey="StoreFeaturesSection"
+                    elementKey="title"
+                    label={`Feature ${index + 1} Title`}
+                    defaultValue={feature.title}
+                  >
+                    {(val) => (
+                      <h3 className="font-serif italic font-bold text-2xl sm:text-[1.65rem] text-stone-900 dark:text-white tracking-tight mb-2">
+                        {val ?? feature.title}
+                      </h3>
+                    )}
+                  </EditableElement>
+
+                  {/* Card Description */}
                   <EditableElement
                     targetId={`home.features.items.${index}.description`}
                     componentKey="StoreFeaturesSection"
@@ -161,26 +235,25 @@ export default function StoreFeatures({
                     defaultValue={feature.description}
                   >
                     {(val) => (
-                      <p className="text-slate-600 text-sm font-medium leading-relaxed max-w-[280px]">
+                      <p className="text-stone-600 dark:text-stone-300 text-sm font-medium leading-relaxed max-w-md">
                         {val ?? feature.description}
                       </p>
                     )}
                   </EditableElement>
                 </div>
 
-                {/* Corner Sparkle */}
-                <div className="absolute top-4 right-4 text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <SparklesIcon className="w-5 h-5 animate-pulse" />
+                {/* Bottom Trust Proof Footer */}
+                <div className="relative z-10 mt-6 pt-4 border-t border-stone-200/60 dark:border-stone-800/80 flex items-center gap-2 text-xs font-bold text-stone-500 dark:text-stone-400">
+                  <CheckBadgeIcon
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: feature.iconTint }}
+                  />
+                  <span>{feature.metric}</span>
                 </div>
               </motion.div>
             );
           })}
         </div>
-      </div>
-
-      {/* Subtle Floating Pet Icons in Background */}
-      <div className="absolute top-20 right-10 opacity-[0.03] rotate-12 pointer-events-none">
-        <HeartIcon className="w-64 h-64" />
       </div>
     </section>
   );

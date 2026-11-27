@@ -13,9 +13,9 @@
  * - Provides graceful fallback to /offline or /offline.html with an interactive "Retry Connection" button.
  */
 
-const SHELL_CACHE = "salesmanpro-shell-v5";
-const RSC_CACHE = "salesmanpro-rsc-v5";
-const STATIC_CACHE = "salesmanpro-static-v5";
+const SHELL_CACHE = "salesmanpro-shell-v6";
+const RSC_CACHE = "salesmanpro-rsc-v6";
+const STATIC_CACHE = "salesmanpro-static-v6";
 const PRECACHE_URLS = ["/", "/offline", "/offline.html"];
 
 // Install: Precache essential shell routes with per-item fault tolerance
@@ -73,6 +73,12 @@ self.addEventListener("fetch", (event) => {
 
   // Ignore webpack HMR / live reload sockets
   if (url.pathname.includes("webpack-hmr")) return;
+
+  // In local next dev (localhost/127.0.0.1), /_next/static/ chunk URLs are not content-hashed,
+  // so Cache-First would serve stale bundles across edits and server restarts.
+  const isLocalDev =
+    self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
+  if (isLocalDev && url.pathname.startsWith("/_next/static/")) return;
 
   // 1. Static Immutable Assets (/_next/static/*, /icons/*, /favicons/*, fonts, CSS): Cache-First
   const isStaticAsset =

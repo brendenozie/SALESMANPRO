@@ -323,9 +323,15 @@ const ProductCard = ({ item }: { item: MarketListingForm }) => {
     const key = (sec.component || sec.id || sec.type || '').toLowerCase();
 
     if (key.includes('hero') || key.includes('heroslider')) {
+      const resolvedHeroSlides =
+        heroSlides && heroSlides.length > 0
+          ? heroSlides
+          : sec.content?.heroSlides && sec.content.heroSlides.length > 0
+            ? sec.content.heroSlides
+            : heroSlides;
       return (
         <div id={sec.id || "section-hero"} data-editor-section={sec.id || "hero"} data-editor-component="HeroSlider" key={sec.id || idx}>
-          <HeroSlider heroSlides={sec.content?.heroSlides || heroSlides} themeSettings={themeSettings} />
+          <HeroSlider heroSlides={resolvedHeroSlides} themeSettings={themeSettings} />
         </div>
       );
     }

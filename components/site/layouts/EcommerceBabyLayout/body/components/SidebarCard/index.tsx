@@ -3,31 +3,41 @@
 import React from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Image from 'next/image';
+import Link from 'next/link';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 
-const loader = ({ src, width }: { src: string; width: number }) => `${src}?w=${width}&q=75`;
+interface SidebarCardProps {
+  title: string;
+  subtitle: string;
+  badge?: string;
+  href?: string;
+  img: string;
+  lightBg: string;
+  accentColor?: string;
+}
 
-function SidebarCard({ title, subtitle, img, color }: any) {
-  // Mouse tracking for subtle 3D tilt effect
+export default function SidebarCard({
+  title,
+  subtitle,
+  badge,
+  href = '/babyecommerce/products',
+  img,
+  lightBg,
+  accentColor = '#18181B',
+}: SidebarCardProps) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
 
-  const mouseXSpring = useSpring(x);
-  const mouseYSpring = useSpring(y);
+  const mouseXSpring = useSpring(x, { stiffness: 150, damping: 20 });
+  const mouseYSpring = useSpring(y, { stiffness: 150, damping: 20 });
 
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["7deg", "-7deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-7deg", "7deg"]);
+  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ['4deg', '-4deg']);
+  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ['-4deg', '4deg']);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    const xPct = mouseX / width - 0.5;
-    const yPct = mouseY / height - 0.5;
-    x.set(xPct);
-    y.set(yPct);
+    x.set((e.clientX - rect.left) / rect.width - 0.5);
+    y.set((e.clientY - rect.top) / rect.height - 0.5);
   };
 
   const handleMouseLeave = () => {
@@ -36,63 +46,95 @@ function SidebarCard({ title, subtitle, img, color }: any) {
   };
 
   return (
-    <motion.div 
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{ 
-        rotateX, 
-        rotateY, 
-        transformStyle: "preserve-3d",
-        backgroundColor: color 
-      }}
-      whileHover={{ y: -10 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="group min-w-[300px] lg:min-w-full flex-1 relative rounded-[3rem] p-10 overflow-hidden snap-center cursor-pointer border border-white/20 dark:border-zinc-800/50 shadow-[0_20px_40px_rgba(0,0,0,0.04)] dark:shadow-none"
+    <Link
+      href={href}
+      className="flex-none xl:flex-1 w-[80vw] sm:w-[48%] xl:w-full min-w-[240px] xl:min-w-0 snap-center block focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded-[2rem] xl:rounded-[2.5rem]"
     >
-      {/* --- AMBIENT BACKGROUND GLOW --- */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-white/40 dark:bg-white/5 blur-3xl rounded-full -mr-10 -mt-10 pointer-events-none" />
+      <motion.div
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          rotateX,
+          rotateY,
+          transformStyle: 'preserve-3d',
+          ['--card-bg' as any]: lightBg,
+        }}
+        whileHover={{ y: -4 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        className="
+          group relative isolate overflow-hidden
+          h-[210px] sm:h-[235px] xl:h-full
+          rounded-[2rem] xl:rounded-[2.5rem]
+          p-6 sm:p-7
+          bg-[var(--card-bg)] dark:bg-zinc-900
+          border border-zinc-200/60 dark:border-zinc-800
+          shadow-[0_12px_30px_rgba(0,0,0,0.03)]
+          flex flex-col justify-between
+        "
+      >
+        {/* AMBIENT GLOW */}
+        <div
+          className="absolute -top-10 -right-10 w-36 h-36 rounded-full blur-3xl opacity-25 pointer-events-none"
+          style={{ backgroundColor: accentColor }}
+        />
 
-      {/* --- CONTENT LAYER --- */}
-      <div className="relative z-20 h-full flex flex-col justify-between" style={{ transform: "translateZ(50px)" }}>
-        <div className="space-y-2">
-          <motion.p 
-            className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 group-hover:text-zinc-500 transition-colors"
-          >
+        {/* TEXT HEADER */}
+        <div
+          className="relative z-20 max-w-[62%] space-y-1.5"
+          style={{ transform: 'translateZ(30px)' }}
+        >
+          {badge && (
+            <span
+              className="inline-block text-[9px] font-extrabold uppercase tracking-[0.16em] px-2.5 py-0.5 rounded-full bg-white/85 dark:bg-zinc-800 shadow-2xs"
+              style={{ color: accentColor }}
+            >
+              {badge}
+            </span>
+          )}
+
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400 pt-1">
             {subtitle}
-          </motion.p>
-          <h3 className="text-2xl font-serif italic text-zinc-900 dark:text-white leading-tight tracking-tighter">
+          </p>
+
+          <h3 className="text-2xl xl:text-[1.75rem] font-serif italic text-zinc-900 dark:text-white leading-tight">
             {title}
           </h3>
         </div>
 
-        {/* --- DISCOVER ACTION --- */}
-        <div className="mt-12 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-zinc-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-900 shadow-lg group-hover:scale-110 transition-transform">
-            <ArrowRightIcon className="w-4 h-4" />
+        {/* ACTION CTA */}
+        <div
+          className="relative z-20 flex items-center gap-2.5"
+          style={{ transform: 'translateZ(30px)' }}
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-900 shadow-md group-hover:scale-110 transition-transform">
+            <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </div>
-          <span className="text-[9px] font-black uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0 dark:text-white">
-            Discover
+          <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-700 dark:text-zinc-300 opacity-80 group-hover:opacity-100 transition-opacity">
+            Shop Now
           </span>
         </div>
-      </div>
 
-      {/* --- THE STAR PRODUCT (IMAGE) --- */}
-      <motion.div 
-        style={{ transform: "translateZ(100px)" }}
-        className="absolute -right-6 -bottom-6 w-48 h-48 lg:w-56 lg:h-56 drop-shadow-[0_40px_40px_rgba(0,0,0,0.2)] group-hover:drop-shadow-[0_60px_60px_rgba(0,0,0,0.3)] transition-all duration-700"
-      >
-        <Image decoding="async" 
-          src={img} 
-          alt={title} 
-          fill 
-          className="object-contain transition-transform duration-700 group-hover:scale-110 group-hover:-rotate-6" 
-        />
+        {/* CIRCULAR / PILL CROPPED PRODUCT PREVIEW */}
+        <motion.div
+          style={{ transform: 'translateZ(50px)' }}
+          className="
+            absolute right-3 bottom-3 sm:right-4 sm:bottom-4
+            w-28 h-28 sm:w-36 sm:h-36 xl:w-36 xl:h-36 2xl:w-44 2xl:h-44
+            rounded-[1.75rem] overflow-hidden
+            border-4 border-white dark:border-zinc-800
+            shadow-[0_15px_30px_rgba(0,0,0,0.12)]
+            pointer-events-none
+          "
+        >
+          <Image
+            src={img}
+            alt={`${title} ${subtitle}`}
+            fill
+            sizes="(max-width: 639px) 112px, 176px"
+            className="object-cover transition-transform duration-700 group-hover:scale-110"
+          />
+        </motion.div>
       </motion.div>
-
-      {/* --- FROSTED OVERLAY FOR DARK MODE --- */}
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent dark:from-zinc-900/10 pointer-events-none" />
-    </motion.div>
+    </Link>
   );
 }
-
-export default SidebarCard;

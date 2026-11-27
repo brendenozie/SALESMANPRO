@@ -1,68 +1,68 @@
 'use client';
+
+import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import { motion, Variants, AnimatePresence, useScroll, useSpring } from 'framer-motion';
+import Image from 'next/image';
+import Link from 'next/link';
+import { IStoreCategory, ISubcategory } from '@/types/typings';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SparklesIcon,
+  ArrowRightIcon,
+  Squares2X2Icon,
+} from '@heroicons/react/24/outline';
 import { EditableElement } from '@/components/site/EditableElement';
 
-import React, { useMemo, useRef } from "react";
-import { motion, Variants, AnimatePresence } from "framer-motion";
-import Image from "next/image";
-import Link from "next/link";
-import { IStoreCategory, ISubcategory, StoreForm } from "@/types/typings";
-import { ChevronLeftIcon, ChevronRightIcon, SparklesIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
-
 /* -------------------------------------------------------------------------- */
-/* Helpers & Themes */
+/* Helpers & Nursery Pastel Themes                                            */
 /* -------------------------------------------------------------------------- */
 
-const customLoader = ({ src, width, quality }: any) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
-function safeSlug(value?: string, fallback = "category") {
+function safeSlug(value?: string, fallback = 'category') {
   if (!value) return fallback;
   return String(value)
     .toLowerCase()
     .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-_]/g, "");
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-_]/g, '');
 }
 
-/**
- * Premium, Soft Pastel Color Profiles perfectly suited for a boutique Baby Store.
- */
 function resolveCategoryTheme(index: number) {
   const themes = [
-    { 
-      bg: "bg-rose-50/80 dark:bg-rose-950/20", 
-      iconBg: "bg-rose-100 dark:bg-rose-900/40", 
-      text: "text-rose-600 dark:text-rose-300", 
-      border: "border-rose-100 dark:border-rose-900/30",
-      glow: "shadow-rose-200/50 dark:shadow-rose-950/50"
+    {
+      cardBg: 'from-rose-50/90 via-white to-rose-50/40 dark:from-rose-950/30 dark:via-zinc-900 dark:to-zinc-900',
+      pillBg: 'bg-rose-100/90 dark:bg-rose-900/50',
+      accentText: 'text-rose-600 dark:text-rose-300',
+      border: 'border-rose-200/60 dark:border-rose-800/40',
+      aura: '#FDA4AF',
     },
-    { 
-      bg: "bg-sky-50/80 dark:bg-sky-950/20", 
-      iconBg: "bg-sky-100 dark:bg-sky-900/40", 
-      text: "text-sky-600 dark:text-sky-300", 
-      border: "border-sky-100 dark:border-sky-900/30",
-      glow: "shadow-sky-200/50 dark:shadow-sky-950/50"
+    {
+      cardBg: 'from-sky-50/90 via-white to-sky-50/40 dark:from-sky-950/30 dark:via-zinc-900 dark:to-zinc-900',
+      pillBg: 'bg-sky-100/90 dark:bg-sky-900/50',
+      accentText: 'text-sky-600 dark:text-sky-300',
+      border: 'border-sky-200/60 dark:border-sky-800/40',
+      aura: '#7DD3FC',
     },
-    { 
-      bg: "bg-purple-50/80 dark:bg-purple-950/20", 
-      iconBg: "bg-purple-100 dark:bg-purple-900/40", 
-      text: "text-purple-600 dark:text-purple-300", 
-      border: "border-purple-100 dark:border-purple-900/30",
-      glow: "shadow-purple-200/50 dark:shadow-purple-950/50"
+    {
+      cardBg: 'from-amber-50/90 via-white to-amber-50/40 dark:from-amber-950/30 dark:via-zinc-900 dark:to-zinc-900',
+      pillBg: 'bg-amber-100/90 dark:bg-amber-900/50',
+      accentText: 'text-amber-700 dark:text-amber-300',
+      border: 'border-amber-200/60 dark:border-amber-800/40',
+      aura: '#FCD34D',
     },
-    { 
-      bg: "bg-amber-50/80 dark:bg-amber-950/20", 
-      iconBg: "bg-amber-100 dark:bg-amber-900/40", 
-      text: "text-amber-600 dark:text-amber-300", 
-      border: "border-amber-100 dark:border-amber-900/30",
-      glow: "shadow-amber-200/50 dark:shadow-amber-950/50"
+    {
+      cardBg: 'from-emerald-50/90 via-white to-emerald-50/40 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-zinc-900',
+      pillBg: 'bg-emerald-100/90 dark:bg-emerald-900/50',
+      accentText: 'text-emerald-700 dark:text-emerald-300',
+      border: 'border-emerald-200/60 dark:border-emerald-800/40',
+      aura: '#6EE7B7',
     },
-    { 
-      bg: "bg-emerald-50/80 dark:bg-emerald-950/20", 
-      iconBg: "bg-emerald-100 dark:bg-emerald-900/40", 
-      text: "text-emerald-600 dark:text-emerald-300", 
-      border: "border-emerald-100 dark:border-emerald-900/30",
-      glow: "shadow-emerald-200/50 dark:shadow-emerald-950/50"
+    {
+      cardBg: 'from-violet-50/90 via-white to-violet-50/40 dark:from-violet-950/30 dark:via-zinc-900 dark:to-zinc-900',
+      pillBg: 'bg-violet-100/90 dark:bg-violet-900/50',
+      accentText: 'text-violet-600 dark:text-violet-300',
+      border: 'border-violet-200/60 dark:border-violet-800/40',
+      aura: '#C4B5FD',
     },
   ];
   return themes[index % themes.length];
@@ -72,88 +72,147 @@ const containerVariants: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
+    transition: { staggerChildren: 0.07, delayChildren: 0.05 },
   },
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 30, scale: 0.95 },
-  visible: { 
-    opacity: 1, 
+  hidden: { opacity: 0, y: 24, scale: 0.96 },
+  visible: {
+    opacity: 1,
     y: 0,
-    scale: 1, 
-    transition: { type: "spring", stiffness: 110, damping: 16 } 
+    scale: 1,
+    transition: { type: 'spring', stiffness: 120, damping: 18 },
   },
 };
 
 /* -------------------------------------------------------------------------- */
-/* Components */
+/* Category Card                                                              */
 /* -------------------------------------------------------------------------- */
 
-function CategoryCard({ cat, index }: { cat: IStoreCategory; index: number }) {
+function CategoryCard({
+  cat,
+  index,
+  fullWidth = false,
+}: {
+  cat: IStoreCategory;
+  index: number;
+  fullWidth?: boolean;
+}) {
   const theme = resolveCategoryTheme(index);
-  const catSlug = safeSlug(cat.displayName || "category");
-  const imageUrl = cat.image || cat.category?.image || "https://images.unsplash.com/photo-1595113316349-9fa4ee24f884?auto=format&fit=crop&w=800&q=80";
+  const catSlug = safeSlug(cat.displayName || 'category');
+  const categoryParam = cat.categoryId || cat.category?.id || catSlug;
+  const imageUrl =
+    cat.image ||
+    cat.category?.image ||
+    'https://images.unsplash.com/photo-1595113316349-9fa4ee24f884?auto=format&fit=crop&w=800&q=80';
+
+  const subCount =
+    cat.subcategories?.filter((s) => s.visible ?? true).length || 0;
 
   return (
-    <motion.div variants={cardVariants} className="flex-shrink-0 group py-4">
+    <motion.div
+      variants={cardVariants}
+      className={fullWidth ? 'w-full' : 'flex-shrink-0 w-[235px] sm:w-[265px] lg:w-[285px]'}
+    >
       <Link
-        href={`/babyecommerce/products?category=${cat.categoryId || cat.category?.id || catSlug}`}
-        className="flex flex-col items-center w-48 md:w-60 block"
+        href={`/babyecommerce/products?category=${categoryParam}`}
+        className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded-[2.25rem]"
       >
-        <div className={`relative w-full aspect-[4/5] rounded-[3rem] ${theme.bg} border ${theme.border} backdrop-blur-sm transition-all duration-500 ease-out group-hover:shadow-2xl ${theme.glow} group-hover:-translate-y-3 flex flex-col items-center justify-between p-7 text-center overflow-visible`}>
-          
-          {/* Enhanced Magic Aura backdrop */}
-          <div className={`absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 rounded-full ${theme.iconBg} opacity-30 blur-2xl group-hover:scale-130 group-hover:opacity-50 transition-all duration-700`} />
-          
-          {/* Floating Product Image Container */}
-          <div className="relative w-32 h-32 md:w-36 md:h-36 mt-2 transition-all duration-500 ease-out group-hover:scale-110 group-hover:-translate-y-4 drop-shadow-xl z-10">
-            <Image decoding="async"
+        <div
+          className={`relative h-full rounded-[2.25rem] bg-gradient-to-b ${theme.cardBg} border ${theme.border} p-5 sm:p-6 transition-all duration-500 ease-out group-hover:-translate-y-2 group-hover:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.08)] dark:group-hover:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)] flex flex-col items-center text-center overflow-hidden`}
+        >
+          {/* Ambient Pastel Glow */}
+          <div
+            className="absolute top-12 left-1/2 -translate-x-1/2 w-36 h-36 rounded-full blur-3xl opacity-25 group-hover:opacity-45 group-hover:scale-125 transition-all duration-700 pointer-events-none"
+            style={{ backgroundColor: theme.aura }}
+          />
+
+          {/* Top Metadata Pill */}
+          <div className="w-full flex items-center justify-between mb-3 relative z-10">
+            <span
+              className={`text-[10px] font-extrabold uppercase tracking-[0.16em] px-3 py-1 rounded-full ${theme.pillBg} ${theme.accentText}`}
+            >
+              {subCount > 0 ? `${subCount} Collections` : 'Featured'}
+            </span>
+            <span className="w-8 h-8 rounded-full bg-white/80 dark:bg-zinc-800/80 border border-zinc-200/50 dark:border-zinc-700/60 flex items-center justify-center text-zinc-500 dark:text-zinc-300 group-hover:bg-zinc-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-zinc-900 transition-colors duration-300">
+              <ArrowRightIcon className="w-3.5 h-3.5 -rotate-45 group-hover:rotate-0 transition-transform duration-300" />
+            </span>
+          </div>
+
+          {/* Arched Studio Portrait Image */}
+          <div className="relative w-36 h-40 sm:w-44 sm:h-48 my-2 rounded-t-full rounded-b-[1.75rem] overflow-hidden border-4 border-white dark:border-zinc-800 shadow-[0_14px_30px_rgba(0,0,0,0.08)] bg-white dark:bg-zinc-800 z-10">
+            <Image
+              decoding="async"
               src={imageUrl}
-              alt={cat.displayName || "Category"}
+              alt={cat.displayName || 'Category'}
               fill
-              className="object-contain"
+              sizes="(max-width: 639px) 144px, 176px"
+              className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-110"
             />
           </div>
 
-          {/* Typography Footer */}
-          <div className="w-full z-10 mt-auto">
-             <EditableElement
-              targetId="home.categories.title"
+          {/* Category Title & Action Prompt */}
+          <div className="w-full mt-4 pt-2 z-10">
+            <EditableElement
+              targetId={`home.categories.items.${index}.title`}
               componentKey="CategorySection"
               elementKey="title"
-              label="CategorySection Title"
+              label="Category Title"
             >
-              <h3 className="font-extrabold tracking-tight text-base md:text-xl text-zinc-800 dark:text-zinc-100 leading-tight">
+              <h3 className="font-serif italic font-bold text-xl sm:text-2xl text-zinc-900 dark:text-white leading-snug tracking-tight">
                 {cat.displayName}
-             </h3>
+              </h3>
             </EditableElement>
-             <div className="mt-2 overflow-hidden h-5 flex justify-center items-center gap-1">
-                <span className={`text-[11px] font-black uppercase tracking-widest ${theme.text} transform translate-y-6 group-hover:translate-y-0 transition-all duration-500 flex items-center gap-1`}>
-                  Explore <ArrowRightIcon className="h-3 w-3" />
-                </span>
-             </div>
+
+            <div className="mt-2 flex items-center justify-center gap-1.5">
+              <span
+                className={`text-[11px] font-extrabold uppercase tracking-[0.18em] ${theme.accentText} opacity-80 group-hover:opacity-100 transition-opacity`}
+              >
+                Shop Collection
+              </span>
+              <ArrowRightIcon
+                className={`w-3.5 h-3.5 ${theme.accentText} transition-transform duration-300 group-hover:translate-x-1`}
+              />
+            </div>
           </div>
         </div>
       </Link>
     </motion.div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Subcategory Pill                                                           */
+/* -------------------------------------------------------------------------- */
 
 function SubcategoryPill({ sub, index }: { sub: ISubcategory; index: number }) {
   const theme = resolveCategoryTheme(index);
   return (
-    <motion.div variants={cardVariants} whileHover={{ y: -4, scale: 1.02 }} className="h-full">
-      <Link href={`/babyecommerce/products?subcategory=${sub.slug || sub.name}`} className="block h-full">
-        <div className="relative h-full bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800/80 p-5 rounded-[2rem] shadow-sm transition-all duration-300 hover:shadow-xl hover:shadow-zinc-200/40 dark:hover:shadow-none flex items-center justify-between overflow-hidden">
-          <div className={`absolute inset-0 opacity-0 group-hover:opacity-5 transition-opacity ${theme.bg}`} />
-          
-          <span className="font-bold text-sm text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
-            {sub.name}
-          </span>
-          
-          <div className={`w-9 h-9 rounded-xl ${theme.iconBg} flex items-center justify-center transition-transform duration-300 group-hover:translate-x-1`}>
-            <ArrowRightIcon className={`h-4 w-4 ${theme.text}`} />
+    <motion.div
+      variants={cardVariants}
+      whileHover={{ y: -3 }}
+      className="h-full"
+    >
+      <Link
+        href={`/babyecommerce/products?subcategory=${sub.slug || safeSlug(sub.name)}`}
+        className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded-2xl"
+      >
+        <div className="relative h-full bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 px-5 py-4 rounded-2xl shadow-2xs transition-all duration-300 hover:shadow-md hover:border-zinc-300 dark:hover:border-zinc-700 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: theme.aura }}
+            />
+            <span className="font-bold text-sm text-zinc-700 dark:text-zinc-200 group-hover:text-zinc-950 dark:group-hover:text-white transition-colors truncate">
+              {sub.name}
+            </span>
+          </div>
+
+          <div
+            className={`w-8 h-8 rounded-xl ${theme.pillBg} flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:translate-x-0.5`}
+          >
+            <ArrowRightIcon className={`h-3.5 w-3.5 ${theme.accentText}`} />
           </div>
         </div>
       </Link>
@@ -161,9 +220,25 @@ function SubcategoryPill({ sub, index }: { sub: ISubcategory; index: number }) {
   );
 }
 
-export default function CategoriesSectionV5({ StoreCategory, themeSettings }: { StoreCategory: IStoreCategory[]; themeSettings: any }) {
+/* -------------------------------------------------------------------------- */
+/* Main Categories Section                                                    */
+/* -------------------------------------------------------------------------- */
+
+export default function CategoriesSectionV5({
+  StoreCategory,
+  themeSettings,
+}: {
+  StoreCategory: IStoreCategory[];
+  themeSettings: any;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const primaryColor = themeSettings?.primaryColor || '#F472B6';
+  const primaryColor = themeSettings?.primaryColor || '#FF8FA3';
+
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const { scrollXProgress } = useScroll({ container: scrollRef });
+  const scaleX = useSpring(scrollXProgress, { stiffness: 180, damping: 28 });
 
   const categoriesToShow = useMemo(() => {
     return (StoreCategory ?? [])
@@ -171,142 +246,220 @@ export default function CategoriesSectionV5({ StoreCategory, themeSettings }: { 
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   }, [StoreCategory]);
 
-  const isFew = categoriesToShow.length > 0 && categoriesToShow.length <= 4;
+  // Use a balanced responsive grid when <= 4 categories, carousel when > 4
+  const isGridMode = categoriesToShow.length > 0 && categoriesToShow.length <= 4;
 
   const subcategoriesForGrid = useMemo(() => {
-    if (!isFew) return [];
-    let list: ISubcategory[] = [];
+    const list: ISubcategory[] = [];
     categoriesToShow.forEach((cat) => {
       if (cat.subcategories) {
         list.push(...cat.subcategories.filter((s) => s.visible ?? true));
       }
     });
     return list.slice(0, 12);
-  }, [categoriesToShow, isFew]);
+  }, [categoriesToShow]);
 
-  const scroll = (direction: "left" | "right") => {
-    if (scrollRef.current) {
-      const { scrollLeft, clientWidth } = scrollRef.current;
-      const scrollTo = direction === "left" ? scrollLeft - clientWidth / 1.5 : scrollLeft + clientWidth / 1.5;
-      scrollRef.current.scrollTo({ left: scrollTo, behavior: "smooth" });
-    }
+  const updateScrollButtons = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
+
+  useEffect(() => {
+    updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons);
+    return () => window.removeEventListener('resize', updateScrollButtons);
+  }, [updateScrollButtons, categoriesToShow.length]);
+
+  const scroll = (direction: 'left' | 'right') => {
+    if (!scrollRef.current) return;
+    const { scrollLeft, clientWidth } = scrollRef.current;
+    const offset = clientWidth * 0.72;
+    scrollRef.current.scrollTo({
+      left: direction === 'left' ? scrollLeft - offset : scrollLeft + offset,
+      behavior: 'smooth',
+    });
   };
 
   if (categoriesToShow.length === 0) return null;
 
   return (
-    <section className="relative bg-[#FAF9F6] dark:bg-zinc-950 py-24 lg:py-32 transition-colors duration-500 overflow-hidden">
-      {/* Decorative Warm Baby-Store Gradients */}
-      <div 
-        className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[140px] -mr-48 -mt-48 opacity-25 mix-blend-multiply dark:mix-blend-normal transition-colors duration-1000"
+    <section
+      aria-label="Shop by Category"
+      className="relative bg-[#FAF9F6] dark:bg-zinc-950 py-16 sm:py-24 lg:py-28 transition-colors duration-500 overflow-hidden"
+    >
+      {/* Decorative Ambient Nursery Gradients */}
+      <div
+        className="absolute top-0 right-0 w-[520px] h-[520px] rounded-full blur-[140px] -mr-40 -mt-40 opacity-20 pointer-events-none"
         style={{ backgroundColor: primaryColor }}
       />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-sky-200 dark:bg-sky-900/30 rounded-full blur-[130px] -ml-48 -mb-48 opacity-25 mix-blend-multiply dark:mix-blend-normal" />
+      <div className="absolute bottom-0 left-0 w-[460px] h-[460px] bg-sky-200 dark:bg-sky-900/25 rounded-full blur-[130px] -ml-40 -mb-40 opacity-20 pointer-events-none" />
 
-      <div className="max-w-[1440px] mx-auto px-6 md:px-12 relative z-10">
-        
-        {/* Header Layout */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-8">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 relative z-10">
+        {/* Section Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-6">
           <div className="max-w-2xl">
-            <motion.div 
-              initial={{ opacity: 0, y: -10 }} 
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="flex items-center gap-2.5 mb-4"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 shadow-2xs mb-4"
             >
-              <div className="p-2 rounded-xl bg-white dark:bg-zinc-900 shadow-md">
-                <SparklesIcon className="h-4 w-4" style={{ color: primaryColor }} />
-              </div>
+              <SparklesIcon className="h-4 w-4" style={{ color: primaryColor }} />
               <EditableElement
-              targetId="home.categories.badge"
-              componentKey="CategorySection"
-              elementKey="badge"
-              label="CategorySection Badge"
-              inline
-            >
-              <span className="font-extrabold text-[11px] uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500">
-                {isFew ? "Handpicked Collections" : "Curated for Tiny Dreamers"}
-              </span>
-            </EditableElement>
+                targetId="home.categories.badge"
+                componentKey="CategorySection"
+                elementKey="badge"
+                label="Category Section Badge"
+                inline
+              >
+                <span className="font-extrabold text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
+                  {isGridMode ? 'Handpicked Collections' : 'Curated for Tiny Dreamers'}
+                </span>
+              </EditableElement>
             </motion.div>
-            <h2 className="text-4xl md:text-6xl font-black text-zinc-950 dark:text-white leading-[1.05] tracking-tight whitespace-pre-line">
-              {isFew ? "Pure Intent,\nSimple Choices" : "Explore Our\nLittle Worlds"}
-            </h2>
+
+            <EditableElement
+              targetId="home.categories.heading"
+              componentKey="CategorySection"
+              elementKey="heading"
+              label="Category Section Heading"
+            >
+              <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black text-zinc-900 dark:text-white leading-[1.06] tracking-tight">
+                {isGridMode ? (
+                  <>
+                    Pure Intent,{' '}
+                    <span className="font-serif italic font-bold text-zinc-700 dark:text-zinc-200">
+                      Simple Choices
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Explore Our{' '}
+                    <span className="font-serif italic font-bold text-zinc-700 dark:text-zinc-200">
+                      Little Worlds
+                    </span>
+                  </>
+                )}
+              </h2>
+            </EditableElement>
           </div>
 
-          {/* Navigation Handles */}
-          {!isFew && (
-            <div className="flex space-x-3 self-end">
-              <button
-                onClick={() => scroll("left")}
-                aria-label="Scroll Left"
-                className="w-14 h-14 rounded-2xl bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-100 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-950 dark:hover:bg-white hover:text-white dark:hover:text-zinc-950 transition-all duration-300 active:scale-95 shadow-sm"
-              >
-                <ChevronLeftIcon className="h-6 w-6" />
-              </button>
-              <button
-                onClick={() => scroll("right")}
-                aria-label="Scroll Right"
-                className="w-14 h-14 rounded-2xl text-white flex items-center justify-center hover:brightness-105 transition-all duration-300 active:scale-95 shadow-lg"
-                style={{ backgroundColor: primaryColor, boxShadow: `0 12px 24px -6px ${primaryColor}55` }}
-              >
-                <ChevronRightIcon className="h-6 w-6" />
-              </button>
-            </div>
-          )}
+          {/* Right Header Controls: Carousel Arrows or View All Link */}
+          <div className="flex items-center gap-3 self-start md:self-end">
+            <Link
+              href="/babyecommerce/products"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs font-extrabold uppercase tracking-widest text-zinc-700 dark:text-zinc-200 hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-900 transition-colors shadow-2xs"
+            >
+              <Squares2X2Icon className="w-4 h-4" />
+              <span>All Products</span>
+            </Link>
+
+            {!isGridMode && (
+              <div className="hidden sm:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scroll('left')}
+                  disabled={!canScrollLeft}
+                  aria-label="Scroll Left"
+                  className="w-12 h-12 rounded-2xl bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-950 dark:hover:bg-white hover:text-white dark:hover:text-zinc-950 disabled:opacity-35 disabled:pointer-events-none transition-all active:scale-95 shadow-2xs cursor-pointer"
+                >
+                  <ChevronLeftIcon className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scroll('right')}
+                  disabled={!canScrollRight}
+                  aria-label="Scroll Right"
+                  className="w-12 h-12 rounded-2xl text-white flex items-center justify-center hover:brightness-105 disabled:opacity-35 disabled:pointer-events-none transition-all active:scale-95 shadow-md cursor-pointer"
+                  style={{
+                    backgroundColor: primaryColor,
+                    boxShadow: `0 10px 22px -6px ${primaryColor}66`,
+                  }}
+                >
+                  <ChevronRightIcon className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Horizontal Carousel Viewport */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          ref={scrollRef}
-          className="flex overflow-x-auto scrollbar-hide space-x-6 md:space-x-8 pb-8 -mx-6 px-6 snap-x snap-mandatory"
-        >
-          {categoriesToShow.map((cat, idx) => (
-            <div key={cat.id || idx} className="snap-start">
-              <CategoryCard cat={cat} index={idx} />
-            </div>
-          ))}
-        </motion.div>
+        {/* Adaptive Showcase: Balanced Grid (<= 4 items) OR Smooth Carousel (> 4 items) */}
+        {isGridMode ? (
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.15 }}
+            className={`grid grid-cols-1 sm:grid-cols-2 ${
+              categoriesToShow.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+            } gap-5 sm:gap-6 lg:gap-8`}
+          >
+            {categoriesToShow.map((cat, idx) => (
+              <CategoryCard key={cat.id || idx} cat={cat} index={idx} fullWidth />
+            ))}
+          </motion.div>
+        ) : (
+          <>
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.1 }}
+              ref={scrollRef}
+              onScroll={updateScrollButtons}
+              className="flex overflow-x-auto scrollbar-hide gap-5 sm:gap-6 lg:gap-7 pb-6 -mx-4 px-4 sm:-mx-6 sm:px-6 snap-x snap-mandatory"
+            >
+              {categoriesToShow.map((cat, idx) => (
+                <div key={cat.id || idx} className="snap-start">
+                  <CategoryCard cat={cat} index={idx} />
+                </div>
+              ))}
+            </motion.div>
 
-        {/* Dynamic Nested Subcategory Pill Grid */}
+            {/* Real Scroll-Linked Progress Bar */}
+            <div className="mt-4 flex items-center justify-center">
+              <div className="h-1.5 w-32 sm:w-44 bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden">
+                <motion.div
+                  style={{ scaleX, transformOrigin: '0% 50%', backgroundColor: primaryColor }}
+                  className="h-full w-full rounded-full"
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Quick-Shop Subcategory Pill Directory */}
         <AnimatePresence>
-          {isFew && subcategoriesForGrid.length > 0 && (
-            <motion.div 
-              initial={{ opacity: 0, y: 30 }}
+          {subcategoriesForGrid.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="mt-16 pt-16 border-t border-zinc-200/60 dark:border-zinc-800/60"
+              className="mt-14 sm:mt-20 pt-10 sm:pt-14 border-t border-zinc-200/70 dark:border-zinc-800/70"
             >
-              <div className="flex items-center gap-4 mb-10">
-                <span className="font-extrabold text-[11px] uppercase tracking-[0.25em] text-zinc-400 dark:text-zinc-500 whitespace-nowrap">Dive Deeper</span>
+              <div className="flex items-center gap-4 mb-7 sm:mb-9">
+                <span className="font-extrabold text-[11px] uppercase tracking-[0.25em] text-zinc-400 dark:text-zinc-500 whitespace-nowrap">
+                  Quick Browse Essentials
+                </span>
                 <div className="h-px flex-1 bg-gradient-to-r from-zinc-200 dark:from-zinc-800 to-transparent" />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+
+              <motion.div
+                variants={containerVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true }}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4"
+              >
                 {subcategoriesForGrid.map((sub, idx) => (
                   <SubcategoryPill key={sub.id || idx} sub={sub} index={idx} />
                 ))}
-              </div>
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Micro-Interaction Scroll Track for Mobile Devices */}
-        {!isFew && (
-          <div className="md:hidden flex justify-center mt-4">
-            <div className="h-1 w-20 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
-              <motion.div 
-                animate={{ x: [-20, 50, -20] }}
-                transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
-                className="h-full w-8 rounded-full" 
-                style={{ backgroundColor: primaryColor }}
-              />
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

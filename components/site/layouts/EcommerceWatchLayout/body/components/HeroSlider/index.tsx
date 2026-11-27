@@ -1,24 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { 
-  ChevronLeftIcon, 
-  ChevronRightIcon, 
-  ArrowRightIcon, 
-  ClockIcon, 
+import React, { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion, PanInfo } from 'framer-motion';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ArrowRightIcon,
+  ClockIcon,
   ShieldCheckIcon,
-  SparklesIcon
+  SparklesIcon,
+  PauseIcon,
+  PlayIcon,
 } from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
 import { HeroSlide } from '@/types/typings';
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
 const autoAdvanceDelay = 7000;
+const swipeConfidenceThreshold = 5000;
 
 export interface HeroSliderProps {
   heroSlides: HeroSlide[] | null;
@@ -43,114 +43,163 @@ const defaultSlides: HeroSlide[] = [
     iconKey: null,
     videoLink: null,
     type: null,
-    endsAt: null
-  }
+    endsAt: null,
+  },
 ];
 
-// High-end staggered text animations variants
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.12, delayChildren: 0.1 }
-  }
+    transition: { staggerChildren: 0.1, delayChildren: 0.05 },
+  },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] } 
-  }
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] },
+  },
 };
 
 export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProps) {
   const { buildUrl, isEditorMode } = useEditableContent();
-  const slides = (heroSlides && heroSlides.length > 0 ? heroSlides : defaultSlides);
+  const slides = heroSlides && heroSlides.length > 0 ? heroSlides : defaultSlides;
+
   const [current, setCurrent] = useState(0);
-  const [direction, setDirection] = useState(1); // 1 = next, -1 = prev
+  const [direction, setDirection] = useState(1);
   const [isHovered, setIsHovered] = useState(false);
-  const primary = themeSettings?.primaryColor || '#C5A059'; 
+  const [isPaused, setIsPaused] = useState(false);
+
+  const primary = themeSettings?.primaryColor || '#C5A059';
+  const activeSlide = slides[current] || slides[0];
 
   const nextSlide = useCallback(() => {
     setDirection(1);
     setCurrent((prev) => (prev + 1) % slides.length);
   }, [slides.length]);
 
-  const prevSlide = () => {
+  const prevSlide = useCallback(() => {
     setDirection(-1);
     setCurrent((prev) => (prev - 1 + slides.length) % slides.length);
+  }, [slides.length]);
+
+  const goToSlide = (index: number) => {
+    if (index === current) return;
+    setDirection(index > current ? 1 : -1);
+    setCurrent(index);
   };
 
+  // Auto-advance timer
   useEffect(() => {
-    if (isHovered || isEditorMode) return;
+    if (isHovered || isPaused || isEditorMode || slides.length <= 1) return;
     const timer = setInterval(nextSlide, autoAdvanceDelay);
     return () => clearInterval(timer);
-  }, [nextSlide, isHovered, isEditorMode]);
+  }, [nextSlide, isHovered, isPaused, isEditorMode, slides.length]);
 
-  // Defensive parsing for dual-weight headline structures
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditorMode) return;
+      if (e.key === 'ArrowRight') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [nextSlide, prevSlide, isEditorMode]);
+
+  // Mobile swipe handler
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const swipePower = Math.abs(info.offset.x) * info.velocity.x;
+    if (swipePower < -swipeConfidenceThreshold || info.offset.x < -60) {
+      nextSlide();
+    } else if (swipePower > swipeConfidenceThreshold || info.offset.x > 60) {
+      prevSlide();
+    }
+  };
+
   const renderHeadline = (headlineStr: string = '') => {
     const parts = headlineStr.trim().split(' ');
     if (parts.length <= 1) {
       return <span className="font-serif italic font-light text-white">{headlineStr}</span>;
     }
     const firstWord = parts[0];
-    const internalRemainder = parts.slice(1).join(' ');
+    const remainder = parts.slice(1).join(' ');
     return (
       <>
-        <span className="font-serif italic font-light text-white">{firstWord}</span>
-        <br />
-        <span className="not-italic font-sans font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-400">
-          {internalRemainder}
+        <span className="font-serif italic font-light text-white/95 block sm:inline">
+          {firstWord}{' '}
+        </span>
+        <span className="not-italic font-sans font-extrabold uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-neutral-100 to-neutral-500 block mt-0.5">
+          {remainder}
         </span>
       </>
     );
   };
 
   return (
-    <section 
-      className="relative w-full bg-[#050505] min-h-[100svh] lg:h-screen flex items-center overflow-hidden pt-24 pb-32 lg:py-0"
+    <section
+      aria-roledescription="carousel"
+      aria-label="Featured Timepieces"
+      className="relative w-full bg-[#050505] min-h-[100svh] flex flex-col justify-between overflow-hidden pt-20 sm:pt-24 lg:pt-28 pb-6 sm:pb-8 select-none"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Editor Slide Switcher Toolbar */}
+      {/* Editor Mode Slide Switcher */}
       {isEditorMode && slides.length > 1 && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-amber-500/40 shadow-xl">
-          <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Edit Slide:</span>
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 bg-neutral-950/90 backdrop-blur-xl px-3.5 py-1.5 rounded-full border border-amber-500/40 shadow-2xl">
+          <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest mr-1">
+            Slide
+          </span>
           {slides.map((_, idx) => (
             <button
               key={idx}
               type="button"
-              onClick={() => {
-                setDirection(idx > current ? 1 : -1);
-                setCurrent(idx);
-              }}
-              className={`px-2 py-0.5 rounded text-xs font-bold transition-all ${
+              onClick={() => goToSlide(idx)}
+              className={`px-2.5 py-0.5 rounded-full text-xs font-bold transition-all ${
                 current === idx
-                  ? 'bg-amber-500 text-black shadow'
-                  : 'text-zinc-400 hover:text-white bg-white/5'
+                  ? 'bg-amber-500 text-black shadow-sm'
+                  : 'text-neutral-400 hover:text-white hover:bg-white/10'
               }`}
             >
-              #{idx + 1}
+              {idx + 1}
             </button>
           ))}
         </div>
       )}
 
-      {/* CINEMATIC LAYERED BACKDROPS */}
+      {/* AMBIENT LIGHTING & HOROLOGICAL BACKDROP */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div 
-          className="absolute top-0 right-0 w-full lg:w-1/2 h-full bg-gradient-to-b lg:bg-gradient-to-l opacity-40 mix-blend-screen transition-all duration-1000 blur-[120px]"
-          style={{ backgroundImage: `radial-gradient(circle at 70% 30%, ${primary}25, transparent 60%)` }}
+        {/* Dynamic Primary Spotlight */}
+        <motion.div
+          key={`glow-${current}`}
+          initial={{ opacity: 0.25, scale: 0.9 }}
+          animate={{ opacity: 0.45, scale: 1.05 }}
+          transition={{ duration: 1.8, ease: 'easeOut' }}
+          className="absolute -top-1/4 right-0 w-[120%] lg:w-[65%] h-[85%] rounded-full blur-[130px] mix-blend-screen"
+          style={{
+            background: `radial-gradient(circle at 65% 35%, ${primary}33 0%, transparent 65%)`,
+          }}
         />
-        <div className="absolute inset-0 bg-[radial-gradient(#ffffff03_1px,transparent_1px)] [background-size:24px_24px]" />
+        {/* Secondary Subtle Counter-Glow */}
+        <div
+          className="absolute -bottom-1/4 -left-1/4 w-[70%] h-[60%] rounded-full blur-[140px] opacity-20"
+          style={{
+            background: `radial-gradient(circle, ${primary}22 0%, transparent 70%)`,
+          }}
+        />
+        {/* Subtle Architectural Grid & Vignette */}
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff07_1px,transparent_1px)] [background-size:28px_28px]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050505]/60 via-transparent to-[#050505]" />
       </div>
-      
-      <div className="container mx-auto px-6 sm:px-8 relative z-10 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 xl:gap-16 items-center">
+
+      {/* MAIN CONTENT STAGE */}
+      <div className="container mx-auto px-5 sm:px-8 lg:px-12 relative z-10 flex-1 flex items-center my-auto py-4 lg:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 xl:gap-16 items-center w-full">
           
-          {/* LEFT CONTENT CONTAINER: EDITORIAL STYLE */}
+          {/* LEFT COLUMN: EDITORIAL TYPOGRAPHY & CONVERSION HUB */}
           <div className="lg:col-span-6 order-2 lg:order-1">
             <AnimatePresence mode="wait">
               <motion.div
@@ -159,81 +208,93 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                 initial="hidden"
                 animate="visible"
                 exit="hidden"
-                className="space-y-6 md:space-y-8 text-center lg:text-left"
+                className="space-y-5 sm:space-y-6 md:space-y-7 text-center lg:text-left"
               >
-                {/* Micro-Header Badge */}
-                <motion.div variants={itemVariants} className="flex items-center justify-center lg:justify-start gap-3.5">
-                  <div className="h-[1px] w-8 transition-all duration-500" style={{ backgroundColor: primary }} />
+                {/* Series Micro-Badge */}
+                <motion.div
+                  variants={itemVariants}
+                  className="inline-flex items-center justify-center lg:justify-start gap-3 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] backdrop-blur-md"
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full animate-pulse"
+                    style={{ backgroundColor: primary }}
+                  />
                   <EditableElement
                     targetId={`home.hero-slider.slides.${current}.badgeText`}
                     componentKey="HeroSlider"
                     elementKey="badgeText"
                     label="Slide Badge / Series"
-                    defaultValue={slides[current].badgeText || "Masterpiece Series"}
+                    defaultValue={activeSlide.badgeText || 'Masterpiece Series'}
                     inline
                   >
                     {(val) => (
-                      <span className="uppercase tracking-[0.35em] text-[10px] md:text-xs font-bold" style={{ color: primary }}>
+                      <span
+                        className="uppercase tracking-[0.28em] text-[10px] sm:text-[11px] font-semibold"
+                        style={{ color: primary }}
+                      >
                         {val}
                       </span>
                     )}
                   </EditableElement>
                 </motion.div>
 
-                {/* Main Heading Component */}
+                {/* Dual-Weight Editorial Headline */}
                 <EditableElement
                   targetId={`home.hero-slider.slides.${current}.headline`}
                   componentKey="HeroSlider"
                   elementKey="headline"
                   label="Headline"
-                  defaultValue={slides[current]?.headline}
+                  defaultValue={activeSlide?.headline}
                 >
                   {(val) => (
-                    <motion.h1 
+                    <motion.h1
                       variants={itemVariants}
-                      className="text-4xl sm:text-6xl md:text-7xl lg:text-[4.75rem] xl:text-[5.5rem] leading-[1.08] tracking-tight"
+                      className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] xl:text-[5rem] leading-[1.06] tracking-tight"
                     >
                       {renderHeadline(val)}
                     </motion.h1>
                   )}
                 </EditableElement>
 
-                {/* Subheading Content Description */}
+                {/* Description / Subline */}
                 <EditableElement
                   targetId={`home.hero-slider.slides.${current}.subline`}
                   componentKey="HeroSlider"
                   elementKey="subline"
                   label="Description / Subline"
                   type="textarea"
-                  defaultValue={slides[current]?.subline || 'Luxury timepiece configuration.'}
+                  defaultValue={activeSlide?.subline || 'Luxury timepiece configuration.'}
                 >
                   {(val) => (
-                    <motion.p 
+                    <motion.p
                       variants={itemVariants}
-                      className="text-neutral-400 text-base md:text-lg max-w-md lg:max-w-lg mx-auto lg:ml-0 leading-relaxed font-light"
+                      className="text-neutral-400 text-sm sm:text-base md:text-lg max-w-md lg:max-w-lg mx-auto lg:mx-0 leading-relaxed font-light"
                     >
                       {val}
                     </motion.p>
                   )}
                 </EditableElement>
 
-                {/* Interactive Action Hub */}
-                <motion.div variants={itemVariants} className="flex flex-wrap items-center justify-center lg:justify-start gap-6 pt-2">
+                {/* CTA & Price Lockup */}
+                <motion.div
+                  variants={itemVariants}
+                  className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 sm:gap-6 pt-1"
+                >
                   <EditableElement
                     targetId={`home.hero-slider.slides.${current}.ctaText`}
                     componentKey="HeroSlider"
                     elementKey="ctaText"
                     label="Call To Action Button"
-                    defaultValue={slides[current]?.ctaText || 'Shop Now'}
+                    defaultValue={activeSlide?.ctaText || 'Shop Now'}
                     inline
                   >
                     {(val) => (
                       <Link
-                        href={buildUrl(slides[current]?.ctaLink || '/watchecommerce/products')}
-                        className="group relative inline-flex items-center justify-center gap-3 text-black font-bold uppercase tracking-widest text-xs md:text-sm px-8 py-4 md:px-10 md:py-5 overflow-hidden transition-transform active:scale-[0.98] rounded-none shadow-xl"
+                        href={buildUrl(activeSlide?.ctaLink || '/watchecommerce/products')}
+                        className="group relative w-full sm:w-auto inline-flex items-center justify-center gap-3 text-black font-bold uppercase tracking-[0.2em] text-xs px-8 py-4 sm:px-9 sm:py-4.5 overflow-hidden transition-all duration-300 active:scale-[0.98] rounded-sm shadow-[0_10px_30px_-10px_rgba(197,160,89,0.4)] hover:shadow-[0_15px_35px_-8px_rgba(197,160,89,0.6)]"
                         style={{ backgroundColor: primary }}
                       >
-                        <span className="absolute inset-0 w-full h-full bg-white scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500 ease-out z-0" />
+                        <span className="absolute inset-0 w-full h-full bg-white scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500 ease-[0.16,1,0.3,1] z-0" />
                         <span className="relative z-10 transition-colors duration-300 group-hover:text-black">
                           {val}
                         </span>
@@ -241,53 +302,77 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                       </Link>
                     )}
                   </EditableElement>
-                  
-                  {slides[current].price && (
+
+                  {activeSlide.price && (
                     <EditableElement
                       targetId={`home.hero-slider.slides.${current}.price`}
                       componentKey="HeroSlider"
                       elementKey="price"
                       label="Slide Price"
-                      defaultValue={slides[current].price}
+                      defaultValue={activeSlide.price}
                       inline
                     >
                       {(val) => (
-                        <div className="text-white border-l border-neutral-800 pl-6 text-left">
-                          <p className="text-[10px] uppercase tracking-wider text-neutral-500 mb-0.5">Value Statement</p>
-                          <p className="text-xl md:text-2xl font-light font-mono tracking-tight text-neutral-100">{val}</p>
+                        <div className="flex sm:block items-center gap-3 sm:border-l sm:border-neutral-800 sm:pl-6 text-center sm:text-left">
+                          <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500 sm:mb-0.5">
+                            Starting At
+                          </p>
+                          <p className="text-xl sm:text-2xl font-light font-mono tracking-tight text-white">
+                            {val}
+                          </p>
                         </div>
                       )}
                     </EditableElement>
                   )}
                 </motion.div>
 
-                {/* Horizontal Baseline Security Trust Badges */}
-                <motion.div variants={itemVariants} className="grid grid-cols-2 gap-4 pt-6 border-t border-neutral-900 max-w-md mx-auto lg:ml-0">
-                  <div className="flex items-center justify-center lg:justify-start gap-2.5 text-neutral-400 text-[10px] md:text-xs uppercase tracking-widest font-medium">
-                    <ShieldCheckIcon className="w-4 h-4 shrink-0" style={{ color: primary }} /> 2 Year Warranty
+                {/* Horological Trust Guarantees */}
+                <motion.div
+                  variants={itemVariants}
+                  className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2.5 pt-4 sm:pt-5 border-t border-white/[0.07] max-w-md mx-auto lg:mx-0"
+                >
+                  <div className="flex items-center gap-2 text-neutral-400 text-[10px] sm:text-xs uppercase tracking-[0.16em] font-medium">
+                    <ShieldCheckIcon className="w-4 h-4 shrink-0" style={{ color: primary }} />
+                    <span>2-Year International Warranty</span>
                   </div>
-                  <div className="flex items-center justify-center lg:justify-start gap-2.5 text-neutral-400 text-[10px] md:text-xs uppercase tracking-widest font-medium">
-                    <SparklesIcon className="w-4 h-4 shrink-0" style={{ color: primary }} /> Certified Authentic
+                  <div className="flex items-center gap-2 text-neutral-400 text-[10px] sm:text-xs uppercase tracking-[0.16em] font-medium">
+                    <SparklesIcon className="w-4 h-4 shrink-0" style={{ color: primary }} />
+                    <span>Certified Authentic</span>
                   </div>
                 </motion.div>
               </motion.div>
             </AnimatePresence>
           </div>
 
-          {/* RIGHT CONTENT CONTAINER: VISUAL GALLERY MATRICES */}
+          {/* RIGHT COLUMN: INTERACTIVE VISUAL SHOWCASE */}
           <div className="lg:col-span-6 order-1 lg:order-2">
-            <div className="relative w-full aspect-square max-w-[320px] sm:max-w-[440px] lg:max-w-[500px] xl:max-w-[540px] mx-auto group">
+            <div className="relative w-full aspect-[4/4] sm:aspect-square max-w-[300px] sm:max-w-[420px] lg:max-w-[480px] xl:max-w-[530px] mx-auto group">
               
-              {/* Main Photo Card Component with Micro Ken-Burns Effect */}
-              <div className="w-full h-full rounded-2xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] bg-neutral-900 border border-neutral-800/60 relative">
+              {/* Outer Bezel Accent Ring */}
+              <div
+                className="absolute -inset-2.5 sm:-inset-3.5 rounded-3xl border border-white/[0.06] pointer-events-none transition-transform duration-700 group-hover:scale-[1.01]"
+              />
+              <div
+                className="absolute -top-3 -right-3 w-20 h-20 sm:w-28 sm:h-28 border-t-2 border-r-2 rounded-tr-2xl opacity-40 pointer-events-none transition-all duration-500 group-hover:opacity-80"
+                style={{ borderColor: primary }}
+              />
+
+              {/* Main Swipeable Showcase Card */}
+              <motion.div
+                drag={slides.length > 1 ? 'x' : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.18}
+                onDragEnd={handleDragEnd}
+                className="w-full h-full rounded-2xl overflow-hidden shadow-[0_30px_70px_-15px_rgba(0,0,0,0.95)] bg-neutral-900 border border-white/10 relative cursor-grab active:cursor-grabbing touch-pan-y"
+              >
                 <AnimatePresence initial={false} mode="popLayout" custom={direction}>
                   <motion.div
                     key={current}
                     custom={direction}
-                    initial={{ opacity: 0, scale: 1.08 }}
+                    initial={{ opacity: 0, scale: 1.07 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.85, ease: [0.25, 1, 0.5, 1] }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
                     className="absolute inset-0 w-full h-full"
                   >
                     <EditableElement
@@ -296,32 +381,41 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                       elementKey="imageUrl"
                       label="Slide Main Image"
                       type="image"
-                      defaultValue={slides[current].imageUrl}
+                      defaultValue={activeSlide.imageUrl}
                     >
                       {(val) => (
-                        <Image decoding="async"
+                        <Image
+                          decoding="async"
                           src={val}
-                          alt={slides[current].headline || 'Timepiece showcase'}
+                          alt={activeSlide.headline || 'Timepiece showcase'}
                           fill
-                          className="object-cover transition-transform duration-[6000ms] group-hover:scale-105"
+                          sizes="(max-width: 640px) 320px, (max-width: 1024px) 440px, 540px"
+                          className="object-cover pointer-events-none transition-transform duration-[7000ms] ease-out group-hover:scale-105"
                           priority
                         />
                       )}
                     </EditableElement>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15 pointer-events-none" />
                   </motion.div>
                 </AnimatePresence>
-              </div>
 
-              {/* Floating Picture-in-Picture Macro Product Card */}
+                {/* Mobile Swipe Hint Pill (Only visible on touch/small viewports when multiple slides exist) */}
+                {slides.length > 1 && (
+                  <div className="sm:hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[9px] uppercase tracking-widest text-neutral-300">
+                    Swipe
+                  </div>
+                )}
+              </motion.div>
+
+              {/* Floating Picture-in-Picture Macro Detail Card (Responsive across Mobile & Desktop) */}
               <AnimatePresence mode="wait">
-                <motion.div 
-                  key={current}
-                  initial={{ opacity: 0, y: 30, scale: 0.9 }}
+                <motion.div
+                  key={`pip-${current}`}
+                  initial={{ opacity: 0, y: 24, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -20, scale: 0.95 }}
-                  transition={{ duration: 0.6, delay: 0.2 }}
-                  className="absolute -left-4 -bottom-6 sm:-left-8 sm:-bottom-8 lg:-left-12 lg:-bottom-12 z-20 w-[42%] aspect-[4/5] bg-[#0c0c0c] border-4 sm:border-8 border-[#050505] shadow-[0_30px_60px_-10px_rgba(0,0,0,0.8)] rounded-md overflow-hidden hidden sm:block group/pip"
+                  exit={{ opacity: 0, y: -16, scale: 0.94 }}
+                  transition={{ duration: 0.55, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute -left-3 -bottom-4 sm:-left-7 sm:-bottom-7 lg:-left-10 lg:-bottom-10 z-20 w-[34%] sm:w-[38%] aspect-[4/5] bg-[#0a0a0a] border-[3px] sm:border-[6px] border-[#050505] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.95)] rounded-xl overflow-hidden group/pip ring-1 ring-white/10"
                 >
                   <div className="relative w-full h-full">
                     <EditableElement
@@ -330,96 +424,128 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                       elementKey="productImageUrl"
                       label="Slide Macro PIP Image"
                       type="image"
-                      defaultValue={slides[current].productImageUrl || slides[current].imageUrl}
+                      defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl}
                     >
                       {(val) => (
-                        <Image decoding="async"
+                        <Image
+                          decoding="async"
                           src={val}
-                          alt="Macro detail review"
+                          alt="Macro detail view"
                           fill
+                          sizes="(max-width: 640px) 120px, 200px"
                           className="object-cover transition-transform duration-700 group-hover/pip:scale-110"
                         />
                       )}
                     </EditableElement>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
-                    <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <ClockIcon className="w-5 h-5 mb-1" style={{ color: primary }} />
-                        <p className="text-[9px] text-white uppercase font-bold tracking-[0.18em] leading-none">Swiss Made</p>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
+                    <div className="absolute bottom-2 left-2.5 right-2.5 sm:bottom-3 sm:left-3.5 sm:right-3.5 flex items-center justify-between">
+                      <div>
+                        <ClockIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 mb-0.5" style={{ color: primary }} />
+                        <p className="text-[8px] sm:text-[9px] text-white uppercase font-bold tracking-[0.16em] leading-tight">
+                          Swiss Movement
+                        </p>
                       </div>
                     </div>
                   </div>
                 </motion.div>
               </AnimatePresence>
-
-              {/* Decorative Linear Frame Overlay */}
-              <div 
-                className="absolute -top-6 -right-6 w-32 h-32 border-t border-r rounded-tr-xl opacity-20 pointer-events-none transition-colors duration-500 hidden md:block" 
-                style={{ borderColor: primary }}
-              />
             </div>
           </div>
         </div>
+      </div>
 
-        {/* BOTTOM METRIC DASHBOARD & PANEL CONTROL ARRAYS */}
-        <div className="absolute bottom-6 left-6 right-6 lg:left-8 lg:right-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-neutral-900/60 pt-6">
+      {/* BOTTOM TELEMETRY & NAVIGATION DOCK */}
+      <div className="container mx-auto px-5 sm:px-8 lg:px-12 relative z-20 mt-4 sm:mt-6">
+        <div className="flex items-center justify-between gap-4 border-t border-white/[0.08] pt-4 sm:pt-5">
           
-          {/* Index Pills featuring Real-time Linear Micro-Timers */}
-          <div className="flex items-center gap-6 md:gap-8 order-2 sm:order-1">
-            {slides.map((_, i) => (
+          {/* Slide Progress Indicators */}
+          <div className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar py-1">
+            {slides.map((slide, i) => {
+              const isActive = current === i;
+              return (
+                <button
+                  key={slide.id || i}
+                  type="button"
+                  onClick={() => goToSlide(i)}
+                  aria-label={`Go to slide ${i + 1}`}
+                  aria-current={isActive ? 'true' : 'false'}
+                  className={`group relative pb-2.5 text-left transition-colors duration-300 shrink-0 ${
+                    isActive ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
+                  }`}
+                >
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[11px] font-mono tracking-tight font-semibold">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`text-[10px] uppercase font-bold tracking-[0.2em] transition-all duration-300 hidden md:inline-block ${
+                        isActive
+                          ? 'opacity-100 max-w-[140px] truncate'
+                          : 'opacity-0 max-w-0 overflow-hidden'
+                      }`}
+                    >
+                      {slide?.headline?.split(' ')[0] || 'Series'}
+                    </span>
+                  </div>
+
+                  {/* Animated Linear Progress Track */}
+                  <div className="absolute bottom-0 left-0 h-[2px] bg-white/10 w-full min-w-[28px] sm:min-w-[40px] overflow-hidden rounded-full">
+                    {isActive && (
+                      <motion.div
+                        key={`progress-${current}-${isPaused}-${isHovered}`}
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: isHovered || isPaused ? 0.35 : 1 }}
+                        transition={{
+                          duration: isHovered || isPaused ? 0.25 : autoAdvanceDelay / 1000,
+                          ease: 'linear',
+                        }}
+                        className="h-full w-full origin-left"
+                        style={{ backgroundColor: primary }}
+                      />
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tactile Playback & Stepper Controls */}
+          {slides.length > 1 && (
+            <div className="flex items-center bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-full p-1 shadow-xl shrink-0">
               <button
-                key={i}
-                onClick={() => {
-                  setDirection(i > current ? 1 : -1);
-                  setCurrent(i);
-                }}
-                className={`group relative pb-2 text-left transition-colors duration-300 ${current === i ? 'text-white' : 'text-neutral-600 hover:text-neutral-400'}`}
+                type="button"
+                onClick={() => setIsPaused((prev) => !prev)}
+                className="p-2 sm:p-2.5 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label={isPaused ? 'Play slideshow' : 'Pause slideshow'}
               >
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[10px] font-mono tracking-tight font-medium">0{i + 1}</span>
-                  <span className={`text-[10px] uppercase font-bold tracking-[0.2em] transition-all duration-300 hidden md:inline-block ${current === i ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2 w-0'}`}>
-                    {slides[i]?.headline?.split(' ')[0] || 'Series'}
-                  </span>
-                </div>
-                
-                {/* Visual Timer Progress Bar */}
-                <div className="absolute bottom-0 left-0 h-[2px] bg-neutral-800 w-full overflow-hidden">
-                  {current === i && (
-                    <motion.div 
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: isHovered ? 0.3 : 1 }}
-                      transition={{ 
-                        duration: isHovered ? 0.2 : (autoAdvanceDelay / 1000), 
-                        ease: "linear" 
-                      }}
-                      className="h-full w-full origin-left"
-                      style={{ backgroundColor: primary }}
-                    />
-                  )}
-                </div>
+                {isPaused ? (
+                  <PlayIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <PauseIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                )}
               </button>
-            ))}
-          </div>
 
-          {/* Stepper Navigation Buttons */}
-          <div className="flex gap-[1px] bg-neutral-900/80 backdrop-blur-md border border-neutral-800 rounded-none overflow-hidden order-1 sm:order-2 shadow-2xl">
-            <button 
-              onClick={prevSlide}
-              className="p-3.5 md:p-4.5 bg-transparent text-neutral-400 hover:bg-neutral-800 hover:text-white transition-all active:scale-95"
-              aria-label="Previous Slide"
-            >
-              <ChevronLeftIcon className="w-4 h-4 md:w-5 md:h-5" />
-            </button>
-            <div className="w-[1px] bg-neutral-800 self-stretch" />
-            <button 
-              onClick={nextSlide}
-              className="p-3.5 md:p-4.5 bg-transparent text-neutral-400 hover:bg-neutral-800 hover:text-white transition-all active:scale-95"
-              aria-label="Next Slide"
-            >
-              <ChevronRightIcon className="w-4 h-4 md:w-5 md:h-5" />
-            </button>
-          </div>
-          
+              <div className="w-[1px] h-4 bg-white/10 mx-0.5" />
+
+              <button
+                type="button"
+                onClick={prevSlide}
+                className="p-2 sm:p-2.5 rounded-full text-neutral-300 hover:text-white hover:bg-white/10 transition-all active:scale-90"
+                aria-label="Previous slide"
+              >
+                <ChevronLeftIcon className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={nextSlide}
+                className="p-2 sm:p-2.5 rounded-full text-neutral-300 hover:text-white hover:bg-white/10 transition-all active:scale-90"
+                aria-label="Next slide"
+              >
+                <ChevronRightIcon className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

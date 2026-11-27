@@ -57,7 +57,15 @@ export function ThemeSectionContainer({
   const enhanceElement = (content: React.ReactNode, section: any, index: number, matchedKey?: string) => {
     if (!React.isValidElement(content)) return content;
 
-    const childProps = (content.props as any) || {};
+    const isDomElement = typeof content.type === 'string';
+    const rawProps = (content.props as any) || {};
+    const innerChild = isDomElement ? rawProps.children : null;
+    const targetComponent =
+      isDomElement && React.isValidElement(innerChild) && typeof innerChild.type !== 'string'
+        ? (innerChild as React.ReactElement<any>)
+        : null;
+
+    const childProps = targetComponent ? (targetComponent.props as any) || {} : rawProps;
     const c = section.content && typeof section.content === 'object' && !Array.isArray(section.content)
       ? section.content
       : {};
@@ -110,7 +118,15 @@ export function ThemeSectionContainer({
         injections.promotions = c.promotions || c.items;
       }
 
-      const enhanced = React.cloneElement(content as React.ReactElement<any>, injections);
+      const enhanced = isDomElement
+        ? targetComponent
+          ? React.cloneElement(
+              content as React.ReactElement<any>,
+              rawProps['data-editor-section'] ? { key: section.id || index } : {},
+              React.cloneElement(targetComponent, injections)
+            )
+          : (content as React.ReactElement<any>)
+        : React.cloneElement(content as React.ReactElement<any>, injections);
 
       if (enhanced.props?.['data-editor-section']) {
         return React.cloneElement(enhanced, {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
@@ -8,278 +8,508 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import { useStoreContext } from '@/contexts/StoreContext';
 import Link from 'next/link';
 import Image from 'next/image';
-import QuickViewModal from '../QuickViewModal'; // Ensure your path matches your directory setup
+import QuickViewModal from '../QuickViewModal';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { resolveProductMedia } from '@/lib/product-media-resolver';
 import {
   ShoppingBagIcon,
   HeartIcon,
   PlusIcon,
   MinusIcon,
   EyeIcon,
+  XMarkIcon,
+  CheckIcon,
 } from '@heroicons/react/24/outline';
-import { VideoCameraIcon } from '@heroicons/react/24/solid';
-import { resolveProductMedia } from '@/lib/product-media-resolver';
-import UniversalQuickBuyDrawer from "@/components/site/shared/UniversalQuickBuyDrawer";
-import { BoltIcon } from "@heroicons/react/24/solid";
+import {
+  HeartIcon as HeartSolidIcon,
+  VideoCameraIcon,
+  BoltIcon,
+} from '@heroicons/react/24/solid';
 
-// Custom WhatsApp Icon Component
 const WhatsAppIcon = ({ className }: { className?: string }) => (
-  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
-    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.72.937 3.658 1.435 5.63 1.435h.008c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.763.46 3.484 1.335 5.002L2 22l5.164-1.355a9.923 9.923 0 0 0 4.867 1.242h.004c5.515 0 9.965-4.452 9.965-9.968 0-2.664-1.038-5.168-2.922-7.052A9.908 9.908 0 0 0 12.031 2Zm5.826 14.233c-.244.687-1.416 1.314-1.946 1.399-.52.082-1.163.117-1.87-.108-.431-.137-.984-.32-1.693-.625-2.976-1.285-4.918-4.274-5.068-4.472-.149-.198-1.21-1.61-1.21-3.071 0-1.462.766-2.18 1.038-2.477.272-.297.594-.371.792-.371.198 0 .396.002.57.01.183.009.428-.069.67.511.248.595.844 2.055.918 2.204.074.149.124.322.025.52-.099.198-.149.322-.297.496-.149.174-.312.388-.446.52-.149.149-.304.31-.131.607.174.297.772 1.273 1.657 2.062 1.138 1.015 2.098 1.33 2.395 1.479.297.149.471.124.644-.074.174-.198.743-.867.941-1.165.198-.297.396-.248.669-.149.272.099 1.732.817 2.029.966.297.149.496.223.57.347.074.124.074.719-.17 1.406Z" />
   </svg>
 );
 
 interface ProductCardProps {
   product: MarketListingForm;
+  /** Optional interval (ms) for automatic sequential photo cycling */
+  cycleIntervalMs?: number;
 }
 
-const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
-  const {
-    id,
-    name,
-    images = [],
-    brand,
-    sellingPrice,
-    finalPrice,
-    isNewArrival,
-    isDiscounted,
-  } = product;
+const ProductCard: React.FC<ProductCardProps> = React.memo(
+  ({ product, cycleIntervalMs = 2600 }) => {
+    const {
+      id,
+      name,
+      images = [],
+      brand,
+      sellingPrice,
+      finalPrice,
+      isNewArrival,
+      isDiscounted,
+    } = product;
 
-  const [isQuickBuyOpen, setIsQuickBuyOpen] = useState(false);
-  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+    const cardRef = useRef<HTMLElement | null>(null);
+    const [isInView, setIsInView] = useState(false);
+    const [isUserInteracting, setIsUserInteracting] = useState(false);
+    const [isQuickBuyOpen, setIsQuickBuyOpen] = useState(false);
+    const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+    const [isWishlisted, setIsWishlisted] = useState(false);
+    const [activeSlide, setActiveSlide] = useState(0);
+    const [isSizeDrawerOpen, setIsSizeDrawerOpen] = useState(false);
+    const [justAdded, setJustAdded] = useState(false);
 
-  const { addToCart, decreaseQuantity, cart } = useStateContext();
-  const { storeFormData } = useStoreContext();
-  
-  const primaryColor = storeFormData?.themeSettings?.primaryColor || '#18181b';
+    const { addToCart, decreaseQuantity, cart } = useStateContext();
+    const { storeFormData } = useStoreContext();
 
-  // Group components for variant checks
-  const groupedVariants = useMemo(() => {
-    const options = (product.option || []) as VariantOptionItem[];
-    return options.reduce((acc, item) => {
-      if (!acc[item.category]) acc[item.category] = [];
-      acc[item.category].push(item);
-      return acc;
-    }, {} as Record<string, VariantOptionItem[]>);
-  }, [product.option]);
+    const primaryColor = storeFormData?.themeSettings?.primaryColor || '#18181b';
+    const productUrl = useMemo(
+      () => getTenantProductPublicUrl('/fashionecommerce/products', { id, name: name || '' }),
+      [id, name]
+    );
 
-  const hasVariants = Object.keys(groupedVariants).length > 0;
+    // Deduplicated list of product images
+    const slides = useMemo(() => {
+      const resolved = resolveProductMedia(product);
+      const urls: string[] = [];
+      const main = resolved.thumbnailUrl || resolved.primaryImageUrl;
+      if (main) urls.push(main);
 
-  // Aggregate quantity for items matching this product ID in the global cart context
-  const totalQuantityInCart = useMemo(() => {
-    return cart
-      .filter((item: any) => item.id === id)
-      .reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
-  }, [cart, id]);
+      if (Array.isArray(images)) {
+        images.forEach((img) => {
+          const u = typeof img === 'string' ? img : (img as any)?.url;
+          if (u && !urls.includes(u)) urls.push(u);
+        });
+      }
+      return urls.slice(0, 5);
+    }, [product, images]);
 
-  const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
-  const img = resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl;
+    // Observe visibility so off-screen cards don't waste timers or CPU
+    useEffect(() => {
+      const node = cardRef.current;
+      if (!node || typeof IntersectionObserver === 'undefined') {
+        setIsInView(true);
+        return;
+      }
 
-  // ---------- WHATSAPP SETUP ----------
-  const whatsappNumber = `${storeFormData?.contactPhone || "254732771353"}`.replace(/\D/g, '');
-  const message = encodeURIComponent(
-    `Hi! I am looking to inquire about "${name}"${brand ? ` by ${brand}` : ''} priced at KES ${(finalPrice ?? sellingPrice ?? 0).toLocaleString()}. Is this item currently available in stock?`
-  );
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          setIsInView(Boolean(entry?.isIntersecting));
+        },
+        { rootMargin: '80px 0px', threshold: 0.25 }
+      );
 
-  const discount =
-    sellingPrice && finalPrice != null && sellingPrice > finalPrice
-      ? Math.round(((sellingPrice - finalPrice) / sellingPrice) * 100)
-      : null;
+      observer.observe(node);
+      return () => observer.disconnect();
+    }, []);
 
-  // ---------- INTERACTION ACTIONS ----------
-  const handleMainActionClick = (e?: React.MouseEvent) => {
-    e?.preventDefault();
-    e?.stopPropagation();
+    // Sequential auto-advance while visible and idle
+    useEffect(() => {
+      if (
+        slides.length <= 1 ||
+        !isInView ||
+        isUserInteracting ||
+        isQuickViewOpen ||
+        isQuickBuyOpen ||
+        isSizeDrawerOpen
+      ) {
+        return;
+      }
 
-    if (hasVariants) {
-      setIsQuickViewOpen(true);
-    } else {
+      const timer = window.setInterval(() => {
+        setActiveSlide((prev) => (prev + 1) % slides.length);
+      }, cycleIntervalMs);
+
+      return () => window.clearInterval(timer);
+    }, [
+      slides.length,
+      isInView,
+      isUserInteracting,
+      isQuickViewOpen,
+      isQuickBuyOpen,
+      isSizeDrawerOpen,
+      cycleIntervalMs,
+    ]);
+
+    // Preload next slide in background for smooth swaps
+    useEffect(() => {
+      if (slides.length <= 1 || !isInView || typeof window === 'undefined') return;
+      const nextUrl = slides[(activeSlide + 1) % slides.length];
+      if (nextUrl) {
+        const preloader = new window.Image();
+        preloader.src = nextUrl;
+      }
+    }, [activeSlide, slides, isInView]);
+
+    // Group variants
+    const groupedVariants = useMemo(() => {
+      const options = (product.option || []) as VariantOptionItem[];
+      return options.reduce((acc, item) => {
+        const cat = item.category || 'Option';
+        if (!acc[cat]) acc[cat] = [];
+        acc[cat].push(item);
+        return acc;
+      }, {} as Record<string, VariantOptionItem[]>);
+    }, [product.option]);
+
+    const variantCategories = Object.keys(groupedVariants);
+    const hasVariants = variantCategories.length > 0;
+    const isSingleVariantAxis = variantCategories.length === 1;
+    const primaryVariantCategory = variantCategories[0] || '';
+    const primaryVariantOptions = primaryVariantCategory
+      ? groupedVariants[primaryVariantCategory]
+      : [];
+
+    const totalQuantityInCart = useMemo(() => {
+      return cart
+        .filter((item: any) => item.id === id)
+        .reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+    }, [cart, id]);
+
+    const effectivePrice = finalPrice ?? sellingPrice ?? 0;
+    const discount =
+      sellingPrice && finalPrice != null && sellingPrice > finalPrice
+        ? Math.round(((sellingPrice - finalPrice) / sellingPrice) * 100)
+        : null;
+
+    const whatsappNumber = `${storeFormData?.contactPhone || '254732771353'}`.replace(/\D/g, '');
+    const whatsappMessage = encodeURIComponent(
+      `Hi! I'm interested in "${name}"${brand ? ` by ${brand}` : ''} priced at KES ${effectivePrice.toLocaleString()}. Is it in stock?`
+    );
+    const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
+
+    const flashAdded = () => {
+      setJustAdded(true);
+      window.setTimeout(() => setJustAdded(false), 1200);
+    };
+
+    const handlePointerMove = (e: React.MouseEvent<HTMLElement>) => {
+      if (slides.length <= 1) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+      const targetIdx = Math.floor(ratio * slides.length);
+      if (targetIdx !== activeSlide) setActiveSlide(targetIdx);
+    };
+
+    const handlePrimaryAdd = (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (!hasVariants) {
+        addToCart({
+          ...product,
+          finalPrice: effectivePrice,
+          sellingPrice,
+          selectedOptions: {},
+        });
+        flashAdded();
+        return;
+      }
+
+      if (isSingleVariantAxis) {
+        setIsSizeDrawerOpen(true);
+      } else {
+        setIsQuickViewOpen(true);
+      }
+    };
+
+    const handleSelectInlineVariant = (e: React.MouseEvent, optionValue: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+
       addToCart({
         ...product,
-        finalPrice: finalPrice ?? sellingPrice ?? 0,
-        sellingPrice: sellingPrice,
-        selectedOptions: {},
+        finalPrice: effectivePrice,
+        sellingPrice,
+        selectedOptions: { [primaryVariantCategory]: optionValue },
       });
-    }
-  };
+      setIsSizeDrawerOpen(false);
+      flashAdded();
+    };
 
-  return (
-    <>
-      <div className="group relative flex flex-col w-full bg-white dark:bg-zinc-950 transition-colors duration-500">
-        {/* --- IMAGE CONTAINER FRAME --- */}
-        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[2rem] bg-zinc-100 dark:bg-zinc-900 shadow-sm group-hover:shadow-2xl transition-all duration-700 ease-[0.16,1,0.3,1]">
-          
-          <Link href={getTenantProductPublicUrl('/fashionecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })} className="block w-full h-full">
+    return (
+      <>
+        <article
+          ref={cardRef}
+          onMouseEnter={() => setIsUserInteracting(true)}
+          onMouseMove={handlePointerMove}
+          onMouseLeave={() => {
+            setIsUserInteracting(false);
+            setIsSizeDrawerOpen(false);
+          }}
+          className="group relative aspect-[3/4] w-full rounded-[1.75rem] overflow-hidden bg-zinc-900 select-none shadow-md hover:shadow-2xl transition-shadow duration-500"
+        >
+          {/* --- FULL-BLEED RUNWAY IMAGE --- */}
+          <Link href={productUrl} className="block w-full h-full relative">
             <Image
-              src={img}
+              src={slides[activeSlide] || slides[0] || ''}
               alt={name}
               fill
               loading="lazy"
               decoding="async"
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover transition-transform duration-[2s] scale-100 group-hover:scale-105 group-active:scale-102"
-              {...(resolvedMedia.blurDataUrl ? { placeholder: "blur", blurDataURL: resolvedMedia.blurDataUrl } : {})}
+              className="object-cover object-center transition-all duration-700 ease-out group-hover:scale-[1.03]"
             />
+
+            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 via-black/15 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none" />
           </Link>
 
-          {resolvedMedia.hasVideo && (
-            <div className="absolute bottom-4 left-5 z-10 flex items-center gap-1.5 bg-black/85 text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-md border border-white/10 uppercase tracking-wider pointer-events-none">
-              <VideoCameraIcon className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Video</span>
-            </div>
-          )}
-
-          {/* --- STATUS LABEL METRICS --- */}
-          <div className="absolute top-5 left-5 flex flex-col gap-2 z-10">
-            {isNewArrival && (
-              <motion.span 
-                initial={{ x: -20, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                className="bg-white/95 dark:bg-zinc-900/95 shadow-sm text-zinc-900 dark:text-white text-[8px] font-black px-3 py-1.5 uppercase tracking-[0.25em] rounded-full border border-white/20 shadow-xl"
-              >
-                New Season
-              </motion.span>
-            )}
-            {isDiscounted && discount && (
-              <span 
-                className="text-white text-[8px] font-black px-3 py-1.5 uppercase tracking-[0.25em] rounded-full shadow-lg"
-                style={{ backgroundColor: primaryColor }}
-              >
-                -{discount}%
-              </span>
-            )}
-          </div>
-
-          {/* --- ACTION OVERLAYS (DESKTOP INTERACTION) --- */}
-          <div className="absolute top-5 right-5 flex flex-col gap-3 translate-x-4 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 transition-all duration-500 z-10 lg:flex hidden">
-            <button className="p-3 bg-white dark:bg-zinc-900/90 backdrop-blur-xl rounded-full text-zinc-900 dark:text-white hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-900 transition-all shadow-xl">
-              <HeartIcon className="w-4 h-4" />
-            </button>
-            
-            <a 
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-3 bg-white dark:bg-zinc-900/90 backdrop-blur-xl rounded-full text-[#25D366] hover:bg-[#25D366] hover:text-white transition-all shadow-xl"
-            >
-              <WhatsAppIcon className="w-4 h-4" />
-            </a>
-            
-            <button 
-              onClick={() => setIsQuickViewOpen(true)}
-              className="p-3 bg-white dark:bg-zinc-900/90 backdrop-blur-xl rounded-full text-zinc-900 dark:text-white hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-900 transition-all shadow-xl"
-            >
-              <EyeIcon className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* --- MOBILE COMPACT FLOATING INTERFACES --- */}
-          <div className="absolute bottom-4 right-4 lg:hidden z-10 flex flex-col gap-3">
-            <button 
-              onClick={() => setIsQuickBuyOpen(true)}
-              className="p-3.5 rounded-2xl shadow-2xl backdrop-blur-2xl border border-amber-400/40 bg-amber-500 text-black flex items-center justify-center active:scale-95 transition-transform"
-              aria-label="Instant Quick Buy"
-            >
-              <BoltIcon className="w-5 h-5" />
-            </button>
-
-            <a 
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-4 rounded-2xl shadow-2xl backdrop-blur-2xl border border-white/20 bg-white/10 text-white flex items-center justify-center"
-            >
-              <WhatsAppIcon className="w-5 h-5" />
-            </a>
-
-            <button 
-              onClick={handleMainActionClick}
-              className="relative p-4 rounded-2xl shadow-2xl backdrop-blur-2xl border border-white/20 active:scale-95 transition-transform flex items-center justify-center text-white"
-              style={{ backgroundColor: `${primaryColor}e6` }}
-            >
-              <PlusIcon className="w-5 h-5" />
-              {totalQuantityInCart > 0 && (
-                <div
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-zinc-950 text-[9px] font-black rounded-full flex items-center justify-center shadow-md transition-transform scale-100"
+          {/* --- STORY-STYLE FILMSTRIP PROGRESS BARS --- */}
+          {slides.length > 1 && (
+            <div className="absolute top-2.5 inset-x-3.5 z-20 flex items-center gap-1">
+              {slides.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`View photo ${idx + 1}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsUserInteracting(true);
+                    setActiveSlide(idx);
+                  }}
+                  className="h-1 flex-1 rounded-full overflow-hidden bg-white/30 backdrop-blur-sm transition-all"
                 >
-                  {totalQuantityInCart}
-                </div>
-              )}
-            </button>
-          </div>
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      idx === activeSlide ? 'w-full bg-white' : 'w-0 bg-white'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* --- HOVER CTA BUTTON PANEL (DESKTOP SPECIFIC) --- */}
-          <div className="absolute inset-x-0 bottom-0 p-6 translate-y-full group-hover:translate-y-0 transition-transform duration-700 ease-[0.16,1,0.3,1] lg:block hidden">
-            <div className="flex gap-2">
+          {/* --- TOP FLOATING HEADER --- */}
+          <div className="absolute top-5 inset-x-3.5 z-20 flex items-start justify-between gap-2 pointer-events-none">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isNewArrival && (
+                <span className="px-2.5 py-1 rounded-full bg-white text-zinc-950 text-[9px] font-black uppercase tracking-[0.2em] shadow-sm">
+                  New
+                </span>
+              )}
+              {isDiscounted && discount && (
+                <span
+                  className="px-2.5 py-1 rounded-full text-white text-[9px] font-black uppercase tracking-[0.15em] shadow-sm"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  -{discount}%
+                </span>
+              )}
+              {resolveProductMedia(product).hasVideo && (
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[9px] font-bold uppercase tracking-wider border border-white/15">
+                  <VideoCameraIcon className="w-3 h-3 text-emerald-400" />
+                  Video
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5 pointer-events-auto">
               <button
-                onClick={() => setIsQuickBuyOpen(true)}
-                className="flex-1 py-4 bg-amber-500 hover:bg-amber-400 text-black text-[9px] font-black uppercase tracking-[0.2em] flex items-center justify-center gap-1.5 transition-all shadow-xl rounded-2xl"
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsWishlisted((prev) => !prev);
+                }}
+                aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                className="w-8 h-8 rounded-full bg-black/45 hover:bg-black/75 backdrop-blur-md border border-white/15 flex items-center justify-center text-white transition active:scale-90"
               >
-                <BoltIcon className="w-4 h-4" />
-                Quick Buy
+                {isWishlisted ? (
+                  <HeartSolidIcon className="w-4 h-4 text-rose-400" />
+                ) : (
+                  <HeartIcon className="w-4 h-4" />
+                )}
               </button>
 
               <button
-                onClick={handleMainActionClick}
-                className="flex-[2] py-4 bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white text-[9px] font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all shadow-xl rounded-2xl border border-zinc-100 dark:border-zinc-800/40"
+                type="button"
+                onClick={() => setIsQuickViewOpen(true)}
+                aria-label="Quick view details"
+                className="hidden lg:flex w-8 h-8 rounded-full bg-black/45 hover:bg-white hover:text-zinc-950 backdrop-blur-md border border-white/15 items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-all duration-300"
               >
-                <ShoppingBagIcon className="w-4 h-4" />
-                {totalQuantityInCart > 0 
-                  ? `In Wardrobe (${totalQuantityInCart})` 
-                  : hasVariants 
-                    ? "Select Size" 
-                    : "Add To Wardrobe"
-                }
+                <EyeIcon className="w-4 h-4" />
               </button>
             </div>
           </div>
-        </div>
 
-        {/* --- TEXT CONTENT SEGMENT --- */}
-        <div className="mt-5 flex flex-col items-center text-center px-1">
-          {brand && (
-            <span className="text-[8px] text-zinc-400 font-black uppercase tracking-[0.4em] mb-2">
-              {brand}
-            </span>
-          )}
-          
-          <Link href={getTenantProductPublicUrl('/fashionecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })} className="max-w-[90%]">
-            <h3 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:opacity-60 transition-opacity mb-2.5 tracking-wide leading-tight uppercase truncate">
-              {name}
-            </h3>
-          </Link>
+          {/* --- BOTTOM FLOATING GLASS LOOKBOOK DOCK --- */}
+          <div className="absolute inset-x-2.5 bottom-2.5 sm:inset-x-3 sm:bottom-3 z-20 flex flex-col gap-2">
+            <AnimatePresence>
+              {isSizeDrawerOpen && isSingleVariantAxis && (
+                <motion.div
+                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.97 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-2.5 rounded-2xl bg-zinc-950/90 backdrop-blur-xl border border-white/15 shadow-2xl"
+                >
+                  <div className="flex items-center justify-between mb-2 px-1">
+                    <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-300">
+                      Select {primaryVariantCategory}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsSizeDrawerOpen(false);
+                      }}
+                      className="text-zinc-400 hover:text-white p-0.5"
+                      aria-label="Close selector"
+                    >
+                      <XMarkIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-black text-zinc-950 dark:text-white tracking-tight">
-              KES {(finalPrice ?? sellingPrice ?? 0).toLocaleString()}
-            </span>
-            {isDiscounted && sellingPrice && (
-              <span className="text-xs text-zinc-400 line-through font-medium opacity-50">
-                KES {sellingPrice.toLocaleString()}
-              </span>
-            )}
+                  <div className="flex flex-wrap gap-1.5">
+                    {primaryVariantOptions.map((opt, idx) => {
+                      const label = opt.value || opt.name || `Option ${idx + 1}`;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={(e) => handleSelectInlineVariant(e, label)}
+                          className="flex-1 min-w-[2.25rem] py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white hover:text-zinc-950 text-white text-[10px] font-bold uppercase tracking-wider transition text-center"
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="p-3 rounded-2xl bg-black/50 backdrop-blur-xl border border-white/15 shadow-2xl transition-colors duration-300 group-hover:bg-black/65">
+              <Link href={productUrl} className="block mb-2.5">
+                {brand && (
+                  <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-white/65 truncate mb-0.5">
+                    {brand}
+                  </p>
+                )}
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-xs sm:text-[13px] font-semibold text-white tracking-wide truncate">
+                    {name}
+                  </h3>
+                  <div className="flex items-baseline gap-1.5 shrink-0">
+                    <span className="text-xs sm:text-sm font-extrabold text-white">
+                      KES {effectivePrice.toLocaleString()}
+                    </span>
+                    {isDiscounted && sellingPrice && (
+                      <span className="text-[10px] text-white/50 line-through hidden sm:inline">
+                        {sellingPrice.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </Link>
+
+              <div className="flex items-center gap-1.5">
+                {!hasVariants && totalQuantityInCart > 0 ? (
+                  <div className="flex-1 h-8 sm:h-9 flex items-center justify-between px-2.5 rounded-xl bg-white text-zinc-950">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        decreaseQuantity(id);
+                      }}
+                      aria-label="Decrease quantity"
+                      className="p-0.5 hover:opacity-60"
+                    >
+                      <MinusIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-[10px] font-black uppercase tracking-wider">
+                      {totalQuantityInCart} In Bag
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handlePrimaryAdd}
+                      aria-label="Increase quantity"
+                      className="p-0.5 hover:opacity-60"
+                    >
+                      <PlusIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePrimaryAdd}
+                    className="flex-1 h-8 sm:h-9 px-2.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 text-[10px] font-extrabold uppercase tracking-[0.14em] flex items-center justify-center gap-1.5 active:scale-[0.97] transition"
+                  >
+                    {justAdded ? (
+                      <>
+                        <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Added</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBagIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          {totalQuantityInCart > 0
+                            ? `Bag (${totalQuantityInCart})`
+                            : hasVariants
+                            ? 'Select Size'
+                            : 'Add'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsQuickBuyOpen(true)}
+                  aria-label="Instant Quick Buy"
+                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-[10px] font-black uppercase tracking-wider inline-flex items-center justify-center gap-1 active:scale-[0.97] transition shrink-0"
+                >
+                  <BoltIcon className="w-3.5 h-3.5" />
+                  <span>Buy</span>
+                </button>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Inquire on WhatsApp"
+                  title="Inquire on WhatsApp"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white flex items-center justify-center shadow-sm active:scale-95 transition shrink-0"
+                >
+                  <WhatsAppIcon className="w-4 h-4" />
+                </a>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </article>
 
-      {/* --- EXTERNAL PORTAL QUICK-VIEW SPECIFICATION PORTAL SHEET --- */}
-      <QuickViewModal
-        isOpen={isQuickViewOpen}
-        onClose={() => setIsQuickViewOpen(false)}
-        product={product}
-        primaryColor={primaryColor}
-      />
-    
-      <UniversalQuickBuyDrawer
-        isOpen={isQuickBuyOpen}
-        product={product}
-        storeId={storeFormData?.id || (product as any)?.companyId}
-        onClose={() => setIsQuickBuyOpen(false)}
-      />
-    </>
-  );
-});
+        <QuickViewModal
+          isOpen={isQuickViewOpen}
+          onClose={() => setIsQuickViewOpen(false)}
+          product={product}
+          primaryColor={primaryColor}
+        />
 
-ProductCard.displayName = 'FashionProductCard';
+        <UniversalQuickBuyDrawer
+          isOpen={isQuickBuyOpen}
+          product={product}
+          storeId={storeFormData?.id || (product as any)?.companyId}
+          onClose={() => setIsQuickBuyOpen(false)}
+        />
+      </>
+    );
+  }
+);
+
+ProductCard.displayName = 'RunwayProductCard';
 
 export default ProductCard;
