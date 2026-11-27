@@ -44,9 +44,9 @@ const fetcher = async (url: string) => {
 // ------------------------------------------------------------------
 function DashboardSkeleton() {
   return (
-    <motion.div 
-      initial={{ opacity: 0 }} 
-      animate={{ opacity: 1 }} 
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6 md:p-10 space-y-8"
     >
       <div className="max-w-7xl mx-auto space-y-8 animate-pulse">
@@ -203,22 +203,22 @@ export default function AdminDashboardPage() {
       {/* Structural Ambient Background */}
       <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
-        <motion.div 
-          animate={{ scale: [1, 1.05, 1], opacity: [0.3, 0.5, 0.3] }} 
+        <motion.div
+          animate={{ scale: [1, 1.05, 1], opacity: [0.3, 0.5, 0.3] }}
           transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[-15%] left-[-10%] w-[700px] h-[700px] bg-gradient-to-tr from-orange-500/20 via-amber-400/10 to-transparent rounded-full blur-[100px]" 
+          className="absolute top-[-15%] left-[-10%] w-[700px] h-[700px] bg-gradient-to-tr from-orange-500/20 via-amber-400/10 to-transparent rounded-full blur-[100px]"
         />
-        <motion.div 
-          animate={{ scale: [1, 1.1, 1], opacity: [0.2, 0.4, 0.2] }} 
+        <motion.div
+          animate={{ scale: [1, 1.1, 1], opacity: [0.2, 0.4, 0.2] }}
           transition={{ duration: 12, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-          className="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-gradient-to-br from-indigo-500/20 via-purple-500/10 to-transparent rounded-full blur-[100px]" 
+          className="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-gradient-to-br from-indigo-500/20 via-purple-500/10 to-transparent rounded-full blur-[100px]"
         />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pb-12 pt-6 space-y-8 relative z-10">
-        
+
         {/* --- FLOATING TOP NAVBAR --- */}
-        <motion.nav 
+        <motion.nav
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           className="sticky top-6 z-50 flex justify-between items-center bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl px-6 py-4 rounded-3xl border border-white/40 dark:border-slate-700/50 shadow-xl shadow-slate-200/50 dark:shadow-black/20"
@@ -270,7 +270,7 @@ export default function AdminDashboardPage() {
         </motion.nav>
 
         <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
-          
+
           {/* --- WELCOME HEADER & ACTIONS --- */}
           <motion.section variants={itemVariants} className="bg-white/60 dark:bg-slate-900/60 backdrop-blur-lg border border-white/50 dark:border-slate-800/80 rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-slate-200/30 dark:shadow-none">
             <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
@@ -302,21 +302,19 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-2xl border border-slate-200/50 dark:border-slate-700/50 text-xs font-bold shadow-sm">
                     <button
                       onClick={() => setScope("mine")}
-                      className={`px-3 py-1.5 rounded-xl transition-all ${
-                        scope === "mine"
+                      className={`px-3 py-1.5 rounded-xl transition-all ${scope === "mine"
                           ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
+                        }`}
                     >
                       My Stores
                     </button>
                     <button
                       onClick={() => setScope("all")}
-                      className={`px-3 py-1.5 rounded-xl transition-all ${
-                        scope === "all"
+                      className={`px-3 py-1.5 rounded-xl transition-all ${scope === "all"
                           ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
+                        }`}
                     >
                       All Platform Stores
                     </button>
@@ -330,7 +328,7 @@ export default function AdminDashboardPage() {
                   isRefreshing={isRefreshing}
                   onRefresh={handleManualRefresh}
                 />
-                
+
                 <Link
                   href="/stores/create"
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold rounded-2xl bg-gradient-to-br from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white shadow-xl shadow-orange-500/20 hover:shadow-orange-500/40 active:scale-95 transition-all"
@@ -341,15 +339,15 @@ export default function AdminDashboardPage() {
 
                 <div className="flex flex-wrap items-center gap-2 border-l pl-3 ml-1 border-slate-200 dark:border-slate-700">
                   <a
-                    href="/download-desktop/setup.exe"
-                    download="SalesmanProDesktopSetup.exe"
+                    href="/download-desktop/SalesmanProDesktop-2.5.0-win-x64.zip"
+                    download="SalesmanProDesktop-2.5.0-win-x64.zip"
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all hover:scale-105 active:scale-95 shadow-sm group"
-                    title="Download SalesmanPro Windows Desktop Installer"
+                    title="Download SalesmanPro Desktop v2.5.0 Local-First Windows Runtime (Self-Contained x64)"
                   >
                     <ComputerDesktopIcon className="w-4 h-4 text-blue-500 shrink-0" />
                     <div className="text-left flex flex-col">
-                      <span className="text-[11px] font-bold leading-none">Download Desktop</span>
-                      <span className="text-[9px] text-slate-400 leading-tight">Windows App</span>
+                      <span className="text-[11px] font-bold leading-none">Download Desktop v2.5</span>
+                      <span className="text-[9px] text-slate-400 leading-tight">Offline-First Win x64</span>
                     </div>
                     <ArrowDownTrayIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 transition-colors ml-0.5" />
                   </a>
@@ -392,9 +390,9 @@ export default function AdminDashboardPage() {
           {/* Error Notification */}
           <AnimatePresence>
             {error && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }} 
-                animate={{ opacity: 1, height: 'auto' }} 
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 className="p-5 rounded-2xl bg-rose-50/80 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 flex items-center gap-4 text-sm font-semibold backdrop-blur-sm shadow-sm"
               >
