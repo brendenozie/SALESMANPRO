@@ -13,15 +13,15 @@ export const GET = withApiHandler(
     }
 
     try {
-      
-    const cacheKey = buildTenantCacheKey(companyId, "events", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      const cacheKey = buildTenantCacheKey(companyId, "events", {});
 
-        const isObjectId = /^[0-9a-fA-F]{24}$/.test(companyId);
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
+
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(companyId);
       const company = await prisma.company.findFirst({
         where: {
           OR: [
@@ -71,7 +71,7 @@ export const GET = withApiHandler(
         totalTicketsSold += ticketsForEvent;
         totalRevenue += ticketsForEvent * (event.price || 0);
       });
-      
+
       // Count registrations for free events as well
       const freeEventsRegistrations = await prisma.eventRegistration.count({
         where: {
@@ -98,7 +98,7 @@ export const GET = withApiHandler(
         take: 2,
         select: { id: true, createdAt: true, title: true },
       });
-      
+
       const combinedActivities = [
         ...recentRegistrations.map(r => ({
           id: `reg-${r.id}`,
@@ -133,8 +133,8 @@ export const GET = withApiHandler(
         totalTicketsSold,
         totalRevenue,
         recentActivities: combinedActivities.map(a => ({
-            ...a,
-            time: `${Math.round((now.getTime() - (a.time?.getTime() ?? 0)) / 60000)} minutes ago` // Simplified time formatting
+          ...a,
+          time: `${Math.round((now.getTime() - (a.time?.getTime() ?? 0)) / 60000)} minutes ago` // Simplified time formatting
         })),
         upcomingEventsList: upcomingEventsListRaw.map(e => ({
           id: e.id,
