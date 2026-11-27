@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { getAuthSession } from '../../../lib/auth';
 import prisma from '@/server/db/prismadb';
 import { normalizeCategory } from '@/utils/normalizeCategory';
-import { cookies, headers } from 'next/headers';
 import {
   getEcommerceDashboardData,
   isEcommerceRetailCategory,
@@ -78,6 +77,9 @@ import {
   getTravelDashboardData,
   getBookingDashboardData,
   getCoachDashboardData,
+  getStudentDashboardData,
+  getParentDashboardData,
+  getEducatorDashboardData,
 } from '@/lib/multi-vertical-dashboard-service';
 
 // zod for runtime validation
@@ -85,9 +87,6 @@ import { z } from 'zod';
 import StoreDriverDashboard from '@/components/admin/StoreDriverDashboard';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { resolveVerticalTaxonomy, CanonicalVerticalKey } from '@/lib/vertical-dashboard-resolver';
-
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 // --- Loading/Error Boundary Components ---
 function LoadingDashboard() {
@@ -321,75 +320,6 @@ function logError(message: string, error?: unknown) {
   console.error(`[AdminDashboardPage] ${message}`, error || '');
 }
 
-// --- Internal Server Fetch Utility ---
-async function fetchServerInternal(path: string, cookiesHeader?: string) {
-  try {
-    const headersList = await headers();
-    const host = headersList.get("x-forwarded-host") || headersList.get("host") || "localhost:3000";
-    const port = process.env.PORT || 3000;
-
-    // In server environment, calling http://127.0.0.1:${port} directly avoids hairpinning through Nginx SSL
-    // which consumes duplicate worker sockets and causes deadlocks / 502 bad gateway spikes
-    let targetUrl: string;
-    const requestHeaders: Record<string, string> = {
-      host: host,
-    };
-    if (cookiesHeader) {
-      requestHeaders["cookie"] = cookiesHeader;
-    }
-
-    if (path.startsWith("http")) {
-      try {
-        const parsed = new URL(path);
-        targetUrl = `http://127.0.0.1:${port}${parsed.pathname}${parsed.search}`;
-        requestHeaders["host"] = parsed.host || host;
-      } catch {
-        targetUrl = path;
-      }
-    } else {
-      targetUrl = `http://127.0.0.1:${port}${path.startsWith('/') ? path : `/${path}`}`;
-    }
-
-    return await fetch(targetUrl, {
-      cache: "no-store",
-      headers: requestHeaders,
-      signal: AbortSignal.timeout(5000), // Enforce 5s hard timeout to eliminate server hanging/CPU lockup
-    });
-  } catch (err) {
-    console.error("[fetchServerInternal error]", err);
-    return null;
-  }
-}
-
-// --- API URL Utility ---
-function getDashboardapiBaseUrl(categoryKey: string, companyId: string) {
-  if (!apiBaseUrl) {
-    logError('NEXT_PUBLIC_API_URL not set.');
-    return null;
-  }
-
-  const qs = `?companyId=${encodeURIComponent(companyId)}`;
-  if (categoryKey === 'service provider') return `${apiBaseUrl}/admin/dashboard/serviceprovider/${companyId}${qs}`;
-  if (categoryKey === 'booking & appointments') return `${apiBaseUrl}/admin/dashboard/booking/${companyId}${qs}`;
-  if (categoryKey === 'consultant & coach') return `${apiBaseUrl}/admin/dashboard/coach/${companyId}${qs}`;
-  if (categoryKey === 'real estate') return `${apiBaseUrl}/admin/dashboard/real-estate/${companyId}${qs}`;
-  if (categoryKey === 'automotive') return `${apiBaseUrl}/admin/dashboard/automotive/${companyId}${qs}`;
-  if (categoryKey === 'blog & content') return `${apiBaseUrl}/admin/dashboard/blog/${companyId}${qs}`;
-  if (categoryKey === 'event & ticketing') return `${apiBaseUrl}/admin/dashboard/events/${companyId}${qs}`;
-  if (categoryKey === 'finance & legal') return `${apiBaseUrl}/admin/dashboard/finance-legal/${companyId}${qs}`;
-  if (categoryKey === 'fitness & wellness') return `${apiBaseUrl}/admin/dashboard/fitness/${companyId}${qs}`;
-  if (categoryKey === 'healthcare & clinics') return `${apiBaseUrl}/admin/dashboard/healthcare/${companyId}${qs}`;
-  if (categoryKey === 'media & entertainment') return `${apiBaseUrl}/admin/dashboard/media/${companyId}${qs}`;
-  if (categoryKey === 'nonprofit & community') return `${apiBaseUrl}/admin/dashboard/nonprofit/${companyId}${qs}`;
-  if (categoryKey === 'restaurant & food delivery') return `${apiBaseUrl}/admin/dashboard/restaurent/${companyId}${qs}`;
-  if (categoryKey === 'saas & web apps' || categoryKey === 'dashboards') return `${apiBaseUrl}/admin/dashboard/saas/${companyId}${qs}`;
-  if (categoryKey === 'travel & tourism') return `${apiBaseUrl}/admin/dashboard/travel/${companyId}${qs}`;
-  if (categoryKey === 'portfolio & personal branding') return `${apiBaseUrl}/admin/dashboard/portfolio/${companyId}${qs}`;
-  if (categoryKey === 'delivery & logistics') return `${apiBaseUrl}/admin/dashboard/logistics/${companyId}${qs}`;
-  if (isEcommerceRetailCategory(categoryKey)) return `${apiBaseUrl}/admin/dashboard/ecommerce/${companyId}${qs}`;
-  return null;
-}
-
 // --- Zod Schemas for Runtime Type Validation ---
 const StudentDashboardSchema = z.object({
   studentStats: z.array(z.object({
@@ -486,7 +416,6 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
   let isLoading = false;
 
   const session = await getAuthSession();
-  const cookiesHeader = (await cookies()).toString();
   const { slug } = await params;
 
   if (!session) redirect('/signin');
@@ -562,31 +491,13 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
       let studentDashboardData: any;
       try {
-        isLoading = true;
-        const res = await fetchServerInternal(
-          `${apiBaseUrl}/admin/dashboard/student/${slug}?userId=${encodeURIComponent(currentUserId)}`,
-          cookiesHeader
-        );
-        isLoading = false;
-        if (res && res.ok) {
-          const contentType = res.headers.get("content-type") || "";
-          if (contentType.includes("application/json")) {
-            const data = (await res.json()).data;
-            studentDashboardData = data;
-          } else {
-            studentDashboardData = getFallbackDashboardData('student');
-          }
-        } else {
-          error = `Failed to fetch student dashboard data: ${res?.statusText || 'Network Error'}`;
-          logError(error);
-          studentDashboardData = getFallbackDashboardData('student');
-        }
+        studentDashboardData =
+          (await getStudentDashboardData(companyId, currentUserId)) ||
+          getFallbackDashboardData('student');
       } catch (err) {
-        error = 'Student dashboard fetch error';
-        logError(error, err);
+        logError('Student dashboard fetch error', err);
         studentDashboardData = getFallbackDashboardData('student');
       }
-      if (isLoading) return <LoadingDashboard />;
       if (taxonomy.educationModel === 'HYBRID') {
         const lmsLearnerData = await getOnlineLearnerDashboardData(companyId, currentUserId);
         return (
@@ -614,38 +525,14 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
     if (userRole === 'PARENT') {
       let parentDashboardData: any;
-      let isLoading = true;
-
       try {
-        // 1. Using the new optimized summary API that traverses the Classroom-Subject link
-        // We pass currentUserId which is the Parent's ID
-        const res = await fetchServerInternal(
-          `${apiBaseUrl}/admin/dashboard/parent/${slug}?userId=${encodeURIComponent(currentUserId)}`,
-          cookiesHeader
-        );
-
-        if (res && res.ok) {
-          const contentType = res.headers.get("content-type") || "";
-          if (contentType.includes("application/json")) {
-            const responseJson = await res.json();
-            parentDashboardData = responseJson.data || responseJson;
-          } else {
-            parentDashboardData = getFallbackDashboardData('parent');
-          }
-        } else {
-          error = `Failed to fetch parent dashboard: ${res?.statusText || 'Network Error'}`;
-          logError(error);
-          parentDashboardData = getFallbackDashboardData('parent');
-        }
+        parentDashboardData =
+          (await getParentDashboardData(companyId, currentUserId)) ||
+          getFallbackDashboardData('parent');
       } catch (err) {
-        error = 'Parent dashboard fetch error';
-        logError(err instanceof Error ? err.message : 'Unknown error');
+        logError(err instanceof Error ? err.message : 'Parent dashboard fetch error');
         parentDashboardData = getFallbackDashboardData('parent');
-      } finally {
-        isLoading = false;
       }
-
-      if (isLoading) return <LoadingDashboard />;
 
       return (
         <ParentDashboard
@@ -850,35 +737,16 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           );
         }
 
-        // Tutor Dashboard (runtime validation omitted for brevity)
+        // Tutor Dashboard
         let tutorDashboardData: any;
         try {
-          isLoading = true;
-          const res = await fetchServerInternal(
-            `${apiBaseUrl}/admin/dashboard/educator/${slug}?userId=${encodeURIComponent(currentUserId)}`,
-            cookiesHeader
-          );
-          isLoading = false;
-          if (res && res.ok) {
-            const contentType = res.headers.get("content-type") || "";
-            if (contentType.includes("application/json")) {
-              let resData = await res.json();
-              tutorDashboardData = resData.data;
-            } else {
-              tutorDashboardData = getFallbackDashboardData('tutor');
-            }
-          } else {
-            error = `Failed to fetch tutor dashboard data: ${res ? res.statusText : 'Network Error'}`;
-            logError(error);
-            tutorDashboardData = getFallbackDashboardData('tutor');
-          }
+          tutorDashboardData =
+            (await getEducatorDashboardData(companyId, currentUserId)) ||
+            getFallbackDashboardData('tutor');
         } catch (err) {
-          error = 'Tutor dashboard fetch error';
-          logError(error, err);
+          logError('Tutor dashboard fetch error', err);
           tutorDashboardData = getFallbackDashboardData('tutor');
         }
-
-        if (isLoading) return <LoadingDashboard />;
 
         if (taxonomy.educationModel === 'HYBRID') {
           const lmsInstructorData = await getOnlineInstructorDashboardData(companyId, currentUserId);

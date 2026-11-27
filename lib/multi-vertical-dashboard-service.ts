@@ -11,6 +11,7 @@
 import prisma from "@/server/db/prismadb";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
+import { scoreToCbcRating } from "@/lib/school/cbcEngine";
 
 // Helper: Start and end of today
 export const getDayBounds = (date = new Date()) => {
@@ -2257,5 +2258,482 @@ export async function getCoachDashboardData(companyId: string) {
       qrr: null,
       funnel: null,
     },
+  };
+}
+
+// -------------------------------------------------------------
+// 26. SCHOOL STUDENT DASHBOARD DATA
+// -------------------------------------------------------------
+export async function getStudentDashboardData(companyId: string, userId: string) {
+  let student = await prisma.student.findFirst({
+    where: { userId, companyId },
+    include: {
+      user: { select: { name: true, email: true } },
+      StudentAcademicLevel: {
+        include: { academicLevel: true, classRoom: true },
+        orderBy: { assignedAt: "desc" },
+        take: 1,
+      },
+      Grade: { include: { course: true }, orderBy: { createdAt: "desc" }, take: 8 },
+      enrolledCourses: {
+        include: {
+          course: {
+            include: {
+              assignments: {
+                where: { status: "Published", dueDate: { gte: new Date() } },
+                orderBy: { dueDate: "asc" },
+                take: 3,
+              },
+            },
+          },
+        },
+      },
+    },
+  }).catch(() => null);
+
+  if (!student) return null;
+
+  const currentLevelEntry = student.StudentAcademicLevel[0] || null;
+  const classroomId = currentLevelEntry?.classRoomId || null;
+  const academicLevelId = currentLevelEntry?.academicLevelId || null;
+
+  const classroomCourses = classroomId
+    ? await prisma.courseEducatorAssignment.findMany({
+        where: { classRoomId: classroomId },
+        include: {
+          course: {
+            include: {
+              assignments: {
+                where: { status: "Published", dueDate: { gte: new Date() } },
+                orderBy: { dueDate: "asc" },
+                take: 4,
+              },
+            },
+          },
+          educator: { include: { user: { select: { name: true } } } },
+        },
+      }).catch(() => [])
+    : [];
+
+  const courseIds = Array.from(
+    new Set([
+      ...classroomCourses.map((c) => c.courseId),
+      ...student.enrolledCourses.map((e) => e.courseId),
+    ])
+  );
+
+  const [
+    timetable,
+    announcements,
+    attendanceRecords,
+    upcomingExams,
+    recentSubmissions,
+    activeTerm,
+    companionMemory,
+  ] = await Promise.all([
+    classroomId && companyId
+      ? prisma.classSchedule.findMany({
+          where: { classroomId, companyId },
+          include: { course: true, classroom: true },
+          orderBy: { startTime: "asc" },
+        }).catch(() => [])
+      : Promise.resolve([]),
+    companyId
+      ? prisma.announcement.findMany({
+          where: {
+            companyId,
+            status: "PUBLISHED",
+            OR: [
+              { audience: "ALL" },
+              { audience: "STUDENT" },
+              { audience: "STUDENT", targetStudentIds: { has: student.id } },
+              ...(academicLevelId
+                ? [{ audience: "ACADEMIC_LEVEL" as const, targetAcademicLevelIds: { has: academicLevelId } }]
+                : []),
+            ],
+          },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        }).catch(() => [])
+      : Promise.resolve([]),
+    prisma.attendanceRecord.findMany({
+      where: { studentId: student.id },
+      orderBy: { date: "desc" },
+      take: 40,
+      select: { status: true },
+    }).catch(() => []),
+    companyId && (courseIds.length > 0 || academicLevelId)
+      ? prisma.exam.findMany({
+          where: {
+            companyId,
+            isPublished: true,
+            date: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            OR: [
+              ...(courseIds.length > 0 ? [{ courseId: { in: courseIds } }] : []),
+              ...(academicLevelId ? [{ academicLevelId }] : []),
+            ],
+          },
+          include: { course: { select: { title: true } } },
+          orderBy: { date: "asc" },
+          take: 4,
+        }).catch(() => [])
+      : Promise.resolve([]),
+    prisma.assignmentSubmission.findMany({
+      where: {
+        studentId: student.id,
+        OR: [{ comments: { not: null } }, { grade: { not: null } }],
+      },
+      include: {
+        assignment: { select: { title: true, maxGrade: true, course: { select: { title: true } } } },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 4,
+    }).catch(() => []),
+    companyId
+      ? prisma.term.findFirst({
+          where: { companyId, isActive: true },
+          include: { academicYear: { select: { name: true } } },
+        }).catch(() => null)
+      : Promise.resolve(null),
+    companyId
+      ? prisma.aIAgentMemory.findFirst({
+          where: {
+            companyId,
+            scope: "CONVERSATION",
+            key: `student_companion_profile:${student.id}`,
+          },
+          select: { metadata: true },
+        }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  const totalAtt = attendanceRecords.length;
+  const presentAtt = attendanceRecords.filter((a) => a.status === "PRESENT" || a.status === "TARDY").length;
+  const attendanceRate = totalAtt > 0 ? `${Math.round((presentAtt / totalAtt) * 100)}%` : "100%";
+
+  const avgScore =
+    student.Grade.length > 0
+      ? student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) /
+        student.Grade.length
+      : null;
+  const cbc = avgScore !== null ? scoreToCbcRating(avgScore) : { code: "ME", descriptor: "Meeting Expectation" };
+
+  const courseMap = new Map<
+    string,
+    { id: string; name: string; teacher: string; schedule: string; currentGrade: string; progress?: number }
+  >();
+  for (const cc of classroomCourses) {
+    const latestGrade = student.Grade.find((g) => g.courseId === cc.course.id);
+    courseMap.set(cc.course.id, {
+      id: cc.course.id,
+      name: cc.course.title,
+      teacher: cc.educator?.user?.name || "Class Teacher",
+      schedule: "Classroom Session",
+      currentGrade: latestGrade ? `${latestGrade.score ?? latestGrade.gradeValue ?? 0}%` : cbc.code,
+    });
+  }
+  for (const ec of student.enrolledCourses) {
+    if (!courseMap.has(ec.course.id)) {
+      courseMap.set(ec.course.id, {
+        id: ec.course.id,
+        name: ec.course.title,
+        teacher: "Course Instructor",
+        schedule: "Enrolled Subject",
+        currentGrade: `${ec.progress ?? 0}%`,
+        progress: ec.progress ?? 0,
+      });
+    }
+  }
+
+  const upcomingAssignmentsRaw = [
+    ...classroomCourses.flatMap((cc) =>
+      cc.course.assignments.map((a) => ({
+        id: a.id,
+        title: a.title,
+        class: cc.course.title,
+        rawDate: a.dueDate,
+        dueDate: a.dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        status: "Pending",
+      }))
+    ),
+    ...student.enrolledCourses.flatMap((ec) =>
+      ec.course.assignments.map((a) => ({
+        id: a.id,
+        title: a.title,
+        class: ec.course.title,
+        rawDate: a.dueDate,
+        dueDate: a.dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        status: "Pending",
+      }))
+    ),
+  ];
+
+  const seenAssign = new Set<string>();
+  const upcomingAssignments = upcomingAssignmentsRaw
+    .filter((a) => {
+      if (seenAssign.has(a.id)) return false;
+      seenAssign.add(a.id);
+      return true;
+    })
+    .sort((a, b) => a.rawDate.getTime() - b.rawDate.getTime())
+    .slice(0, 5)
+    .map(({ rawDate, ...rest }) => rest);
+
+  const todayDayNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+  const todayDay = todayDayNames[new Date().getDay()];
+  const todaySlots = timetable.filter((s) => String(s.dayOfWeek || "").toUpperCase() === todayDay);
+  const activeDaySlots = todaySlots.length > 0 ? todaySlots : timetable;
+  const nextSlot = activeDaySlots[0] || null;
+
+  const mem: any = companionMemory?.metadata || {};
+  const xp = typeof mem.xp === "number" ? mem.xp : 0;
+  const level = typeof mem.level === "number" ? mem.level : Math.max(1, Math.floor(xp / 100) + 1);
+  const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
+
+  return {
+    studentId: student.id,
+    admissionNumber: student.admissionNumber,
+    loginCode: student.loginCode,
+    studentName: `${student.firstName} ${student.lastName}`.trim(),
+    studentGradeLevel: currentLevelEntry
+      ? `${currentLevelEntry.classRoom?.name || "Class"} · ${currentLevelEntry.academicLevel?.name || ""}`
+      : student.currentClass || "Enrolled Student",
+    academicTermLabel: activeTerm ? `${activeTerm.academicYear?.name || ""} · ${activeTerm.name}` : undefined,
+    studentStats: [
+      { title: "CBC Standing", value: cbc.code, description: cbc.descriptor, color: "bg-blue-50" },
+      { title: "Assignments Due", value: upcomingAssignments.length.toString(), description: "Pending tasks", color: "bg-purple-50" },
+      { title: "Classes Today", value: activeDaySlots.length.toString(), description: todaySlots.length > 0 ? "Scheduled today" : "Weekly sessions", color: "bg-yellow-50" },
+      { title: "Attendance", value: attendanceRate, description: totalAtt > 0 ? `${totalAtt} recorded days` : "Current term", color: "bg-green-50" },
+    ],
+    nextLesson: nextSlot
+      ? {
+          courseId: nextSlot.courseId,
+          title: nextSlot.course.title,
+          topic: nextSlot.topic || "Classroom Lesson",
+          time: new Date(nextSlot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          location: nextSlot.classroom?.name || "Assigned Room",
+          dayOfWeek: String(nextSlot.dayOfWeek || todayDay),
+        }
+      : null,
+    upcomingAssignments,
+    upcomingExams: upcomingExams.map((ex) => ({
+      id: ex.id,
+      title: ex.title,
+      subject: ex.course?.title || "General",
+      date: ex.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      durationMinutes: ex.durationMinutes || 60,
+    })),
+    myCourses: Array.from(courseMap.values()),
+    recentGrades: student.Grade.slice(0, 5).map((g) => ({
+      id: g.id,
+      assignment: g.course.title + " Assessment",
+      subject: g.course.title,
+      grade: `${g.score ?? g.gradeValue ?? 0}%`,
+      date: g.createdAt?.toLocaleDateString("en-US", { month: "short", day: "numeric" }) || "",
+    })),
+    teacherFeedback: recentSubmissions.map((sub) => ({
+      id: sub.id,
+      assignmentTitle: sub.assignment.title,
+      subject: sub.assignment.course.title,
+      grade: sub.grade !== null ? `${sub.grade}/${sub.assignment.maxGrade || 100}` : "Graded",
+      feedback: sub.comments || "Work reviewed by your teacher.",
+    })),
+    personalTimetable: activeDaySlots.slice(0, 6).map((slot) => ({
+      time: new Date(slot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      event: slot.course.title,
+      location: slot.classroom?.name || "Room assigned",
+    })),
+    studentAnnouncements: announcements.map((ann) => ({
+      id: ann.id,
+      text: ann.title,
+      type: ann.type === "ALERT" ? ("warning" as const) : ("info" as const),
+    })),
+    learningAchievements: { xp, level, badges, completedGradesCount: student.Grade.length },
+  };
+}
+
+// -------------------------------------------------------------
+// 27. SCHOOL PARENT DASHBOARD DATA
+// -------------------------------------------------------------
+export async function getParentDashboardData(companyId: string, userId: string) {
+  const parent = await prisma.parent.findFirst({
+    where: { userId, companyId },
+    include: {
+      children: {
+        include: {
+          StudentAcademicLevel: {
+            orderBy: { assignedAt: "desc" },
+            take: 1,
+            include: {
+              academicLevel: { select: { id: true, name: true } },
+              classRoom: {
+                select: {
+                  id: true,
+                  name: true,
+                  courseEducatorAssignments: {
+                    include: {
+                      course: {
+                        include: {
+                          assignments: { where: { status: "Published", dueDate: { gte: new Date() } } },
+                          classSchedules: {
+                            include: {
+                              educator: { include: { user: { select: { name: true } } } },
+                              course: { select: { id: true, title: true } },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          AttendanceRecord: { take: 1, orderBy: { date: "desc" } },
+          Grade: { take: 1, orderBy: { createdAt: "desc" } },
+        },
+      },
+    },
+  }).catch(() => null);
+
+  if (!parent) return null;
+
+  const now = new Date();
+  const currentDay = now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
+
+  const childrenSummaries = parent.children.map((child) => {
+    const activeLevel = child.StudentAcademicLevel[0];
+    const classroom = activeLevel?.classRoom;
+    const classroomCourses = classroom?.courseEducatorAssignments.map((cea) => cea.course) || [];
+
+    const currentClass = classroomCourses
+      .flatMap((c) => c.classSchedules)
+      .filter((s) => s.classroomId === classroom?.id && s.dayOfWeek === currentDay)
+      .find((s) => {
+        const start = new Date(s.startTime);
+        const end = new Date(s.endTime);
+        const currentTime = now.getHours() * 60 + now.getMinutes();
+        return currentTime >= start.getHours() * 60 + start.getMinutes() && currentTime <= end.getHours() * 60 + end.getMinutes();
+      });
+
+    return {
+      id: child.id,
+      name: `${child.firstName} ${child.lastName}`,
+      avatar: child.profilePicture,
+      gradeLevel: activeLevel?.academicLevel?.name || "N/A",
+      roomName: classroom?.name || "General",
+      currentStatus: currentClass
+        ? `In ${currentClass.course?.title || "Unknown Course"} with ${currentClass.educator?.user?.name || "Teacher"}`
+        : "No active class",
+      totalPendingTasks: classroomCourses.reduce((acc, c) => acc + c.assignments.length, 0),
+      recentGrade: child.Grade[0]?.gradeValue || null,
+      lastAttendance: child.AttendanceRecord[0]?.status || "No data",
+    };
+  });
+
+  return {
+    stats: {
+      totalChildren: childrenSummaries.length,
+      familyPendingTasks: childrenSummaries.reduce((acc, c) => acc + c.totalPendingTasks, 0),
+      attendanceAlerts: childrenSummaries.filter((c) => c.lastAttendance === "ABSENT").length,
+    },
+    children: childrenSummaries,
+  };
+}
+
+// -------------------------------------------------------------
+// 28. SCHOOL EDUCATOR DASHBOARD DATA
+// -------------------------------------------------------------
+export async function getEducatorDashboardData(companyId: string, userId: string) {
+  const educator = await prisma.educator.findUnique({
+    where: { userId },
+    include: {
+      user: true,
+      Company: true,
+      CourseEducatorAssignment: {
+        include: {
+          course: { include: { enrollments: { select: { id: true } } } },
+        },
+      },
+    },
+  }).catch(() => null);
+
+  if (!educator || (educator.Company?.id && educator.Company.id !== companyId)) return null;
+
+  const [classesScheduled, assignments, announcements] = await Promise.all([
+    prisma.classSchedule.findMany({
+      where: { educatorId: educator.id, companyId },
+      include: { course: true, classroom: true },
+      orderBy: { startTime: "asc" },
+      take: 100,
+    }).catch(() => []),
+    prisma.courseAssignment.findMany({
+      where: { createdById: educator.id, status: { not: "Archived" } },
+      include: { course: true },
+      orderBy: { dueDate: "asc" },
+      take: 5,
+    }).catch(() => []),
+    prisma.announcement.findMany({
+      where: { companyId, status: "PUBLISHED", audience: { in: ["ALL", "STAFF", "EDUCATOR"] } },
+      orderBy: { publishedAt: "desc" },
+      take: 3,
+    }).catch(() => []),
+  ]);
+
+  const totalStudents = educator.CourseEducatorAssignment.reduce(
+    (acc, curr) => acc + (curr.course.enrollments.length || 0),
+    0
+  );
+  const assignedCourseIds = educator.CourseEducatorAssignment.map((c) => c.courseId);
+  const pendingSubmissionsRaw =
+    assignedCourseIds.length > 0
+      ? await prisma.assignmentSubmission.findMany({
+          where: { courseId: { in: assignedCourseIds }, grade: null },
+          include: {
+            student: { select: { firstName: true, lastName: true } },
+            assignment: { select: { id: true, title: true } },
+            course: { select: { id: true, title: true } },
+          },
+          orderBy: { submittedAt: "asc" },
+          take: 8,
+        }).catch(() => [])
+      : [];
+
+  return {
+    teacherName: educator.user?.name || "Educator",
+    teacherRole: educator.specialty || "Lead Educator",
+    teacherStats: [
+      { title: "Total Students", value: totalStudents.toString(), color: "bg-blue-50" },
+      { title: "Assignments Due", value: assignments.length.toString(), color: "bg-purple-50" },
+      { title: "Today's Classes", value: classesScheduled.length.toString(), color: "bg-yellow-50" },
+    ],
+    assignments: assignments.map((a) => ({
+      id: a.id,
+      title: a.title,
+      class: a.course.title,
+      dueDate: a.dueDate.toLocaleDateString(),
+      status: a.isPublished ? "Published" : "Draft",
+      color: a.isPublished ? "bg-green-500" : "bg-yellow-500",
+    })),
+    recentAnnouncements: announcements.map((ann) => ({
+      id: ann.id,
+      text: ann.summary || ann.title,
+      type: ann.type === "ALERT" ? "warning" : "info",
+    })),
+    pendingMarkingQueue: pendingSubmissionsRaw.map((sub) => ({
+      id: sub.id,
+      studentName: `${sub.student?.firstName || ""} ${sub.student?.lastName || ""}`.trim() || "Student",
+      assignmentTitle: sub.assignment?.title || "Assignment",
+      assignmentId: sub.assignmentId,
+      courseId: sub.courseId,
+      courseTitle: sub.course?.title || "Subject",
+      submittedAt: sub.submittedAt.toLocaleDateString(),
+    })),
+    myClasses: educator.CourseEducatorAssignment.map((cea) => ({
+      id: cea.course.id,
+      name: cea.course.title,
+      students: cea.course.enrollments.length,
+      schedule: cea.roleInCourse || "Instructor",
+    })),
   };
 }
