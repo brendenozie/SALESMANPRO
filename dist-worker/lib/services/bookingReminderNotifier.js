@@ -72,8 +72,7 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
             report.skippedNoPhone += 1;
             continue;
         }
-        const serviceName = booking.marketplaceListing?.title ||
-            booking.marketplaceListing?.name ||
+        const serviceName = booking.marketplaceListing?.name ||
             booking.notes ||
             "Service Appointment";
         const companyName = booking.company?.name || "Service Provider";

@@ -6,6 +6,10 @@ import { createHandoverToken, consumeHandoverToken, safeHandoverTarget } from "@
 import { HUB_URL, normalizeHost } from "@/lib/auth/domain";
 import { authLog, generateCorrelationId } from "@/lib/auth/telemetry";
 import { resolveUserDestination } from "@/lib/auth/destinationResolver";
+import {
+  issueDeviceOfflineGrant,
+  getProvisionedStaffPinDigests,
+} from "@/lib/sync/offlineGrantService";
 import prisma from "@/server/db/prismadb";
 
 import { getAuthSecret } from "@/lib/auth/secret";
@@ -245,6 +249,17 @@ export async function GET(req: NextRequest) {
       resolvedDestination: target.toString(),
     });
 
+    // Desktop loopback OAuth callback (127.0.0.1 / localhost) — return handover token directly
+    if (
+      (target.hostname === "127.0.0.1" || target.hostname === "localhost") &&
+      target.pathname.startsWith("/auth/google-callback")
+    ) {
+      const desktopCallback = new URL(target.toString());
+      desktopCallback.searchParams.set("token", token);
+      desktopCallback.searchParams.set("auth", "success");
+      return NextResponse.redirect(desktopCallback.toString());
+    }
+
     // If target is on a different domain, direct to target domain's server-side handover consumer
     if (!isTargetSameHost) {
       const handoverConsumer = new URL("/api/auth/handover", target.origin);
@@ -348,6 +363,42 @@ export async function POST(req: NextRequest) {
     const company = await resolveUserCompany(decoded.id, effectiveCompanyId);
     const resolvedCompanyId = company?.id || effectiveCompanyId;
     const stores = resolvedCompanyId ? await resolveCompanyStores(resolvedCompanyId) : [];
+    const activeStoreId =
+      body.storeId || stores[0]?.id || (resolvedCompanyId ? `store_${resolvedCompanyId}` : "store_default");
+
+    let offlineGrant: any = null;
+    let staffPinDigests: any[] = [];
+    if (resolvedCompanyId) {
+      try {
+        const issued = await issueDeviceOfflineGrant({
+          companyId: resolvedCompanyId,
+          storeId: activeStoreId,
+          deviceId: body.deviceId || `DEV_${String(decoded.id).slice(-6)}`,
+          deviceName: body.deviceName || "Desktop Terminal",
+          platform: body.platform || "WPF",
+          appVersion: body.appVersion || "2.5.1",
+          protocolVersion: body.protocolVersion || 2,
+          userId: String(decoded.id),
+          role: String(decoded.role || "ADMIN"),
+        });
+        offlineGrant = issued.grant;
+        staffPinDigests = await getProvisionedStaffPinDigests(resolvedCompanyId);
+      } catch (grantErr: any) {
+        console.warn("[HANDOVER_GRANT_ISSUE_WARN]", grantErr?.message || grantErr);
+      }
+    }
+
+    const { token: webHandoverToken } = await createHandoverToken({
+      id: String(decoded.id),
+      email: decoded.email,
+      name: decoded.name,
+      role: decoded.role,
+      companyId: resolvedCompanyId,
+      hasTenantAccess: decoded.hasTenantAccess ?? true,
+    });
+
+    const maxAgeSeconds = 30 * 24 * 60 * 60;
+    const expiresAt = new Date(Date.now() + maxAgeSeconds * 1000).toISOString();
 
     authLog(cId, "handover_api_consume", Date.now() - start, {
       status: "success",
@@ -359,6 +410,11 @@ export async function POST(req: NextRequest) {
       success: true,
       message: "Handover exchange successful",
       token: sessionToken,
+      expiresIn: maxAgeSeconds,
+      expiresAt,
+      handoverToken: webHandoverToken,
+      offlineGrant,
+      staffPinDigests,
       user: {
         id: decoded.id,
         email: decoded.email,
@@ -370,9 +426,11 @@ export async function POST(req: NextRequest) {
         id: resolvedCompanyId || "",
         name: "SalesmanPro",
         slug: resolved.companySlug || null,
+        category: "e-commerce",
+        currency: "KES",
       },
       stores,
-      activeStoreId: stores[0]?.id || (resolvedCompanyId ? `store_${resolvedCompanyId}` : "store_default"),
+      activeStoreId,
       destination: resolved.destination,
     });
 
@@ -398,80 +456,72 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const HANDOVER_COMPANY_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  category: true,
+  companyCategory: { select: { name: true } },
+  currency: true,
+  logoUrl: true,
+  address: true,
+  contactPhone: true,
+  contactEmail: true,
+} as const;
+
+function serializeHandoverCompany(comp: any) {
+  if (!comp) return null;
+  return {
+    id: comp.id,
+    name: comp.name,
+    slug: comp.slug,
+    category: comp.category || comp.companyCategory?.name || "e-commerce",
+    currency: comp.currency || "KES",
+    logoUrl: comp.logoUrl || null,
+    address: comp.address || null,
+    contactPhone: comp.contactPhone || null,
+    contactEmail: comp.contactEmail || null,
+  };
+}
+
 async function resolveUserCompany(userId: string, defaultCompanyId?: string | null) {
   try {
     if (defaultCompanyId) {
       const comp = await prisma.company.findUnique({
         where: { id: defaultCompanyId },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          currency: true,
-          logoUrl: true,
-          address: true,
-          contactPhone: true,
-          contactEmail: true,
-        },
+        select: HANDOVER_COMPANY_SELECT,
       });
-      if (comp) return comp;
+      if (comp) return serializeHandoverCompany(comp);
     }
 
     // Look for company owned by user
     const owned = await prisma.company.findFirst({
       where: { userId },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        currency: true,
-        logoUrl: true,
-        address: true,
-        contactPhone: true,
-        contactEmail: true,
-      },
+      select: HANDOVER_COMPANY_SELECT,
     });
-    if (owned) return owned;
+    if (owned) return serializeHandoverCompany(owned);
 
     // Look for company via staff profile
     const staff = await prisma.staffProfile.findFirst({
       where: { userId, employmentStatus: "ACTIVE" },
       include: {
         company: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            currency: true,
-            logoUrl: true,
-            address: true,
-            contactPhone: true,
-            contactEmail: true,
-          },
+          select: HANDOVER_COMPANY_SELECT,
         },
       },
     });
-    if (staff?.company) return staff.company;
+    if (staff?.company) return serializeHandoverCompany(staff.company);
 
     // Look for company via sales agent
     const agent = await prisma.salesAgent.findFirst({
       where: { userId, isActive: true },
       include: {
         company: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            currency: true,
-            logoUrl: true,
-            address: true,
-            contactPhone: true,
-            contactEmail: true,
-          },
+          select: HANDOVER_COMPANY_SELECT,
         },
       },
     });
-    if (agent?.company) return agent.company;
+    if (agent?.company) return serializeHandoverCompany(agent.company);
 
     // SECURITY: Never fall back to an arbitrary tenant via prisma.company.findFirst()!
     return null;
