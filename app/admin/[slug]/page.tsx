@@ -67,6 +67,7 @@ import {
   getRestaurantDashboardData,
   getLogisticsDashboardData,
   getOnlineCoursesDashboardData,
+  getRealEstateDashboardData,
 } from '@/lib/multi-vertical-dashboard-service';
 
 // zod for runtime validation
@@ -1001,6 +1002,8 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         dashboardCategoryData = await getHealthcareDashboardData(companyId);
       } else if (SelectedDashboardComponent === RestaurantDashboardClient) {
         dashboardCategoryData = await getRestaurantDashboardData(companyId);
+      } else if (SelectedDashboardComponent === RealEstateDashboardClient) {
+        dashboardCategoryData = await getRealEstateDashboardData(companyId, currentUserId);
       } else if (SelectedDashboardComponent === LogisticsDashboard) {
         dashboardCategoryData = await getLogisticsDashboardData(
           companyId,

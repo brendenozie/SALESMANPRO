@@ -343,7 +343,7 @@ export async function getBarbershopDashboardData(companyId: string) {
         startTime: true,
         status: true,
         bookingDate: true,
-        marketplaceListing: { select: { title: true } },
+        marketplaceListing: { select: { name: true } },
       },
     }).catch(() => []),
     Promise.all(
@@ -373,7 +373,7 @@ export async function getBarbershopDashboardData(companyId: string) {
       id: item.id,
       ticketNumber: item.bookingReference || `#B-${(idx + 1).toString().padStart(2, "0")}`,
       clientName: item.customerName || "Walk-In Guest",
-      service: item.marketplaceListing?.title || item.notes || "Grooming Service",
+      service: item.marketplaceListing?.name || item.notes || "Grooming Service",
       time: item.startTime || "Next in line",
       status: item.status || "CONFIRMED",
     })),
@@ -401,42 +401,41 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     residentsListRaw,
   ] = await Promise.all([
     prisma.property.count({ where: { companyId } }).catch(() => 0),
-    prisma.propertyBlock.count({ where: { companyId } }).catch(() => 0),
-    prisma.propertyRoom.count({ where: { companyId } }).catch(() => 0),
-    prisma.propertyRoom.count({ where: { companyId, status: "OCCUPIED" } }).catch(() => 0),
-    prisma.propertyResident.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.propertyMaintenanceRequest.count({
-      where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
-    }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.propertyMaintenanceRequest.findMany({
-      where: { companyId },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        status: true,
-        priority: true,
-        createdAt: true,
-      },
-    }).catch(() => []),
-    prisma.propertyResident.findMany({
-      where: { companyId, status: "ACTIVE" },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        email: true,
-        status: true,
-      },
-    }).catch(() => []),
+      prisma.hostelBlock.count({ where: { companyId } }).catch(() => 0),
+      prisma.hostelRoom.count({ where: { block: { companyId } } }).catch(() => 0),
+      prisma.hostelRoom.count({ where: { block: { companyId }, isAvailable: false } }).catch(() => 0),
+      prisma.hostelMember.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+      prisma.hostelMaintenanceRequest.count({
+        where: { room: { block: { companyId } }, status: { in: ["PENDING", "IN_PROGRESS"] } },
+      }).catch(() => 0),
+      prisma.payment.aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
+      }).catch(() => ({ _sum: { amount: 0 } })),
+        prisma.hostelMaintenanceRequest.findMany({
+          where: { room: { block: { companyId } } },
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            category: true,
+            description: true,
+            status: true,
+            priority: true,
+            createdAt: true,
+          },
+        }).catch(() => []),
+          prisma.hostelMember.findMany({
+            where: { companyId, status: "ACTIVE" },
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              memberId: true,
+              status: true,
+              consumer: { select: { name: true, phone: true, email: true } },
+            },
+          }).catch(() => []),
   ]);
 
   const unitsCount = Math.max(totalRooms, totalProperties);
@@ -457,7 +456,7 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     },
     maintenanceQueue: maintenanceListRaw.map((m) => ({
       id: m.id,
-      title: m.title || "Facility Issue",
+      title: m.category || "Facility Issue",
       description: m.description || "General maintenance report",
       priority: m.priority || "NORMAL",
       status: m.status || "PENDING",
@@ -465,9 +464,9 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     })),
     recentTenants: residentsListRaw.map((r) => ({
       id: r.id,
-      name: r.fullName || "Tenant",
-      phone: r.phone || "On File",
-      email: r.email || "Confidential",
+      name: r.consumer?.name || r.memberId || "Tenant",
+      phone: r.consumer?.phone || "On File",
+      email: r.consumer?.email || "Confidential",
       status: r.status,
     })),
   };
@@ -579,8 +578,8 @@ export async function getSecurityServicesDashboardData(companyId: string) {
     recentAccessEventsRaw,
     incidentsListRaw,
   ] = await Promise.all([
-    prisma.staffMember.count({ where: { companyId } }).catch(() => 0),
-    prisma.staffMember.count({ where: { companyId, role: { in: ["GUARD", "SECURITY", "OFFICER"] } } }).catch(() => 0),
+    prisma.staffProfile.count({ where: { companyId } }).catch(() => 0),
+    prisma.staffProfile.count({ where: { companyId, employmentStatus: "ACTIVE" } }).catch(() => 0),
     prisma.accessPoint.count({ where: { companyId } }).catch(() => 0),
     prisma.accessEvent.count({ where: { companyId, timestamp: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
     prisma.visitorPass.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
@@ -829,21 +828,21 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
       _sum: { totalFinalPrice: true },
       where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
     }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.purchaseOrders.count({
-      where: { companyId, status: { in: ["PENDING", "ORDERED"] } },
-    }).catch(() => 0),
-    prisma.product.findMany({
-      where: { companyId },
-      take: 6,
-      orderBy: { quantity: "asc" },
-      select: {
-        id: true,
-        name: true,
-        quantity: true,
-        sellingPrice: true,
-        category: true,
-      },
-    }).catch(() => []),
+      prisma.purchaseOrder.count({
+        where: { companyId, status: { in: ["PENDING", "ORDERED"] } },
+      }).catch(() => 0),
+      prisma.product.findMany({
+        where: { companyId },
+        take: 6,
+        orderBy: { quantity: "asc" },
+        select: {
+          id: true,
+          name: true,
+          quantity: true,
+          sellingPrice: true,
+          category: true,
+        },
+      }).catch(() => []),
   ]);
 
   return {
@@ -1340,5 +1339,59 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       summary: a.description || a.title || "Course review requested",
       createdAt: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "",
     })),
+  };
+}
+
+// -------------------------------------------------------------
+// 16. REAL ESTATE DATA
+// -------------------------------------------------------------
+export async function getRealEstateDashboardData(companyId: string, userId?: string) {
+  const { start: todayStart, end: todayEnd } = getDayBounds();
+
+  const [
+    totalProperties,
+    totalAgents,
+    totalClients,
+    revenueAggregate,
+    appointmentsToday,
+    tasksRaw,
+  ] = await Promise.all([
+    prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
+    prisma.salesAgent.count({ where: { companyId } }).catch(() => 0),
+    prisma.client.count({ where: { companyId } }).catch(() => 0),
+    prisma.invoice.aggregate({
+      _sum: { amount: true },
+      where: { companyId, status: "PAID" },
+    }).catch(() => ({ _sum: { amount: 0 } })),
+    prisma.appointment.count({
+      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => 0),
+    prisma.task.findMany({
+      where: {
+        companyId,
+        ...(userId ? { assignedToId: userId } : {}),
+        status: "PENDING",
+      },
+      take: 5,
+      orderBy: { dueTime: "asc" },
+      select: { id: true, taskName: true, dueTime: true },
+    }).catch(() => []),
+  ]);
+
+  return {
+    metrics: {
+      totalProperties,
+      totalAgents,
+      totalClients,
+      revenueThisMonth: revenueAggregate._sum?.amount || 0,
+      appointmentsToday,
+    },
+    tasks: tasksRaw.map((task: any) => ({
+      id: task.id,
+      name: task.taskName,
+      dueTime: task.dueTime || "Any time",
+    })),
+    salesData: [],
+    acquisitionData: [],
   };
 }

@@ -14,14 +14,14 @@ import {
 } from "@heroicons/react/24/outline";
 
 // Dynamic import for ApexCharts to prevent SSR errors
-const Chart = dynamic(() => import("react-apexcharts"), { 
+const Chart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
   loading: () => <div className="h-[300px] w-full bg-gray-50 animate-pulse rounded-xl" />
 });
 
 /* -------------------- TYPES -------------------- */
 interface Session {
-    user: { name: string; email: string; }
+  user: { name: string; email: string; }
 }
 
 export interface Task {
@@ -55,13 +55,19 @@ type Props = RealEstateDashboardData & {
 /* -------------------- COMPONENT -------------------- */
 
 export default function RealEstateDashboardClient({
-  metrics,
-  tasks,
+  metrics = {
+    totalProperties: 0,
+    totalAgents: 0,
+    totalClients: 0,
+    revenueThisMonth: 0,
+    appointmentsToday: 0,
+  },
+  tasks = [],
   salesData = [],
   acquisitionData = [],
   slug: companyId,
 }: Props) {
-  
+
   const session: Session = { user: { name: "", email: "bl@agency.com" } };
 
   // 1. Sales Pipeline Config (Area Chart)
@@ -141,18 +147,18 @@ export default function RealEstateDashboardClient({
         </header>
 
         <section className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-10">
-            <a href={companyId ? `/admin/${companyId}/reports` : "/admin/reports"} className="col-span-1 lg:col-span-2 p-6 rounded-2xl bg-teal-600 text-white shadow-2xl transition duration-300 hover:bg-teal-700 flex flex-col justify-between">
-                <div className="flex items-center justify-between mb-4"><CurrencyDollarIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Revenue This Month</span></div>
-                <h2 className="text-5xl sm:text-6xl font-black leading-tight">${(safeMetrics.revenueThisMonth ?? 0).toLocaleString()}</h2>
-                <p className="mt-2 text-sm opacity-80">Targeting Q4 closing goals. Click for full finance report.</p>
-            </a>
-            <a href={companyId ? `/admin/${companyId}/appointments` : "/admin/appointments"} className="col-span-1 p-6 rounded-2xl bg-orange-500 text-white shadow-xl transition duration-300 hover:bg-orange-600 flex flex-col justify-between">
-                 <div className="flex items-center justify-between mb-4"><CalendarDaysIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Appointments Today</span></div>
-                <h2 className="text-5xl font-black leading-tight">{safeMetrics.appointmentsToday ?? 0}</h2>
-                <p className="mt-2 text-sm opacity-80">Number of showing and consultation bookings.</p>
-            </a>
+          <a href={companyId ? `/admin/${companyId}/reports` : "/admin/reports"} className="col-span-1 lg:col-span-2 p-6 rounded-2xl bg-teal-600 text-white shadow-2xl transition duration-300 hover:bg-teal-700 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-4"><CurrencyDollarIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Revenue This Month</span></div>
+            <h2 className="text-5xl sm:text-6xl font-black leading-tight">${(safeMetrics.revenueThisMonth ?? 0).toLocaleString()}</h2>
+            <p className="mt-2 text-sm opacity-80">Targeting Q4 closing goals. Click for full finance report.</p>
+          </a>
+          <a href={companyId ? `/admin/${companyId}/appointments` : "/admin/appointments"} className="col-span-1 p-6 rounded-2xl bg-orange-500 text-white shadow-xl transition duration-300 hover:bg-orange-600 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-4"><CalendarDaysIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Appointments Today</span></div>
+            <h2 className="text-5xl font-black leading-tight">{safeMetrics.appointmentsToday ?? 0}</h2>
+            <p className="mt-2 text-sm opacity-80">Number of showing and consultation bookings.</p>
+          </a>
         </section>
-        
+
         {/* HEADER */}
         {/* <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -185,7 +191,7 @@ export default function RealEstateDashboardClient({
 
         {/* MAIN CONTENT GRID */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
+
           {/* STAT CARDS & SALES CHART */}
           <div className="lg:col-span-2 space-y-8">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
