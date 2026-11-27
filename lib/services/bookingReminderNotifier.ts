@@ -92,7 +92,6 @@ export async function scanAndSendUpcomingBookingReminders(
     }
 
     const serviceName =
-      booking.marketplaceListing?.title ||
       booking.marketplaceListing?.name ||
       booking.notes ||
       "Service Appointment";

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getAuthSession } from '../../../lib/auth';
 import prisma from '@/server/db/prismadb';
@@ -68,6 +69,15 @@ import {
   getLogisticsDashboardData,
   getOnlineCoursesDashboardData,
   getRealEstateDashboardData,
+  getAutomotiveDashboardData,
+  getFinanceLegalDashboardData,
+  getFitnessDashboardData,
+  getMediaDashboardData,
+  getNonprofitDashboardData,
+  getPortfolioDashboardData,
+  getTravelDashboardData,
+  getBookingDashboardData,
+  getCoachDashboardData,
 } from '@/lib/multi-vertical-dashboard-service';
 
 // zod for runtime validation
@@ -942,200 +952,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
     const cleanSlug = company?.slug || slug;
 
-    let dashboardCategoryData: any = null;
-
     if (SelectedDashboardComponent) {
-      if (SelectedDashboardComponent === BarbershopDashboardClient) {
-        dashboardCategoryData = await getBarbershopDashboardData(companyId);
-      } else if (SelectedDashboardComponent === PropertyManagementDashboardClient) {
-        dashboardCategoryData = await getPropertyManagementDashboardData(companyId);
-      } else if (SelectedDashboardComponent === DrycleaningDashboardClient) {
-        dashboardCategoryData = await getDrycleaningDashboardData(companyId);
-      } else if (SelectedDashboardComponent === SecurityDashboardClient) {
-        dashboardCategoryData = await getSecurityServicesDashboardData(companyId);
-      } else if (SelectedDashboardComponent === AurumCommoditiesDashboardClient) {
-        dashboardCategoryData = await getAurumCommoditiesDashboardData(companyId);
-      } else if (SelectedDashboardComponent === Automotive2DashboardClient) {
-        dashboardCategoryData = await getAutomotive2DashboardData(companyId);
-      } else if (SelectedDashboardComponent === AutomotiveStoreDashboardClient) {
-        dashboardCategoryData = await getAutomotiveStoreDashboardData(companyId);
-      } else if (SelectedDashboardComponent === PublicSpeakingDashboardClient) {
-        dashboardCategoryData = await getPublicSpeakingDashboardData(companyId);
-      } else if (SelectedDashboardComponent === ExecutiveCoachDashboardClient) {
-        dashboardCategoryData = await getExecutiveCoachingDashboardData(companyId);
-      } else if (SelectedDashboardComponent === EducationDashboardClient) {
-        dashboardCategoryData = await getOnlineCoursesDashboardData(companyId);
-      } else if (SelectedDashboardComponent === HybridEducationDashboardClient) {
-        const [lmsData, schoolStats] = await Promise.all([
-          getOnlineCoursesDashboardData(companyId),
-          getSchoolDashboardStats(companyId).catch(() => null),
-        ]);
-        dashboardCategoryData = {
-          ...lmsData,
-          schoolData: schoolStats
-            ? {
-              principalStats: [
-                { title: 'Total Students', value: schoolStats.totalStudents.toLocaleString(), description: 'Enrolled students', color: 'text-blue-600' },
-                { title: 'Total Teachers', value: schoolStats.totalTeachers.toLocaleString(), description: 'Active faculty members', color: 'text-emerald-600' },
-                { title: 'Total Classes', value: schoolStats.totalClassrooms.toLocaleString(), description: `${schoolStats.totalCourses} published courses`, color: 'text-violet-600' },
-                { title: 'Attendance Today', value: `${schoolStats.attendanceRateToday}%`, description: 'Daily attendance rate', color: 'text-amber-600' },
-              ],
-              trendData: { categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ name: "Attendance Rate", data: [80, 85, 88, 86, 92, schoolStats.attendanceRateToday || 90] }] },
-              spotlight: { student: 'Honor Roll Scholar', teacher: 'Senior Faculty' },
-              impactReport: [],
-              announcements: [],
-              recentStaffMessages: [],
-              quickActions: [
-                { label: 'Student Admissions', href: `/admin/${slug}/students` },
-                { label: 'Staff Management', href: `/admin/${slug}/school-staff` },
-                { label: 'Course Builder', href: `/admin/${slug}/course-builder` },
-                { label: 'Fee Collection', href: `/admin/${slug}/student-fees` },
-              ],
-            }
-            : getFallbackDashboardData('principal'),
-        };
-      } else if (SelectedDashboardComponent === ServiceProviderDashboard) {
-        dashboardCategoryData = await getServiceProviderDashboardData(companyId);
-      } else if (SelectedDashboardComponent === BlogDashboardClient) {
-        dashboardCategoryData = await getBlogDashboardData(companyId);
-      } else if (SelectedDashboardComponent === HealthcareDashboardClient) {
-        dashboardCategoryData = await getHealthcareDashboardData(companyId);
-      } else if (SelectedDashboardComponent === RestaurantDashboardClient) {
-        dashboardCategoryData = await getRestaurantDashboardData(companyId);
-      } else if (SelectedDashboardComponent === RealEstateDashboardClient) {
-        dashboardCategoryData = await getRealEstateDashboardData(companyId, currentUserId);
-      } else if (SelectedDashboardComponent === LogisticsDashboard) {
-        dashboardCategoryData = await getLogisticsDashboardData(
-          companyId,
-          taxonomy.isLastMileDelivery ? 'delivery' : 'logistics'
-        );
-      } else if (SelectedDashboardComponent === EventDashboardClient) {
-        const now = new Date();
-        const [totalEvents, upcomingEventsCount, paidEvents, freeRegs, recentRegs, recentCreated, upcomingList] =
-          await Promise.all([
-            prisma.event.count({ where: { companyId } }).catch(() => 0),
-            prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
-            prisma.event.findMany({
-              where: { companyId, isPaid: true, price: { not: null } },
-              include: { _count: { select: { EventRegistration: true } } },
-            }).catch(() => []),
-            prisma.eventRegistration.count({ where: { event: { companyId, isPaid: false } } }).catch(() => 0),
-            prisma.eventRegistration.findMany({
-              where: { event: { companyId } },
-              orderBy: { registeredAt: 'desc' },
-              take: 3,
-              select: { id: true, registeredAt: true, event: { select: { title: true } } },
-            }).catch(() => []),
-            prisma.event.findMany({
-              where: { companyId },
-              orderBy: { createdAt: 'desc' },
-              take: 3,
-              select: { id: true, createdAt: true, title: true },
-            }).catch(() => []),
-            prisma.event.findMany({
-              where: { companyId, startDateTime: { gte: now } },
-              orderBy: { startDateTime: 'asc' },
-              take: 5,
-              include: { _count: { select: { EventRegistration: true } } },
-            }).catch(() => []),
-          ]);
-
-        let totalRevenue = 0;
-        let totalTicketsSold = freeRegs;
-        for (const ev of paidEvents as any[]) {
-          const count = ev._count?.EventRegistration || 0;
-          totalTicketsSold += count;
-          totalRevenue += count * Number(ev.price || 0);
-        }
-
-        const recentActivities = [
-          ...(recentRegs as any[]).map((r) => ({
-            id: `reg-${r.id}`,
-            type: 'SALE',
-            description: `New ticket sold for "${r.event?.title || 'Event'}"`,
-            time: r.registeredAt ? new Date(r.registeredAt).toLocaleDateString() : 'Recent',
-          })),
-          ...(recentCreated as any[]).map((e) => ({
-            id: `evt-${e.id}`,
-            type: 'CREATE',
-            description: `Event "${e.title}" was created.`,
-            time: e.createdAt ? new Date(e.createdAt).toLocaleDateString() : 'Recent',
-          })),
-        ].slice(0, 5);
-
-        dashboardCategoryData = {
-          totalEvents,
-          upcomingEvents: upcomingEventsCount,
-          totalTicketsSold,
-          totalRevenue,
-          recentActivities,
-          upcomingEventsList: (upcomingList as any[]).map((e) => ({
-            id: e.id,
-            name: e.title,
-            date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString() : 'TBA',
-            ticketsSold: e._count?.EventRegistration || 0,
-          })),
-        };
-      } else if (SelectedDashboardComponent === SaaSDashboardClient) {
-        const now = new Date();
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        const [activeUsersCount, plansCount, monthlyOrders, recentTasks] = await Promise.all([
-          prisma.client.count({ where: { companyId } }).catch(() => 0),
-          prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
-          prisma.customerOrder.aggregate({
-            where: { companyId, createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
-            _sum: { totalFinalPrice: true, totalPrice: true },
-          }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
-          prisma.task.findMany({
-            where: { companyId },
-            take: 5,
-            orderBy: { createdAt: 'desc' },
-            select: { id: true, taskName: true, createdAt: true },
-          }).catch(() => []),
-        ]);
-        const monthlyRevenue = monthlyOrders._sum.totalFinalPrice || monthlyOrders._sum.totalPrice || 0;
-        dashboardCategoryData = {
-          metrics: {
-            activeUsers: activeUsersCount,
-            totalPlans: plansCount,
-            monthlyRevenue: Math.round(Number(monthlyRevenue || 0)),
-            uptimePercentage: 99.98,
-          },
-          tasks: recentTasks.map((t) => ({
-            id: t.id,
-            name: t.taskName,
-            dueDate: (t.createdAt || now).toISOString().split('T')[0],
-            dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          })),
-        };
-      } else if (isEcommerceRetailCategory(categoryKey) || SelectedDashboardComponent === EcomDashboardClient) {
-        dashboardCategoryData = await getEcommerceDashboardData(companyId, company);
-      } else {
-        const targetApiUrl = getDashboardapiBaseUrl(categoryKey, companyId);
-        if (targetApiUrl) {
-          try {
-            isLoading = true;
-            const res = await fetchServerInternal(targetApiUrl, cookiesHeader);
-            isLoading = false;
-
-            if (res && res.ok) {
-              const contentType = res.headers.get("content-type") || "";
-              if (contentType.includes("application/json")) {
-                dashboardCategoryData = (await res.json()).data;
-              }
-            } else {
-              error = `Failed to fetch dashboard data for category "${categoryKey}": ${res?.statusText || "Error"}`;
-              logError(error);
-            }
-          } catch (err) {
-            error = `Dashboard category fetch error for "${categoryKey}"`;
-            logError(error, err);
-          }
-        }
-      }
-
-      if (isLoading) return <LoadingDashboard />;
-
       const commonProps = {
         slug: cleanSlug,
         companyId,
@@ -1146,12 +963,214 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         isLastMileDelivery: taxonomy.isLastMileDelivery,
       };
 
+      const loaderMap = new Map<React.ComponentType<any>, () => Promise<any>>([
+        [BarbershopDashboardClient, () => getBarbershopDashboardData(companyId)],
+        [PropertyManagementDashboardClient, () => getPropertyManagementDashboardData(companyId)],
+        [DrycleaningDashboardClient, () => getDrycleaningDashboardData(companyId)],
+        [SecurityDashboardClient, () => getSecurityServicesDashboardData(companyId)],
+        [AurumCommoditiesDashboardClient, () => getAurumCommoditiesDashboardData(companyId)],
+        [Automotive2DashboardClient, () => getAutomotive2DashboardData(companyId)],
+        [AutomotiveStoreDashboardClient, () => getAutomotiveStoreDashboardData(companyId)],
+        [PublicSpeakingDashboardClient, () => getPublicSpeakingDashboardData(companyId)],
+        [ExecutiveCoachDashboardClient, () => getExecutiveCoachingDashboardData(companyId)],
+        [EducationDashboardClient, () => getOnlineCoursesDashboardData(companyId)],
+        [
+          HybridEducationDashboardClient,
+          async () => {
+            const [lmsData, schoolStats] = await Promise.all([
+              getOnlineCoursesDashboardData(companyId),
+              getSchoolDashboardStats(companyId).catch(() => null),
+            ]);
+            return {
+              ...lmsData,
+              schoolData: schoolStats
+                ? {
+                  principalStats: [
+                    { title: 'Total Students', value: schoolStats.totalStudents.toLocaleString(), description: 'Enrolled students', color: 'text-blue-600' },
+                    { title: 'Total Teachers', value: schoolStats.totalTeachers.toLocaleString(), description: 'Active faculty members', color: 'text-emerald-600' },
+                    { title: 'Total Classes', value: schoolStats.totalClassrooms.toLocaleString(), description: `${schoolStats.totalCourses} published courses`, color: 'text-violet-600' },
+                    { title: 'Attendance Today', value: `${schoolStats.attendanceRateToday}%`, description: 'Daily attendance rate', color: 'text-amber-600' },
+                  ],
+                  trendData: { categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], series: [{ name: 'Attendance Rate', data: [80, 85, 88, 86, 92, schoolStats.attendanceRateToday || 90] }] },
+                  spotlight: { student: 'Honor Roll Scholar', teacher: 'Senior Faculty' },
+                  impactReport: [],
+                  announcements: [],
+                  recentStaffMessages: [],
+                  quickActions: [
+                    { label: 'Student Admissions', href: `/admin/${slug}/students` },
+                    { label: 'Staff Management', href: `/admin/${slug}/school-staff` },
+                    { label: 'Course Builder', href: `/admin/${slug}/course-builder` },
+                    { label: 'Fee Collection', href: `/admin/${slug}/student-fees` },
+                  ],
+                }
+                : getFallbackDashboardData('principal'),
+            };
+          },
+        ],
+        [ServiceProviderDashboard, () => getServiceProviderDashboardData(companyId)],
+        [BlogDashboardClient, () => getBlogDashboardData(companyId)],
+        [HealthcareDashboardClient, () => getHealthcareDashboardData(companyId)],
+        [RestaurantDashboardClient, () => getRestaurantDashboardData(companyId)],
+        [RealEstateDashboardClient, () => getRealEstateDashboardData(companyId, currentUserId)],
+        [AutomotiveDashboardClient, () => getAutomotiveDashboardData(companyId, currentUserId)],
+        [FinanceDashboardClient, () => getFinanceLegalDashboardData(companyId, currentUserId)],
+        [FitnessDashboardClient, () => getFitnessDashboardData(companyId)],
+        [MediaDashboardClient, () => getMediaDashboardData(companyId, currentUserId)],
+        [NonprofitDashboardClient, () => getNonprofitDashboardData(companyId, currentUserId)],
+        [PortfolioDashboardClient, () => getPortfolioDashboardData(companyId)],
+        [TravelDashboardClient, () => getTravelDashboardData(companyId)],
+        [BookingAppointmentsDashboard, () => getBookingDashboardData(companyId)],
+        [CoachDashboardClient, () => getCoachDashboardData(companyId)],
+        [
+          LogisticsDashboard,
+          () =>
+            getLogisticsDashboardData(
+              companyId,
+              taxonomy.isLastMileDelivery ? 'delivery' : 'logistics'
+            ),
+        ],
+        [
+          EventDashboardClient,
+          async () => {
+            const now = new Date();
+            const [totalEvents, upcomingEventsCount, paidEvents, freeRegs, recentRegs, recentCreated, upcomingList] =
+              await Promise.all([
+                prisma.event.count({ where: { companyId } }).catch(() => 0),
+                prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
+                prisma.event.findMany({
+                  where: { companyId, isPaid: true, price: { not: null } },
+                  include: { _count: { select: { EventRegistration: true } } },
+                }).catch(() => []),
+                prisma.eventRegistration.count({ where: { event: { companyId, isPaid: false } } }).catch(() => 0),
+                prisma.eventRegistration.findMany({
+                  where: { event: { companyId } },
+                  orderBy: { registeredAt: 'desc' },
+                  take: 3,
+                  select: { id: true, registeredAt: true, event: { select: { title: true } } },
+                }).catch(() => []),
+                prisma.event.findMany({
+                  where: { companyId },
+                  orderBy: { createdAt: 'desc' },
+                  take: 3,
+                  select: { id: true, createdAt: true, title: true },
+                }).catch(() => []),
+                prisma.event.findMany({
+                  where: { companyId, startDateTime: { gte: now } },
+                  orderBy: { startDateTime: 'asc' },
+                  take: 5,
+                  include: { _count: { select: { EventRegistration: true } } },
+                }).catch(() => []),
+              ]);
+
+            let totalRevenue = 0;
+            let totalTicketsSold = freeRegs;
+            for (const ev of paidEvents as any[]) {
+              const count = ev._count?.EventRegistration || 0;
+              totalTicketsSold += count;
+              totalRevenue += count * Number(ev.price || 0);
+            }
+
+            const recentActivities = [
+              ...(recentRegs as any[]).map((r) => ({
+                id: `reg-${r.id}`,
+                type: 'SALE',
+                description: `New ticket sold for "${r.event?.title || 'Event'}"`,
+                time: r.registeredAt ? new Date(r.registeredAt).toLocaleDateString() : 'Recent',
+              })),
+              ...(recentCreated as any[]).map((e) => ({
+                id: `evt-${e.id}`,
+                type: 'CREATE',
+                description: `Event "${e.title}" was created.`,
+                time: e.createdAt ? new Date(e.createdAt).toLocaleDateString() : 'Recent',
+              })),
+            ].slice(0, 5);
+
+            return {
+              totalEvents,
+              upcomingEvents: upcomingEventsCount,
+              totalTicketsSold,
+              totalRevenue,
+              recentActivities,
+              upcomingEventsList: (upcomingList as any[]).map((e) => ({
+                id: e.id,
+                name: e.title,
+                date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString() : 'TBA',
+                ticketsSold: e._count?.EventRegistration || 0,
+              })),
+            };
+          },
+        ],
+        [
+          SaaSDashboardClient,
+          async () => {
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const [activeUsersCount, plansCount, monthlyOrders, recentTasks] = await Promise.all([
+              prisma.client.count({ where: { companyId } }).catch(() => 0),
+              prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
+              prisma.customerOrder.aggregate({
+                where: { companyId, createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
+                _sum: { totalFinalPrice: true, totalPrice: true },
+              }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
+              prisma.task.findMany({
+                where: { companyId },
+                take: 5,
+                orderBy: { createdAt: 'desc' },
+                select: { id: true, taskName: true, createdAt: true },
+              }).catch(() => []),
+            ]);
+            const monthlyRevenue = monthlyOrders._sum.totalFinalPrice || monthlyOrders._sum.totalPrice || 0;
+            return {
+              metrics: {
+                activeUsers: activeUsersCount,
+                totalPlans: plansCount,
+                monthlyRevenue: Math.round(Number(monthlyRevenue || 0)),
+                uptimePercentage: 99.98,
+              },
+              tasks: recentTasks.map((t) => ({
+                id: t.id,
+                name: t.taskName,
+                dueDate: (t.createdAt || now).toISOString().split('T')[0],
+                dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              })),
+            };
+          },
+        ],
+        [
+          EcomDashboardClient,
+          () => getEcommerceDashboardData(companyId, company),
+        ],
+      ]);
+
+      const loader =
+        loaderMap.get(SelectedDashboardComponent) ||
+        (isEcommerceRetailCategory(categoryKey)
+          ? () => getEcommerceDashboardData(companyId, company)
+          : undefined);
+
+      async function StreamedDashboard() {
+        let dashboardCategoryData: any = null;
+        if (loader) {
+          try {
+            dashboardCategoryData = await loader();
+          } catch (loaderErr) {
+            logError(`Dashboard loader failed for vertical "${taxonomy.verticalKey}" (${companyId})`, loaderErr);
+            dashboardCategoryData = null;
+          }
+        }
+        return (
+          <SelectedDashboardComponent
+            {...(dashboardCategoryData
+              ? { ...dashboardCategoryData, ...commonProps }
+              : commonProps)}
+          />
+        );
+      }
+
       return (
-        <SelectedDashboardComponent
-          {...(dashboardCategoryData
-            ? { ...dashboardCategoryData, ...commonProps }
-            : commonProps)}
-        />
+        <Suspense fallback={<LoadingDashboard />}>
+          <StreamedDashboard />
+        </Suspense>
       );
     }
 
