@@ -110,6 +110,8 @@ export const POST = withApiHandler(async (req, context) => {
           id: true,
           name: true,
           slug: true,
+          category: true,
+          companyCategory: { select: { name: true } },
           currency: true,
           logoUrl: true,
           address: true,
@@ -320,12 +322,26 @@ export const POST = withApiHandler(async (req, context) => {
       updatedAt: o.updatedAt ? o.updatedAt.toISOString() : new Date().toISOString(),
     }));
 
+    const normalizedCompany = company
+      ? {
+        id: company.id,
+        name: company.name,
+        slug: company.slug,
+        category: company.category || (company as any).companyCategory?.name || "e-commerce",
+        currency: company.currency || "KES",
+        logoUrl: company.logoUrl || null,
+        address: company.address || null,
+        contactPhone: company.contactPhone || null,
+        contactEmail: company.contactEmail || null,
+      }
+      : null;
+
     return NextResponse.json(
       {
         success: true,
         protocolVersion: requestedProtocol >= 2 ? 2 : 1,
         publicKeyInfo: requestedProtocol >= 2 ? getOfflineGrantPublicKeyInfo() : undefined,
-        company,
+        company: normalizedCompany,
         settings: {
           currency: company?.currency || companySettings?.currency || "KES",
           offlineInventoryPolicy:

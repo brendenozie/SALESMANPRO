@@ -19,18 +19,18 @@ function getIncludeForCategory(category) {
     switch (category) {
         case "ecommerce":
             return {
-                marketplaceListings: true,
-                promotions: true,
+                marketplaceListings: { take: 12 },
+                promotions: { take: 12 },
             };
         case "healthcare":
             return {
-                Doctor: true,
-                services: true,
+                Doctor: { take: 20 },
+                services: { take: 30 },
             };
         case "education":
             return {
-                educators: true,
-                courses: true,
+                educators: { take: 20 },
+                courses: { take: 24 },
             };
         default:
             return {};
@@ -219,7 +219,20 @@ function leanShellInclude() {
         heroSlides: { orderBy: { order: "asc" }, take: 10 },
         addresses: true, // Include the new addresses array for multi-location support
         ShippingSettings: true,
-        website: true,
+        website: {
+            select: {
+                id: true,
+                companyId: true,
+                name: true,
+                templateKey: true,
+                theme: true,
+                navigation: true,
+                publishedConfig: true,
+                status: true,
+                publishedAt: true,
+                updatedAt: true,
+            },
+        },
     };
 }
 // Data needed for the main content of the page (complete superset of lean shell)
@@ -255,6 +268,7 @@ function pageDataInclude() {
         testimonials: { orderBy: { order: "asc" }, take: 20 },
         heroSlides: { orderBy: { order: "asc" }, take: 10 },
         promotions: {
+            take: 12,
             select: {
                 title: true,
                 description: true,
@@ -272,9 +286,9 @@ function pageDataInclude() {
                 trustLogos: true,
             },
         },
-        PageSection: orderedAsc,
-        Collection: orderedAsc,
-        appPromos: true,
+        PageSection: { ...orderedAsc, take: 40 },
+        Collection: { ...orderedAsc, take: 24 },
+        appPromos: { take: 10 },
         marketplaceListings: {
             take: 12,
             select: {
@@ -292,31 +306,46 @@ function pageDataInclude() {
                 option: true,
             },
         },
-        Writer: { where: { user: { isNot: null } }, include: { user: userSelect } },
-        Expert: { where: { user: { isNot: null } }, include: { user: userSelect } },
-        Doctor: { where: { User: { isNot: null } }, include: { User: userSelect } },
+        Writer: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
+        Expert: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
+        Doctor: { take: 20, where: { User: { isNot: null } }, include: { User: userSelect } },
         salesAgents: {
+            take: 20,
             where: { user: { isNot: null } },
             include: { user: userSelect },
         },
         educators: {
+            take: 20,
             where: { user: { isNot: null } },
             include: { user: userSelect },
         },
-        Podcast: true,
-        courses: true,
+        Podcast: { take: 16 },
+        courses: { take: 24, orderBy: { createdAt: "desc" } },
         events: { orderBy: { createdAt: "desc" }, take: 20 },
-        Package: true,
-        Project: true,
-        services: true,
-        CoreValues: true,
-        CompanyLocation: { include: { location: true } },
-        Destination: true,
-        TourPackage: true,
+        Package: { take: 20 },
+        Project: { take: 20 },
+        services: { take: 30 },
+        CoreValues: { take: 12 },
+        CompanyLocation: { take: 20, include: { location: true } },
+        Destination: { take: 20 },
+        TourPackage: { take: 20 },
         PaymentSettings: true,
         ShippingSettings: true,
         addresses: true, // Include the new addresses array for multi-location support
-        website: true,
+        website: {
+            select: {
+                id: true,
+                companyId: true,
+                name: true,
+                templateKey: true,
+                theme: true,
+                navigation: true,
+                publishedConfig: true,
+                status: true,
+                publishedAt: true,
+                updatedAt: true,
+            },
+        },
     };
 }
 /**

@@ -22,10 +22,10 @@ async function getDatabaseHealth() {
     let isPrimary = true;
     let dbName = "salesmanpro";
     try {
-        // Run admin ping command
-        const pingResult = await Promise.race([
-            prismadb_1.default.$runCommandRaw({ ping: 1 }),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("MongoDB ping timeout")), 3000)),
+        // Run admin ping command with a 5s timeout, falling back to a lightweight findFirst if $runCommandRaw fails
+        await Promise.race([
+            prismadb_1.default.$runCommandRaw({ ping: 1 }).catch(() => prismadb_1.default.user.findFirst({ select: { id: true } })),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("MongoDB ping timeout")), 5000)),
         ]);
         pingLatencyMs = Date.now() - start;
         status = pingLatencyMs > 200 ? "DEGRADED" : "ONLINE";
@@ -33,6 +33,7 @@ async function getDatabaseHealth() {
     catch (err) {
         pingLatencyMs = Date.now() - start;
         status = "OFFLINE";
+        console.warn("[dbMonitor] Database health ping failed:", err?.message || err);
     }
     // Sample primary collection counts
     const collections = [];

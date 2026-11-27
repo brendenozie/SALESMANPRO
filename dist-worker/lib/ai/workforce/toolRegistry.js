@@ -2937,3 +2937,191 @@ WorkforceToolRegistry.registerTool({
         };
     },
 });
+// ============================================================================
+// CRM & LEAD MANAGEMENT WORKFORCE TOOLS (Phase 8 — Tenant & Scope Isolated)
+// ============================================================================
+WorkforceToolRegistry.registerTool({
+    name: "searchCrmLeads",
+    description: "Search CRM leads within the authorized tenant and scope (Platform Acquisition CRM for Super Admin, or Store CRM for store agents).",
+    levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({
+        search: zod_1.z.string().optional(),
+        stage: zod_1.z.string().optional(),
+        view: zod_1.z.string().optional(),
+        limit: zod_1.z.number().int().min(1).max(25).optional(),
+    }),
+    parameters: {
+        search: "optional string",
+        stage: "optional string",
+        view: "optional string (all, new, uncontacted, engaged, qualified, follow_up_due, converted)",
+        limit: "optional number (1-25)",
+    },
+    execute: async (args, context) => {
+        const { LeadService } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/leadService")));
+        const { GHUBA_PLATFORM_COMPANY_ID } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/constants")));
+        const isPlatform = context.level === types_1.AgentWorkforceLevel.PLATFORM && context.isSuperAdmin;
+        const companyId = isPlatform ? GHUBA_PLATFORM_COMPANY_ID : context.companyId;
+        const crmScope = isPlatform ? "PLATFORM" : "STORE";
+        const res = await LeadService.listLeads({
+            companyId,
+            crmScope,
+            search: args.search,
+            stage: args.stage,
+            view: args.view || "all",
+            limit: args.limit || 10,
+            page: 1,
+        });
+        return {
+            success: true,
+            data: {
+                crmScope,
+                total: res.pagination.total,
+                leads: res.leads.map((l) => ({
+                    id: l.id,
+                    name: l.businessName || l.name,
+                    email: l.email,
+                    phone: l.phone,
+                    stage: l.stage,
+                    leadScore: l.leadScore,
+                    scoreTier: l.scoreTier,
+                    businessType: l.businessType,
+                })),
+            },
+            summaryForAgent: `Found ${res.pagination.total} ${crmScope} CRM lead(s). Showing top ${res.leads.length}.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getCrmPipelineAnalytics",
+    description: "Retrieve real CRM pipeline counts, conversion rate, data quality score, and outreach engagement metrics.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({}),
+    parameters: {},
+    execute: async (_args, context) => {
+        const { LeadService } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/leadService")));
+        const { GHUBA_PLATFORM_COMPANY_ID } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/constants")));
+        const isPlatform = context.level === types_1.AgentWorkforceLevel.PLATFORM && context.isSuperAdmin;
+        const companyId = isPlatform ? GHUBA_PLATFORM_COMPANY_ID : context.companyId;
+        const crmScope = isPlatform ? "PLATFORM" : "STORE";
+        const analytics = await LeadService.getDashboardAnalytics(companyId, crmScope);
+        return {
+            success: true,
+            data: { crmScope, overview: analytics.overview, dataQuality: analytics.dataQuality, engagement: analytics.engagement },
+            summaryForAgent: `${crmScope} CRM Summary: ${analytics.overview.totalLeads} leads (${analytics.overview.eligibleForEmail} email-eligible, ${analytics.overview.convertedLeads} converted, ${analytics.overview.followUpDue} follow-ups due). Data Quality Score: ${analytics.dataQuality.score}/100.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getCrmLeadsNeedingAttention",
+    description: "Identify high-priority leads with overdue follow-ups, recent replies, or high intent scores awaiting action.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({ limit: zod_1.z.number().int().min(1).max(20).optional() }),
+    parameters: { limit: "optional number (1-20)" },
+    execute: async (args, context) => {
+        const { LeadService } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/leadService")));
+        const { GHUBA_PLATFORM_COMPANY_ID } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/constants")));
+        const isPlatform = context.level === types_1.AgentWorkforceLevel.PLATFORM && context.isSuperAdmin;
+        const companyId = isPlatform ? GHUBA_PLATFORM_COMPANY_ID : context.companyId;
+        const crmScope = isPlatform ? "PLATFORM" : "STORE";
+        const [due, hot] = await Promise.all([
+            LeadService.listLeads({ companyId, crmScope, view: "follow_up_due", limit: args.limit || 8 }),
+            LeadService.listLeads({ companyId, crmScope, view: "conversion_pending", sortBy: "leadScore", sortOrder: "desc", limit: args.limit || 8 }),
+        ]);
+        return {
+            success: true,
+            data: {
+                followUpDueCount: due.pagination.total,
+                conversionPendingCount: hot.pagination.total,
+                followUpDue: due.leads.map((l) => ({ id: l.id, name: l.businessName || l.name, stage: l.stage, nextFollowUpAt: l.nextFollowUpAt })),
+                conversionPending: hot.leads.map((l) => ({ id: l.id, name: l.businessName || l.name, stage: l.stage, score: l.leadScore })),
+            },
+            summaryForAgent: `${due.pagination.total} lead(s) have follow-ups due and ${hot.pagination.total} high-intent lead(s) are pending conversion.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "createCrmLeadTask",
+    description: "Schedule a follow-up task, call, or onboarding reminder on a CRM lead.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
+    costCredits: 0.2,
+    inputSchema: zod_1.z.object({
+        leadId: zod_1.z.string().min(12),
+        title: zod_1.z.string().min(2).max(200),
+        type: zod_1.z.enum(["FOLLOW_UP", "CALL", "MEETING", "DEMO", "EMAIL_FOLLOW_UP", "ONBOARDING"]).optional(),
+        dueDaysFromNow: zod_1.z.number().int().min(0).max(90).optional(),
+    }),
+    parameters: {
+        leadId: "string (Lead ObjectId)",
+        title: "string",
+        type: "optional FOLLOW_UP | CALL | MEETING | DEMO | EMAIL_FOLLOW_UP | ONBOARDING",
+        dueDaysFromNow: "optional number of days",
+    },
+    execute: async (args, context) => {
+        const { GHUBA_PLATFORM_COMPANY_ID } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/constants")));
+        const isPlatform = context.level === types_1.AgentWorkforceLevel.PLATFORM && context.isSuperAdmin;
+        const companyId = isPlatform ? GHUBA_PLATFORM_COMPANY_ID : context.companyId;
+        const crmScope = isPlatform ? "PLATFORM" : "STORE";
+        const lead = await prismadb_1.default.lead.findFirst({
+            where: { id: args.leadId, companyId, ...(isPlatform ? { crmScope: "PLATFORM" } : { crmScope: { not: "PLATFORM" } }) },
+        });
+        if (!lead)
+            return { success: false, error: "Lead not found in authorized workspace." };
+        const dueAt = new Date(Date.now() + (args.dueDaysFromNow ?? 2) * 24 * 60 * 60 * 1000);
+        const task = await prismadb_1.default.leadTask.create({
+            data: {
+                companyId,
+                leadId: lead.id,
+                crmScope,
+                title: args.title,
+                type: args.type || "FOLLOW_UP",
+                priority: "MEDIUM",
+                dueAt,
+                createdByUserId: context.userId || null,
+            },
+        });
+        await prismadb_1.default.lead.update({ where: { id: lead.id }, data: { nextFollowUpAt: dueAt, lastActivityAt: new Date() } });
+        return {
+            success: true,
+            data: { taskId: task.id, title: task.title, dueAt },
+            summaryForAgent: `Scheduled task "${task.title}" for lead "${lead.businessName || lead.name || lead.email}" due ${dueAt.toISOString().slice(0, 10)}.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "draftCrmLeadOutreach",
+    description: "Draft a personalized, verified-capability email for a specific CRM lead (never auto-sends; requires human review).",
+    levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        leadId: zod_1.z.string().min(12),
+        purpose: zod_1.z.string().optional(),
+    }),
+    parameters: { leadId: "string (Lead ObjectId)", purpose: "optional string" },
+    execute: async (args, context) => {
+        const { LeadAiService } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/leadAiService")));
+        const { GHUBA_PLATFORM_COMPANY_ID } = await Promise.resolve().then(() => __importStar(require("@/lib/crm/constants")));
+        const isPlatform = context.level === types_1.AgentWorkforceLevel.PLATFORM && context.isSuperAdmin;
+        const companyId = isPlatform ? GHUBA_PLATFORM_COMPANY_ID : context.companyId;
+        const crmScope = isPlatform ? "PLATFORM" : "STORE";
+        const draft = await LeadAiService.draftLeadEmail({
+            leadId: args.leadId,
+            companyId,
+            crmScope,
+            userId: context.userId || "system",
+            purpose: args.purpose,
+        });
+        return {
+            success: true,
+            data: draft,
+            summaryForAgent: `Drafted personalized outreach email with subject "${draft.subject}". Ready for human review before sending.`,
+        };
+    },
+});

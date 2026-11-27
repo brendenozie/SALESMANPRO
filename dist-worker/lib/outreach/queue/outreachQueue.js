@@ -189,8 +189,10 @@ function createOutreachWorker() {
         }
         return { success: true, sent, failed };
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 2,
+        stalledInterval: 120000,
+        drainDelay: 5,
     });
     worker.on("failed", (job, err) => {
         console.error(`[OutreachWorker] Job ${job?.id} failed with error:`, err.message);

@@ -39,7 +39,7 @@ function createWhatsAppWorker() {
             correlationId,
         });
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 5,
         limiter: {
             max: 50,

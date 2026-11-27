@@ -11,9 +11,31 @@ var __createBinding = (this && this.__createBinding) || (Object.create ? (functi
     if (k2 === undefined) k2 = k;
     o[k2] = m[k];
 }));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
 var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -314,17 +336,28 @@ function calculateTax(taxableAmount, taxPercentage) {
     return roundMoney((taxableAmount * Math.min(100, taxPercentage)) / 100);
 }
 /**
- * Promo support.
- *
- * Current Prisma schema does not have a dedicated PromoCode table.
- * If a promoCode is supplied, we record it on the order without crashing checkout.
+ * Unified Benefits & Promo Discount support.
+ * Delegates to the authoritative Unified Benefits Pricing Engine (supports
+ * BenefitCoupons, automatic BenefitProgrammes, BenefitAwards, and legacy PromotionDiscount).
  */
-async function calculatePromoDiscount(_companyId, promoCode, _subtotalAfterItemDiscount) {
-    if (!promoCode) {
+async function calculatePromoDiscount(companyId, promoCode, subtotalAfterItemDiscount) {
+    if (!promoCode && subtotalAfterItemDiscount <= 0) {
         return 0;
     }
-    // Store promo codes are logged on order metadata. If no active rule exists, discount is 0.
-    return 0;
+    try {
+        const { evaluateCheckoutBenefits } = await Promise.resolve().then(() => __importStar(require("@/lib/benefits/pricingEngine")));
+        const breakdown = await evaluateCheckoutBenefits({
+            companyId,
+            resourceType: "MARKETPLACE_LISTING",
+            originalPrice: subtotalAfterItemDiscount,
+            couponCode: promoCode || undefined,
+        });
+        return roundMoney(Math.min(subtotalAfterItemDiscount, breakdown.promotionalDiscount + breakdown.couponDiscount + breakdown.grantContribution));
+    }
+    catch (err) {
+        console.warn("[PricingEngine] Unified benefits evaluation fallback:", err);
+        return 0;
+    }
 }
 function getPaymentOptions(listing) {
     /**
@@ -450,7 +483,50 @@ async function calculateOrderPricing(request) {
         }
     }
     const subtotalAfterItemDiscount = roundMoney(Math.max(0, subtotal - itemDiscount));
-    const promoDiscount = await calculatePromoDiscount(request.companyId, request.promoCode, subtotalAfterItemDiscount);
+    let promoDiscount = 0;
+    let benefitBreakdown = null;
+    try {
+        const { evaluateCartBenefits } = await Promise.resolve().then(() => __importStar(require("@/lib/benefits/pricingEngine")));
+        const lines = resultItems.map((ri) => ({
+            resourceType: (ri.pricingMode === "SERVICE" || ri.pricingMode === "BOOKING"
+                ? "SERVICE"
+                : ri.pricingMode === "DIGITAL"
+                    ? "DIGITAL_PRODUCT"
+                    : ri.pricingMode === "RENTAL"
+                        ? "RENTAL"
+                        : ri.pricingMode === "PROPERTY"
+                            ? "PROPERTY"
+                            : "PRODUCT"),
+            resourceId: ri.marketplaceListingId,
+            amount: roundMoney(Math.max(0, ri.subtotal - ri.discount)),
+        }));
+        const evaluated = await evaluateCartBenefits({
+            companyId: request.companyId,
+            lines,
+            taxAmount: tax,
+            currency: DEFAULT_CURRENCY,
+            userId: request.userId || null,
+            beneficiaryEmail: request.beneficiaryEmail || null,
+            region: request.region || null,
+            couponCode: request.promoCode || null,
+            awardId: request.awardId || null,
+            awardCode: request.awardCode || null,
+        });
+        promoDiscount = roundMoney(Math.min(subtotalAfterItemDiscount, evaluated.totalBenefitValue));
+        benefitBreakdown = {
+            promotionalDiscount: evaluated.promotionalDiscount,
+            couponDiscount: evaluated.couponDiscount,
+            grantContribution: evaluated.grantContribution,
+            totalBenefitValue: evaluated.totalBenefitValue,
+            isZeroPayment: evaluated.isZeroPayment,
+            appliedBenefits: evaluated.appliedBenefits,
+            rejectedBenefits: evaluated.rejectedBenefits,
+        };
+    }
+    catch (err) {
+        console.warn("[PricingEngine] Unified cart benefits evaluation fallback:", err);
+        promoDiscount = await calculatePromoDiscount(request.companyId, request.promoCode, subtotalAfterItemDiscount);
+    }
     const totalDiscount = roundMoney(itemDiscount + promoDiscount);
     const total = roundMoney(Math.max(0, subtotal - totalDiscount + tax + shipping));
     return {
@@ -467,6 +543,7 @@ async function calculateOrderPricing(request) {
         requiresDelivery,
         paymentOptions: getPaymentOptions(listings[0]),
         promoCode: request.promoCode ?? null,
+        benefitBreakdown,
         calculatedAt: new Date().toISOString(),
     };
 }

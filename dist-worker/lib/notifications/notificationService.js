@@ -16,6 +16,7 @@ const recipientResolver_1 = require("./recipientResolver");
 const notificationQueue_1 = require("./queue/notificationQueue");
 const emailChannel_1 = require("./channels/emailChannel");
 const pushChannel_1 = require("./channels/pushChannel");
+const whatsappChannel_1 = require("./channels/whatsappChannel");
 const redis_1 = require("@/lib/redis");
 class NotificationService {
     /**
@@ -174,6 +175,18 @@ class NotificationService {
                     resourceId: notification.resourceId,
                     metadata: notification.metadata,
                     channels,
+                    recipientUserIds,
+                });
+            }
+            if (channels.includes("WHATSAPP")) {
+                await whatsappChannel_1.WhatsAppChannelAdapter.dispatch({
+                    notificationId,
+                    title: notification.title,
+                    message: notification.message,
+                    severity: notification.severity,
+                    companyId: notification.companyId,
+                    actionUrl: notification.actionUrl,
+                    metadata: notification.metadata,
                     recipientUserIds,
                 });
             }

@@ -16,6 +16,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.processCompanySSL = processCompanySSL;
+exports.startDomainSslLoop = startDomainSslLoop;
+exports.stopDomainSslLoop = stopDomainSslLoop;
 require("./resolve-alias");
 const prismadb_1 = __importDefault(require("../server/db/prismadb"));
 const child_process_1 = require("child_process");
@@ -227,18 +229,28 @@ async function workerLoop() {
         await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
     }
 }
-// Graceful shutdown handling
-const shutdown = () => {
-    console.log("\n🛑 [DomainSSLWorker] Shutting down gracefully...");
-    isRunning = false;
-    setTimeout(() => process.exit(0), 1000);
-};
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
-// Launch worker
-if (require.main === module) {
+let renewalTimer = null;
+function startDomainSslLoop() {
+    isRunning = true;
     console.log("🚀 [DomainSSLWorker] Started SalesmanPro Domain SSL Worker.");
     workerLoop().catch(console.error);
-    // Run renewal check every 12 hours
-    setInterval(checkRenewals, 12 * 60 * 60 * 1000);
+    renewalTimer = setInterval(checkRenewals, 12 * 60 * 60 * 1000);
+}
+function stopDomainSslLoop() {
+    isRunning = false;
+    if (renewalTimer) {
+        clearInterval(renewalTimer);
+        renewalTimer = null;
+    }
+}
+// Launch standalone worker
+if (require.main === module) {
+    const shutdown = () => {
+        console.log("\n🛑 [DomainSSLWorker] Shutting down gracefully...");
+        stopDomainSslLoop();
+        setTimeout(() => process.exit(0), 1000);
+    };
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
+    startDomainSslLoop();
 }

@@ -89,9 +89,11 @@ function createVideoTranscodeWorker() {
         await job.updateProgress(100);
         return result;
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: CONCURRENCY_LIMIT,
         lockDuration: 900000, // 15-minute lock duration
+        stalledInterval: 120000,
+        drainDelay: 10,
     });
     worker.on("failed", async (job, err) => {
         console.error(`[VIDEO WORKER] Job #${job?.id} failed:`, err.message);

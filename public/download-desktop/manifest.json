@@ -1,8 +1,8 @@
 ﻿{
-    "builtAtUtc":  "2026-11-27T01:26:57.2130703Z",
-    "uiBundleVersion":  "2.5.1",
+    "builtAtUtc":  "2026-11-27T07:55:53.0774959Z",
+    "uiBundleVersion":  "2.5.3",
     "sqliteSchemaVersion":  2,
     "runtimeId":  "win-x64",
-    "desktopAppVersion":  "2.5.1",
+    "desktopAppVersion":  "2.5.3",
     "syncProtocolVersion":  2
 }

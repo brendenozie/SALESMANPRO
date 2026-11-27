@@ -208,9 +208,48 @@ async function createOrder(input) {
             timeSlot: item.timeSlot ?? undefined,
         })),
         promoCode: input.promoCode ?? undefined,
+        awardId: input.awardId ?? undefined,
+        awardCode: input.awardCode ?? undefined,
+        userId: input.userId ?? undefined,
+        beneficiaryEmail: email ?? undefined,
         shippingMethod: input.shippingMethod ?? undefined,
         isMarketplace: isMarketplaceOrder,
     });
+    // 4b. Atomically reserve applied benefits (coupons, grants, scholarships, automatic offers)
+    let activeBenefitReservationId = input.benefitReservationId || null;
+    if (!activeBenefitReservationId &&
+        pricing.benefitBreakdown &&
+        pricing.benefitBreakdown.appliedBenefits.length > 0) {
+        try {
+            const { reserveCheckoutBenefits } = await Promise.resolve().then(() => __importStar(require("@/lib/benefits/reservationService")));
+            const resKey = `order-ben:${input.idempotencyKey || `${resolvedCompanyId}:${email || "guest"}:${Date.now()}`}`;
+            const reserved = await reserveCheckoutBenefits({
+                idempotencyKey: resKey,
+                companyId: resolvedCompanyId,
+                lines: pricing.items.map((ri) => ({
+                    resourceType: (ri.pricingMode === "SERVICE" || ri.pricingMode === "BOOKING"
+                        ? "SERVICE"
+                        : ri.pricingMode === "DIGITAL"
+                            ? "DIGITAL_PRODUCT"
+                            : ri.pricingMode === "RENTAL"
+                                ? "RENTAL"
+                                : "PRODUCT"),
+                    resourceId: ri.marketplaceListingId,
+                    amount: Math.max(0, ri.subtotal - ri.discount),
+                })),
+                taxAmount: pricing.tax,
+                userId: input.userId ?? undefined,
+                beneficiaryEmail: email ?? undefined,
+                couponCode: input.promoCode ?? undefined,
+                awardId: input.awardId ?? undefined,
+                awardCode: input.awardCode ?? undefined,
+            });
+            activeBenefitReservationId = reserved.reservation?.id || null;
+        }
+        catch (benErr) {
+            console.warn("[centralizedCreateOrder] Benefit reservation warning:", benErr);
+        }
+    }
     // 5. Compute Order Defaults & Statuses
     const trackingNumber = normalizeString(input.trackingNumber) ?? generateTrackingNumber();
     const resolvedSource = resolveOrderSource(input.orderSource);
@@ -312,6 +351,12 @@ async function createOrder(input) {
                     channel: input.channel || (input.posSessionId ? "POS" : "WEBSITE"),
                     isMarketplace: isMarketplaceOrder,
                     marketplace: isMarketplaceOrder ? "GHUBA" : undefined,
+                    ...(activeBenefitReservationId
+                        ? {
+                            benefitReservationId: activeBenefitReservationId,
+                            benefitBreakdown: pricing.benefitBreakdown,
+                        }
+                        : {}),
                     ...(requiresMarketplaceSourcing
                         ? {
                             onDemandSourcing: true,
@@ -654,6 +699,12 @@ async function createOrder(input) {
             console.warn("[centralizedCreateOrder] Notification dispatch warning:", notifErr?.message || notifErr);
         }
     })();
+    if (activeBenefitReservationId && order?.id) {
+        Promise.resolve().then(() => __importStar(require("@/lib/benefits/reservationService"))).then(({ attachReservationToOrder }) => attachReservationToOrder(activeBenefitReservationId, order.id))
+            .catch((err) => {
+            console.warn("[centralizedCreateOrder] attachReservationToOrder warning:", err);
+        });
+    }
     return {
         order,
         pricing: {

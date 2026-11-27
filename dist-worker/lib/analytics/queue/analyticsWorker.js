@@ -24,8 +24,10 @@ function createAnalyticsWorker() {
             aggregated: res.aggregated,
         };
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 5,
+        stalledInterval: 120000,
+        drainDelay: 5,
     });
     worker.on("completed", (job) => {
         // Debug log in development only

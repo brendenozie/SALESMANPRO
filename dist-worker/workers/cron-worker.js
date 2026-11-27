@@ -19,21 +19,26 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.startCronLoop = startCronLoop;
+exports.stopCronLoop = stopCronLoop;
 require("./resolve-alias");
 const lifecycle_1 = require("../lib/blog/lifecycle");
 const bookingReminderNotifier_1 = require("../lib/services/bookingReminderNotifier");
 const weeklyDigestDeliveryService_1 = require("../lib/learning-engine/weeklyDigestDeliveryService");
 const fitnessService_1 = require("../server/services/fitnessService");
+const expirationWorker_1 = require("../lib/benefits/expirationWorker");
 const prismadb_1 = __importDefault(require("../server/db/prismadb"));
 const distributed_lock_1 = require("../lib/lock/distributed-lock");
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
+const BENEFIT_EXPIRY_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(1, Math.min(168, parseInt(process.env.BOOKING_REMINDER_HOURS_AHEAD || "24", 10) || 24));
 let isRunning = true;
 let lastBlogPublishAt = 0;
+let lastBenefitExpiryAt = 0;
 let lastBookingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
@@ -60,6 +65,20 @@ async function runTick() {
             const report = await (0, lifecycle_1.executeScheduledPublications)();
             if (report.publishedCount > 0 || report.expiredArchivedCount > 0 || report.errors.length > 0) {
                 console.log(`[CronWorker] BlogPublish: published=${report.publishedCount}, archived=${report.expiredArchivedCount}, errors=${report.errors.length}`);
+            }
+        });
+    }
+    if (!isRunning)
+        return;
+    if (now - lastBenefitExpiryAt >= BENEFIT_EXPIRY_INTERVAL_MS) {
+        lastBenefitExpiryAt = now;
+        await runWithLock("cron:benefit_expiration_sweep", 240, "BenefitExpirationSweep", async () => {
+            const report = await (0, expirationWorker_1.runBenefitExpirationSweep)();
+            if (report.releasedReservations > 0 ||
+                report.expiredProgrammes > 0 ||
+                report.expiredCoupons > 0 ||
+                report.expiredAwards > 0) {
+                console.log(`[CronWorker] BenefitExpirationSweep: releasedReservations=${report.releasedReservations}, expiredProgrammes=${report.expiredProgrammes}, expiredCoupons=${report.expiredCoupons}, expiredAwards=${report.expiredAwards}`);
             }
         });
     }
@@ -108,7 +127,8 @@ async function runTick() {
         });
     }
 }
-async function startWorker() {
+async function startCronLoop() {
+    isRunning = true;
     console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
     console.log(`   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`);
     await runTick();
@@ -120,20 +140,25 @@ async function startWorker() {
     }
     console.log("✅ [CronWorker] Stopped gracefully.");
 }
-process.on("unhandledRejection", (reason) => {
-    console.error("⚠️ [CronWorker] Unhandled Rejection (non-fatal):", reason?.message || reason);
-});
-process.on("uncaughtException", (error) => {
-    console.error("🚨 [CronWorker] Uncaught Exception:", error.message);
-    setTimeout(() => process.exit(1), 5000);
-});
-const shutdown = (signal) => {
-    console.log(`\n🛑 [CronWorker] Received ${signal}. Shutting down gracefully...`);
+function stopCronLoop() {
     isRunning = false;
-};
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
-startWorker().catch((err) => {
-    console.error("🚨 [CronWorker] Fatal startup error:", err);
-    process.exit(1);
-});
+}
+if (require.main === module) {
+    process.on("unhandledRejection", (reason) => {
+        console.error("⚠️ [CronWorker] Unhandled Rejection (non-fatal):", reason?.message || reason);
+    });
+    process.on("uncaughtException", (error) => {
+        console.error("🚨 [CronWorker] Uncaught Exception:", error.message);
+        setTimeout(() => process.exit(1), 5000);
+    });
+    const shutdown = (signal) => {
+        console.log(`\n🛑 [CronWorker] Received ${signal}. Shutting down gracefully...`);
+        stopCronLoop();
+    };
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    startCronLoop().catch((err) => {
+        console.error("🚨 [CronWorker] Fatal startup error:", err);
+        process.exit(1);
+    });
+}

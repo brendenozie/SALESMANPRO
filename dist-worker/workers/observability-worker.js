@@ -7,6 +7,8 @@
  * alert rules, checks queue backlogs, and executes data retention rollups.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.startObservabilityLoop = startObservabilityLoop;
+exports.stopObservabilityLoop = stopObservabilityLoop;
 const serverCollector_1 = require("../lib/observability/serverCollector");
 const dbMonitor_1 = require("../lib/observability/dbMonitor");
 const redisMonitor_1 = require("../lib/observability/redisMonitor");
@@ -54,7 +56,8 @@ async function runObservabilityCycle() {
         console.warn("[ObservabilityWorker] Cycle warning:", err.message);
     }
 }
-async function startWorker() {
+async function startObservabilityLoop() {
+    isRunning = true;
     console.log(`[ObservabilityWorker] Starting telemetry agent for server: ${process.env.SERVER_ID || "server-01"}`);
     // Initial execution immediately on startup
     await runObservabilityCycle();
@@ -66,17 +69,20 @@ async function startWorker() {
     }
     console.log("[ObservabilityWorker] Worker gracefully stopped.");
 }
-// Graceful shutdown handlers
-process.on("SIGINT", () => {
-    console.log("[ObservabilityWorker] Received SIGINT. Shutting down...");
+function stopObservabilityLoop() {
     isRunning = false;
-});
-process.on("SIGTERM", () => {
-    console.log("[ObservabilityWorker] Received SIGTERM. Shutting down...");
-    isRunning = false;
-});
-// Run
-startWorker().catch((err) => {
-    console.error("[ObservabilityWorker] Fatal error starting worker:", err);
-    process.exit(1);
-});
+}
+if (require.main === module) {
+    process.on("SIGINT", () => {
+        console.log("[ObservabilityWorker] Received SIGINT. Shutting down...");
+        stopObservabilityLoop();
+    });
+    process.on("SIGTERM", () => {
+        console.log("[ObservabilityWorker] Received SIGTERM. Shutting down...");
+        stopObservabilityLoop();
+    });
+    startObservabilityLoop().catch((err) => {
+        console.error("[ObservabilityWorker] Fatal error starting worker:", err);
+        process.exit(1);
+    });
+}

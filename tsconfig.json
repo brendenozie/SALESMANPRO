@@ -54,6 +54,7 @@
     "node_modules",
     ".next",
     "dist-worker",
+    "desktop-ui",
     "scratch",
     "deploy",
     "tests"

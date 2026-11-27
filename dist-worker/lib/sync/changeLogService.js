@@ -3,7 +3,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recordOperationReceipt = exports.findOperationReceipt = exports.pullSyncChanges = exports.getHeadSequence = exports.appendSyncChange = exports.allocateNextSequence = void 0;
+exports.allocateNextSequence = allocateNextSequence;
+exports.appendSyncChange = appendSyncChange;
+exports.getHeadSequence = getHeadSequence;
+exports.pullSyncChanges = pullSyncChanges;
+exports.findOperationReceipt = findOperationReceipt;
+exports.recordOperationReceipt = recordOperationReceipt;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 /**
  * Atomically allocates the next monotonically increasing serverSequence for a tenant (companyId).
@@ -23,7 +28,6 @@ async function allocateNextSequence(companyId, txClient) {
     });
     return counter.currentSequence;
 }
-exports.allocateNextSequence = allocateNextSequence;
 /**
  * Appends a tenant-scoped change log entry with a monotonic serverSequence.
  */
@@ -47,7 +51,6 @@ async function appendSyncChange(input, txClient) {
     });
     return entry;
 }
-exports.appendSyncChange = appendSyncChange;
 /**
  * Retrieves the current head serverSequence for a tenant.
  */
@@ -60,7 +63,6 @@ async function getHeadSequence(companyId) {
         minRetainedSequence: counter?.minRetainedSeq ?? 0,
     };
 }
-exports.getHeadSequence = getHeadSequence;
 /**
  * Pulls incremental changes after `cursor` for a tenant and optional branch `storeId`.
  */
@@ -113,7 +115,6 @@ async function pullSyncChanges(params) {
         })),
     };
 }
-exports.pullSyncChanges = pullSyncChanges;
 /**
  * Looks up an existing idempotent operation receipt for `(companyId, idempotencyKey)`.
  */
@@ -128,7 +129,6 @@ async function findOperationReceipt(companyId, idempotencyKey, txClient) {
         },
     });
 }
-exports.findOperationReceipt = findOperationReceipt;
 /**
  * Records an idempotent operation receipt so repeated retries return the same result without side effects.
  */
@@ -162,4 +162,3 @@ async function recordOperationReceipt(params, txClient) {
         },
     });
 }
-exports.recordOperationReceipt = recordOperationReceipt;

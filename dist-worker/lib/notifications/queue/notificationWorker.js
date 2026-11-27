@@ -15,6 +15,7 @@ const redis_1 = require("@/lib/redis");
 const notificationQueue_1 = require("./notificationQueue");
 const emailChannel_1 = require("../channels/emailChannel");
 const pushChannel_1 = require("../channels/pushChannel");
+const whatsappChannel_1 = require("../channels/whatsappChannel");
 function createNotificationWorker() {
     const worker = new bullmq_1.Worker(notificationQueue_1.NOTIFICATION_QUEUE_NAME, async (job) => {
         const { notificationId, channels, recipientUserIds } = job.data;
@@ -69,9 +70,24 @@ function createNotificationWorker() {
                 recipientUserIds,
             });
         }
+        // 4. WhatsApp Cloud API channel dispatch
+        if (channels.includes("WHATSAPP")) {
+            await whatsappChannel_1.WhatsAppChannelAdapter.dispatch({
+                notificationId,
+                title: notification.title,
+                message: notification.message,
+                severity: notification.severity,
+                companyId: notification.companyId,
+                actionUrl: notification.actionUrl,
+                metadata: notification.metadata,
+                recipientUserIds,
+            });
+        }
     }, {
         connection: (0, redis_1.getBullMQConnectionOptions)(),
         concurrency: 5,
+        stalledInterval: 120000,
+        drainDelay: 5,
     });
     worker.on("failed", (job, err) => {
         console.error(`[NotificationWorker] Job ${job?.id} failed:`, err?.message || err);

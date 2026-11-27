@@ -13,6 +13,7 @@ export function runWithoutSyncHook<T>(fn: () => Promise<T>): Promise<T> {
 
 const SYNCED_MODEL_MAP: Record<string, string> = {
   Product: "PRODUCT",
+  marketplaceListings: "PRODUCT",
   MarketplaceListings: "PRODUCT",
   InventoryItem: "INVENTORY",
   CustomerOrder: "ORDER",

@@ -1,0 +1,223 @@
+/**
+ * Transparent Local API Bridge for Original SalesmanPro React Components.
+ * Intercepts /api/* fetch calls from StorePOSPageClient, AdminInventoryClient,
+ * EcomDashboardClient, AdminLayout, etc., and routes them directly to the local
+ * C# Kestrel + SQLCipher runtime so the REAL SalesmanPro UI operates 100% offline.
+ */
+let installed = false;
+
+function getRuntimeConfig() {
+  return (window as any).__SALESMANPRO_LOCAL_RUNTIME__ || { apiBase: "", secret: "" };
+}
+
+function jsonResponse(body: any, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function installLocalApiBridge() {
+  if (installed || typeof window === "undefined") return;
+  installed = true;
+
+  const originalFetch = window.fetch.bind(window);
+
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const cfg = getRuntimeConfig();
+
+    if (rawUrl.includes("/api/local/")) {
+      return originalFetch(input, init);
+    }
+
+    const isApiCall =
+      rawUrl.startsWith("/api/") ||
+      rawUrl.startsWith("https://salesmanpro.store/api/") ||
+      rawUrl.startsWith("https://salesmanpro.site/api/");
+
+    if (!isApiCall) {
+      return originalFetch(input, init);
+    }
+
+    const method = (init?.method || "GET").toUpperCase();
+    const apiPath = rawUrl.replace(/^https?:\/\/[^/]+/, "");
+    const localHeaders = {
+      "Content-Type": "application/json",
+      "X-Desktop-Runtime-Secret": cfg.secret || "",
+    };
+
+    try {
+      if (method === "GET" && (apiPath.startsWith("/api/pos/products") || apiPath.startsWith("/api/admin/products"))) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/pos/products`, { headers: localHeaders });
+        const data = await res.json();
+        return jsonResponse({ success: true, data: data.products || [], products: data.products || [] });
+      }
+
+      if (method === "GET" && (apiPath.startsWith("/api/orders") || apiPath.startsWith("/api/admin/orders"))) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/orders`, { headers: localHeaders });
+        const data = await res.json();
+        return jsonResponse({ success: true, orders: data.orders || [], data: data.orders || [] }, res.status);
+      }
+
+      if ((method === "PATCH" || method === "PUT") && apiPath.startsWith("/api/orders/")) {
+        const id = apiPath.replace("/api/orders/", "").split(/[/?]/)[0];
+        const res = await originalFetch(`${cfg.apiBase}/api/local/orders/${encodeURIComponent(id)}/status`, {
+          method: "PATCH",
+          headers: localHeaders,
+          body: init?.body,
+        });
+        const data = await res.json();
+        return jsonResponse(data, res.status);
+      }
+
+      if (method === "POST" && (apiPath.startsWith("/api/orders") || apiPath.startsWith("/api/pos/sales") || apiPath.startsWith("/api/admin/company-orders"))) {
+        const bodyObj = init?.body && typeof init.body === "string" ? JSON.parse(init.body) : {};
+        const items = (bodyObj.items || bodyObj.cart || []).map((i: any) => ({
+          productId: i.productId || i.marketplaceListingId || i.id || "",
+          marketplaceListingId: i.marketplaceListingId || i.id || "",
+          name: i.name || "Item",
+          quantity: Number(i.quantity || 1),
+          unitPrice: Number(i.finalPrice ?? i.unitPrice ?? i.price ?? 0),
+          discount: Number(i.discount || 0),
+        }));
+        const res = await originalFetch(`${cfg.apiBase}/api/local/pos/sales`, {
+          method: "POST",
+          headers: localHeaders,
+          body: JSON.stringify({
+            customerId: bodyObj.consumerId || bodyObj.customerId,
+            customerName: bodyObj.customerName || "Walk-in Customer",
+            paymentMethod: bodyObj.paymentOption || bodyObj.paymentMethod || "cash",
+            discountAmount: Number(bodyObj.discountAmount || 0),
+            amountTendered: Number(bodyObj.amountTendered || bodyObj.paidAmount || 0),
+            items,
+          }),
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, order: data.order, data: data.order, offlineCommitted: true }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/admin/customers") || apiPath.startsWith("/api/admin/consumers") || apiPath.startsWith("/api/pos/customers")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/customers`, {
+          method,
+          headers: localHeaders,
+          body: method === "POST" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, customers: data.customers || [], customer: data.customer, data: data.customers || data.customer }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/admin/inventory")) {
+        if (method === "GET") {
+          const res = await originalFetch(`${cfg.apiBase}/api/local/pos/products`, { headers: localHeaders });
+          const data = await res.json();
+          return jsonResponse({ success: true, products: data.products || [], data: data.products || [] });
+        }
+        if (method === "POST" || method === "PATCH") {
+          const res = await originalFetch(`${cfg.apiBase}/api/local/inventory/adjust`, {
+            method: "POST",
+            headers: localHeaders,
+            body: init?.body,
+          });
+          const data = await res.json();
+          return jsonResponse(data, res.status);
+        }
+      }
+
+      if (apiPath.startsWith("/api/admin/finance") || apiPath.startsWith("/api/finance")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/finance/summary`, { headers: localHeaders });
+        const data = await res.json();
+        return jsonResponse({ success: true, ...data, data: data.summary || data }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/expenses") || apiPath.startsWith("/api/admin/expenses")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/expenses`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, expenses: data.expenses || [], data: data.expenses || data.expense }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/admin/fees") || apiPath.startsWith("/api/admin/student-fee-records") || apiPath.startsWith("/api/school/fees")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/fees`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, fees: data.fees || [], data: data.fees || data.fee || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/admin/staff-attendance") || apiPath.startsWith("/api/staff/attendance")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/staff/attendance`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, logs: data.logs || data.records || [], data: data.logs || data.records || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/admin/patients") || apiPath.startsWith("/api/health/visits") || apiPath.startsWith("/api/clinic")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/clinic/visits`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, visits: data.visits || [], patients: data.visits || [], data: data.visits || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/bookings") || apiPath.startsWith("/api/admin/bookings") || apiPath.startsWith("/api/admin/appointments") || apiPath.startsWith("/api/health/appointments")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/bookings`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, bookings: data.bookings || [], appointments: data.bookings || [], data: data.bookings || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/restaurant/tables") || apiPath.startsWith("/api/kds") || apiPath.startsWith("/api/admin/tables")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/restaurant/tables`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, tables: data.tables || [], tickets: data.tables || [], data: data.tables || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/property/rent") || apiPath.startsWith("/api/admin/rent-receipts")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/property/rent-receipts`, {
+          method: method === "GET" ? "GET" : "POST",
+          headers: localHeaders,
+          body: method !== "GET" ? init?.body : undefined,
+        });
+        const data = await res.json();
+        return jsonResponse({ success: true, receipts: data.receipts || [], data: data.receipts || [] }, res.status);
+      }
+
+      if (apiPath.startsWith("/api/notifications")) {
+        return jsonResponse({ success: true, notifications: [], unreadCount: 0 });
+      }
+      if (apiPath.startsWith("/api/pos/health") || apiPath.startsWith("/api/health")) {
+        return originalFetch(`${cfg.apiBase}/api/local/health`, { headers: localHeaders });
+      }
+      if (apiPath.startsWith("/api/sync/status")) {
+        return originalFetch(`${cfg.apiBase}/api/local/sync/status`, { headers: localHeaders });
+      }
+
+      if (navigator.onLine) {
+        const cloudUrl = rawUrl.startsWith("/") ? `https://salesmanpro.store${rawUrl}` : rawUrl;
+        return await originalFetch(cloudUrl, init);
+      }
+    } catch {
+      // Fall through to clean offline JSON response
+    }
+
+    return jsonResponse({ success: false, isOffline: true, data: [], message: "Operating in local offline mode" }, 200);
+  };
+}

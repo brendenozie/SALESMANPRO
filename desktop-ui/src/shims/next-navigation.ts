@@ -6,6 +6,7 @@ export function useRouter() {
     push: (href: string) => navigate(href),
     replace: (href: string) => navigate(href, { replace: true }),
     back: () => navigate(-1),
+    forward: () => navigate(1),
     refresh: () => window.location.reload(),
     prefetch: async () => {},
   };
@@ -22,4 +23,12 @@ export function useParams() {
 export function useSearchParams() {
   const [params] = useRrSearchParams();
   return params;
+}
+
+export function redirect(url: string) {
+  window.location.hash = url.startsWith("/") ? `#${url}` : url;
+}
+
+export function notFound() {
+  throw new Error("NOT_FOUND");
 }

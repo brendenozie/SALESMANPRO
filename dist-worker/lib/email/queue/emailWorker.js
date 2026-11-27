@@ -20,7 +20,7 @@ function createEmailWorker() {
         }
         return result;
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 5,
     });
     worker.on("completed", (job) => {
@@ -70,8 +70,10 @@ function createEmailBroadcastWorker() {
         console.log(`[EmailBroadcastWorker] Finished broadcast ${broadcastId}: ${sentCount} sent, ${failedCount} failed`);
         return { broadcastId, total: recipients.length, sentCount, failedCount };
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 2,
+        stalledInterval: 120000,
+        drainDelay: 5,
     });
     worker.on("completed", (job) => {
         console.log(`[EmailBroadcastWorker] Completed broadcast job ${job.id}`);

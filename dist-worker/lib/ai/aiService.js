@@ -29,7 +29,7 @@ class CentralAIService {
     /**
      * Unified Text Generation across all models and providers.
      */
-    async generateText(input, context) {
+    async generateText(input, context, onToken) {
         const isAgentFollowUpStep = context.actionId === "AGENT_TASK_EXECUTION" && context.stage === "FINAL_SYNTHESIS";
         const isFreeTier = Boolean(context.bypassCredits ||
             context.isFirstStore ||
@@ -107,18 +107,30 @@ class CentralAIService {
                 let res = null;
                 if (targetModel.provider === "GROQ") {
                     const ready = (await groqProvider_1.centralGroqProvider.isReady?.()) || groqProvider_1.centralGroqProvider.isConfigured();
-                    if (ready)
-                        res = await groqProvider_1.centralGroqProvider.generateText(targetModel, safeInput);
+                    if (ready) {
+                        res =
+                            onToken && groqProvider_1.centralGroqProvider.generateTextStream
+                                ? await groqProvider_1.centralGroqProvider.generateTextStream(targetModel, safeInput, onToken)
+                                : await groqProvider_1.centralGroqProvider.generateText(targetModel, safeInput);
+                    }
                 }
                 else if (targetModel.provider === "GEMINI") {
                     const ready = (await geminiProvider_1.centralGeminiProvider.isReady?.()) || geminiProvider_1.centralGeminiProvider.isConfigured();
-                    if (ready)
-                        res = await geminiProvider_1.centralGeminiProvider.generateText(targetModel, safeInput);
+                    if (ready) {
+                        res =
+                            onToken && geminiProvider_1.centralGeminiProvider.generateTextStream
+                                ? await geminiProvider_1.centralGeminiProvider.generateTextStream(targetModel, safeInput, onToken)
+                                : await geminiProvider_1.centralGeminiProvider.generateText(targetModel, safeInput);
+                    }
                 }
                 else if (targetModel.provider === "OPENAI") {
                     const ready = (await openaiProvider_1.centralOpenAIProvider.isReady?.()) || openaiProvider_1.centralOpenAIProvider.isConfigured();
-                    if (ready)
-                        res = await openaiProvider_1.centralOpenAIProvider.generateText(targetModel, safeInput);
+                    if (ready) {
+                        res =
+                            onToken && openaiProvider_1.centralOpenAIProvider.generateTextStream
+                                ? await openaiProvider_1.centralOpenAIProvider.generateTextStream(targetModel, safeInput, onToken)
+                                : await openaiProvider_1.centralOpenAIProvider.generateText(targetModel, safeInput);
+                    }
                 }
                 if (res) {
                     intelligentRouter_1.IntelligentRouter.recordProviderSuccess(targetModel.provider);
@@ -381,35 +393,55 @@ class CentralAIService {
         }
     }
     /**
-     * Unified SSE / ReadableStream Text Generation (P2.1).
-     * Streams text chunks progressively while preserving full PromptGuard, IntelligentRouter,
+     * True token-level streaming text generation with full PromptGuard, IntelligentRouter,
      * and single-charge credit settlement guarantees.
      */
+    async generateTextStream(input, context, onToken) {
+        return this.generateText(input, context, onToken);
+    }
+    /**
+     * Unified SSE / ReadableStream Text Generation (P2.1).
+     * Streams upstream LLM tokens progressively as they arrive while preserving full PromptGuard,
+     * IntelligentRouter, and single-charge credit settlement guarantees.
+     */
     async streamText(input, context) {
-        const result = await this.generateText(input, context);
         const encoder = new TextEncoder();
-        const content = result.text || "";
-        const chunkSize = Math.max(24, Math.ceil(content.length / 16));
         return new ReadableStream({
-            start(controller) {
-                for (let i = 0; i < content.length; i += chunkSize) {
-                    const slice = content.slice(i, i + chunkSize);
-                    const payload = JSON.stringify({
-                        type: "delta",
-                        delta: slice,
+            start: async (controller) => {
+                try {
+                    const result = await this.generateTextStream(input, context, (delta) => {
+                        try {
+                            const payload = JSON.stringify({ type: "delta", delta });
+                            controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+                        }
+                        catch {
+                            // stream aborted
+                        }
+                    });
+                    const donePayload = JSON.stringify({
+                        type: "done",
+                        creditsConsumed: result.creditsConsumed,
                         model: result.model,
                         provider: result.provider,
                     });
-                    controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+                    controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
                 }
-                const donePayload = JSON.stringify({
-                    type: "done",
-                    creditsConsumed: result.creditsConsumed,
-                    model: result.model,
-                    provider: result.provider,
-                });
-                controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
-                controller.close();
+                catch (err) {
+                    const errPayload = JSON.stringify({
+                        type: "error",
+                        error: err?.message || "Streaming generation failed",
+                    });
+                    try {
+                        controller.enqueue(encoder.encode(`data: ${errPayload}\n\n`));
+                    }
+                    catch { }
+                }
+                finally {
+                    try {
+                        controller.close();
+                    }
+                    catch { }
+                }
             },
         });
     }

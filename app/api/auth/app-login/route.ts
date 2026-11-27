@@ -164,7 +164,7 @@ export async function GET(req: NextRequest) {
           email: user.email,
           role: user.role,
         },
-        company,
+        company: serializeAppCompany(company),
         stores,
         activeStoreId,
         handoverToken,
@@ -237,16 +237,7 @@ export async function POST(req: NextRequest) {
         include: {
           user: true,
           company: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              currency: true,
-              logoUrl: true,
-              address: true,
-              contactPhone: true,
-              contactEmail: true,
-            },
+            select: COMPANY_SELECT_FIELDS,
           },
         },
       });
@@ -265,16 +256,7 @@ export async function POST(req: NextRequest) {
           include: {
             user: true,
             Company: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                currency: true,
-                logoUrl: true,
-                address: true,
-                contactPhone: true,
-                contactEmail: true,
-              },
+              select: COMPANY_SELECT_FIELDS,
             },
           },
         });
@@ -293,16 +275,7 @@ export async function POST(req: NextRequest) {
           include: {
             user: true,
             Company: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                currency: true,
-                logoUrl: true,
-                address: true,
-                contactPhone: true,
-                contactEmail: true,
-              },
+              select: COMPANY_SELECT_FIELDS,
             },
           },
         });
@@ -327,16 +300,7 @@ export async function POST(req: NextRequest) {
           include: {
             user: true,
             Company: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                currency: true,
-                logoUrl: true,
-                address: true,
-                contactPhone: true,
-                contactEmail: true,
-              },
+              select: COMPANY_SELECT_FIELDS,
             },
           },
         });
@@ -383,16 +347,7 @@ export async function POST(req: NextRequest) {
           include: {
             user: true,
             Company: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                currency: true,
-                logoUrl: true,
-                address: true,
-                contactPhone: true,
-                contactEmail: true,
-              },
+              select: COMPANY_SELECT_FIELDS,
             },
           },
         });
@@ -430,16 +385,7 @@ export async function POST(req: NextRequest) {
       if (!resolvedCompany && resolvedCompanyId) {
         resolvedCompany = await prisma.company.findUnique({
           where: { id: resolvedCompanyId },
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            currency: true,
-            logoUrl: true,
-            address: true,
-            contactPhone: true,
-            contactEmail: true,
-          },
+          select: COMPANY_SELECT_FIELDS,
         });
       }
 
@@ -542,7 +488,7 @@ export async function POST(req: NextRequest) {
             loginCode: staffCode,
           },
           destination: staffDestination,
-          company: resolvedCompany,
+          company: serializeAppCompany(resolvedCompany),
           stores,
           activeStoreId,
           posSession: activePosSession
@@ -681,7 +627,7 @@ export async function POST(req: NextRequest) {
           role: user.role,
         },
         destination: emailDestination,
-        company,
+        company: serializeAppCompany(company),
         stores,
         activeStoreId,
         device: {
@@ -702,79 +648,71 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const COMPANY_SELECT_FIELDS = {
+  id: true,
+  name: true,
+  slug: true,
+  category: true,
+  companyCategory: { select: { name: true } },
+  currency: true,
+  logoUrl: true,
+  address: true,
+  contactPhone: true,
+  contactEmail: true,
+} as const;
+
+function serializeAppCompany(comp: any) {
+  if (!comp) return null;
+  return {
+    id: comp.id,
+    name: comp.name,
+    slug: comp.slug,
+    category: comp.category || comp.companyCategory?.name || "e-commerce",
+    currency: comp.currency || "KES",
+    logoUrl: comp.logoUrl || null,
+    address: comp.address || null,
+    contactPhone: comp.contactPhone || null,
+    contactEmail: comp.contactEmail || null,
+  };
+}
+
 async function resolveUserCompany(userId: string, defaultCompanyId?: string | null) {
   if (defaultCompanyId) {
     const comp = await prisma.company.findUnique({
       where: { id: defaultCompanyId },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        currency: true,
-        logoUrl: true,
-        address: true,
-        contactPhone: true,
-        contactEmail: true,
-      },
+      select: COMPANY_SELECT_FIELDS,
     });
-    if (comp) return comp;
+    if (comp) return serializeAppCompany(comp);
   }
 
   // Look for company owned by user
   const owned = await prisma.company.findFirst({
     where: { userId },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      currency: true,
-      logoUrl: true,
-      address: true,
-      contactPhone: true,
-      contactEmail: true,
-    },
+    select: COMPANY_SELECT_FIELDS,
   });
-  if (owned) return owned;
+  if (owned) return serializeAppCompany(owned);
 
   // Look for company via staff profile
   const staff = await prisma.staffProfile.findFirst({
     where: { userId, employmentStatus: "ACTIVE" },
     include: {
       company: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          currency: true,
-          logoUrl: true,
-          address: true,
-          contactPhone: true,
-          contactEmail: true,
-        },
+        select: COMPANY_SELECT_FIELDS,
       },
     },
   });
-  if (staff?.company) return staff.company;
+  if (staff?.company) return serializeAppCompany(staff.company);
 
   // Check SalesAgent
   const agent = await prisma.salesAgent.findFirst({
     where: { userId, isActive: true },
     include: {
       company: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          currency: true,
-          logoUrl: true,
-          address: true,
-          contactPhone: true,
-          contactEmail: true,
-        },
+        select: COMPANY_SELECT_FIELDS,
       },
     },
   });
-  if (agent?.company) return agent.company;
+  if (agent?.company) return serializeAppCompany(agent.company);
 
   // SECURITY: Never fall back to an arbitrary tenant via prisma.company.findFirst()!
   return null;

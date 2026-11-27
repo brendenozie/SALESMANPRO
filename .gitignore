@@ -3,6 +3,8 @@
 # dependencies
 /node_modules
 /node_modules__
+desktop-ui/node_modules/
+desktop-ui/dist/
 /.pnp
 .pnp.js
 

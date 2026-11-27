@@ -108,8 +108,10 @@ function createBackupWorker() {
             await (0, distributedLock_1.releaseDistributedLock)(lock);
         }
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 1, // Only 1 backup at a time per worker instance
+        stalledInterval: 120000,
+        drainDelay: 10,
     });
     // 2. RESTORE WORKER
     const restoreWorker = new bullmq_1.Worker(backupQueue_1.RESTORE_QUEUE_NAME, async (job) => {
@@ -124,8 +126,10 @@ function createBackupWorker() {
             throw err;
         }
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 1, // Restores must run sequentially
+        stalledInterval: 120000,
+        drainDelay: 10,
     });
     // 3. MAINTENANCE WORKER (Retention & Pruning)
     const maintenanceWorker = new bullmq_1.Worker(backupQueue_1.MAINTENANCE_QUEUE_NAME, async (job) => {
@@ -137,8 +141,10 @@ function createBackupWorker() {
             await reconcileStorageAndRegistry();
         }
     }, {
-        connection: redis_1.redisConnection,
+        connection: redis_1.bullmqRedisConnection,
         concurrency: 1,
+        stalledInterval: 120000,
+        drainDelay: 10,
     });
     backupWorker.on("error", (err) => {
         console.error("[BackupWorker_REDIS_ERROR]", err.message);
