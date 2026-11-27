@@ -122,14 +122,7 @@ export default function RealEstateDashboardClient({
     } as any
   };
 
-  const safeMetrics = {
-    totalProperties: 0,
-    totalAgents: 0,
-    totalClients: 0,
-    revenueThisMonth: 0,
-    appointmentsToday: 0,
-    ...(metrics || {})
-  };
+  const safeMetrics = metrics;
 
   const cards = useMemo(() => [
     { title: "Active Properties", value: safeMetrics.totalProperties, icon: BuildingOfficeIcon, accent: "teal", link: companyId ? `/admin/${companyId}/properties` : "/admin/properties" },

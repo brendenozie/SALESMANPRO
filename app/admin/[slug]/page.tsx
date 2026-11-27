@@ -1167,9 +1167,11 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         );
       }
 
+      const DashboardStream = StreamedDashboard as unknown as React.ComponentType;
+
       return (
         <Suspense fallback={<LoadingDashboard />}>
-          <StreamedDashboard />
+          <DashboardStream />
         </Suspense>
       );
     }

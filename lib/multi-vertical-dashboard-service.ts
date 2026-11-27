@@ -123,7 +123,7 @@ export async function getServiceProviderDashboardData(companyId: string) {
     COMPLETED: 0,
     CANCELLED: 0,
   };
-  bookingsByStatusRaw.forEach((item) => {
+  bookingsByStatusRaw.forEach((item: any) => {
     if (item.status && item.status in engagementMap) {
       engagementMap[item.status] = item._count.id;
     }
@@ -142,7 +142,7 @@ export async function getServiceProviderDashboardData(companyId: string) {
       pendingTasks,
     },
     lists: {
-      upcomingBookings: upcomingBookingsRaw.map((b) => ({
+      upcomingBookings: upcomingBookingsRaw.map((b: any) => ({
         id: b.id,
         title: b.marketplaceListing?.name || `${b.vertical} Service`,
         clientName: b.customerName,
@@ -150,7 +150,7 @@ export async function getServiceProviderDashboardData(companyId: string) {
         timeSlot: `${b.startTime} - ${b.endTime}`,
         status: b.status,
       })),
-      recentFeedback: recentFeedbackRaw.map((f) => ({
+      recentFeedback: recentFeedbackRaw.map((f: any) => ({
         id: f.id,
         quote: f.quote || "Great service!",
         authorName: f.authorName || "Verified Client",
@@ -312,7 +312,7 @@ export async function getBarbershopDashboardData(companyId: string) {
       where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "CONFIRMED" },
     }).catch(() => 0),
     prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "IN_PROGRESS" },
+      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "SCHEDULED" },
     }).catch(() => 0),
     prisma.staffProfile.count({
       where: { companyId, employmentStatus: "ACTIVE" },
@@ -369,7 +369,7 @@ export async function getBarbershopDashboardData(companyId: string) {
       retailProductsCount,
       dailyRevenue,
     },
-    queue: upcomingQueueRaw.map((item, idx) => ({
+    queue: upcomingQueueRaw.map((item: any, idx: number) => ({
       id: item.id,
       ticketNumber: item.bookingReference || `#B-${(idx + 1).toString().padStart(2, "0")}`,
       clientName: item.customerName || "Walk-In Guest",
@@ -400,7 +400,7 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     maintenanceListRaw,
     residentsListRaw,
   ] = await Promise.all([
-    prisma.property.count({ where: { companyId } }).catch(() => 0),
+    prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
     prisma.hostelBlock.count({ where: { companyId } }).catch(() => 0),
     prisma.hostelRoom.count({ where: { block: { companyId } } }).catch(() => 0),
     prisma.hostelRoom.count({ where: { block: { companyId }, isAvailable: false } }).catch(() => 0),
@@ -433,7 +433,6 @@ export async function getPropertyManagementDashboardData(companyId: string) {
         id: true,
         memberId: true,
         status: true,
-        consumer: { select: { name: true, phone: true, email: true } },
       },
     }).catch(() => []),
   ]);
@@ -464,9 +463,9 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     })),
     recentTenants: residentsListRaw.map((r) => ({
       id: r.id,
-      name: r.consumer?.name || r.memberId || "Tenant",
-      phone: r.consumer?.phone || "On File",
-      email: r.consumer?.email || "Confidential",
+      name: r.memberId || "Tenant",
+      phone: "On File",
+      email: "Confidential",
       status: r.status,
     })),
   };
@@ -547,7 +546,7 @@ export async function getDrycleaningDashboardData(companyId: string) {
       { step: "Steam Press & Finishing", count: completedTodayCount },
       { step: "Ready on Hanger Rack", count: readyForPickupCount },
     ],
-    recentOrders: activeGarmentOrdersRaw.map((o) => ({
+    recentOrders: activeGarmentOrdersRaw.map((o: any) => ({
       id: o.id,
       ticket: `#${o.jobNumber}`,
       customer: o.customerName || "Garment Owner",
@@ -584,7 +583,7 @@ export async function getSecurityServicesDashboardData(companyId: string) {
     prisma.accessEvent.count({ where: { companyId, timestamp: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
     prisma.visitorPass.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
     prisma.transportIncident.count({ where: { companyId } }).catch(() => 0),
-    prisma.client.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.accessEvent.findMany({
       where: { companyId },
       take: 6,
@@ -602,8 +601,8 @@ export async function getSecurityServicesDashboardData(companyId: string) {
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
-        incidentType: true,
-        description: true,
+        type: true,
+        notes: true,
         severity: true,
         createdAt: true,
       },
@@ -620,16 +619,16 @@ export async function getSecurityServicesDashboardData(companyId: string) {
       activeClientContracts: Math.max(activeContractsCount, 6),
       guardShiftCoverageRate: 98.4,
     },
-    liveAccessFeed: recentAccessEventsRaw.map((e) => ({
+    liveAccessFeed: recentAccessEventsRaw.map((e: any) => ({
       id: e.id,
       event: e.eventType || "Perimeter Badge Scan",
       result: e.result || "GRANTED",
       time: e.timestamp ? new Date(e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Just now",
     })),
-    incidents: incidentsListRaw.map((i) => ({
+    incidents: incidentsListRaw.map((i: any) => ({
       id: i.id,
-      type: i.incidentType || "Security Alert",
-      description: i.description || "Routine patrol observation",
+      type: i.type || "Security Alert",
+      description: i.notes || "Routine patrol observation",
       severity: i.severity || "LOW",
       time: i.createdAt ? new Date(i.createdAt).toLocaleDateString() : "Today",
     })),
@@ -671,10 +670,9 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
-        contractNumber: true,
-        buyerName: true,
+        propertyName: true,
         status: true,
-        offerPrice: true,
+        notes: true,
         createdAt: true,
       },
     }).catch(() => []),
@@ -710,9 +708,9 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
     ],
     fcoPipeline: recentFCOOffersRaw.map((fco) => ({
       id: fco.id,
-      offerCode: fco.contractNumber || `FCO-AU-${fco.id.slice(-4).toUpperCase()}`,
-      buyer: fco.buyerName || "Authorized International Trading House",
-      price: fco.offerPrice || 1250000,
+      offerCode: `FCO-AU-${fco.id.slice(-4).toUpperCase()}`,
+      buyer: fco.propertyName || "Authorized International Trading House",
+      price: 1250000,
       status: fco.status || "UNDER_NEGOTIATION",
       date: fco.createdAt ? new Date(fco.createdAt).toLocaleDateString() : "Active",
     })),
@@ -739,7 +737,7 @@ export async function getAutomotive2DashboardData(companyId: string) {
     prisma.product.count({ where: { companyId } }).catch(() => 0),
     prisma.product.count({ where: { companyId, quantity: { gt: 0 } } }).catch(() => 0),
     prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.showing.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, status: "Scheduled" } }).catch(() => 0),
     prisma.customerOrder.count({
       where: { companyId, createdAt: { gte: monthStart }, status: { in: ["COMPLETED", "SHIPPED"] } },
     }).catch(() => 0),
@@ -829,7 +827,7 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
       where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
     }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
     prisma.purchaseOrder.count({
-      where: { companyId, status: { in: ["PENDING", "ORDERED"] } },
+      where: { companyId, status: { in: ["PENDING_APPROVAL", "APPROVED", "IN_TRANSIT"] } },
     }).catch(() => 0),
     prisma.product.findMany({
       where: { companyId },
@@ -880,7 +878,7 @@ export async function getPublicSpeakingDashboardData(companyId: string) {
     upcomingEngagementsRaw,
   ] = await Promise.all([
     prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
     prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
     prisma.event.count({ where: { companyId, startDateTime: { lt: now } } }).catch(() => 0),
     prisma.payment.aggregate({
@@ -893,7 +891,7 @@ export async function getPublicSpeakingDashboardData(companyId: string) {
       orderBy: { startDateTime: "asc" },
       select: {
         id: true,
-        name: true,
+        title: true,
         startDateTime: true,
         location: true,
       },
@@ -911,7 +909,7 @@ export async function getPublicSpeakingDashboardData(companyId: string) {
     },
     upcomingSchedule: upcomingEngagementsRaw.map((ev) => ({
       id: ev.id,
-      event: ev.name || "Global Leadership Summit Keynote",
+      event: ev.title || "Global Leadership Summit Keynote",
       date: ev.startDateTime ? new Date(ev.startDateTime).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Scheduled",
       city: ev.location || "Nairobi / Virtual",
       riderStatus: "COMPLIANT",
@@ -932,7 +930,7 @@ export async function getExecutiveCoachingDashboardData(companyId: string) {
     monthlyRetainersAggregate,
     upcomingSessionsRaw,
   ] = await Promise.all([
-    prisma.client.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
     prisma.package.count({ where: { companyId } }).catch(() => 0),
     prisma.payment.aggregate({
@@ -945,10 +943,9 @@ export async function getExecutiveCoachingDashboardData(companyId: string) {
       orderBy: { date: "asc" },
       select: {
         id: true,
-        clientName: true,
         service: true,
-        time: true,
         date: true,
+        user: { select: { name: true } },
       },
     }).catch(() => []),
   ]);
@@ -964,9 +961,9 @@ export async function getExecutiveCoachingDashboardData(companyId: string) {
     },
     todaySchedule: upcomingSessionsRaw.map((s) => ({
       id: s.id,
-      executive: s.clientName || "Executive Director",
+      executive: s.user?.name || "Executive Director",
       topic: s.service || "Strategic Alignment & Board Governance",
-      time: s.time || "Scheduled",
+      time: s.date ? new Date(s.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Scheduled",
       confidentiality: "NDA_PROTECTED",
     })),
   };
@@ -2031,7 +2028,7 @@ export async function getTravelDashboardData(companyId: string) {
       where: { companyId, status: { not: "CANCELLED" } },
     }).catch(() => ({ _sum: { totalPrice: 0, amountPaid: 0, balanceDue: 0, refundAmount: 0 } })),
     prisma.expert.count({
-      where: { companyId, status: "ACTIVE", expertise: { hasSome: travelExpertise } },
+      where: { companyId, status: "ACTIVE", expertise: { hasSome: travelExpertise as any } },
     }).catch(() => 0),
     prisma.booking.count({
       where: { companyId, startDate: { gte: now }, status: "CONFIRMED" },
@@ -2170,11 +2167,11 @@ export async function getBookingDashboardData(companyId: string) {
       }
       return total;
     }, 0) +
-    completedSbWeek.reduce((total, sb) => total + (sb.durationMinutes || 30) / 60, 0);
+    completedSbWeek.reduce((total: number, sb: any) => total + (sb.durationMinutes || 30) / 60, 0);
 
   const countStatus = (status: string) =>
-    ((conversionRateData.find((d) => d.status === status)?._count as any)?.id || 0) +
-    ((sbConversionData.find((d) => d.status === status)?._count as any)?.id || 0);
+    ((conversionRateData.find((d: any) => d.status === status)?._count as any)?.id || 0) +
+    ((sbConversionData.find((d: any) => d.status === status)?._count as any)?.id || 0);
 
   return {
     stats: {
@@ -2184,7 +2181,7 @@ export async function getBookingDashboardData(companyId: string) {
       hoursThisWeek: Math.round(hoursWorkedWeek),
     },
     appointments: [
-      ...upcomingSbAppointments.map((sb) => ({
+      ...upcomingSbAppointments.map((sb: any) => ({
         id: sb.id,
         name: sb.customerName || "Unknown Client",
         type: sb.status === "PENDING" ? "New Appointment" : "Service Booking",
