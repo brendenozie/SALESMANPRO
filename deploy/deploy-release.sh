@@ -187,9 +187,15 @@ if [ "${HEALTH_PASSED}" != "true" ]; then
   exit 1
 fi
 
-# 11. Release Cleanup (keep last N releases)
+# 11. Release Cleanup (keep last N releases and last 3 release archives)
 echo "🧹 Pruning old releases (retaining last ${KEEP_RELEASES})..."
 cd "${RELEASES_DIR}"
 ls -dt */ 2>/dev/null | grep -v "archives" | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+
+echo "🧹 Pruning old release archives (retaining last 3)..."
+if [ -d "${ARCHIVES_DIR}" ]; then
+  cd "${ARCHIVES_DIR}"
+  ls -t release-*.tar.gz 2>/dev/null | tail -n +4 | xargs -r rm -f
+fi
 
 echo "🎉 Release ${RELEASE_ID} deployed and verified successfully!"

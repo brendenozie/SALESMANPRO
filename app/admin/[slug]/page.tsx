@@ -151,6 +151,10 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'logistics': LogisticsDashboard,
   'barbershop': BarbershopDashboardClient,
   'barbershop store': BarbershopDashboardClient,
+  'salon & spa': BarbershopDashboardClient,
+  'salon-spa': BarbershopDashboardClient,
+  'salon': BarbershopDashboardClient,
+  'spa': BarbershopDashboardClient,
   'drycleaning': DrycleaningDashboardClient,
   'dry cleaning': DrycleaningDashboardClient,
   'property management': PropertyManagementDashboardClient,
@@ -917,6 +921,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       'fitness-wellness': FitnessDashboardClient,
       'booking': BookingAppointmentsDashboard,
       'barbershop': BarbershopDashboardClient,
+      'salon-spa': BarbershopDashboardClient,
       'drycleaning': DrycleaningDashboardClient,
       'portfolio-personal-branding': PortfolioDashboardClient,
       'company-portfolio': AurumCommoditiesDashboardClient,
@@ -1001,6 +1006,105 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           companyId,
           taxonomy.isLastMileDelivery ? 'delivery' : 'logistics'
         );
+      } else if (SelectedDashboardComponent === EventDashboardClient) {
+        const now = new Date();
+        const [totalEvents, upcomingEventsCount, paidEvents, freeRegs, recentRegs, recentCreated, upcomingList] =
+          await Promise.all([
+            prisma.event.count({ where: { companyId } }).catch(() => 0),
+            prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
+            prisma.event.findMany({
+              where: { companyId, isPaid: true, price: { not: null } },
+              include: { _count: { select: { EventRegistration: true } } },
+            }).catch(() => []),
+            prisma.eventRegistration.count({ where: { event: { companyId, isPaid: false } } }).catch(() => 0),
+            prisma.eventRegistration.findMany({
+              where: { event: { companyId } },
+              orderBy: { registeredAt: 'desc' },
+              take: 3,
+              select: { id: true, registeredAt: true, event: { select: { title: true } } },
+            }).catch(() => []),
+            prisma.event.findMany({
+              where: { companyId },
+              orderBy: { createdAt: 'desc' },
+              take: 3,
+              select: { id: true, createdAt: true, title: true },
+            }).catch(() => []),
+            prisma.event.findMany({
+              where: { companyId, startDateTime: { gte: now } },
+              orderBy: { startDateTime: 'asc' },
+              take: 5,
+              include: { _count: { select: { EventRegistration: true } } },
+            }).catch(() => []),
+          ]);
+
+        let totalRevenue = 0;
+        let totalTicketsSold = freeRegs;
+        for (const ev of paidEvents as any[]) {
+          const count = ev._count?.EventRegistration || 0;
+          totalTicketsSold += count;
+          totalRevenue += count * Number(ev.price || 0);
+        }
+
+        const recentActivities = [
+          ...(recentRegs as any[]).map((r) => ({
+            id: `reg-${r.id}`,
+            type: 'SALE',
+            description: `New ticket sold for "${r.event?.title || 'Event'}"`,
+            time: r.registeredAt ? new Date(r.registeredAt).toLocaleDateString() : 'Recent',
+          })),
+          ...(recentCreated as any[]).map((e) => ({
+            id: `evt-${e.id}`,
+            type: 'CREATE',
+            description: `Event "${e.title}" was created.`,
+            time: e.createdAt ? new Date(e.createdAt).toLocaleDateString() : 'Recent',
+          })),
+        ].slice(0, 5);
+
+        dashboardCategoryData = {
+          totalEvents,
+          upcomingEvents: upcomingEventsCount,
+          totalTicketsSold,
+          totalRevenue,
+          recentActivities,
+          upcomingEventsList: (upcomingList as any[]).map((e) => ({
+            id: e.id,
+            name: e.title,
+            date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString() : 'TBA',
+            ticketsSold: e._count?.EventRegistration || 0,
+          })),
+        };
+      } else if (SelectedDashboardComponent === SaaSDashboardClient) {
+        const now = new Date();
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        const [activeUsersCount, plansCount, monthlyOrders, recentTasks] = await Promise.all([
+          prisma.client.count({ where: { companyId } }).catch(() => 0),
+          prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
+          prisma.customerOrder.aggregate({
+            where: { companyId, createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
+            _sum: { totalFinalPrice: true, totalPrice: true },
+          }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
+          prisma.task.findMany({
+            where: { companyId },
+            take: 5,
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, taskName: true, createdAt: true },
+          }).catch(() => []),
+        ]);
+        const monthlyRevenue = monthlyOrders._sum.totalFinalPrice || monthlyOrders._sum.totalPrice || 0;
+        dashboardCategoryData = {
+          metrics: {
+            activeUsers: activeUsersCount,
+            totalPlans: plansCount,
+            monthlyRevenue: Math.round(Number(monthlyRevenue || 0)),
+            uptimePercentage: 99.98,
+          },
+          tasks: recentTasks.map((t) => ({
+            id: t.id,
+            name: t.taskName,
+            dueDate: (t.createdAt || now).toISOString().split('T')[0],
+            dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          })),
+        };
       } else if (isEcommerceRetailCategory(categoryKey) || SelectedDashboardComponent === EcomDashboardClient) {
         dashboardCategoryData = await getEcommerceDashboardData(companyId, company);
       } else {

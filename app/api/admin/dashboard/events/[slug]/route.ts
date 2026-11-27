@@ -5,7 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
-    const companyId = params?.slug as string;
+    let companyId = params?.slug as string;
     const userId = user?.id;
 
     if (!companyId) {
@@ -37,7 +37,7 @@ export const GET = withApiHandler(
       }
 
       const resolvedCompanyId = company.id;
-      const companyId = resolvedCompanyId;
+      companyId = resolvedCompanyId;
 
       const now = new Date();
 

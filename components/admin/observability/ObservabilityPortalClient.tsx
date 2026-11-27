@@ -933,6 +933,22 @@ export default function ObservabilityPortalClient() {
         )}
 
         {/* 5. DATABASE TAB */}
+        {activeTab === "database" && !databaseData && (
+          <div className="p-8 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl text-center space-y-3">
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              {tabLoading ? "Loading database telemetry..." : "Database health telemetry could not be loaded."}
+            </p>
+            {!tabLoading && (
+              <button
+                type="button"
+                onClick={() => fetchTabData("database")}
+                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+              >
+                Retry Database Check
+              </button>
+            )}
+          </div>
+        )}
         {activeTab === "database" && databaseData && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

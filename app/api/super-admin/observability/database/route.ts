@@ -38,11 +38,15 @@ export const GET = withApiHandler(
         data: {
           health,
           recentBackups: recentBackups.map((b) => ({
-            ...b,
+            id: b.id,
+            backupType: b.backupType,
+            status: b.status,
+            sizeBytes: Number(b.sizeBytes || 0),
             backupSizeBytes: Number(b.sizeBytes || 0),
-            createdAt: b.createdAt.toISOString(),
-            completedAt: b.completedAt?.toISOString() || null,
-            verifiedAt: b.verifiedAt?.toISOString() || null,
+            failureReason: b.failureReason || null,
+            createdAt: b.createdAt ? b.createdAt.toISOString() : null,
+            completedAt: b.completedAt ? b.completedAt.toISOString() : null,
+            verifiedAt: b.verifiedAt ? b.verifiedAt.toISOString() : null,
           })),
         },
       });

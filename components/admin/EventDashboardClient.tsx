@@ -94,37 +94,22 @@ const MetricCard: React.FC<{
 
 // export default function ({ data }: Props) {
 export default function AdminDashboard({
-  totalEvents,
-  upcomingEvents,
-  totalTicketsSold,
-  totalRevenue,
-  recentActivities,
-  upcomingEventsList,
+  totalEvents = 0,
+  upcomingEvents = 0,
+  totalTicketsSold = 0,
+  totalRevenue = 0,
+  recentActivities = [],
+  upcomingEventsList = [],
   slug: companyId,
-}: Props) {
+}: Partial<Props>) {
+  const safeRevenue = Number(totalRevenue || 0);
+  const safeTickets = Number(totalTicketsSold || 0);
+  const safeActivities = Array.isArray(recentActivities) ? recentActivities : [];
+  const safeUpcoming = Array.isArray(upcomingEventsList) ? upcomingEventsList : [];
+  const baseAdmin = companyId ? `/admin/${companyId}` : "/admin";
 
-  // const { slug: companyId } = useParams();
-
-  // if (!data) {
-  //   return (
-  //     <div className="min-h-screen bg-gray-950 flex items-center justify-center text-cyan-400">
-  //       <RocketLaunchIcon className="w-6 h-6 mr-2 animate-bounce" />
-  //       Waiting for dashboard data…
-  //     </div>
-  //   );
-  // }
-
-  // const {
-  //   totalEvents,
-  //   upcomingEvents,
-  //   totalTicketsSold,
-  //   totalRevenue,
-  //   recentActivities,
-  //   upcomingEventsList,
-  // } = data;
-
-  const hasRecentActivities = recentActivities.length > 0;
-  const hasUpcomingEvents = upcomingEventsList.length > 0;
+  const hasRecentActivities = safeActivities.length > 0;
+  const hasUpcomingEvents = safeUpcoming.length > 0;
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-200 p-8 sm:p-12">
@@ -163,16 +148,16 @@ export default function AdminDashboard({
               <p className="text-lg text-gray-300 font-semibold">Total Revenue</p>
             </div>
             <h2 className="text-6xl font-black text-white">
-              ${totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              ${safeRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </h2>
             <p className="text-sm text-gray-500 mt-2">All-time earnings</p>
           </motion.div>
 
           <div className="grid grid-cols-2 gap-6">
-            <MetricCard title="Total Events" value={totalEvents} icon={CalendarIcon} accent="text-indigo-400" delay={0.4} link="/admin/events" />
-            <MetricCard title="Upcoming" value={upcomingEvents} icon={BellAlertIcon} accent="text-cyan-400" delay={0.5} link="/admin/events/upcoming" />
-            <MetricCard title="Tickets Sold" value={totalTicketsSold.toLocaleString()} icon={TicketIcon} accent="text-pink-400" delay={0.6} link="/admin/tickets" />
-            <MetricCard title="Participants" value={totalTicketsSold.toLocaleString()} icon={UsersIcon} accent="text-yellow-400" delay={0.7} link="/admin/users" />
+            <MetricCard title="Total Events" value={totalEvents} icon={CalendarIcon} accent="text-indigo-400" delay={0.4} link={`${baseAdmin}/events`} />
+            <MetricCard title="Upcoming" value={upcomingEvents} icon={BellAlertIcon} accent="text-cyan-400" delay={0.5} link={`${baseAdmin}/events`} />
+            <MetricCard title="Tickets Sold" value={safeTickets.toLocaleString()} icon={TicketIcon} accent="text-pink-400" delay={0.6} link={`${baseAdmin}/tickets`} />
+            <MetricCard title="Participants" value={safeTickets.toLocaleString()} icon={UsersIcon} accent="text-yellow-400" delay={0.7} link={`${baseAdmin}/attendees`} />
           </div>
         </section>
 
@@ -185,7 +170,7 @@ export default function AdminDashboard({
 
             {hasRecentActivities ? (
               <ul className="space-y-4">
-                {recentActivities.map((activity) => (
+                {safeActivities.map((activity) => (
                   <li key={activity.id} className="p-3 bg-gray-900 rounded-lg border-l-4 border-pink-500">
                     <p className="text-sm">
                       <span className="font-bold text-pink-400 uppercase mr-1">
@@ -212,7 +197,7 @@ export default function AdminDashboard({
 
             {hasUpcomingEvents ? (
               <ul className="space-y-4">
-                {upcomingEventsList.map((event) => (
+                {safeUpcoming.map((event) => (
                   <li key={event.id} className="flex justify-between items-center p-4 bg-gray-900 rounded-lg">
                     <div>
                       <p className="text-lg font-semibold">{event.name}</p>

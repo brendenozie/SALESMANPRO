@@ -30,18 +30,14 @@ interface SaaSDashboardData {
   tasks: Task[];
 }
 
-const sampleData: SaaSDashboardData = {
+const emptyData: SaaSDashboardData = {
   metrics: {
-    activeUsers: 3421,
-    totalPlans: 4,
-    monthlyRevenue: 184950,
+    activeUsers: 0,
+    totalPlans: 0,
+    monthlyRevenue: 0,
     uptimePercentage: 99.98,
   },
-  tasks: [
-    { id: '1', name: 'Fix billing webhook error', dueDate: '2025-06-18', dueTime: '11:00 AM' },
-    { id: '2', name: 'Onboard Acme Inc.', dueDate: '2025-06-18', dueTime: '03:00 PM' },
-    { id: '3', name: 'Deploy analytics microservice', dueDate: '2025-06-19', dueTime: '10:00 AM' },
-  ],
+  tasks: [],
 };
 
 interface SaaSDashboardProps {
@@ -57,8 +53,8 @@ interface SaaSDashboardProps {
 
 export default function SaasDashboardClient({ metrics: propMetrics, tasks: propTasks, slug }: SaaSDashboardProps) {
   const [data, setData] = useState<SaaSDashboardData>({
-    metrics: propMetrics || sampleData.metrics,
-    tasks: propTasks || sampleData.tasks,
+    metrics: propMetrics || emptyData.metrics,
+    tasks: propTasks || emptyData.tasks,
   });
 
   useEffect(() => {
@@ -70,7 +66,8 @@ export default function SaasDashboardClient({ metrics: propMetrics, tasks: propT
     }
   }, [propMetrics, propTasks]);
 
-  const { activeUsers, totalPlans, monthlyRevenue, uptimePercentage } = data.metrics;
+  const { activeUsers = 0, totalPlans = 0, monthlyRevenue = 0, uptimePercentage = 99.98 } = data.metrics || emptyData.metrics;
+  const baseAdmin = slug ? `/admin/${slug}` : '/admin';
 
   const cards = [
     {
@@ -78,28 +75,28 @@ export default function SaasDashboardClient({ metrics: propMetrics, tasks: propT
       value: activeUsers,
       icon: UserGroupIcon,
       color: 'bg-sky-100 text-sky-800',
-      link: '/admin/users',
+      link: `${baseAdmin}/consumers`,
     },
     {
       title: 'Plans',
       value: totalPlans,
       icon: ChartBarSquareIcon,
       color: 'bg-purple-100 text-purple-800',
-      link: '/admin/plans',
+      link: `${baseAdmin}/products`,
     },
     {
       title: 'Revenue',
       value: `$${monthlyRevenue.toLocaleString()}`,
       icon: CurrencyDollarIcon,
       color: 'bg-green-100 text-green-800',
-      link: '/admin/revenue',
+      link: `${baseAdmin}/companyPaymentsDashboard`,
     },
     {
       title: 'Uptime',
       value: `${uptimePercentage.toFixed(2)}%`,
       icon: ServerStackIcon,
       color: 'bg-orange-100 text-orange-800',
-      link: '/admin/system',
+      link: `${baseAdmin}/settings`,
     },
   ];
 
@@ -142,8 +139,11 @@ export default function SaasDashboardClient({ metrics: propMetrics, tasks: propT
       <div className="bg-white border border-gray-200 p-6 rounded-2xl shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-semibold text-gray-900">Today’s Tasks</h2>
-          <Link href="/admin/tasks" className="text-sm text-sky-600 hover:underline">View All</Link>
+          <Link href={`${baseAdmin}/notifications`} className="text-sm text-sky-600 hover:underline">View All</Link>
         </div>
+        {data.tasks.length === 0 ? (
+          <p className="text-sm text-gray-500 py-4">No pending tasks for this workspace.</p>
+        ) : (
         <ul className="space-y-3">
           {data.tasks.map((task) => (
             <li
@@ -158,6 +158,7 @@ export default function SaasDashboardClient({ metrics: propMetrics, tasks: propT
             </li>
           ))}
         </ul>
+        )}
       </div>
     </div>
   );
