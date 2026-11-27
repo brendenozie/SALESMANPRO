@@ -124,25 +124,35 @@ const MetricCard = ({
 
 /* ================= MAIN COMPONENT ================= */
 
-export default function TravelDashboardClient({ slug, stats, tours }: Props) {
-  const currency = stats.currency || "KES";
+export default function TravelDashboardClient({ slug, stats, tours = [] }: Partial<Props>) {
+  const safeStats = stats || {
+    currency: "KES",
+    totalDestinations: 0,
+    totalBookings: 0,
+    amountCollected: 0,
+    monthlyRevenue: 0,
+    outstandingBalance: 0,
+    upcomingTours: 0,
+  };
+  const safeTours = Array.isArray(tours) ? tours : [];
+  const currency = safeStats.currency || "KES";
 
   const statsCards = [
-    { title: "Destinations", value: stats.totalDestinations, icon: GlobeAltIcon, color: "text-sky-600" },
-    { title: "Bookings", value: stats.totalBookings, icon: TicketIcon, color: "text-green-600" },
+    { title: "Destinations", value: safeStats.totalDestinations ?? 0, icon: GlobeAltIcon, color: "text-sky-600" },
+    { title: "Bookings", value: safeStats.totalBookings ?? 0, icon: TicketIcon, color: "text-green-600" },
     {
       title: "Collected",
-      value: `${currency} ${(stats.amountCollected ?? stats.monthlyRevenue).toLocaleString()}`,
+      value: `${currency} ${Number(safeStats.amountCollected ?? safeStats.monthlyRevenue ?? 0).toLocaleString()}`,
       icon: CurrencyDollarIcon,
       color: "text-emerald-600"
     },
     {
       title: "Outstanding",
-      value: `${currency} ${(stats.outstandingBalance ?? 0).toLocaleString()}`,
+      value: `${currency} ${Number(safeStats.outstandingBalance ?? 0).toLocaleString()}`,
       icon: CurrencyDollarIcon,
       color: "text-amber-600"
     },
-    { title: "Upcoming Tours", value: stats.upcomingTours, icon: CalendarDaysIcon, color: "text-pink-600" }
+    { title: "Upcoming Tours", value: safeStats.upcomingTours ?? 0, icon: CalendarDaysIcon, color: "text-pink-600" }
   ];
 
   return (
@@ -192,9 +202,9 @@ export default function TravelDashboardClient({ slug, stats, tours }: Props) {
             Expedition Schedule
           </h2>
 
-          {tours.length ? (
+          {safeTours.length ? (
             <div className="grid md:grid-cols-3 gap-4">
-              {tours.map(tour => (
+              {safeTours.map(tour => (
                 <div key={tour.id} className="p-4 bg-slate-50 rounded-xl border">
                   <p className="text-xs font-bold text-sky-600 uppercase">{tour.location}</p>
                   <p className="font-bold">{tour.title}</p>

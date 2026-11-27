@@ -281,14 +281,21 @@ interface FitnessDashboardData {
                                 );
   }
 
-                                const {stats, sessions, membershipGoal} = data;
+                                const {stats, sessions = [], membershipGoal} = data;
+                                const safeStats = {
+                                  totalMembers: stats?.totalMembers ?? 0,
+                                  totalTrainers: stats?.totalTrainers ?? 0,
+                                  monthlyCheckins: Number(stats?.monthlyCheckins ?? 0),
+                                  classesThisWeek: stats?.classesThisWeek ?? 0,
+                                  sessionsToday: stats?.sessionsToday ?? 0,
+                                };
 
                                 const cards: Metric[] = [
-                                {title: 'Total Members', value: stats.totalMembers, icon: UsersIcon, color: 'text-green-400', link: `/admin/${adminSlug}/fitness-clients` },
-                                {title: 'Active Trainers', value: stats.totalTrainers, icon: HeartIcon, color: 'text-pink-400', link: `/admin/${adminSlug}/fitness-trainers` },
-                                {title: 'Monthly Check-ins', value: stats.monthlyCheckins.toLocaleString(), icon: ChartBarIcon, color: 'text-sky-400', link: `/admin/${adminSlug}/fitness-check-in` },
-                                {title: 'Classes This Week', value: stats.classesThisWeek, icon: CalendarDaysIcon, color: 'text-yellow-400', link: `/admin/${adminSlug}/fitness-classes` },
-                                {title: 'Sessions Today', value: stats.sessionsToday, icon: ClockIcon, color: 'text-purple-400', link: `/admin/${adminSlug}/fitness-bookings` },
+                                {title: 'Total Members', value: safeStats.totalMembers, icon: UsersIcon, color: 'text-green-400', link: `/admin/${adminSlug}/fitness-clients` },
+                                {title: 'Active Trainers', value: safeStats.totalTrainers, icon: HeartIcon, color: 'text-pink-400', link: `/admin/${adminSlug}/fitness-trainers` },
+                                {title: 'Monthly Check-ins', value: safeStats.monthlyCheckins.toLocaleString(), icon: ChartBarIcon, color: 'text-sky-400', link: `/admin/${adminSlug}/fitness-check-in` },
+                                {title: 'Classes This Week', value: safeStats.classesThisWeek, icon: CalendarDaysIcon, color: 'text-yellow-400', link: `/admin/${adminSlug}/fitness-classes` },
+                                {title: 'Sessions Today', value: safeStats.sessionsToday, icon: ClockIcon, color: 'text-purple-400', link: `/admin/${adminSlug}/fitness-bookings` },
                                 ];
 
                                 return (
