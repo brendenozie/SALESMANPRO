@@ -9,6 +9,7 @@ import {
   findOperationReceipt,
   recordOperationReceipt,
 } from "@/lib/sync/changeLogService";
+import { runWithoutSyncHook } from "@/lib/sync/prismaSyncMiddleware";
 import type { OfflineStockPolicy } from "@/lib/sync/offlineGrantService";
 
 export interface IncomingSyncOperation {
@@ -33,12 +34,12 @@ export interface ProcessedSyncOperationResult {
   operationId: string;
   idempotencyKey: string;
   status:
-    | "SUCCESS"
-    | "APPLIED"
-    | "APPLIED_WITH_WARNING"
-    | "DUPLICATE_IGNORED"
-    | "CONFLICT"
-    | "FAILED";
+  | "SUCCESS"
+  | "APPLIED"
+  | "APPLIED_WITH_WARNING"
+  | "DUPLICATE_IGNORED"
+  | "CONFLICT"
+  | "FAILED";
   serverEntityId?: string;
   trackingNumber?: string;
   alreadyExists?: boolean;
@@ -230,19 +231,19 @@ export async function processSyncOperationsBatch(params: {
 
         const items = Array.isArray(orderPayload.items)
           ? orderPayload.items.map((item: any) => ({
-              marketplaceListingId:
-                item.marketplaceListingId || item.listingId || item.id,
-              quantity: Math.max(1, Number(item.quantity || 1)),
-              price: item.unitPrice ?? item.finalPrice ?? item.price,
-              totalPrice:
-                item.subtotal ??
-                (item.unitPrice ?? item.price ?? 0) * Number(item.quantity || 1),
-              selectedOptions: item.selectedOptions || [],
-              serviceNotes: item.serviceNotes,
-              date: item.serviceDate,
-              timeSlot: item.serviceTimeSlot,
-              productId: item.productId,
-            }))
+            marketplaceListingId:
+              item.marketplaceListingId || item.listingId || item.id,
+            quantity: Math.max(1, Number(item.quantity || 1)),
+            price: item.unitPrice ?? item.finalPrice ?? item.price,
+            totalPrice:
+              item.subtotal ??
+              (item.unitPrice ?? item.price ?? 0) * Number(item.quantity || 1),
+            selectedOptions: item.selectedOptions || [],
+            serviceNotes: item.serviceNotes,
+            date: item.serviceDate,
+            timeSlot: item.serviceTimeSlot,
+            productId: item.productId,
+          }))
           : [];
 
         const orderRes = await createOrder({
@@ -258,7 +259,7 @@ export async function processSyncOperationsBatch(params: {
           idempotencyKey,
           posSessionId:
             orderPayload.posSessionId &&
-            /^[0-9a-fA-F]{24}$/.test(orderPayload.posSessionId)
+              /^[0-9a-fA-F]{24}$/.test(orderPayload.posSessionId)
               ? orderPayload.posSessionId
               : undefined,
           operatorId:
@@ -398,11 +399,11 @@ export async function processSyncOperationsBatch(params: {
           conflictRecordId: movementRes.conflictRecordId,
           warnings: movementRes.oversold
             ? [
-                {
-                  oversoldUnits: movementRes.oversoldAmount,
-                  conflictRecordId: movementRes.conflictRecordId,
-                },
-              ]
+              {
+                oversoldUnits: movementRes.oversoldAmount,
+                conflictRecordId: movementRes.conflictRecordId,
+              },
+            ]
             : undefined,
         };
 
@@ -539,8 +540,8 @@ export async function processSyncOperationsBatch(params: {
               p.consumerId && remappings.has(p.consumerId)
                 ? remappings.get(p.consumerId)
                 : p.consumerId && /^[0-9a-fA-F]{24}$/.test(p.consumerId)
-                ? p.consumerId
-                : null,
+                  ? p.consumerId
+                  : null,
             subtotal: Math.round((subtotal + Number.EPSILON) * 100) / 100,
             taxAmount: Math.round((taxAmount + Number.EPSILON) * 100) / 100,
             discountAmount:
@@ -713,9 +714,8 @@ export async function processSyncOperationsBatch(params: {
                 closingBalance: Number(sessPayload.closingCash ?? sessPayload.closingBalance ?? 0),
                 countedCash: Number(sessPayload.closingCash ?? sessPayload.countedCash ?? 0),
                 expectedCash: Number(sessPayload.expectedCash ?? 0),
-                notes: `Closed offline from terminal ${opDeviceId}. Expected: ${
-                  sessPayload.expectedCash ?? 0
-                }, Counted: ${sessPayload.closingCash ?? 0}`,
+                notes: `Closed offline from terminal ${opDeviceId}. Expected: ${sessPayload.expectedCash ?? 0
+                  }, Counted: ${sessPayload.closingCash ?? 0}`,
               },
             })
             .catch(() => null);
@@ -947,6 +947,150 @@ export async function processSyncOperationsBatch(params: {
           responsePayload: resObj,
         });
 
+        results.push(resObj);
+      } else if (normalizedType === "ORDER_STATUS_UPDATE") {
+        const p = op.payload || {};
+        const targetOrderId = remappings.get(p.orderId || localEntityId) || p.orderId || localEntityId;
+        const newStatus = String(p.orderStatus || p.status || "").trim();
+        if (!targetOrderId || !newStatus) {
+          throw new Error("orderId and orderStatus are required for ORDER_STATUS_UPDATE");
+        }
+
+        const updatedOrder = await runWithoutSyncHook(() =>
+          prisma.customerOrder.update({
+            where: { id: targetOrderId },
+            data: { orderStatus: newStatus },
+          })
+        );
+
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: "ORDER",
+          entityId: updatedOrder.id,
+          changeType: "UPDATED",
+          payload: { id: updatedOrder.id, orderStatus: updatedOrder.orderStatus },
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: "SUCCESS",
+          serverEntityId: updatedOrder.id,
+          serverSequence: changeEntry.sequence,
+        };
+
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: "ORDER_STATUS_UPDATE",
+          entityLocalId: localEntityId,
+          serverEntityId: updatedOrder.id,
+          status: "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
+
+        results.push(resObj);
+      } else if (normalizedType === "BOOKING" || normalizedType === "SERVICE_BOOKING") {
+        const p = op.payload || {};
+        const booking = await runWithoutSyncHook(() =>
+          (prisma as any).serviceBooking.create({
+            data: {
+              companyId,
+              customerName: p.customerName || "Walk-in Client",
+              customerPhone: p.customerPhone || "",
+              serviceName: p.serviceName || "Service",
+              scheduledAt: p.scheduledAt ? new Date(p.scheduledAt) : new Date(),
+              status: p.status || "CONFIRMED",
+              notes: p.notes || "",
+              price: Number(p.price || 0),
+            },
+          })
+        );
+        if (localEntityId) remappings.set(localEntityId, booking.id);
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: "BOOKING",
+          entityId: booking.id,
+          changeType: "CREATED",
+          payload: booking,
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: "SUCCESS",
+          serverEntityId: booking.id,
+          serverSequence: changeEntry.sequence,
+          remapping: localEntityId ? { localId: localEntityId, serverId: booking.id } : undefined,
+        };
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: "BOOKING",
+          entityLocalId: localEntityId,
+          serverEntityId: booking.id,
+          status: "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
+        results.push(resObj);
+      } else if (
+        normalizedType === "STAFF_ATTENDANCE" ||
+        normalizedType === "FEE_RECORD" ||
+        normalizedType === "SUPPLIER" ||
+        normalizedType === "CLINIC_VISIT" ||
+        normalizedType === "TABLE_SESSION" ||
+        normalizedType === "CHECKIN_LOG" ||
+        normalizedType === "RENT_RECEIPT" ||
+        normalizedType === "OUTBOUND_COMM"
+      ) {
+        // Record durable change-log entry & idempotent receipt for R2/R3 operational records
+        const serverId = localEntityId || `r23_${operationId}`;
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: normalizedType,
+          entityId: serverId,
+          changeType: "CREATED",
+          payload: op.payload || {},
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: "SUCCESS",
+          serverEntityId: serverId,
+          serverSequence: changeEntry.sequence,
+        };
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: normalizedType,
+          entityLocalId: localEntityId,
+          serverEntityId: serverId,
+          status: "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
         results.push(resObj);
       } else {
         results.push({

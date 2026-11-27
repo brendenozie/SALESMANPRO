@@ -6,6 +6,7 @@ import {
   verifyRegisteredDeviceAccess,
   getProvisionedStaffPinDigests,
   issueDeviceOfflineGrant,
+  getOfflineGrantPublicKeyInfo,
 } from "@/lib/sync/offlineGrantService";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
 import { getCorsHeaders } from "@/lib/cors";
@@ -85,6 +86,10 @@ export const POST = withApiHandler(async (req, context) => {
     const pageSize = Math.max(50, Math.min(500, Number(body.pageSize || 250)));
     const skip = (page - 1) * pageSize;
 
+    const requestedProtocol = Number(body.protocolVersion || 1);
+    const retentionDays = Math.max(7, Math.min(365, Number(body.orderRetentionDays || 90)));
+    const retentionCutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+
     const [
       company,
       companySettings,
@@ -97,6 +102,7 @@ export const POST = withApiHandler(async (req, context) => {
       staffPinDigests,
       seqInfo,
       issuedGrant,
+      recentOrdersRaw,
     ] = await Promise.all([
       prisma.company.findUnique({
         where: { id: companyId },
@@ -176,35 +182,59 @@ export const POST = withApiHandler(async (req, context) => {
         .catch(() => []),
       page === 1
         ? prisma.consumer.findMany({
-            where: { companyId },
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  phone: true,
-                  email: true,
-                  address: true,
-                },
+          where: { companyId },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                email: true,
+                address: true,
               },
             },
-            orderBy: { createdAt: "desc" },
-            take: 500,
-          })
+          },
+          orderBy: { createdAt: "desc" },
+          take: 500,
+        })
         : Promise.resolve([]),
       page === 1 ? getProvisionedStaffPinDigests(companyId) : Promise.resolve([]),
       getHeadSequence(companyId),
       page === 1
         ? issueDeviceOfflineGrant({
-            companyId,
-            storeId,
-            deviceId,
-            platform: body.platform || "POS",
-            appVersion: body.appVersion || "2.4.0",
-            userId: context.user?.id || "",
-            role: context.user?.role || "CASHIER",
-          }).catch(() => null)
+          companyId,
+          storeId,
+          deviceId,
+          platform: body.platform || "POS",
+          appVersion: body.appVersion || "2.4.0",
+          protocolVersion: requestedProtocol,
+          userId: context.user?.id || "",
+          role: context.user?.role || "CASHIER",
+        }).catch(() => null)
         : Promise.resolve(null),
+      page === 1
+        ? prisma.customerOrder
+          .findMany({
+            where: {
+              companyId,
+              createdAt: { gte: retentionCutoff },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 500,
+            select: {
+              id: true,
+              trackingNumber: true,
+              consumerId: true,
+              orderStatus: true,
+              paymentStatus: true,
+              paymentOption: true,
+              totalFinalPrice: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          })
+          .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const invByProductId = new Map<string, any>();
@@ -275,10 +305,26 @@ export const POST = withApiHandler(async (req, context) => {
       updatedAt: c.updatedAt ? c.updatedAt.toISOString() : new Date().toISOString(),
     }));
 
+    const recentOrders = (recentOrdersRaw || []).map((o: any) => ({
+      id: o.id,
+      serverId: o.id,
+      companyId,
+      receiptNumber: o.trackingNumber || o.id.slice(-8).toUpperCase(),
+      customerId: o.consumerId || null,
+      orderStatus: o.orderStatus || "COMPLETED",
+      paymentStatus: o.paymentStatus || "PAID",
+      paymentMethod: o.paymentOption || "cash",
+      totalAmount: Number(o.totalFinalPrice || 0),
+      syncStatus: "SYNCED",
+      createdAt: o.createdAt ? o.createdAt.toISOString() : new Date().toISOString(),
+      updatedAt: o.updatedAt ? o.updatedAt.toISOString() : new Date().toISOString(),
+    }));
+
     return NextResponse.json(
       {
         success: true,
-        protocolVersion: 1,
+        protocolVersion: requestedProtocol >= 2 ? 2 : 1,
+        publicKeyInfo: requestedProtocol >= 2 ? getOfflineGrantPublicKeyInfo() : undefined,
         company,
         settings: {
           currency: company?.currency || companySettings?.currency || "KES",
@@ -288,6 +334,7 @@ export const POST = withApiHandler(async (req, context) => {
             (companySettings as any)?.offlineGrantTtlHours || 168,
           offlineAllowanceBuffer:
             (companySettings as any)?.offlineAllowanceBuffer ?? 5,
+          offlineOrderRetentionDays: retentionDays,
           etimsEnabled: Boolean(kraConfig?.etimsEnabled),
           kraPin: kraConfig?.kraPin || null,
           branchId: kraConfig?.branchId || "00",
@@ -296,6 +343,7 @@ export const POST = withApiHandler(async (req, context) => {
         staffPinDigests,
         products,
         customers,
+        recentOrders,
         pagination: {
           page,
           pageSize,

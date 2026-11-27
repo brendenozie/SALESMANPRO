@@ -30,6 +30,7 @@ export interface OfflineAuthGrantPayload {
   permittedOfflineActions: OfflinePermittedAction[];
   offlineStockPolicy: OfflineStockPolicy;
   offlineAllowanceBuffer: number;
+  offlineOrderRetentionDays?: number;
   maxDiscountPercent: number;
   receiptPrefix: string;
   issuedAt: string;
@@ -41,6 +42,85 @@ export interface SignedOfflineAuthGrant {
   token: string;
   payload: OfflineAuthGrantPayload;
   signature: string;
+  algorithm?: "HS256" | "EdDSA";
+  keyId?: string;
+}
+
+let cachedEd25519Pair: {
+  privateKey: crypto.KeyObject;
+  publicKey: crypto.KeyObject;
+  publicKeyPem: string;
+  publicKeySpkiBase64: string;
+  keyId: string;
+} | null = null;
+
+function getOrCreateEd25519KeyPair() {
+  if (cachedEd25519Pair) return cachedEd25519Pair;
+
+  const envPem = process.env.OFFLINE_GRANT_ED25519_PRIVATE_KEY;
+  let privateKey: crypto.KeyObject;
+  let publicKey: crypto.KeyObject;
+
+  if (envPem && envPem.includes("PRIVATE KEY")) {
+    privateKey = crypto.createPrivateKey(envPem.replace(/\\n/g, "\n"));
+    publicKey = crypto.createPublicKey(privateKey);
+  } else {
+    // Deterministically derive an Ed25519 PKCS#8 seed from the server secret so all
+    // PM2 workers on the same VPS share the identical keypair without extra setup.
+    const seed = crypto
+      .createHash("sha256")
+      .update(`smpro-ed25519-v2:${getSigningSecret()}`)
+      .digest();
+    // ASN.1 PKCS#8 wrapper for 32-byte Ed25519 private key:
+    // 30 2e 02 01 00 30 05 06 03 2b 65 70 04 22 04 20 <32-byte seed>
+    const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+    const pkcs8Der = Buffer.concat([pkcs8Prefix, seed]);
+    privateKey = crypto.createPrivateKey({ key: pkcs8Der, format: "der", type: "pkcs8" });
+    publicKey = crypto.createPublicKey(privateKey);
+  }
+
+  const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  const spkiDer = publicKey.export({ type: "spki", format: "der" }) as Buffer;
+  const publicKeySpkiBase64 = spkiDer.toString("base64");
+  const keyId = `ed25519_${crypto.createHash("sha256").update(spkiDer).digest("hex").slice(0, 12)}`;
+
+  cachedEd25519Pair = { privateKey, publicKey, publicKeyPem, publicKeySpkiBase64, keyId };
+  return cachedEd25519Pair;
+}
+
+export function getOfflineGrantPublicKeyInfo() {
+  const pair = getOrCreateEd25519KeyPair();
+  return {
+    keyId: pair.keyId,
+    publicKeyPem: pair.publicKeyPem,
+    publicKeySpkiBase64: pair.publicKeySpkiBase64,
+  };
+}
+
+export function signOfflineGrantV2(payload: OfflineAuthGrantPayload): SignedOfflineAuthGrant {
+  const pair = getOrCreateEd25519KeyPair();
+  const safePayload: OfflineAuthGrantPayload = {
+    ...payload,
+    // Security invariant: never grant SUPER_ADMIN privileges offline
+    role: payload.role.toUpperCase() === "SUPER_ADMIN" ? "ADMIN" : payload.role,
+    offlineOrderRetentionDays: payload.offlineOrderRetentionDays ?? 90,
+    policyVersion: Math.max(2, payload.policyVersion || 2),
+  };
+  const header = base64UrlEncode(
+    JSON.stringify({ alg: "EdDSA", typ: "SMPRO-OFFLINE-GRANT", v: 2, kid: pair.keyId })
+  );
+  const body = base64UrlEncode(JSON.stringify(safePayload));
+  const signingInput = `${header}.${body}`;
+  const sigBuf = crypto.sign(null, Buffer.from(signingInput, "utf8"), pair.privateKey);
+  const signature = base64UrlEncode(sigBuf);
+
+  return {
+    token: `${signingInput}.${signature}`,
+    payload: safePayload,
+    signature,
+    algorithm: "EdDSA",
+    keyId: pair.keyId,
+  };
 }
 
 export interface ProvisionedStaffPinDigest {
@@ -164,18 +244,33 @@ export function verifyOfflineGrantToken(token: string): {
     }
     const [headerB64, bodyB64, signature] = parts;
     const signingInput = `${headerB64}.${bodyB64}`;
-    const expectedSig = crypto
-      .createHmac("sha256", getSigningSecret())
-      .update(signingInput)
-      .digest("base64")
-      .replace(/=/g, "")
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_");
+    const parsedHeader = JSON.parse(base64UrlDecode(headerB64));
 
-    const sigBuffer = Buffer.from(signature);
-    const expectedBuffer = Buffer.from(expectedSig);
-    if (sigBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
-      return { valid: false, expired: false, reason: "Invalid offline grant signature" };
+    if (parsedHeader?.alg === "EdDSA") {
+      const pair = getOrCreateEd25519KeyPair();
+      const padLength = (4 - (signature.length % 4)) % 4;
+      const sigBuf = Buffer.from(
+        signature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(padLength),
+        "base64"
+      );
+      const isValidSig = crypto.verify(null, Buffer.from(signingInput, "utf8"), pair.publicKey, sigBuf);
+      if (!isValidSig) {
+        return { valid: false, expired: false, reason: "Invalid Ed25519 offline grant signature" };
+      }
+    } else {
+      const expectedSig = crypto
+        .createHmac("sha256", getSigningSecret())
+        .update(signingInput)
+        .digest("base64")
+        .replace(/=/g, "")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
+
+      const sigBuffer = Buffer.from(signature);
+      const expectedBuffer = Buffer.from(expectedSig);
+      if (sigBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
+        return { valid: false, expired: false, reason: "Invalid offline grant signature" };
+      }
     }
 
     const payload = JSON.parse(base64UrlDecode(bodyB64)) as OfflineAuthGrantPayload;
@@ -250,24 +345,29 @@ export async function issueDeviceOfflineGrant(params: {
       ? 100
       : 15;
 
+  const effectiveOfflineRole = normalizedRole === "SUPER_ADMIN" ? "ADMIN" : normalizedRole;
   const grantPayload: OfflineAuthGrantPayload = {
     grantId,
     companyId: params.companyId,
     storeId: effectiveStoreId,
     deviceId: cleanDeviceId,
     userId: params.userId,
-    role: normalizedRole,
-    permittedOfflineActions: resolvePermittedOfflineActions(normalizedRole, params.customPosPermissions),
+    role: effectiveOfflineRole,
+    permittedOfflineActions: resolvePermittedOfflineActions(effectiveOfflineRole, params.customPosPermissions),
     offlineStockPolicy,
     offlineAllowanceBuffer,
+    offlineOrderRetentionDays: 90,
     maxDiscountPercent,
     receiptPrefix,
     issuedAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
-    policyVersion: 1,
+    policyVersion: Number(params.protocolVersion || 1) >= 2 ? 2 : 1,
   };
 
-  const signedGrant = signOfflineGrant(grantPayload);
+  const signedGrant =
+    Number(params.protocolVersion || 1) >= 2
+      ? signOfflineGrantV2(grantPayload)
+      : signOfflineGrant(grantPayload);
 
   const registeredDevice = await prisma.registeredDevice.upsert({
     where: {

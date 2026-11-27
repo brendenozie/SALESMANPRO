@@ -1,0 +1,258 @@
+{
+  "manifestVersion": "2.0.0",
+  "syncProtocolVersion": 2,
+  "desktopRepoPath": "C:\\Users\\Brenden\\source\\repos\\SalesmanProDesktop",
+  "ghubaFlutterMode": "online-first-marketplace",
+  "offlineOrderRetentionDays": 90,
+  "release1Entities": [
+    {
+      "entityType": "PRODUCT",
+      "prismaModels": [
+        "Product",
+        "MarketplaceListings",
+        "ProductCategory",
+        "StoreCategory"
+      ],
+      "sqliteTable": "products",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/inventory/products",
+      "ghubaMarketplaceImpact": true,
+      "conflictPolicy": "VERSION_CHECKED_CLOUD_PREFERRED"
+    },
+    {
+      "entityType": "INVENTORY_MOVEMENT",
+      "prismaModels": [
+        "InventoryItem",
+        "InventoryLog",
+        "StockAllocation",
+        "StockTransfer"
+      ],
+      "sqliteTable": "inventory_movements",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/inventory/movements",
+      "ghubaMarketplaceImpact": true,
+      "conflictPolicy": "DELTA_LEDGER_OVERSELL_CONFLICT"
+    },
+    {
+      "entityType": "ORDER",
+      "prismaModels": [
+        "CustomerOrder",
+        "OrderItem",
+        "Return"
+      ],
+      "sqliteTable": "orders",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/orders",
+      "ghubaMarketplaceImpact": true,
+      "conflictPolicy": "APPEND_ONLY_IMMUTABLE_SALE"
+    },
+    {
+      "entityType": "PAYMENT",
+      "prismaModels": [
+        "Payment",
+        "TransactionLedger",
+        "PosMpesaTransaction"
+      ],
+      "sqliteTable": "payments",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/pos/payments",
+      "ghubaMarketplaceImpact": true,
+      "conflictPolicy": "IMMUTABLE_CLOUD_CONFIRMED_ONLINE_ONLY"
+    },
+    {
+      "entityType": "CUSTOMER",
+      "prismaModels": [
+        "Consumer",
+        "CustomerCreditAccount",
+        "CreditTransaction"
+      ],
+      "sqliteTable": "customers",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/customers",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "FIELD_MERGE_VERSION_CHECK"
+    },
+    {
+      "entityType": "POS_SESSION",
+      "prismaModels": [
+        "PosSession"
+      ],
+      "sqliteTable": "pos_sessions",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/pos/sessions",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "DEVICE_SCOPED_APPEND_ONLY"
+    },
+    {
+      "entityType": "STAFF",
+      "prismaModels": [
+        "StaffProfile",
+        "Role"
+      ],
+      "sqliteTable": "local_users_cache",
+      "cloudSyncPush": false,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/auth/staff",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "CLOUD_AUTHORITY_WINS"
+    },
+    {
+      "entityType": "EXPENSE",
+      "prismaModels": [
+        "Expense"
+      ],
+      "sqliteTable": "expenses",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/finance/expenses",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "APPEND_ONLY_REVERSAL"
+    },
+    {
+      "entityType": "SUPPLIER",
+      "prismaModels": [
+        "Supplier",
+        "PurchaseOrder"
+      ],
+      "sqliteTable": "suppliers",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/suppliers",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "FIELD_MERGE_VERSION_CHECK"
+    },
+    {
+      "entityType": "STAFF_ATTENDANCE",
+      "prismaModels": [
+        "Attendance",
+        "AccessEvent"
+      ],
+      "sqliteTable": "staff_attendance",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/staff/attendance",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "APPEND_ONLY_TIMESTAMPED"
+    },
+    {
+      "entityType": "BOOKING",
+      "prismaModels": [
+        "ServiceBooking",
+        "ServiceJobCard"
+      ],
+      "sqliteTable": "service_bookings",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/bookings",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "SLOT_COLLISION_HOLD"
+    },
+    {
+      "entityType": "FEE_RECORD",
+      "prismaModels": [
+        "FeeInvoice",
+        "FeeTransaction"
+      ],
+      "sqliteTable": "school_fees",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/school/fees",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "IMMUTABLE_RECEIPT_LEDGER"
+    },
+    {
+      "entityType": "CLINIC_VISIT",
+      "prismaModels": [
+        "Patient",
+        "HealthAppointment",
+        "Prescription",
+        "HealthBilling"
+      ],
+      "sqliteTable": "clinic_visits",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/clinic/visits",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "APPEND_ONLY_PHI_ENCRYPTED"
+    },
+    {
+      "entityType": "TABLE_SESSION",
+      "prismaModels": [
+        "RestaurantTable",
+        "TableSession",
+        "BillSplitRecord"
+      ],
+      "sqliteTable": "table_sessions",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/restaurant/sessions",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "SESSION_STATE_MERGE"
+    },
+    {
+      "entityType": "CHECKIN_LOG",
+      "prismaModels": [
+        "GymCheckIn",
+        "EventRegistration"
+      ],
+      "sqliteTable": "checkin_logs",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/checkins",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "APPEND_ONLY_DEDUP_TICKET"
+    },
+    {
+      "entityType": "RENT_RECEIPT",
+      "prismaModels": [
+        "PropertyLease",
+        "PropertyDeposit"
+      ],
+      "sqliteTable": "property_rent_receipts",
+      "cloudSyncPush": true,
+      "cloudSyncPull": true,
+      "desktopLocalApi": "/api/local/property/rent-receipts",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "IMMUTABLE_RECEIPT_LEDGER"
+    },
+    {
+      "entityType": "OUTBOUND_COMM",
+      "prismaModels": [
+        "OutreachMessageLog",
+        "ETIMSSyncEvent"
+      ],
+      "sqliteTable": "outbound_comms_queue",
+      "cloudSyncPush": true,
+      "cloudSyncPull": false,
+      "desktopLocalApi": "/api/local/comms/queue",
+      "ghubaMarketplaceImpact": false,
+      "conflictPolicy": "QUEUED_DISPATCH_WITH_TTL"
+    }
+  ],
+  "ghubaMarketplaceWatchedPrefixes": [
+    "app/ghuba/",
+    "app/api/ghuba/",
+    "app/api/rider/",
+    "app/api/orders/",
+    "app/api/payments/",
+    "app/api/benefits/",
+    "app/api/webhooks/ghuba/"
+  ],
+  "desktopWatchedPrefixes": [
+    "app/admin/[slug]/storepos/",
+    "app/admin/[slug]/inventory/",
+    "app/admin/[slug]/orders/",
+    "app/admin/[slug]/customers/",
+    "app/api/pos/",
+    "app/api/sync/",
+    "lib/sync/",
+    "prisma/schema.prisma"
+  ],
+  "ghubaFlutterParityQueue": []
+}

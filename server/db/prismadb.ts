@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { addDbDuration } from "@/lib/observability/requestTiming";
+import { registerPrismaSyncChangeLogHook } from "@/lib/sync/prismaSyncMiddleware";
 
 declare global {
   var prisma: PrismaClient | undefined;
@@ -65,6 +66,7 @@ if (!globalThis.prisma && typeof (client as any).$use === "function") {
         addDbDuration(Date.now() - start);
       }
     });
+    registerPrismaSyncChangeLogHook(client);
   } catch {
     // Ignore if middleware registration is unsupported
   }

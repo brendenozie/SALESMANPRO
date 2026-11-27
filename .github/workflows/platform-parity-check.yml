@@ -1,0 +1,33 @@
+name: Cross-Platform Parity & Offline Sync CI
+
+on:
+  pull_request:
+    paths:
+      - "app/admin/**"
+      - "app/api/admin/**"
+      - "app/api/pos/**"
+      - "app/api/sync/**"
+      - "app/api/ghuba/**"
+      - "app/ghuba/**"
+      - "lib/sync/**"
+      - "prisma/schema.prisma"
+      - "contracts/**"
+  push:
+    branches: [main]
+
+jobs:
+  parity-and-sync-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Run Cloud Sync v2 & Ed25519 Grant Tests
+        run: npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/offline-sync-v2.test.ts
+      - name: Run Offline-First Acceptance Suite (14 Tests)
+        run: npm run test:offline-first
+      - name: Run Cross-Platform Parity Audit (Web -> Desktop -> Ghuba Flutter)
+        run: npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/check-platform-parity.ts
