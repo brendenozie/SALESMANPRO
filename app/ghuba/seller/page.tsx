@@ -26,6 +26,7 @@ import { signIn } from "next-auth/react";
 import GhubaQuickListingModal from "@/components/ghuba/seller/GhubaQuickListingModal";
 import GhubaSellerOnboardingView from "@/components/ghuba/seller/GhubaSellerOnboardingView";
 import GhubaCapacityUpgradeModal from "@/components/ghuba/seller/GhubaCapacityUpgradeModal";
+import GhubaSellerPaymentsPanel from "@/components/ghuba/seller/GhubaSellerPaymentsPanel";
 
 interface SellerStatus {
   authenticated: boolean;
@@ -499,6 +500,9 @@ export default function GhubaSellerHubPage() {
             </div>
           </div>
         )}
+
+        {/* Store Payments & Disbursements */}
+        <GhubaSellerPaymentsPanel />
 
         {/* Listings Section */}
         <div className="space-y-4">

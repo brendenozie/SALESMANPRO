@@ -9,6 +9,7 @@
 import prisma from "@/server/db/prismadb";
 import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { attributeOrderFinancials, roundCurrency } from "./attribution";
+import { creditStoreSettlementOnPaymentSuccess } from "./ledgerService";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { processTelemetryBatch } from "@/lib/analytics/aggregationService";
 import { InteractionEventType, InteractionChannel, TelemetryEventPayload } from "@/lib/analytics/types";
@@ -115,11 +116,17 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
 
   let normChannel: OrderChannel = OrderChannel.WEBSITE;
   const cUpper = String(channel || order.channel || "WEBSITE").toUpperCase();
-  if (cUpper.includes("WHATSAPP")) normChannel = OrderChannel.WHATSAPP;
+  const isGhubaOrder =
+    cUpper.includes("GHUBA") ||
+    String(order.orderSource || "").toUpperCase() === "GHUBA" ||
+    (order.items || []).some((i: any) => !!i.marketplaceListingId);
+  if (cUpper.includes("GHUBA")) normChannel = OrderChannel.GHUBA;
+  else if (cUpper.includes("WHATSAPP")) normChannel = OrderChannel.WHATSAPP;
   else if (cUpper.includes("POS")) normChannel = OrderChannel.POS;
   else if (cUpper.includes("MOBILE")) normChannel = OrderChannel.MOBILE;
   else if (cUpper.includes("API")) normChannel = OrderChannel.API;
   else if (cUpper.includes("AI")) normChannel = OrderChannel.AI;
+  else if (isGhubaOrder) normChannel = OrderChannel.GHUBA;
 
   const normStatus = status.toUpperCase() as PaymentStatus;
   const resolvedPaidAt =
@@ -219,6 +226,21 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
           depositPaid: true,
           paymentStatus: PaymentStatus.COMPLETED,
         },
+      });
+
+      await creditStoreSettlementOnPaymentSuccess(tx, {
+        payment: {
+          id: paymentRecord.id,
+          transactionId: paymentRecord.transactionId,
+          currency: paymentRecord.currency,
+          grossAmount: paymentRecord.grossAmount,
+          feeAmount: paymentRecord.feeAmount,
+          netAmount: paymentRecord.netAmount,
+          companyId: paymentRecord.companyId,
+          metadata: paymentRecord.metadata,
+        },
+        financialSummary,
+        order,
       });
     }
 

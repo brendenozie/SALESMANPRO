@@ -130,8 +130,8 @@ async function main() {
   const sizeBytes = apkBuf.length;
   const sizeMb = `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 
-  const version = "2.2.5";
-  const versionCode = 109;
+  const version = "2.2.6";
+  const versionCode = 110;
   const releaseDate = new Date().toISOString().slice(0, 10);
 
   const s3 = new S3Client({
@@ -182,6 +182,8 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "Added Store Payments & Disbursements tab in Seller Hub to track all store payments and request Super Admin payouts",
+      "Fixed chip label readability across selected and unselected states in Light and Dark modes",
       "Translucent frosted-glass floating bottom navbar with high-contrast active tab & pill styling in Light and Dark modes",
       "Updated SalesmanPro handoff to open store admin directly (/admin/<storeSlug>/) and direct SalesmanPro APK download",
       "Fixed Seller Studio photo/video S3 upload, inline validation, and step navigation",

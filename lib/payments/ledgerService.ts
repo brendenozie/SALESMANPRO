@@ -523,3 +523,168 @@ export async function recordPaymentException(data: {
     },
   });
 }
+
+/**
+ * Atomically credit StoreSettlementBalance and append immutable TransactionLedger
+ * entries when a Ghuba-managed (default) payment completes.
+ * Idempotent by (companyId, paymentId, entryType = COLLECTION_CUSTOMER).
+ */
+export async function creditStoreSettlementOnPaymentSuccess(
+  tx: Prisma.TransactionClient,
+  params: {
+    payment: {
+      id: string;
+      transactionId: string;
+      currency: string;
+      grossAmount: number;
+      feeAmount: number | null;
+      netAmount: number | null;
+      companyId: string | null;
+      metadata?: any;
+    };
+    financialSummary?: {
+      attributions?: Record<
+        string,
+        {
+          companyId: string;
+          grossAmount: number;
+          feeAmount: number;
+          netAmount: number;
+        }
+      >;
+    };
+    order: {
+      id: string;
+      trackingNumber?: string | null;
+      channel?: string | null;
+      orderSource?: string | null;
+      companyId?: string | null;
+      items?: any[];
+    };
+  }
+) {
+  const { payment, financialSummary, order } = params;
+  const meta =
+    payment.metadata && typeof payment.metadata === "object"
+      ? payment.metadata
+      : {};
+
+  const isExplicitMerchantManaged =
+    meta.ownership === "MERCHANT_MANAGED" ||
+    meta.credentialSource === "MERCHANT_CONFIGURED";
+  const isExplicitGhubaManaged =
+    meta.ownership === "GHUBA_MANAGED" ||
+    meta.credentialSource === "PLATFORM_DEFAULT";
+  const isGhubaOrder =
+    String(order.channel || "").toUpperCase().includes("GHUBA") ||
+    String(order.orderSource || "").toUpperCase() === "GHUBA" ||
+    (order.items || []).some((i: any) => !!i.marketplaceListingId);
+
+  if (isExplicitMerchantManaged || (!isExplicitGhubaManaged && !isGhubaOrder)) {
+    return;
+  }
+
+  const rawAttributions = Object.values(financialSummary?.attributions || {});
+  const attributions =
+    rawAttributions.length > 0
+      ? rawAttributions
+      : payment.companyId
+        ? [
+            {
+              companyId: payment.companyId,
+              grossAmount: roundCurrency(payment.grossAmount),
+              feeAmount: roundCurrency(payment.feeAmount ?? 0),
+              netAmount: roundCurrency(
+                payment.netAmount ??
+                  roundCurrency(payment.grossAmount - (payment.feeAmount ?? 0))
+              ),
+            },
+          ]
+        : [];
+
+  const orderRef = order.trackingNumber || order.id.slice(-6);
+
+  for (const attr of attributions) {
+    if (!attr.companyId || attr.netAmount <= 0) continue;
+
+    // Idempotency guard: never double-credit the same paymentId for a store
+    const existingEntry = await tx.transactionLedger.findFirst({
+      where: {
+        companyId: attr.companyId,
+        paymentId: payment.id,
+        entryType: LedgerEntryType.COLLECTION_CUSTOMER,
+      },
+      select: { id: true },
+    });
+    if (existingEntry) continue;
+
+    const netCredit = roundCurrency(attr.netAmount);
+    const feeDebit = roundCurrency(attr.feeAmount);
+
+    let balance = await tx.storeSettlementBalance.findUnique({
+      where: { companyId: attr.companyId },
+    });
+
+    if (!balance) {
+      balance = await tx.storeSettlementBalance.create({
+        data: {
+          companyId: attr.companyId,
+          currency: payment.currency || "KES",
+          lifetimeEarnings: netCredit,
+          lifetimeWithdrawn: 0,
+          availableBalance: netCredit,
+          reservedBalance: 0,
+        },
+      });
+    } else {
+      balance = await tx.storeSettlementBalance.update({
+        where: { companyId: attr.companyId },
+        data: {
+          lifetimeEarnings: { increment: netCredit },
+          availableBalance: { increment: netCredit },
+        },
+      });
+    }
+
+    const balanceAfter = roundCurrency(balance.availableBalance);
+
+    await tx.transactionLedger.create({
+      data: {
+        companyId: attr.companyId,
+        entryType: LedgerEntryType.COLLECTION_CUSTOMER,
+        amount: netCredit,
+        balanceAfter,
+        currency: payment.currency || "KES",
+        reference: payment.transactionId,
+        description: `Ghuba default payment received for Order #${orderRef} (Net: ${payment.currency || "KES"} ${netCredit.toLocaleString()})`,
+        paymentId: payment.id,
+        metadata: {
+          orderId: order.id,
+          trackingNumber: order.trackingNumber,
+          grossAmount: roundCurrency(attr.grossAmount),
+          feeAmount: feeDebit,
+          netAmount: netCredit,
+        },
+      },
+    });
+
+    if (feeDebit > 0) {
+      await tx.transactionLedger.create({
+        data: {
+          companyId: attr.companyId,
+          entryType: LedgerEntryType.COMMISSION_GHUBA,
+          amount: feeDebit,
+          balanceAfter,
+          currency: payment.currency || "KES",
+          reference: payment.transactionId,
+          description: `Ghuba platform commission for Order #${orderRef}`,
+          paymentId: payment.id,
+          metadata: {
+            orderId: order.id,
+            trackingNumber: order.trackingNumber,
+          },
+        },
+      });
+    }
+  }
+}
