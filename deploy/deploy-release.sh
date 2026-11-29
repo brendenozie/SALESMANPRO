@@ -32,7 +32,7 @@ echo "🚀 Initiating Atomic Release Deployment: ${RELEASE_ID}"
 echo "======================================================================"
 
 # 1. Ensure directory hierarchy exists
-mkdir -p "${RELEASES_DIR}" "${ARCHIVES_DIR}" "${SHARED_DIR}" "${SHARED_DIR}/uploads"
+mkdir -p "${RELEASES_DIR}" "${ARCHIVES_DIR}" "${SHARED_DIR}" "${SHARED_DIR}/uploads" "${SHARED_DIR}/download-desktop"
 
 # 2. Migrate legacy in-place configuration if shared/.env does not exist yet
 if [ ! -f "${SHARED_DIR}/.env" ]; then
@@ -68,6 +68,8 @@ fi
 
 mkdir -p "${TARGET_DIR}/public"
 ln -sfn "${SHARED_DIR}/uploads" "${TARGET_DIR}/public/uploads"
+rm -rf "${TARGET_DIR}/public/download-desktop"
+ln -sfn "${SHARED_DIR}/download-desktop" "${TARGET_DIR}/public/download-desktop"
 
 # 6. Capture previous release target for instant rollback capability
 PREVIOUS_RELEASE=""

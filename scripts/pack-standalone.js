@@ -13,7 +13,7 @@ const path = require('path');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const STANDALONE_DIR = path.join(ROOT_DIR, '.next', 'standalone');
 
-function copyDirRecursive(src, dest) {
+function copyDirRecursive(src, dest, excludeDirs = new Set()) {
   if (!fs.existsSync(src)) {
     console.warn(`[pack-standalone] Warning: Source directory does not exist: ${src}`);
     return;
@@ -22,6 +22,9 @@ function copyDirRecursive(src, dest) {
   const entries = fs.readdirSync(src, { withFileTypes: true });
 
   for (const entry of entries) {
+    if (entry.isDirectory() && excludeDirs.has(entry.name)) {
+      continue;
+    }
     const srcPath = path.join(src, entry.name);
     const destPath = path.join(dest, entry.name);
 
@@ -94,11 +97,12 @@ copyDirRecursive(
   path.join(STANDALONE_DIR, '.next', 'static')
 );
 
-// 3. Copy public directory (public -> .next/standalone/public)
-console.log('-> Copying public directory...');
+// 3. Copy public directory (public -> .next/standalone/public), excluding shared large assets
+console.log('-> Copying public directory (excluding download-desktop & uploads)...');
 copyDirRecursive(
   path.join(ROOT_DIR, 'public'),
-  path.join(STANDALONE_DIR, 'public')
+  path.join(STANDALONE_DIR, 'public'),
+  new Set(['download-desktop', 'uploads'])
 );
 
 // 3b. Copy pdf.worker.mjs to server chunks if present

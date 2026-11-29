@@ -96,7 +96,7 @@ jobs:
     name: 🚀 Production Server Deployment & Verification
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository for deploy scripts
@@ -114,23 +114,50 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 2222 -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Transfer Release Artifact & Deployment Script
+      - name: Transfer Release Artifact, Desktop Bundle & Deployment Script
         run: |
-          # Ensure remote archives and script directories exist
-          ssh -p 2222 ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "mkdir -p /var/www/salesmanpro/releases/archives /var/www/salesmanpro/deploy"
+          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
 
-          # Upload the compiled artifact
-          scp -P 2222 release-${{ github.sha }}.tar.gz \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/releases/archives/
+          # Ensure remote archives, shared desktop folder, and script directories exist
+          ssh -p 2222 $SSH_OPTS ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            "mkdir -p /var/www/salesmanpro/releases/archives /var/www/salesmanpro/deploy /var/www/salesmanpro/shared/download-desktop"
+
+          # Check whether VPS has rsync installed for resumable delta transfers
+          HAS_REMOTE_RSYNC=0
+          if ssh -p 2222 $SSH_OPTS ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "command -v rsync >/dev/null 2>&1"; then
+            HAS_REMOTE_RSYNC=1
+          fi
+
+          # Upload the lightweight compiled release archive
+          if [ "$HAS_REMOTE_RSYNC" -eq 1 ] && command -v rsync >/dev/null 2>&1; then
+            rsync -az --partial --timeout=120 -e "ssh -p 2222 $SSH_OPTS" \
+              release-${{ github.sha }}.tar.gz \
+              ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/releases/archives/
+          else
+            scp -P 2222 $SSH_OPTS release-${{ github.sha }}.tar.gz \
+              ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/releases/archives/
+          fi
+
+          # Sync desktop installer bundle into persistent shared folder (non-blocking if unchanged/slow)
+          if [ -d "public/download-desktop" ]; then
+            if [ "$HAS_REMOTE_RSYNC" -eq 1 ] && command -v rsync >/dev/null 2>&1; then
+              rsync -av --size-only --partial --timeout=180 -e "ssh -p 2222 $SSH_OPTS" \
+                public/download-desktop/ \
+                ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/shared/download-desktop/ || true
+            else
+              scp -P 2222 $SSH_OPTS -r public/download-desktop/* \
+                ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/shared/download-desktop/ || true
+            fi
+          fi
 
           # Upload the deploy-release script
-          scp -P 2222 deploy/deploy-release.sh \
+          scp -P 2222 $SSH_OPTS deploy/deploy-release.sh \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/salesmanpro/deploy/deploy-release.sh
 
       - name: Execute Atomic Release on VPS
         run: |
-          ssh -p 2222 ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
+          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
+          ssh -p 2222 $SSH_OPTS ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
             chmod +x /var/www/salesmanpro/deploy/deploy-release.sh
             /var/www/salesmanpro/deploy/deploy-release.sh ${{ github.sha }}
           EOF
