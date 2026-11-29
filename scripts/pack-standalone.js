@@ -69,7 +69,7 @@ function findFileRecursive(dir, targetFile, maxDepth = 8, currentDepth = 0) {
         if (found) return found;
       }
     }
-  } catch (e) {}
+  } catch (e) { }
   return null;
 }
 
