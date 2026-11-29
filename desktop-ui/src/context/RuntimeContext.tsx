@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { localFetch, SessionInfo, SyncStatus } from "../lib/localApi";
+import { localFetch, SessionInfo, SyncStatus, switchLocalCompany } from "../lib/localApi";
 
 interface RuntimeContextValue {
   session: SessionInfo | null;
@@ -10,6 +10,7 @@ interface RuntimeContextValue {
   refreshSyncStatus: () => Promise<void>;
   triggerSyncNow: () => Promise<void>;
   switchOperatorPin: (pin: string) => Promise<boolean>;
+  switchCompany: (companyId: string, storeId?: string) => Promise<boolean>;
 }
 
 const RuntimeContext = createContext<RuntimeContextValue | null>(null);
@@ -75,6 +76,21 @@ export function RuntimeProvider({ children }: { children: React.ReactNode }) {
     [notify, refreshSession]
   );
 
+  const switchCompany = useCallback(
+    async (companyId: string, storeId?: string) => {
+      try {
+        const res = await switchLocalCompany(companyId, storeId);
+        notify(`Switched active store to ${res.company?.name || companyId}`, "success");
+        await refreshSession();
+        return true;
+      } catch (err: any) {
+        notify(`Store switch failed: ${err.message}`, "error");
+        return false;
+      }
+    },
+    [notify, refreshSession]
+  );
+
   useEffect(() => {
     refreshSession();
     refreshSyncStatus();
@@ -93,6 +109,7 @@ export function RuntimeProvider({ children }: { children: React.ReactNode }) {
         refreshSyncStatus,
         triggerSyncNow,
         switchOperatorPin,
+        switchCompany,
       }}
     >
       {children}

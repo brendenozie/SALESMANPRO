@@ -12,6 +12,11 @@ import {
   getProvisionedStaffPinDigests,
   verifyRegisteredDeviceAccess,
 } from "@/lib/sync/offlineGrantService";
+import {
+  APP_COMPANY_SELECT,
+  resolveUserCompanies,
+  serializeAppCompany,
+} from "@/lib/auth/appCompanyResolver";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +104,7 @@ export async function GET(req: NextRequest) {
 
     // Resolve company and locations
     const requestedCompanyId = req.headers.get("x-company-id") || (decoded.companyId as string) || user.companyId;
-    const company = await resolveUserCompany(user.id, requestedCompanyId);
+    const { primaryCompany: company, companies } = await resolveUserCompanies(user.id, requestedCompanyId);
     const stores = company ? await resolveCompanyStores(company.id) : [];
     const activeStoreId = req.headers.get("x-store-id") || stores[0]?.id || null;
     const deviceIdHeader = req.headers.get("x-device-id") || "";
@@ -165,6 +170,7 @@ export async function GET(req: NextRequest) {
           role: user.role,
         },
         company: serializeAppCompany(company),
+        companies,
         stores,
         activeStoreId,
         handoverToken,
@@ -467,6 +473,7 @@ export async function POST(req: NextRequest) {
       );
       const staffDestination = staffDestResult.destination;
 
+      const serializedStaffCompany = serializeAppCompany(resolvedCompany);
       return NextResponse.json(
         {
           success: true,
@@ -488,7 +495,8 @@ export async function POST(req: NextRequest) {
             loginCode: staffCode,
           },
           destination: staffDestination,
-          company: serializeAppCompany(resolvedCompany),
+          company: serializedStaffCompany,
+          companies: serializedStaffCompany ? [serializedStaffCompany] : [],
           stores,
           activeStoreId,
           posSession: activePosSession
@@ -539,7 +547,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Resolve company and locations
-    const company = await resolveUserCompany(user.id, companyId || user.companyId);
+    const { primaryCompany: company, companies } = await resolveUserCompanies(user.id, companyId || user.companyId);
     if (!company && user.role !== "SUPER_ADMIN") {
       return NextResponse.json(
         {
@@ -628,6 +636,7 @@ export async function POST(req: NextRequest) {
         },
         destination: emailDestination,
         company: serializeAppCompany(company),
+        companies,
         stores,
         activeStoreId,
         device: {
@@ -648,74 +657,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-const COMPANY_SELECT_FIELDS = {
-  id: true,
-  name: true,
-  slug: true,
-  category: true,
-  companyCategory: { select: { name: true } },
-  currency: true,
-  logoUrl: true,
-  address: true,
-  contactPhone: true,
-  contactEmail: true,
-} as const;
-
-function serializeAppCompany(comp: any) {
-  if (!comp) return null;
-  return {
-    id: comp.id,
-    name: comp.name,
-    slug: comp.slug,
-    category: comp.category || comp.companyCategory?.name || "e-commerce",
-    currency: comp.currency || "KES",
-    logoUrl: comp.logoUrl || null,
-    address: comp.address || null,
-    contactPhone: comp.contactPhone || null,
-    contactEmail: comp.contactEmail || null,
-  };
-}
+const COMPANY_SELECT_FIELDS = APP_COMPANY_SELECT;
 
 async function resolveUserCompany(userId: string, defaultCompanyId?: string | null) {
-  if (defaultCompanyId) {
-    const comp = await prisma.company.findUnique({
-      where: { id: defaultCompanyId },
-      select: COMPANY_SELECT_FIELDS,
-    });
-    if (comp) return serializeAppCompany(comp);
-  }
-
-  // Look for company owned by user
-  const owned = await prisma.company.findFirst({
-    where: { userId },
-    select: COMPANY_SELECT_FIELDS,
-  });
-  if (owned) return serializeAppCompany(owned);
-
-  // Look for company via staff profile
-  const staff = await prisma.staffProfile.findFirst({
-    where: { userId, employmentStatus: "ACTIVE" },
-    include: {
-      company: {
-        select: COMPANY_SELECT_FIELDS,
-      },
-    },
-  });
-  if (staff?.company) return serializeAppCompany(staff.company);
-
-  // Check SalesAgent
-  const agent = await prisma.salesAgent.findFirst({
-    where: { userId, isActive: true },
-    include: {
-      company: {
-        select: COMPANY_SELECT_FIELDS,
-      },
-    },
-  });
-  if (agent?.company) return serializeAppCompany(agent.company);
-
-  // SECURITY: Never fall back to an arbitrary tenant via prisma.company.findFirst()!
-  return null;
+  const { primaryCompany } = await resolveUserCompanies(userId, defaultCompanyId);
+  return primaryCompany;
 }
 
 async function resolveCompanyStores(companyId: string) {

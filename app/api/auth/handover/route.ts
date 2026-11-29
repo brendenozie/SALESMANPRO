@@ -10,6 +10,7 @@ import {
   issueDeviceOfflineGrant,
   getProvisionedStaffPinDigests,
 } from "@/lib/sync/offlineGrantService";
+import { resolveUserCompanies } from "@/lib/auth/appCompanyResolver";
 import prisma from "@/server/db/prismadb";
 
 import { getAuthSecret } from "@/lib/auth/secret";
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest) {
       });
 
       let target = await safeHandoverTarget(rawTarget);
-      
+
       // Resolve role-based destination if target is auth host or generic hub/dashboards
       if (
         !target ||
@@ -360,7 +361,7 @@ export async function POST(req: NextRequest) {
     });
 
     const effectiveCompanyId = resolved.companyId || decoded.companyId || null;
-    const company = await resolveUserCompany(decoded.id, effectiveCompanyId);
+    const { primaryCompany: company, companies } = await resolveUserCompanies(decoded.id, effectiveCompanyId);
     const resolvedCompanyId = company?.id || effectiveCompanyId;
     const stores = resolvedCompanyId ? await resolveCompanyStores(resolvedCompanyId) : [];
     const activeStoreId =
@@ -428,7 +429,10 @@ export async function POST(req: NextRequest) {
         slug: resolved.companySlug || null,
         category: "e-commerce",
         currency: "KES",
+        status: "ACTIVE",
+        subscription: { isActive: false, status: "INACTIVE", plan: null },
       },
+      companies,
       stores,
       activeStoreId,
       destination: resolved.destination,

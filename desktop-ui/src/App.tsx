@@ -1,5 +1,5 @@
-import React from "react";
-import { Routes, Route, Navigate, useParams } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Routes, Route, Navigate, useParams, useNavigate } from "react-router-dom";
 import { SessionProvider } from "next-auth/react";
 import { StoreContextProvider } from "@/contexts/StoreContext";
 import AdminLayout from "@/components/AdminLayout";
@@ -52,23 +52,57 @@ import {
   RealPosHardwareSettingsWrapper,
 } from "./pages/RealWave2Pages";
 import { renderGeneratedAdminRoutes } from "./pages/GeneratedAdminRoutes";
+import { OfflineStoresHubPage } from "./pages/OfflineStoresHubPage";
 import { SyncAndHardwarePage } from "./pages/SyncAndHardwarePage";
 
 function AdminShell({ children }: { children: React.ReactNode }) {
-  const { session } = useRuntime();
+  const { session, switchCompany } = useRuntime();
   const { slug } = useParams();
+  const navigate = useNavigate();
 
-  const resolvedSlug = slug || session?.company?.slug || session?.company?.id || "store";
+  const companies = session?.companies && session.companies.length > 0
+    ? session.companies
+    : session?.company?.id
+      ? [session.company]
+      : [];
+
+  const matchedByUrl = slug
+    ? companies.find(
+      (c) =>
+        (c.slug && c.slug.toLowerCase() === slug.toLowerCase()) ||
+        c.id.toLowerCase() === slug.toLowerCase()
+    )
+    : undefined;
+
+  const activeCompany = matchedByUrl || session?.company;
+
+  useEffect(() => {
+    if (matchedByUrl && session?.company?.id && matchedByUrl.id !== session.company.id) {
+      void switchCompany(matchedByUrl.id);
+    }
+  }, [matchedByUrl, session?.company?.id, switchCompany]);
+
+  const resolvedSlug = slug || activeCompany?.slug || activeCompany?.id || "store";
+  const subscription = activeCompany?.subscription || {
+    isActive: false,
+    status: "INACTIVE",
+    renewalDate: null,
+    trialEndsAt: null,
+    billingCycle: null,
+    plan: null,
+  };
   const storeFormData = {
-    id: session?.company?.id || resolvedSlug,
-    name: session?.company?.name || "SalesmanPro Store",
-    companyName: session?.company?.name || "SalesmanPro Store",
+    id: activeCompany?.id || resolvedSlug,
+    name: activeCompany?.name || "SalesmanPro Store",
+    companyName: activeCompany?.name || "SalesmanPro Store",
     slug: resolvedSlug,
-    category: session?.company?.category || "e-commerce",
-    currency: session?.company?.currency || "KES",
-    logoUrl: session?.company?.logoUrl || undefined,
-    subscriptionTier: "ENTERPRISE",
-    isSubscriptionActive: true,
+    category: activeCompany?.category || "e-commerce",
+    currency: activeCompany?.currency || "KES",
+    logoUrl: activeCompany?.logoUrl || undefined,
+    status: activeCompany?.status || "ACTIVE",
+    subscription,
+    subscriptionTier: subscription.plan?.name || subscription.status || "INACTIVE",
+    isSubscriptionActive: Boolean(subscription.isActive),
   } as any;
 
   const authSession = session
@@ -94,6 +128,15 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         <ErrorBoundary fallback={<FallbackLayout>{children}</FallbackLayout>}>
           <AdminLayout params={Promise.resolve({ slug: resolvedSlug })}>{children}</AdminLayout>
         </ErrorBoundary>
+        {companies.length > 1 && (
+          <button
+            onClick={() => navigate("/dashboards")}
+            className="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-full bg-slate-900/90 dark:bg-amber-500 text-white dark:text-black text-xs font-bold shadow-lg border border-slate-700 dark:border-amber-400"
+            title="Switch between your stores"
+          >
+            Switch Store ({companies.length})
+          </button>
+        )}
       </StoreContextProvider>
     </SessionProvider>
   );
@@ -104,7 +147,8 @@ export default function App() {
     <RuntimeProvider>
       <AdminShell>
         <Routes>
-          {/* Dynamic Multi-Vertical Dashboards */}
+          {/* Dynamic Multi-Vertical Dashboards & Multi-Store Hub */}
+          <Route path="/dashboards" element={<OfflineStoresHubPage />} />
           <Route path="/" element={<RealDynamicDashboardWrapper />} />
           <Route path="/admin/:slug" element={<RealDynamicDashboardWrapper />} />
 

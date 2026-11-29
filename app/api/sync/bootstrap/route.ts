@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { APP_COMPANY_SELECT, serializeAppCompany } from "@/lib/auth/appCompanyResolver";
 import {
   verifyRegisteredDeviceAccess,
   getProvisionedStaffPinDigests,
@@ -106,18 +107,7 @@ export const POST = withApiHandler(async (req, context) => {
     ] = await Promise.all([
       prisma.company.findUnique({
         where: { id: companyId },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          category: true,
-          companyCategory: { select: { name: true } },
-          currency: true,
-          logoUrl: true,
-          address: true,
-          contactPhone: true,
-          contactEmail: true,
-        },
+        select: APP_COMPANY_SELECT,
       }),
       prisma.companySettings
         .findUnique({ where: { companyId } })
@@ -322,19 +312,7 @@ export const POST = withApiHandler(async (req, context) => {
       updatedAt: o.updatedAt ? o.updatedAt.toISOString() : new Date().toISOString(),
     }));
 
-    const normalizedCompany = company
-      ? {
-        id: company.id,
-        name: company.name,
-        slug: company.slug,
-        category: company.category || (company as any).companyCategory?.name || "e-commerce",
-        currency: company.currency || "KES",
-        logoUrl: company.logoUrl || null,
-        address: company.address || null,
-        contactPhone: company.contactPhone || null,
-        contactEmail: company.contactEmail || null,
-      }
-      : null;
+    const normalizedCompany = serializeAppCompany(company);
 
     return NextResponse.json(
       {

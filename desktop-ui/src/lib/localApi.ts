@@ -12,16 +12,31 @@ declare global {
   }
 }
 
+export interface CompanySubscription {
+  isActive: boolean;
+  status: string;
+  renewalDate?: string | null;
+  trialEndsAt?: string | null;
+  billingCycle?: string | null;
+  plan?: { id: string; name: string; category?: string | null } | null;
+}
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  slug?: string;
+  category?: string;
+  currency?: string;
+  logoUrl?: string;
+  status?: string;
+  subscription?: CompanySubscription | null;
+}
+
 export interface SessionInfo {
   user: { id: string; name: string; email: string; role: string };
-  company: {
-    id: string;
-    name: string;
-    slug?: string;
-    category?: string;
-    currency?: string;
-    logoUrl?: string;
-  };
+  company: CompanySummary;
+  companies?: CompanySummary[];
+  stores?: { id: string; name: string }[];
   activeStore?: { id: string; name: string };
   deviceId: string;
   isRevoked: boolean;
@@ -150,6 +165,18 @@ export function printOrderReceipt(order: OrderRecord, storeName: string) {
 
 export function kickCashDrawer() {
   window.chrome?.webview?.postMessage({ type: "CASH_DRAWER_KICK" });
+}
+
+export async function switchLocalCompany(companyId: string, storeId?: string) {
+  return localFetch<{
+    success: boolean;
+    company: CompanySummary;
+    companies: CompanySummary[];
+    activeStore?: { id: string; name: string };
+  }>("/api/local/auth/switch-company", {
+    method: "POST",
+    body: JSON.stringify({ companyId, storeId }),
+  });
 }
 
 export function openCloudWeb() {
