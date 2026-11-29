@@ -8,7 +8,7 @@ export function useRouter() {
     back: () => navigate(-1),
     forward: () => navigate(1),
     refresh: () => window.location.reload(),
-    prefetch: async () => {},
+    prefetch: async () => { },
   };
 }
 
@@ -26,7 +26,7 @@ export function useSearchParams() {
 }
 
 export function redirect(url: string) {
-  window.location.hash = url.startsWith("/") ? `#${url}` : url;
+  window.location.assign(url.startsWith("/") ? url : `/${url}`);
 }
 
 export function notFound() {

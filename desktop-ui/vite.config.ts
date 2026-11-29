@@ -5,6 +5,7 @@ import path from "path";
 const salesManRoot = path.resolve(__dirname, "..");
 
 export default defineConfig({
+  base: "/",
   plugins: [react()],
   define: {
     "process.env.NEXT_PUBLIC_API_URL": JSON.stringify("/api"),
