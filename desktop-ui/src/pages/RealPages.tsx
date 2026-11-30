@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import EcomDashboardClient from "@/components/admin/EcomDashboardClient";
 import StorePOSPageClient from "@/app/admin/[slug]/storepos/StorePOSPageClient";
 import AdminInventoryClient from "@/app/admin/[slug]/inventory/AdminInventoryClient";
-import MarketplaceClientInventoryClient from "@/app/admin/[slug]/mymarketplace/ClientInventoryClient";
+const MarketplaceClientInventoryClient = React.lazy(
+  () => import("@/app/admin/[slug]/mymarketplace/ClientInventoryClient")
+);
 import { localFetch, DashboardSummary, ProductItem, openCloudWeb } from "../lib/localApi";
 import { useRuntime } from "../context/RuntimeContext";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -245,20 +247,22 @@ export function RealMarketplaceListingsWrapper() {
 
   return (
     <ErrorBoundary fallback={<InventoryPage />}>
-      <MarketplaceClientInventoryClient
-        companyId={companyId}
-        slug={slug}
-        productsData={mappedListings}
-        categoriesData={Array.from(catMap.values())}
-        pagination={{
-          page: 1,
-          limit: Math.max(50, mappedListings.length),
-          total: mappedListings.length,
-          totalPages: 1,
-        }}
-        page={1}
-        limit={Math.max(50, mappedListings.length)}
-      />
+      <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Marketplace Listings...</div>}>
+        <MarketplaceClientInventoryClient
+          companyId={companyId}
+          slug={slug}
+          productsData={mappedListings}
+          categoriesData={Array.from(catMap.values())}
+          pagination={{
+            page: 1,
+            limit: Math.max(50, mappedListings.length),
+            total: mappedListings.length,
+            totalPages: 1,
+          }}
+          page={1}
+          limit={Math.max(50, mappedListings.length)}
+        />
+      </Suspense>
     </ErrorBoundary>
   );
 }
