@@ -225,72 +225,71 @@ function sanitizeUser(row: any) {
 
 async function safeFind(
   spec: SnapshotQuerySpec,
-  companyId: string
-): Promise<{ rows: any[]; totalCount: number }> {
+  companyId: string,
+  options?: { cursor?: string | null; take?: number }
+): Promise<{ rows: any[]; totalCount: number; nextCursor: string | null }> {
   const client = prisma as any;
-  const take = spec.take ?? 500;
+  const take = Math.min(Math.max(options?.take ?? spec.take ?? 500, 1), 1000);
+  const cursor = options?.cursor ? { id: options.cursor } : undefined;
+  const cursorArgs = cursor ? { cursor, skip: 1 } : {};
+
   for (const name of spec.delegates) {
     const model = client?.[name];
     if (!model || typeof model.findMany !== "function") continue;
 
-    // Try standard companyId filter first, ordered by createdAt desc if supported
-    try {
-      const [rows, totalCount] = await Promise.all([
-        model.findMany({
-          where: { companyId },
-          take,
-          orderBy: { createdAt: "desc" },
-        }),
-        typeof model.count === "function"
-          ? model.count({ where: { companyId } }).catch(() => 0)
-          : Promise.resolve(0),
-      ]);
-      if (Array.isArray(rows)) {
-        const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
-        return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
-      }
-    } catch {
+    for (const tenantField of ["companyId", "schoolId", "storeId"] as const) {
+      const where = { [tenantField]: companyId };
       try {
         const [rows, totalCount] = await Promise.all([
           model.findMany({
-            where: { companyId },
+            where,
             take,
+            orderBy: { id: "asc" },
+            ...cursorArgs,
           }),
           typeof model.count === "function"
-            ? model.count({ where: { companyId } }).catch(() => 0)
+            ? model.count({ where }).catch(() => 0)
             : Promise.resolve(0),
         ]);
         if (Array.isArray(rows)) {
           const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
-          return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
+          const resolvedTotal = Math.max(totalCount || 0, clean.length);
+          const lastId = clean.length > 0 ? clean[clean.length - 1]?.id : null;
+          const nextCursor =
+            clean.length === take && lastId && (resolvedTotal > clean.length || !!cursor)
+              ? String(lastId)
+              : null;
+          return { rows: clean, totalCount: resolvedTotal, nextCursor };
         }
       } catch {
-        // Model may use schoolId or storeId instead of companyId directly
-        let foundFallback = false;
-        for (const altField of ["schoolId", "storeId"] as const) {
-          try {
-            const [rows, totalCount] = await Promise.all([
-              model.findMany({
-                where: { [altField]: companyId },
-                take,
-              }),
-              typeof model.count === "function"
-                ? model.count({ where: { [altField]: companyId } }).catch(() => 0)
-                : Promise.resolve(0),
-            ]);
-            if (Array.isArray(rows)) {
-              const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
-              return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
-            }
-          } catch {
-            // Try next fallback tenant field
+        try {
+          const [rows, totalCount] = await Promise.all([
+            model.findMany({
+              where,
+              take,
+              ...cursorArgs,
+            }),
+            typeof model.count === "function"
+              ? model.count({ where }).catch(() => 0)
+              : Promise.resolve(0),
+          ]);
+          if (Array.isArray(rows)) {
+            const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
+            const resolvedTotal = Math.max(totalCount || 0, clean.length);
+            const lastId = clean.length > 0 ? clean[clean.length - 1]?.id : null;
+            const nextCursor =
+              clean.length === take && lastId && (resolvedTotal > clean.length || !!cursor)
+                ? String(lastId)
+                : null;
+            return { rows: clean, totalCount: resolvedTotal, nextCursor };
           }
+        } catch {
+          // Try next tenant field
         }
-        if (!foundFallback) continue;
       }
     }
   }
-  return { rows: [], totalCount: 0 };
+  return { rows: [], totalCount: 0, nextCursor: null };
 }
 
 export const ALL_SNAPSHOT_SPECS: SnapshotQuerySpec[] = [
@@ -342,13 +341,18 @@ function selectSpecsForCategory(category?: string | null): SnapshotQuerySpec[] {
 
 export async function fetchCompanyDomainSnapshots(
   companyId: string,
-  companyCategory?: string | null
+  companyCategory?: string | null,
+  options?: { collection?: string | null; cursor?: string | null; take?: number }
 ) {
-  const specs = selectSpecsForCategory(companyCategory);
+  const allSpecs = selectSpecsForCategory(companyCategory);
+  const specs = options?.collection
+    ? allSpecs.filter((s) => s.key.toLowerCase() === options.collection!.trim().toLowerCase())
+    : allSpecs;
   const snapshots: Record<string, any[]> = {};
   const counts: Record<string, number> = {};
   const expectedCounts: Record<string, number> = {};
   const completeness: Record<string, boolean> = {};
+  const nextCursors: Record<string, string | null> = {};
   let totalRecords = 0;
 
   // Execute in bounded concurrent chunks to protect MongoDB connection pool
@@ -357,18 +361,25 @@ export async function fetchCompanyDomainSnapshots(
     const chunk = specs.slice(i, i + chunkSize);
     const settled = await Promise.all(
       chunk.map(async (spec) => {
-        const found = await safeFind(spec, companyId);
+        const found = await safeFind(spec, companyId, {
+          cursor: options?.collection ? options.cursor : undefined,
+          take: options?.take,
+        });
         return {
           key: spec.key,
           rows: found.rows,
           totalCount: found.totalCount,
+          nextCursor: found.nextCursor,
         };
       })
     );
 
     for (const item of settled) {
       expectedCounts[item.key] = item.totalCount;
-      completeness[item.key] = item.rows.length >= item.totalCount;
+      completeness[item.key] = !item.nextCursor && item.rows.length >= item.totalCount;
+      if (item.nextCursor) {
+        nextCursors[item.key] = item.nextCursor;
+      }
       if (item.rows.length > 0) {
         snapshots[item.key] = item.rows;
         counts[item.key] = item.rows.length;
@@ -383,6 +394,7 @@ export async function fetchCompanyDomainSnapshots(
     counts,
     expectedCounts,
     completeness,
+    nextCursors,
     snapshots,
   };
 }

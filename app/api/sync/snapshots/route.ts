@@ -74,7 +74,16 @@ export const GET = withApiHandler(async (req, context) => {
       select: { id: true, category: true },
     });
 
-    const result = await fetchCompanyDomainSnapshots(companyId, company?.category);
+    const collection = searchParams.get("collection") || undefined;
+    const cursor = searchParams.get("cursor") || undefined;
+    const takeRaw = searchParams.get("take");
+    const take = takeRaw ? Math.min(Math.max(parseInt(takeRaw, 10) || 500, 1), 1000) : undefined;
+
+    const result = await fetchCompanyDomainSnapshots(companyId, company?.category, {
+      collection,
+      cursor,
+      take,
+    });
 
     return NextResponse.json(
       {
