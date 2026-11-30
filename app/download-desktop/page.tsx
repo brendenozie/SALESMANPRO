@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Download SalesmanPro Desktop (v2.5.0) — Local-First Windows Runtime",
+  title: "Download SalesmanPro Desktop (v2.7.3) — Local-First Windows Runtime",
   description:
     "Download the standalone, offline-first SalesmanPro Windows Desktop application with encrypted SQLCipher storage, thermal ESC/POS printing, and automatic cloud sync.",
 };
@@ -12,7 +12,7 @@ export default function DownloadDesktopPage() {
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex items-center justify-center p-6">
       <div className="max-w-2xl w-full bg-[#0f172a] border border-slate-800 rounded-3xl p-8 md:p-10 shadow-2xl">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold uppercase tracking-wider mb-5">
-          v2.5.0 • Self-Contained Windows x64
+          v2.7.3 • Self-Contained Windows x64
         </div>
 
         <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white mb-3">
@@ -24,11 +24,11 @@ export default function DownloadDesktopPage() {
 
         <div className="flex flex-col sm:flex-row gap-3 mb-8">
           <a
-            href="/download-desktop/SalesmanProDesktop-2.5.0-win-x64.zip"
-            download="SalesmanProDesktop-2.5.0-win-x64.zip"
+            href="https://github.com/brendenozie/SalesmanProDesktop/releases/download/v2.7.3/SalesmanProDesktop-win-x64-OfflineUSB.zip"
+            download="SalesmanProDesktop-2.7.3-win-x64-OfflineUSB.zip"
             className="flex-1 text-center px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm transition-all shadow-lg shadow-amber-500/20"
           >
-            Download Windows x64 Package (v2.5.0 • 88 MB)
+            Download Windows x64 Package (v2.7.3 • ~91 MB)
           </a>
           <Link
             href="/dashboards"
@@ -51,7 +51,7 @@ export default function DownloadDesktopPage() {
 
         <div className="border-t border-slate-800 pt-6 text-xs text-slate-400 space-y-1.5">
           <div className="font-bold text-slate-200 mb-2">Quick Setup (3 Steps):</div>
-          <div>1. Extract <code className="text-amber-300">SalesmanProDesktop-2.5.0-win-x64.zip</code> to any folder (e.g. <code className="text-slate-300">C:\SalesmanProDesktop</code>).</div>
+          <div>1. Download and extract <code className="text-amber-300">SalesmanProDesktop-2.7.3-win-x64-OfflineUSB.zip</code> to any folder (e.g. <code className="text-slate-300">C:\SalesmanProDesktop</code>).</div>
           <div>2. Run <code className="text-amber-300">SalesmanProDesktop.exe</code> and sign in once while online to bootstrap your 90-day catalog, customers, and offline grant.</div>
           <div>3. Disconnect internet anytime — continue selling, printing receipts, and managing operations seamlessly.</div>
         </div>

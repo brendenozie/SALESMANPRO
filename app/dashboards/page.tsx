@@ -303,8 +303,8 @@ export default function AdminDashboardPage() {
                     <button
                       onClick={() => setScope("mine")}
                       className={`px-3 py-1.5 rounded-xl transition-all ${scope === "mine"
-                          ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                     >
                       My Stores
@@ -312,8 +312,8 @@ export default function AdminDashboardPage() {
                     <button
                       onClick={() => setScope("all")}
                       className={`px-3 py-1.5 rounded-xl transition-all ${scope === "all"
-                          ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                     >
                       All Platform Stores
@@ -339,14 +339,14 @@ export default function AdminDashboardPage() {
 
                 <div className="flex flex-wrap items-center gap-2 border-l pl-3 ml-1 border-slate-200 dark:border-slate-700">
                   <a
-                    href="/download-desktop/SalesmanProDesktop-2.5.0-win-x64.zip"
-                    download="SalesmanProDesktop-2.5.0-win-x64.zip"
+                    href="https://github.com/brendenozie/SalesmanProDesktop/releases/download/v2.7.3/SalesmanProDesktop-win-x64-OfflineUSB.zip"
+                    download="SalesmanProDesktop-2.7.3-win-x64-OfflineUSB.zip"
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all hover:scale-105 active:scale-95 shadow-sm group"
-                    title="Download SalesmanPro Desktop v2.5.0 Local-First Windows Runtime (Self-Contained x64)"
+                    title="Download SalesmanPro Desktop v2.7.3 Local-First Windows Runtime (Self-Contained x64)"
                   >
                     <ComputerDesktopIcon className="w-4 h-4 text-blue-500 shrink-0" />
                     <div className="text-left flex flex-col">
-                      <span className="text-[11px] font-bold leading-none">Download Desktop v2.5</span>
+                      <span className="text-[11px] font-bold leading-none">Download Desktop v2.7</span>
                       <span className="text-[9px] text-slate-400 leading-tight">Offline-First Win x64</span>
                     </div>
                     <ArrowDownTrayIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 transition-colors ml-0.5" />

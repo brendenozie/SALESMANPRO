@@ -47,3 +47,6 @@ scripts/askpass.bat
 scripts/update-server-env.js
 scripts/test-*.js
 scripts/*.conf
+
+# Desktop build bundles (90+ MB; use GitHub Releases instead)
+public/download-desktop/*.zip
