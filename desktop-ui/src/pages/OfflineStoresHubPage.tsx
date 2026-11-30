@@ -114,11 +114,10 @@ export function OfflineStoresHubPage() {
             return (
               <div
                 key={comp.id}
-                className={`rounded-3xl border p-6 bg-white dark:bg-slate-900 flex flex-col justify-between space-y-5 transition-all ${
-                  isCurrent
-                    ? "border-amber-500 ring-2 ring-amber-500/20 shadow-lg"
-                    : "border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700"
-                }`}
+                className={`rounded-3xl border p-6 bg-white dark:bg-slate-900 flex flex-col justify-between space-y-5 transition-all ${isCurrent
+                  ? "border-amber-500 ring-2 ring-amber-500/20 shadow-lg"
+                  : "border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700"
+                  }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -127,11 +126,10 @@ export function OfflineStoresHubPage() {
                     </div>
                     <div className="flex flex-wrap gap-1.5 justify-end">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          storeStatus === "ACTIVE"
-                            ? "bg-emerald-500/15 text-emerald-500"
-                            : "bg-rose-500/15 text-rose-500"
-                        }`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${storeStatus === "ACTIVE"
+                          ? "bg-emerald-500/15 text-emerald-500"
+                          : "bg-rose-500/15 text-rose-500"
+                          }`}
                       >
                         Store: {storeStatus}
                       </span>
@@ -160,9 +158,8 @@ export function OfflineStoresHubPage() {
                       <span className="text-xs font-bold truncate">{planLabel}</span>
                     </div>
                     <span
-                      className={`text-[10px] font-extrabold uppercase ${
-                        isSubActive ? "text-emerald-500" : "text-rose-400"
-                      }`}
+                      className={`text-[10px] font-extrabold uppercase ${isSubActive ? "text-emerald-500" : "text-rose-400"
+                        }`}
                     >
                       {sub?.status || "INACTIVE"}
                     </span>
@@ -258,13 +255,12 @@ export function OfflineStoresHubPage() {
                             <td className="p-3 font-bold">{c.collection}</td>
                             <td className="p-3">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                  c.isComplete
-                                    ? "bg-emerald-500/15 text-emerald-500"
-                                    : c.localCount > 0
-                                      ? "bg-amber-500/15 text-amber-500"
-                                      : "bg-rose-500/15 text-rose-500"
-                                }`}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${c.isComplete
+                                  ? "bg-emerald-500/15 text-emerald-500"
+                                  : c.localCount > 0
+                                    ? "bg-amber-500/15 text-amber-500"
+                                    : "bg-rose-500/15 text-rose-500"
+                                  }`}
                               >
                                 {statusLabel}
                               </span>

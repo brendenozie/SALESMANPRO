@@ -77,9 +77,9 @@ export function serializeAppCompany(comp: any): SerializedAppCompany | null {
     typeof latestSub?.isActive === "boolean"
       ? latestSub.isActive
       : subStatus === "ACTIVE" ||
-        subStatus === "TRIALING" ||
-        (!!renewalIso && new Date(renewalIso) > new Date()) ||
-        (!!trialIso && new Date(trialIso) > new Date());
+      subStatus === "TRIALING" ||
+      (!!renewalIso && new Date(renewalIso) > new Date()) ||
+      (!!trialIso && new Date(trialIso) > new Date());
 
   return {
     id: comp.id,
@@ -94,27 +94,27 @@ export function serializeAppCompany(comp: any): SerializedAppCompany | null {
     status: comp.deletedAt ? "INACTIVE" : comp.status || "ACTIVE",
     subscription: latestSub
       ? {
-          isActive,
-          status: subStatus,
-          renewalDate: renewalIso,
-          trialEndsAt: trialIso,
-          billingCycle: latestSub.billingCycle || null,
-          plan: latestSub.plan
-            ? {
-                id: latestSub.plan.id,
-                name: latestSub.plan.name,
-                category: latestSub.plan.category || null,
-              }
-            : null,
-        }
+        isActive,
+        status: subStatus,
+        renewalDate: renewalIso,
+        trialEndsAt: trialIso,
+        billingCycle: latestSub.billingCycle || null,
+        plan: latestSub.plan
+          ? {
+            id: latestSub.plan.id,
+            name: latestSub.plan.name,
+            category: latestSub.plan.category || null,
+          }
+          : null,
+      }
       : {
-          isActive: false,
-          status: "INACTIVE",
-          renewalDate: null,
-          trialEndsAt: null,
-          billingCycle: null,
-          plan: null,
-        },
+        isActive: false,
+        status: "INACTIVE",
+        renewalDate: null,
+        trialEndsAt: null,
+        billingCycle: null,
+        plan: null,
+      },
   };
 }
 
