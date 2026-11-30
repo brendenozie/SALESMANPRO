@@ -200,6 +200,14 @@ export function installLocalApiBridge() {
         return jsonResponse({ success: true, receipts: data.receipts || [], data: data.receipts || [] }, res.status);
       }
 
+      if (apiPath.startsWith("/api/services/queue/public")) {
+        return jsonResponse({ success: true, storeName: "SalesmanPro Store", nowServing: [], waiting: [] });
+      }
+      if (method === "GET" && (apiPath.startsWith("/api/admin/post-market-list") || apiPath.startsWith("/api/marketplace"))) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/pos/products`, { headers: localHeaders });
+        const data = await res.json();
+        return jsonResponse({ success: true, data: data.products || [], products: data.products || [], listings: data.products || [] });
+      }
       if (apiPath.startsWith("/api/notifications")) {
         return jsonResponse({ success: true, notifications: [], unreadCount: 0 });
       }

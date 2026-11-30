@@ -127,7 +127,7 @@ export const POST = withApiHandler(async (req, context) => {
       prisma.marketplaceListings.findMany({
         where: {
           companyId,
-          status: "ACTIVE",
+          status: { not: "REJECTED" },
         },
         include: {
           product: {
@@ -152,7 +152,7 @@ export const POST = withApiHandler(async (req, context) => {
         take: pageSize,
       }),
       prisma.marketplaceListings.count({
-        where: { companyId, status: "ACTIVE" },
+        where: { companyId, status: { not: "REJECTED" } },
       }),
       prisma.inventoryItem.findMany({
         where: { companyId },
@@ -161,6 +161,24 @@ export const POST = withApiHandler(async (req, context) => {
           productId: true,
           quantity: true,
           reorderThreshold: true,
+          product: {
+            select: {
+              id: true,
+              name: true,
+              model: true,
+              quantity: true,
+              sellingPrice: true,
+              costPrice: true,
+              discount: true,
+              finalPrice: true,
+              isAvailable: true,
+              productCategoryId: true,
+              updatedAt: true,
+              ProductCategory: {
+                select: { id: true, name: true },
+              },
+            },
+          },
         },
       }),
       prisma.stockAllocation
@@ -272,7 +290,12 @@ export const POST = withApiHandler(async (req, context) => {
         categoryId: item.product?.productCategoryId || null,
         image: Array.isArray(item.mainImage)
           ? item.mainImage[0]
-          : item.mainImage || null,
+          : item.mainImage ||
+          (Array.isArray(item.images) && item.images.length > 0
+            ? typeof item.images[0] === "string"
+              ? item.images[0]
+              : (item.images[0] as any)?.url || null
+            : null),
         options: Array.isArray(item.option) ? item.option : [],
         pricingTiers: Array.isArray(item.pricingTiers) ? item.pricingTiers : [],
         isAvailable: item.isAvailable !== false && authoritativeStock > 0,
@@ -280,6 +303,45 @@ export const POST = withApiHandler(async (req, context) => {
         updatedAt: item.updatedAt ? item.updatedAt.toISOString() : new Date().toISOString(),
       };
     });
+
+    if (page === 1) {
+      const seenProductIds = new Set<string>(
+        listings.map((l: any) => l.productId).filter(Boolean)
+      );
+      for (const inv of inventoryItems as any[]) {
+        if (!inv.product || seenProductIds.has(inv.productId)) continue;
+        seenProductIds.add(inv.productId);
+        const authoritativeStock = Number(inv.quantity ?? inv.product.quantity ?? 0);
+        products.push({
+          id: inv.product.id,
+          marketplaceListingId: null,
+          productId: inv.product.id,
+          companyId,
+          storeId: storeId || `store_${companyId}`,
+          name: inv.product.name || "Unnamed Product",
+          sku: inv.product.model || inv.product.id.slice(-8).toUpperCase(),
+          barcode: inv.product.model || inv.product.id,
+          price: Number(inv.product.sellingPrice ?? 0),
+          finalPrice: Number(inv.product.finalPrice || inv.product.sellingPrice || 0),
+          discount: Number(inv.product.discount ?? 0),
+          taxRate: 16,
+          stock: authoritativeStock,
+          cloudAuthoritativeStock: authoritativeStock,
+          allocatedOfflineStock: null,
+          reorderThreshold: inv.reorderThreshold ?? 5,
+          category: inv.product.ProductCategory?.name || "General",
+          categoryId: inv.product.productCategoryId || null,
+          image: null,
+          options: [],
+          pricingTiers: [],
+          isAvailable: inv.product.isAvailable !== false && authoritativeStock > 0,
+          version: 1,
+          updatedAt: inv.product.updatedAt
+            ? new Date(inv.product.updatedAt).toISOString()
+            : new Date().toISOString(),
+        });
+      }
+    }
 
     const customers = consumers.map((c: any) => ({
       localCustomerId: c.id,

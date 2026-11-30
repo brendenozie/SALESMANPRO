@@ -3,6 +3,7 @@ import { useLocation, Link } from "react-router-dom";
 import EcomDashboardClient from "@/components/admin/EcomDashboardClient";
 import StorePOSPageClient from "@/app/admin/[slug]/storepos/StorePOSPageClient";
 import AdminInventoryClient from "@/app/admin/[slug]/inventory/AdminInventoryClient";
+import MarketplaceClientInventoryClient from "@/app/admin/[slug]/mymarketplace/ClientInventoryClient";
 import { localFetch, DashboardSummary, ProductItem, openCloudWeb } from "../lib/localApi";
 import { useRuntime } from "../context/RuntimeContext";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -16,11 +17,12 @@ export function RealDashboardWrapper() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    setLoaded(false);
     localFetch<{ summary: DashboardSummary }>("/api/local/dashboard/summary")
       .then((d) => setSummary(d.summary))
       .catch(() => null)
       .finally(() => setLoaded(true));
-  }, []);
+  }, [session?.company?.id]);
 
   if (!loaded) {
     return <div className="p-8 text-center text-sm text-slate-400">Loading SalesmanPro Dashboard...</div>;
@@ -55,11 +57,12 @@ export function RealPosWrapper() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    setLoaded(false);
     localFetch<{ products: ProductItem[] }>("/api/local/pos/products")
       .then((d) => setProducts(d.products || []))
       .catch(() => null)
       .finally(() => setLoaded(true));
-  }, []);
+  }, [session?.company?.id]);
 
   if (!loaded) {
     return <div className="p-8 text-center text-sm text-slate-400">Loading Store POS...</div>;
@@ -125,11 +128,12 @@ export function RealInventoryWrapper() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    setLoaded(false);
     localFetch<{ products: ProductItem[] }>("/api/local/pos/products")
       .then((d) => setProducts(d.products || []))
       .catch(() => null)
       .finally(() => setLoaded(true));
-  }, []);
+  }, [session?.company?.id]);
 
   if (!loaded) {
     return <div className="p-8 text-center text-sm text-slate-400">Loading Inventory Workspace...</div>;
@@ -170,6 +174,90 @@ export function RealInventoryWrapper() {
         initialCategories={[]}
         agentsData={[]}
         initialAgents={[]}
+      />
+    </ErrorBoundary>
+  );
+}
+
+const OFFLINE_PLACEHOLDER_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200"><rect width="300" height="200" fill="#1e293b"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="bold">SalesmanPro Product</text></svg>'
+  );
+
+export function RealMarketplaceListingsWrapper() {
+  const { session } = useRuntime();
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+    localFetch<{ products: ProductItem[] }>("/api/local/pos/products")
+      .then((d) => setProducts(d.products || []))
+      .catch(() => null)
+      .finally(() => setLoaded(true));
+  }, [session?.company?.id]);
+
+  if (!loaded) {
+    return <div className="p-8 text-center text-sm text-slate-400">Loading Marketplace Listings...</div>;
+  }
+
+  const companyId = session?.company?.id || "store";
+  const slug = session?.company?.slug || companyId;
+
+  const catMap = new Map<string, any>();
+  const mappedListings = products.map((p: any) => {
+    const catName = p.categoryName || "General";
+    if (!catMap.has(catName)) {
+      catMap.set(catName, {
+        id: catName,
+        companyId,
+        categoryId: catName,
+        displayName: catName,
+        icon: "📦",
+        sortOrder: catMap.size,
+        visible: true,
+        subcategories: [],
+        allBrands: true,
+        categoryName: catName,
+        categorySlug: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      });
+    }
+    const imgUrl = p.imageRemoteUrl || OFFLINE_PLACEHOLDER_IMG;
+    return {
+      id: p.marketplaceListingId || p.id,
+      productId: p.serverId || p.id,
+      companyId,
+      name: p.name,
+      description: p.sku ? `SKU: ${p.sku}` : "Local offline listing",
+      sellingPrice: p.sellingPrice,
+      finalPrice: p.finalPrice || p.sellingPrice,
+      quantity: p.stockQty,
+      isAvailable: p.isAvailable,
+      isOnOffer: false,
+      isFeatured: false,
+      isNewArrival: false,
+      category: { id: catName, name: catName, displayName: catName },
+      images: [imgUrl],
+      option: [],
+    };
+  }) as any[];
+
+  return (
+    <ErrorBoundary fallback={<InventoryPage />}>
+      <MarketplaceClientInventoryClient
+        companyId={companyId}
+        slug={slug}
+        productsData={mappedListings}
+        categoriesData={Array.from(catMap.values())}
+        pagination={{
+          page: 1,
+          limit: Math.max(50, mappedListings.length),
+          total: mappedListings.length,
+          totalPages: 1,
+        }}
+        page={1}
+        limit={Math.max(50, mappedListings.length)}
       />
     </ErrorBoundary>
   );

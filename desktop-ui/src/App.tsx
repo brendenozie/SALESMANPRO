@@ -10,8 +10,10 @@ import { RealDynamicDashboardWrapper } from "./pages/RealVerticalDashboards";
 import {
   RealPosWrapper,
   RealInventoryWrapper,
+  RealMarketplaceListingsWrapper,
   UnmappedRouteBridge,
 } from "./pages/RealPages";
+import CustomerFacingDisplayPage from "@/app/pos/cfd/page";
 import {
   RealOrdersWrapper,
   RealCustomerOrdersWrapper,
@@ -126,7 +128,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         userId={session?.user?.id || "local_user"}
       >
         <ErrorBoundary fallback={<FallbackLayout>{children}</FallbackLayout>}>
-          <AdminLayout params={Promise.resolve({ slug: resolvedSlug })}>{children}</AdminLayout>
+          <AdminLayout key={activeCompany?.id || resolvedSlug} params={Promise.resolve({ slug: resolvedSlug })}>{children}</AdminLayout>
         </ErrorBoundary>
         {companies.length > 1 && (
           <button
@@ -145,87 +147,104 @@ function AdminShell({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <RuntimeProvider>
-      <AdminShell>
-        <Routes>
-          {/* Dynamic Multi-Vertical Dashboards & Multi-Store Hub */}
-          <Route path="/dashboards" element={<OfflineStoresHubPage />} />
-          <Route path="/" element={<RealDynamicDashboardWrapper />} />
-          <Route path="/admin/:slug" element={<RealDynamicDashboardWrapper />} />
+      <Routes>
+        <Route
+          path="/pos/cfd"
+          element={
+            <ErrorBoundary fallback={<div className="p-8 text-center text-white bg-slate-950 min-h-screen">Customer Display Loading...</div>}>
+              <CustomerFacingDisplayPage />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <AdminShell>
+              <Routes>
+                {/* Dynamic Multi-Vertical Dashboards & Multi-Store Hub */}
+                <Route path="/dashboards" element={<OfflineStoresHubPage />} />
+                <Route path="/" element={<RealDynamicDashboardWrapper />} />
+                <Route path="/admin/:slug" element={<RealDynamicDashboardWrapper />} />
 
-          {/* Retail POS & Inventory */}
-          <Route path="/pos" element={<RealPosWrapper />} />
-          <Route path="/admin/:slug/storepos" element={<RealPosWrapper />} />
-          <Route path="/admin/:slug/pos" element={<RealPosWrapper />} />
-          <Route path="/admin/:slug/company-pos" element={<RealPosWrapper />} />
-          <Route path="/inventory" element={<RealInventoryWrapper />} />
-          <Route path="/admin/:slug/inventory" element={<RealInventoryWrapper />} />
+                {/* Retail POS, Inventory & Marketplace Listings */}
+                <Route path="/pos" element={<RealPosWrapper />} />
+                <Route path="/admin/:slug/storepos" element={<RealPosWrapper />} />
+                <Route path="/admin/:slug/pos" element={<RealPosWrapper />} />
+                <Route path="/admin/:slug/company-pos" element={<RealPosWrapper />} />
+                <Route path="/inventory" element={<RealInventoryWrapper />} />
+                <Route path="/admin/:slug/inventory" element={<RealInventoryWrapper />} />
+                <Route path="/admin/:slug/mymarketplace" element={<RealMarketplaceListingsWrapper />} />
+                <Route path="/admin/:slug/fitness-listings" element={<RealMarketplaceListingsWrapper />} />
 
-          {/* Orders, Customers & Consumers */}
-          <Route path="/orders" element={<RealOrdersWrapper />} />
-          <Route path="/admin/:slug/orders" element={<RealOrdersWrapper />} />
-          <Route path="/admin/:slug/customerorders" element={<RealCustomerOrdersWrapper />} />
-          <Route path="/customers" element={<RealCustomersWrapper />} />
-          <Route path="/admin/:slug/customers" element={<RealCustomersWrapper />} />
-          <Route path="/admin/:slug/consumers" element={<RealConsumersWrapper />} />
+                {/* Orders, Customers & Consumers */}
+                <Route path="/orders" element={<RealOrdersWrapper />} />
+                <Route path="/admin/:slug/orders" element={<RealOrdersWrapper />} />
+                <Route path="/admin/:slug/customerorders" element={<RealCustomerOrdersWrapper />} />
+                <Route path="/customers" element={<RealCustomersWrapper />} />
+                <Route path="/admin/:slug/customers" element={<RealCustomersWrapper />} />
+                <Route path="/admin/:slug/consumers" element={<RealConsumersWrapper />} />
 
-          {/* Finance, Payments, Quotations, Invoices & Reports */}
-          <Route path="/finance" element={<RealFinanceHubWrapper />} />
-          <Route path="/admin/:slug/finance" element={<RealFinanceHubWrapper />} />
-          <Route path="/admin/:slug/revenuereport" element={<RealReportsWrapper />} />
-          <Route path="/admin/:slug/payments" element={<RealPaymentsWrapper />} />
-          <Route path="/admin/:slug/quotations" element={<RealQuotationsWrapper />} />
-          <Route path="/admin/:slug/invoices" element={<RealInvoicesWrapper />} />
+                {/* Finance, Payments, Quotations, Invoices & Reports */}
+                <Route path="/finance" element={<RealFinanceHubWrapper />} />
+                <Route path="/admin/:slug/finance" element={<RealFinanceHubWrapper />} />
+                <Route path="/admin/:slug/revenuereport" element={<RealReportsWrapper />} />
+                <Route path="/admin/:slug/payments" element={<RealPaymentsWrapper />} />
+                <Route path="/admin/:slug/quotations" element={<RealQuotationsWrapper />} />
+                <Route path="/admin/:slug/invoices" element={<RealInvoicesWrapper />} />
 
-          {/* School & Education */}
-          <Route path="/admin/:slug/students" element={<RealStudentsWrapper />} />
-          <Route path="/admin/:slug/teachers" element={<RealTeachersWrapper />} />
-          <Route path="/admin/:slug/classes" element={<RealClassesWrapper />} />
-          <Route path="/admin/:slug/attendance" element={<RealAttendanceWrapper />} />
-          <Route path="/admin/:slug/fee" element={<RealFeesWrapper />} />
-          <Route path="/admin/:slug/fee-invoices" element={<RealFeeInvoicesWrapper />} />
-          <Route path="/admin/:slug/fee-transactions" element={<RealFeeTransactionsWrapper />} />
-          <Route path="/admin/:slug/exams" element={<RealExamsWrapper />} />
+                {/* School & Education */}
+                <Route path="/admin/:slug/students" element={<RealStudentsWrapper />} />
+                <Route path="/admin/:slug/teachers" element={<RealTeachersWrapper />} />
+                <Route path="/admin/:slug/classes" element={<RealClassesWrapper />} />
+                <Route path="/admin/:slug/attendance" element={<RealAttendanceWrapper />} />
+                <Route path="/admin/:slug/fee" element={<RealFeesWrapper />} />
+                <Route path="/admin/:slug/fee-invoices" element={<RealFeeInvoicesWrapper />} />
+                <Route path="/admin/:slug/fee-transactions" element={<RealFeeTransactionsWrapper />} />
+                <Route path="/admin/:slug/exams" element={<RealExamsWrapper />} />
 
-          {/* Healthcare & Clinics */}
-          <Route path="/admin/:slug/dashboarddaktari" element={<RealDynamicDashboardWrapper forcedVertical="healthcare & clinics" />} />
-          <Route path="/admin/:slug/health-patients" element={<RealHealthPatientsWrapper />} />
-          <Route path="/admin/:slug/health-appointments" element={<RealHealthAppointmentsWrapper />} />
-          <Route path="/admin/:slug/health-queue" element={<RealHealthQueueWrapper />} />
-          <Route path="/admin/:slug/health-pos" element={<RealServicePosWrapper />} />
-          <Route path="/admin/:slug/health-billing" element={<RealHealthBillingWrapper />} />
-          <Route path="/admin/:slug/health-prescriptions" element={<RealHealthPrescriptionsWrapper />} />
+                {/* Healthcare & Clinics */}
+                <Route path="/admin/:slug/dashboarddaktari" element={<RealDynamicDashboardWrapper forcedVertical="healthcare & clinics" />} />
+                <Route path="/admin/:slug/health-patients" element={<RealHealthPatientsWrapper />} />
+                <Route path="/admin/:slug/health-appointments" element={<RealHealthAppointmentsWrapper />} />
+                <Route path="/admin/:slug/health-queue" element={<RealHealthQueueWrapper />} />
+                <Route path="/admin/:slug/health-pos" element={<RealServicePosWrapper />} />
+                <Route path="/admin/:slug/health-billing" element={<RealHealthBillingWrapper />} />
+                <Route path="/admin/:slug/health-prescriptions" element={<RealHealthPrescriptionsWrapper />} />
 
-          {/* Restaurant & Hospitality */}
-          <Route path="/admin/:slug/menu" element={<RealMenuWrapper />} />
-          <Route path="/admin/:slug/recipes" element={<RealRecipesWrapper />} />
-          <Route path="/admin/:slug/reservations" element={<RealReservationsWrapper />} />
-          <Route path="/admin/:slug/settings/tables" element={<RealFloorPlanWrapper />} />
-          <Route path="/admin/:slug/pos/kds" element={<RealKdsWrapper />} />
-          <Route path="/pos/kds" element={<RealKdsWrapper />} />
+                {/* Restaurant & Hospitality */}
+                <Route path="/admin/:slug/menu" element={<RealMenuWrapper />} />
+                <Route path="/admin/:slug/recipes" element={<RealRecipesWrapper />} />
+                <Route path="/admin/:slug/reservations" element={<RealReservationsWrapper />} />
+                <Route path="/admin/:slug/settings/tables" element={<RealFloorPlanWrapper />} />
+                <Route path="/admin/:slug/pos/kds" element={<RealKdsWrapper />} />
+                <Route path="/pos/kds" element={<RealKdsWrapper />} />
 
-          {/* Staff & Services */}
-          <Route path="/admin/:slug/staff-members" element={<RealStaffMembersWrapper />} />
-          <Route path="/admin/:slug/staff-attendance" element={<RealStaffAttendanceWrapper />} />
-          <Route path="/admin/:slug/staff-schedules" element={<RealStaffSchedulesWrapper />} />
-          <Route path="/admin/:slug/staff-roles" element={<RealStaffRolesWrapper />} />
-          <Route path="/admin/:slug/appointments" element={<RealHealthAppointmentsWrapper />} />
-          <Route path="/admin/:slug/job-cards" element={<RealJobCardsWrapper />} />
-          <Route path="/admin/:slug/service-pos" element={<RealServicePosWrapper />} />
-          <Route path="/admin/:slug/services" element={<RealServicesCatalogWrapper />} />
+                {/* Staff & Services */}
+                <Route path="/admin/:slug/staff-members" element={<RealStaffMembersWrapper />} />
+                <Route path="/admin/:slug/staff-attendance" element={<RealStaffAttendanceWrapper />} />
+                <Route path="/admin/:slug/staff-schedules" element={<RealStaffSchedulesWrapper />} />
+                <Route path="/admin/:slug/staff-roles" element={<RealStaffRolesWrapper />} />
+                <Route path="/admin/:slug/appointments" element={<RealHealthAppointmentsWrapper />} />
+                <Route path="/admin/:slug/job-cards" element={<RealJobCardsWrapper />} />
+                <Route path="/admin/:slug/service-pos" element={<RealServicePosWrapper />} />
+                <Route path="/admin/:slug/services" element={<RealServicesCatalogWrapper />} />
 
-          {/* Settings, Devices & Local Runtime Diagnostics */}
-          <Route path="/sync" element={<SyncAndHardwarePage />} />
-          <Route path="/admin/:slug/settings/devices-sync" element={<RealDevicesSyncSettingsWrapper />} />
-          <Route path="/admin/:slug/settings/devices-printing" element={<RealDevicesPrintingSettingsWrapper />} />
-          <Route path="/admin/:slug/settings/pos-hardware" element={<RealPosHardwareSettingsWrapper />} />
+                {/* Settings, Devices & Local Runtime Diagnostics */}
+                <Route path="/sync" element={<SyncAndHardwarePage />} />
+                <Route path="/admin/:slug/settings/devices-sync" element={<RealDevicesSyncSettingsWrapper />} />
+                <Route path="/admin/:slug/settings/devices-printing" element={<RealDevicesPrintingSettingsWrapper />} />
+                <Route path="/admin/:slug/settings/pos-hardware" element={<RealPosHardwareSettingsWrapper />} />
 
-          {/* All Remaining 411 Generated Real Admin Routes */}
-          {renderGeneratedAdminRoutes()}
+                {/* All Remaining 411 Generated Real Admin Routes */}
+                {renderGeneratedAdminRoutes()}
 
-          <Route path="/admin/:slug/*" element={<UnmappedRouteBridge />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AdminShell>
+                <Route path="/admin/:slug/*" element={<UnmappedRouteBridge />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AdminShell>
+          }
+        />
+      </Routes>
     </RuntimeProvider>
   );
 }
