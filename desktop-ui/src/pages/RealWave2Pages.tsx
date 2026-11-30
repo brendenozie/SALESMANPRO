@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { localFetch, OrderRecord, ProductItem } from "../lib/localApi";
+import { useDomainSnapshots, getSnapshotCollection } from "../lib/domainSnapshots";
 import { useRuntime } from "../context/RuntimeContext";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { UnmappedRouteBridge } from "./RealPages";
@@ -277,27 +278,29 @@ export function RealInvoicesWrapper() {
 // ---------------- SCHOOL & EDUCATION WRAPPERS ----------------
 export function RealStudentsWrapper() {
   const { companyId, slug } = useTenantMeta();
-  const [students, setStudents] = useState<any[]>([]);
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
+  const [localCustomers, setLocalCustomers] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     localFetch<{ customers: any[] }>("/api/local/customers")
-      .then((d) => setStudents(d.customers || []))
-      .catch(() => setStudents([]))
+      .then((d) => setLocalCustomers(d.customers || []))
+      .catch(() => setLocalCustomers([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Students..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Students..."><div /></ModuleFrame>;
+  const snapStudents = getSnapshotCollection(snapshots, "students");
   return (
     <ModuleFrame label="Loading Students...">
       <StudentsClient
         slug={slug}
         companyId={companyId}
         apiBaseUrl="/api"
-        initialStudents={students}
-        allParents={[]}
-        allAcademicLevels={[]}
-        allClassRooms={[]}
+        initialStudents={snapStudents.length > 0 ? snapStudents : localCustomers}
+        allParents={getSnapshotCollection(snapshots, "parents")}
+        allAcademicLevels={getSnapshotCollection(snapshots, "academicLevels")}
+        allClassRooms={getSnapshotCollection(snapshots, "classrooms")}
         allStudentLevelStatusOptions={[]}
       />
     </ModuleFrame>
@@ -306,13 +309,15 @@ export function RealStudentsWrapper() {
 
 export function RealTeachersWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Teachers..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Teachers...">
       <TeachersClient
-        initialEducators={[]}
-        allDepartments={[]}
-        allAcademicLevels={[]}
-        allClassrooms={[]}
+        initialEducators={getSnapshotCollection(snapshots, "teachers")}
+        allDepartments={getSnapshotCollection(snapshots, "departments")}
+        allAcademicLevels={getSnapshotCollection(snapshots, "academicLevels")}
+        allClassrooms={getSnapshotCollection(snapshots, "classrooms")}
         companyId={companyId}
         apiBaseUrl="/api"
       />
@@ -330,14 +335,22 @@ export function RealClassesWrapper() {
 
 export function RealAttendanceWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Attendance..."><div /></ModuleFrame>;
+  const attendance = getSnapshotCollection(snapshots, "attendance");
   return (
     <ModuleFrame label="Loading Attendance...">
       <AdminAttendanceViewPage
         companyId={companyId}
         initialDate={new Date().toISOString().split("T")[0]}
-        initialClassrooms={[]}
-        initialStudents={[]}
-        initialStats={{ totalStudents: 0, present: 0, absent: 0, late: 0 } as any}
+        initialClassrooms={getSnapshotCollection(snapshots, "classrooms")}
+        initialStudents={getSnapshotCollection(snapshots, "students")}
+        initialStats={{
+          totalStudents: getSnapshotCollection(snapshots, "students").length,
+          present: attendance.filter((a: any) => a.status === "PRESENT").length,
+          absent: attendance.filter((a: any) => a.status === "ABSENT").length,
+          late: attendance.filter((a: any) => a.status === "LATE").length,
+        } as any}
       />
     </ModuleFrame>
   );
@@ -345,6 +358,7 @@ export function RealAttendanceWrapper() {
 
 export function RealFeesWrapper() {
   const { companyId, slug } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
   const [fees, setFees] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -353,19 +367,19 @@ export function RealFeesWrapper() {
       .then((d) => setFees(d.fees || []))
       .catch(() => setFees([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Fees Treasury..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Fees Treasury..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Fees Treasury...">
       <FeesClient
         initialFeeRecordsData={fees}
-        initialStudentsData={[]}
-        initialFeeItemsData={[]}
+        initialStudentsData={getSnapshotCollection(snapshots, "students")}
+        initialFeeItemsData={getSnapshotCollection(snapshots, "feeItems")}
         schoolId={companyId}
         schoolSlug={slug}
-        allAcademicLevels={[]}
-        allClassrooms={[]}
+        allAcademicLevels={getSnapshotCollection(snapshots, "academicLevels")}
+        allClassrooms={getSnapshotCollection(snapshots, "classrooms")}
       />
     </ModuleFrame>
   );
@@ -373,16 +387,19 @@ export function RealFeesWrapper() {
 
 export function RealFeeInvoicesWrapper() {
   const { companyId, slug } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Fee Invoices..."><div /></ModuleFrame>;
+  const invoices = getSnapshotCollection(snapshots, "invoices");
   return (
     <ModuleFrame label="Loading Fee Invoices...">
       <StudentInvoicingClient
         companyId={companyId}
         schoolSlug={slug}
-        initialInvoices={[]}
+        initialInvoices={invoices}
         initialSummary={{ totalInvoiced: 0, totalCollected: 0, balanceDue: 0 }}
-        students={[]}
-        classrooms={[]}
-        feeStructures={[]}
+        students={getSnapshotCollection(snapshots, "students")}
+        classrooms={getSnapshotCollection(snapshots, "classrooms")}
+        feeStructures={getSnapshotCollection(snapshots, "feeItems")}
       />
     </ModuleFrame>
   );
@@ -390,15 +407,17 @@ export function RealFeeInvoicesWrapper() {
 
 export function RealFeeTransactionsWrapper() {
   const { companyId, slug } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Fee Transactions..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Fee Transactions...">
       <OnlinePaymentsClient
         companyId={companyId}
         schoolSlug={slug}
-        initialTransactions={[]}
+        initialTransactions={getSnapshotCollection(snapshots, "payments")}
         initialSummary={{ totalAmount: 0, completedCount: 0, pendingCount: 0 }}
-        invoices={[]}
-        students={[]}
+        invoices={getSnapshotCollection(snapshots, "invoices")}
+        students={getSnapshotCollection(snapshots, "students")}
       />
     </ModuleFrame>
   );
@@ -406,18 +425,22 @@ export function RealFeeTransactionsWrapper() {
 
 export function RealExamsWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Exams Overview..."><div /></ModuleFrame>;
+  const years = getSnapshotCollection(snapshots, "academicYears");
+  const terms = getSnapshotCollection(snapshots, "terms");
   return (
     <ModuleFrame label="Loading Exams Overview...">
       <AdminExamsOverviewPage
-        initialExamCategories={[]}
-        initialExams={[]}
-        allCourses={[]}
-        allEducators={[]}
-        allClassRooms={[]}
+        initialExamCategories={getSnapshotCollection(snapshots, "examCategories")}
+        initialExams={getSnapshotCollection(snapshots, "exams")}
+        allCourses={getSnapshotCollection(snapshots, "courses")}
+        allEducators={getSnapshotCollection(snapshots, "teachers")}
+        allClassRooms={getSnapshotCollection(snapshots, "classrooms")}
         companyId={companyId}
-        activeAcademicYearId=""
-        activeTermId=""
-        academicYears={[]}
+        activeAcademicYearId={years[0]?.id || ""}
+        activeTermId={terms[0]?.id || ""}
+        academicYears={years}
       />
     </ModuleFrame>
   );
@@ -426,6 +449,7 @@ export function RealExamsWrapper() {
 // ---------------- HEALTHCARE & CLINIC WRAPPERS ----------------
 export function RealHealthPatientsWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
   const [patients, setPatients] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -434,18 +458,20 @@ export function RealHealthPatientsWrapper() {
       .then((d) => setPatients(d.customers || []))
       .catch(() => setPatients([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Clinic Patients..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Clinic Patients..."><div /></ModuleFrame>;
+  const merged = patients.length > 0 ? patients : getSnapshotCollection(snapshots, "clients");
   return (
     <ModuleFrame label="Loading Clinic Patients...">
-      <AdminPatientsPageClient initialPatients={patients} companyId={companyId} />
+      <AdminPatientsPageClient initialPatients={merged} companyId={companyId} />
     </ModuleFrame>
   );
 }
 
 export function RealHealthAppointmentsWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -454,16 +480,17 @@ export function RealHealthAppointmentsWrapper() {
       .then((d) => setAppointments(d.bookings || []))
       .catch(() => setAppointments([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Clinic Appointments..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Clinic Appointments..."><div /></ModuleFrame>;
+  const snapAppts = getSnapshotCollection(snapshots, "appointments", "bookings");
   return (
     <ModuleFrame label="Loading Clinic Appointments...">
       <AdminAppointmentsClient
         companyId={companyId}
-        initialAppointments={appointments}
-        initialPatients={[]}
-        initialDoctors={[]}
+        initialAppointments={appointments.length > 0 ? appointments : snapAppts}
+        initialPatients={getSnapshotCollection(snapshots, "clients")}
+        initialDoctors={getSnapshotCollection(snapshots, "doctors")}
       />
     </ModuleFrame>
   );
@@ -480,21 +507,29 @@ export function RealHealthQueueWrapper() {
 
 export function RealHealthBillingWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Clinic Billing..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Clinic Billing...">
-      <BillingManagerClient initialInvoices={[]} initialPatients={[]} companyId={companyId} />
+      <BillingManagerClient
+        initialInvoices={getSnapshotCollection(snapshots, "patientInvoices", "invoices")}
+        initialPatients={getSnapshotCollection(snapshots, "clients")}
+        companyId={companyId}
+      />
     </ModuleFrame>
   );
 }
 
 export function RealHealthPrescriptionsWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Prescriptions..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Prescriptions...">
       <PrescriptionManager
-        initialPrescriptions={[]}
-        initialPatients={[]}
-        initialDoctors={[]}
+        initialPrescriptions={getSnapshotCollection(snapshots, "prescriptions")}
+        initialPatients={getSnapshotCollection(snapshots, "clients")}
+        initialDoctors={getSnapshotCollection(snapshots, "doctors")}
         companyId={companyId}
       />
     </ModuleFrame>
@@ -504,6 +539,7 @@ export function RealHealthPrescriptionsWrapper() {
 // ---------------- RESTAURANT & HOSPITALITY WRAPPERS ----------------
 export function RealMenuWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -512,25 +548,42 @@ export function RealMenuWrapper() {
       .then((d) => setProducts(d.products || []))
       .catch(() => setProducts([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Restaurant Menu..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Restaurant Menu..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Restaurant Menu...">
-      <MenuClient companyId={companyId} categoriesData={[]} productsData={products} />
+      <MenuClient
+        companyId={companyId}
+        categoriesData={getSnapshotCollection(snapshots, "categories", "productCategories")}
+        productsData={products}
+      />
     </ModuleFrame>
   );
 }
 
 export function RealRecipesWrapper() {
   const { companyId, companyName, currency } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    localFetch<{ products: ProductItem[] }>("/api/local/pos/products")
+      .then((d) => setProducts(d.products || []))
+      .catch(() => setProducts([]))
+      .finally(() => setLoaded(true));
+  }, [companyId]);
+
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Recipes & Inventory..."><div /></ModuleFrame>;
+  const snapRecipes = getSnapshotCollection(snapshots, "recipes");
   return (
     <ModuleFrame label="Loading Recipes & Inventory...">
       <RecipesInventoryClient
         companyId={companyId}
         companyName={companyName}
         currency={currency}
-        menuItems={[]}
+        menuItems={snapRecipes.length > 0 ? snapRecipes : products}
       />
     </ModuleFrame>
   );
@@ -566,9 +619,12 @@ export function RealKdsWrapper() {
 // ---------------- STAFF, SERVICES & SETTINGS WRAPPERS ----------------
 export function RealStaffMembersWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Staff Directory..."><div /></ModuleFrame>;
+  const staffList = getSnapshotCollection(snapshots, "staff", "users");
   return (
     <ModuleFrame label="Loading Staff Directory...">
-      <StaffMembersClient initialStaff={[]} companyId={companyId} />
+      <StaffMembersClient initialStaff={staffList} companyId={companyId} />
     </ModuleFrame>
   );
 }
@@ -602,9 +658,11 @@ export function RealStaffSchedulesWrapper() {
 
 export function RealStaffRolesWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+  if (!loaded) return <ModuleFrame label="Loading Roles & Permissions..."><div /></ModuleFrame>;
   return (
     <ModuleFrame label="Loading Roles & Permissions...">
-      <RolesManagementClient companyId={companyId} initialData={[]} />
+      <RolesManagementClient companyId={companyId} initialData={getSnapshotCollection(snapshots, "roles")} />
     </ModuleFrame>
   );
 }
@@ -664,6 +722,7 @@ export function RealServicePosWrapper() {
 
 export function RealServicesCatalogWrapper() {
   const { companyId } = useTenantMeta();
+  const { snapshots, loaded: snapLoaded } = useDomainSnapshots(companyId);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -672,12 +731,17 @@ export function RealServicesCatalogWrapper() {
       .then((d) => setProducts(d.products || []))
       .catch(() => setProducts([]))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [companyId]);
 
-  if (!loaded) return <ModuleFrame label="Loading Services Catalog..."><div /></ModuleFrame>;
+  if (!loaded || !snapLoaded) return <ModuleFrame label="Loading Services Catalog..."><div /></ModuleFrame>;
+  const snapServices = getSnapshotCollection(snapshots, "services");
   return (
     <ModuleFrame label="Loading Services Catalog...">
-      <AdminServicesClient initialServices={products} categoriesData={[]} companyId={companyId} />
+      <AdminServicesClient
+        initialServices={snapServices.length > 0 ? snapServices : products}
+        categoriesData={getSnapshotCollection(snapshots, "categories")}
+        companyId={companyId}
+      />
     </ModuleFrame>
   );
 }

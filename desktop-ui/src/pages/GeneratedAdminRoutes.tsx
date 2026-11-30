@@ -2,6 +2,7 @@
 import React, { Suspense } from "react";
 import { Navigate, Route, useParams } from "react-router-dom";
 import { useRuntime } from "../context/RuntimeContext";
+import { useDomainSnapshots, resolveSnapshotForProp } from "../lib/domainSnapshots";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { UnmappedRouteBridge } from "./RealPages";
 
@@ -416,6 +417,16 @@ function SmartAdminComponentHost({ Component, arrayProps = [], objectProps = [] 
   const userId = session?.user?.id || "local_user";
   const userName = session?.user?.name || "Operator";
   const userRole = session?.user?.role || "ADMIN";
+  const { snapshots, loaded } = useDomainSnapshots(companyId);
+
+  if (!loaded) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+        <div className="animate-spin h-9 w-9 mb-3 rounded-full border-4 border-amber-200/30 border-t-amber-500" />
+        <p className="text-xs font-semibold uppercase tracking-wider">Loading Offline Store Data...</p>
+      </div>
+    );
+  }
 
   const hydratedProps: Record<string, any> = {
     companyId,
@@ -446,7 +457,7 @@ function SmartAdminComponentHost({ Component, arrayProps = [], objectProps = [] 
 
   for (const key of arrayProps) {
     if (!(key in hydratedProps)) {
-      hydratedProps[key] = [];
+      hydratedProps[key] = resolveSnapshotForProp(key, snapshots);
     }
   }
 
@@ -482,11 +493,11 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/academic-levels" element={<SmartAdminComponentHost Component={LazyMod_0} arrayProps={["initialAcademicLevels"]} />} />
       <Route path="/admin/:slug/academic-terms" element={<SmartAdminComponentHost Component={LazyMod_1} arrayProps={["years"]} />} />
       <Route path="/admin/:slug/academic-years" element={<SmartAdminComponentHost Component={LazyMod_2} arrayProps={["years"]} />} />
-      <Route path="/admin/:slug/access" element={<SmartAdminComponentHost Component={LazyMod_3} arrayProps={["initialPoints","initialPolicies","initialEvents","enrolledSubjects"]} />} />
-      <Route path="/admin/:slug/activities" element={<SmartAdminComponentHost Component={LazyMod_4} arrayProps={["initialActivities","activityTypes","classrooms","students"]} />} />
+      <Route path="/admin/:slug/access" element={<SmartAdminComponentHost Component={LazyMod_3} arrayProps={["initialPoints", "initialPolicies", "initialEvents", "enrolledSubjects"]} />} />
+      <Route path="/admin/:slug/activities" element={<SmartAdminComponentHost Component={LazyMod_4} arrayProps={["initialActivities", "activityTypes", "classrooms", "students"]} />} />
       <Route path="/admin/:slug/ads" element={<SmartAdminComponentHost Component={LazyMod_5} />} />
       <Route path="/admin/:slug/agentorders" element={<SmartAdminComponentHost Component={LazyMod_6} arrayProps={["initialRequests"]} />} />
-      <Route path="/admin/:slug/agents" element={<SmartAdminComponentHost Component={LazyMod_7} arrayProps={["agentsData"]} objectProps={["agent","params"]} />} />
+      <Route path="/admin/:slug/agents" element={<SmartAdminComponentHost Component={LazyMod_7} arrayProps={["agentsData"]} objectProps={["agent", "params"]} />} />
       <Route path="/admin/:slug/ai-images" element={<SmartAdminComponentHost Component={LazyMod_8} />} />
       <Route path="/admin/:slug/ai-media-library" element={<SmartAdminComponentHost Component={LazyMod_9} />} />
       <Route path="/admin/:slug/ai-settings" element={<SmartAdminComponentHost Component={LazyMod_10} />} />
@@ -497,20 +508,20 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/analytics" element={<SmartAdminComponentHost Component={LazyMod_15} />} />
       <Route path="/admin/:slug/analytics-pro" element={<DynamicSlugRedirect targetSubPath="analytics" />} />
       <Route path="/admin/:slug/asset-tracking" element={<SmartAdminComponentHost Component={LazyMod_16} arrayProps={["initialAssets"]} />} />
-      <Route path="/admin/:slug/assignments" element={<SmartAdminComponentHost Component={LazyMod_17} arrayProps={["initialAssignments","allCourses","allEducators","allAcademicLevels","allClassRooms","academicYears"]} objectProps={["assignmentData"]} />} />
+      <Route path="/admin/:slug/assignments" element={<SmartAdminComponentHost Component={LazyMod_17} arrayProps={["initialAssignments", "allCourses", "allEducators", "allAcademicLevels", "allClassRooms", "academicYears"]} objectProps={["assignmentData"]} />} />
       <Route path="/admin/:slug/assignments/:assignmentId/grades" element={<SmartAdminComponentHost Component={LazyMod_18} arrayProps={["initialStudents"]} />} />
-      <Route path="/admin/:slug/assignments/:assignmentId/questions" element={<SmartAdminComponentHost Component={LazyMod_19} arrayProps={["initialQuestions"]} objectProps={["question","questionData"]} />} />
+      <Route path="/admin/:slug/assignments/:assignmentId/questions" element={<SmartAdminComponentHost Component={LazyMod_19} arrayProps={["initialQuestions"]} objectProps={["question", "questionData"]} />} />
       <Route path="/admin/:slug/assignments/:assignmentId/submissions" element={<SmartAdminComponentHost Component={LazyMod_20} />} />
       <Route path="/admin/:slug/beneficiaries" element={<SmartAdminComponentHost Component={LazyMod_21} />} />
       <Route path="/admin/:slug/benefits" element={<SmartAdminComponentHost Component={LazyMod_22} />} />
-      <Route path="/admin/:slug/blogs" element={<SmartAdminComponentHost Component={LazyMod_23} arrayProps={["blogs","categoriesData","totalItems"]} />} />
+      <Route path="/admin/:slug/blogs" element={<SmartAdminComponentHost Component={LazyMod_23} arrayProps={["blogs", "categoriesData", "totalItems"]} />} />
       <Route path="/admin/:slug/bulkcsvlistingsgenerator" element={<SmartAdminComponentHost Component={LazyMod_24} arrayProps={["categories"]} />} />
-      <Route path="/admin/:slug/calendar" element={<SmartAdminComponentHost Component={LazyMod_25} arrayProps={["staffMembers","services","initialAppointments","initialOrderItems"]} />} />
+      <Route path="/admin/:slug/calendar" element={<SmartAdminComponentHost Component={LazyMod_25} arrayProps={["staffMembers", "services", "initialAppointments", "initialOrderItems"]} />} />
       <Route path="/admin/:slug/campaigns" element={<SmartAdminComponentHost Component={LazyMod_26} arrayProps={["campaignsData"]} />} />
       <Route path="/admin/:slug/cated" element={<SmartAdminComponentHost Component={LazyMod_27} />} />
       <Route path="/admin/:slug/categories" element={<SmartAdminComponentHost Component={LazyMod_28} arrayProps={["initialCategories"]} />} />
       <Route path="/admin/:slug/certificates" element={<SmartAdminComponentHost Component={LazyMod_29} />} />
-      <Route path="/admin/:slug/classrooms" element={<SmartAdminComponentHost Component={LazyMod_30} arrayProps={["initialClassrooms","academicLevels"]} />} />
+      <Route path="/admin/:slug/classrooms" element={<SmartAdminComponentHost Component={LazyMod_30} arrayProps={["initialClassrooms", "academicLevels"]} />} />
       <Route path="/admin/:slug/client-history" element={<SmartAdminComponentHost Component={LazyMod_31} />} />
       <Route path="/admin/:slug/clientorders" element={<SmartAdminComponentHost Component={LazyMod_32} arrayProps={["initialRequests"]} />} />
       <Route path="/admin/:slug/clients" element={<SmartAdminComponentHost Component={LazyMod_33} arrayProps={["initialClients"]} objectProps={["client"]} />} />
@@ -522,24 +533,24 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/companies-full-site" element={<SmartAdminComponentHost Component={LazyMod_39} />} />
       <Route path="/admin/:slug/company-events" element={<SmartAdminComponentHost Component={LazyMod_40} />} />
       <Route path="/admin/:slug/company-locations" element={<SmartAdminComponentHost Component={LazyMod_41} />} />
-      <Route path="/admin/:slug/companyPaymentsDashboard" element={<SmartAdminComponentHost Component={LazyMod_42} arrayProps={["initialTransactions"]} objectProps={["initialMetrics","initialPagination"]} />} />
+      <Route path="/admin/:slug/companyPaymentsDashboard" element={<SmartAdminComponentHost Component={LazyMod_42} arrayProps={["initialTransactions"]} objectProps={["initialMetrics", "initialPagination"]} />} />
       <Route path="/admin/:slug/content-library" element={<DynamicSlugRedirect targetSubPath="blogs" />} />
-      <Route path="/admin/:slug/course-assignments" element={<SmartAdminComponentHost Component={LazyMod_43} arrayProps={["initialAssignments","allCourses","allAcademicLevels"]} />} />
+      <Route path="/admin/:slug/course-assignments" element={<SmartAdminComponentHost Component={LazyMod_43} arrayProps={["initialAssignments", "allCourses", "allAcademicLevels"]} />} />
       <Route path="/admin/:slug/course-builder" element={<SmartAdminComponentHost Component={LazyMod_44} arrayProps={["initialCourses"]} />} />
-      <Route path="/admin/:slug/course-materials" element={<SmartAdminComponentHost Component={LazyMod_45} arrayProps={["initialMaterials","allCourses","allEducators","allAcademicLevels"]} />} />
-      <Route path="/admin/:slug/courses" element={<SmartAdminComponentHost Component={LazyMod_46} arrayProps={["initialCourses","allEducators","allDepartments","allAcademicLevels"]} />} />
+      <Route path="/admin/:slug/course-materials" element={<SmartAdminComponentHost Component={LazyMod_45} arrayProps={["initialMaterials", "allCourses", "allEducators", "allAcademicLevels"]} />} />
+      <Route path="/admin/:slug/courses" element={<SmartAdminComponentHost Component={LazyMod_46} arrayProps={["initialCourses", "allEducators", "allDepartments", "allAcademicLevels"]} />} />
       <Route path="/admin/:slug/courses/:courseId/courseCurriculum" element={<SmartAdminComponentHost Component={LazyMod_47} arrayProps={["initialModules"]} />} />
-      <Route path="/admin/:slug/courses/:courseId/materials" element={<SmartAdminComponentHost Component={LazyMod_48} arrayProps={["initialMaterials","allEducators"]} />} />
+      <Route path="/admin/:slug/courses/:courseId/materials" element={<SmartAdminComponentHost Component={LazyMod_48} arrayProps={["initialMaterials", "allEducators"]} />} />
       <Route path="/admin/:slug/credit-accounts" element={<SmartAdminComponentHost Component={LazyMod_49} />} />
       <Route path="/admin/:slug/db-management" element={<SmartAdminComponentHost Component={LazyMod_50} />} />
       <Route path="/admin/:slug/deliveries" element={<SmartAdminComponentHost Component={LazyMod_51} />} />
       <Route path="/admin/:slug/deliveries-dispatch" element={<SmartAdminComponentHost Component={LazyMod_52} />} />
       <Route path="/admin/:slug/deliveries-vehicles" element={<SmartAdminComponentHost Component={LazyMod_53} arrayProps={["riders"]} />} />
       <Route path="/admin/:slug/delivery" element={<SmartAdminComponentHost Component={LazyMod_54} arrayProps={["deliveryOrdersData"]} />} />
-      <Route path="/admin/:slug/departments" element={<SmartAdminComponentHost Component={LazyMod_55} arrayProps={["initialDepartments","possibleHeads"]} objectProps={["departmentData","id","name","description","headId","companyId"]} />} />
+      <Route path="/admin/:slug/departments" element={<SmartAdminComponentHost Component={LazyMod_55} arrayProps={["initialDepartments", "possibleHeads"]} objectProps={["departmentData", "id", "name", "description", "headId", "companyId"]} />} />
       <Route path="/admin/:slug/document-settings" element={<SmartAdminComponentHost Component={LazyMod_56} />} />
       <Route path="/admin/:slug/documents-ai" element={<SmartAdminComponentHost Component={LazyMod_57} />} />
-      <Route path="/admin/:slug/donations" element={<SmartAdminComponentHost Component={LazyMod_58} arrayProps={["donationsData","donorsData","projectsData","campaignsData"]} />} />
+      <Route path="/admin/:slug/donations" element={<SmartAdminComponentHost Component={LazyMod_58} arrayProps={["donationsData", "donorsData", "projectsData", "campaignsData"]} />} />
       <Route path="/admin/:slug/donors" element={<SmartAdminComponentHost Component={LazyMod_59} arrayProps={["initialDonors"]} />} />
       <Route path="/admin/:slug/ebooks" element={<SmartAdminComponentHost Component={LazyMod_60} />} />
       <Route path="/admin/:slug/email" element={<SmartAdminComponentHost Component={LazyMod_61} />} />
@@ -547,10 +558,10 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/etims" element={<SmartAdminComponentHost Component={LazyMod_63} />} />
       <Route path="/admin/:slug/exam-categories" element={<SmartAdminComponentHost Component={LazyMod_64} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/exams/:examId/grades" element={<SmartAdminComponentHost Component={LazyMod_65} arrayProps={["initialStudents"]} />} />
-      <Route path="/admin/:slug/exams/:examId/questions" element={<SmartAdminComponentHost Component={LazyMod_66} arrayProps={["initialQuestions"]} objectProps={["question","questionData"]} />} />
+      <Route path="/admin/:slug/exams/:examId/questions" element={<SmartAdminComponentHost Component={LazyMod_66} arrayProps={["initialQuestions"]} objectProps={["question", "questionData"]} />} />
       <Route path="/admin/:slug/exams/:examId/submissions" element={<SmartAdminComponentHost Component={LazyMod_67} arrayProps={["initialSubmissions"]} objectProps={["submissionData"]} />} />
       <Route path="/admin/:slug/fee-expenses" element={<SmartAdminComponentHost Component={LazyMod_68} arrayProps={["initialExpenses"]} />} />
-      <Route path="/admin/:slug/fee-items" element={<SmartAdminComponentHost Component={LazyMod_69} arrayProps={["initialFeeItems","initialFeeItemsData","allAcademicLevels","allClassrooms"]} />} />
+      <Route path="/admin/:slug/fee-items" element={<SmartAdminComponentHost Component={LazyMod_69} arrayProps={["initialFeeItems", "initialFeeItemsData", "allAcademicLevels", "allClassrooms"]} />} />
       <Route path="/admin/:slug/fee-profit-loss" element={<SmartAdminComponentHost Component={LazyMod_70} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/fee-structure" element={<SmartAdminComponentHost Component={LazyMod_71} arrayProps={["initialStructures"]} />} />
       <Route path="/admin/:slug/finance-appointments" element={<SmartAdminComponentHost Component={LazyMod_72} />} />
@@ -567,45 +578,45 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/finance-team-public" element={<SmartAdminComponentHost Component={LazyMod_83} />} />
       <Route path="/admin/:slug/finance-testimonials" element={<SmartAdminComponentHost Component={LazyMod_84} />} />
       <Route path="/admin/:slug/fitness-bookings" element={<SmartAdminComponentHost Component={LazyMod_85} />} />
-      <Route path="/admin/:slug/fitness-check-in" element={<SmartAdminComponentHost Component={LazyMod_86} arrayProps={["locations","members","initialCheckIns"]} objectProps={["user"]} />} />
+      <Route path="/admin/:slug/fitness-check-in" element={<SmartAdminComponentHost Component={LazyMod_86} arrayProps={["locations", "members", "initialCheckIns"]} objectProps={["user"]} />} />
       <Route path="/admin/:slug/fitness-check-in/kiosk" element={<SmartAdminComponentHost Component={LazyMod_87} arrayProps={["locations"]} />} />
       <Route path="/admin/:slug/fitness-classes" element={<SmartAdminComponentHost Component={LazyMod_88} />} />
       <Route path="/admin/:slug/fitness-classes/:programId" element={<SmartAdminComponentHost Component={LazyMod_89} />} />
       <Route path="/admin/:slug/fitness-clients" element={<SmartAdminComponentHost Component={LazyMod_90} />} />
       <Route path="/admin/:slug/fitness-dashboard" element={<SmartAdminComponentHost Component={LazyMod_91} />} />
-      <Route path="/admin/:slug/fitness-equipment" element={<SmartAdminComponentHost Component={LazyMod_92} arrayProps={["initialEquipment","locations"]} />} />
-      <Route path="/admin/:slug/fitness-listings" element={<SmartAdminComponentHost Component={LazyMod_93} arrayProps={["productsData","categoriesData"]} objectProps={["pagination"]} />} />
+      <Route path="/admin/:slug/fitness-equipment" element={<SmartAdminComponentHost Component={LazyMod_92} arrayProps={["initialEquipment", "locations"]} />} />
+      <Route path="/admin/:slug/fitness-listings" element={<SmartAdminComponentHost Component={LazyMod_93} arrayProps={["productsData", "categoriesData"]} objectProps={["pagination"]} />} />
       <Route path="/admin/:slug/fitness-locations" element={<SmartAdminComponentHost Component={LazyMod_94} />} />
-      <Route path="/admin/:slug/fitness-memberships" element={<SmartAdminComponentHost Component={LazyMod_95} arrayProps={["initialPlans","initialMemberships","members","locations"]} />} />
+      <Route path="/admin/:slug/fitness-memberships" element={<SmartAdminComponentHost Component={LazyMod_95} arrayProps={["initialPlans", "initialMemberships", "members", "locations"]} />} />
       <Route path="/admin/:slug/fitness-notifications" element={<SmartAdminComponentHost Component={LazyMod_96} />} />
-      <Route path="/admin/:slug/fitness-pos" element={<SmartAdminComponentHost Component={LazyMod_97} arrayProps={["initialProducts","initialCategories","initialStaff"]} objectProps={["initialCompanyInfo"]} />} />
+      <Route path="/admin/:slug/fitness-pos" element={<SmartAdminComponentHost Component={LazyMod_97} arrayProps={["initialProducts", "initialCategories", "initialStaff"]} objectProps={["initialCompanyInfo"]} />} />
       <Route path="/admin/:slug/fitness-reports" element={<SmartAdminComponentHost Component={LazyMod_98} objectProps={["reports"]} />} />
       <Route path="/admin/:slug/fitness-settings" element={<SmartAdminComponentHost Component={LazyMod_99} objectProps={["initialSettings"]} />} />
-      <Route path="/admin/:slug/fitness-trainer-portal" element={<SmartAdminComponentHost Component={LazyMod_100} arrayProps={["allTrainers","initialBookings","initialPlans","members"]} />} />
+      <Route path="/admin/:slug/fitness-trainer-portal" element={<SmartAdminComponentHost Component={LazyMod_100} arrayProps={["allTrainers", "initialBookings", "initialPlans", "members"]} />} />
       <Route path="/admin/:slug/fitness-trainers" element={<SmartAdminComponentHost Component={LazyMod_101} />} />
       <Route path="/admin/:slug/fitness-virtual-tours" element={<SmartAdminComponentHost Component={LazyMod_102} />} />
-      <Route path="/admin/:slug/fitness-workouts" element={<SmartAdminComponentHost Component={LazyMod_103} arrayProps={["initialExercises","initialPlans","members","trainers"]} />} />
+      <Route path="/admin/:slug/fitness-workouts" element={<SmartAdminComponentHost Component={LazyMod_103} arrayProps={["initialExercises", "initialPlans", "members", "trainers"]} />} />
       <Route path="/admin/:slug/gallery" element={<SmartAdminComponentHost Component={LazyMod_104} />} />
       <Route path="/admin/:slug/governance" element={<SmartAdminComponentHost Component={LazyMod_105} />} />
-      <Route path="/admin/:slug/grading-report-card" element={<SmartAdminComponentHost Component={LazyMod_106} arrayProps={["initialClassrooms","initialTerms"]} />} />
+      <Route path="/admin/:slug/grading-report-card" element={<SmartAdminComponentHost Component={LazyMod_106} arrayProps={["initialClassrooms", "initialTerms"]} />} />
       <Route path="/admin/:slug/grants" element={<SmartAdminComponentHost Component={LazyMod_107} />} />
       <Route path="/admin/:slug/health-doctors" element={<SmartAdminComponentHost Component={LazyMod_108} />} />
       <Route path="/admin/:slug/health-inventory" element={<SmartAdminComponentHost Component={LazyMod_109} />} />
       <Route path="/admin/:slug/health-lab" element={<SmartAdminComponentHost Component={LazyMod_110} />} />
       <Route path="/admin/:slug/health-referrals" element={<SmartAdminComponentHost Component={LazyMod_111} />} />
       <Route path="/admin/:slug/health-reports" element={<SmartAdminComponentHost Component={LazyMod_112} />} />
-      <Route path="/admin/:slug/health-services" element={<SmartAdminComponentHost Component={LazyMod_113} arrayProps={["initialServices","children"]} />} />
+      <Route path="/admin/:slug/health-services" element={<SmartAdminComponentHost Component={LazyMod_113} arrayProps={["initialServices", "children"]} />} />
       <Route path="/admin/:slug/health-settings" element={<SmartAdminComponentHost Component={LazyMod_114} objectProps={["initialSettings"]} />} />
-      <Route path="/admin/:slug/health-staff" element={<SmartAdminComponentHost Component={LazyMod_115} arrayProps={["initialStaff","children"]} />} />
+      <Route path="/admin/:slug/health-staff" element={<SmartAdminComponentHost Component={LazyMod_115} arrayProps={["initialStaff", "children"]} />} />
       <Route path="/admin/:slug/hostel-blocks" element={<SmartAdminComponentHost Component={LazyMod_116} arrayProps={["initialBlocks"]} />} />
       <Route path="/admin/:slug/hostel-fee-management" element={<SmartAdminComponentHost Component={LazyMod_117} />} />
-      <Route path="/admin/:slug/hostel-floor-plan" element={<SmartAdminComponentHost Component={LazyMod_118} arrayProps={["initialRooms","blocks"]} />} />
+      <Route path="/admin/:slug/hostel-floor-plan" element={<SmartAdminComponentHost Component={LazyMod_118} arrayProps={["initialRooms", "blocks"]} />} />
       <Route path="/admin/:slug/hostel-inventory" element={<SmartAdminComponentHost Component={LazyMod_119} arrayProps={["initialItems"]} />} />
-      <Route path="/admin/:slug/hostel-maintenance-requests" element={<SmartAdminComponentHost Component={LazyMod_120} arrayProps={["initialTickets","rooms"]} />} />
+      <Route path="/admin/:slug/hostel-maintenance-requests" element={<SmartAdminComponentHost Component={LazyMod_120} arrayProps={["initialTickets", "rooms"]} />} />
       <Route path="/admin/:slug/hostel-reports" element={<SmartAdminComponentHost Component={LazyMod_121} />} />
       <Route path="/admin/:slug/hostel-residents" element={<SmartAdminComponentHost Component={LazyMod_122} arrayProps={["initialResidents"]} />} />
-      <Route path="/admin/:slug/hostel-room-assignments" element={<SmartAdminComponentHost Component={LazyMod_123} arrayProps={["initialUnassigned","initialRooms"]} />} />
-      <Route path="/admin/:slug/hostel-rooms" element={<SmartAdminComponentHost Component={LazyMod_124} arrayProps={["initialBlocks","initiablocks"]} />} />
+      <Route path="/admin/:slug/hostel-room-assignments" element={<SmartAdminComponentHost Component={LazyMod_123} arrayProps={["initialUnassigned", "initialRooms"]} />} />
+      <Route path="/admin/:slug/hostel-rooms" element={<SmartAdminComponentHost Component={LazyMod_124} arrayProps={["initialBlocks", "initiablocks"]} />} />
       <Route path="/admin/:slug/hostel-staff" element={<SmartAdminComponentHost Component={LazyMod_125} arrayProps={["initialStaff"]} />} />
       <Route path="/admin/:slug/hostel-visitors" element={<SmartAdminComponentHost Component={LazyMod_126} arrayProps={["initialLogs"]} />} />
       <Route path="/admin/:slug/impact" element={<SmartAdminComponentHost Component={LazyMod_127} />} />
@@ -614,34 +625,34 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/inventory-assets-overview" element={<SmartAdminComponentHost Component={LazyMod_16} arrayProps={["initialAssets"]} />} />
       <Route path="/admin/:slug/inventory-audits" element={<SmartAdminComponentHost Component={LazyMod_129} arrayProps={["initialRecords"]} />} />
       <Route path="/admin/:slug/inventory-categories" element={<SmartAdminComponentHost Component={LazyMod_130} arrayProps={["initialCategories"]} />} />
-      <Route path="/admin/:slug/inventory-dashboard" element={<SmartAdminComponentHost Component={LazyMod_131} arrayProps={["alerts","categories"]} objectProps={["stats"]} />} />
+      <Route path="/admin/:slug/inventory-dashboard" element={<SmartAdminComponentHost Component={LazyMod_131} arrayProps={["alerts", "categories"]} objectProps={["stats"]} />} />
       <Route path="/admin/:slug/inventory-depreciation-schedules" element={<SmartAdminComponentHost Component={LazyMod_16} arrayProps={["initialAssets"]} />} />
       <Route path="/admin/:slug/inventory-items" element={<SmartAdminComponentHost Component={LazyMod_132} arrayProps={["initialItems"]} />} />
       <Route path="/admin/:slug/inventory-maintenance-records" element={<SmartAdminComponentHost Component={LazyMod_133} arrayProps={["initialTasks"]} />} />
       <Route path="/admin/:slug/inventory-purchase-orders" element={<SmartAdminComponentHost Component={LazyMod_134} />} />
-      <Route path="/admin/:slug/inventory-reports" element={<SmartAdminComponentHost Component={LazyMod_135} arrayProps={["initialKpis","categories"]} />} />
+      <Route path="/admin/:slug/inventory-reports" element={<SmartAdminComponentHost Component={LazyMod_135} arrayProps={["initialKpis", "categories"]} />} />
       <Route path="/admin/:slug/inventory-suppliers" element={<SmartAdminComponentHost Component={LazyMod_136} />} />
       <Route path="/admin/:slug/inventory/audit" element={<SmartAdminComponentHost Component={LazyMod_137} />} />
       <Route path="/admin/:slug/inventory/labels" element={<SmartAdminComponentHost Component={LazyMod_138} />} />
       <Route path="/admin/:slug/inventory/stock-transfer" element={<SmartAdminComponentHost Component={LazyMod_139} />} />
       <Route path="/admin/:slug/leads" element={<DynamicSlugRedirect targetSubPath="salesleads" />} />
-      <Route path="/admin/:slug/learn/:courseId" element={<SmartAdminComponentHost Component={LazyMod_140} arrayProps={["modules","materials","assignments","questions","options"]} objectProps={["data","course","enrollment","certificate"]} />} />
-      <Route path="/admin/:slug/learning-paths" element={<SmartAdminComponentHost Component={LazyMod_141} arrayProps={["courses","initialSessions"]} />} />
-      <Route path="/admin/:slug/lessons" element={<SmartAdminComponentHost Component={LazyMod_142} arrayProps={["initialTimetable","allCourses","allEducators","allAcademicLevels","allClassrooms"]} />} />
+      <Route path="/admin/:slug/learn/:courseId" element={<SmartAdminComponentHost Component={LazyMod_140} arrayProps={["modules", "materials", "assignments", "questions", "options"]} objectProps={["data", "course", "enrollment", "certificate"]} />} />
+      <Route path="/admin/:slug/learning-paths" element={<SmartAdminComponentHost Component={LazyMod_141} arrayProps={["courses", "initialSessions"]} />} />
+      <Route path="/admin/:slug/lessons" element={<SmartAdminComponentHost Component={LazyMod_142} arrayProps={["initialTimetable", "allCourses", "allEducators", "allAcademicLevels", "allClassrooms"]} />} />
       <Route path="/admin/:slug/library-acquisitions" element={<SmartAdminComponentHost Component={LazyMod_143} arrayProps={["initialOrders"]} />} />
       <Route path="/admin/:slug/library-books" element={<SmartAdminComponentHost Component={LazyMod_144} arrayProps={["initialBooks"]} />} />
       <Route path="/admin/:slug/library-books-categories" element={<SmartAdminComponentHost Component={LazyMod_145} arrayProps={["initialCategories"]} />} />
       <Route path="/admin/:slug/library-fines" element={<SmartAdminComponentHost Component={LazyMod_146} arrayProps={["initialFines"]} />} />
       <Route path="/admin/:slug/library-inventory" element={<SmartAdminComponentHost Component={LazyMod_147} arrayProps={["initialItems"]} />} />
-      <Route path="/admin/:slug/library-issuance-records" element={<SmartAdminComponentHost Component={LazyMod_148} arrayProps={["initialRecords","books","members"]} />} />
+      <Route path="/admin/:slug/library-issuance-records" element={<SmartAdminComponentHost Component={LazyMod_148} arrayProps={["initialRecords", "books", "members"]} />} />
       <Route path="/admin/:slug/library-maintenance" element={<SmartAdminComponentHost Component={LazyMod_149} />} />
-      <Route path="/admin/:slug/library-members" element={<SmartAdminComponentHost Component={LazyMod_150} arrayProps={["initialMembers","searchResults","setSearchResults"]} />} />
+      <Route path="/admin/:slug/library-members" element={<SmartAdminComponentHost Component={LazyMod_150} arrayProps={["initialMembers", "searchResults", "setSearchResults"]} />} />
       <Route path="/admin/:slug/library-reports" element={<SmartAdminComponentHost Component={LazyMod_151} objectProps={["initialStats"]} />} />
       <Route path="/admin/:slug/library-reservations" element={<SmartAdminComponentHost Component={LazyMod_152} arrayProps={["initialReservations"]} />} />
       <Route path="/admin/:slug/library-returns" element={<SmartAdminComponentHost Component={LazyMod_153} arrayProps={["initialHistory"]} />} />
-      <Route path="/admin/:slug/library-suppliers" element={<SmartAdminComponentHost Component={LazyMod_154} arrayProps={["initialSuppliers","initialCategories"]} />} />
+      <Route path="/admin/:slug/library-suppliers" element={<SmartAdminComponentHost Component={LazyMod_154} arrayProps={["initialSuppliers", "initialCategories"]} />} />
       <Route path="/admin/:slug/library-suppliers-categories" element={<SmartAdminComponentHost Component={LazyMod_155} arrayProps={["initialCategories"]} />} />
-      <Route path="/admin/:slug/listings" element={<SmartAdminComponentHost Component={LazyMod_156} arrayProps={["productsData","categoriesData"]} />} />
+      <Route path="/admin/:slug/listings" element={<SmartAdminComponentHost Component={LazyMod_156} arrayProps={["productsData", "categoriesData"]} />} />
       <Route path="/admin/:slug/locat" element={<SmartAdminComponentHost Component={LazyMod_157} />} />
       <Route path="/admin/:slug/locations" element={<SmartAdminComponentHost Component={LazyMod_158} arrayProps={["initialLocations"]} />} />
       <Route path="/admin/:slug/logistics-billing" element={<SmartAdminComponentHost Component={LazyMod_159} />} />
@@ -652,10 +663,10 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/logistics-tracking" element={<SmartAdminComponentHost Component={LazyMod_164} />} />
       <Route path="/admin/:slug/logistics-vehicles" element={<SmartAdminComponentHost Component={LazyMod_165} />} />
       <Route path="/admin/:slug/loyalty" element={<SmartAdminComponentHost Component={LazyMod_166} />} />
-      <Route path="/admin/:slug/manage-attendees" element={<SmartAdminComponentHost Component={LazyMod_167} arrayProps={["initialAttendees","eventsList"]} />} />
+      <Route path="/admin/:slug/manage-attendees" element={<SmartAdminComponentHost Component={LazyMod_167} arrayProps={["initialAttendees", "eventsList"]} />} />
       <Route path="/admin/:slug/manage-check-in" element={<SmartAdminComponentHost Component={LazyMod_168} arrayProps={["initialEvents"]} />} />
-      <Route path="/admin/:slug/manage-event-orders" element={<SmartAdminComponentHost Component={LazyMod_169} arrayProps={["initialOrders","allOrganizers"]} />} />
-      <Route path="/admin/:slug/manage-events" element={<SmartAdminComponentHost Component={LazyMod_170} arrayProps={["allOrganizers","allEvents"]} />} />
+      <Route path="/admin/:slug/manage-event-orders" element={<SmartAdminComponentHost Component={LazyMod_169} arrayProps={["initialOrders", "allOrganizers"]} />} />
+      <Route path="/admin/:slug/manage-events" element={<SmartAdminComponentHost Component={LazyMod_170} arrayProps={["allOrganizers", "allEvents"]} />} />
       <Route path="/admin/:slug/manage-tickets" element={<SmartAdminComponentHost Component={LazyMod_171} arrayProps={["events"]} />} />
       <Route path="/admin/:slug/marketing" element={<SmartAdminComponentHost Component={LazyMod_172} />} />
       <Route path="/admin/:slug/marketplace-gh" element={<SmartAdminComponentHost Component={LazyMod_173} />} />
@@ -675,14 +686,14 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/media-featured-picks" element={<SmartAdminComponentHost Component={LazyMod_181} />} />
       <Route path="/admin/:slug/media-gallery" element={<SmartAdminComponentHost Component={LazyMod_182} />} />
       <Route path="/admin/:slug/media-library" element={<SmartAdminComponentHost Component={LazyMod_183} />} />
-      <Route path="/admin/:slug/media-schedule" element={<SmartAdminComponentHost Component={LazyMod_184} arrayProps={["photoAlbums","videoAlbums"]} />} />
+      <Route path="/admin/:slug/media-schedule" element={<SmartAdminComponentHost Component={LazyMod_184} arrayProps={["photoAlbums", "videoAlbums"]} />} />
       <Route path="/admin/:slug/media-sponsors" element={<SmartAdminComponentHost Component={LazyMod_185} />} />
       <Route path="/admin/:slug/media-subscriptions" element={<SmartAdminComponentHost Component={LazyMod_186} />} />
       <Route path="/admin/:slug/media-users" element={<SmartAdminComponentHost Component={LazyMod_187} />} />
       <Route path="/admin/:slug/media-videos" element={<SmartAdminComponentHost Component={LazyMod_188} arrayProps={["onSubmit"]} />} />
       <Route path="/admin/:slug/members" element={<SmartAdminComponentHost Component={LazyMod_189} arrayProps={["initialMembers"]} />} />
-      <Route path="/admin/:slug/messages" element={<SmartAdminComponentHost Component={LazyMod_190} arrayProps={["initialConversations","allUsers","recipientIds"]} objectProps={["onSend","messageType"]} />} />
-      <Route path="/admin/:slug/mymarketplace" element={<SmartAdminComponentHost Component={LazyMod_191} arrayProps={["productsData","categoriesData"]} objectProps={["pagination","searchParams"]} />} />
+      <Route path="/admin/:slug/messages" element={<SmartAdminComponentHost Component={LazyMod_190} arrayProps={["initialConversations", "allUsers", "recipientIds"]} objectProps={["onSend", "messageType"]} />} />
+      <Route path="/admin/:slug/mymarketplace" element={<SmartAdminComponentHost Component={LazyMod_191} arrayProps={["productsData", "categoriesData"]} objectProps={["pagination", "searchParams"]} />} />
       <Route path="/admin/:slug/nonprofit-reports" element={<SmartAdminComponentHost Component={LazyMod_192} />} />
       <Route path="/admin/:slug/nonprofit-settings" element={<SmartAdminComponentHost Component={LazyMod_193} />} />
       <Route path="/admin/:slug/notifications" element={<SmartAdminComponentHost Component={LazyMod_194} objectProps={["company"]} />} />
@@ -700,7 +711,7 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/parentmessages" element={<SmartAdminComponentHost Component={LazyMod_206} />} />
       <Route path="/admin/:slug/parentresources" element={<SmartAdminComponentHost Component={LazyMod_207} />} />
       <Route path="/admin/:slug/parents" element={<SmartAdminComponentHost Component={LazyMod_208} arrayProps={["initialParents"]} />} />
-      <Route path="/admin/:slug/pay-links" element={<SmartAdminComponentHost Component={LazyMod_209} arrayProps={["initialLinks","products"]} />} />
+      <Route path="/admin/:slug/pay-links" element={<SmartAdminComponentHost Component={LazyMod_209} arrayProps={["initialLinks", "products"]} />} />
       <Route path="/admin/:slug/pdf-editor" element={<SmartAdminComponentHost Component={LazyMod_210} />} />
       <Route path="/admin/:slug/play" element={<SmartAdminComponentHost Component={LazyMod_211} />} />
       <Route path="/admin/:slug/play/drawing" element={<SmartAdminComponentHost Component={LazyMod_212} />} />
@@ -713,12 +724,12 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/play/sing-along/:songId" element={<SmartAdminComponentHost Component={LazyMod_219} />} />
       <Route path="/admin/:slug/play/story-time" element={<SmartAdminComponentHost Component={LazyMod_220} />} />
       <Route path="/admin/:slug/play/story-time/:storyId" element={<SmartAdminComponentHost Component={LazyMod_221} />} />
-      <Route path="/admin/:slug/podcast" element={<SmartAdminComponentHost Component={LazyMod_222} arrayProps={["podcastsData","categoriesData"]} />} />
+      <Route path="/admin/:slug/podcast" element={<SmartAdminComponentHost Component={LazyMod_222} arrayProps={["podcastsData", "categoriesData"]} />} />
       <Route path="/admin/:slug/programs" element={<SmartAdminComponentHost Component={LazyMod_223} />} />
-      <Route path="/admin/:slug/projects" element={<SmartAdminComponentHost Component={LazyMod_224} arrayProps={["projectsData","children"]} />} />
+      <Route path="/admin/:slug/projects" element={<SmartAdminComponentHost Component={LazyMod_224} arrayProps={["projectsData", "children"]} />} />
       <Route path="/admin/:slug/promotions" element={<SmartAdminComponentHost Component={LazyMod_225} arrayProps={["initialPromotions"]} />} />
       <Route path="/admin/:slug/promotions/:id" element={<SmartAdminComponentHost Component={LazyMod_226} />} />
-      <Route path="/admin/:slug/properties" element={<SmartAdminComponentHost Component={LazyMod_227} arrayProps={["initialProperties","initialCategories","initialLocations"]} />} />
+      <Route path="/admin/:slug/properties" element={<SmartAdminComponentHost Component={LazyMod_227} arrayProps={["initialProperties", "initialCategories", "initialLocations"]} />} />
       <Route path="/admin/:slug/properties-agents" element={<SmartAdminComponentHost Component={LazyMod_228} arrayProps={["initialAgents"]} objectProps={["agent"]} />} />
       <Route path="/admin/:slug/properties-categories" element={<SmartAdminComponentHost Component={LazyMod_229} />} />
       <Route path="/admin/:slug/properties-dashboard" element={<SmartAdminComponentHost Component={LazyMod_230} />} />
@@ -726,33 +737,33 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/properties-inquiries" element={<SmartAdminComponentHost Component={LazyMod_232} arrayProps={["initialInquiries"]} />} />
       <Route path="/admin/:slug/properties-locations" element={<SmartAdminComponentHost Component={LazyMod_233} />} />
       <Route path="/admin/:slug/properties-media" element={<SmartAdminComponentHost Component={LazyMod_234} />} />
-      <Route path="/admin/:slug/properties-offers" element={<SmartAdminComponentHost Component={LazyMod_235} arrayProps={["initialOffers","allProperties","allClients","allAgents"]} />} />
+      <Route path="/admin/:slug/properties-offers" element={<SmartAdminComponentHost Component={LazyMod_235} arrayProps={["initialOffers", "allProperties", "allClients", "allAgents"]} />} />
       <Route path="/admin/:slug/properties-promotions" element={<SmartAdminComponentHost Component={LazyMod_236} />} />
       <Route path="/admin/:slug/properties-reports" element={<SmartAdminComponentHost Component={LazyMod_237} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/properties-settings" element={<SmartAdminComponentHost Component={LazyMod_238} objectProps={["initialSettings"]} />} />
-      <Route path="/admin/:slug/properties-showings" element={<SmartAdminComponentHost Component={LazyMod_239} arrayProps={["initialShowings","allProperties","allClients","allAgents"]} />} />
+      <Route path="/admin/:slug/properties-showings" element={<SmartAdminComponentHost Component={LazyMod_239} arrayProps={["initialShowings", "allProperties", "allClients", "allAgents"]} />} />
       <Route path="/admin/:slug/properties-testimonials" element={<SmartAdminComponentHost Component={LazyMod_240} />} />
       <Route path="/admin/:slug/properties-virtual-tours" element={<SmartAdminComponentHost Component={LazyMod_241} />} />
-      <Route path="/admin/:slug/property-blocks" element={<SmartAdminComponentHost Component={LazyMod_242} arrayProps={["initialBlocks","initialMarketPlace"]} />} />
-      <Route path="/admin/:slug/property-fee-management" element={<SmartAdminComponentHost Component={LazyMod_243} arrayProps={["initialFees","activeMembers","rooms","analytics"]} />} />
+      <Route path="/admin/:slug/property-blocks" element={<SmartAdminComponentHost Component={LazyMod_242} arrayProps={["initialBlocks", "initialMarketPlace"]} />} />
+      <Route path="/admin/:slug/property-fee-management" element={<SmartAdminComponentHost Component={LazyMod_243} arrayProps={["initialFees", "activeMembers", "rooms", "analytics"]} />} />
       <Route path="/admin/:slug/property-inventory" element={<SmartAdminComponentHost Component={LazyMod_244} arrayProps={["initialItems"]} />} />
-      <Route path="/admin/:slug/property-leases" element={<SmartAdminComponentHost Component={LazyMod_245} arrayProps={["initialLeases","initialOwners","initialDeposits","initialExpenses","initialInspections","rooms","members"]} />} />
-      <Route path="/admin/:slug/property-maintenance-requests" element={<SmartAdminComponentHost Component={LazyMod_246} arrayProps={["initialTickets","rooms"]} />} />
+      <Route path="/admin/:slug/property-leases" element={<SmartAdminComponentHost Component={LazyMod_245} arrayProps={["initialLeases", "initialOwners", "initialDeposits", "initialExpenses", "initialInspections", "rooms", "members"]} />} />
+      <Route path="/admin/:slug/property-maintenance-requests" element={<SmartAdminComponentHost Component={LazyMod_246} arrayProps={["initialTickets", "rooms"]} />} />
       <Route path="/admin/:slug/property-reports" element={<SmartAdminComponentHost Component={LazyMod_237} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/property-residents" element={<SmartAdminComponentHost Component={LazyMod_247} arrayProps={["initialResidents"]} />} />
       <Route path="/admin/:slug/property-room-assignments" element={<SmartAdminComponentHost Component={LazyMod_248} arrayProps={["initialRooms"]} />} />
-      <Route path="/admin/:slug/property-rooms" element={<SmartAdminComponentHost Component={LazyMod_249} arrayProps={["initiablocks","initialProperties"]} />} />
+      <Route path="/admin/:slug/property-rooms" element={<SmartAdminComponentHost Component={LazyMod_249} arrayProps={["initiablocks", "initialProperties"]} />} />
       <Route path="/admin/:slug/property-staff" element={<SmartAdminComponentHost Component={LazyMod_250} arrayProps={["initialStaff"]} />} />
       <Route path="/admin/:slug/property-visitors" element={<SmartAdminComponentHost Component={LazyMod_251} arrayProps={["initialLogs"]} />} />
-      <Route path="/admin/:slug/report-card/:studentId" element={<SmartAdminComponentHost Component={LazyMod_252} arrayProps={["studentIds","totalStudents"]} />} />
-      <Route path="/admin/:slug/report-card/class/:className" element={<SmartAdminComponentHost Component={LazyMod_252} arrayProps={["studentIds","totalStudents"]} />} />
+      <Route path="/admin/:slug/report-card/:studentId" element={<SmartAdminComponentHost Component={LazyMod_252} arrayProps={["studentIds", "totalStudents"]} />} />
+      <Route path="/admin/:slug/report-card/class/:className" element={<SmartAdminComponentHost Component={LazyMod_252} arrayProps={["studentIds", "totalStudents"]} />} />
       <Route path="/admin/:slug/resources" element={<SmartAdminComponentHost Component={LazyMod_253} />} />
-      <Route path="/admin/:slug/results" element={<SmartAdminComponentHost Component={LazyMod_254} arrayProps={["initialSubmissions","allExams","allStudents","allCourses","allEducators"]} objectProps={["submissionData"]} />} />
-      <Route path="/admin/:slug/riders" element={<SmartAdminComponentHost Component={LazyMod_255} arrayProps={["ridersData"]} objectProps={["rider","params"]} />} />
-      <Route path="/admin/:slug/saas-billing" element={<SmartAdminComponentHost Component={LazyMod_256} arrayProps={["transactions","invoices","totalTransactionItems","totalInvoiceItems"]} />} />
-      <Route path="/admin/:slug/saas-dashboard" element={<SmartAdminComponentHost Component={LazyMod_257} arrayProps={["recentActivities","latestReviews"]} objectProps={["stats"]} />} />
-      <Route path="/admin/:slug/saas-plans" element={<SmartAdminComponentHost Component={LazyMod_258} arrayProps={["plans","initialSubscriptions"]} />} />
-      <Route path="/admin/:slug/saas-users" element={<SmartAdminComponentHost Component={LazyMod_259} arrayProps={["users","totalItems"]} />} />
+      <Route path="/admin/:slug/results" element={<SmartAdminComponentHost Component={LazyMod_254} arrayProps={["initialSubmissions", "allExams", "allStudents", "allCourses", "allEducators"]} objectProps={["submissionData"]} />} />
+      <Route path="/admin/:slug/riders" element={<SmartAdminComponentHost Component={LazyMod_255} arrayProps={["ridersData"]} objectProps={["rider", "params"]} />} />
+      <Route path="/admin/:slug/saas-billing" element={<SmartAdminComponentHost Component={LazyMod_256} arrayProps={["transactions", "invoices", "totalTransactionItems", "totalInvoiceItems"]} />} />
+      <Route path="/admin/:slug/saas-dashboard" element={<SmartAdminComponentHost Component={LazyMod_257} arrayProps={["recentActivities", "latestReviews"]} objectProps={["stats"]} />} />
+      <Route path="/admin/:slug/saas-plans" element={<SmartAdminComponentHost Component={LazyMod_258} arrayProps={["plans", "initialSubscriptions"]} />} />
+      <Route path="/admin/:slug/saas-users" element={<SmartAdminComponentHost Component={LazyMod_259} arrayProps={["users", "totalItems"]} />} />
       <Route path="/admin/:slug/sales" element={<SmartAdminComponentHost Component={LazyMod_260} arrayProps={["initialSales"]} />} />
       <Route path="/admin/:slug/sales-agents" element={<SmartAdminComponentHost Component={LazyMod_261} objectProps={["agent"]} />} />
       <Route path="/admin/:slug/salesleads" element={<SmartAdminComponentHost Component={LazyMod_262} />} />
@@ -768,14 +779,14 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/school-driver-trips" element={<SmartAdminComponentHost Component={LazyMod_272} />} />
       <Route path="/admin/:slug/school-driver-trips/history" element={<SmartAdminComponentHost Component={LazyMod_273} />} />
       <Route path="/admin/:slug/school-driver-vehicle" element={<SmartAdminComponentHost Component={LazyMod_274} />} />
-      <Route path="/admin/:slug/school-driver-vehicle/fuel" element={<SmartAdminComponentHost Component={LazyMod_275} arrayProps={["ridersData"]} objectProps={["rider","params"]} />} />
-      <Route path="/admin/:slug/school-driver-vehicle/maintenance" element={<SmartAdminComponentHost Component={LazyMod_276} arrayProps={["ridersData"]} objectProps={["rider","params"]} />} />
-      <Route path="/admin/:slug/school-events" element={<SmartAdminComponentHost Component={LazyMod_277} arrayProps={["initialEvents","allAcademicLevels","allCourses","allEducators","allStudents","allDepartments","allParents","allOrganizers"]} />} />
-      <Route path="/admin/:slug/school-events/:eventId/registrations" element={<SmartAdminComponentHost Component={LazyMod_278} arrayProps={["initialRegistrations","allUsers","allStudents"]} objectProps={["registrationData"]} />} />
-      <Route path="/admin/:slug/school-reports" element={<SmartAdminComponentHost Component={LazyMod_279} arrayProps={["upcomingEventsSummary","seriesData","categories","labels"]} objectProps={["overallStats","studentPerformanceData","staffReportsData","academicReportsData"]} />} />
-      <Route path="/admin/:slug/schoolAnnouncements" element={<SmartAdminComponentHost Component={LazyMod_280} arrayProps={["initialAnnouncements","allAcademicLevels","allCourses","allEducators","allStudents","allDepartments","allParents","allAuthors"]} />} />
+      <Route path="/admin/:slug/school-driver-vehicle/fuel" element={<SmartAdminComponentHost Component={LazyMod_275} arrayProps={["ridersData"]} objectProps={["rider", "params"]} />} />
+      <Route path="/admin/:slug/school-driver-vehicle/maintenance" element={<SmartAdminComponentHost Component={LazyMod_276} arrayProps={["ridersData"]} objectProps={["rider", "params"]} />} />
+      <Route path="/admin/:slug/school-events" element={<SmartAdminComponentHost Component={LazyMod_277} arrayProps={["initialEvents", "allAcademicLevels", "allCourses", "allEducators", "allStudents", "allDepartments", "allParents", "allOrganizers"]} />} />
+      <Route path="/admin/:slug/school-events/:eventId/registrations" element={<SmartAdminComponentHost Component={LazyMod_278} arrayProps={["initialRegistrations", "allUsers", "allStudents"]} objectProps={["registrationData"]} />} />
+      <Route path="/admin/:slug/school-reports" element={<SmartAdminComponentHost Component={LazyMod_279} arrayProps={["upcomingEventsSummary", "seriesData", "categories", "labels"]} objectProps={["overallStats", "studentPerformanceData", "staffReportsData", "academicReportsData"]} />} />
+      <Route path="/admin/:slug/schoolAnnouncements" element={<SmartAdminComponentHost Component={LazyMod_280} arrayProps={["initialAnnouncements", "allAcademicLevels", "allCourses", "allEducators", "allStudents", "allDepartments", "allParents", "allAuthors"]} />} />
       <Route path="/admin/:slug/search-analytics" element={<SmartAdminComponentHost Component={LazyMod_281} />} />
-      <Route path="/admin/:slug/servicepos" element={<SmartAdminComponentHost Component={LazyMod_97} arrayProps={["initialProducts","initialCategories","initialStaff"]} objectProps={["initialCompanyInfo"]} />} />
+      <Route path="/admin/:slug/servicepos" element={<SmartAdminComponentHost Component={LazyMod_97} arrayProps={["initialProducts", "initialCategories", "initialStaff"]} objectProps={["initialCompanyInfo"]} />} />
       <Route path="/admin/:slug/settings" element={<SmartAdminComponentHost Component={LazyMod_282} />} />
       <Route path="/admin/:slug/settings/ai-mascot" element={<SmartAdminComponentHost Component={LazyMod_283} />} />
       <Route path="/admin/:slug/showings" element={<SmartAdminComponentHost Component={LazyMod_284} />} />
@@ -784,8 +795,8 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/social/analytics" element={<SmartAdminComponentHost Component={LazyMod_286} objectProps={["initialProduct"]} />} />
       <Route path="/admin/:slug/social/calendar" element={<SmartAdminComponentHost Component={LazyMod_286} objectProps={["initialProduct"]} />} />
       <Route path="/admin/:slug/staff-departments" element={<SmartAdminComponentHost Component={LazyMod_287} arrayProps={["initialDepartments"]} />} />
-      <Route path="/admin/:slug/staff-leave-management" element={<SmartAdminComponentHost Component={LazyMod_288} arrayProps={["initialRequests","initialStaff"]} />} />
-      <Route path="/admin/:slug/staff-payroll" element={<SmartAdminComponentHost Component={LazyMod_289} arrayProps={["data","initialStaff"]} objectProps={["initialData","summary"]} />} />
+      <Route path="/admin/:slug/staff-leave-management" element={<SmartAdminComponentHost Component={LazyMod_288} arrayProps={["initialRequests", "initialStaff"]} />} />
+      <Route path="/admin/:slug/staff-payroll" element={<SmartAdminComponentHost Component={LazyMod_289} arrayProps={["data", "initialStaff"]} objectProps={["initialData", "summary"]} />} />
       <Route path="/admin/:slug/staff-performance-reviews" element={<SmartAdminComponentHost Component={LazyMod_290} arrayProps={["staffList"]} />} />
       <Route path="/admin/:slug/staff-recruitment" element={<SmartAdminComponentHost Component={LazyMod_291} />} />
       <Route path="/admin/:slug/staff-reports" element={<SmartAdminComponentHost Component={LazyMod_292} />} />
@@ -796,18 +807,18 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/store-transport-maintenance-records" element={<SmartAdminComponentHost Component={LazyMod_297} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/store-transport-reports" element={<SmartAdminComponentHost Component={LazyMod_161} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/store-transport-routes" element={<SmartAdminComponentHost Component={LazyMod_298} arrayProps={["initialRoutes"]} />} />
-      <Route path="/admin/:slug/store-transport-schedules" element={<SmartAdminComponentHost Component={LazyMod_299} arrayProps={["initialShifts","initialDrivers","initialRoutes","initialVehicles"]} />} />
+      <Route path="/admin/:slug/store-transport-schedules" element={<SmartAdminComponentHost Component={LazyMod_299} arrayProps={["initialShifts", "initialDrivers", "initialRoutes", "initialVehicles"]} />} />
       <Route path="/admin/:slug/store-transport-vehicles" element={<SmartAdminComponentHost Component={LazyMod_300} arrayProps={["initialVehicles"]} />} />
-      <Route path="/admin/:slug/storeclients" element={<SmartAdminComponentHost Component={LazyMod_301} arrayProps={["clientsData","children"]} />} />
+      <Route path="/admin/:slug/storeclients" element={<SmartAdminComponentHost Component={LazyMod_301} arrayProps={["clientsData", "children"]} />} />
       <Route path="/admin/:slug/student-exams" element={<SmartAdminComponentHost Component={LazyMod_302} arrayProps={["exams"]} />} />
       <Route path="/admin/:slug/student-id/:studentId" element={<SmartAdminComponentHost Component={LazyMod_303} />} />
       <Route path="/admin/:slug/student-portal" element={<SmartAdminComponentHost Component={LazyMod_304} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/studentassignments" element={<SmartAdminComponentHost Component={LazyMod_305} arrayProps={["initialAssignments"]} />} />
       <Route path="/admin/:slug/studentclasses" element={<SmartAdminComponentHost Component={LazyMod_306} arrayProps={["enrolledClasses"]} />} />
-      <Route path="/admin/:slug/studentgrades" element={<SmartAdminComponentHost Component={LazyMod_307} arrayProps={["initialCourseGrades","initialDetailedGrades"]} />} />
+      <Route path="/admin/:slug/studentgrades" element={<SmartAdminComponentHost Component={LazyMod_307} arrayProps={["initialCourseGrades", "initialDetailedGrades"]} />} />
       <Route path="/admin/:slug/studentmessages" element={<SmartAdminComponentHost Component={LazyMod_308} />} />
-      <Route path="/admin/:slug/studentresources" element={<SmartAdminComponentHost Component={LazyMod_309} arrayProps={["lessons","materials"]} />} />
-      <Route path="/admin/:slug/studentschedule" element={<SmartAdminComponentHost Component={LazyMod_310} arrayProps={["initialSchedule","initialEvents"]} />} />
+      <Route path="/admin/:slug/studentresources" element={<SmartAdminComponentHost Component={LazyMod_309} arrayProps={["lessons", "materials"]} />} />
+      <Route path="/admin/:slug/studentschedule" element={<SmartAdminComponentHost Component={LazyMod_310} arrayProps={["initialSchedule", "initialEvents"]} />} />
       <Route path="/admin/:slug/subjects" element={<SmartAdminComponentHost Component={LazyMod_311} arrayProps={["subjectData"]} />} />
       <Route path="/admin/:slug/subscriptionpayments" element={<SmartAdminComponentHost Component={LazyMod_312} arrayProps={["paymentsData"]} />} />
       <Route path="/admin/:slug/subscriptions" element={<SmartAdminComponentHost Component={LazyMod_313} />} />
@@ -818,12 +829,12 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/teacherassignments" element={<SmartAdminComponentHost Component={LazyMod_318} arrayProps={["assignmentData"]} />} />
       <Route path="/admin/:slug/teacherattendance" element={<SmartAdminComponentHost Component={LazyMod_319} />} />
       <Route path="/admin/:slug/teacherclasslist" element={<SmartAdminComponentHost Component={LazyMod_320} arrayProps={["assignedAcademicLevels"]} objectProps={["themeSettings"]} />} />
-      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-announcements" element={<SmartAdminComponentHost Component={LazyMod_321} arrayProps={["initialAnnouncements","allAcademicLevels","allCourses","allEducators","allStudents","allDepartments","allParents","allAuthors"]} objectProps={["announcementData"]} />} />
+      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-announcements" element={<SmartAdminComponentHost Component={LazyMod_321} arrayProps={["initialAnnouncements", "allAcademicLevels", "allCourses", "allEducators", "allStudents", "allDepartments", "allParents", "allAuthors"]} objectProps={["announcementData"]} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-attendance" element={<SmartAdminComponentHost Component={LazyMod_322} />} />
-      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-event" element={<SmartAdminComponentHost Component={LazyMod_323} arrayProps={["initialEvents","allAcademicLevels","allCourses","allEducators","allStudents","allDepartments","allParents","allOrganizers"]} />} />
-      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-event/:eventId/registrations" element={<SmartAdminComponentHost Component={LazyMod_324} arrayProps={["initialRegistrations","allUsers","allStudents"]} objectProps={["registrationData"]} />} />
+      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-event" element={<SmartAdminComponentHost Component={LazyMod_323} arrayProps={["initialEvents", "allAcademicLevels", "allCourses", "allEducators", "allStudents", "allDepartments", "allParents", "allOrganizers"]} />} />
+      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-event/:eventId/registrations" element={<SmartAdminComponentHost Component={LazyMod_324} arrayProps={["initialRegistrations", "allUsers", "allStudents"]} objectProps={["registrationData"]} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-reports" element={<SmartAdminComponentHost Component={LazyMod_325} />} />
-      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-schedule" element={<SmartAdminComponentHost Component={LazyMod_326} arrayProps={["initialTimetable","allCourses","allEducators","allAcademicLevels","allClassrooms"]} />} />
+      <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-schedule" element={<SmartAdminComponentHost Component={LazyMod_326} arrayProps={["initialTimetable", "allCourses", "allEducators", "allAcademicLevels", "allClassrooms"]} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/consolidated-grades" element={<SmartAdminComponentHost Component={LazyMod_327} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/generate-reports" element={<SmartAdminComponentHost Component={LazyMod_328} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/manage-assignments" element={<SmartAdminComponentHost Component={LazyMod_329} />} />
@@ -837,12 +848,12 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/teachersubjectlist/:courseId/attendance-report" element={<SmartAdminComponentHost Component={LazyMod_337} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/course-curriculum" element={<SmartAdminComponentHost Component={LazyMod_338} arrayProps={["initialModules"]} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/course-event" element={<SmartAdminComponentHost Component={LazyMod_339} arrayProps={["initialEvents"]} />} />
-      <Route path="/admin/:slug/teachersubjectlist/:courseId/course-grades" element={<SmartAdminComponentHost Component={LazyMod_340} arrayProps={["students","assessments"]} objectProps={["initialGrades"]} />} />
+      <Route path="/admin/:slug/teachersubjectlist/:courseId/course-grades" element={<SmartAdminComponentHost Component={LazyMod_340} arrayProps={["students", "assessments"]} objectProps={["initialGrades"]} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/course-reports" element={<SmartAdminComponentHost Component={LazyMod_341} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/course-resources" element={<SmartAdminComponentHost Component={LazyMod_342} />} />
-      <Route path="/admin/:slug/teachersubjectlist/:courseId/course-schedule" element={<SmartAdminComponentHost Component={LazyMod_343} arrayProps={["initialSchedule","initialEvents"]} />} />
+      <Route path="/admin/:slug/teachersubjectlist/:courseId/course-schedule" element={<SmartAdminComponentHost Component={LazyMod_343} arrayProps={["initialSchedule", "initialEvents"]} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/generate-course-reports" element={<SmartAdminComponentHost Component={LazyMod_344} />} />
-      <Route path="/admin/:slug/teachersubjectlist/:courseId/manage-course-assignments" element={<SmartAdminComponentHost Component={LazyMod_345} arrayProps={["initialAssignments"]} objectProps={["editingAssignment","form","setForm"]} />} />
+      <Route path="/admin/:slug/teachersubjectlist/:courseId/manage-course-assignments" element={<SmartAdminComponentHost Component={LazyMod_345} arrayProps={["initialAssignments"]} objectProps={["editingAssignment", "form", "setForm"]} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/manage-course-assignments/:assignmentId/questions" element={<SmartAdminComponentHost Component={LazyMod_346} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/manage-course-assignments/:assignmentId/submissions" element={<SmartAdminComponentHost Component={LazyMod_347} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/manage-course-exams" element={<SmartAdminComponentHost Component={LazyMod_348} arrayProps={["initialExams"]} />} />
@@ -854,14 +865,14 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/teachersubjectlist/:courseId/upload-resources" element={<SmartAdminComponentHost Component={LazyMod_354} />} />
       <Route path="/admin/:slug/transport-assignments" element={<SmartAdminComponentHost Component={LazyMod_355} />} />
       <Route path="/admin/:slug/transport-drivers" element={<SmartAdminComponentHost Component={LazyMod_356} arrayProps={["initialDrivers"]} />} />
-      <Route path="/admin/:slug/transport-fuel-logs" element={<SmartAdminComponentHost Component={LazyMod_357} arrayProps={["logs","vehicles"]} objectProps={["initialData"]} />} />
-      <Route path="/admin/:slug/transport-incidents" element={<SmartAdminComponentHost Component={LazyMod_358} arrayProps={["initialIncidents","vehicles","drivers"]} />} />
-      <Route path="/admin/:slug/transport-maintenance-records" element={<SmartAdminComponentHost Component={LazyMod_359} arrayProps={["records","vehicles"]} objectProps={["initialData"]} />} />
+      <Route path="/admin/:slug/transport-fuel-logs" element={<SmartAdminComponentHost Component={LazyMod_357} arrayProps={["logs", "vehicles"]} objectProps={["initialData"]} />} />
+      <Route path="/admin/:slug/transport-incidents" element={<SmartAdminComponentHost Component={LazyMod_358} arrayProps={["initialIncidents", "vehicles", "drivers"]} />} />
+      <Route path="/admin/:slug/transport-maintenance-records" element={<SmartAdminComponentHost Component={LazyMod_359} arrayProps={["records", "vehicles"]} objectProps={["initialData"]} />} />
       <Route path="/admin/:slug/transport-passenger-manifest" element={<SmartAdminComponentHost Component={LazyMod_360} />} />
-      <Route path="/admin/:slug/transport-reports" element={<SmartAdminComponentHost Component={LazyMod_361} arrayProps={["alerts","efficiencyData"]} objectProps={["initialData","metrics"]} />} />
+      <Route path="/admin/:slug/transport-reports" element={<SmartAdminComponentHost Component={LazyMod_361} arrayProps={["alerts", "efficiencyData"]} objectProps={["initialData", "metrics"]} />} />
       <Route path="/admin/:slug/transport-routes" element={<SmartAdminComponentHost Component={LazyMod_362} arrayProps={["initialRoutes"]} />} />
       <Route path="/admin/:slug/transport-routes-bk" element={<SmartAdminComponentHost Component={LazyMod_363} arrayProps={["initialData"]} />} />
-      <Route path="/admin/:slug/transport-schedules" element={<SmartAdminComponentHost Component={LazyMod_364} arrayProps={["initialShifts","initialDrivers","initialRoutes","initialVehicles"]} />} />
+      <Route path="/admin/:slug/transport-schedules" element={<SmartAdminComponentHost Component={LazyMod_364} arrayProps={["initialShifts", "initialDrivers", "initialRoutes", "initialVehicles"]} />} />
       <Route path="/admin/:slug/transport-vehicles" element={<SmartAdminComponentHost Component={LazyMod_365} arrayProps={["initialVehicles"]} />} />
       <Route path="/admin/:slug/travel-blog" element={<DynamicSlugRedirect targetSubPath="blogs" />} />
       <Route path="/admin/:slug/travel-bookings" element={<SmartAdminComponentHost Component={LazyMod_366} />} />
@@ -882,7 +893,7 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/vehicle-requests" element={<DynamicSlugRedirect targetSubPath="inquiries" />} />
       <Route path="/admin/:slug/vehicles" element={<SmartAdminComponentHost Component={LazyMod_376} />} />
       <Route path="/admin/:slug/volunteers" element={<SmartAdminComponentHost Component={LazyMod_377} />} />
-      <Route path="/admin/:slug/website-builder" element={<SmartAdminComponentHost Component={LazyMod_378} arrayProps={["paymentMethods","socialLinks","initialRevisions","storeFormData","ghubaData"]} objectProps={["initialConfig"]} />} />
+      <Route path="/admin/:slug/website-builder" element={<SmartAdminComponentHost Component={LazyMod_378} arrayProps={["paymentMethods", "socialLinks", "initialRevisions", "storeFormData", "ghubaData"]} objectProps={["initialConfig"]} />} />
       <Route path="/admin/:slug/whatsapp" element={<SmartAdminComponentHost Component={LazyMod_379} objectProps={["initialOverview"]} />} />
       <Route path="/admin/:slug/whatsapp-conversations" element={<SmartAdminComponentHost Component={LazyMod_380} arrayProps={["initialConversations"]} />} />
       <Route path="/admin/:slug/whatsapp-dashboard" element={<SmartAdminComponentHost Component={LazyMod_379} objectProps={["initialOverview"]} />} />

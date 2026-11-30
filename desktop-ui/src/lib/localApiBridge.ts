@@ -218,6 +218,90 @@ export function installLocalApiBridge() {
         return originalFetch(`${cfg.apiBase}/api/local/sync/status`, { headers: localHeaders });
       }
 
+      if (method === "GET") {
+        const snapshotRoutes: Array<[RegExp, string]> = [
+          [/^\/api\/(admin\/)?blogs|^\/api\/blog/i, "blogs"],
+          [/^\/api\/(admin\/)?seo-?blogs/i, "seoBlogs"],
+          [/^\/api\/(admin\/)?writers/i, "writers"],
+          [/^\/api\/(admin\/)?podcasts/i, "podcasts"],
+          [/^\/api\/(admin\/)?newsletters/i, "newsletters"],
+          [/^\/api\/(admin\/)?subscribers/i, "subscribers"],
+          [/^\/api\/(admin\/)?faqs?/i, "faqs"],
+          [/^\/api\/(admin\/)?testimonials?/i, "testimonials"],
+          [/^\/api\/(admin\/)?banners?/i, "banners"],
+          [/^\/api\/(admin\/)?galler(y|ies)/i, "galleries"],
+          [/^\/api\/(admin\/)?polic(y|ies)/i, "policies"],
+          [/^\/api\/(admin\/)?website-?pages|^\/api\/(admin\/)?pages/i, "pages"],
+          [/^\/api\/(admin\/)?announcements/i, "announcements"],
+          [/^\/api\/(admin\/)?students/i, "students"],
+          [/^\/api\/(admin\/)?(teachers|educators)/i, "teachers"],
+          [/^\/api\/(admin\/)?parents/i, "parents"],
+          [/^\/api\/(admin\/)?(classes|classrooms)/i, "classrooms"],
+          [/^\/api\/(admin\/)?academic-?years/i, "academicYears"],
+          [/^\/api\/(admin\/)?academic-?levels/i, "academicLevels"],
+          [/^\/api\/(admin\/)?terms/i, "terms"],
+          [/^\/api\/(admin\/)?courses/i, "courses"],
+          [/^\/api\/(admin\/)?departments/i, "departments"],
+          [/^\/api\/(admin\/)?exams/i, "exams"],
+          [/^\/api\/(admin\/)?exam-?categories/i, "examCategories"],
+          [/^\/api\/(admin\/)?fee-?items/i, "feeItems"],
+          [/^\/api\/(admin\/)?library/i, "libraryBooks"],
+          [/^\/api\/(admin\/)?(transport\/)?vehicles/i, "transportVehicles"],
+          [/^\/api\/(admin\/)?(transport\/)?routes/i, "transportRoutes"],
+          [/^\/api\/(admin\/)?doctors/i, "doctors"],
+          [/^\/api\/(admin\/)?prescriptions/i, "prescriptions"],
+          [/^\/api\/(admin\/)?diagnoses/i, "diagnoses"],
+          [/^\/api\/(admin\/)?lab-?orders/i, "labOrders"],
+          [/^\/api\/(admin\/)?reservations/i, "reservations"],
+          [/^\/api\/(admin\/)?recipes/i, "recipes"],
+          [/^\/api\/(admin\/)?ingredients/i, "ingredients"],
+          [/^\/api\/(admin\/)?leases|^\/api\/property\/leases/i, "propertyLeases"],
+          [/^\/api\/(admin\/)?property-?owners/i, "propertyOwners"],
+          [/^\/api\/(admin\/)?hostels?/i, "hostelBlocks"],
+          [/^\/api\/(admin\/)?(staff-members|staff)/i, "staff"],
+          [/^\/api\/(admin\/)?roles/i, "roles"],
+          [/^\/api\/(admin\/)?schedules/i, "staffSchedules"],
+          [/^\/api\/(admin\/)?leave/i, "leaveRequests"],
+          [/^\/api\/(admin\/)?payroll/i, "payroll"],
+          [/^\/api\/(admin\/)?suppliers/i, "suppliers"],
+          [/^\/api\/(admin\/)?purchase-?orders/i, "purchaseOrders"],
+          [/^\/api\/(admin\/)?invoices/i, "invoices"],
+          [/^\/api\/(admin\/)?quotations/i, "quotations"],
+          [/^\/api\/(admin\/)?payments/i, "payments"],
+          [/^\/api\/(admin\/)?services/i, "services"],
+          [/^\/api\/(admin\/)?job-?cards/i, "jobCards"],
+          [/^\/api\/(admin\/)?events/i, "events"],
+          [/^\/api\/(admin\/)?tickets|^\/api\/support/i, "tickets"],
+          [/^\/api\/(admin\/)?leads/i, "leads"],
+          [/^\/api\/(admin\/)?tasks/i, "tasks"],
+          [/^\/api\/(admin\/)?promotions/i, "promotions"],
+          [/^\/api\/(admin\/)?categories/i, "categories"],
+          [/^\/api\/(admin\/)?branches|^\/api\/(admin\/)?locations/i, "branches"],
+          [/^\/api\/(admin\/)?memberships|^\/api\/fitness/i, "fitnessMemberships"],
+          [/^\/api\/(admin\/)?equipment/i, "equipment"],
+          [/^\/api\/(admin\/)?tours|^\/api\/travel/i, "tourPackages"],
+          [/^\/api\/(admin\/)?destinations/i, "destinations"],
+          [/^\/api\/(admin\/)?donors/i, "donors"],
+          [/^\/api\/(admin\/)?donations/i, "donations"],
+          [/^\/api\/(admin\/)?volunteers/i, "volunteers"],
+          [/^\/api\/(admin\/)?grants/i, "grants"],
+          [/^\/api\/(admin\/)?assets/i, "assets"],
+          [/^\/api\/(admin\/)?budgets/i, "budgets"],
+          [/^\/api\/(admin\/)?accounts|^\/api\/chart-of-accounts/i, "chartOfAccounts"],
+        ];
+
+        for (const [pattern, col] of snapshotRoutes) {
+          if (pattern.test(apiPath)) {
+            const res = await originalFetch(`${cfg.apiBase}/api/local/snapshots/${encodeURIComponent(col)}`, {
+              headers: localHeaders,
+            });
+            const data = await res.json();
+            const items = data.items || [];
+            return jsonResponse({ success: true, data: items, items, [col]: items }, res.status);
+          }
+        }
+      }
+
       if (navigator.onLine) {
         const cloudUrl = rawUrl.startsWith("/") ? `https://salesmanpro.store${rawUrl}` : rawUrl;
         return await originalFetch(cloudUrl, init);
