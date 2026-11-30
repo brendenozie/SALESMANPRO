@@ -88,12 +88,13 @@ const nextConfig = {
       'react-time-picker',
       'zod',
     ],
-    // Enable webpackBuildWorker to compile Client and Server in separate processes, keeping heap < 2GB
+    // Enable webpackBuildWorker to compile Client and Server in separate processes, keeping heap bounded
     webpackBuildWorker: true,
     webpackMemoryOptimizations: true,
+    workerThreads: false,
     cpus: process.env.BUILD_CPUS ? parseInt(process.env.BUILD_CPUS) : 1,
     staticGenerationMaxConcurrency: 1,
-    staticGenerationMinPagesPerWorker: 1000,
+    staticGenerationMinPagesPerWorker: 25,
   },
 
   // Combined env object (Expose only public client-safe configuration)

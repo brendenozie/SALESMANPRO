@@ -68,9 +68,8 @@ jobs:
           NEXT_IS_BUILD_PHASE: 'true'
           DATABASE_URL: 'mongodb://localhost:27017/build_placeholder'
           NEXTAUTH_SECRET: 'salesmanpro-ci-build-placeholder-secret-32-chars-minimum'
-        run: |
-          export NODE_OPTIONS="--max-old-space-size=6144"
-          npx next build --no-lint
+          NODE_OPTIONS: '--max-old-space-size=6144'
+        run: node --max-old-space-size=6144 ./node_modules/next/dist/bin/next build --no-lint
 
       - name: Assemble Standalone Bundle
         run: node scripts/pack-standalone.js
