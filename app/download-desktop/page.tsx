@@ -24,7 +24,7 @@ export default function DownloadDesktopPage() {
 
         <div className="flex flex-col sm:flex-row gap-3 mb-8">
           <a
-            href="https://github.com/brendenozie/SalesmanProDesktop/releases/download/v2.7.3/SalesmanProDesktop-win-x64-OfflineUSB.zip"
+            href="/api/download-desktop"
             download="SalesmanProDesktop-2.7.3-win-x64-OfflineUSB.zip"
             className="flex-1 text-center px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm transition-all shadow-lg shadow-amber-500/20"
           >
