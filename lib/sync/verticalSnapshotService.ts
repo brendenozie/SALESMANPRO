@@ -140,40 +140,62 @@ function sanitizeUser(row: any) {
   return rest;
 }
 
-async function safeFind(spec: SnapshotQuerySpec, companyId: string): Promise<any[]> {
+async function safeFind(
+  spec: SnapshotQuerySpec,
+  companyId: string
+): Promise<{ rows: any[]; totalCount: number }> {
   const client = prisma as any;
+  const take = spec.take ?? 500;
   for (const name of spec.delegates) {
     const model = client?.[name];
     if (!model || typeof model.findMany !== "function") continue;
 
     // Try standard companyId filter first, ordered by createdAt desc if supported
     try {
-      const rows = await model.findMany({
-        where: { companyId },
-        take: spec.take ?? 250,
-        orderBy: { createdAt: "desc" },
-      });
+      const [rows, totalCount] = await Promise.all([
+        model.findMany({
+          where: { companyId },
+          take,
+          orderBy: { createdAt: "desc" },
+        }),
+        typeof model.count === "function"
+          ? model.count({ where: { companyId } }).catch(() => 0)
+          : Promise.resolve(0),
+      ]);
       if (Array.isArray(rows)) {
-        return spec.key === "users" ? rows.map(sanitizeUser) : rows;
+        const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
+        return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
       }
     } catch {
       try {
-        const rows = await model.findMany({
-          where: { companyId },
-          take: spec.take ?? 250,
-        });
+        const [rows, totalCount] = await Promise.all([
+          model.findMany({
+            where: { companyId },
+            take,
+          }),
+          typeof model.count === "function"
+            ? model.count({ where: { companyId } }).catch(() => 0)
+            : Promise.resolve(0),
+        ]);
         if (Array.isArray(rows)) {
-          return spec.key === "users" ? rows.map(sanitizeUser) : rows;
+          const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
+          return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
         }
       } catch {
         // Model may use schoolId instead of companyId or not have companyId directly
         try {
-          const rows = await model.findMany({
-            where: { schoolId: companyId },
-            take: spec.take ?? 250,
-          });
+          const [rows, totalCount] = await Promise.all([
+            model.findMany({
+              where: { schoolId: companyId },
+              take,
+            }),
+            typeof model.count === "function"
+              ? model.count({ where: { schoolId: companyId } }).catch(() => 0)
+              : Promise.resolve(0),
+          ]);
           if (Array.isArray(rows)) {
-            return spec.key === "users" ? rows.map(sanitizeUser) : rows;
+            const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
+            return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
           }
         } catch {
           continue;
@@ -181,7 +203,26 @@ async function safeFind(spec: SnapshotQuerySpec, companyId: string): Promise<any
       }
     }
   }
-  return [];
+  return { rows: [], totalCount: 0 };
+}
+
+export const ALL_SNAPSHOT_SPECS: SnapshotQuerySpec[] = [
+  ...UNIVERSAL_SPECS,
+  ...SCHOOL_SPECS,
+  ...HEALTHCARE_SPECS,
+  ...HOSPITALITY_SPECS,
+  ...PROPERTY_SPECS,
+  ...FITNESS_TRAVEL_NONPROFIT_SPECS,
+];
+
+export function resolveDelegatesForCollection(collection: string): string[] {
+  const lower = (collection || "").trim().toLowerCase();
+  const match = ALL_SNAPSHOT_SPECS.find((s) => s.key.toLowerCase() === lower);
+  if (match) return match.delegates;
+  // Fallback: try singular/camelCase variations
+  const raw = collection.trim();
+  const singular = raw.endsWith("s") ? raw.slice(0, -1) : raw;
+  return [raw, singular, raw.charAt(0).toUpperCase() + raw.slice(1)];
 }
 
 function selectSpecsForCategory(category?: string | null): SnapshotQuerySpec[] {
@@ -219,6 +260,8 @@ export async function fetchCompanyDomainSnapshots(
   const specs = selectSpecsForCategory(companyCategory);
   const snapshots: Record<string, any[]> = {};
   const counts: Record<string, number> = {};
+  const expectedCounts: Record<string, number> = {};
+  const completeness: Record<string, boolean> = {};
   let totalRecords = 0;
 
   // Execute in bounded concurrent chunks to protect MongoDB connection pool
@@ -226,13 +269,19 @@ export async function fetchCompanyDomainSnapshots(
   for (let i = 0; i < specs.length; i += chunkSize) {
     const chunk = specs.slice(i, i + chunkSize);
     const settled = await Promise.all(
-      chunk.map(async (spec) => ({
-        key: spec.key,
-        rows: await safeFind(spec, companyId),
-      }))
+      chunk.map(async (spec) => {
+        const found = await safeFind(spec, companyId);
+        return {
+          key: spec.key,
+          rows: found.rows,
+          totalCount: found.totalCount,
+        };
+      })
     );
 
     for (const item of settled) {
+      expectedCounts[item.key] = item.totalCount;
+      completeness[item.key] = item.rows.length >= item.totalCount;
       if (item.rows.length > 0) {
         snapshots[item.key] = item.rows;
         counts[item.key] = item.rows.length;
@@ -245,6 +294,8 @@ export async function fetchCompanyDomainSnapshots(
     syncedAt: new Date().toISOString(),
     totalRecords,
     counts,
+    expectedCounts,
+    completeness,
     snapshots,
   };
 }

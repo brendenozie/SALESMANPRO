@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, HardDriveDownload, Printer, Radio, DownloadCloud } from "lucide-react";
+import { RefreshCw, HardDriveDownload, Printer, Radio, DownloadCloud, Database } from "lucide-react";
 import { localFetch } from "../lib/localApi";
 import { useRuntime } from "../context/RuntimeContext";
 
@@ -10,21 +10,24 @@ export function SyncAndHardwarePage() {
   const [printers, setPrinters] = useState<any[]>([]);
   const [lanInfo, setLanInfo] = useState<any>(null);
   const [updateInfo, setUpdateInfo] = useState<any>(null);
+  const [provisioning, setProvisioning] = useState<any>(null);
 
   const load = async () => {
     try {
-      const [o, b, p, l, u] = await Promise.all([
+      const [o, b, p, l, u, prov] = await Promise.all([
         localFetch<{ entries: any[] }>("/api/local/sync/outbox"),
         localFetch<{ backups: any[] }>("/api/local/backups"),
         localFetch<{ windowsPrinters: any[] }>("/api/local/hardware/printers"),
         localFetch<any>("/api/local/lan/status"),
         localFetch<any>("/api/local/updates/status"),
+        localFetch<{ provisioning: any }>("/api/local/provisioning/status").catch(() => ({ provisioning: null })),
       ]);
       setOutbox(o.entries || []);
       setBackups(b.backups || []);
       setPrinters(p.windowsPrinters || []);
       setLanInfo(l);
       setUpdateInfo(u);
+      setProvisioning(prov?.provisioning || null);
     } catch (err: any) {
       notify(`Sync center error: ${err.message}`, "error");
     }
@@ -115,6 +118,40 @@ export function SyncAndHardwarePage() {
           </button>
         </div>
       </div>
+
+      {/* Store Offline Provisioning & Readiness */}
+      {provisioning && (
+        <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-sm text-white flex items-center gap-2">
+              <Database className="w-4 h-4 text-emerald-400" />
+              Store Offline Readiness ({provisioning.readinessPercent ?? 0}%)
+            </div>
+            <div className="text-xs text-slate-400">
+              Collections: <strong className="text-white">{provisioning.completeCollections ?? 0}/{provisioning.totalCollections ?? 0}</strong> •
+              Records: <strong className="text-emerald-400">{provisioning.totalLocalRecords ?? 0}/{provisioning.totalExpectedRecords ?? 0}</strong>
+            </div>
+          </div>
+          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 transition-all"
+              style={{ width: `${Math.min(100, Math.max(0, provisioning.readinessPercent ?? 0))}%` }}
+            />
+          </div>
+          {Array.isArray(provisioning.collections) && provisioning.collections.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-40 overflow-y-auto pt-1">
+              {provisioning.collections.map((c: any) => (
+                <div key={c.collection} className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between text-[11px]">
+                  <span className="truncate text-slate-300">{c.collection}</span>
+                  <span className={c.isComplete ? "text-emerald-400 font-bold ml-1" : "text-amber-400 font-bold ml-1"}>
+                    {c.localCount}/{c.expectedCount}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Outbox */}
       <div className="rounded-2xl bg-[#0f172a] border border-slate-800 overflow-x-auto">

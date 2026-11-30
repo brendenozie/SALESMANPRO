@@ -10,6 +10,7 @@ import {
   recordOperationReceipt,
 } from "@/lib/sync/changeLogService";
 import { runWithoutSyncHook } from "@/lib/sync/prismaSyncMiddleware";
+import { resolveDelegatesForCollection } from "@/lib/sync/verticalSnapshotService";
 import type { OfflineStockPolicy } from "@/lib/sync/offlineGrantService";
 
 export interface IncomingSyncOperation {
@@ -1077,6 +1078,108 @@ export async function processSyncOperationsBatch(params: {
           status: "SUCCESS",
           serverEntityId: serverId,
           serverSequence: changeEntry.sequence,
+        };
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: normalizedType,
+          entityLocalId: localEntityId,
+          serverEntityId: serverId,
+          status: "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
+        results.push(resObj);
+      } else if (normalizedType.startsWith("ENTITY:")) {
+        const collection = (op.entityType || "").slice(7).trim();
+        const opType = (op.operationType || "CREATE").toUpperCase();
+        const rawPayload = op.payload && typeof op.payload === "object" ? { ...op.payload } : {};
+        delete rawPayload._offlinePending;
+        delete rawPayload.createdAt;
+        delete rawPayload.updatedAt;
+        const incomingId = rawPayload.id;
+        delete rawPayload.id;
+        delete rawPayload.companyId;
+
+        const delegates = resolveDelegatesForCollection(collection);
+        const client = prisma as any;
+        let model: any = null;
+        for (const d of delegates) {
+          if (client?.[d] && typeof client[d].create === "function") {
+            model = client[d];
+            break;
+          }
+        }
+
+        let serverId = localEntityId || (typeof incomingId === "string" ? incomingId : "") || `ent_${operationId}`;
+        let savedPayload: any = { ...rawPayload, id: serverId, companyId };
+        let changeType: "CREATED" | "UPDATED" | "DELETED" = "CREATED";
+
+        if (model) {
+          if (opType === "DELETE") {
+            changeType = "DELETED";
+            if (localEntityId && !localEntityId.startsWith("loc_")) {
+              await runWithoutSyncHook(() =>
+                model.deleteMany({ where: { id: localEntityId, companyId } }).catch(() => null)
+              );
+            }
+          } else if (opType === "UPDATE") {
+            changeType = "UPDATED";
+            if (localEntityId && !localEntityId.startsWith("loc_")) {
+              const updated = await runWithoutSyncHook(() =>
+                model.updateMany({ where: { id: localEntityId, companyId }, data: rawPayload }).catch(() => ({ count: 0 }))
+              );
+              if (!updated || updated.count === 0) {
+                const created = await runWithoutSyncHook(() =>
+                  model.create({ data: { ...rawPayload, companyId } }).catch(() => null)
+                );
+                if (created?.id) {
+                  serverId = created.id;
+                  savedPayload = created;
+                }
+              }
+            }
+          } else {
+            changeType = "CREATED";
+            const created = await runWithoutSyncHook(() =>
+              model.create({ data: { ...rawPayload, companyId } }).catch(() => null)
+            );
+            if (created?.id) {
+              serverId = created.id;
+              savedPayload = created;
+            }
+          }
+        }
+
+        if (localEntityId && serverId && localEntityId !== serverId) {
+          remappings.set(localEntityId, serverId);
+        }
+
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: normalizedType,
+          entityId: serverId,
+          changeType,
+          payload: savedPayload,
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: "SUCCESS",
+          serverEntityId: serverId,
+          serverSequence: changeEntry.sequence,
+          remapping:
+            localEntityId && serverId && localEntityId !== serverId
+              ? { localId: localEntityId, serverId }
+              : undefined,
         };
         await recordOperationReceipt({
           companyId,
