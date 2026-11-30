@@ -162,6 +162,7 @@ export async function GET(req: NextRequest) {
       {
         success: true,
         message: "Session is valid",
+        token,
         expiresAt,
         user: {
           id: user.id,
