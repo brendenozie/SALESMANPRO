@@ -1,0 +1,4403 @@
+{
+  "AIAction": {
+    "model": "AIAction",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgent": {
+    "model": "AIAgent",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgentApproval": {
+    "model": "AIAgentApproval",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgentCampaign": {
+    "model": "AIAgentCampaign",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgentEscalation": {
+    "model": "AIAgentEscalation",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgentExecution": {
+    "model": "AIAgentExecution",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AIAgentMemory": {
+    "model": "AIAgentMemory",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAgentTask": {
+    "model": "AIAgentTask",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIGenerationJob": {
+    "model": "AIGenerationJob",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Account": {
+    "model": "Account",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Activity": {
+    "model": "Activity",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Address": {
+    "model": "Address",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Asset": {
+    "model": "Asset",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BackupSystemConfig": {
+    "model": "BackupSystemConfig",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Banner": {
+    "model": "Banner",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Banners": {
+    "model": "Banners",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Blog": {
+    "model": "Blog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": true
+  },
+  "Booking": {
+    "model": "Booking",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Budget": {
+    "model": "Budget",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Case": {
+    "model": "Case",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Client": {
+    "model": "Client",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "CloudAssetReference": {
+    "model": "CloudAssetReference",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CloudStoragePolicy": {
+    "model": "CloudStoragePolicy",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Collection": {
+    "model": "Collection",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Comment": {
+    "model": "Comment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Commission": {
+    "model": "Commission",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Communication": {
+    "model": "Communication",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Company": {
+    "model": "Company",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Content": {
+    "model": "Content",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Course": {
+    "model": "Course",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DatabaseBackup": {
+    "model": "DatabaseBackup",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DatabaseRestoreJob": {
+    "model": "DatabaseRestoreJob",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Deal": {
+    "model": "Deal",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Department": {
+    "model": "Department",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Destination": {
+    "model": "Destination",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Device": {
+    "model": "Device",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "DeviceSyncJob": {
+    "model": "DeviceSyncJob",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Document": {
+    "model": "Document",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Donation": {
+    "model": "Donation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Donor": {
+    "model": "Donor",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Educator": {
+    "model": "Educator",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EmailDomain": {
+    "model": "EmailDomain",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailSuppression": {
+    "model": "EmailSuppression",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EmailWebhookEvent": {
+    "model": "EmailWebhookEvent",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Event": {
+    "model": "Event",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Exam": {
+    "model": "Exam",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Expense": {
+    "model": "Expense",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Expert": {
+    "model": "Expert",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FeatureFlagEntry": {
+    "model": "FeatureFlagEntry",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Grade": {
+    "model": "Grade",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Grant": {
+    "model": "Grant",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Hub": {
+    "model": "Hub",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Lead": {
+    "model": "Lead",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Location": {
+    "model": "Location",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Locations": {
+    "model": "Locations",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MarketplaceSupplyGap": {
+    "model": "MarketplaceSupplyGap",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MediaJob": {
+    "model": "MediaJob",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": true
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Message": {
+    "model": "Message",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Module": {
+    "model": "Module",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MonitoringAlert": {
+    "model": "MonitoringAlert",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MonitoringError": {
+    "model": "MonitoringError",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MonitoringExternalServiceCheck": {
+    "model": "MonitoringExternalServiceCheck",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MonitoringIncident": {
+    "model": "MonitoringIncident",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "MonitoringMetric": {
+    "model": "MonitoringMetric",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MonitoringMetricAggregate": {
+    "model": "MonitoringMetricAggregate",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MonitoringRequest": {
+    "model": "MonitoringRequest",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "MonitoringServer": {
+    "model": "MonitoringServer",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Notification": {
+    "model": "Notification",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Package": {
+    "model": "Package",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Parent": {
+    "model": "Parent",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Patient": {
+    "model": "Patient",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Payment": {
+    "model": "Payment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Photo": {
+    "model": "Photo",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Plan": {
+    "model": "Plan",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "PlatformAIModel": {
+    "model": "PlatformAIModel",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PlatformAIProvider": {
+    "model": "PlatformAIProvider",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PlatformAIServiceConfig": {
+    "model": "PlatformAIServiceConfig",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PlatformDeliveryConfig": {
+    "model": "PlatformDeliveryConfig",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PlatformSocialAppConfig": {
+    "model": "PlatformSocialAppConfig",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Policy": {
+    "model": "Policy",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Product": {
+    "model": "Product",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Project": {
+    "model": "Project",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Property": {
+    "model": "Property",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Question": {
+    "model": "Question",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": true
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Referral": {
+    "model": "Referral",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Request": {
+    "model": "Request",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Return": {
+    "model": "Return",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Review": {
+    "model": "Review",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Role": {
+    "model": "Role",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "RoutePolicySnapshot": {
+    "model": "RoutePolicySnapshot",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "RouteRegistryEntry": {
+    "model": "RouteRegistryEntry",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SEO": {
+    "model": "SEO",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Service": {
+    "model": "Service",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Session": {
+    "model": "Session",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Settings": {
+    "model": "Settings",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Showing": {
+    "model": "Showing",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialIntegration": {
+    "model": "SocialIntegration",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "field_merge_or_lww_with_server_stock_reconcile",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Student": {
+    "model": "Student",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SyncChangeLog": {
+    "model": "SyncChangeLog",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": true
+  },
+  "SyncConflictRecord": {
+    "model": "SyncConflictRecord",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "SyncOperationReceipt": {
+    "model": "SyncOperationReceipt",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "SyncSequenceCounter": {
+    "model": "SyncSequenceCounter",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Tag": {
+    "model": "Tag",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Target": {
+    "model": "Target",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Task": {
+    "model": "Task",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Term": {
+    "model": "Term",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "User": {
+    "model": "User",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Variant": {
+    "model": "Variant",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VerificationToken": {
+    "model": "VerificationToken",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Video": {
+    "model": "Video",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Website": {
+    "model": "Website",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "tier": "C",
+    "direction": "local_to_cloud",
+    "strategy": "append_only_outbox",
+    "conflictResolution": "append_only_no_overwrite",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "tier": "D",
+    "direction": "deferred_bidirectional",
+    "strategy": "lazy_snapshot_on_demand",
+    "conflictResolution": "last_writer_wins",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "WhatsAppWebhookEvent": {
+    "model": "WhatsAppWebhookEvent",
+    "tier": "E",
+    "direction": "none",
+    "strategy": "cloud_only",
+    "conflictResolution": "n/a",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": false,
+    "hasVersionField": false
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "Writer": {
+    "model": "Writer",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "candidate": {
+    "model": "candidate",
+    "tier": "B",
+    "direction": "cloud_to_local",
+    "strategy": "snapshot_and_delta_pull",
+    "conflictResolution": "cloud_authoritative",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "tier": "A",
+    "direction": "bidirectional",
+    "strategy": "delta_sync_with_outbox_idempotency",
+    "conflictResolution": "last_writer_wins_with_conflict_audit",
+    "hasUpdatedAt": true,
+    "hasVersionField": false
+  }
+}

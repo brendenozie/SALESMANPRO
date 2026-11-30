@@ -1,0 +1,2678 @@
+{
+  "AIAction": {
+    "model": "AIAction",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Account": {
+    "model": "Account",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Activity": {
+    "model": "Activity",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Address": {
+    "model": "Address",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": true
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Asset": {
+    "model": "Asset",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Banner": {
+    "model": "Banner",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Banners": {
+    "model": "Banners",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Blog": {
+    "model": "Blog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Booking": {
+    "model": "Booking",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Budget": {
+    "model": "Budget",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Case": {
+    "model": "Case",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Client": {
+    "model": "Client",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": true
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Collection": {
+    "model": "Collection",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Comment": {
+    "model": "Comment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Commission": {
+    "model": "Commission",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Communication": {
+    "model": "Communication",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Company": {
+    "model": "Company",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": true
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Content": {
+    "model": "Content",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Course": {
+    "model": "Course",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "Deal": {
+    "model": "Deal",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Department": {
+    "model": "Department",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Destination": {
+    "model": "Destination",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Device": {
+    "model": "Device",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Document": {
+    "model": "Document",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Donation": {
+    "model": "Donation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Donor": {
+    "model": "Donor",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Educator": {
+    "model": "Educator",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Event": {
+    "model": "Event",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Exam": {
+    "model": "Exam",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Expense": {
+    "model": "Expense",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Expert": {
+    "model": "Expert",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Grade": {
+    "model": "Grade",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Grant": {
+    "model": "Grant",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Hub": {
+    "model": "Hub",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": true
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "Lead": {
+    "model": "Lead",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Location": {
+    "model": "Location",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Locations": {
+    "model": "Locations",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Message": {
+    "model": "Message",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Module": {
+    "model": "Module",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Notification": {
+    "model": "Notification",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Package": {
+    "model": "Package",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Parent": {
+    "model": "Parent",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Patient": {
+    "model": "Patient",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Payment": {
+    "model": "Payment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Photo": {
+    "model": "Photo",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Policy": {
+    "model": "Policy",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Product": {
+    "model": "Product",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Project": {
+    "model": "Project",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Property": {
+    "model": "Property",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "Question": {
+    "model": "Question",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Referral": {
+    "model": "Referral",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Request": {
+    "model": "Request",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Return": {
+    "model": "Return",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Review": {
+    "model": "Review",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Role": {
+    "model": "Role",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SEO": {
+    "model": "SEO",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Service": {
+    "model": "Service",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Session": {
+    "model": "Session",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Settings": {
+    "model": "Settings",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "Showing": {
+    "model": "Showing",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": false
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": false
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "tier": "A",
+    "strategy": "field_merge_or_lww_with_server_stock_reconcile",
+    "requiresManualReviewQueue": false
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Student": {
+    "model": "Student",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": true
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "Tag": {
+    "model": "Tag",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Target": {
+    "model": "Target",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Task": {
+    "model": "Task",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Term": {
+    "model": "Term",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "User": {
+    "model": "User",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Variant": {
+    "model": "Variant",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Video": {
+    "model": "Video",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "Website": {
+    "model": "Website",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "tier": "C",
+    "strategy": "append_only_no_overwrite",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "tier": "D",
+    "strategy": "last_writer_wins",
+    "requiresManualReviewQueue": false
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "Writer": {
+    "model": "Writer",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "candidate": {
+    "model": "candidate",
+    "tier": "B",
+    "strategy": "cloud_authoritative",
+    "requiresManualReviewQueue": false
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "tier": "A",
+    "strategy": "last_writer_wins_with_conflict_audit",
+    "requiresManualReviewQueue": false
+  }
+}

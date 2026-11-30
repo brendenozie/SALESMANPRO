@@ -1,0 +1,4916 @@
+{
+  "Account": {
+    "requiredParents": [],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Session": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VerificationToken": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Notification": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NotificationRecipient": {
+    "requiredParents": [
+      "Notification",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NotificationDevice": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NotificationDeliveryAttempt": {
+    "requiredParents": [
+      "Notification"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NotificationPreference": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CompanyCategory": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Variant": {
+    "requiredParents": [
+      "CompanyCategory"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductCategory": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreCategory": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "ProductCategory"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Company": {
+    "requiredParents": [],
+    "optionalParents": [
+      "AnalyticsConfig",
+      "CompanyCategory",
+      "CompanySettings",
+      "EmailTenantQuota",
+      "LoyaltyProgram",
+      "NonprofitOrgProfile",
+      "PaymentSettings",
+      "SEO",
+      "ShippingSettings",
+      "SocialBrandProfile",
+      "StoreDeliveryConfig",
+      "StoreSettlementBalance",
+      "User",
+      "Website",
+      "WhatsAppAIConfig"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Activity",
+      "ActivityAssignment",
+      "ActivityAttempt",
+      "ActivityType",
+      "CompanyAddress",
+      "User"
+    ],
+    "manyToMany": []
+  },
+  "WhatsAppAccount": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppContact": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Return",
+      "User",
+      "WhatsAppAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppConversation": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User",
+      "WhatsAppAccount",
+      "WhatsAppAgent",
+      "WhatsAppContact"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppMessage": {
+    "requiredParents": [
+      "WhatsAppConversation"
+    ],
+    "optionalParents": [
+      "Company",
+      "WhatsAppAccount",
+      "WhatsAppContact",
+      "WhatsAppTemplate"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppAIConfig": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppAgent": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "Return"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppTemplate": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "WhatsAppAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppAutomation": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppAIToolCall": {
+    "requiredParents": [
+      "Company",
+      "WhatsAppConversation"
+    ],
+    "optionalParents": [
+      "WhatsAppMessage"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppKnowledgeBase": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppKnowledgeDocument": {
+    "requiredParents": [
+      "WhatsAppKnowledgeBase"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppWebhookEvent": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "WhatsAppAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppCampaign": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "WhatsAppAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppCampaignRecipient": {
+    "requiredParents": [
+      "WhatsAppCampaign",
+      "WhatsAppContact"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WhatsAppAIUsage": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAction": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "CustomerOrder",
+      "WhatsAppConversation",
+      "WhatsAppMessage"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CompanyAddress": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "KraConfiguration": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ETIMSInvoice": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "CustomerOrder"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ETIMSSyncEvent": {
+    "requiredParents": [],
+    "optionalParents": [
+      "ETIMSInvoice"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialIntegration": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Gallery": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GalleryItem": {
+    "requiredParents": [
+      "Gallery"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CoreValues": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialLink": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Policy": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Banner": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Promotion": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AnalyticsConfig": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PaymentSettings": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ShippingSettings": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailConfiguration": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailDeliveryLog": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailDomain": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailIdentity": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "EmailDomain"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailSignature": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailSuppression": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailWebhookEvent": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailTenantQuota": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailAccount": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailThread": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "EmailAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailMessage": {
+    "requiredParents": [
+      "Company",
+      "EmailThread"
+    ],
+    "optionalParents": [
+      "EmailAccount"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailAttachment": {
+    "requiredParents": [
+      "Company",
+      "EmailMessage"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailThreadNote": {
+    "requiredParents": [
+      "Company",
+      "EmailThread"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailTemplate": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailAutomationRule": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "EmailTemplate"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EmailAutomationRun": {
+    "requiredParents": [
+      "Company",
+      "EmailAutomationRule"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PageSection": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Locations": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AppPromo": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Product": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Collection",
+      "CommissionRate",
+      "Company",
+      "Location",
+      "ProductCategory",
+      "PropertyType",
+      "Supplier"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Request"
+    ],
+    "manyToMany": []
+  },
+  "Payment": {
+    "requiredParents": [
+      "CustomerOrder"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreSettlementBalance": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WithdrawalRequest": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransactionLedger": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "WithdrawalRequest"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PaymentException": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Appointment": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "Doctor",
+      "Patient",
+      "WhatsAppConversation"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyType": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Blog": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "PhotoAlbum",
+      "SeoBlog",
+      "User",
+      "VideoAlbum"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogMetrics": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SeoBlog": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SEO": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Comment": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [
+      "Comment",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Comment"
+    ],
+    "manyToMany": []
+  },
+  "BlogRevision": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogEditorialComment": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogAuditLog": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogReaction": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogBookmark": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogPoll": {
+    "requiredParents": [
+      "Blog"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogPollVote": {
+    "requiredParents": [
+      "BlogPoll"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NewsletterSubscriber": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NewsletterCampaign": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Task": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "Project",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Client": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "SalesAgent"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Conversation": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ConversationParticipant": {
+    "requiredParents": [
+      "Conversation",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Message": {
+    "requiredParents": [
+      "Conversation",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SalesAgent": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Commission",
+      "Transaction"
+    ],
+    "manyToMany": []
+  },
+  "Transaction": {
+    "requiredParents": [
+      "SalesAgent"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Role": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "UserRole": {
+    "requiredParents": [
+      "Role",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "User": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Donor",
+      "Expert",
+      "NotificationPreference",
+      "RiderProfile",
+      "Settings",
+      "StaffProfile",
+      "TransportDriver"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Activity",
+      "ActivityAssignment",
+      "Announcement",
+      "AssetTracking",
+      "Client",
+      "Company",
+      "Consumer",
+      "CustomerOrder",
+      "Delivery",
+      "DiscussionComment",
+      "DiscussionPost",
+      "Educator",
+      "Event",
+      "EventRegistration",
+      "HeadTeacher",
+      "HostelMaintenanceRequest",
+      "InventoryAudit",
+      "Message",
+      "OfferContract",
+      "Parent",
+      "Patient",
+      "PatientInvoices",
+      "PosSession",
+      "Request",
+      "Return",
+      "SalesAgent",
+      "Showing",
+      "StaffLeave",
+      "StaffPayroll",
+      "StaffPerformanceReview",
+      "Student",
+      "TableSession",
+      "Task",
+      "TransportAssignment",
+      "WhatsAppConversation",
+      "WithdrawalRequest"
+    ],
+    "manyToMany": []
+  },
+  "Device": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Return": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Client",
+      "InventoryItem",
+      "OrderItem",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Address": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductAssignment": {
+    "requiredParents": [
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "InventoryItem": {
+    "requiredParents": [
+      "Company",
+      "Product"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "InventoryLog": {
+    "requiredParents": [
+      "InventoryItem"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AgentInventory": {
+    "requiredParents": [
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CommissionRate": {
+    "requiredParents": [
+      "Product"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Commission": {
+    "requiredParents": [
+      "Product",
+      "SalesAgent"
+    ],
+    "optionalParents": [
+      "CommissionRate",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CommissionLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Target": {
+    "requiredParents": [
+      "Product",
+      "SalesAgent"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AuditLog": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "marketplaceListings": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Collection",
+      "CommissionRate",
+      "Company",
+      "Location",
+      "Product",
+      "ProductCategory",
+      "PropertyType"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "OfferContract"
+    ],
+    "manyToMany": []
+  },
+  "ProductReview": {
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductReviewLog": {
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductReviewResponse": {
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductReviewLike": {
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductReviewDislike": {
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MarketplaceListingLike": {
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MarketplaceListingComment": {
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "optionalParents": [
+      "MarketplaceListingComment"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "MarketplaceListingComment"
+    ],
+    "manyToMany": []
+  },
+  "ClientInventory": {
+    "requiredParents": [
+      "AgentInventory",
+      "Client",
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ClientInventoryLog": {
+    "requiredParents": [
+      "ClientInventory",
+      "SalesAgent"
+    ],
+    "optionalParents": [
+      "Donor"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AgentInventoryLog": {
+    "requiredParents": [
+      "AgentInventory"
+    ],
+    "optionalParents": [
+      "Client"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SalesSummary": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EventLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Request": {
+    "requiredParents": [
+      "Product",
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Consumer": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "HostelMember"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ConsumerInventory": {
+    "requiredParents": [
+      "Consumer"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ConsumerInventoryLog": {
+    "requiredParents": [
+      "Consumer",
+      "ConsumerInventory"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CustomerOrder": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Delivery",
+      "PosSession",
+      "User",
+      "WhatsAppConversation"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "OrderItem": {
+    "requiredParents": [
+      "CustomerOrder"
+    ],
+    "optionalParents": [
+      "Appointment",
+      "Product",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GhubaOrderMessage": {
+    "requiredParents": [
+      "Company",
+      "CustomerOrder"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Location": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Location"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Location"
+    ],
+    "manyToMany": []
+  },
+  "CompanyLocation": {
+    "requiredParents": [
+      "Company",
+      "Location"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Banners": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Collection": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CollectionItem": {
+    "requiredParents": [
+      "Collection",
+      "Product"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Review": {
+    "requiredParents": [
+      "Product"
+    ],
+    "optionalParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Question": {
+    "requiredParents": [
+      "Product"
+    ],
+    "optionalParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RecentlyViewed": {
+    "requiredParents": [
+      "Product",
+      "User"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Wishlist": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WishlistItem": {
+    "requiredParents": [
+      "Wishlist"
+    ],
+    "optionalParents": [
+      "Product",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AcademicYear": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Term": {
+    "requiredParents": [
+      "AcademicYear"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HeadTeacher": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Parent": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Student": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "HostelMember",
+      "LibraryMember",
+      "Parent",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "ActivityAssignment",
+      "ActivityAttempt"
+    ],
+    "manyToMany": []
+  },
+  "StudentAcademicLevel": {
+    "requiredParents": [
+      "AcademicLevel",
+      "Student"
+    ],
+    "optionalParents": [
+      "Classroom"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Educator": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Department",
+      "HostelMember",
+      "LibraryMember",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "AttendanceRecord",
+      "Department",
+      "DiscussionTopic",
+      "Grade"
+    ],
+    "manyToMany": []
+  },
+  "AcademicLevel": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Grade"
+    ],
+    "manyToMany": []
+  },
+  "Classroom": {
+    "requiredParents": [],
+    "optionalParents": [
+      "AcademicLevel",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "ActivityAssignment"
+    ],
+    "manyToMany": []
+  },
+  "EducatorAcademicLevelAssignment": {
+    "requiredParents": [
+      "AcademicLevel",
+      "Educator"
+    ],
+    "optionalParents": [
+      "Classroom",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Course": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Department"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Module": {
+    "requiredParents": [
+      "Company",
+      "Course"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Lesson": {
+    "requiredParents": [
+      "Module"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "UserProgress": {
+    "requiredParents": [
+      "Lesson",
+      "User"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseEducatorAssignment": {
+    "requiredParents": [
+      "Course",
+      "Educator"
+    ],
+    "optionalParents": [
+      "Classroom",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseAcademicLevel": {
+    "requiredParents": [
+      "AcademicLevel",
+      "Course"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseEnrollment": {
+    "requiredParents": [
+      "Course"
+    ],
+    "optionalParents": [
+      "Company",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseCertificate": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseAssignment": {
+    "requiredParents": [
+      "Course",
+      "Educator"
+    ],
+    "optionalParents": [
+      "AcademicYear",
+      "Classroom",
+      "Company",
+      "Lesson",
+      "Term"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseAssignmentQuestion": {
+    "requiredParents": [
+      "CourseAssignment"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AssignmentSubmission": {
+    "requiredParents": [
+      "Course",
+      "CourseAssignment",
+      "Student"
+    ],
+    "optionalParents": [
+      "Company",
+      "Educator"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AssignmentQuestionResponse": {
+    "requiredParents": [
+      "AssignmentSubmission",
+      "CourseAssignmentQuestion"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Announcement": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Event": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "ProductCategory",
+      "Project",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EventRegistration": {
+    "requiredParents": [
+      "Event",
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EventTicket": {
+    "requiredParents": [
+      "Event"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EventTicketPurchase": {
+    "requiredParents": [
+      "Event",
+      "EventTicket"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EventTicketAttendee": {
+    "requiredParents": [
+      "Event",
+      "EventTicket",
+      "EventTicketPurchase"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ClassSchedule": {
+    "requiredParents": [
+      "Company",
+      "Course",
+      "Educator"
+    ],
+    "optionalParents": [
+      "AcademicLevel",
+      "Classroom"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AttendanceRecord": {
+    "requiredParents": [
+      "Educator",
+      "Student"
+    ],
+    "optionalParents": [
+      "AcademicLevel",
+      "ClassSchedule",
+      "Classroom",
+      "Company",
+      "Course"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ExamCategory": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Exam": {
+    "requiredParents": [
+      "Company",
+      "Educator"
+    ],
+    "optionalParents": [
+      "AcademicLevel",
+      "AcademicYear",
+      "Classroom",
+      "Course",
+      "ExamCategory",
+      "Term"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ExamQuestion": {
+    "requiredParents": [
+      "Exam"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ExamSubmission": {
+    "requiredParents": [
+      "Exam",
+      "Student"
+    ],
+    "optionalParents": [
+      "Educator"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ExamAnswer": {
+    "requiredParents": [
+      "ExamQuestion",
+      "ExamSubmission"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CourseMaterial": {
+    "requiredParents": [
+      "Course"
+    ],
+    "optionalParents": [
+      "Lesson"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DiscussionTopic": {
+    "requiredParents": [
+      "Company",
+      "Educator"
+    ],
+    "optionalParents": [
+      "Course"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DiscussionPost": {
+    "requiredParents": [
+      "DiscussionTopic",
+      "User"
+    ],
+    "optionalParents": [
+      "Company",
+      "DiscussionPost"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "DiscussionPost"
+    ],
+    "manyToMany": []
+  },
+  "DiscussionComment": {
+    "requiredParents": [
+      "DiscussionPost",
+      "User"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Department": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Educator"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Grade": {
+    "requiredParents": [
+      "Company",
+      "Course",
+      "Student"
+    ],
+    "optionalParents": [
+      "AcademicLevel",
+      "AcademicYear",
+      "CourseAssignment",
+      "Educator",
+      "Exam",
+      "Term"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "UserActivity": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductMetrics": {
+    "requiredParents": [
+      "Product"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Project": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "NonprofitProgram"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProjectMember": {
+    "requiredParents": [
+      "Project",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Campaign": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Donation": {
+    "requiredParents": [
+      "Donor"
+    ],
+    "optionalParents": [
+      "Campaign",
+      "Company",
+      "Project",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Property": {
+    "requiredParents": [
+      "Location",
+      "PropertyCategory"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyCategory": {
+    "requiredParents": [],
+    "optionalParents": [
+      "PropertyCategory"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "PropertyCategory"
+    ],
+    "manyToMany": []
+  },
+  "Doctor": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Writer": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Podcast": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "ProductCategory"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Tag": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Podcast"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StudentFeeRecord": {
+    "requiredParents": [
+      "Student"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FeeItem": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Donor": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Inquiry": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Showing": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "OfferContract": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffProfile": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Doctor",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "LeaveRequest"
+    ],
+    "manyToMany": []
+  },
+  "PayrollRecord": {
+    "requiredParents": [
+      "Company",
+      "StaffProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Service": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Prescription": {
+    "requiredParents": [
+      "Company",
+      "Doctor",
+      "Patient"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Plan": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Subscription": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Plan",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SubscriptionCompany": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SubscriptionPayment": {
+    "requiredParents": [
+      "SubscriptionCompany"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Patient": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Diagnosis": {
+    "requiredParents": [
+      "Company",
+      "Doctor",
+      "Patient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ClinicalEncounter": {
+    "requiredParents": [
+      "Patient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LabOrder": {
+    "requiredParents": [
+      "Patient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Referral": {
+    "requiredParents": [
+      "Patient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PatientInvoices": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BillingTransaction": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "PatientInvoices"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VideoAlbum": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Video": {
+    "requiredParents": [
+      "MediaAsset",
+      "VideoAlbum"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Content": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "PhotoAlbum",
+      "User",
+      "VideoAlbum"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PhotoAlbum": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Photo": {
+    "requiredParents": [
+      "MediaAsset",
+      "PhotoAlbum"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MediaAsset": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Document",
+      "Photo",
+      "User",
+      "Video"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Activity",
+      "ActivityAttempt"
+    ],
+    "manyToMany": []
+  },
+  "CloudAssetReference": {
+    "requiredParents": [],
+    "optionalParents": [
+      "MediaAsset"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CloudAssetAuditLog": {
+    "requiredParents": [],
+    "optionalParents": [
+      "MediaAsset"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CloudStoragePolicy": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MediaVersion": {
+    "requiredParents": [
+      "MediaAsset"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MediaJob": {
+    "requiredParents": [],
+    "optionalParents": [
+      "MediaAsset"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Sponsor": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Case": {
+    "requiredParents": [
+      "Client",
+      "Company",
+      "Expert"
+    ],
+    "optionalParents": [
+      "Consumer"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Document": {
+    "requiredParents": [
+      "MediaAsset",
+      "User"
+    ],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FinanceAppointment": {
+    "requiredParents": [
+      "Client",
+      "Expert"
+    ],
+    "optionalParents": [
+      "Company",
+      "Consumer"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Invoice": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Client",
+      "Company",
+      "Consumer",
+      "CustomerOrder",
+      "Quotation"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "InvoiceItem": {
+    "requiredParents": [
+      "Invoice"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Quotation": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Client",
+      "Consumer",
+      "ServiceBooking",
+      "ServiceJobCard"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "QuotationItem": {
+    "requiredParents": [
+      "Quotation"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DocumentTemplateSetting": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GeneratedDocumentLog": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Supplier": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PurchaseOrder": {
+    "requiredParents": [
+      "Company",
+      "Supplier"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PurchaseOrderItem": {
+    "requiredParents": [
+      "PurchaseOrder"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SupplierBill": {
+    "requiredParents": [
+      "Company",
+      "Supplier"
+    ],
+    "optionalParents": [
+      "PurchaseOrder"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SupplierPayment": {
+    "requiredParents": [
+      "SupplierBill"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Expert": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "Case",
+      "FinanceAppointment"
+    ],
+    "manyToMany": []
+  },
+  "Package": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Testimonial": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FAQ": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Settings": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Destination": {
+    "requiredParents": [
+      "Location"
+    ],
+    "optionalParents": [
+      "Company",
+      "TourPackage"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TourPackage": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Location"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TourDeparture": {
+    "requiredParents": [
+      "Company",
+      "TourPackage"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TourReview": {
+    "requiredParents": [
+      "Company",
+      "TourPackage"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PromotionDiscount": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Booking": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Client",
+      "Consumer",
+      "Destination",
+      "Educator",
+      "Location",
+      "TourDeparture",
+      "TourPackage"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Communication": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CompanySettings": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Hub": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Delivery": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Consumer",
+      "Hub",
+      "TransportDriver",
+      "TransportRoute",
+      "TransportVehicle",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "CustomerOrder"
+    ],
+    "manyToMany": []
+  },
+  "DeliveryStop": {
+    "requiredParents": [
+      "CustomerOrder",
+      "Delivery"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryTracking": {
+    "requiredParents": [
+      "Delivery"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryProof": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Delivery",
+      "DeliveryStop"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryException": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportIncident": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Delivery",
+      "TransportDriver",
+      "TransportVehicle"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RiderProfile": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RiderVehicle": {
+    "requiredParents": [
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryRequest": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "CustomerOrder",
+      "Delivery",
+      "DeliveryAssignment"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryOffer": {
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryBid": {
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryAssignment": {
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RiderEarning": {
+    "requiredParents": [
+      "DeliveryAssignment",
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RiderPayout": {
+    "requiredParents": [
+      "RiderProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeliveryDispute": {
+    "requiredParents": [
+      "DeliveryRequest"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreDeliveryConfig": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PlatformDeliveryConfig": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Idempotency": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryCategory": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryBook": {
+    "requiredParents": [
+      "Company",
+      "LibraryCategory"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryMember": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Educator",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryIssuance": {
+    "requiredParents": [
+      "Company",
+      "LibraryBook"
+    ],
+    "optionalParents": [
+      "LibraryMember"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryFine": {
+    "requiredParents": [
+      "LibraryIssuance"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryReservation": {
+    "requiredParents": [
+      "LibraryBook"
+    ],
+    "optionalParents": [
+      "LibraryMember"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibrarySupplierCategory": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibrarySupplier": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "LibrarySupplierCategory",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LibraryAcquisition": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportVehicle": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportRoute": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "TransportVehicle"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportMaintenance": {
+    "requiredParents": [
+      "TransportVehicle"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportFuelLog": {
+    "requiredParents": [
+      "TransportVehicle"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportAssignment": {
+    "requiredParents": [
+      "TransportRoute",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportShift": {
+    "requiredParents": [
+      "Company",
+      "TransportDriver",
+      "TransportRoute",
+      "TransportVehicle"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TransportDriver": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelBlock": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelRoom": {
+    "requiredParents": [
+      "HostelBlock"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelMember": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Consumer",
+      "Educator",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelAllocation": {
+    "requiredParents": [
+      "HostelRoom"
+    ],
+    "optionalParents": [
+      "HostelMember"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelMaintenanceRequest": {
+    "requiredParents": [
+      "HostelRoom",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelVisitor": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company",
+      "Educator",
+      "HostelMember",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelStaff": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HostelFee": {
+    "requiredParents": [
+      "HostelMember",
+      "HostelRoom"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffLeave": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffPayroll": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeavePolicy": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeaveRequest": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [
+      "StaffProfile"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeaveFreeze": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SalaryHistory": {
+    "requiredParents": [
+      "StaffProfile"
+    ],
+    "optionalParents": [
+      "StaffPayroll"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffPerformanceReview": {
+    "requiredParents": [
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffAttendanceRecord": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffAttendanceAuditLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "candidate": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FeeStructure": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FeeStructureItem": {
+    "requiredParents": [
+      "FeeStructure"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Asset": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AssetTracking": {
+    "requiredParents": [
+      "Asset"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "InventoryAudit": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Lead": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeadActivity": {
+    "requiredParents": [
+      "Company",
+      "Lead"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeadTask": {
+    "requiredParents": [
+      "Company",
+      "Lead"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "OutreachCampaign": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CampaignSequenceStep": {
+    "requiredParents": [
+      "OutreachCampaign"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CampaignEnrollment": {
+    "requiredParents": [
+      "Lead",
+      "OutreachCampaign"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "OutreachMessageLog": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Lead",
+      "OutreachCampaign"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SmsConfiguration": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LeadConversation": {
+    "requiredParents": [
+      "Lead"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Deal": {
+    "requiredParents": [
+      "Lead"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Expense": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AICreditTransaction": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIUsage": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIGenerationJob": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIPackage": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PlatformAIProvider": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PlatformAIModel": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PlatformAIServiceConfig": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAuditLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialAccount": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialBrandProfile": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialCampaign": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Product"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialMediaPost": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Blog",
+      "Product",
+      "SocialCampaign"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SocialPublication": {
+    "requiredParents": [
+      "Company",
+      "SocialAccount",
+      "SocialMediaPost"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PlatformSocialAppConfig": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DatabaseBackup": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DatabaseRestoreJob": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BackupSystemConfig": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgent": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentTask": {
+    "requiredParents": [
+      "AIAgent"
+    ],
+    "optionalParents": [
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentExecution": {
+    "requiredParents": [
+      "AIAgentTask"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentApproval": {
+    "requiredParents": [
+      "AIAgent"
+    ],
+    "optionalParents": [
+      "AIAgentTask",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentEscalation": {
+    "requiredParents": [],
+    "optionalParents": [
+      "AIAgent",
+      "Company",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentMemory": {
+    "requiredParents": [],
+    "optionalParents": [
+      "AIAgent",
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GrowthProspect": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MarketplaceSupplyGap": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AIAgentCampaign": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Company"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdCampaign": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdCreative": {
+    "requiredParents": [
+      "AdCampaign"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdPlacement": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdEvent": {
+    "requiredParents": [
+      "AdCampaign"
+    ],
+    "optionalParents": [
+      "AdCreative"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdWallet": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AdTransaction": {
+    "requiredParents": [
+      "AdWallet"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MarketingConnection": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ExternalMarketingCampaign": {
+    "requiredParents": [
+      "MarketingConnection"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MarketingMetricSnapshot": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Website": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WebsitePage": {
+    "requiredParents": [
+      "Company",
+      "Website"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WebsiteSection": {
+    "requiredParents": [
+      "Company",
+      "Website",
+      "WebsitePage"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "WebsiteRevision": {
+    "requiredParents": [
+      "Company",
+      "Website"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProductInteractionEvent": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ListingDailyMetric": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreDailyMetric": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GhubaDailyMetric": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ContentAccess": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BlogDailyMetric": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PodcastDailyMetric": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringServer": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringMetric": {
+    "requiredParents": [],
+    "optionalParents": [
+      "MonitoringServer"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringMetricAggregate": {
+    "requiredParents": [],
+    "optionalParents": [
+      "MonitoringServer"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringRequest": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringError": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringAlert": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringIncident": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MonitoringExternalServiceCheck": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PosSession": {
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "StaffProfile"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [
+      "CustomerOrder"
+    ],
+    "manyToMany": []
+  },
+  "ActivityType": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Activity": {
+    "requiredParents": [
+      "ActivityType",
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "MediaAsset"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ActivityAssignment": {
+    "requiredParents": [
+      "Activity",
+      "Company",
+      "User"
+    ],
+    "optionalParents": [
+      "Classroom",
+      "Student"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ActivityAttempt": {
+    "requiredParents": [
+      "ActivityAssignment",
+      "Company",
+      "Student"
+    ],
+    "optionalParents": [
+      "MediaAsset"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Equipment": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Location"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "EquipmentMaintenance": {
+    "requiredParents": [
+      "Company",
+      "Equipment"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "MembershipPlan": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessMembership": {
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "MembershipPlan"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessEntitlement": {
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "optionalParents": [
+      "Course"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GymCheckIn": {
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "optionalParents": [
+      "FitnessMembership",
+      "Location"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessTrainingPlan": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Consumer",
+      "Educator"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessExercise": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessWorkoutLog": {
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FitnessAssessment": {
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "optionalParents": [
+      "Educator"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RestaurantArea": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RestaurantTable": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "RestaurantArea"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TableSession": {
+    "requiredParents": [
+      "Company",
+      "RestaurantTable",
+      "User"
+    ],
+    "optionalParents": [
+      "StaffProfile"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TableTransferAudit": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BillMergeAudit": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BillSplitRecord": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StorePrinter": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StorePrinterAssignment": {
+    "requiredParents": [
+      "Company",
+      "StorePrinter"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LoyaltyProgram": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LoyaltyTransaction": {
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "LoyaltyProgram"
+    ],
+    "optionalParents": [
+      "CustomerOrder"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CustomerCreditAccount": {
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CreditTransaction": {
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "CustomerCreditAccount"
+    ],
+    "optionalParents": [
+      "CustomerOrder"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StockTransfer": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StockTransferItem": {
+    "requiredParents": [
+      "StockTransfer"
+    ],
+    "optionalParents": [
+      "Product"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DirectPayLink": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SchoolFeePaymentLink": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RegisteredDevice": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SyncSequenceCounter": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SyncChangeLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SyncOperationReceipt": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SyncConflictRecord": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StockAllocation": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ListingCapacityPackage": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ListingCapacityPurchase": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "ListingCapacityPackage",
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ListingEntitlementAudit": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessSubject": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "User"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessCredential": {
+    "requiredParents": [
+      "AccessSubject"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessPoint": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessDevice": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessDeviceAssignment": {
+    "requiredParents": [
+      "AccessDevice",
+      "AccessPoint"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessPolicy": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessPolicyGrant": {
+    "requiredParents": [
+      "AccessPoint",
+      "AccessPolicy",
+      "AccessSubject"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AccessEvent": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "AccessDevice",
+      "AccessPoint",
+      "AccessSubject"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VisitorPass": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DeviceSyncJob": {
+    "requiredParents": [
+      "AccessDevice"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SupportDepartment": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SupportCategory": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "HelpArticle": {
+    "requiredParents": [
+      "SupportCategory"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "SupportTicket": {
+    "requiredParents": [],
+    "optionalParents": [
+      "SupportCategory",
+      "SupportDepartment"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TicketAuditLog": {
+    "requiredParents": [
+      "SupportTicket"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TicketMessage": {
+    "requiredParents": [
+      "SupportTicket"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StaffSchedule": {
+    "requiredParents": [
+      "Company",
+      "StaffProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceBooking": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Consumer",
+      "CustomerOrder",
+      "ServiceRecurrenceRule",
+      "ServiceResource",
+      "StaffProfile",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceJobCard": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "Consumer",
+      "CustomerOrder",
+      "ServiceBooking",
+      "StaffProfile",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceAddon": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceResource": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceBookingItem": {
+    "requiredParents": [
+      "ServiceBooking"
+    ],
+    "optionalParents": [
+      "ServiceAddon",
+      "marketplaceListings"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceJobCardLineItem": {
+    "requiredParents": [
+      "ServiceJobCard"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceQueueTicket": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "ServiceBooking"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ServiceRecurrenceRule": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PosMpesaTransaction": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyOwner": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyLease": {
+    "requiredParents": [],
+    "optionalParents": [
+      "PropertyOwner"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyDeposit": {
+    "requiredParents": [
+      "PropertyLease"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyExpense": {
+    "requiredParents": [],
+    "optionalParents": [
+      "PropertyOwner"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "PropertyInspection": {
+    "requiredParents": [],
+    "optionalParents": [
+      "PropertyLease"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NonprofitOrgProfile": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NonprofitProgram": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ProjectMilestone": {
+    "requiredParents": [
+      "Project"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "NonprofitMember": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VolunteerProfile": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VolunteerOpportunity": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "VolunteerAssignment": {
+    "requiredParents": [
+      "VolunteerOpportunity",
+      "VolunteerProfile"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CommunityGroup": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CommunityGroupMember": {
+    "requiredParents": [
+      "CommunityGroup"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "CommunityPost": {
+    "requiredParents": [
+      "CommunityGroup"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Beneficiary": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "AssistanceRecord": {
+    "requiredParents": [
+      "Beneficiary"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Grant": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ImpactIndicator": {
+    "requiredParents": [],
+    "optionalParents": [
+      "Project"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "GovernanceMeeting": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ChartOfAccount": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "JournalEntry": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "JournalLine": {
+    "requiredParents": [
+      "ChartOfAccount",
+      "JournalEntry"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "Budget": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "LegalContract": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "ComplianceObligation": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RestaurantReservation": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [
+      "RestaurantTable"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RestaurantIngredient": {
+    "requiredParents": [
+      "Company"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RecipeItem": {
+    "requiredParents": [
+      "Company",
+      "RestaurantIngredient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "IngredientStockLog": {
+    "requiredParents": [
+      "Company",
+      "RestaurantIngredient"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RouteRegistryEntry": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "FeatureFlagEntry": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "TenantAccessWhitelist": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RouteAccessAuditLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RouteAccessConfig": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "RoutePolicySnapshot": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreQualityAudit": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreQualityIssue": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "StoreQualityTestRun": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DigitalProductAsset": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "DownloadEntitlement": {
+    "requiredParents": [
+      "DigitalProductAsset"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitSponsor": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitSponsorFunding": {
+    "requiredParents": [
+      "BenefitSponsor"
+    ],
+    "optionalParents": [
+      "BenefitProgramme"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitProgramme": {
+    "requiredParents": [],
+    "optionalParents": [
+      "BenefitSponsor"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitCoupon": {
+    "requiredParents": [],
+    "optionalParents": [
+      "BenefitProgramme",
+      "BenefitSponsor"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitApplication": {
+    "requiredParents": [
+      "BenefitProgramme"
+    ],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitAward": {
+    "requiredParents": [
+      "BenefitProgramme"
+    ],
+    "optionalParents": [
+      "BenefitApplication",
+      "BenefitSponsor"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitReservation": {
+    "requiredParents": [],
+    "optionalParents": [
+      "BenefitAward",
+      "BenefitCoupon",
+      "BenefitProgramme"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitEntitlement": {
+    "requiredParents": [],
+    "optionalParents": [
+      "BenefitAward",
+      "BenefitCoupon",
+      "BenefitProgramme",
+      "BenefitReservation"
+    ],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  },
+  "BenefitAuditLog": {
+    "requiredParents": [],
+    "optionalParents": [],
+    "requiredChildren": [],
+    "optionalChildren": [],
+    "manyToMany": []
+  }
+}

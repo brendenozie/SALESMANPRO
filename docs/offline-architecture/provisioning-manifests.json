@@ -1,0 +1,2929 @@
+{
+  "totalTierABModels": 296,
+  "topologicalBootstrapOrder": [
+    "AcademicLevel",
+    "AcademicYear",
+    "AdCreative",
+    "AdEvent",
+    "AdPlacement",
+    "AdWallet",
+    "AppPromo",
+    "Beneficiary",
+    "BenefitCoupon",
+    "BenefitEntitlement",
+    "BenefitProgramme",
+    "BenefitReservation",
+    "BenefitSponsor",
+    "Budget",
+    "ChartOfAccount",
+    "Classroom",
+    "CommunityGroup",
+    "Company",
+    "ConsumerInventory",
+    "ContentAccess",
+    "CourseCertificate",
+    "CustomerOrder",
+    "DeliveryProof",
+    "DigitalProductAsset",
+    "DirectPayLink",
+    "Doctor",
+    "ETIMSSyncEvent",
+    "Educator",
+    "EmailConfiguration",
+    "Event",
+    "ExamCategory",
+    "GovernanceMeeting",
+    "Grant",
+    "HostelVisitor",
+    "Idempotency",
+    "ImpactIndicator",
+    "Inquiry",
+    "Invoice",
+    "JournalEntry",
+    "LeaveFreeze",
+    "LeavePolicy",
+    "LegalContract",
+    "Lesson",
+    "Location",
+    "Locations",
+    "MarketingConnection",
+    "MediaAsset",
+    "NonprofitMember",
+    "NonprofitProgram",
+    "OfferContract",
+    "Parent",
+    "PaymentException",
+    "PaymentSettings",
+    "PosMpesaTransaction",
+    "Product",
+    "ProductCategory",
+    "Project",
+    "PropertyCategory",
+    "PropertyExpense",
+    "PropertyInspection",
+    "PropertyLease",
+    "PropertyOwner",
+    "PropertyType",
+    "RegisteredDevice",
+    "RouteAccessConfig",
+    "SalesAgent",
+    "SchoolFeePaymentLink",
+    "Showing",
+    "Sponsor",
+    "StaffAttendanceRecord",
+    "StockAllocation",
+    "Student",
+    "Subscription",
+    "SubscriptionCompany",
+    "SupportCategory",
+    "SupportDepartment",
+    "SupportTicket",
+    "Tag",
+    "TenantAccessWhitelist",
+    "TourPackage",
+    "User",
+    "Variant",
+    "VolunteerOpportunity",
+    "VolunteerProfile",
+    "marketplaceListings",
+    "Term",
+    "AdTransaction",
+    "AssistanceRecord",
+    "BenefitApplication",
+    "BenefitAward",
+    "BenefitSponsorFunding",
+    "CommunityGroupMember",
+    "CommunityPost",
+    "AICreditTransaction",
+    "AccessDevice",
+    "AccessEvent",
+    "AccessPoint",
+    "AccessPolicy",
+    "AccessSubject",
+    "Asset",
+    "BillSplitRecord",
+    "Booking",
+    "Collection",
+    "CompanyAddress",
+    "CompanySettings",
+    "Content",
+    "Conversation",
+    "CoreValues",
+    "Course",
+    "CustomerCreditAccount",
+    "Delivery",
+    "DeliveryRequest",
+    "Department",
+    "DocumentTemplateSetting",
+    "ETIMSInvoice",
+    "EmailTemplate",
+    "Equipment",
+    "Expense",
+    "Expert",
+    "FeeItem",
+    "FeeStructure",
+    "FitnessAssessment",
+    "FitnessEntitlement",
+    "FitnessExercise",
+    "FitnessTrainingPlan",
+    "GymCheckIn",
+    "HostelBlock",
+    "HostelMember",
+    "HostelStaff",
+    "KraConfiguration",
+    "Lead",
+    "LibraryAcquisition",
+    "LibraryCategory",
+    "LibraryMember",
+    "LibrarySupplier",
+    "LibrarySupplierCategory",
+    "LoyaltyTransaction",
+    "MembershipPlan",
+    "NonprofitOrgProfile",
+    "PageSection",
+    "Policy",
+    "Promotion",
+    "PromotionDiscount",
+    "Quotation",
+    "RestaurantArea",
+    "RestaurantIngredient",
+    "RestaurantReservation",
+    "RestaurantTable",
+    "Role",
+    "Service",
+    "ServiceAddon",
+    "ServiceBooking",
+    "ServiceJobCard",
+    "ServiceQueueTicket",
+    "ServiceRecurrenceRule",
+    "ServiceResource",
+    "SmsConfiguration",
+    "SocialAccount",
+    "SocialBrandProfile",
+    "SocialLink",
+    "SocialMediaPost",
+    "StaffProfile",
+    "StockTransfer",
+    "StorePrinter",
+    "StoreSettlementBalance",
+    "Supplier",
+    "TransactionLedger",
+    "TransportIncident",
+    "TransportRoute",
+    "TransportVehicle",
+    "VisitorPass",
+    "WhatsAppTemplate",
+    "Writer",
+    "candidate",
+    "OrderItem",
+    "Payment",
+    "DownloadEntitlement",
+    "EducatorAcademicLevelAssignment",
+    "Exam",
+    "EventTicket",
+    "InvoiceItem",
+    "JournalLine",
+    "CompanyLocation",
+    "Destination",
+    "CommissionRate",
+    "InventoryItem",
+    "Question",
+    "ProjectMilestone",
+    "Property",
+    "PropertyDeposit",
+    "Commission",
+    "Target",
+    "Transaction",
+    "AttendanceRecord",
+    "StudentAcademicLevel",
+    "StudentFeeRecord",
+    "SubscriptionPayment",
+    "TicketMessage",
+    "TourDeparture",
+    "TourReview",
+    "Address",
+    "Appointment",
+    "BillingTransaction",
+    "Client",
+    "DiscussionPost",
+    "Document",
+    "Donor",
+    "EventRegistration",
+    "HeadTeacher",
+    "LeaveRequest",
+    "NotificationPreference",
+    "Patient",
+    "PatientInvoices",
+    "PosSession",
+    "ProjectMember",
+    "RecentlyViewed",
+    "Request",
+    "Return",
+    "RiderProfile",
+    "Session",
+    "Settings",
+    "StaffLeave",
+    "StaffPayroll",
+    "StaffPerformanceReview",
+    "TransportDriver",
+    "Wishlist",
+    "WithdrawalRequest",
+    "VolunteerAssignment",
+    "MarketplaceListingComment",
+    "MarketplaceListingLike",
+    "ProductReview",
+    "AccessDeviceAssignment",
+    "AccessCredential",
+    "AccessPolicyGrant",
+    "CollectionItem",
+    "Message",
+    "ClassSchedule",
+    "CourseAcademicLevel",
+    "CourseAssignment",
+    "CourseEducatorAssignment",
+    "CourseEnrollment",
+    "CourseMaterial",
+    "Grade",
+    "CreditTransaction",
+    "DeliveryStop",
+    "EquipmentMaintenance",
+    "FeeStructureItem",
+    "HostelRoom",
+    "LibraryBook",
+    "FitnessMembership",
+    "QuotationItem",
+    "RecipeItem",
+    "TableSession",
+    "UserRole",
+    "ServiceBookingItem",
+    "ServiceJobCardLineItem",
+    "SocialPublication",
+    "PayrollRecord",
+    "StaffSchedule",
+    "StockTransferItem",
+    "StorePrinterAssignment",
+    "PurchaseOrder",
+    "SupplierBill",
+    "TransportAssignment",
+    "TransportMaintenance",
+    "ExamQuestion",
+    "ExamSubmission",
+    "EventTicketPurchase",
+    "AgentInventory",
+    "ProductAssignment",
+    "Case",
+    "FinanceAppointment",
+    "Donation",
+    "ClinicalEncounter",
+    "Diagnosis",
+    "LabOrder",
+    "Prescription",
+    "Referral",
+    "RiderVehicle",
+    "TransportShift",
+    "WishlistItem",
+    "ProductReviewDislike",
+    "ProductReviewLike",
+    "ProductReviewResponse",
+    "CourseAssignmentQuestion",
+    "HostelAllocation",
+    "HostelFee",
+    "HostelMaintenanceRequest",
+    "LibraryIssuance",
+    "LibraryReservation",
+    "PurchaseOrderItem",
+    "SupplierPayment",
+    "ExamAnswer",
+    "EventTicketAttendee",
+    "ClientInventory",
+    "LibraryFine"
+  ],
+  "byDomain": {
+    "education": [
+      {
+        "model": "AcademicLevel",
+        "tier": "B",
+        "collectionName": "academicLevels",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "AcademicYear",
+        "tier": "B",
+        "collectionName": "academicYears",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Classroom",
+        "tier": "A",
+        "collectionName": "classrooms",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "CourseCertificate",
+        "tier": "A",
+        "collectionName": "courseCertificates",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Educator",
+        "tier": "A",
+        "collectionName": "teachers",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ExamCategory",
+        "tier": "B",
+        "collectionName": "examCategories",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelVisitor",
+        "tier": "A",
+        "collectionName": "hostelVisitors",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Lesson",
+        "tier": "A",
+        "collectionName": "lessons",
+        "requiredParents": [
+          "Module"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Parent",
+        "tier": "A",
+        "collectionName": "parents",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "SchoolFeePaymentLink",
+        "tier": "A",
+        "collectionName": "schoolFeePaymentLinks",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffAttendanceRecord",
+        "tier": "A",
+        "collectionName": "staffAttendance",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Student",
+        "tier": "A",
+        "collectionName": "students",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Term",
+        "tier": "B",
+        "collectionName": "terms",
+        "requiredParents": [
+          "AcademicYear"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Course",
+        "tier": "A",
+        "collectionName": "courses",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "FeeItem",
+        "tier": "A",
+        "collectionName": "feeItems",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "FeeStructure",
+        "tier": "B",
+        "collectionName": "feeStructures",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelBlock",
+        "tier": "B",
+        "collectionName": "hostelBlocks",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelMember",
+        "tier": "A",
+        "collectionName": "hostelMembers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelStaff",
+        "tier": "A",
+        "collectionName": "hostelStaff",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LibraryAcquisition",
+        "tier": "A",
+        "collectionName": "libraryAcquisitions",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LibraryCategory",
+        "tier": "B",
+        "collectionName": "libraryCategories",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LibraryMember",
+        "tier": "A",
+        "collectionName": "libraryMembers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LibrarySupplier",
+        "tier": "A",
+        "collectionName": "librarySuppliers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LibrarySupplierCategory",
+        "tier": "B",
+        "collectionName": "librarySupplierCategorys",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "EducatorAcademicLevelAssignment",
+        "tier": "B",
+        "collectionName": "educatorAcademicLevelAssignments",
+        "requiredParents": [
+          "AcademicLevel",
+          "Educator"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Exam",
+        "tier": "A",
+        "collectionName": "exams",
+        "requiredParents": [
+          "Company",
+          "Educator"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "AttendanceRecord",
+        "tier": "A",
+        "collectionName": "attendance",
+        "requiredParents": [
+          "Educator",
+          "Student"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StudentAcademicLevel",
+        "tier": "B",
+        "collectionName": "studentAcademicLevels",
+        "requiredParents": [
+          "AcademicLevel",
+          "Student"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StudentFeeRecord",
+        "tier": "A",
+        "collectionName": "studentFeeRecords",
+        "requiredParents": [
+          "Student"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HeadTeacher",
+        "tier": "A",
+        "collectionName": "headTeachers",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ClassSchedule",
+        "tier": "A",
+        "collectionName": "classSchedules",
+        "requiredParents": [
+          "Company",
+          "Course",
+          "Educator"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "CourseAcademicLevel",
+        "tier": "B",
+        "collectionName": "courseAcademicLevels",
+        "requiredParents": [
+          "AcademicLevel",
+          "Course"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CourseAssignment",
+        "tier": "A",
+        "collectionName": "courseAssignments",
+        "requiredParents": [
+          "Course",
+          "Educator"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CourseEducatorAssignment",
+        "tier": "A",
+        "collectionName": "courseEducatorAssignments",
+        "requiredParents": [
+          "Course",
+          "Educator"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CourseEnrollment",
+        "tier": "A",
+        "collectionName": "courseEnrollments",
+        "requiredParents": [
+          "Course"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "CourseMaterial",
+        "tier": "A",
+        "collectionName": "courseMaterials",
+        "requiredParents": [
+          "Course"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Grade",
+        "tier": "A",
+        "collectionName": "grades",
+        "requiredParents": [
+          "Company",
+          "Course",
+          "Student"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "FeeStructureItem",
+        "tier": "B",
+        "collectionName": "feeStructureItems",
+        "requiredParents": [
+          "FeeStructure"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelRoom",
+        "tier": "A",
+        "collectionName": "hostelRooms",
+        "requiredParents": [
+          "HostelBlock"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LibraryBook",
+        "tier": "A",
+        "collectionName": "libraryBooks",
+        "requiredParents": [
+          "Company",
+          "LibraryCategory"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ExamQuestion",
+        "tier": "A",
+        "collectionName": "examQuestions",
+        "requiredParents": [
+          "Exam"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ExamSubmission",
+        "tier": "A",
+        "collectionName": "examSubmissions",
+        "requiredParents": [
+          "Exam",
+          "Student"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CourseAssignmentQuestion",
+        "tier": "A",
+        "collectionName": "courseAssignmentQuestions",
+        "requiredParents": [
+          "CourseAssignment"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "HostelAllocation",
+        "tier": "A",
+        "collectionName": "hostelAllocations",
+        "requiredParents": [
+          "HostelRoom"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelFee",
+        "tier": "A",
+        "collectionName": "hostelFees",
+        "requiredParents": [
+          "HostelMember",
+          "HostelRoom"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "HostelMaintenanceRequest",
+        "tier": "A",
+        "collectionName": "hostelMaintenanceRequests",
+        "requiredParents": [
+          "HostelRoom",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LibraryIssuance",
+        "tier": "A",
+        "collectionName": "libraryIssuances",
+        "requiredParents": [
+          "Company",
+          "LibraryBook"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LibraryReservation",
+        "tier": "A",
+        "collectionName": "libraryReservations",
+        "requiredParents": [
+          "LibraryBook"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ExamAnswer",
+        "tier": "A",
+        "collectionName": "examAnswers",
+        "requiredParents": [
+          "ExamQuestion",
+          "ExamSubmission"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LibraryFine",
+        "tier": "A",
+        "collectionName": "libraryFines",
+        "requiredParents": [
+          "LibraryIssuance"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "cms_marketing": [
+      {
+        "model": "AdCreative",
+        "tier": "B",
+        "collectionName": "adCreatives",
+        "requiredParents": [
+          "AdCampaign"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AdPlacement",
+        "tier": "B",
+        "collectionName": "adPlacements",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AppPromo",
+        "tier": "B",
+        "collectionName": "appPromos",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ContentAccess",
+        "tier": "B",
+        "collectionName": "contentAccesss",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "MarketingConnection",
+        "tier": "B",
+        "collectionName": "marketingConnections",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Tag",
+        "tier": "B",
+        "collectionName": "tags",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessPolicy",
+        "tier": "B",
+        "collectionName": "accessPolicys",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CompanyAddress",
+        "tier": "B",
+        "collectionName": "companyAddresss",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Content",
+        "tier": "B",
+        "collectionName": "contents",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "CoreValues",
+        "tier": "B",
+        "collectionName": "coreValuess",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "DocumentTemplateSetting",
+        "tier": "B",
+        "collectionName": "documentTemplates",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PageSection",
+        "tier": "B",
+        "collectionName": "pageSections",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Policy",
+        "tier": "B",
+        "collectionName": "policies",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "SocialAccount",
+        "tier": "B",
+        "collectionName": "socialAccounts",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SocialBrandProfile",
+        "tier": "B",
+        "collectionName": "socialBrandProfiles",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SocialLink",
+        "tier": "B",
+        "collectionName": "socialLinks",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Writer",
+        "tier": "B",
+        "collectionName": "writers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "DownloadEntitlement",
+        "tier": "B",
+        "collectionName": "downloadEntitlements",
+        "requiredParents": [
+          "DigitalProductAsset"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Question",
+        "tier": "B",
+        "collectionName": "questions",
+        "requiredParents": [
+          "Product"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Target",
+        "tier": "B",
+        "collectionName": "targets",
+        "requiredParents": [
+          "Product",
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Address",
+        "tier": "B",
+        "collectionName": "addresss",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Document",
+        "tier": "B",
+        "collectionName": "documents",
+        "requiredParents": [
+          "MediaAsset",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SocialPublication",
+        "tier": "B",
+        "collectionName": "socialPublications",
+        "requiredParents": [
+          "Company",
+          "SocialAccount",
+          "SocialMediaPost"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "services_bookings": [
+      {
+        "model": "AdEvent",
+        "tier": "A",
+        "collectionName": "adEvents",
+        "requiredParents": [
+          "AdCampaign"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ETIMSSyncEvent",
+        "tier": "A",
+        "collectionName": "eTIMSSyncEvents",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Event",
+        "tier": "A",
+        "collectionName": "events",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "MediaAsset",
+        "tier": "A",
+        "collectionName": "mediaAssets",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Project",
+        "tier": "A",
+        "collectionName": "projects",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SupportTicket",
+        "tier": "A",
+        "collectionName": "supportTickets",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "AccessEvent",
+        "tier": "A",
+        "collectionName": "accessEvents",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Asset",
+        "tier": "A",
+        "collectionName": "assets",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Booking",
+        "tier": "A",
+        "collectionName": "bookings",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Equipment",
+        "tier": "A",
+        "collectionName": "equipment",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Service",
+        "tier": "A",
+        "collectionName": "services",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceAddon",
+        "tier": "A",
+        "collectionName": "serviceAddons",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceBooking",
+        "tier": "A",
+        "collectionName": "bookings",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceJobCard",
+        "tier": "A",
+        "collectionName": "jobCards",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceQueueTicket",
+        "tier": "A",
+        "collectionName": "serviceQueue",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceRecurrenceRule",
+        "tier": "B",
+        "collectionName": "serviceRecurrenceRules",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ServiceResource",
+        "tier": "A",
+        "collectionName": "serviceResources",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "VisitorPass",
+        "tier": "A",
+        "collectionName": "visitorPasss",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "EventTicket",
+        "tier": "A",
+        "collectionName": "tickets",
+        "requiredParents": [
+          "Event"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ProjectMilestone",
+        "tier": "A",
+        "collectionName": "projectMilestones",
+        "requiredParents": [
+          "Project"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TicketMessage",
+        "tier": "A",
+        "collectionName": "ticketMessages",
+        "requiredParents": [
+          "SupportTicket"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Appointment",
+        "tier": "A",
+        "collectionName": "appointments",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "EventRegistration",
+        "tier": "A",
+        "collectionName": "eventRegistrations",
+        "requiredParents": [
+          "Event",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ProjectMember",
+        "tier": "A",
+        "collectionName": "projectMembers",
+        "requiredParents": [
+          "Project",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Request",
+        "tier": "A",
+        "collectionName": "requests",
+        "requiredParents": [
+          "Product",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ServiceBookingItem",
+        "tier": "A",
+        "collectionName": "serviceBookingItems",
+        "requiredParents": [
+          "ServiceBooking"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ServiceJobCardLineItem",
+        "tier": "A",
+        "collectionName": "serviceJobCardLineItems",
+        "requiredParents": [
+          "ServiceJobCard"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "EventTicketPurchase",
+        "tier": "A",
+        "collectionName": "eventTicketPurchases",
+        "requiredParents": [
+          "Event",
+          "EventTicket"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Case",
+        "tier": "A",
+        "collectionName": "cases",
+        "requiredParents": [
+          "Client",
+          "Company",
+          "Expert"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "FinanceAppointment",
+        "tier": "A",
+        "collectionName": "financeAppointments",
+        "requiredParents": [
+          "Client",
+          "Expert"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "EventTicketAttendee",
+        "tier": "A",
+        "collectionName": "eventTicketAttendees",
+        "requiredParents": [
+          "Event",
+          "EventTicket",
+          "EventTicketPurchase"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "finance_accounting": [
+      {
+        "model": "AdWallet",
+        "tier": "B",
+        "collectionName": "adWallets",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Budget",
+        "tier": "B",
+        "collectionName": "budgets",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ChartOfAccount",
+        "tier": "B",
+        "collectionName": "chartOfAccounts",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "DirectPayLink",
+        "tier": "B",
+        "collectionName": "directPayLinks",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Idempotency",
+        "tier": "B",
+        "collectionName": "idempotencys",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Invoice",
+        "tier": "A",
+        "collectionName": "invoices",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "JournalEntry",
+        "tier": "A",
+        "collectionName": "journalEntries",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LegalContract",
+        "tier": "B",
+        "collectionName": "legalContracts",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PaymentException",
+        "tier": "A",
+        "collectionName": "paymentExceptions",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PaymentSettings",
+        "tier": "A",
+        "collectionName": "paymentSettings",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Subscription",
+        "tier": "B",
+        "collectionName": "subscriptions",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SubscriptionCompany",
+        "tier": "B",
+        "collectionName": "subscriptionCompanys",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AdTransaction",
+        "tier": "A",
+        "collectionName": "adTransactions",
+        "requiredParents": [
+          "AdWallet"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AICreditTransaction",
+        "tier": "A",
+        "collectionName": "aICreditTransactions",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "BillSplitRecord",
+        "tier": "A",
+        "collectionName": "billSplitRecords",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CustomerCreditAccount",
+        "tier": "A",
+        "collectionName": "customerCreditAccounts",
+        "requiredParents": [
+          "Company",
+          "Consumer"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ETIMSInvoice",
+        "tier": "A",
+        "collectionName": "etimsInvoices",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Expense",
+        "tier": "A",
+        "collectionName": "expenses",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "KraConfiguration",
+        "tier": "B",
+        "collectionName": "kraConfigurations",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LoyaltyTransaction",
+        "tier": "A",
+        "collectionName": "loyaltyTransactions",
+        "requiredParents": [
+          "Company",
+          "Consumer",
+          "LoyaltyProgram"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StoreSettlementBalance",
+        "tier": "B",
+        "collectionName": "storeSettlementBalances",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TransactionLedger",
+        "tier": "A",
+        "collectionName": "transactionLedgers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Payment",
+        "tier": "A",
+        "collectionName": "payments",
+        "requiredParents": [
+          "CustomerOrder"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "InvoiceItem",
+        "tier": "A",
+        "collectionName": "invoiceItems",
+        "requiredParents": [
+          "Invoice"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "JournalLine",
+        "tier": "A",
+        "collectionName": "journalLines",
+        "requiredParents": [
+          "ChartOfAccount",
+          "JournalEntry"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CommissionRate",
+        "tier": "B",
+        "collectionName": "commissionRates",
+        "requiredParents": [
+          "Product"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Commission",
+        "tier": "B",
+        "collectionName": "commissions",
+        "requiredParents": [
+          "Product",
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Transaction",
+        "tier": "A",
+        "collectionName": "transactions",
+        "requiredParents": [
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SubscriptionPayment",
+        "tier": "A",
+        "collectionName": "subscriptionPayments",
+        "requiredParents": [
+          "SubscriptionCompany"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "BillingTransaction",
+        "tier": "A",
+        "collectionName": "billingTransactions",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "WithdrawalRequest",
+        "tier": "B",
+        "collectionName": "withdrawalRequests",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CreditTransaction",
+        "tier": "A",
+        "collectionName": "creditTransactions",
+        "requiredParents": [
+          "Company",
+          "Consumer",
+          "CustomerCreditAccount"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "nonprofit_community": [
+      {
+        "model": "Beneficiary",
+        "tier": "A",
+        "collectionName": "beneficiaries",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitCoupon",
+        "tier": "B",
+        "collectionName": "benefitCoupons",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitEntitlement",
+        "tier": "B",
+        "collectionName": "benefitEntitlements",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitProgramme",
+        "tier": "B",
+        "collectionName": "benefitProgrammes",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitReservation",
+        "tier": "B",
+        "collectionName": "benefitReservations",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitSponsor",
+        "tier": "B",
+        "collectionName": "benefitSponsors",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CommunityGroup",
+        "tier": "B",
+        "collectionName": "communityGroups",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "GovernanceMeeting",
+        "tier": "B",
+        "collectionName": "governanceMeetings",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Grant",
+        "tier": "A",
+        "collectionName": "grants",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ImpactIndicator",
+        "tier": "B",
+        "collectionName": "impactIndicators",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "NonprofitMember",
+        "tier": "A",
+        "collectionName": "nonprofitMembers",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "NonprofitProgram",
+        "tier": "B",
+        "collectionName": "nonprofitPrograms",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Sponsor",
+        "tier": "B",
+        "collectionName": "sponsors",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "VolunteerOpportunity",
+        "tier": "B",
+        "collectionName": "volunteerOpportunitys",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "VolunteerProfile",
+        "tier": "A",
+        "collectionName": "volunteers",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "AssistanceRecord",
+        "tier": "B",
+        "collectionName": "assistanceRecords",
+        "requiredParents": [
+          "Beneficiary"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "BenefitApplication",
+        "tier": "B",
+        "collectionName": "benefitApplications",
+        "requiredParents": [
+          "BenefitProgramme"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "BenefitSponsorFunding",
+        "tier": "B",
+        "collectionName": "benefitSponsorFundings",
+        "requiredParents": [
+          "BenefitSponsor"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CommunityGroupMember",
+        "tier": "B",
+        "collectionName": "communityGroupMembers",
+        "requiredParents": [
+          "CommunityGroup"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CommunityPost",
+        "tier": "B",
+        "collectionName": "communityPosts",
+        "requiredParents": [
+          "CommunityGroup"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "NonprofitOrgProfile",
+        "tier": "B",
+        "collectionName": "nonprofitOrgProfiles",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Donor",
+        "tier": "A",
+        "collectionName": "donors",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "VolunteerAssignment",
+        "tier": "B",
+        "collectionName": "volunteerAssignments",
+        "requiredParents": [
+          "VolunteerOpportunity",
+          "VolunteerProfile"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessPolicyGrant",
+        "tier": "B",
+        "collectionName": "accessPolicyGrants",
+        "requiredParents": [
+          "AccessPoint",
+          "AccessPolicy",
+          "AccessSubject"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Donation",
+        "tier": "A",
+        "collectionName": "donations",
+        "requiredParents": [
+          "Donor"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "platform_sync": [
+      {
+        "model": "Company",
+        "tier": "B",
+        "collectionName": "companys",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Location",
+        "tier": "B",
+        "collectionName": "locations",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Locations",
+        "tier": "B",
+        "collectionName": "locations",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RegisteredDevice",
+        "tier": "B",
+        "collectionName": "registeredDevices",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "User",
+        "tier": "B",
+        "collectionName": "users",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "AccessDevice",
+        "tier": "B",
+        "collectionName": "accessDevices",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessPoint",
+        "tier": "B",
+        "collectionName": "accessPoints",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CompanySettings",
+        "tier": "B",
+        "collectionName": "companySettings",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StorePrinter",
+        "tier": "B",
+        "collectionName": "storePrinters",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "CompanyLocation",
+        "tier": "B",
+        "collectionName": "branches",
+        "requiredParents": [
+          "Company",
+          "Location"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Session",
+        "tier": "A",
+        "collectionName": "sessions",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Settings",
+        "tier": "B",
+        "collectionName": "settingss",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessDeviceAssignment",
+        "tier": "B",
+        "collectionName": "accessDeviceAssignments",
+        "requiredParents": [
+          "AccessDevice",
+          "AccessPoint"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessCredential",
+        "tier": "B",
+        "collectionName": "accessCredentials",
+        "requiredParents": [
+          "AccessSubject"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "StorePrinterAssignment",
+        "tier": "B",
+        "collectionName": "storePrinterAssignments",
+        "requiredParents": [
+          "Company",
+          "StorePrinter"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "retail_pos": [
+      {
+        "model": "ConsumerInventory",
+        "tier": "A",
+        "collectionName": "consumerInventorys",
+        "requiredParents": [
+          "Consumer"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CustomerOrder",
+        "tier": "A",
+        "collectionName": "customerOrders",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "DigitalProductAsset",
+        "tier": "A",
+        "collectionName": "digitalProductAssets",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PosMpesaTransaction",
+        "tier": "A",
+        "collectionName": "posMpesaTransactions",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Product",
+        "tier": "A",
+        "collectionName": "products",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductCategory",
+        "tier": "B",
+        "collectionName": "productCategories",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StockAllocation",
+        "tier": "A",
+        "collectionName": "stockAllocations",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Variant",
+        "tier": "A",
+        "collectionName": "variants",
+        "requiredParents": [
+          "CompanyCategory"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "marketplaceListings",
+        "tier": "A",
+        "collectionName": "marketplaceListingss",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Collection",
+        "tier": "A",
+        "collectionName": "collections",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Promotion",
+        "tier": "A",
+        "collectionName": "promotions",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PromotionDiscount",
+        "tier": "A",
+        "collectionName": "promotions",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Quotation",
+        "tier": "A",
+        "collectionName": "quotations",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "SocialMediaPost",
+        "tier": "A",
+        "collectionName": "socialMediaPosts",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "StockTransfer",
+        "tier": "A",
+        "collectionName": "stockTransfers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Supplier",
+        "tier": "A",
+        "collectionName": "suppliers",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "OrderItem",
+        "tier": "A",
+        "collectionName": "orderItems",
+        "requiredParents": [
+          "CustomerOrder"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "InventoryItem",
+        "tier": "A",
+        "collectionName": "inventoryItems",
+        "requiredParents": [
+          "Company",
+          "Product"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "DiscussionPost",
+        "tier": "A",
+        "collectionName": "discussionPosts",
+        "requiredParents": [
+          "DiscussionTopic",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PosSession",
+        "tier": "A",
+        "collectionName": "posSessions",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RecentlyViewed",
+        "tier": "A",
+        "collectionName": "recentlyVieweds",
+        "requiredParents": [
+          "Product",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Return",
+        "tier": "A",
+        "collectionName": "returns",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Wishlist",
+        "tier": "A",
+        "collectionName": "wishlists",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "MarketplaceListingComment",
+        "tier": "A",
+        "collectionName": "marketplaceListingComments",
+        "requiredParents": [
+          "User",
+          "marketplaceListings"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "MarketplaceListingLike",
+        "tier": "A",
+        "collectionName": "marketplaceListingLikes",
+        "requiredParents": [
+          "User",
+          "marketplaceListings"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductReview",
+        "tier": "A",
+        "collectionName": "productReviews",
+        "requiredParents": [
+          "User",
+          "marketplaceListings"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "CollectionItem",
+        "tier": "A",
+        "collectionName": "collectionItems",
+        "requiredParents": [
+          "Collection",
+          "Product"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "QuotationItem",
+        "tier": "A",
+        "collectionName": "quotationItems",
+        "requiredParents": [
+          "Quotation"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "StockTransferItem",
+        "tier": "A",
+        "collectionName": "stockTransferItems",
+        "requiredParents": [
+          "StockTransfer"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PurchaseOrder",
+        "tier": "A",
+        "collectionName": "purchaseOrders",
+        "requiredParents": [
+          "Company",
+          "Supplier"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "SupplierBill",
+        "tier": "A",
+        "collectionName": "supplierBills",
+        "requiredParents": [
+          "Company",
+          "Supplier"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AgentInventory",
+        "tier": "A",
+        "collectionName": "agentInventorys",
+        "requiredParents": [
+          "InventoryItem",
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductAssignment",
+        "tier": "A",
+        "collectionName": "productAssignments",
+        "requiredParents": [
+          "InventoryItem",
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "WishlistItem",
+        "tier": "A",
+        "collectionName": "wishlistItems",
+        "requiredParents": [
+          "Wishlist"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductReviewDislike",
+        "tier": "A",
+        "collectionName": "productReviewDislikes",
+        "requiredParents": [
+          "ProductReview",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductReviewLike",
+        "tier": "A",
+        "collectionName": "productReviewLikes",
+        "requiredParents": [
+          "ProductReview",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "ProductReviewResponse",
+        "tier": "A",
+        "collectionName": "productReviewResponses",
+        "requiredParents": [
+          "ProductReview",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PurchaseOrderItem",
+        "tier": "A",
+        "collectionName": "purchaseOrderItems",
+        "requiredParents": [
+          "PurchaseOrder"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SupplierPayment",
+        "tier": "A",
+        "collectionName": "supplierPayments",
+        "requiredParents": [
+          "SupplierBill"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ClientInventory",
+        "tier": "A",
+        "collectionName": "clientInventorys",
+        "requiredParents": [
+          "AgentInventory",
+          "Client",
+          "InventoryItem",
+          "SalesAgent"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "logistics_delivery": [
+      {
+        "model": "DeliveryProof",
+        "tier": "A",
+        "collectionName": "deliveryProofs",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Delivery",
+        "tier": "A",
+        "collectionName": "deliveries",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "DeliveryRequest",
+        "tier": "A",
+        "collectionName": "deliveryRequests",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RiderProfile",
+        "tier": "A",
+        "collectionName": "riderProfiles",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "DeliveryStop",
+        "tier": "A",
+        "collectionName": "deliveryStops",
+        "requiredParents": [
+          "CustomerOrder",
+          "Delivery"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "healthcare": [
+      {
+        "model": "Doctor",
+        "tier": "A",
+        "collectionName": "doctors",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "BenefitAward",
+        "tier": "A",
+        "collectionName": "benefitAwards",
+        "requiredParents": [
+          "BenefitProgramme"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Patient",
+        "tier": "A",
+        "collectionName": "patients",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PatientInvoices",
+        "tier": "A",
+        "collectionName": "patientInvoices",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "ClinicalEncounter",
+        "tier": "A",
+        "collectionName": "clinicalEncounters",
+        "requiredParents": [
+          "Patient"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Diagnosis",
+        "tier": "A",
+        "collectionName": "diagnoses",
+        "requiredParents": [
+          "Company",
+          "Doctor",
+          "Patient"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "LabOrder",
+        "tier": "A",
+        "collectionName": "labOrders",
+        "requiredParents": [
+          "Patient"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Prescription",
+        "tier": "A",
+        "collectionName": "prescriptions",
+        "requiredParents": [
+          "Company",
+          "Doctor",
+          "Patient"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Referral",
+        "tier": "A",
+        "collectionName": "referrals",
+        "requiredParents": [
+          "Patient"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "crm_comms": [
+      {
+        "model": "EmailConfiguration",
+        "tier": "B",
+        "collectionName": "emailConfigurations",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SupportCategory",
+        "tier": "B",
+        "collectionName": "supportCategories",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Conversation",
+        "tier": "A",
+        "collectionName": "conversations",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "EmailTemplate",
+        "tier": "B",
+        "collectionName": "emailTemplates",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Lead",
+        "tier": "A",
+        "collectionName": "leads",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "SmsConfiguration",
+        "tier": "B",
+        "collectionName": "smsConfigurations",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "WhatsAppTemplate",
+        "tier": "B",
+        "collectionName": "whatsappTemplates",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Client",
+        "tier": "A",
+        "collectionName": "clients",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "NotificationPreference",
+        "tier": "B",
+        "collectionName": "notificationPreferences",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Message",
+        "tier": "A",
+        "collectionName": "messages",
+        "requiredParents": [
+          "Conversation",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "property": [
+      {
+        "model": "Inquiry",
+        "tier": "A",
+        "collectionName": "inquiries",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyCategory",
+        "tier": "B",
+        "collectionName": "propertyCategories",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyExpense",
+        "tier": "A",
+        "collectionName": "propertyExpenses",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyInspection",
+        "tier": "A",
+        "collectionName": "propertyInspections",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyLease",
+        "tier": "A",
+        "collectionName": "propertyLeases",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyOwner",
+        "tier": "A",
+        "collectionName": "propertyOwners",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyType",
+        "tier": "A",
+        "collectionName": "propertyTypes",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Showing",
+        "tier": "A",
+        "collectionName": "showings",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TenantAccessWhitelist",
+        "tier": "A",
+        "collectionName": "tenantAccessWhitelist",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Property",
+        "tier": "A",
+        "collectionName": "properties",
+        "requiredParents": [
+          "Location",
+          "PropertyCategory"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "PropertyDeposit",
+        "tier": "A",
+        "collectionName": "propertyDeposits",
+        "requiredParents": [
+          "PropertyLease"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "EquipmentMaintenance",
+        "tier": "A",
+        "collectionName": "equipmentMaintenances",
+        "requiredParents": [
+          "Company",
+          "Equipment"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TransportMaintenance",
+        "tier": "A",
+        "collectionName": "transportMaintenances",
+        "requiredParents": [
+          "TransportVehicle"
+        ],
+        "coveredBySnapshot": false
+      }
+    ],
+    "hr_staff": [
+      {
+        "model": "LeaveFreeze",
+        "tier": "B",
+        "collectionName": "leaveFreezes",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LeavePolicy",
+        "tier": "B",
+        "collectionName": "leavePolicies",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "OfferContract",
+        "tier": "B",
+        "collectionName": "offerContracts",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SalesAgent",
+        "tier": "A",
+        "collectionName": "salesAgents",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "SupportDepartment",
+        "tier": "B",
+        "collectionName": "supportDepartments",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "AccessSubject",
+        "tier": "B",
+        "collectionName": "accessSubjects",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Department",
+        "tier": "B",
+        "collectionName": "departments",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Expert",
+        "tier": "B",
+        "collectionName": "experts",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "Role",
+        "tier": "B",
+        "collectionName": "roles",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffProfile",
+        "tier": "A",
+        "collectionName": "staff",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "candidate",
+        "tier": "B",
+        "collectionName": "candidates",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "LeaveRequest",
+        "tier": "B",
+        "collectionName": "leaveRequests",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffLeave",
+        "tier": "A",
+        "collectionName": "staffLeaves",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffPayroll",
+        "tier": "A",
+        "collectionName": "payroll",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffPerformanceReview",
+        "tier": "B",
+        "collectionName": "staffPerformanceReviews",
+        "requiredParents": [
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "UserRole",
+        "tier": "B",
+        "collectionName": "userRoles",
+        "requiredParents": [
+          "Role",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "PayrollRecord",
+        "tier": "B",
+        "collectionName": "payroll",
+        "requiredParents": [
+          "Company",
+          "StaffProfile"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "StaffSchedule",
+        "tier": "A",
+        "collectionName": "staffSchedules",
+        "requiredParents": [
+          "Company",
+          "StaffProfile"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "travel_transport": [
+      {
+        "model": "RouteAccessConfig",
+        "tier": "B",
+        "collectionName": "routeAccessConfigs",
+        "requiredParents": [],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TourPackage",
+        "tier": "A",
+        "collectionName": "tourPackages",
+        "requiredParents": [],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TransportIncident",
+        "tier": "A",
+        "collectionName": "transportIncidents",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TransportRoute",
+        "tier": "B",
+        "collectionName": "transportRoutes",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TransportVehicle",
+        "tier": "A",
+        "collectionName": "transportVehicles",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "Destination",
+        "tier": "A",
+        "collectionName": "destinations",
+        "requiredParents": [
+          "Location"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TourDeparture",
+        "tier": "A",
+        "collectionName": "tourDepartures",
+        "requiredParents": [
+          "Company",
+          "TourPackage"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TourReview",
+        "tier": "A",
+        "collectionName": "tourReviews",
+        "requiredParents": [
+          "Company",
+          "TourPackage"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TransportDriver",
+        "tier": "A",
+        "collectionName": "transportDrivers",
+        "requiredParents": [
+          "Company",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TransportAssignment",
+        "tier": "A",
+        "collectionName": "transportAssignments",
+        "requiredParents": [
+          "TransportRoute",
+          "User"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "RiderVehicle",
+        "tier": "A",
+        "collectionName": "riderVehicles",
+        "requiredParents": [
+          "RiderProfile"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "TransportShift",
+        "tier": "A",
+        "collectionName": "transportShifts",
+        "requiredParents": [
+          "Company",
+          "TransportDriver",
+          "TransportRoute",
+          "TransportVehicle"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "fitness": [
+      {
+        "model": "FitnessAssessment",
+        "tier": "A",
+        "collectionName": "fitnessAssessments",
+        "requiredParents": [
+          "Company",
+          "Consumer"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "FitnessEntitlement",
+        "tier": "A",
+        "collectionName": "fitnessEntitlements",
+        "requiredParents": [
+          "Company",
+          "Consumer"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "FitnessExercise",
+        "tier": "A",
+        "collectionName": "fitnessExercises",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": false
+      },
+      {
+        "model": "FitnessTrainingPlan",
+        "tier": "B",
+        "collectionName": "trainingPlans",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "GymCheckIn",
+        "tier": "A",
+        "collectionName": "gymCheckIns",
+        "requiredParents": [
+          "Company",
+          "Consumer"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "MembershipPlan",
+        "tier": "B",
+        "collectionName": "membershipPlans",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "FitnessMembership",
+        "tier": "A",
+        "collectionName": "fitnessMemberships",
+        "requiredParents": [
+          "Company",
+          "Consumer",
+          "MembershipPlan"
+        ],
+        "coveredBySnapshot": true
+      }
+    ],
+    "hospitality": [
+      {
+        "model": "RestaurantArea",
+        "tier": "B",
+        "collectionName": "restaurantAreas",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RestaurantIngredient",
+        "tier": "A",
+        "collectionName": "ingredients",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RestaurantReservation",
+        "tier": "A",
+        "collectionName": "reservations",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RestaurantTable",
+        "tier": "A",
+        "collectionName": "restaurantTables",
+        "requiredParents": [
+          "Company"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "RecipeItem",
+        "tier": "A",
+        "collectionName": "recipes",
+        "requiredParents": [
+          "Company",
+          "RestaurantIngredient"
+        ],
+        "coveredBySnapshot": true
+      },
+      {
+        "model": "TableSession",
+        "tier": "A",
+        "collectionName": "tableSessions",
+        "requiredParents": [
+          "Company",
+          "RestaurantTable",
+          "User"
+        ],
+        "coveredBySnapshot": true
+      }
+    ]
+  }
+}

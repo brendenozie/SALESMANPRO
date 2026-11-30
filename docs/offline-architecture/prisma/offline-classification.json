@@ -1,0 +1,5696 @@
+{
+  "AIAction": {
+    "model": "AIAction",
+    "tier": "D",
+    "justification": "Deferred secondary operational model",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgent": {
+    "model": "AIAgent",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 22,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentApproval": {
+    "model": "AIAgentApproval",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AIAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentCampaign": {
+    "model": "AIAgentCampaign",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentEscalation": {
+    "model": "AIAgentEscalation",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentExecution": {
+    "model": "AIAgentExecution",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 16,
+    "tenantIsolation": "indirect_via:AIAgentTask(company)",
+    "requiredParents": [
+      "AIAgentTask"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentMemory": {
+    "model": "AIAgentMemory",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAgentTask": {
+    "model": "AIAgentTask",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AIAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 8,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIGenerationJob": {
+    "model": "AIGenerationJob",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "tier": "D",
+    "justification": "Deferred secondary operational model",
+    "fieldCount": 12,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "academicLevels"
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "academicYears"
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AccessSubject"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 7,
+    "tenantIsolation": "indirect_via:AccessDevice(company)",
+    "requiredParents": [
+      "AccessDevice",
+      "AccessPoint"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AccessPoint",
+      "AccessPolicy",
+      "AccessSubject"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Account": {
+    "model": "Account",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 13,
+    "tenantIsolation": "user",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Activity": {
+    "model": "Activity",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "ActivityType",
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Activity",
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "ActivityAssignment",
+      "Company",
+      "Student"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 21,
+    "tenantIsolation": "indirect_via:AdCampaign(company)",
+    "requiredParents": [
+      "AdCampaign"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AdCampaign"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 11,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AdWallet"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Address": {
+    "model": "Address",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 17,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:InventoryItem(company)",
+    "requiredParents": [
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:Client(company)",
+    "requiredParents": [
+      "AgentInventory"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:Company(user)",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "announcements"
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "appointments"
+  },
+  "Asset": {
+    "model": "Asset",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "assets"
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:Asset(company)",
+    "requiredParents": [
+      "Asset"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:AssignmentSubmission(company)",
+    "requiredParents": [
+      "AssignmentSubmission",
+      "CourseAssignmentQuestion"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Course",
+      "CourseAssignment",
+      "Student"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Beneficiary"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Educator",
+      "Student"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "attendance"
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 6,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BackupSystemConfig": {
+    "model": "BackupSystemConfig",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 19,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Banner": {
+    "model": "Banner",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "banners"
+  },
+  "Banners": {
+    "model": "Banners",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 13,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "beneficiaries"
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "BenefitProgramme"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "BenefitProgramme"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 41,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "benefitCoupons"
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 34,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "benefitEntitlements"
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 60,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "benefitProgrammes"
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 29,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "benefitReservations"
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 29,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "BenefitSponsor"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Blog": {
+    "model": "Blog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 71,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "blogs"
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 4,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 7,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "BlogPoll"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Booking": {
+    "model": "Booking",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 51,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "bookings"
+  },
+  "Budget": {
+    "model": "Budget",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "budgets"
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "campaigns"
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Lead",
+      "OutreachCampaign"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 20,
+    "tenantIsolation": "indirect_via:OutreachCampaign(company)",
+    "requiredParents": [
+      "OutreachCampaign"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Case": {
+    "model": "Case",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Client",
+      "Company",
+      "Expert"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "chartOfAccounts"
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Course",
+      "Educator"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "classSchedules"
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "classrooms"
+  },
+  "Client": {
+    "model": "Client",
+    "tier": "A",
+    "justification": "Essential customer/CRM record for daily operations",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "clients"
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 15,
+    "tenantIsolation": "indirect_via:Client(company)",
+    "requiredParents": [
+      "AgentInventory",
+      "Client",
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 17,
+    "tenantIsolation": "indirect_via:SalesAgent(company)",
+    "requiredParents": [
+      "ClientInventory",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Patient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "clinicalEncounters"
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CloudAssetReference": {
+    "model": "CloudAssetReference",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CloudStoragePolicy": {
+    "model": "CloudStoragePolicy",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 15,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Collection": {
+    "model": "Collection",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:Collection(company)",
+    "requiredParents": [
+      "Collection",
+      "Product"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Comment": {
+    "model": "Comment",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Commission": {
+    "model": "Commission",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Product",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 6,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Product"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Communication": {
+    "model": "Communication",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "communityGroups"
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "CommunityGroup"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "CommunityGroup"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Company": {
+    "model": "Company",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 313,
+    "tenantIsolation": "user",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 9,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Location"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "branches"
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "companySettings"
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 57,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 9,
+    "tenantIsolation": "indirect_via:Consumer(company)",
+    "requiredParents": [
+      "Consumer"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 15,
+    "tenantIsolation": "indirect_via:Consumer(company)",
+    "requiredParents": [
+      "Consumer",
+      "ConsumerInventory"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Content": {
+    "model": "Content",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "contents"
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "tier": "A",
+    "justification": "Essential customer/CRM record for daily operations",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 11,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Conversation",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 6,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Course": {
+    "model": "Course",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 31,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "courses"
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AcademicLevel",
+      "Course"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 36,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Course",
+      "Educator"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 15,
+    "tenantIsolation": "indirect_via:CourseAssignment(company)",
+    "requiredParents": [
+      "CourseAssignment"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Course",
+      "Educator"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Course"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "courseEnrollments"
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 14,
+    "tenantIsolation": "indirect_via:Course(company)",
+    "requiredParents": [
+      "Course"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "CustomerCreditAccount"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "creditTransactions"
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "customerCreditAccounts"
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 118,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DatabaseBackup": {
+    "model": "DatabaseBackup",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 31,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DatabaseRestoreJob": {
+    "model": "DatabaseRestoreJob",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 23,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Deal": {
+    "model": "Deal",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:Lead(company)",
+    "requiredParents": [
+      "Lead"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "tier": "A",
+    "justification": "Essential delivery/fulfillment operational record",
+    "fieldCount": 50,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "deliveries"
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 23,
+    "tenantIsolation": "indirect_via:DeliveryRequest(company)",
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:DeliveryRequest(company)",
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "DeliveryRequest"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 7,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:DeliveryRequest(company)",
+    "requiredParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "tier": "A",
+    "justification": "Essential delivery/fulfillment operational record",
+    "fieldCount": 15,
+    "tenantIsolation": "indirect_via:Delivery(company)",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "tier": "A",
+    "justification": "Essential delivery/fulfillment operational record",
+    "fieldCount": 51,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "deliveryRequests"
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "tier": "A",
+    "justification": "Essential delivery/fulfillment operational record",
+    "fieldCount": 18,
+    "tenantIsolation": "indirect_via:CustomerOrder(company)",
+    "requiredParents": [
+      "CustomerOrder",
+      "Delivery"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 14,
+    "tenantIsolation": "indirect_via:Delivery(company)",
+    "requiredParents": [
+      "Delivery"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Department": {
+    "model": "Department",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "departments"
+  },
+  "Destination": {
+    "model": "Destination",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 22,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Location"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "destinations"
+  },
+  "Device": {
+    "model": "Device",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 5,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DeviceSyncJob": {
+    "model": "DeviceSyncJob",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AccessDevice"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Doctor",
+      "Patient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "diagnoses"
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 31,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "directPayLinks"
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "DiscussionPost",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "DiscussionTopic",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Educator"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "doctors"
+  },
+  "Document": {
+    "model": "Document",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "MediaAsset",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "documentTemplates"
+  },
+  "Donation": {
+    "model": "Donation",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Donor"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "donations"
+  },
+  "Donor": {
+    "model": "Donor",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "donors"
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "DigitalProductAsset"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 42,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "etimsInvoices"
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Educator": {
+    "model": "Educator",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 35,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "teachers"
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AcademicLevel",
+      "Educator"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 37,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "EmailMessage"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "EmailAutomationRule"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 29,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 24,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailDomain": {
+    "model": "EmailDomain",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 33,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "EmailThread"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailSuppression": {
+    "model": "EmailSuppression",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "emailTemplates"
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 32,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "EmailThread"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EmailWebhookEvent": {
+    "model": "EmailWebhookEvent",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 10,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "equipment"
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Equipment"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Event": {
+    "model": "Event",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 43,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "events"
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 5,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Event",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "eventRegistrations"
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Event"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tickets"
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 18,
+    "tenantIsolation": "indirect_via:Event(company)",
+    "requiredParents": [
+      "Event",
+      "EventTicket",
+      "EventTicketPurchase"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Event",
+      "EventTicket"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Exam": {
+    "model": "Exam",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 36,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Educator"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "exams"
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 10,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [
+      "ExamQuestion",
+      "ExamSubmission"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "examCategories"
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 14,
+    "tenantIsolation": "indirect_via:Exam(company)",
+    "requiredParents": [
+      "Exam"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 16,
+    "tenantIsolation": "indirect_via:Exam(company)",
+    "requiredParents": [
+      "Exam",
+      "Student"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Expense": {
+    "model": "Expense",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "expenses"
+  },
+  "Expert": {
+    "model": "Expert",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "MarketingConnection"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "faqs"
+  },
+  "FeatureFlagEntry": {
+    "model": "FeatureFlagEntry",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 27,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "feeItems"
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "feeStructures"
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:FeeStructure(company)",
+    "requiredParents": [
+      "FeeStructure"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "feeStructureItems"
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Client",
+      "Expert"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "tier": "A",
+    "justification": "Essential operational model for fitness",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "fitnessAssessments"
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "tier": "A",
+    "justification": "Essential operational model for fitness",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "tier": "A",
+    "justification": "Essential operational model for fitness",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "tier": "A",
+    "justification": "Essential operational model for fitness",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "MembershipPlan"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "fitnessMemberships"
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for fitness",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "trainingPlans"
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "galleries"
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 9,
+    "tenantIsolation": "indirect_via:Gallery(company)",
+    "requiredParents": [
+      "Gallery"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 20,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "CustomerOrder"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Grade": {
+    "model": "Grade",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Course",
+      "Student"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "grades"
+  },
+  "Grant": {
+    "model": "Grant",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "grants"
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 23,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "tier": "A",
+    "justification": "Essential operational model for fitness",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "gymCheckIns"
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 15,
+    "tenantIsolation": "indirect_via:SupportCategory(store)",
+    "requiredParents": [
+      "SupportCategory"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:HostelMember(company)",
+    "requiredParents": [
+      "HostelRoom"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelAllocations"
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelBlocks"
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "HostelMember",
+      "HostelRoom"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelFees"
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 13,
+    "tenantIsolation": "indirect_via:User(company)",
+    "requiredParents": [
+      "HostelRoom",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelMembers"
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 14,
+    "tenantIsolation": "indirect_via:HostelBlock(company)",
+    "requiredParents": [
+      "HostelBlock"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelRooms"
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelStaff"
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "hostelVisitors"
+  },
+  "Hub": {
+    "model": "Hub",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 4,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "impactIndicators"
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "RestaurantIngredient"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "inquiries"
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Product"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "inventoryItems"
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "InventoryItem"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 30,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "invoices"
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 13,
+    "tenantIsolation": "indirect_via:Invoice(company)",
+    "requiredParents": [
+      "Invoice"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "journalEntries"
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:ChartOfAccount(company)",
+    "requiredParents": [
+      "ChartOfAccount",
+      "JournalEntry"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "kraConfigurations"
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Patient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "labOrders"
+  },
+  "Lead": {
+    "model": "Lead",
+    "tier": "A",
+    "justification": "Essential customer/CRM record for daily operations",
+    "fieldCount": 64,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "leads"
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Lead"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 6,
+    "tenantIsolation": "indirect_via:Lead(company)",
+    "requiredParents": [
+      "Lead"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Lead"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 6,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "leavePolicies"
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "leaveRequests"
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 25,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 18,
+    "tenantIsolation": "indirect_via:Module(company)",
+    "requiredParents": [
+      "Module"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "lessons"
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "LibraryCategory"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryBooks"
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryCategories"
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 9,
+    "tenantIsolation": "indirect_via:LibraryIssuance(company)",
+    "requiredParents": [
+      "LibraryIssuance"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryFines"
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "LibraryBook"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryIssuances"
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryMembers"
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:LibraryBook(company)",
+    "requiredParents": [
+      "LibraryBook"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryReservations"
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 7,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 15,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Location": {
+    "model": "Location",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 45,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "locations"
+  },
+  "Locations": {
+    "model": "Locations",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 4,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "locations"
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Consumer",
+      "LoyaltyProgram"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "loyaltyTransactions"
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 15,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 6,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MarketplaceSupplyGap": {
+    "model": "MarketplaceSupplyGap",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 11,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 55,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MediaJob": {
+    "model": "MediaJob",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 20,
+    "tenantIsolation": "indirect_via:MediaAsset(company)",
+    "requiredParents": [
+      "MediaAsset"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for fitness",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "membershipPlans"
+  },
+  "Message": {
+    "model": "Message",
+    "tier": "A",
+    "justification": "Essential customer/CRM record for daily operations",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:Conversation(company)",
+    "requiredParents": [
+      "Conversation",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Module": {
+    "model": "Module",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Course"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringAlert": {
+    "model": "MonitoringAlert",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 18,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringError": {
+    "model": "MonitoringError",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 20,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringExternalServiceCheck": {
+    "model": "MonitoringExternalServiceCheck",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 7,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringIncident": {
+    "model": "MonitoringIncident",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 14,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringMetric": {
+    "model": "MonitoringMetric",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 9,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringMetricAggregate": {
+    "model": "MonitoringMetricAggregate",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 13,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringRequest": {
+    "model": "MonitoringRequest",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 21,
+    "tenantIsolation": "unknown",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "MonitoringServer": {
+    "model": "MonitoringServer",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 31,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "newsletters"
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "subscribers"
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "nonprofitMembers"
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 24,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "nonprofitPrograms"
+  },
+  "Notification": {
+    "model": "Notification",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 17,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:Notification(store)",
+    "requiredParents": [
+      "Notification"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 10,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 10,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Notification",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 22,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 31,
+    "tenantIsolation": "indirect_via:CustomerOrder(company)",
+    "requiredParents": [
+      "CustomerOrder"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 48,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Package": {
+    "model": "Package",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Parent": {
+    "model": "Parent",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "parents"
+  },
+  "Patient": {
+    "model": "Patient",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 14,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "patients"
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "patientInvoices"
+  },
+  "Payment": {
+    "model": "Payment",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "CustomerOrder"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "payments"
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 15,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 38,
+    "tenantIsolation": "indirect_via:Company(user)",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "paymentSettings"
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "StaffProfile"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "payroll"
+  },
+  "Photo": {
+    "model": "Photo",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "MediaAsset",
+      "PhotoAlbum"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "photos"
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Plan": {
+    "model": "Plan",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 0,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PlatformAIModel": {
+    "model": "PlatformAIModel",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 21,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PlatformAIProvider": {
+    "model": "PlatformAIProvider",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 13,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PlatformAIServiceConfig": {
+    "model": "PlatformAIServiceConfig",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 14,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PlatformDeliveryConfig": {
+    "model": "PlatformDeliveryConfig",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 10,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "PlatformSocialAppConfig": {
+    "model": "PlatformSocialAppConfig",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 13,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 24,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "podcasts"
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Policy": {
+    "model": "Policy",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 6,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "policies"
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "posMpesaTransactions"
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "posSessions"
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Doctor",
+      "Patient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "prescriptions"
+  },
+  "Product": {
+    "model": "Product",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 137,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:InventoryItem(company)",
+    "requiredParents": [
+      "InventoryItem",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for retail_pos",
+    "fieldCount": 35,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "productCategories"
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 23,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:Product(company)",
+    "requiredParents": [
+      "Product"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 12,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User",
+      "marketplaceListings"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 6,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 6,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 7,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 7,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "ProductReview",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Project": {
+    "model": "Project",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 24,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 7,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Project",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Project"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 22,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "promotions"
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "promotions"
+  },
+  "Property": {
+    "model": "Property",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 23,
+    "tenantIsolation": "indirect_via:Location(company)",
+    "requiredParents": [
+      "Location",
+      "PropertyCategory"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "properties"
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for property",
+    "fieldCount": 9,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyCategories"
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "PropertyLease"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyDeposits"
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyExpenses"
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyInspections"
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 30,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyLeases"
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyOwners"
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 7,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "propertyTypes"
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Supplier"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "purchaseOrders"
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 12,
+    "tenantIsolation": "indirect_via:PurchaseOrder(company)",
+    "requiredParents": [
+      "PurchaseOrder"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Question": {
+    "model": "Question",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 10,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Product"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 31,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "quotations"
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 13,
+    "tenantIsolation": "indirect_via:Quotation(company)",
+    "requiredParents": [
+      "Quotation"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 8,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Product",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "tier": "A",
+    "justification": "Essential operational model for hospitality",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "RestaurantIngredient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "recipes"
+  },
+  "Referral": {
+    "model": "Referral",
+    "tier": "A",
+    "justification": "Essential operational model for healthcare",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Patient"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "referrals"
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 27,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Request": {
+    "model": "Request",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Product",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for hospitality",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "restaurantAreas"
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "tier": "A",
+    "justification": "Essential operational model for hospitality",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "ingredients"
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "tier": "A",
+    "justification": "Essential operational model for hospitality",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "reservations"
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "tier": "A",
+    "justification": "Essential operational model for hospitality",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "restaurantTables"
+  },
+  "Return": {
+    "model": "Return",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 24,
+    "tenantIsolation": "indirect_via:User(company)",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "returns"
+  },
+  "Review": {
+    "model": "Review",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 12,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Product"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 15,
+    "tenantIsolation": "store",
+    "requiredParents": [
+      "DeliveryAssignment",
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 12,
+    "tenantIsolation": "indirect_via:RiderProfile(user)",
+    "requiredParents": [
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "tier": "A",
+    "justification": "Essential delivery/fulfillment operational record",
+    "fieldCount": 54,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "riderProfiles"
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 18,
+    "tenantIsolation": "indirect_via:RiderProfile(user)",
+    "requiredParents": [
+      "RiderProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Role": {
+    "model": "Role",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "roles"
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 21,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for travel_transport",
+    "fieldCount": 15,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RoutePolicySnapshot": {
+    "model": "RoutePolicySnapshot",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 14,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "RouteRegistryEntry": {
+    "model": "RouteRegistryEntry",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 48,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SEO": {
+    "model": "SEO",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 5,
+    "tenantIsolation": "indirect_via:Company(user)",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:StaffProfile(company)",
+    "requiredParents": [
+      "StaffProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "tier": "A",
+    "justification": "Essential staff identity, attendance, and operations",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 5,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 24,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "schoolFeePaymentLinks"
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Blog"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "seoBlogs"
+  },
+  "Service": {
+    "model": "Service",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "services"
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "serviceAddons"
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 56,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "bookings"
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 13,
+    "tenantIsolation": "indirect_via:ServiceBooking(company)",
+    "requiredParents": [
+      "ServiceBooking"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 36,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "jobCards"
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:ServiceJobCard(company)",
+    "requiredParents": [
+      "ServiceJobCard"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "serviceQueue"
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for services_bookings",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "serviceRecurrenceRules"
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "serviceResources"
+  },
+  "Session": {
+    "model": "Session",
+    "tier": "A",
+    "justification": "Active operator session state",
+    "fieldCount": 6,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Settings": {
+    "model": "Settings",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 7,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 9,
+    "tenantIsolation": "indirect_via:Company(user)",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Showing": {
+    "model": "Showing",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "showings"
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "smsConfigurations"
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialIntegration": {
+    "model": "SocialIntegration",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 5,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 30,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "SocialAccount",
+      "SocialMediaPost"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 8,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 0,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "staffAttendance"
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "tier": "A",
+    "justification": "Essential staff identity, attendance, and operations",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "staffLeaves"
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "tier": "A",
+    "justification": "Essential staff identity, attendance, and operations",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "payroll"
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 14,
+    "tenantIsolation": "indirect_via:User(company)",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "tier": "A",
+    "justification": "Essential staff identity, attendance, and operations",
+    "fieldCount": 35,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "staff"
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "tier": "A",
+    "justification": "Essential staff identity, attendance, and operations",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "StaffProfile"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "staffSchedules"
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 12,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "stockAllocations"
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "stockTransfers"
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 13,
+    "tenantIsolation": "indirect_via:StockTransfer(company)",
+    "requiredParents": [
+      "StockTransfer"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "categories"
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "tier": "D",
+    "justification": "Deferred logistics/bidding/dispute record",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 17,
+    "tenantIsolation": "store",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "storePrinters"
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "tier": "B",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 14,
+    "tenantIsolation": "store",
+    "requiredParents": [
+      "Company",
+      "StorePrinter"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "storePrinterAssignments"
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 28,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Student": {
+    "model": "Student",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 42,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "students"
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 16,
+    "tenantIsolation": "indirect_via:AcademicLevel(company)",
+    "requiredParents": [
+      "AcademicLevel",
+      "Student"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "studentAcademicLevels"
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "tier": "A",
+    "justification": "Essential operational model for education",
+    "fieldCount": 12,
+    "tenantIsolation": "indirect_via:Student(company)",
+    "requiredParents": [
+      "Student"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "studentFeeRecords"
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 0,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 15,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [
+      "SubscriptionCompany"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "suppliers"
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Supplier"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:SupplierBill(company)",
+    "requiredParents": [
+      "SupplierBill"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "supplierPayments"
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 14,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "supportCategories"
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 9,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 38,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "supportTickets"
+  },
+  "SyncChangeLog": {
+    "model": "SyncChangeLog",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 13,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SyncConflictRecord": {
+    "model": "SyncConflictRecord",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 18,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SyncOperationReceipt": {
+    "model": "SyncOperationReceipt",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 13,
+    "tenantIsolation": "store",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "SyncSequenceCounter": {
+    "model": "SyncSequenceCounter",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 5,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "tier": "A",
+    "justification": "Essential operational model for hospitality",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "RestaurantTable",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tableSessions"
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Tag": {
+    "model": "Tag",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 6,
+    "tenantIsolation": "indirect_via:Podcast(company)",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Target": {
+    "model": "Target",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 20,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Product",
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Task": {
+    "model": "Task",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tasks"
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 23,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tenantAccessWhitelist"
+  },
+  "Term": {
+    "model": "Term",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for education",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "AcademicYear"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "terms"
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "testimonials"
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:SupportTicket(store)",
+    "requiredParents": [
+      "SupportTicket"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:SupportTicket(store)",
+    "requiredParents": [
+      "SupportTicket"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "TourPackage"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tourDepartures"
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 39,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "tourPackages"
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "TourPackage"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 5,
+    "tenantIsolation": "indirect_via:SalesAgent(company)",
+    "requiredParents": [
+      "SalesAgent"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "tier": "A",
+    "justification": "Essential financial/transactional record for offline business operations",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 9,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "TransportRoute",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "transportDrivers"
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 10,
+    "tenantIsolation": "indirect_via:TransportVehicle(company)",
+    "requiredParents": [
+      "TransportVehicle"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "tier": "A",
+    "justification": "Essential operational model for property",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:TransportVehicle(company)",
+    "requiredParents": [
+      "TransportVehicle"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "tier": "B",
+    "justification": "Supporting configuration/taxonomy for travel_transport",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "transportRoutes"
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "TransportDriver",
+      "TransportRoute",
+      "TransportVehicle"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "transportShifts"
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "tier": "A",
+    "justification": "Essential operational model for travel_transport",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "transportVehicles"
+  },
+  "User": {
+    "model": "User",
+    "tier": "B",
+    "justification": "Essential tenant/store/user/device configuration required for bootstrap",
+    "fieldCount": 141,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "users"
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 10,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "tier": "D",
+    "justification": "Platform/tenant supporting model",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Lesson",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 5,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "Role",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Variant": {
+    "model": "Variant",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 11,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [
+      "CompanyCategory"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "variants"
+  },
+  "VerificationToken": {
+    "model": "VerificationToken",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 4,
+    "tenantIsolation": "global_shared",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Video": {
+    "model": "Video",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "MediaAsset",
+      "VideoAlbum"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "videos"
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "tier": "A",
+    "justification": "Essential operational model for services_bookings",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 12,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "VolunteerOpportunity",
+      "VolunteerProfile"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "tier": "B",
+    "justification": "Supporting nonprofit program/community metadata",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "tier": "A",
+    "justification": "Essential nonprofit operational record",
+    "fieldCount": 18,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": true,
+    "snapshotKey": "volunteers"
+  },
+  "Website": {
+    "model": "Website",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Website"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "pages"
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 11,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Website"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "tier": "D",
+    "justification": "Deferred CMS/marketing/media asset",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "Website",
+      "WebsitePage"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 38,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 15,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "WhatsAppConversation"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "tier": "C",
+    "justification": "Historical metric, audit trail, or event log (append/archive)",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 32,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 17,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 21,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 12,
+    "tenantIsolation": "indirect_via:WhatsAppCampaign(company)",
+    "requiredParents": [
+      "WhatsAppCampaign",
+      "WhatsAppContact"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 31,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 45,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 9,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 11,
+    "tenantIsolation": "indirect_via:WhatsAppKnowledgeBase(company)",
+    "requiredParents": [
+      "WhatsAppKnowledgeBase"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "tier": "D",
+    "justification": "Deferred CRM/marketing/outbound communications",
+    "fieldCount": 54,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "WhatsAppConversation"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "tier": "B",
+    "justification": "Supporting communications configuration",
+    "fieldCount": 19,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "whatsappTemplates"
+  },
+  "WhatsAppWebhookEvent": {
+    "model": "WhatsAppWebhookEvent",
+    "tier": "E",
+    "justification": "Cloud-only platform, monitoring, AI orchestration, or sync infrastructure model",
+    "fieldCount": 14,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 5,
+    "tenantIsolation": "user",
+    "requiredParents": [
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 8,
+    "tenantIsolation": "indirect_via:Wishlist(user)",
+    "requiredParents": [
+      "Wishlist"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "tier": "B",
+    "justification": "Supporting financial configuration or subscription metadata",
+    "fieldCount": 26,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company",
+      "User"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "Writer": {
+    "model": "Writer",
+    "tier": "B",
+    "justification": "Supporting document/policy/content configuration",
+    "fieldCount": 16,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": true,
+    "snapshotKey": "writers"
+  },
+  "candidate": {
+    "model": "candidate",
+    "tier": "B",
+    "justification": "Supporting HR role/department/permission definition",
+    "fieldCount": 13,
+    "tenantIsolation": "company",
+    "requiredParents": [
+      "Company"
+    ],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "tier": "A",
+    "justification": "Essential operational model for retail_pos",
+    "fieldCount": 152,
+    "tenantIsolation": "company",
+    "requiredParents": [],
+    "coveredBySnapshot": false,
+    "snapshotKey": null
+  }
+}

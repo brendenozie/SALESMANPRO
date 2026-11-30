@@ -54,13 +54,47 @@ const UNIVERSAL_SPECS: SnapshotQuerySpec[] = [
 
   // Services, Bookings, Job Cards, Events & Support
   { key: "services", delegates: ["service", "Service"], take: 300 },
+  { key: "serviceAddons", delegates: ["serviceAddon", "ServiceAddon"], take: 250 },
+  { key: "serviceResources", delegates: ["serviceResource", "ServiceResource"], take: 200 },
+  { key: "serviceRecurrenceRules", delegates: ["serviceRecurrenceRule", "ServiceRecurrenceRule"], take: 200 },
   { key: "bookings", delegates: ["serviceBooking", "ServiceBooking", "booking", "Booking"], take: 300 },
   { key: "appointments", delegates: ["appointment", "Appointment"], take: 300 },
   { key: "jobCards", delegates: ["serviceJobCard", "ServiceJobCard"], take: 250 },
   { key: "events", delegates: ["event", "Event"], take: 200 },
   { key: "tickets", delegates: ["eventTicket", "EventTicket"], take: 250 },
   { key: "eventRegistrations", delegates: ["eventRegistration", "EventRegistration"], take: 250 },
+  { key: "supportCategories", delegates: ["supportCategory", "SupportCategory"], take: 150 },
   { key: "supportTickets", delegates: ["supportTicket", "SupportTicket"], take: 250 },
+
+  // Retail, Inventory, Finance, Compliance & Store Config (Audit Gap Closure)
+  { key: "variants", delegates: ["variant", "Variant"], take: 500 },
+  { key: "inventoryItems", delegates: ["inventoryItem", "InventoryItem"], take: 500 },
+  { key: "stockAllocations", delegates: ["stockAllocation", "StockAllocation"], take: 400 },
+  { key: "stockTransfers", delegates: ["stockTransfer", "StockTransfer"], take: 250 },
+  { key: "posSessions", delegates: ["posSession", "PosSession"], take: 200 },
+  { key: "posMpesaTransactions", delegates: ["posMpesaTransaction", "PosMpesaTransaction"], take: 300 },
+  { key: "returns", delegates: ["return", "Return"], take: 250 },
+  { key: "customerCreditAccounts", delegates: ["customerCreditAccount", "CustomerCreditAccount"], take: 300 },
+  { key: "creditTransactions", delegates: ["creditTransaction", "CreditTransaction"], take: 300 },
+  { key: "loyaltyTransactions", delegates: ["loyaltyTransaction", "LoyaltyTransaction"], take: 300 },
+  { key: "paymentSettings", delegates: ["paymentSettings", "PaymentSettings"], take: 50 },
+  { key: "kraConfigurations", delegates: ["kraConfiguration", "KraConfiguration"], take: 50 },
+  { key: "etimsInvoices", delegates: ["eTIMSInvoice", "ETIMSInvoice", "etimsInvoice"], take: 300 },
+  { key: "journalEntries", delegates: ["journalEntry", "JournalEntry"], take: 300 },
+  { key: "supplierPayments", delegates: ["supplierPayment", "SupplierPayment"], take: 250 },
+  { key: "directPayLinks", delegates: ["directPayLink", "DirectPayLink"], take: 200 },
+  { key: "companySettings", delegates: ["companySettings", "CompanySettings"], take: 20 },
+  { key: "documentTemplates", delegates: ["documentTemplateSetting", "DocumentTemplateSetting"], take: 100 },
+  { key: "storePrinters", delegates: ["storePrinter", "StorePrinter"], take: 100 },
+  { key: "storePrinterAssignments", delegates: ["storePrinterAssignment", "StorePrinterAssignment"], take: 100 },
+  { key: "emailTemplates", delegates: ["emailTemplate", "EmailTemplate"], take: 150 },
+  { key: "smsConfigurations", delegates: ["smsConfiguration", "SmsConfiguration"], take: 50 },
+  { key: "whatsappTemplates", delegates: ["whatsAppTemplate", "WhatsAppTemplate"], take: 150 },
+  { key: "staffLeaves", delegates: ["staffLeave", "StaffLeave"], take: 200 },
+  { key: "leavePolicies", delegates: ["leavePolicy", "LeavePolicy"], take: 100 },
+  { key: "deliveries", delegates: ["delivery", "Delivery"], take: 300 },
+  { key: "deliveryRequests", delegates: ["deliveryRequest", "DeliveryRequest"], take: 300 },
+  { key: "riderProfiles", delegates: ["riderProfile", "RiderProfile"], take: 200 },
 ];
 
 const SCHOOL_SPECS: SnapshotQuerySpec[] = [
@@ -82,11 +116,25 @@ const SCHOOL_SPECS: SnapshotQuerySpec[] = [
   { key: "libraryMembers", delegates: ["libraryMember", "LibraryMember"], take: 300 },
   { key: "transportVehicles", delegates: ["transportVehicle", "TransportVehicle"], take: 100 },
   { key: "transportRoutes", delegates: ["transportRoute", "TransportRoute"], take: 150 },
+  { key: "transportDrivers", delegates: ["transportDriver", "TransportDriver"], take: 150 },
+  { key: "transportShifts", delegates: ["transportShift", "TransportShift"], take: 250 },
   { key: "classSchedules", delegates: ["classSchedule", "ClassSchedule"], take: 250 },
+  { key: "feeStructures", delegates: ["feeStructure", "FeeStructure"], take: 150 },
+  { key: "feeStructureItems", delegates: ["feeStructureItem", "FeeStructureItem"], take: 300 },
+  { key: "studentFeeRecords", delegates: ["studentFeeRecord", "StudentFeeRecord"], take: 400 },
+  { key: "studentAcademicLevels", delegates: ["studentAcademicLevel", "StudentAcademicLevel"], take: 400 },
+  { key: "courseEnrollments", delegates: ["courseEnrollment", "CourseEnrollment"], take: 400 },
+  { key: "lessons", delegates: ["lesson", "Lesson"], take: 300 },
+  { key: "schoolFeePaymentLinks", delegates: ["schoolFeePaymentLink", "SchoolFeePaymentLink"], take: 300 },
+  { key: "libraryCategories", delegates: ["libraryCategory", "LibraryCategory"], take: 150 },
+  { key: "libraryIssuances", delegates: ["libraryIssuance", "LibraryIssuance"], take: 300 },
+  { key: "libraryReservations", delegates: ["libraryReservation", "LibraryReservation"], take: 250 },
+  { key: "libraryFines", delegates: ["libraryFine", "LibraryFine"], take: 250 },
 ];
 
 const HEALTHCARE_SPECS: SnapshotQuerySpec[] = [
   { key: "doctors", delegates: ["doctor", "Doctor"], take: 200 },
+  { key: "patients", delegates: ["patient", "Patient"], take: 400 },
   { key: "clinicalEncounters", delegates: ["clinicalEncounter", "ClinicalEncounter"], take: 300 },
   { key: "prescriptions", delegates: ["prescription", "Prescription"], take: 300 },
   { key: "diagnoses", delegates: ["diagnosis", "Diagnosis"], take: 300 },
@@ -99,21 +147,31 @@ const HEALTHCARE_SPECS: SnapshotQuerySpec[] = [
 const HOSPITALITY_SPECS: SnapshotQuerySpec[] = [
   { key: "restaurantAreas", delegates: ["restaurantArea", "RestaurantArea"], take: 100 },
   { key: "restaurantTables", delegates: ["restaurantTable", "RestaurantTable"], take: 200 },
+  { key: "tableSessions", delegates: ["tableSession", "TableSession"], take: 300 },
   { key: "reservations", delegates: ["restaurantReservation", "RestaurantReservation"], take: 250 },
   { key: "ingredients", delegates: ["restaurantIngredient", "RestaurantIngredient"], take: 300 },
   { key: "recipes", delegates: ["recipeItem", "RecipeItem"], take: 300 },
 ];
 
 const PROPERTY_SPECS: SnapshotQuerySpec[] = [
+  { key: "properties", delegates: ["property", "Property"], take: 300 },
+  { key: "propertyCategories", delegates: ["propertyCategory", "PropertyCategory"], take: 100 },
+  { key: "propertyTypes", delegates: ["propertyType", "PropertyType"], take: 100 },
   { key: "propertyOwners", delegates: ["propertyOwner", "PropertyOwner"], take: 200 },
   { key: "propertyLeases", delegates: ["propertyLease", "PropertyLease"], take: 250 },
+  { key: "propertyDeposits", delegates: ["propertyDeposit", "PropertyDeposit"], take: 250 },
   { key: "propertyExpenses", delegates: ["propertyExpense", "PropertyExpense"], take: 250 },
   { key: "propertyInspections", delegates: ["propertyInspection", "PropertyInspection"], take: 200 },
+  { key: "tenantAccessWhitelist", delegates: ["tenantAccessWhitelist", "TenantAccessWhitelist"], take: 300 },
   { key: "showings", delegates: ["showing", "Showing"], take: 200 },
   { key: "inquiries", delegates: ["inquiry", "Inquiry"], take: 250 },
   { key: "hostelBlocks", delegates: ["hostelBlock", "HostelBlock"], take: 150 },
+  { key: "hostelRooms", delegates: ["hostelRoom", "HostelRoom"], take: 300 },
+  { key: "hostelAllocations", delegates: ["hostelAllocation", "HostelAllocation"], take: 300 },
   { key: "hostelMembers", delegates: ["hostelMember", "HostelMember"], take: 300 },
   { key: "hostelFees", delegates: ["hostelFee", "HostelFee"], take: 250 },
+  { key: "hostelStaff", delegates: ["hostelStaff", "HostelStaff"], take: 150 },
+  { key: "hostelVisitors", delegates: ["hostelVisitor", "HostelVisitor"], take: 250 },
 ];
 
 const FITNESS_TRAVEL_NONPROFIT_SPECS: SnapshotQuerySpec[] = [
@@ -121,17 +179,25 @@ const FITNESS_TRAVEL_NONPROFIT_SPECS: SnapshotQuerySpec[] = [
   { key: "fitnessMemberships", delegates: ["fitnessMembership", "FitnessMembership"], take: 300 },
   { key: "gymCheckIns", delegates: ["gymCheckIn", "GymCheckIn"], take: 300 },
   { key: "trainingPlans", delegates: ["fitnessTrainingPlan", "FitnessTrainingPlan"], take: 200 },
+  { key: "fitnessAssessments", delegates: ["fitnessAssessment", "FitnessAssessment"], take: 250 },
   { key: "equipment", delegates: ["equipment", "Equipment"], take: 250 },
   { key: "destinations", delegates: ["destination", "Destination"], take: 200 },
   { key: "tourPackages", delegates: ["tourPackage", "TourPackage"], take: 200 },
   { key: "tourDepartures", delegates: ["tourDeparture", "TourDeparture"], take: 200 },
   { key: "nonprofitPrograms", delegates: ["nonprofitProgram", "NonprofitProgram"], take: 200 },
+  { key: "nonprofitMembers", delegates: ["nonprofitMember", "NonprofitMember"], take: 300 },
   { key: "donors", delegates: ["donor", "Donor"], take: 300 },
   { key: "donations", delegates: ["donation", "Donation"], take: 300 },
   { key: "beneficiaries", delegates: ["beneficiary", "Beneficiary"], take: 300 },
   { key: "volunteers", delegates: ["volunteerProfile", "VolunteerProfile"], take: 250 },
   { key: "grants", delegates: ["grant", "Grant"], take: 200 },
   { key: "campaigns", delegates: ["campaign", "Campaign"], take: 200 },
+  { key: "benefitProgrammes", delegates: ["benefitProgramme", "BenefitProgramme"], take: 150 },
+  { key: "benefitEntitlements", delegates: ["benefitEntitlement", "BenefitEntitlement"], take: 300 },
+  { key: "benefitReservations", delegates: ["benefitReservation", "BenefitReservation"], take: 300 },
+  { key: "benefitCoupons", delegates: ["benefitCoupon", "BenefitCoupon"], take: 300 },
+  { key: "communityGroups", delegates: ["communityGroup", "CommunityGroup"], take: 200 },
+  { key: "impactIndicators", delegates: ["impactIndicator", "ImpactIndicator"], take: 200 },
 ];
 
 function sanitizeUser(row: any) {
@@ -182,24 +248,28 @@ async function safeFind(
           return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
         }
       } catch {
-        // Model may use schoolId instead of companyId or not have companyId directly
-        try {
-          const [rows, totalCount] = await Promise.all([
-            model.findMany({
-              where: { schoolId: companyId },
-              take,
-            }),
-            typeof model.count === "function"
-              ? model.count({ where: { schoolId: companyId } }).catch(() => 0)
-              : Promise.resolve(0),
-          ]);
-          if (Array.isArray(rows)) {
-            const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
-            return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
+        // Model may use schoolId or storeId instead of companyId directly
+        let foundFallback = false;
+        for (const altField of ["schoolId", "storeId"] as const) {
+          try {
+            const [rows, totalCount] = await Promise.all([
+              model.findMany({
+                where: { [altField]: companyId },
+                take,
+              }),
+              typeof model.count === "function"
+                ? model.count({ where: { [altField]: companyId } }).catch(() => 0)
+                : Promise.resolve(0),
+            ]);
+            if (Array.isArray(rows)) {
+              const clean = spec.key === "users" ? rows.map(sanitizeUser) : rows;
+              return { rows: clean, totalCount: Math.max(totalCount || 0, clean.length) };
+            }
+          } catch {
+            // Try next fallback tenant field
           }
-        } catch {
-          continue;
         }
+        if (!foundFallback) continue;
       }
     }
   }

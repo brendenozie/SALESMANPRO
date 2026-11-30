@@ -1,0 +1,5416 @@
+{
+  "Account": {
+    "model": "Account",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Session": {
+    "model": "Session",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "VerificationToken": {
+    "model": "VerificationToken",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Notification": {
+    "model": "Notification",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Notification(store)",
+    "inferredFromParents": [
+      "Notification"
+    ]
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Variant": {
+    "model": "Variant",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "CompanyCategory"
+    ]
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Company": {
+    "model": "Company",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:WhatsAppKnowledgeBase(company)",
+    "inferredFromParents": [
+      "WhatsAppKnowledgeBase"
+    ]
+  },
+  "WhatsAppWebhookEvent": {
+    "model": "WhatsAppWebhookEvent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:WhatsAppCampaign(company)",
+    "inferredFromParents": [
+      "WhatsAppCampaign",
+      "WhatsAppContact"
+    ]
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIAction": {
+    "model": "AIAction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialIntegration": {
+    "model": "SocialIntegration",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Gallery(company)",
+    "inferredFromParents": [
+      "Gallery"
+    ]
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Policy": {
+    "model": "Policy",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Banner": {
+    "model": "Banner",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Company(user)",
+    "inferredFromParents": [
+      "Company"
+    ]
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Company(user)",
+    "inferredFromParents": [
+      "Company"
+    ]
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Company(user)",
+    "inferredFromParents": [
+      "Company"
+    ]
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailDomain": {
+    "model": "EmailDomain",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailSuppression": {
+    "model": "EmailSuppression",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailWebhookEvent": {
+    "model": "EmailWebhookEvent",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Locations": {
+    "model": "Locations",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Product": {
+    "model": "Product",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Payment": {
+    "model": "Payment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Blog": {
+    "model": "Blog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SEO": {
+    "model": "SEO",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Company(user)",
+    "inferredFromParents": [
+      "Company"
+    ]
+  },
+  "Comment": {
+    "model": "Comment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Task": {
+    "model": "Task",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Client": {
+    "model": "Client",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Message": {
+    "model": "Message",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Conversation(company)",
+    "inferredFromParents": [
+      "Conversation",
+      "User"
+    ]
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SalesAgent(company)",
+    "inferredFromParents": [
+      "SalesAgent"
+    ]
+  },
+  "Role": {
+    "model": "Role",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "User": {
+    "model": "User",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Device": {
+    "model": "Device",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Return": {
+    "model": "Return",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:User(company)",
+    "inferredFromParents": [
+      "User",
+      "Client",
+      "InventoryItem",
+      "OrderItem",
+      "User"
+    ]
+  },
+  "Address": {
+    "model": "Address",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:InventoryItem(company)",
+    "inferredFromParents": [
+      "InventoryItem",
+      "SalesAgent",
+      "User"
+    ]
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:InventoryItem(company)",
+    "inferredFromParents": [
+      "InventoryItem",
+      "SalesAgent"
+    ]
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Commission": {
+    "model": "Commission",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Target": {
+    "model": "Target",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Client(company)",
+    "inferredFromParents": [
+      "AgentInventory",
+      "Client",
+      "InventoryItem",
+      "SalesAgent"
+    ]
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SalesAgent(company)",
+    "inferredFromParents": [
+      "ClientInventory",
+      "SalesAgent",
+      "Donor"
+    ]
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Client(company)",
+    "inferredFromParents": [
+      "AgentInventory",
+      "Client"
+    ]
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Request": {
+    "model": "Request",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Consumer(company)",
+    "inferredFromParents": [
+      "Consumer"
+    ]
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Consumer(company)",
+    "inferredFromParents": [
+      "Consumer",
+      "ConsumerInventory"
+    ]
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:CustomerOrder(company)",
+    "inferredFromParents": [
+      "CustomerOrder",
+      "Appointment",
+      "Product",
+      "marketplaceListings"
+    ]
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Location": {
+    "model": "Location",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Banners": {
+    "model": "Banners",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Collection": {
+    "model": "Collection",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Collection(company)",
+    "inferredFromParents": [
+      "Collection",
+      "Product",
+      "marketplaceListings"
+    ]
+  },
+  "Review": {
+    "model": "Review",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Question": {
+    "model": "Question",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Wishlist(user)",
+    "inferredFromParents": [
+      "Wishlist",
+      "Product",
+      "marketplaceListings"
+    ]
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Term": {
+    "model": "Term",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Parent": {
+    "model": "Parent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Student": {
+    "model": "Student",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:AcademicLevel(company)",
+    "inferredFromParents": [
+      "AcademicLevel",
+      "Student",
+      "Classroom"
+    ]
+  },
+  "Educator": {
+    "model": "Educator",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Course": {
+    "model": "Course",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Module": {
+    "model": "Module",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Module(company)",
+    "inferredFromParents": [
+      "Module"
+    ]
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:CourseAssignment(company)",
+    "inferredFromParents": [
+      "CourseAssignment"
+    ]
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:AssignmentSubmission(company)",
+    "inferredFromParents": [
+      "AssignmentSubmission",
+      "CourseAssignmentQuestion"
+    ]
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Event": {
+    "model": "Event",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Event(company)",
+    "inferredFromParents": [
+      "Event",
+      "EventTicket",
+      "EventTicketPurchase"
+    ]
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Exam": {
+    "model": "Exam",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Exam(company)",
+    "inferredFromParents": [
+      "Exam"
+    ]
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Exam(company)",
+    "inferredFromParents": [
+      "Exam",
+      "Student",
+      "Educator"
+    ]
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "ExamQuestion",
+      "ExamSubmission"
+    ]
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Course(company)",
+    "inferredFromParents": [
+      "Course",
+      "Lesson"
+    ]
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Department": {
+    "model": "Department",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Grade": {
+    "model": "Grade",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Product(company)",
+    "inferredFromParents": [
+      "Product",
+      "marketplaceListings"
+    ]
+  },
+  "Project": {
+    "model": "Project",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Donation": {
+    "model": "Donation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Property": {
+    "model": "Property",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Location(company)",
+    "inferredFromParents": [
+      "Location",
+      "PropertyCategory",
+      "User"
+    ]
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "PropertyCategory"
+    ]
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Writer": {
+    "model": "Writer",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Tag": {
+    "model": "Tag",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Podcast(company)",
+    "inferredFromParents": [
+      "Podcast"
+    ]
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Student(company)",
+    "inferredFromParents": [
+      "Student"
+    ]
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Donor": {
+    "model": "Donor",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "propertyId",
+        "type": "property"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Showing": {
+    "model": "Showing",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "propertyId",
+        "type": "property"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "propertyId",
+        "type": "property"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Service": {
+    "model": "Service",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Plan": {
+    "model": "Plan",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "SubscriptionCompany"
+    ]
+  },
+  "Patient": {
+    "model": "Patient",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Referral": {
+    "model": "Referral",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Video": {
+    "model": "Video",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Content": {
+    "model": "Content",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Photo": {
+    "model": "Photo",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CloudAssetReference": {
+    "model": "CloudAssetReference",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CloudStoragePolicy": {
+    "model": "CloudStoragePolicy",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:MediaAsset(company)",
+    "inferredFromParents": [
+      "MediaAsset"
+    ]
+  },
+  "MediaJob": {
+    "model": "MediaJob",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Case": {
+    "model": "Case",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Document": {
+    "model": "Document",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Invoice(company)",
+    "inferredFromParents": [
+      "Invoice"
+    ]
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Quotation(company)",
+    "inferredFromParents": [
+      "Quotation"
+    ]
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:PurchaseOrder(company)",
+    "inferredFromParents": [
+      "PurchaseOrder"
+    ]
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SupplierBill(company)",
+    "inferredFromParents": [
+      "SupplierBill"
+    ]
+  },
+  "Expert": {
+    "model": "Expert",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Package": {
+    "model": "Package",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Settings": {
+    "model": "Settings",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "Destination": {
+    "model": "Destination",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Booking": {
+    "model": "Booking",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Communication": {
+    "model": "Communication",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Hub": {
+    "model": "Hub",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:CustomerOrder(company)",
+    "inferredFromParents": [
+      "CustomerOrder",
+      "Delivery"
+    ]
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Delivery(company)",
+    "inferredFromParents": [
+      "Delivery",
+      "User"
+    ]
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Delivery(company)",
+    "inferredFromParents": [
+      "Delivery",
+      "DeliveryStop"
+    ]
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:RiderProfile(user)",
+    "inferredFromParents": [
+      "RiderProfile"
+    ]
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:DeliveryRequest(company)",
+    "inferredFromParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ]
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:DeliveryRequest(company)",
+    "inferredFromParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ]
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:DeliveryRequest(company)",
+    "inferredFromParents": [
+      "DeliveryRequest",
+      "RiderProfile"
+    ]
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "directOwnership": [
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:RiderProfile(user)",
+    "inferredFromParents": [
+      "RiderProfile"
+    ]
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PlatformDeliveryConfig": {
+    "model": "PlatformDeliveryConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:LibraryIssuance(company)",
+    "inferredFromParents": [
+      "LibraryIssuance"
+    ]
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:LibraryBook(company)",
+    "inferredFromParents": [
+      "LibraryBook",
+      "LibraryMember"
+    ]
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:TransportVehicle(company)",
+    "inferredFromParents": [
+      "TransportVehicle"
+    ]
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:TransportVehicle(company)",
+    "inferredFromParents": [
+      "TransportVehicle"
+    ]
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "directOwnership": [
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "user"
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "propertyId",
+        "type": "property"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:HostelBlock(company)",
+    "inferredFromParents": [
+      "HostelBlock"
+    ]
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:HostelMember(company)",
+    "inferredFromParents": [
+      "HostelRoom",
+      "HostelMember"
+    ]
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:User(company)",
+    "inferredFromParents": [
+      "HostelRoom",
+      "User"
+    ]
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:StaffProfile(company)",
+    "inferredFromParents": [
+      "StaffProfile",
+      "StaffPayroll"
+    ]
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:User(company)",
+    "inferredFromParents": [
+      "User"
+    ]
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "candidate": {
+    "model": "candidate",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:FeeStructure(company)",
+    "inferredFromParents": [
+      "FeeStructure"
+    ]
+  },
+  "Asset": {
+    "model": "Asset",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Asset(company)",
+    "inferredFromParents": [
+      "Asset",
+      "User"
+    ]
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Lead": {
+    "model": "Lead",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:OutreachCampaign(company)",
+    "inferredFromParents": [
+      "OutreachCampaign"
+    ]
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Lead(company)",
+    "inferredFromParents": [
+      "Lead"
+    ]
+  },
+  "Deal": {
+    "model": "Deal",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:Lead(company)",
+    "inferredFromParents": [
+      "Lead"
+    ]
+  },
+  "Expense": {
+    "model": "Expense",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIGenerationJob": {
+    "model": "AIGenerationJob",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "PlatformAIProvider": {
+    "model": "PlatformAIProvider",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "PlatformAIModel": {
+    "model": "PlatformAIModel",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "PlatformAIServiceConfig": {
+    "model": "PlatformAIServiceConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PlatformSocialAppConfig": {
+    "model": "PlatformSocialAppConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "DatabaseBackup": {
+    "model": "DatabaseBackup",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "DatabaseRestoreJob": {
+    "model": "DatabaseRestoreJob",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "BackupSystemConfig": {
+    "model": "BackupSystemConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "AIAgent": {
+    "model": "AIAgent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIAgentTask": {
+    "model": "AIAgentTask",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIAgentExecution": {
+    "model": "AIAgentExecution",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:AIAgentTask(company)",
+    "inferredFromParents": [
+      "AIAgentTask"
+    ]
+  },
+  "AIAgentApproval": {
+    "model": "AIAgentApproval",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIAgentEscalation": {
+    "model": "AIAgentEscalation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AIAgentMemory": {
+    "model": "AIAgentMemory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MarketplaceSupplyGap": {
+    "model": "MarketplaceSupplyGap",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "AIAgentCampaign": {
+    "model": "AIAgentCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:AdCampaign(company)",
+    "inferredFromParents": [
+      "AdCampaign"
+    ]
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Website": {
+    "model": "Website",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "MonitoringServer": {
+    "model": "MonitoringServer",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MonitoringMetric": {
+    "model": "MonitoringMetric",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "MonitoringServer"
+    ]
+  },
+  "MonitoringMetricAggregate": {
+    "model": "MonitoringMetricAggregate",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": [
+      "MonitoringServer"
+    ]
+  },
+  "MonitoringRequest": {
+    "model": "MonitoringRequest",
+    "directOwnership": [
+      {
+        "field": "tenantId",
+        "type": "tenant"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "unknown"
+  },
+  "MonitoringError": {
+    "model": "MonitoringError",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MonitoringAlert": {
+    "model": "MonitoringAlert",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MonitoringIncident": {
+    "model": "MonitoringIncident",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "MonitoringExternalServiceCheck": {
+    "model": "MonitoringExternalServiceCheck",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Activity": {
+    "model": "Activity",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:StockTransfer(company)",
+    "inferredFromParents": [
+      "StockTransfer",
+      "Product"
+    ]
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "SyncSequenceCounter": {
+    "model": "SyncSequenceCounter",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SyncChangeLog": {
+    "model": "SyncChangeLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "SyncOperationReceipt": {
+    "model": "SyncOperationReceipt",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "SyncConflictRecord": {
+    "model": "SyncConflictRecord",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:AccessDevice(company)",
+    "inferredFromParents": [
+      "AccessDevice",
+      "AccessPoint"
+    ]
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DeviceSyncJob": {
+    "model": "DeviceSyncJob",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SupportCategory(store)",
+    "inferredFromParents": [
+      "SupportCategory"
+    ]
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "storeId",
+        "type": "store"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "store"
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SupportTicket(store)",
+    "inferredFromParents": [
+      "SupportTicket"
+    ]
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:SupportTicket(store)",
+    "inferredFromParents": [
+      "SupportTicket"
+    ]
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:ServiceBooking(company)",
+    "inferredFromParents": [
+      "ServiceBooking",
+      "ServiceAddon",
+      "marketplaceListings"
+    ]
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:ServiceJobCard(company)",
+    "inferredFromParents": [
+      "ServiceJobCard"
+    ]
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "Grant": {
+    "model": "Grant",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "indirect_via:ChartOfAccount(company)",
+    "inferredFromParents": [
+      "ChartOfAccount",
+      "JournalEntry"
+    ]
+  },
+  "Budget": {
+    "model": "Budget",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RouteRegistryEntry": {
+    "model": "RouteRegistryEntry",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "FeatureFlagEntry": {
+    "model": "FeatureFlagEntry",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "RoutePolicySnapshot": {
+    "model": "RoutePolicySnapshot",
+    "directOwnership": [],
+    "indirectOwnership": [],
+    "isolationLevel": "global_shared",
+    "inferredFromParents": []
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      },
+      {
+        "field": "userId",
+        "type": "user"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "directOwnership": [
+      {
+        "field": "companyId",
+        "type": "company"
+      }
+    ],
+    "indirectOwnership": [],
+    "isolationLevel": "company"
+  }
+}

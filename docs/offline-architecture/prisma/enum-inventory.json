@@ -1,0 +1,3170 @@
+{
+  "UserStatus": {
+    "name": "UserStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "SUSPENDED"
+    ],
+    "valueCount": 3
+  },
+  "ROLES": {
+    "name": "ROLES",
+    "values": [
+      "USER",
+      "CONSUMER",
+      "AGENT",
+      "CLIENT",
+      "ADMIN",
+      "SUPER_ADMIN",
+      "GHUBA_ADMIN",
+      "STUDENT",
+      "EDUCATOR",
+      "HEADTEACHER",
+      "PARENT",
+      "JUNIOR",
+      "SENIOR",
+      "SOPHOMORE",
+      "FRESHMAN",
+      "WRITER",
+      "STAFF",
+      "MODERATOR",
+      "PATIENT",
+      "DOCTOR",
+      "PATRON",
+      "EXPERT",
+      "STAFF_MEMBER",
+      "SERVICE_PROVIDER",
+      "RIDER",
+      "SCHOOL_DRIVER",
+      "STORE_DRIVER",
+      "SUPPLIER",
+      "EDITORIAL_MANAGER",
+      "EDITOR",
+      "CONTRIBUTOR",
+      "SOCIAL_MANAGER",
+      "ANALYST"
+    ],
+    "valueCount": 33
+  },
+  "StudentLevelStatus": {
+    "name": "StudentLevelStatus",
+    "values": [
+      "JUNIOR",
+      "SENIOR",
+      "SOPHOMORE",
+      "FRESHMAN"
+    ],
+    "valueCount": 4
+  },
+  "StoreOrigin": {
+    "name": "StoreOrigin",
+    "values": [
+      "GHUBA",
+      "SALESMANPRO"
+    ],
+    "valueCount": 2
+  },
+  "WhatsAppConversationStatus": {
+    "name": "WhatsAppConversationStatus",
+    "values": [
+      "OPEN",
+      "PENDING",
+      "WAITING_FOR_CUSTOMER",
+      "WAITING_FOR_AGENT",
+      "RESOLVED",
+      "CLOSED"
+    ],
+    "valueCount": 6
+  },
+  "WhatsAppConversationMode": {
+    "name": "WhatsAppConversationMode",
+    "values": [
+      "AI",
+      "HUMAN",
+      "HYBRID"
+    ],
+    "valueCount": 3
+  },
+  "WhatsAppMessageDirection": {
+    "name": "WhatsAppMessageDirection",
+    "values": [
+      "INBOUND",
+      "OUTBOUND"
+    ],
+    "valueCount": 2
+  },
+  "WhatsAppSenderType": {
+    "name": "WhatsAppSenderType",
+    "values": [
+      "CUSTOMER",
+      "AI",
+      "AGENT",
+      "SYSTEM"
+    ],
+    "valueCount": 4
+  },
+  "WhatsAppMessageType": {
+    "name": "WhatsAppMessageType",
+    "values": [
+      "TEXT",
+      "IMAGE",
+      "VIDEO",
+      "AUDIO",
+      "DOCUMENT",
+      "STICKER",
+      "LOCATION",
+      "CONTACT",
+      "INTERACTIVE",
+      "BUTTON",
+      "LIST",
+      "TEMPLATE",
+      "REACTION",
+      "UNKNOWN"
+    ],
+    "valueCount": 14
+  },
+  "WhatsAppMessageStatus": {
+    "name": "WhatsAppMessageStatus",
+    "values": [
+      "QUEUED",
+      "SENT",
+      "DELIVERED",
+      "READ",
+      "FAILED",
+      "RECEIVED"
+    ],
+    "valueCount": 6
+  },
+  "WhatsAppEnvironment": {
+    "name": "WhatsAppEnvironment",
+    "values": [
+      "DEVELOPMENT",
+      "SANDBOX",
+      "PRODUCTION"
+    ],
+    "valueCount": 3
+  },
+  "WhatsAppAccountStatus": {
+    "name": "WhatsAppAccountStatus",
+    "values": [
+      "CONNECTED",
+      "DISCONNECTED",
+      "CONNECTING",
+      "ERROR",
+      "SUSPENDED"
+    ],
+    "valueCount": 5
+  },
+  "WhatsAppConversationState": {
+    "name": "WhatsAppConversationState",
+    "values": [
+      "GENERAL",
+      "ORDER",
+      "APPOINTMENT",
+      "PAYMENT",
+      "SUPPORT",
+      "SALES",
+      "BOOKING",
+      "FEEDBACK",
+      "INQUIRY",
+      "COMPLAINT",
+      "FOLLOW_UP",
+      "PROMOTION",
+      "OTHER"
+    ],
+    "valueCount": 13
+  },
+  "WhatsAppAIProvider": {
+    "name": "WhatsAppAIProvider",
+    "values": [
+      "OPENAI",
+      "ANTHROPIC",
+      "GOOGLE",
+      "CUSTOM"
+    ],
+    "valueCount": 4
+  },
+  "WhatsAppAgentType": {
+    "name": "WhatsAppAgentType",
+    "values": [
+      "CONCIERGE",
+      "SALES",
+      "SUPPORT",
+      "ORDER",
+      "BOOKING",
+      "SELLER_ONBOARDING",
+      "MARKETING",
+      "GENERAL"
+    ],
+    "valueCount": 8
+  },
+  "WhatsAppTemplateCategory": {
+    "name": "WhatsAppTemplateCategory",
+    "values": [
+      "MARKETING",
+      "UTILITY",
+      "AUTHENTICATION"
+    ],
+    "valueCount": 3
+  },
+  "WhatsAppTemplateStatus": {
+    "name": "WhatsAppTemplateStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "PAUSED",
+      "DISABLED"
+    ],
+    "valueCount": 5
+  },
+  "WhatsAppAutomationTrigger": {
+    "name": "WhatsAppAutomationTrigger",
+    "values": [
+      "MESSAGE_RECEIVED",
+      "KEYWORD",
+      "ORDER_CREATED",
+      "ORDER_PAID",
+      "ORDER_SHIPPED",
+      "ORDER_DELIVERED",
+      "APPOINTMENT_CREATED",
+      "APPOINTMENT_REMINDER",
+      "PAYMENT_FAILED",
+      "HUMAN_HANDOFF",
+      "CONVERSATION_STARTED",
+      "INACTIVITY"
+    ],
+    "valueCount": 12
+  },
+  "WhatsAppAIToolCallStatus": {
+    "name": "WhatsAppAIToolCallStatus",
+    "values": [
+      "PENDING",
+      "RUNNING",
+      "COMPLETED",
+      "FAILED"
+    ],
+    "valueCount": 4
+  },
+  "WhatsAppCampaignStatus": {
+    "name": "WhatsAppCampaignStatus",
+    "values": [
+      "DRAFT",
+      "SCHEDULED",
+      "RUNNING",
+      "PAUSED",
+      "COMPLETED",
+      "CANCELLED",
+      "FAILED"
+    ],
+    "valueCount": 7
+  },
+  "WhatsAppCampaignRecipientStatus": {
+    "name": "WhatsAppCampaignRecipientStatus",
+    "values": [
+      "PENDING",
+      "SENT",
+      "DELIVERED",
+      "READ",
+      "FAILED",
+      "OPTED_OUT"
+    ],
+    "valueCount": 6
+  },
+  "SslStatus": {
+    "name": "SslStatus",
+    "values": [],
+    "valueCount": 0
+  },
+  "CategoryStatus": {
+    "name": "CategoryStatus",
+    "values": [
+      "ACTIVE",
+      "DRAFT",
+      "ARCHIVED"
+    ],
+    "valueCount": 3
+  },
+  "SectionType": {
+    "name": "SectionType",
+    "values": [
+      "Hero",
+      "FeatureGrid",
+      "TestimonialCarousel",
+      "BlogPreview",
+      "CustomHtml",
+      "About",
+      "Services",
+      "Awards",
+      "HealthTips",
+      "Features",
+      "HowItWorks",
+      "Pricing",
+      "CTA",
+      "Metrics",
+      "Stats"
+    ],
+    "valueCount": 15
+  },
+  "SocialChannel": {
+    "name": "SocialChannel",
+    "values": [
+      "FACEBOOK",
+      "TWITTER",
+      "INSTAGRAM",
+      "LINKEDIN",
+      "YOUTUBE",
+      "TIKTOK"
+    ],
+    "valueCount": 6
+  },
+  "PolicyType": {
+    "name": "PolicyType",
+    "values": [
+      "SHIPPING",
+      "RETURNS",
+      "PRIVACY",
+      "TERMS",
+      "CANCELLATION",
+      "CONFIDENTIALITY"
+    ],
+    "valueCount": 6
+  },
+  "ListingMarketStatus": {
+    "name": "ListingMarketStatus",
+    "values": [
+      "AVAILABLE",
+      "UNDER_OFFER",
+      "SOLD",
+      "RENTED"
+    ],
+    "valueCount": 4
+  },
+  "ListingSystemStatus": {
+    "name": "ListingSystemStatus",
+    "values": [
+      "ACTIVE",
+      "UNDER_REVIEW",
+      "DRAFT",
+      "INACTIVE",
+      "REJECTED"
+    ],
+    "valueCount": 5
+  },
+  "ListingTransactionType": {
+    "name": "ListingTransactionType",
+    "values": [
+      "SALE",
+      "RENT"
+    ],
+    "valueCount": 2
+  },
+  "ListingStatus": {
+    "name": "ListingStatus",
+    "values": [
+      "ACTIVE",
+      "PENDING",
+      "SOLD",
+      "INACTIVE",
+      "DRAFT",
+      "REJECTED",
+      "Available",
+      "Under_Offer",
+      "Sold",
+      "Draft",
+      "BUY",
+      "RENT",
+      "RENTED"
+    ],
+    "valueCount": 13
+  },
+  "WithdrawalStatus": {
+    "name": "WithdrawalStatus",
+    "values": [
+      "REQUESTED",
+      "UNDER_REVIEW",
+      "APPROVED",
+      "REJECTED",
+      "PROCESSING",
+      "PAID",
+      "FAILED",
+      "CANCELLED",
+      "RECONCILIATION_REQUIRED"
+    ],
+    "valueCount": 9
+  },
+  "PayoutMethod": {
+    "name": "PayoutMethod",
+    "values": [
+      "MPESA_B2C",
+      "BANK_TRANSFER",
+      "PAYSTACK_TRANSFER",
+      "MANUAL_EFT"
+    ],
+    "valueCount": 4
+  },
+  "LedgerEntryType": {
+    "name": "LedgerEntryType",
+    "values": [
+      "COLLECTION_CUSTOMER",
+      "COMMISSION_GHUBA",
+      "REFUND_DEDUCTION",
+      "WITHDRAWAL_RESERVE",
+      "WITHDRAWAL_RELEASE",
+      "WITHDRAWAL_REVERSAL",
+      "MANUAL_ADJUSTMENT"
+    ],
+    "valueCount": 7
+  },
+  "AppointmentStatus": {
+    "name": "AppointmentStatus",
+    "values": [
+      "SCHEDULED",
+      "PENDING",
+      "CONFIRMED",
+      "CHECKED_IN",
+      "WAITING",
+      "IN_CONSULTATION",
+      "CANCELED",
+      "COMPLETED",
+      "NO_SHOW"
+    ],
+    "valueCount": 9
+  },
+  "PaymentStatus": {
+    "name": "PaymentStatus",
+    "values": [
+      "PENDING",
+      "INITIATED",
+      "PROCESSING",
+      "COMPLETED",
+      "FAILED",
+      "REFUNDED",
+      "CANCELLED",
+      "PARTIALLY_REFUNDED"
+    ],
+    "valueCount": 8
+  },
+  "BlogStatus": {
+    "name": "BlogStatus",
+    "values": [
+      "IDEA",
+      "ASSIGNED",
+      "DRAFT",
+      "SUBMITTED",
+      "UNDER_REVIEW",
+      "REVISION_REQUESTED",
+      "APPROVED",
+      "SCHEDULED",
+      "PUBLISHED",
+      "UPDATED",
+      "ARCHIVED",
+      "REJECTED"
+    ],
+    "valueCount": 12
+  },
+  "TaskStatus": {
+    "name": "TaskStatus",
+    "values": [
+      "PENDING",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELED"
+    ],
+    "valueCount": 4
+  },
+  "TaskPriority": {
+    "name": "TaskPriority",
+    "values": [
+      "LOW",
+      "MEDIUM",
+      "HIGH"
+    ],
+    "valueCount": 3
+  },
+  "ClientStatus": {
+    "name": "ClientStatus",
+    "values": [
+      "ACTIVE",
+      "EXPIRED",
+      "FROZEN",
+      "PENDING"
+    ],
+    "valueCount": 4
+  },
+  "DealStatus": {
+    "name": "DealStatus",
+    "values": [
+      "LEAD",
+      "ACTIVE",
+      "CLOSED",
+      "ARCHIVED"
+    ],
+    "valueCount": 4
+  },
+  "MessageType": {
+    "name": "MessageType",
+    "values": [
+      "TEXT",
+      "IMAGE",
+      "FILE",
+      "AUDIO",
+      "VIDEO",
+      "SYSTEM_NOTIFICATION",
+      "OTHER"
+    ],
+    "valueCount": 7
+  },
+  "Status": {
+    "name": "Status",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "DENIED"
+    ],
+    "valueCount": 3
+  },
+  "ReturnStatus": {
+    "name": "ReturnStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "COMPLETED"
+    ],
+    "valueCount": 4
+  },
+  "CommissionType": {
+    "name": "CommissionType",
+    "values": [
+      "COST",
+      "QUANTITY",
+      "FIXED",
+      "PERCENTAGE"
+    ],
+    "valueCount": 4
+  },
+  "CommissionStatus": {
+    "name": "CommissionStatus",
+    "values": [
+      "PENDING",
+      "COMPLETED",
+      "DENIED"
+    ],
+    "valueCount": 3
+  },
+  "TargetType": {
+    "name": "TargetType",
+    "values": [
+      "COST",
+      "QUANTITY",
+      "REVENUE",
+      "UNITS",
+      "ORDERS"
+    ],
+    "valueCount": 5
+  },
+  "MetricType": {
+    "name": "MetricType",
+    "values": [
+      "SALES_VOLUME",
+      "NUMBER_OF_CLIENTS",
+      "CUSTOMER_RETENTION",
+      "NEW_CUSTOMERS",
+      "AVERAGE_DEAL_SIZE",
+      "SALES_GROWTH",
+      "SALES_CONVERSION_RATE"
+    ],
+    "valueCount": 7
+  },
+  "TargetStatus": {
+    "name": "TargetStatus",
+    "values": [
+      "ONGOING",
+      "ACHIEVED",
+      "EXPIRED"
+    ],
+    "valueCount": 3
+  },
+  "SellerType": {
+    "name": "SellerType",
+    "values": [
+      "CLIENT",
+      "CONSUMER",
+      "ADMIN",
+      "COMPANY",
+      "INDIVIDUAL"
+    ],
+    "valueCount": 5
+  },
+  "RequesterType": {
+    "name": "RequesterType",
+    "values": [
+      "CLIENT",
+      "SALES_AGENT"
+    ],
+    "valueCount": 2
+  },
+  "ConsumerType": {
+    "name": "ConsumerType",
+    "values": [
+      "lead",
+      "buyer",
+      "hybrid"
+    ],
+    "valueCount": 3
+  },
+  "ConsumerStage": {
+    "name": "ConsumerStage",
+    "values": [
+      "new",
+      "contacted",
+      "qualified",
+      "negotiation",
+      "converted",
+      "lost"
+    ],
+    "valueCount": 6
+  },
+  "ConsumerSource": {
+    "name": "ConsumerSource",
+    "values": [
+      "website",
+      "agent",
+      "ads",
+      "referral",
+      "import"
+    ],
+    "valueCount": 5
+  },
+  "ConsumerStatus": {
+    "name": "ConsumerStatus",
+    "values": [
+      "active",
+      "suspended",
+      "archived"
+    ],
+    "valueCount": 3
+  },
+  "PaymentMethodType": {
+    "name": "PaymentMethodType",
+    "values": [
+      "COD",
+      "PICKUP",
+      "MPESA",
+      "M_PESA",
+      "PAYSTACK",
+      "PAYSTACK_LEGACY",
+      "GHUBA",
+      "STRIPE",
+      "PAYPAL",
+      "CASH",
+      "SPLIT",
+      "PENDING",
+      "CARD",
+      "LOYALTY",
+      "CREDIT"
+    ],
+    "valueCount": 15
+  },
+  "OrderActorType": {
+    "name": "OrderActorType",
+    "values": [
+      "CUSTOMER",
+      "USER",
+      "STAFF",
+      "AI",
+      "SYSTEM"
+    ],
+    "valueCount": 5
+  },
+  "OrderInteractionStatus": {
+    "name": "OrderInteractionStatus",
+    "values": [
+      "ACTIVE",
+      "COMPLETED",
+      "CANCELLED",
+      "ESCALATED"
+    ],
+    "valueCount": 4
+  },
+  "AIActionStatus": {
+    "name": "AIActionStatus",
+    "values": [
+      "PENDING",
+      "PROCESSING",
+      "COMPLETED",
+      "FAILED",
+      "REQUIRES_HUMAN",
+      "CANCELLED"
+    ],
+    "valueCount": 6
+  },
+  "OrderChannel": {
+    "name": "OrderChannel",
+    "values": [
+      "WEBSITE",
+      "GHUBA",
+      "MOBILE",
+      "WHATSAPP",
+      "FACEBOOK",
+      "INSTAGRAM",
+      "POS",
+      "API",
+      "AI"
+    ],
+    "valueCount": 9
+  },
+  "LocationStatus": {
+    "name": "LocationStatus",
+    "values": [
+      "OPEN",
+      "CLOSED",
+      "MAINTENANCE",
+      "ACTIVE",
+      "active"
+    ],
+    "valueCount": 5
+  },
+  "OrderStatus": {
+    "name": "OrderStatus",
+    "values": [
+      "PENDING",
+      "COMPLETED",
+      "RECURRING",
+      "FAILED",
+      "PROCESSING",
+      "REFUNDED",
+      "DISPUTED",
+      "CHARGEBACK",
+      "PAID",
+      "SHIPPED",
+      "READY_FOR_PICKUP",
+      "OUT_FOR_DELIVERY",
+      "CANCELLED"
+    ],
+    "valueCount": 13
+  },
+  "OrderSource": {
+    "name": "OrderSource",
+    "values": [
+      "WEBSITE",
+      "IN_PERSON",
+      "MOBILE",
+      "WHATSAPP",
+      "API",
+      "AI"
+    ],
+    "valueCount": 6
+  },
+  "EducatorStatus": {
+    "name": "EducatorStatus",
+    "values": [
+      "ACTIVE",
+      "ON_LEAVE",
+      "INACTIVE"
+    ],
+    "valueCount": 3
+  },
+  "CourseStatus": {
+    "name": "CourseStatus",
+    "values": [
+      "DRAFT",
+      "PUBLISHED",
+      "ARCHIVED",
+      "INACTIVE",
+      "ACTIVE"
+    ],
+    "valueCount": 5
+  },
+  "EducationModel": {
+    "name": "EducationModel",
+    "values": [
+      "SCHOOL",
+      "ONLINE_COURSES",
+      "TRAINING_INSTITUTE",
+      "HYBRID"
+    ],
+    "valueCount": 4
+  },
+  "CourseType": {
+    "name": "CourseType",
+    "values": [
+      "ACADEMIC",
+      "ONLINE_COURSE",
+      "TRAINING_PROGRAM"
+    ],
+    "valueCount": 3
+  },
+  "EnrollmentStatus": {
+    "name": "EnrollmentStatus",
+    "values": [
+      "PENDING",
+      "ENROLLED",
+      "COMPLETED",
+      "DROPPED",
+      "IN_PROGRESS"
+    ],
+    "valueCount": 5
+  },
+  "AssignmentStatus": {
+    "name": "AssignmentStatus",
+    "values": [
+      "Draft",
+      "Upcoming",
+      "Published",
+      "Archived"
+    ],
+    "valueCount": 4
+  },
+  "AssignmentType": {
+    "name": "AssignmentType",
+    "values": [
+      "HOMEWORK",
+      "PROJECT",
+      "QUIZ",
+      "UNIT_TEST",
+      "MIDTERM",
+      "FINAL",
+      "ASSIGNMENT_BASED",
+      "PRACTICE",
+      "PRACTICAL",
+      "ESSAY_SUBMISSION",
+      "PROJECT_ASSESSMENT",
+      "OTHER"
+    ],
+    "valueCount": 12
+  },
+  "AnnouncementStatus": {
+    "name": "AnnouncementStatus",
+    "values": [
+      "PENDING",
+      "PUBLISHED",
+      "ARCHIVED"
+    ],
+    "valueCount": 3
+  },
+  "AnnouncementType": {
+    "name": "AnnouncementType",
+    "values": [
+      "GENERAL",
+      "ACADEMIC",
+      "EVENT",
+      "HOLIDAY",
+      "ALERT",
+      "NEWS",
+      "POLICY_UPDATE",
+      "FEEDBACK",
+      "SURVEY",
+      "OTHER"
+    ],
+    "valueCount": 10
+  },
+  "AnnouncementAudience": {
+    "name": "AnnouncementAudience",
+    "values": [
+      "ALL",
+      "ACADEMIC_LEVEL",
+      "COURSE",
+      "EDUCATOR",
+      "STUDENT",
+      "DEPARTMENT",
+      "STAFF",
+      "PARENT"
+    ],
+    "valueCount": 8
+  },
+  "EventType": {
+    "name": "EventType",
+    "values": [
+      "GENERAL",
+      "ACADEMIC",
+      "SPORTS",
+      "CULTURAL",
+      "MEETING",
+      "WORKSHOP",
+      "ORIENTATION",
+      "FUNDRAISER",
+      "OTHER"
+    ],
+    "valueCount": 9
+  },
+  "EventStatus": {
+    "name": "EventStatus",
+    "values": [
+      "DRAFT",
+      "SCHEDULED",
+      "POSTPONED",
+      "CANCELLED",
+      "COMPLETED"
+    ],
+    "valueCount": 5
+  },
+  "EventAudience": {
+    "name": "EventAudience",
+    "values": [
+      "ALL",
+      "ACADEMIC_LEVEL",
+      "COURSE",
+      "EDUCATOR",
+      "STUDENT",
+      "DEPARTMENT",
+      "STAFF",
+      "PARENT"
+    ],
+    "valueCount": 8
+  },
+  "RegistrationStatus": {
+    "name": "RegistrationStatus",
+    "values": [
+      "REGISTERED",
+      "ATTENDED",
+      "CANCELLED",
+      "WAITLISTED"
+    ],
+    "valueCount": 4
+  },
+  "EventTicketType": {
+    "name": "EventTicketType",
+    "values": [
+      "REGULAR",
+      "VIP",
+      "VVIP",
+      "EARLY_BIRD",
+      "STUDENT",
+      "GROUP",
+      "BACKSTAGE",
+      "ONLINE",
+      "FREE"
+    ],
+    "valueCount": 9
+  },
+  "TicketPaymentStatus": {
+    "name": "TicketPaymentStatus",
+    "values": [
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "REFUNDED",
+      "CANCELLED"
+    ],
+    "valueCount": 5
+  },
+  "TicketCheckInStatus": {
+    "name": "TicketCheckInStatus",
+    "values": [
+      "PENDING",
+      "CHECKED_IN",
+      "CANCELLED"
+    ],
+    "valueCount": 3
+  },
+  "AttendanceStatus": {
+    "name": "AttendanceStatus",
+    "values": [
+      "PRESENT",
+      "ABSENT",
+      "TARDY",
+      "EXCUSED"
+    ],
+    "valueCount": 4
+  },
+  "ExamType": {
+    "name": "ExamType",
+    "values": [
+      "HOMEWORK",
+      "PROJECT",
+      "QUIZ",
+      "UNIT_TEST",
+      "MIDTERM",
+      "FINAL",
+      "ASSIGNMENT_BASED",
+      "PRACTICE",
+      "PRACTICAL",
+      "ESSAY_SUBMISSION",
+      "PROJECT_ASSESSMENT",
+      "OTHER"
+    ],
+    "valueCount": 12
+  },
+  "QuestionType": {
+    "name": "QuestionType",
+    "values": [
+      "MULTIPLE_CHOICE",
+      "TRUE_FALSE",
+      "SHORT_ANSWER",
+      "ESSAY",
+      "FILL_IN_THE_BLANK",
+      "MATCHING",
+      "NUMERIC"
+    ],
+    "valueCount": 7
+  },
+  "CourseMaterialType": {
+    "name": "CourseMaterialType",
+    "values": [
+      "DOCUMENT",
+      "VIDEO",
+      "LINK",
+      "IMAGE",
+      "AUDIO",
+      "OTHER"
+    ],
+    "valueCount": 6
+  },
+  "GradeStatus": {
+    "name": "GradeStatus",
+    "values": [
+      "PASSED",
+      "FAILED",
+      "PENDING"
+    ],
+    "valueCount": 3
+  },
+  "ProjectStatus": {
+    "name": "ProjectStatus",
+    "values": [
+      "PLANNING",
+      "ONGOING",
+      "COMPLETED",
+      "ARCHIVED",
+      "CANCELLED"
+    ],
+    "valueCount": 5
+  },
+  "CampaignStatus": {
+    "name": "CampaignStatus",
+    "values": [
+      "PLANNED",
+      "ACTIVE",
+      "COMPLETED",
+      "PAUSED",
+      "CANCELLED"
+    ],
+    "valueCount": 5
+  },
+  "DonationStatus": {
+    "name": "DonationStatus",
+    "values": [
+      "SUCCESS",
+      "PENDING",
+      "FAILED",
+      "REFUNDED"
+    ],
+    "valueCount": 4
+  },
+  "PropertyStatus": {
+    "name": "PropertyStatus",
+    "values": [
+      "AVAILABLE",
+      "UNDER_OFFER",
+      "SOLD",
+      "RENTED",
+      "DRAFT",
+      "ARCHIVED"
+    ],
+    "valueCount": 6
+  },
+  "DoctorStatus": {
+    "name": "DoctorStatus",
+    "values": [
+      "ACTIVE",
+      "ON_LEAVE",
+      "INACTIVE"
+    ],
+    "valueCount": 3
+  },
+  "FeeApplicability": {
+    "name": "FeeApplicability",
+    "values": [
+      "CLASS",
+      "COURSE",
+      "ACADEMIC_LEVEL",
+      "ALL"
+    ],
+    "valueCount": 4
+  },
+  "InquiryStatus": {
+    "name": "InquiryStatus",
+    "values": [
+      "New",
+      "Read",
+      "Responded",
+      "Archived"
+    ],
+    "valueCount": 4
+  },
+  "ShowingStatus": {
+    "name": "ShowingStatus",
+    "values": [
+      "Scheduled",
+      "Completed",
+      "Canceled"
+    ],
+    "valueCount": 3
+  },
+  "OfferStatus": {
+    "name": "OfferStatus",
+    "values": [
+      "Pending",
+      "Accepted",
+      "Rejected",
+      "Closed"
+    ],
+    "valueCount": 4
+  },
+  "EmploymentStatus": {
+    "name": "EmploymentStatus",
+    "values": [
+      "ACTIVE",
+      "ON_LEAVE",
+      "TERMINATED"
+    ],
+    "valueCount": 3
+  },
+  "ServiceStatus": {
+    "name": "ServiceStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "ARCHIVED"
+    ],
+    "valueCount": 3
+  },
+  "PrescriptionStatus": {
+    "name": "PrescriptionStatus",
+    "values": [
+      "PENDING",
+      "DISPENSED",
+      "ACTIVE",
+      "CANCELED",
+      "EXPIRED"
+    ],
+    "valueCount": 5
+  },
+  "InvoiceStatus": {
+    "name": "InvoiceStatus",
+    "values": [
+      "DRAFT",
+      "SENT",
+      "VIEWED",
+      "PENDING",
+      "PARTIALLY_PAID",
+      "PAID",
+      "OVERDUE",
+      "CANCELED",
+      "CANCELLED"
+    ],
+    "valueCount": 9
+  },
+  "PlanStatus": {
+    "name": "PlanStatus",
+    "values": [
+      "ACTIVE",
+      "ARCHIVED"
+    ],
+    "valueCount": 2
+  },
+  "SubscriptionStatus": {
+    "name": "SubscriptionStatus",
+    "values": [
+      "ACTIVE",
+      "CANCELLED",
+      "EXPIRED",
+      "TRIALING"
+    ],
+    "valueCount": 4
+  },
+  "BillingCycle": {
+    "name": "BillingCycle",
+    "values": [
+      "MONTHLY",
+      "ANNUALLY"
+    ],
+    "valueCount": 2
+  },
+  "BillingInvoiceStatus": {
+    "name": "BillingInvoiceStatus",
+    "values": [
+      "PAID",
+      "UNPAID",
+      "OVERDUE"
+    ],
+    "valueCount": 3
+  },
+  "TransactionType": {
+    "name": "TransactionType",
+    "values": [
+      "SUBSCRIPTION",
+      "REFUND",
+      "ADD_ON_PURCHASE"
+    ],
+    "valueCount": 3
+  },
+  "TransactionStatus": {
+    "name": "TransactionStatus",
+    "values": [
+      "COMPLETED",
+      "PENDING",
+      "FAILED",
+      "REFUNDED",
+      "SUCCESS"
+    ],
+    "valueCount": 5
+  },
+  "VideoStatus": {
+    "name": "VideoStatus",
+    "values": [
+      "DRAFT",
+      "PROCESSING",
+      "PUBLISHED",
+      "ARCHIVED",
+      "REJECTED"
+    ],
+    "valueCount": 5
+  },
+  "ContentStatus": {
+    "name": "ContentStatus",
+    "values": [
+      "Draft",
+      "Scheduled",
+      "Published",
+      "Archived"
+    ],
+    "valueCount": 4
+  },
+  "ContentType": {
+    "name": "ContentType",
+    "values": [
+      "VIDEO",
+      "ARTICLE",
+      "IMAGE_GALLERY",
+      "VIRTUAL_TOUR",
+      "INTERACTIVE_3D"
+    ],
+    "valueCount": 5
+  },
+  "MediaType": {
+    "name": "MediaType",
+    "values": [
+      "IMAGE",
+      "VIDEO",
+      "DOCUMENT",
+      "BOOK"
+    ],
+    "valueCount": 4
+  },
+  "MediaSource": {
+    "name": "MediaSource",
+    "values": [
+      "LOCAL",
+      "UPLOAD",
+      "AI_GENERATED",
+      "AI_EDITED",
+      "IMPORTED",
+      "SYSTEM"
+    ],
+    "valueCount": 6
+  },
+  "MediaStatus": {
+    "name": "MediaStatus",
+    "values": [
+      "PENDING",
+      "UPLOADING",
+      "UPLOADED",
+      "PROCESSING",
+      "READY",
+      "FAILED",
+      "ARCHIVED",
+      "DELETING",
+      "DELETED"
+    ],
+    "valueCount": 9
+  },
+  "MediaVersionSource": {
+    "name": "MediaVersionSource",
+    "values": [
+      "ORIGINAL",
+      "PROCESSED",
+      "AI_GENERATED",
+      "AI_EDITED",
+      "DERIVED"
+    ],
+    "valueCount": 5
+  },
+  "MediaAIAction": {
+    "name": "MediaAIAction",
+    "values": [
+      "GENERATE_IMAGE",
+      "EDIT_IMAGE",
+      "ENHANCE_IMAGE",
+      "REMOVE_BACKGROUND",
+      "REPLACE_BACKGROUND",
+      "UPSCALE_IMAGE",
+      "GENERATE_PRODUCT_IMAGE",
+      "GENERATE_THUMBNAIL",
+      "GENERATE_VIDEO",
+      "EDIT_VIDEO",
+      "GENERATE_CAPTIONS",
+      "GENERATE_VIDEO_THUMBNAIL",
+      "GENERATE_BOOK_COVER",
+      "EXTRACT_BOOK_METADATA",
+      "GENERATE_METADATA"
+    ],
+    "valueCount": 15
+  },
+  "MediaJobStatus": {
+    "name": "MediaJobStatus",
+    "values": [
+      "QUEUED",
+      "PROCESSING",
+      "COMPLETED",
+      "FAILED",
+      "CANCELLED"
+    ],
+    "valueCount": 5
+  },
+  "MediaApprovalStatus": {
+    "name": "MediaApprovalStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED"
+    ],
+    "valueCount": 3
+  },
+  "SponsorStatus": {
+    "name": "SponsorStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "PENDING"
+    ],
+    "valueCount": 3
+  },
+  "ClientDealStatus": {
+    "name": "ClientDealStatus",
+    "values": [
+      "LEAD",
+      "CONTACTED",
+      "PROSPECT",
+      "ACTIVE",
+      "INACTIVE",
+      "CLOSED_WON",
+      "CLOSED_LOST"
+    ],
+    "valueCount": 7
+  },
+  "CaseStatus": {
+    "name": "CaseStatus",
+    "values": [
+      "ACTIVE",
+      "ON_HOLD",
+      "CLOSED",
+      "PENDING",
+      "REVIEW"
+    ],
+    "valueCount": 5
+  },
+  "CaseType": {
+    "name": "CaseType",
+    "values": [
+      "FINANCE",
+      "LEGAL",
+      "ADVISORY",
+      "MERGER_ACQUISITION",
+      "WEALTH_MANAGEMENT",
+      "TAX_ADVISORY",
+      "CORPORATE"
+    ],
+    "valueCount": 7
+  },
+  "QuotationStatus": {
+    "name": "QuotationStatus",
+    "values": [
+      "DRAFT",
+      "SENT",
+      "ACCEPTED",
+      "REJECTED",
+      "EXPIRED",
+      "CONVERTED"
+    ],
+    "valueCount": 6
+  },
+  "DocumentType": {
+    "name": "DocumentType",
+    "values": [
+      "INVOICE",
+      "QUOTATION",
+      "PURCHASE_ORDER",
+      "SALES_RECEIPT",
+      "PAYMENT_RECEIPT",
+      "CREDIT_NOTE",
+      "DEBIT_NOTE",
+      "STUDENT_REPORT",
+      "DELIVERY_NOTE",
+      "STATEMENT",
+      "PROFORMA_INVOICE",
+      "PAYSLIP",
+      "CERTIFICATE",
+      "STUDENT_FEE_INVOICE",
+      "STUDENT_FEE_RECEIPT",
+      "CLASS_BROADSHEET",
+      "CLASS_TIMETABLE"
+    ],
+    "valueCount": 17
+  },
+  "PurchaseOrderStatus": {
+    "name": "PurchaseOrderStatus",
+    "values": [
+      "DRAFT",
+      "PENDING_APPROVAL",
+      "APPROVED",
+      "IN_TRANSIT",
+      "PARTIALLY_RECEIVED",
+      "RECEIVED",
+      "CANCELLED"
+    ],
+    "valueCount": 7
+  },
+  "SupplierBillStatus": {
+    "name": "SupplierBillStatus",
+    "values": [
+      "DRAFT",
+      "PENDING",
+      "PARTIALLY_PAID",
+      "PAID",
+      "OVERDUE",
+      "VOID"
+    ],
+    "valueCount": 6
+  },
+  "Expertise": {
+    "name": "Expertise",
+    "values": [
+      "FINANCE",
+      "LEGAL",
+      "MARKETING",
+      "TECHNOLOGY",
+      "CONSULTING",
+      "ADVISORY",
+      "ADVENTURE_TRAVEL",
+      "FAMILY_VACATIONS",
+      "LUXURY_TRAVEL",
+      "ECOTOURISM",
+      "CRUISES",
+      "CULTURAL_TOURS",
+      "HONEYMOONS"
+    ],
+    "valueCount": 13
+  },
+  "ExpertStatus": {
+    "name": "ExpertStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "PENDING"
+    ],
+    "valueCount": 3
+  },
+  "PackageStatus": {
+    "name": "PackageStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "FEATURED",
+      "DRAFT",
+      "ARCHIVED"
+    ],
+    "valueCount": 5
+  },
+  "TestimonialStatus": {
+    "name": "TestimonialStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "HIDDEN"
+    ],
+    "valueCount": 3
+  },
+  "PromotionType": {
+    "name": "PromotionType",
+    "values": [
+      "PERCENTAGE",
+      "FIXED_AMOUNT"
+    ],
+    "valueCount": 2
+  },
+  "PromotionDiscountStatus": {
+    "name": "PromotionDiscountStatus",
+    "values": [
+      "ACTIVE",
+      "SCHEDULED",
+      "EXPIRED",
+      "DRAFT"
+    ],
+    "valueCount": 4
+  },
+  "BookingStatus": {
+    "name": "BookingStatus",
+    "values": [
+      "CONFIRMED",
+      "PENDING",
+      "CANCELLED",
+      "COMPLETED"
+    ],
+    "valueCount": 4
+  },
+  "BookingType": {
+    "name": "BookingType",
+    "values": [
+      "CLASS",
+      "PERSONAL_TRAINING",
+      "VIRTUAL_TOUR",
+      "OTHER",
+      "TOUR_PACKAGE_BOOKING",
+      "CUSTOM_TRIP_BOOKING",
+      "ACCOMMODATION_BOOKING",
+      "FLIGHT_BOOKING",
+      "OTHER_TRAVEL_SERVICE"
+    ],
+    "valueCount": 9
+  },
+  "CommunicationType": {
+    "name": "CommunicationType",
+    "values": [
+      "EMAIL",
+      "SMS",
+      "NOTIFICATION",
+      "IN_APP_MESSAGE"
+    ],
+    "valueCount": 4
+  },
+  "CommunicationStatus": {
+    "name": "CommunicationStatus",
+    "values": [
+      "DRAFT",
+      "SCHEDULED",
+      "SENT",
+      "FAILED"
+    ],
+    "valueCount": 4
+  },
+  "DeliveryStatus": {
+    "name": "DeliveryStatus",
+    "values": [
+      "DRAFT",
+      "PENDING",
+      "REQUESTED",
+      "QUOTED",
+      "PENDING_PAYMENT",
+      "CONFIRMED",
+      "SCHEDULED",
+      "DRIVER_ASSIGNED",
+      "ASSIGNED",
+      "DRIVER_EN_ROUTE_TO_PICKUP",
+      "ARRIVED_AT_PICKUP",
+      "PICKED_UP",
+      "IN_TRANSIT",
+      "INPROGRESS",
+      "ARRIVED_AT_DESTINATION",
+      "OUT_FOR_DELIVERY",
+      "DELIVERED",
+      "COMPLETED",
+      "CANCELLED",
+      "FAILED",
+      "FAILED_PICKUP",
+      "FAILED_DELIVERY",
+      "RESCHEDULED",
+      "RETURNED",
+      "ON_HOLD",
+      "SEARCHING_FOR_RIDER",
+      "OFFERED",
+      "BIDDING",
+      "RIDER_ASSIGNED",
+      "RIDER_EN_ROUTE_TO_PICKUP",
+      "ORDER_COLLECTED",
+      "ARRIVED_AT_DROPOFF",
+      "EXPIRED",
+      "DISPUTED"
+    ],
+    "valueCount": 34
+  },
+  "StopStatus": {
+    "name": "StopStatus",
+    "values": [
+      "PENDING",
+      "ARRIVED",
+      "DELIVERED",
+      "FAILED",
+      "SKIPPED"
+    ],
+    "valueCount": 5
+  },
+  "ProofType": {
+    "name": "ProofType",
+    "values": [
+      "PHOTO",
+      "SIGNATURE",
+      "OTP"
+    ],
+    "valueCount": 3
+  },
+  "RiderStatus": {
+    "name": "RiderStatus",
+    "values": [
+      "OFFLINE",
+      "ONLINE",
+      "IDLE",
+      "ON_DELIVERY",
+      "BREAK"
+    ],
+    "valueCount": 5
+  },
+  "RiderVerificationStatus": {
+    "name": "RiderVerificationStatus",
+    "values": [
+      "DRAFT",
+      "SUBMITTED",
+      "UNDER_REVIEW",
+      "NEEDS_INFO",
+      "APPROVED",
+      "REJECTED",
+      "SUSPENDED"
+    ],
+    "valueCount": 7
+  },
+  "DeliveryRequestStatus": {
+    "name": "DeliveryRequestStatus",
+    "values": [
+      "DRAFT",
+      "REQUESTED",
+      "SEARCHING_FOR_RIDER",
+      "OFFERED",
+      "BIDDING",
+      "ASSIGNED",
+      "RIDER_EN_ROUTE_TO_PICKUP",
+      "ARRIVED_AT_PICKUP",
+      "ORDER_COLLECTED",
+      "IN_TRANSIT",
+      "ARRIVED_AT_DROPOFF",
+      "DELIVERED",
+      "COMPLETED",
+      "CANCELLED",
+      "EXPIRED",
+      "FAILED",
+      "DISPUTED"
+    ],
+    "valueCount": 17
+  },
+  "LibraryBookStatus": {
+    "name": "LibraryBookStatus",
+    "values": [
+      "AVAILABLE",
+      "ISSUED",
+      "RESERVED",
+      "MAINTENANCE",
+      "LOST",
+      "DAMAGED"
+    ],
+    "valueCount": 6
+  },
+  "LibraryIssuanceStatus": {
+    "name": "LibraryIssuanceStatus",
+    "values": [
+      "ACTIVE",
+      "RETURNED",
+      "OVERDUE",
+      "LOST"
+    ],
+    "valueCount": 4
+  },
+  "LibraryFineStatus": {
+    "name": "LibraryFineStatus",
+    "values": [
+      "PENDING",
+      "PAID",
+      "WAIVED"
+    ],
+    "valueCount": 3
+  },
+  "LibraryReservationStatus": {
+    "name": "LibraryReservationStatus",
+    "values": [
+      "PENDING",
+      "ACTIVE",
+      "FULFILLED",
+      "CANCELLED",
+      "EXPIRED"
+    ],
+    "valueCount": 5
+  },
+  "TransportVehicleStatus": {
+    "name": "TransportVehicleStatus",
+    "values": [
+      "ACTIVE",
+      "MAINTENANCE",
+      "INACTIVE",
+      "RETIRED"
+    ],
+    "valueCount": 4
+  },
+  "TransportVehicleType": {
+    "name": "TransportVehicleType",
+    "values": [
+      "BUS",
+      "VAN",
+      "CAR",
+      "TRUCK",
+      "OTHER"
+    ],
+    "valueCount": 5
+  },
+  "TransportMaintenanceStatus": {
+    "name": "TransportMaintenanceStatus",
+    "values": [
+      "SCHEDULED",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 4
+  },
+  "HostelBlockType": {
+    "name": "HostelBlockType",
+    "values": [
+      "BOYS",
+      "GIRLS",
+      "MIXED",
+      "STAFF",
+      "STUDIO",
+      "STANDARD_RESIDENTIAL",
+      "PREMIUM_SERVICED",
+      "COLIVING_SHARED_APARTMENT"
+    ],
+    "valueCount": 8
+  },
+  "HostelRoomType": {
+    "name": "HostelRoomType",
+    "values": [
+      "SINGLE",
+      "DOUBLE",
+      "TRIPLE",
+      "QUAD",
+      "DORMITORY",
+      "HOSTEL",
+      "SUITE",
+      "ONE_BEDROOM_APARTMENT",
+      "TWO_BEDROOM_APARTMENT",
+      "THREE_BEDROOM_APARTMENT",
+      "FOUR_BEDROOM_APARTMENT",
+      "FIVE_BEDROOM_APARTMENT",
+      "SIX_BEDROOM_APARTMENT"
+    ],
+    "valueCount": 13
+  },
+  "HostelAllocationStatus": {
+    "name": "HostelAllocationStatus",
+    "values": [
+      "ACTIVE",
+      "INACTIVE",
+      "VACATED",
+      "TRANSFERRED",
+      "SUSPENDED"
+    ],
+    "valueCount": 5
+  },
+  "HostelMaintenanceRequestStatus": {
+    "name": "HostelMaintenanceRequestStatus",
+    "values": [
+      "PENDING",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 4
+  },
+  "HostelMaintenanceRequestPriority": {
+    "name": "HostelMaintenanceRequestPriority",
+    "values": [
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "URGENT"
+    ],
+    "valueCount": 4
+  },
+  "StaffLeaveType": {
+    "name": "StaffLeaveType",
+    "values": [
+      "ANNUAL",
+      "SICK",
+      "MATERNITY",
+      "PATERNITY",
+      "UNPAID",
+      "COMPASSIONATE",
+      "STUDY",
+      "OTHER"
+    ],
+    "valueCount": 8
+  },
+  "StaffLeaveStatus": {
+    "name": "StaffLeaveStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "CANCELLED"
+    ],
+    "valueCount": 4
+  },
+  "StaffPayrollStatus": {
+    "name": "StaffPayrollStatus",
+    "values": [
+      "DRAFT",
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "CANCELLED"
+    ],
+    "valueCount": 5
+  },
+  "StaffPerformanceRating": {
+    "name": "StaffPerformanceRating",
+    "values": [
+      "EXCELLENT",
+      "VERY_GOOD",
+      "GOOD",
+      "SATISFACTORY",
+      "NEEDS_IMPROVEMENT",
+      "UNSATISFACTORY"
+    ],
+    "valueCount": 6
+  },
+  "AssetStatus": {
+    "name": "AssetStatus",
+    "values": [
+      "ACTIVE",
+      "IN_USE",
+      "MAINTENANCE",
+      "RETIRED",
+      "DISPOSED",
+      "LOST"
+    ],
+    "valueCount": 6
+  },
+  "AssetCategory": {
+    "name": "AssetCategory",
+    "values": [
+      "FURNITURE",
+      "ELECTRONICS",
+      "EQUIPMENT",
+      "VEHICLE",
+      "PROPERTY",
+      "OTHER"
+    ],
+    "valueCount": 6
+  },
+  "AssetTrackingAction": {
+    "name": "AssetTrackingAction",
+    "values": [
+      "PURCHASED",
+      "ASSIGNED",
+      "TRANSFERRED",
+      "RETURNED",
+      "MAINTENANCE",
+      "DISPOSED",
+      "AUDIT"
+    ],
+    "valueCount": 7
+  },
+  "InventoryAuditStatus": {
+    "name": "InventoryAuditStatus",
+    "values": [
+      "SCHEDULED",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 4
+  },
+  "LibraryMemberStatus": {
+    "name": "LibraryMemberStatus",
+    "values": [
+      "ACTIVE",
+      "SUSPENDED",
+      "PENDING"
+    ],
+    "valueCount": 3
+  },
+  "HostelMemberStatus": {
+    "name": "HostelMemberStatus",
+    "values": [
+      "ACTIVE",
+      "SUSPENDED",
+      "PENDING"
+    ],
+    "valueCount": 3
+  },
+  "StaffRole": {
+    "name": "StaffRole",
+    "values": [
+      "WARDEN",
+      "SECURITY",
+      "CLEANER",
+      "MAINTENANCE"
+    ],
+    "valueCount": 4
+  },
+  "FeeStatus": {
+    "name": "FeeStatus",
+    "values": [
+      "PAID",
+      "OVERDUE",
+      "PARTIAL",
+      "PENDING"
+    ],
+    "valueCount": 4
+  },
+  "LeaveStatus": {
+    "name": "LeaveStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "DECLINED"
+    ],
+    "valueCount": 3
+  },
+  "StaffAttendanceStatus": {
+    "name": "StaffAttendanceStatus",
+    "values": [
+      "PRESENT",
+      "LATE",
+      "ABSENT",
+      "ON_LEAVE"
+    ],
+    "valueCount": 4
+  },
+  "StaffAttendanceMethod": {
+    "name": "StaffAttendanceMethod",
+    "values": [
+      "BIOMETRIC",
+      "GEO_FENCE",
+      "MANUAL_OVERRIDE",
+      "WEB_PORTAL"
+    ],
+    "valueCount": 4
+  },
+  "AICapability": {
+    "name": "AICapability",
+    "values": [
+      "TEXT",
+      "IMAGE",
+      "VIDEO",
+      "AUDIO",
+      "EMBEDDING",
+      "AGENT",
+      "WHATSAPP",
+      "PRODUCT_CONTENT",
+      "MARKETPLACE_CONTENT",
+      "ANALYSIS",
+      "SOCIAL_MARKETING"
+    ],
+    "valueCount": 11
+  },
+  "AICreditTransactionType": {
+    "name": "AICreditTransactionType",
+    "values": [
+      "PURCHASE",
+      "USAGE",
+      "PROMOTIONAL",
+      "REFUND",
+      "ADJUSTMENT",
+      "BONUS",
+      "RESERVATION",
+      "RELEASE"
+    ],
+    "valueCount": 8
+  },
+  "AICreditTransactionStatus": {
+    "name": "AICreditTransactionStatus",
+    "values": [
+      "PENDING",
+      "COMPLETED",
+      "FAILED",
+      "CANCELLED",
+      "REFUNDED"
+    ],
+    "valueCount": 5
+  },
+  "AIGenerationStatus": {
+    "name": "AIGenerationStatus",
+    "values": [
+      "QUEUED",
+      "PROCESSING",
+      "COMPLETED",
+      "FAILED",
+      "CANCELLED",
+      "REFUNDED"
+    ],
+    "valueCount": 6
+  },
+  "SocialPlatform": {
+    "name": "SocialPlatform",
+    "values": [
+      "FACEBOOK",
+      "INSTAGRAM",
+      "TIKTOK",
+      "YOUTUBE",
+      "LINKEDIN",
+      "X",
+      "WHATSAPP"
+    ],
+    "valueCount": 7
+  },
+  "SocialAccountStatus": {
+    "name": "SocialAccountStatus",
+    "values": [
+      "CONNECTED",
+      "EXPIRED",
+      "REVOKED",
+      "ERROR",
+      "DISCONNECTED"
+    ],
+    "valueCount": 5
+  },
+  "SocialPostStatus": {
+    "name": "SocialPostStatus",
+    "values": [
+      "DRAFT",
+      "GENERATING",
+      "READY",
+      "SCHEDULED",
+      "PUBLISHING",
+      "PUBLISHED",
+      "FAILED",
+      "CANCELLED"
+    ],
+    "valueCount": 8
+  },
+  "SocialContentType": {
+    "name": "SocialContentType",
+    "values": [
+      "TEXT",
+      "IMAGE",
+      "VIDEO",
+      "REEL_SHORT",
+      "CAROUSEL"
+    ],
+    "valueCount": 5
+  },
+  "SocialCampaignStatus": {
+    "name": "SocialCampaignStatus",
+    "values": [
+      "DRAFT",
+      "ACTIVE",
+      "COMPLETED",
+      "PAUSED",
+      "ARCHIVED"
+    ],
+    "valueCount": 5
+  },
+  "SocialApprovalMode": {
+    "name": "SocialApprovalMode",
+    "values": [
+      "AUTOMATIC",
+      "MANUAL"
+    ],
+    "valueCount": 2
+  },
+  "AgentWorkforceLevel": {
+    "name": "AgentWorkforceLevel",
+    "values": [
+      "STORE",
+      "PLATFORM",
+      "MARKETPLACE"
+    ],
+    "valueCount": 3
+  },
+  "AgentPermissionLevel": {
+    "name": "AgentPermissionLevel",
+    "values": [
+      "READ",
+      "RECOMMEND",
+      "EXECUTE",
+      "AUTONOMOUS",
+      "HUMAN_APPROVAL_REQUIRED"
+    ],
+    "valueCount": 5
+  },
+  "AgentTaskStatus": {
+    "name": "AgentTaskStatus",
+    "values": [
+      "DRAFT",
+      "PENDING",
+      "SCHEDULED",
+      "QUEUED",
+      "ASSIGNED",
+      "RUNNING",
+      "PAUSE_REQUESTED",
+      "PAUSED",
+      "WAITING_APPROVAL",
+      "WAITING_DEPENDENCY",
+      "RETRYING",
+      "CANCEL_REQUESTED",
+      "ABORT_REQUESTED",
+      "COMPLETED",
+      "FAILED",
+      "CANCELLED",
+      "ABORTED",
+      "EXPIRED",
+      "REJECTED"
+    ],
+    "valueCount": 19
+  },
+  "AgentApprovalStatus": {
+    "name": "AgentApprovalStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "EXPIRED"
+    ],
+    "valueCount": 4
+  },
+  "AgentMemoryScope": {
+    "name": "AgentMemoryScope",
+    "values": [
+      "CONVERSATION",
+      "BUSINESS",
+      "AGENT",
+      "PLATFORM_INTELLIGENCE"
+    ],
+    "valueCount": 4
+  },
+  "ProspectStatus": {
+    "name": "ProspectStatus",
+    "values": [
+      "DISCOVERED",
+      "QUALIFIED",
+      "CONTACTED",
+      "ENGAGED",
+      "DEMO_SCHEDULED",
+      "TRIAL",
+      "ONBOARDED",
+      "UNQUALIFIED",
+      "OPTED_OUT"
+    ],
+    "valueCount": 9
+  },
+  "ProspectOutreachChannel": {
+    "name": "ProspectOutreachChannel",
+    "values": [
+      "EMAIL",
+      "WHATSAPP",
+      "SMS",
+      "LINKEDIN",
+      "CALL"
+    ],
+    "valueCount": 5
+  },
+  "AdvertiserType": {
+    "name": "AdvertiserType",
+    "values": [
+      "STORE_ADVERTISER",
+      "GHUBA_ADVERTISER",
+      "SALESMANPRO_ADVERTISER",
+      "PLATFORM_SPONSORED"
+    ],
+    "valueCount": 4
+  },
+  "AdCampaignStatus": {
+    "name": "AdCampaignStatus",
+    "values": [
+      "DRAFT",
+      "PENDING_REVIEW",
+      "APPROVED",
+      "SCHEDULED",
+      "ACTIVE",
+      "PAUSED",
+      "COMPLETED",
+      "REJECTED",
+      "CANCELLED"
+    ],
+    "valueCount": 9
+  },
+  "AdObjective": {
+    "name": "AdObjective",
+    "values": [
+      "AWARENESS",
+      "TRAFFIC",
+      "PRODUCT_SALES",
+      "LEAD_GENERATION",
+      "STORE_ACQUISITION",
+      "SELLER_ACQUISITION",
+      "BUYER_ACQUISITION"
+    ],
+    "valueCount": 7
+  },
+  "AdBiddingStrategy": {
+    "name": "AdBiddingStrategy",
+    "values": [
+      "CPM",
+      "CPC",
+      "FLAT_DAILY"
+    ],
+    "valueCount": 3
+  },
+  "AdCreativeType": {
+    "name": "AdCreativeType",
+    "values": [
+      "IMAGE",
+      "VIDEO",
+      "TEXT",
+      "CAROUSEL",
+      "NATIVE_LISTING"
+    ],
+    "valueCount": 5
+  },
+  "AdEventType": {
+    "name": "AdEventType",
+    "values": [
+      "IMPRESSION",
+      "CLICK",
+      "CONVERSION"
+    ],
+    "valueCount": 3
+  },
+  "AdTransactionType": {
+    "name": "AdTransactionType",
+    "values": [
+      "AD_BUDGET_ADDED",
+      "AD_SPEND",
+      "AD_REFUND",
+      "AD_ADJUSTMENT",
+      "AD_RESERVATION",
+      "AD_RELEASE"
+    ],
+    "valueCount": 6
+  },
+  "MarketingProviderType": {
+    "name": "MarketingProviderType",
+    "values": [
+      "META_ADS",
+      "GOOGLE_ADS",
+      "GOOGLE_ANALYTICS_4",
+      "TIKTOK_ADS",
+      "SOCIAL_ORGANIC"
+    ],
+    "valueCount": 5
+  },
+  "MarketingConnectionStatus": {
+    "name": "MarketingConnectionStatus",
+    "values": [
+      "CONNECTED",
+      "EXPIRED",
+      "REVOKED",
+      "ERROR",
+      "DISCONNECTED"
+    ],
+    "valueCount": 5
+  },
+  "InteractionChannel": {
+    "name": "InteractionChannel",
+    "values": [
+      "GHUBA",
+      "STORE",
+      "WHATSAPP",
+      "POS",
+      "REELS",
+      "SEARCH",
+      "OTHER"
+    ],
+    "valueCount": 7
+  },
+  "InteractionEventType": {
+    "name": "InteractionEventType",
+    "values": [
+      "PRODUCT_IMPRESSION",
+      "PRODUCT_VIEW",
+      "PRODUCT_CARD_CLICK",
+      "PRODUCT_DETAIL_OPEN",
+      "PRODUCT_LIKE",
+      "PRODUCT_UNLIKE",
+      "PRODUCT_WISHLIST_ADD",
+      "PRODUCT_WISHLIST_REMOVE",
+      "PRODUCT_COMMENT_CREATE",
+      "PRODUCT_COMMENT_REPLY",
+      "PRODUCT_SHARE",
+      "PRODUCT_SAVE",
+      "PRODUCT_ADD_TO_CART",
+      "PRODUCT_REMOVE_FROM_CART",
+      "CHECKOUT_STARTED",
+      "ORDER_CREATED",
+      "ORDER_PAID",
+      "PRODUCT_INQUIRY",
+      "WHATSAPP_CLICK",
+      "REEL_VIEW",
+      "REEL_LIKE",
+      "SEARCH_IMPRESSION",
+      "SEARCH_RESULT_CLICK",
+      "BLOG_IMPRESSION",
+      "BLOG_VIEW",
+      "BLOG_READ",
+      "BLOG_LIKE",
+      "BLOG_SHARE",
+      "BLOG_BOOKMARK",
+      "BLOG_PAYWALL_VIEW",
+      "BLOG_PURCHASE",
+      "PODCAST_IMPRESSION",
+      "PODCAST_PLAY_START",
+      "PODCAST_PLAY_PROGRESS",
+      "PODCAST_PLAY_COMPLETE",
+      "PODCAST_LIKE",
+      "PODCAST_SHARE",
+      "PODCAST_BOOKMARK",
+      "PODCAST_PAYWALL_VIEW",
+      "PODCAST_PURCHASE"
+    ],
+    "valueCount": 40
+  },
+  "MonitoringServerRole": {
+    "name": "MonitoringServerRole",
+    "values": [
+      "ALL_IN_ONE",
+      "APPLICATION",
+      "AUTH",
+      "WORKER",
+      "DATABASE",
+      "REDIS",
+      "MEDIA",
+      "SCHEDULER",
+      "LOAD_BALANCER",
+      "MONITORING"
+    ],
+    "valueCount": 10
+  },
+  "MonitoringServerStatus": {
+    "name": "MonitoringServerStatus",
+    "values": [
+      "ONLINE",
+      "WARNING",
+      "DEGRADED",
+      "OFFLINE",
+      "DRAINING",
+      "MAINTENANCE"
+    ],
+    "valueCount": 6
+  },
+  "MonitoringErrorStatus": {
+    "name": "MonitoringErrorStatus",
+    "values": [
+      "NEW",
+      "ACKNOWLEDGED",
+      "INVESTIGATING",
+      "RESOLVED",
+      "IGNORED"
+    ],
+    "valueCount": 5
+  },
+  "MonitoringAlertSeverity": {
+    "name": "MonitoringAlertSeverity",
+    "values": [
+      "INFO",
+      "WARNING",
+      "CRITICAL"
+    ],
+    "valueCount": 3
+  },
+  "MonitoringAlertState": {
+    "name": "MonitoringAlertState",
+    "values": [
+      "OK",
+      "TRIGGERED",
+      "ACKNOWLEDGED",
+      "RESOLVED"
+    ],
+    "valueCount": 4
+  },
+  "MonitoringIncidentStatus": {
+    "name": "MonitoringIncidentStatus",
+    "values": [
+      "INVESTIGATING",
+      "IDENTIFIED",
+      "MONITORING",
+      "RESOLVED"
+    ],
+    "valueCount": 4
+  },
+  "PosSessionStatus": {
+    "name": "PosSessionStatus",
+    "values": [
+      "OPEN",
+      "CLOSED"
+    ],
+    "valueCount": 2
+  },
+  "EquipmentCondition": {
+    "name": "EquipmentCondition",
+    "values": [
+      "EXCELLENT",
+      "GOOD",
+      "FAIR",
+      "POOR",
+      "CRITICAL"
+    ],
+    "valueCount": 5
+  },
+  "EquipmentStatus": {
+    "name": "EquipmentStatus",
+    "values": [
+      "AVAILABLE",
+      "IN_USE",
+      "MAINTENANCE",
+      "OUT_OF_SERVICE",
+      "RETIRED"
+    ],
+    "valueCount": 5
+  },
+  "MaintenanceStatus": {
+    "name": "MaintenanceStatus",
+    "values": [
+      "SCHEDULED",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 4
+  },
+  "MembershipInterval": {
+    "name": "MembershipInterval",
+    "values": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "YEARLY",
+      "CUSTOM"
+    ],
+    "valueCount": 6
+  },
+  "FitnessMembershipStatus": {
+    "name": "FitnessMembershipStatus",
+    "values": [
+      "ACTIVE",
+      "EXPIRED",
+      "CANCELLED",
+      "SUSPENDED",
+      "PENDING"
+    ],
+    "valueCount": 5
+  },
+  "EntitlementTargetType": {
+    "name": "EntitlementTargetType",
+    "values": [
+      "COURSE",
+      "PROGRAM",
+      "CLASS",
+      "TRAINING_PLAN",
+      "GENERAL_DIGITAL"
+    ],
+    "valueCount": 5
+  },
+  "EntitlementSource": {
+    "name": "EntitlementSource",
+    "values": [
+      "PURCHASE",
+      "MEMBERSHIP",
+      "SUBSCRIPTION",
+      "MANUAL_GRANT",
+      "PROMOTIONAL",
+      "TRAINER_ASSIGNMENT"
+    ],
+    "valueCount": 6
+  },
+  "EntitlementStatus": {
+    "name": "EntitlementStatus",
+    "values": [
+      "ACTIVE",
+      "EXPIRED",
+      "REVOKED"
+    ],
+    "valueCount": 3
+  },
+  "CheckInStatus": {
+    "name": "CheckInStatus",
+    "values": [
+      "SUCCESS",
+      "DENIED_NO_MEMBERSHIP",
+      "DENIED_EXPIRED",
+      "DENIED_WRONG_LOCATION",
+      "DENIED_SUSPENDED"
+    ],
+    "valueCount": 5
+  },
+  "CheckInMethod": {
+    "name": "CheckInMethod",
+    "values": [
+      "MANUAL_STAFF",
+      "QR_CODE",
+      "KIOSK",
+      "NFC"
+    ],
+    "valueCount": 4
+  },
+  "TrainingPlanStatus": {
+    "name": "TrainingPlanStatus",
+    "values": [
+      "DRAFT",
+      "ACTIVE",
+      "COMPLETED",
+      "ARCHIVED"
+    ],
+    "valueCount": 4
+  },
+  "TableStatus": {
+    "name": "TableStatus",
+    "values": [
+      "AVAILABLE",
+      "OCCUPIED",
+      "ORDERING",
+      "WAITING_PAYMENT",
+      "PAID",
+      "RESERVED",
+      "OUT_OF_SERVICE"
+    ],
+    "valueCount": 7
+  },
+  "LoyaltyTxType": {
+    "name": "LoyaltyTxType",
+    "values": [
+      "EARN",
+      "REDEEM",
+      "ADJUST",
+      "EXPIRE"
+    ],
+    "valueCount": 4
+  },
+  "CreditTxType": {
+    "name": "CreditTxType",
+    "values": [
+      "TOP_UP",
+      "PURCHASE",
+      "REPAYMENT",
+      "ADJUSTMENT",
+      "REFUND"
+    ],
+    "valueCount": 5
+  },
+  "CreditAccountStatus": {
+    "name": "CreditAccountStatus",
+    "values": [
+      "ACTIVE",
+      "SUSPENDED",
+      "CLOSED"
+    ],
+    "valueCount": 3
+  },
+  "StockTransferStatus": {
+    "name": "StockTransferStatus",
+    "values": [
+      "DRAFT",
+      "REQUESTED",
+      "APPROVED",
+      "IN_TRANSIT",
+      "RECEIVED",
+      "REJECTED",
+      "CANCELLED"
+    ],
+    "valueCount": 7
+  },
+  "SubjectType": {
+    "name": "SubjectType",
+    "values": [
+      "EMPLOYEE",
+      "STUDENT",
+      "GUARDIAN",
+      "RESIDENT",
+      "TENANT",
+      "VISITOR",
+      "CONTRACTOR",
+      "GUARD"
+    ],
+    "valueCount": 8
+  },
+  "CredentialType": {
+    "name": "CredentialType",
+    "values": [
+      "FINGERPRINT_TEMPLATE_REF",
+      "FACE_TEMPLATE_REF",
+      "RFID_MIFARE_UID",
+      "NFC_CARD",
+      "DYNAMIC_QR_TOTP",
+      "STATIC_QR_TOKEN",
+      "PIN_CODE",
+      "BLE_BEACON_ID"
+    ],
+    "valueCount": 8
+  },
+  "DeviceProtocol": {
+    "name": "DeviceProtocol",
+    "values": [
+      "ZKTECO_ADMS_HTTP",
+      "ZKTECO_STANDALONE_TCP",
+      "HIKVISION_ISAPI",
+      "HIKVISION_ISUP",
+      "DAHUA_CGI",
+      "ANDROID_NATIVE_BRIDGE",
+      "WIEGAND_GATEWAY",
+      "GENERIC_WEBHOOK"
+    ],
+    "valueCount": 8
+  },
+  "AccessPointType": {
+    "name": "AccessPointType",
+    "values": [
+      "DOOR_OFFICE",
+      "DOOR_WAREHOUSE",
+      "GATE_PEDESTRIAN",
+      "GATE_VEHICLE_BARRIER",
+      "TURNSTILE",
+      "CLASSROOM_DOOR",
+      "HOSTEL_PORTAL",
+      "RESTRICTED_SAFE"
+    ],
+    "valueCount": 8
+  },
+  "AccessDecision": {
+    "name": "AccessDecision",
+    "values": [
+      "GRANTED",
+      "DENIED_UNREGISTERED",
+      "DENIED_OUTSIDE_SCHEDULE",
+      "DENIED_POINT_UNAUTHORIZED",
+      "DENIED_EXPIRED",
+      "DENIED_SUSPENDED",
+      "DENIED_DUPLICATE_ANTI_PASSBACK",
+      "DENIED_EMERGENCY_LOCKDOWN"
+    ],
+    "valueCount": 8
+  },
+  "SupportTicketStatus": {
+    "name": "SupportTicketStatus",
+    "values": [
+      "NEW",
+      "OPEN",
+      "ASSIGNED",
+      "IN_PROGRESS",
+      "PENDING_CUSTOMER",
+      "AWAITING_THIRD_PARTY",
+      "ESCALATED",
+      "RESOLVED",
+      "CLOSED",
+      "REOPENED"
+    ],
+    "valueCount": 10
+  },
+  "SupportTicketPriority": {
+    "name": "SupportTicketPriority",
+    "values": [
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "URGENT"
+    ],
+    "valueCount": 4
+  },
+  "SupportTicketSeverity": {
+    "name": "SupportTicketSeverity",
+    "values": [
+      "S1_OUTAGE",
+      "S2_MAJOR",
+      "S3_MINOR",
+      "S4_COSMETIC"
+    ],
+    "valueCount": 4
+  },
+  "SupportEnvironment": {
+    "name": "SupportEnvironment",
+    "values": [
+      "SALESMANPRO_PLATFORM",
+      "GHUBA_MARKETPLACE",
+      "SCHOOL_INSTITUTION",
+      "INTERNAL_OPS"
+    ],
+    "valueCount": 4
+  },
+  "SupportChannel": {
+    "name": "SupportChannel",
+    "values": [
+      "PORTAL",
+      "LIVE_CHAT",
+      "EMAIL",
+      "WHATSAPP"
+    ],
+    "valueCount": 4
+  },
+  "ServiceVerticalCategory": {
+    "name": "ServiceVerticalCategory",
+    "values": [
+      "BARBERSHOP",
+      "SALON_BEAUTY",
+      "SPA_MASSAGE",
+      "DRYCLEANING_LAUNDRY",
+      "CLEANING_MAINTENANCE",
+      "PLUMBING_ELECTRICAL",
+      "AUTOMOTIVE_REPAIR",
+      "APPLIANCE_ELECTRONICS",
+      "CONSULTING_COACHING",
+      "PHOTOGRAPHY_EVENTS",
+      "GENERAL_SERVICE"
+    ],
+    "valueCount": 11
+  },
+  "ServicePricingModel": {
+    "name": "ServicePricingModel",
+    "values": [
+      "FIXED",
+      "HOURLY",
+      "PER_ITEM",
+      "PER_KG",
+      "PER_SQFT",
+      "STARTING_FROM",
+      "QUOTE_BASED",
+      "PACKAGE"
+    ],
+    "valueCount": 8
+  },
+  "ServiceBookingStatus": {
+    "name": "ServiceBookingStatus",
+    "values": [
+      "DRAFT",
+      "REQUESTED",
+      "PENDING_APPROVAL",
+      "AWAITING_QUOTE",
+      "QUOTE_SENT",
+      "AWAITING_CUSTOMER_ACCEPTANCE",
+      "AWAITING_DEPOSIT",
+      "CONFIRMED",
+      "RESCHEDULE_REQUESTED",
+      "CHECKED_IN",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED",
+      "REJECTED",
+      "NO_SHOW",
+      "EXPIRED"
+    ],
+    "valueCount": 16
+  },
+  "ServiceJobStage": {
+    "name": "ServiceJobStage",
+    "values": [
+      "INTAKE",
+      "DIAGNOSING",
+      "ESTIMATED",
+      "AWAITING_APPROVAL",
+      "WASHING",
+      "DRYING",
+      "PRESSING",
+      "IN_REPAIR",
+      "TESTING",
+      "CLEANING_IN_PROGRESS",
+      "SUPERVISOR_REVIEW",
+      "QUALITY_CONTROL",
+      "READY_FOR_COLLECTION",
+      "DISPATCHED",
+      "DELIVERED",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 17
+  },
+  "PropertyLeaseStatus": {
+    "name": "PropertyLeaseStatus",
+    "values": [
+      "DRAFT",
+      "PENDING_APPROVAL",
+      "AWAITING_SIGNATURE",
+      "ACTIVE",
+      "EXPIRING_SOON",
+      "RENEWAL_PENDING",
+      "RENEWED",
+      "TERMINATED",
+      "EXPIRED",
+      "ARCHIVED"
+    ],
+    "valueCount": 10
+  },
+  "PropertyDepositStatus": {
+    "name": "PropertyDepositStatus",
+    "values": [
+      "HELD",
+      "PARTIALLY_REFUNDED",
+      "REFUNDED",
+      "FORFEITED"
+    ],
+    "valueCount": 4
+  },
+  "PropertyExpenseStatus": {
+    "name": "PropertyExpenseStatus",
+    "values": [
+      "PENDING",
+      "APPROVED",
+      "PAID",
+      "REJECTED"
+    ],
+    "valueCount": 4
+  },
+  "PropertyInspectionType": {
+    "name": "PropertyInspectionType",
+    "values": [
+      "MOVE_IN",
+      "MOVE_OUT",
+      "ROUTINE",
+      "SAFETY",
+      "MAINTENANCE"
+    ],
+    "valueCount": 5
+  },
+  "PropertyInspectionStatus": {
+    "name": "PropertyInspectionStatus",
+    "values": [
+      "SCHEDULED",
+      "COMPLETED",
+      "CANCELLED"
+    ],
+    "valueCount": 3
+  },
+  "RouteAvailabilityStatus": {
+    "name": "RouteAvailabilityStatus",
+    "values": [
+      "ACTIVE",
+      "DEVELOPMENT",
+      "TESTING",
+      "RESTRICTED",
+      "DISABLED"
+    ],
+    "valueCount": 5
+  },
+  "RouteAccessScope": {
+    "name": "RouteAccessScope",
+    "values": [
+      "PUBLIC",
+      "AUTHENTICATED",
+      "AUTHORIZED_ROLES",
+      "SUPER_ADMIN_ONLY",
+      "ADMIN_ONLY",
+      "SELECTED_TENANTS",
+      "SELECTED_STORES",
+      "SELECTED_USERS",
+      "SELECTED_ENVIRONMENTS",
+      "SELECTED_PLANS",
+      "FEATURE_GROUP"
+    ],
+    "valueCount": 11
+  },
+  "RouteClassification": {
+    "name": "RouteClassification",
+    "values": [
+      "PUBLIC",
+      "AUTHENTICATED_USER",
+      "STORE_TENANT",
+      "ADMIN",
+      "SUPER_ADMIN",
+      "API",
+      "INTERNAL_SYSTEM",
+      "DEVELOPMENT_TESTING",
+      "MOBILE_DESKTOP",
+      "AUTH_INFRASTRUCTURE"
+    ],
+    "valueCount": 10
+  },
+  "RouteEntryType": {
+    "name": "RouteEntryType",
+    "values": [
+      "PAGE",
+      "API",
+      "SERVER_ACTION",
+      "INTERNAL"
+    ],
+    "valueCount": 4
+  },
+  "RouteRiskLevel": {
+    "name": "RouteRiskLevel",
+    "values": [
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "CRITICAL"
+    ],
+    "valueCount": 4
+  },
+  "RouteApprovalStatus": {
+    "name": "RouteApprovalStatus",
+    "values": [
+      "APPROVED",
+      "PENDING_REVIEW",
+      "IN_TESTING",
+      "DEPRECATED",
+      "REJECTED"
+    ],
+    "valueCount": 5
+  },
+  "RouteTestStatus": {
+    "name": "RouteTestStatus",
+    "values": [
+      "NOT_STARTED",
+      "IN_PROGRESS",
+      "PASSED",
+      "FAILED",
+      "BLOCKED"
+    ],
+    "valueCount": 5
+  },
+  "WhitelistTargetType": {
+    "name": "WhitelistTargetType",
+    "values": [
+      "ROUTE",
+      "FEATURE_FLAG",
+      "MODULE"
+    ],
+    "valueCount": 3
+  },
+  "SuperAdminStorePolicy": {
+    "name": "SuperAdminStorePolicy",
+    "values": [
+      "EXPLICIT_OPT_IN",
+      "ALLOW_IN_NON_PROD",
+      "ALLOW_ALL_SUPER_ADMIN_STORES"
+    ],
+    "valueCount": 3
+  },
+  "StoreQualityIssueSeverity": {
+    "name": "StoreQualityIssueSeverity",
+    "values": [
+      "CRITICAL",
+      "HIGH",
+      "MEDIUM",
+      "LOW"
+    ],
+    "valueCount": 4
+  },
+  "StoreQualityIssueStatus": {
+    "name": "StoreQualityIssueStatus",
+    "values": [
+      "OPEN",
+      "INVESTIGATING",
+      "PLANNED",
+      "IN_PROGRESS",
+      "FIXED",
+      "VERIFIED",
+      "DEFERRED",
+      "WONT_FIX"
+    ],
+    "valueCount": 8
+  },
+  "DigitalAssetType": {
+    "name": "DigitalAssetType",
+    "values": [
+      "EBOOK",
+      "PDF",
+      "TEMPLATE",
+      "SOFTWARE",
+      "AUDIO",
+      "VIDEO",
+      "COURSE_MATERIAL",
+      "ARTWORK",
+      "OTHER"
+    ],
+    "valueCount": 9
+  },
+  "DownloadEntitlementStatus": {
+    "name": "DownloadEntitlementStatus",
+    "values": [
+      "ACTIVE",
+      "REVOKED",
+      "EXPIRED",
+      "EXHAUSTED"
+    ],
+    "valueCount": 4
+  },
+  "BenefitType": {
+    "name": "BenefitType",
+    "values": [
+      "GRANT",
+      "SCHOLARSHIP",
+      "PROMOTION",
+      "COUPON_CAMPAIGN",
+      "SPONSORED_ACCESS",
+      "FREE_ACCESS",
+      "GROUP_ACCESS",
+      "REFERRAL_REWARD"
+    ],
+    "valueCount": 8
+  },
+  "BenefitMechanism": {
+    "name": "BenefitMechanism",
+    "values": [
+      "PERCENTAGE_DISCOUNT",
+      "FIXED_DISCOUNT",
+      "FIXED_FUNDING",
+      "FULL_FUNDING",
+      "PARTIAL_FUNDING",
+      "FREE_ENROLLMENT",
+      "GROUP_ENTITLEMENT",
+      "BUNDLE_PRICING",
+      "EARLY_BIRD"
+    ],
+    "valueCount": 9
+  },
+  "BenefitFundingMode": {
+    "name": "BenefitFundingMode",
+    "values": [
+      "SELLER_DISCOUNT",
+      "SPONSOR_FUNDED",
+      "PLATFORM_FUNDED",
+      "CO_FUNDED"
+    ],
+    "valueCount": 4
+  },
+  "BenefitGrantMode": {
+    "name": "BenefitGrantMode",
+    "values": [
+      "AUTOMATIC",
+      "APPLICATION_BASED"
+    ],
+    "valueCount": 2
+  },
+  "BenefitProgrammeStatus": {
+    "name": "BenefitProgrammeStatus",
+    "values": [
+      "DRAFT",
+      "PUBLISHED",
+      "APPLICATIONS_OPEN",
+      "UNDER_REVIEW",
+      "APPROVED",
+      "REJECTED",
+      "ACTIVE",
+      "PAUSED",
+      "EXHAUSTED",
+      "EXPIRED",
+      "CANCELLED"
+    ],
+    "valueCount": 11
+  },
+  "BenefitCouponStatus": {
+    "name": "BenefitCouponStatus",
+    "values": [
+      "DRAFT",
+      "ACTIVE",
+      "PAUSED",
+      "EXHAUSTED",
+      "EXPIRED",
+      "REVOKED"
+    ],
+    "valueCount": 6
+  },
+  "BenefitSponsorType": {
+    "name": "BenefitSponsorType",
+    "values": [
+      "INDIVIDUAL",
+      "BUSINESS",
+      "NGO",
+      "FOUNDATION",
+      "EDUCATIONAL_INSTITUTION",
+      "CORPORATE",
+      "PLATFORM"
+    ],
+    "valueCount": 7
+  },
+  "BenefitSponsorStatus": {
+    "name": "BenefitSponsorStatus",
+    "values": [
+      "PENDING",
+      "ACTIVE",
+      "SUSPENDED",
+      "INACTIVE"
+    ],
+    "valueCount": 4
+  },
+  "BenefitFundingVerificationStatus": {
+    "name": "BenefitFundingVerificationStatus",
+    "values": [
+      "PENDING_VERIFICATION",
+      "VERIFIED",
+      "REJECTED",
+      "REFUNDED"
+    ],
+    "valueCount": 4
+  },
+  "BenefitApplicationStatus": {
+    "name": "BenefitApplicationStatus",
+    "values": [
+      "SUBMITTED",
+      "UNDER_REVIEW",
+      "APPROVED",
+      "REJECTED",
+      "WITHDRAWN",
+      "EXPIRED"
+    ],
+    "valueCount": 6
+  },
+  "BenefitAwardStatus": {
+    "name": "BenefitAwardStatus",
+    "values": [
+      "ISSUED",
+      "RESERVED",
+      "PARTIALLY_REDEEMED",
+      "REDEEMED",
+      "EXPIRED",
+      "REVOKED",
+      "REFUNDED"
+    ],
+    "valueCount": 7
+  },
+  "BenefitReservationStatus": {
+    "name": "BenefitReservationStatus",
+    "values": [
+      "RESERVED",
+      "COMMITTED",
+      "RELEASED",
+      "EXPIRED",
+      "REFUNDED"
+    ],
+    "valueCount": 5
+  },
+  "BenefitEntitlementStatus": {
+    "name": "BenefitEntitlementStatus",
+    "values": [
+      "PENDING",
+      "RESERVED",
+      "ACTIVE",
+      "PARTIALLY_REDEEMED",
+      "COMPLETED",
+      "EXPIRED",
+      "REVOKED",
+      "REFUNDED"
+    ],
+    "valueCount": 8
+  },
+  "BenefitResourceType": {
+    "name": "BenefitResourceType",
+    "values": [
+      "ALL",
+      "MARKETPLACE_LISTING",
+      "PRODUCT",
+      "SERVICE",
+      "DIGITAL_PRODUCT",
+      "COURSE",
+      "CLASS",
+      "CATEGORY",
+      "COLLECTION",
+      "EVENT_TICKET",
+      "RENTAL",
+      "PROPERTY"
+    ],
+    "valueCount": 12
+  }
+}

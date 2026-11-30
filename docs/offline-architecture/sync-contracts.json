@@ -1,0 +1,5800 @@
+{
+  "AIAction": {
+    "model": "AIAction",
+    "collectionName": "aIActions",
+    "entityType": "ENTITY:aIActions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "collectionName": "aIAuditLogs",
+    "entityType": "ENTITY:aIAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "collectionName": "aICreditTransactions",
+    "entityType": "ENTITY:aICreditTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "collectionName": "aIPackages",
+    "entityType": "ENTITY:aIPackages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "collectionName": "aIUsages",
+    "entityType": "ENTITY:aIUsages",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "collectionName": "academicLevels",
+    "entityType": "ENTITY:academicLevels",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "collectionName": "academicYears",
+    "entityType": "ENTITY:academicYears",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "collectionName": "accessCredentials",
+    "entityType": "ENTITY:accessCredentials",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "collectionName": "accessDevices",
+    "entityType": "ENTITY:accessDevices",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "collectionName": "accessDeviceAssignments",
+    "entityType": "ENTITY:accessDeviceAssignments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "collectionName": "accessEvents",
+    "entityType": "ENTITY:accessEvents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "collectionName": "accessPoints",
+    "entityType": "ENTITY:accessPoints",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "collectionName": "accessPolicys",
+    "entityType": "ENTITY:accessPolicys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "collectionName": "accessPolicyGrants",
+    "entityType": "ENTITY:accessPolicyGrants",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "collectionName": "accessSubjects",
+    "entityType": "ENTITY:accessSubjects",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Account": {
+    "model": "Account",
+    "collectionName": "accounts",
+    "entityType": "ENTITY:accounts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Activity": {
+    "model": "Activity",
+    "collectionName": "activitys",
+    "entityType": "ENTITY:activitys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "collectionName": "activityAssignments",
+    "entityType": "ENTITY:activityAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "collectionName": "activityAttempts",
+    "entityType": "ENTITY:activityAttempts",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "collectionName": "activityTypes",
+    "entityType": "ENTITY:activityTypes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "collectionName": "adCampaigns",
+    "entityType": "ENTITY:adCampaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "collectionName": "adCreatives",
+    "entityType": "ENTITY:adCreatives",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "collectionName": "adEvents",
+    "entityType": "ENTITY:adEvents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "collectionName": "adPlacements",
+    "entityType": "ENTITY:adPlacements",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "collectionName": "adTransactions",
+    "entityType": "ENTITY:adTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "collectionName": "adWallets",
+    "entityType": "ENTITY:adWallets",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Address": {
+    "model": "Address",
+    "collectionName": "addresss",
+    "entityType": "ENTITY:addresss",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "collectionName": "agentInventorys",
+    "entityType": "ENTITY:agentInventorys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "collectionName": "agentInventoryLogs",
+    "entityType": "ENTITY:agentInventoryLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "collectionName": "analyticsConfigs",
+    "entityType": "ENTITY:analyticsConfigs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "collectionName": "announcements",
+    "entityType": "ENTITY:announcements",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "collectionName": "appPromos",
+    "entityType": "ENTITY:appPromos",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "collectionName": "appointments",
+    "entityType": "ENTITY:appointments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Asset": {
+    "model": "Asset",
+    "collectionName": "assets",
+    "entityType": "ENTITY:assets",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "collectionName": "assetTrackings",
+    "entityType": "ENTITY:assetTrackings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "collectionName": "assignmentQuestionResponses",
+    "entityType": "ENTITY:assignmentQuestionResponses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "collectionName": "assignmentSubmissions",
+    "entityType": "ENTITY:assignmentSubmissions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "collectionName": "assistanceRecords",
+    "entityType": "ENTITY:assistanceRecords",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "collectionName": "attendance",
+    "entityType": "ENTITY:attendance",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "collectionName": "auditLogs",
+    "entityType": "ENTITY:auditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Banner": {
+    "model": "Banner",
+    "collectionName": "banners",
+    "entityType": "ENTITY:banners",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Banners": {
+    "model": "Banners",
+    "collectionName": "bannerss",
+    "entityType": "ENTITY:bannerss",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "collectionName": "beneficiaries",
+    "entityType": "ENTITY:beneficiaries",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "collectionName": "benefitApplications",
+    "entityType": "ENTITY:benefitApplications",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "collectionName": "benefitAuditLogs",
+    "entityType": "ENTITY:benefitAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "collectionName": "benefitAwards",
+    "entityType": "ENTITY:benefitAwards",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "collectionName": "benefitCoupons",
+    "entityType": "ENTITY:benefitCoupons",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "collectionName": "benefitEntitlements",
+    "entityType": "ENTITY:benefitEntitlements",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "collectionName": "benefitProgrammes",
+    "entityType": "ENTITY:benefitProgrammes",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "collectionName": "benefitReservations",
+    "entityType": "ENTITY:benefitReservations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "collectionName": "benefitSponsors",
+    "entityType": "ENTITY:benefitSponsors",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "collectionName": "benefitSponsorFundings",
+    "entityType": "ENTITY:benefitSponsorFundings",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "collectionName": "billMergeAudits",
+    "entityType": "ENTITY:billMergeAudits",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "collectionName": "billSplitRecords",
+    "entityType": "ENTITY:billSplitRecords",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "collectionName": "billingTransactions",
+    "entityType": "ENTITY:billingTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Blog": {
+    "model": "Blog",
+    "collectionName": "blogs",
+    "entityType": "ENTITY:blogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "collectionName": "blogAuditLogs",
+    "entityType": "ENTITY:blogAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "collectionName": "blogBookmarks",
+    "entityType": "ENTITY:blogBookmarks",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "collectionName": "blogDailyMetrics",
+    "entityType": "ENTITY:blogDailyMetrics",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "collectionName": "blogEditorialComments",
+    "entityType": "ENTITY:blogEditorialComments",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "collectionName": "blogMetricss",
+    "entityType": "ENTITY:blogMetricss",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "collectionName": "blogPolls",
+    "entityType": "ENTITY:blogPolls",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "collectionName": "blogPollVotes",
+    "entityType": "ENTITY:blogPollVotes",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "collectionName": "blogReactions",
+    "entityType": "ENTITY:blogReactions",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "collectionName": "blogRevisions",
+    "entityType": "ENTITY:blogRevisions",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Booking": {
+    "model": "Booking",
+    "collectionName": "bookings",
+    "entityType": "ENTITY:bookings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Budget": {
+    "model": "Budget",
+    "collectionName": "budgets",
+    "entityType": "ENTITY:budgets",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "collectionName": "campaigns",
+    "entityType": "ENTITY:campaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "collectionName": "campaignEnrollments",
+    "entityType": "ENTITY:campaignEnrollments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "collectionName": "campaignSequenceSteps",
+    "entityType": "ENTITY:campaignSequenceSteps",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Case": {
+    "model": "Case",
+    "collectionName": "cases",
+    "entityType": "ENTITY:cases",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "collectionName": "chartOfAccounts",
+    "entityType": "ENTITY:chartOfAccounts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "collectionName": "classSchedules",
+    "entityType": "ENTITY:classSchedules",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "collectionName": "classrooms",
+    "entityType": "ENTITY:classrooms",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Client": {
+    "model": "Client",
+    "collectionName": "clients",
+    "entityType": "ENTITY:clients",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "collectionName": "clientInventorys",
+    "entityType": "ENTITY:clientInventorys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "collectionName": "clientInventoryLogs",
+    "entityType": "ENTITY:clientInventoryLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "collectionName": "clinicalEncounters",
+    "entityType": "ENTITY:clinicalEncounters",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "collectionName": "cloudAssetAuditLogs",
+    "entityType": "ENTITY:cloudAssetAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Collection": {
+    "model": "Collection",
+    "collectionName": "collections",
+    "entityType": "ENTITY:collections",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "collectionName": "collectionItems",
+    "entityType": "ENTITY:collectionItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Comment": {
+    "model": "Comment",
+    "collectionName": "comments",
+    "entityType": "ENTITY:comments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Commission": {
+    "model": "Commission",
+    "collectionName": "commissions",
+    "entityType": "ENTITY:commissions",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "collectionName": "commissionLogs",
+    "entityType": "ENTITY:commissionLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "collectionName": "commissionRates",
+    "entityType": "ENTITY:commissionRates",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Communication": {
+    "model": "Communication",
+    "collectionName": "communications",
+    "entityType": "ENTITY:communications",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "collectionName": "communityGroups",
+    "entityType": "ENTITY:communityGroups",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "collectionName": "communityGroupMembers",
+    "entityType": "ENTITY:communityGroupMembers",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "collectionName": "communityPosts",
+    "entityType": "ENTITY:communityPosts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Company": {
+    "model": "Company",
+    "collectionName": "companys",
+    "entityType": "ENTITY:companys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "collectionName": "companyAddresss",
+    "entityType": "ENTITY:companyAddresss",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "collectionName": "companyCategorys",
+    "entityType": "ENTITY:companyCategorys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "collectionName": "branches",
+    "entityType": "ENTITY:branches",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "collectionName": "companySettings",
+    "entityType": "ENTITY:companySettings",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "collectionName": "complianceObligations",
+    "entityType": "ENTITY:complianceObligations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "collectionName": "consumers",
+    "entityType": "ENTITY:consumers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "collectionName": "consumerInventorys",
+    "entityType": "ENTITY:consumerInventorys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "collectionName": "consumerInventoryLogs",
+    "entityType": "ENTITY:consumerInventoryLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Content": {
+    "model": "Content",
+    "collectionName": "contents",
+    "entityType": "ENTITY:contents",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "collectionName": "contentAccesss",
+    "entityType": "ENTITY:contentAccesss",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "collectionName": "conversations",
+    "entityType": "ENTITY:conversations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "collectionName": "conversationParticipants",
+    "entityType": "ENTITY:conversationParticipants",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "collectionName": "coreValuess",
+    "entityType": "ENTITY:coreValuess",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Course": {
+    "model": "Course",
+    "collectionName": "courses",
+    "entityType": "ENTITY:courses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "collectionName": "courseAcademicLevels",
+    "entityType": "ENTITY:courseAcademicLevels",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "collectionName": "courseAssignments",
+    "entityType": "ENTITY:courseAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "collectionName": "courseAssignmentQuestions",
+    "entityType": "ENTITY:courseAssignmentQuestions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "collectionName": "courseCertificates",
+    "entityType": "ENTITY:courseCertificates",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "collectionName": "courseEducatorAssignments",
+    "entityType": "ENTITY:courseEducatorAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "collectionName": "courseEnrollments",
+    "entityType": "ENTITY:courseEnrollments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "collectionName": "courseMaterials",
+    "entityType": "ENTITY:courseMaterials",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "collectionName": "creditTransactions",
+    "entityType": "ENTITY:creditTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "collectionName": "customerCreditAccounts",
+    "entityType": "ENTITY:customerCreditAccounts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "collectionName": "customerOrders",
+    "entityType": "CUSTOMERORDER",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Deal": {
+    "model": "Deal",
+    "collectionName": "deals",
+    "entityType": "ENTITY:deals",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "collectionName": "deliveries",
+    "entityType": "ENTITY:deliveries",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "collectionName": "deliveryAssignments",
+    "entityType": "ENTITY:deliveryAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "collectionName": "deliveryBids",
+    "entityType": "ENTITY:deliveryBids",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "collectionName": "deliveryDisputes",
+    "entityType": "ENTITY:deliveryDisputes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "collectionName": "deliveryExceptions",
+    "entityType": "ENTITY:deliveryExceptions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "collectionName": "deliveryOffers",
+    "entityType": "ENTITY:deliveryOffers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "collectionName": "deliveryProofs",
+    "entityType": "ENTITY:deliveryProofs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "collectionName": "deliveryRequests",
+    "entityType": "ENTITY:deliveryRequests",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "collectionName": "deliveryStops",
+    "entityType": "ENTITY:deliveryStops",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "collectionName": "deliveryTrackings",
+    "entityType": "ENTITY:deliveryTrackings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Department": {
+    "model": "Department",
+    "collectionName": "departments",
+    "entityType": "ENTITY:departments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Destination": {
+    "model": "Destination",
+    "collectionName": "destinations",
+    "entityType": "ENTITY:destinations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Device": {
+    "model": "Device",
+    "collectionName": "devices",
+    "entityType": "ENTITY:devices",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "collectionName": "diagnoses",
+    "entityType": "ENTITY:diagnoses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "collectionName": "digitalProductAssets",
+    "entityType": "ENTITY:digitalProductAssets",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "collectionName": "directPayLinks",
+    "entityType": "ENTITY:directPayLinks",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "collectionName": "discussionComments",
+    "entityType": "ENTITY:discussionComments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "collectionName": "discussionPosts",
+    "entityType": "ENTITY:discussionPosts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "collectionName": "discussionTopics",
+    "entityType": "ENTITY:discussionTopics",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "collectionName": "doctors",
+    "entityType": "ENTITY:doctors",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Document": {
+    "model": "Document",
+    "collectionName": "documents",
+    "entityType": "ENTITY:documents",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "collectionName": "documentTemplates",
+    "entityType": "ENTITY:documentTemplates",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Donation": {
+    "model": "Donation",
+    "collectionName": "donations",
+    "entityType": "ENTITY:donations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Donor": {
+    "model": "Donor",
+    "collectionName": "donors",
+    "entityType": "ENTITY:donors",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "collectionName": "downloadEntitlements",
+    "entityType": "ENTITY:downloadEntitlements",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "collectionName": "etimsInvoices",
+    "entityType": "ENTITY:etimsInvoices",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "collectionName": "eTIMSSyncEvents",
+    "entityType": "ENTITY:eTIMSSyncEvents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Educator": {
+    "model": "Educator",
+    "collectionName": "teachers",
+    "entityType": "ENTITY:teachers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "collectionName": "educatorAcademicLevelAssignments",
+    "entityType": "ENTITY:educatorAcademicLevelAssignments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "collectionName": "emailAccounts",
+    "entityType": "ENTITY:emailAccounts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "collectionName": "emailAttachments",
+    "entityType": "ENTITY:emailAttachments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "collectionName": "emailAutomationRules",
+    "entityType": "ENTITY:emailAutomationRules",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "collectionName": "emailAutomationRuns",
+    "entityType": "ENTITY:emailAutomationRuns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "collectionName": "emailConfigurations",
+    "entityType": "ENTITY:emailConfigurations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "collectionName": "emailDeliveryLogs",
+    "entityType": "ENTITY:emailDeliveryLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "collectionName": "emailIdentitys",
+    "entityType": "ENTITY:emailIdentitys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "collectionName": "emailMessages",
+    "entityType": "ENTITY:emailMessages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "collectionName": "emailSignatures",
+    "entityType": "ENTITY:emailSignatures",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "collectionName": "emailTemplates",
+    "entityType": "ENTITY:emailTemplates",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "collectionName": "emailTenantQuotas",
+    "entityType": "ENTITY:emailTenantQuotas",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "collectionName": "emailThreads",
+    "entityType": "ENTITY:emailThreads",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "collectionName": "emailThreadNotes",
+    "entityType": "ENTITY:emailThreadNotes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "collectionName": "equipment",
+    "entityType": "ENTITY:equipment",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "collectionName": "equipmentMaintenances",
+    "entityType": "ENTITY:equipmentMaintenances",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Event": {
+    "model": "Event",
+    "collectionName": "events",
+    "entityType": "ENTITY:events",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "collectionName": "eventLogs",
+    "entityType": "ENTITY:eventLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "collectionName": "eventRegistrations",
+    "entityType": "ENTITY:eventRegistrations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "collectionName": "tickets",
+    "entityType": "ENTITY:tickets",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "collectionName": "eventTicketAttendees",
+    "entityType": "ENTITY:eventTicketAttendees",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "collectionName": "eventTicketPurchases",
+    "entityType": "ENTITY:eventTicketPurchases",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Exam": {
+    "model": "Exam",
+    "collectionName": "exams",
+    "entityType": "ENTITY:exams",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "collectionName": "examAnswers",
+    "entityType": "ENTITY:examAnswers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "collectionName": "examCategories",
+    "entityType": "ENTITY:examCategories",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "collectionName": "examQuestions",
+    "entityType": "ENTITY:examQuestions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "collectionName": "examSubmissions",
+    "entityType": "ENTITY:examSubmissions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Expense": {
+    "model": "Expense",
+    "collectionName": "expenses",
+    "entityType": "ENTITY:expenses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Expert": {
+    "model": "Expert",
+    "collectionName": "experts",
+    "entityType": "ENTITY:experts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "collectionName": "externalMarketingCampaigns",
+    "entityType": "ENTITY:externalMarketingCampaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "collectionName": "faqs",
+    "entityType": "ENTITY:faqs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "collectionName": "feeItems",
+    "entityType": "ENTITY:feeItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "collectionName": "feeStructures",
+    "entityType": "ENTITY:feeStructures",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "collectionName": "feeStructureItems",
+    "entityType": "ENTITY:feeStructureItems",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "collectionName": "financeAppointments",
+    "entityType": "ENTITY:financeAppointments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "collectionName": "fitnessAssessments",
+    "entityType": "ENTITY:fitnessAssessments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "collectionName": "fitnessEntitlements",
+    "entityType": "ENTITY:fitnessEntitlements",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "collectionName": "fitnessExercises",
+    "entityType": "ENTITY:fitnessExercises",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "collectionName": "fitnessMemberships",
+    "entityType": "ENTITY:fitnessMemberships",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "collectionName": "trainingPlans",
+    "entityType": "ENTITY:trainingPlans",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "collectionName": "fitnessWorkoutLogs",
+    "entityType": "ENTITY:fitnessWorkoutLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "collectionName": "galleries",
+    "entityType": "ENTITY:galleries",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "collectionName": "galleryItems",
+    "entityType": "ENTITY:galleryItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "collectionName": "generatedDocumentLogs",
+    "entityType": "ENTITY:generatedDocumentLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "collectionName": "ghubaDailyMetrics",
+    "entityType": "ENTITY:ghubaDailyMetrics",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "collectionName": "ghubaOrderMessages",
+    "entityType": "ENTITY:ghubaOrderMessages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "collectionName": "governanceMeetings",
+    "entityType": "ENTITY:governanceMeetings",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Grade": {
+    "model": "Grade",
+    "collectionName": "grades",
+    "entityType": "ENTITY:grades",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Grant": {
+    "model": "Grant",
+    "collectionName": "grants",
+    "entityType": "ENTITY:grants",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "collectionName": "growthProspects",
+    "entityType": "ENTITY:growthProspects",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "collectionName": "gymCheckIns",
+    "entityType": "ENTITY:gymCheckIns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "collectionName": "headTeachers",
+    "entityType": "ENTITY:headTeachers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "collectionName": "helpArticles",
+    "entityType": "ENTITY:helpArticles",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "collectionName": "hostelAllocations",
+    "entityType": "ENTITY:hostelAllocations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "collectionName": "hostelBlocks",
+    "entityType": "ENTITY:hostelBlocks",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "collectionName": "hostelFees",
+    "entityType": "ENTITY:hostelFees",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "collectionName": "hostelMaintenanceRequests",
+    "entityType": "ENTITY:hostelMaintenanceRequests",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "collectionName": "hostelMembers",
+    "entityType": "ENTITY:hostelMembers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "collectionName": "hostelRooms",
+    "entityType": "ENTITY:hostelRooms",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "collectionName": "hostelStaff",
+    "entityType": "ENTITY:hostelStaff",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "collectionName": "hostelVisitors",
+    "entityType": "ENTITY:hostelVisitors",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Hub": {
+    "model": "Hub",
+    "collectionName": "hubs",
+    "entityType": "ENTITY:hubs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "collectionName": "idempotencys",
+    "entityType": "ENTITY:idempotencys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "collectionName": "impactIndicators",
+    "entityType": "ENTITY:impactIndicators",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "collectionName": "ingredientStockLogs",
+    "entityType": "ENTITY:ingredientStockLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "collectionName": "inquiries",
+    "entityType": "ENTITY:inquiries",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "collectionName": "inventoryAudits",
+    "entityType": "ENTITY:inventoryAudits",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "collectionName": "inventoryItems",
+    "entityType": "ENTITY:inventoryItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "collectionName": "inventoryLogs",
+    "entityType": "ENTITY:inventoryLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "collectionName": "invoices",
+    "entityType": "ENTITY:invoices",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "collectionName": "invoiceItems",
+    "entityType": "ENTITY:invoiceItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "collectionName": "journalEntries",
+    "entityType": "ENTITY:journalEntries",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "collectionName": "journalLines",
+    "entityType": "ENTITY:journalLines",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "collectionName": "kraConfigurations",
+    "entityType": "ENTITY:kraConfigurations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "collectionName": "labOrders",
+    "entityType": "ENTITY:labOrders",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Lead": {
+    "model": "Lead",
+    "collectionName": "leads",
+    "entityType": "ENTITY:leads",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "collectionName": "leadActivitys",
+    "entityType": "ENTITY:leadActivitys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "collectionName": "leadConversations",
+    "entityType": "ENTITY:leadConversations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "collectionName": "leadTasks",
+    "entityType": "ENTITY:leadTasks",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "collectionName": "leaveFreezes",
+    "entityType": "ENTITY:leaveFreezes",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "collectionName": "leavePolicies",
+    "entityType": "ENTITY:leavePolicies",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "collectionName": "leaveRequests",
+    "entityType": "ENTITY:leaveRequests",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "collectionName": "legalContracts",
+    "entityType": "ENTITY:legalContracts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "collectionName": "lessons",
+    "entityType": "ENTITY:lessons",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "collectionName": "libraryAcquisitions",
+    "entityType": "ENTITY:libraryAcquisitions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "collectionName": "libraryBooks",
+    "entityType": "ENTITY:libraryBooks",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "collectionName": "libraryCategories",
+    "entityType": "ENTITY:libraryCategories",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "collectionName": "libraryFines",
+    "entityType": "ENTITY:libraryFines",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "collectionName": "libraryIssuances",
+    "entityType": "ENTITY:libraryIssuances",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "collectionName": "libraryMembers",
+    "entityType": "ENTITY:libraryMembers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "collectionName": "libraryReservations",
+    "entityType": "ENTITY:libraryReservations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "collectionName": "librarySuppliers",
+    "entityType": "ENTITY:librarySuppliers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "collectionName": "librarySupplierCategorys",
+    "entityType": "ENTITY:librarySupplierCategorys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "collectionName": "listingCapacityPackages",
+    "entityType": "ENTITY:listingCapacityPackages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "collectionName": "listingCapacityPurchases",
+    "entityType": "ENTITY:listingCapacityPurchases",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "collectionName": "listingDailyMetrics",
+    "entityType": "ENTITY:listingDailyMetrics",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "collectionName": "listingEntitlementAudits",
+    "entityType": "ENTITY:listingEntitlementAudits",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Location": {
+    "model": "Location",
+    "collectionName": "locations",
+    "entityType": "ENTITY:locations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Locations": {
+    "model": "Locations",
+    "collectionName": "locations",
+    "entityType": "ENTITY:locations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "collectionName": "loyaltyPrograms",
+    "entityType": "ENTITY:loyaltyPrograms",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "collectionName": "loyaltyTransactions",
+    "entityType": "ENTITY:loyaltyTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "collectionName": "marketingConnections",
+    "entityType": "ENTITY:marketingConnections",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "collectionName": "marketingMetricSnapshots",
+    "entityType": "ENTITY:marketingMetricSnapshots",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "collectionName": "marketplaceListingComments",
+    "entityType": "ENTITY:marketplaceListingComments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "collectionName": "marketplaceListingLikes",
+    "entityType": "ENTITY:marketplaceListingLikes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "collectionName": "mediaAssets",
+    "entityType": "ENTITY:mediaAssets",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "collectionName": "mediaVersions",
+    "entityType": "ENTITY:mediaVersions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "collectionName": "membershipPlans",
+    "entityType": "ENTITY:membershipPlans",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Message": {
+    "model": "Message",
+    "collectionName": "messages",
+    "entityType": "ENTITY:messages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Module": {
+    "model": "Module",
+    "collectionName": "modules",
+    "entityType": "ENTITY:modules",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "collectionName": "newsletters",
+    "entityType": "ENTITY:newsletters",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "collectionName": "subscribers",
+    "entityType": "ENTITY:subscribers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "collectionName": "nonprofitMembers",
+    "entityType": "ENTITY:nonprofitMembers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "collectionName": "nonprofitOrgProfiles",
+    "entityType": "ENTITY:nonprofitOrgProfiles",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "collectionName": "nonprofitPrograms",
+    "entityType": "ENTITY:nonprofitPrograms",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Notification": {
+    "model": "Notification",
+    "collectionName": "notifications",
+    "entityType": "ENTITY:notifications",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "collectionName": "notificationDeliveryAttempts",
+    "entityType": "ENTITY:notificationDeliveryAttempts",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "collectionName": "notificationDevices",
+    "entityType": "ENTITY:notificationDevices",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "collectionName": "notificationPreferences",
+    "entityType": "ENTITY:notificationPreferences",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "collectionName": "notificationRecipients",
+    "entityType": "ENTITY:notificationRecipients",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "collectionName": "offerContracts",
+    "entityType": "ENTITY:offerContracts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "collectionName": "orderItems",
+    "entityType": "ENTITY:orderItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "collectionName": "outreachCampaigns",
+    "entityType": "ENTITY:outreachCampaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "collectionName": "outreachMessageLogs",
+    "entityType": "ENTITY:outreachMessageLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Package": {
+    "model": "Package",
+    "collectionName": "packages",
+    "entityType": "ENTITY:packages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "collectionName": "pageSections",
+    "entityType": "ENTITY:pageSections",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Parent": {
+    "model": "Parent",
+    "collectionName": "parents",
+    "entityType": "ENTITY:parents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Patient": {
+    "model": "Patient",
+    "collectionName": "patients",
+    "entityType": "ENTITY:patients",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "collectionName": "patientInvoices",
+    "entityType": "ENTITY:patientInvoices",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Payment": {
+    "model": "Payment",
+    "collectionName": "payments",
+    "entityType": "ENTITY:payments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "collectionName": "paymentExceptions",
+    "entityType": "ENTITY:paymentExceptions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "collectionName": "paymentSettings",
+    "entityType": "ENTITY:paymentSettings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "collectionName": "payroll",
+    "entityType": "ENTITY:payroll",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Photo": {
+    "model": "Photo",
+    "collectionName": "photos",
+    "entityType": "ENTITY:photos",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "collectionName": "photoAlbums",
+    "entityType": "ENTITY:photoAlbums",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "collectionName": "podcasts",
+    "entityType": "ENTITY:podcasts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "collectionName": "podcastDailyMetrics",
+    "entityType": "ENTITY:podcastDailyMetrics",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Policy": {
+    "model": "Policy",
+    "collectionName": "policies",
+    "entityType": "ENTITY:policies",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "collectionName": "posMpesaTransactions",
+    "entityType": "ENTITY:posMpesaTransactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "collectionName": "posSessions",
+    "entityType": "ENTITY:posSessions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "collectionName": "prescriptions",
+    "entityType": "ENTITY:prescriptions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Product": {
+    "model": "Product",
+    "collectionName": "products",
+    "entityType": "PRODUCT",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "collectionName": "productAssignments",
+    "entityType": "ENTITY:productAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "collectionName": "productCategories",
+    "entityType": "ENTITY:productCategories",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "collectionName": "productInteractionEvents",
+    "entityType": "ENTITY:productInteractionEvents",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "collectionName": "productMetricss",
+    "entityType": "ENTITY:productMetricss",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "collectionName": "productReviews",
+    "entityType": "ENTITY:productReviews",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "collectionName": "productReviewDislikes",
+    "entityType": "ENTITY:productReviewDislikes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "collectionName": "productReviewLikes",
+    "entityType": "ENTITY:productReviewLikes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "collectionName": "productReviewLogs",
+    "entityType": "ENTITY:productReviewLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "collectionName": "productReviewResponses",
+    "entityType": "ENTITY:productReviewResponses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Project": {
+    "model": "Project",
+    "collectionName": "projects",
+    "entityType": "ENTITY:projects",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "collectionName": "projectMembers",
+    "entityType": "ENTITY:projectMembers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "collectionName": "projectMilestones",
+    "entityType": "ENTITY:projectMilestones",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "collectionName": "promotions",
+    "entityType": "ENTITY:promotions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "collectionName": "promotions",
+    "entityType": "ENTITY:promotions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Property": {
+    "model": "Property",
+    "collectionName": "properties",
+    "entityType": "ENTITY:properties",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "collectionName": "propertyCategories",
+    "entityType": "ENTITY:propertyCategories",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "collectionName": "propertyDeposits",
+    "entityType": "ENTITY:propertyDeposits",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "collectionName": "propertyExpenses",
+    "entityType": "ENTITY:propertyExpenses",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "collectionName": "propertyInspections",
+    "entityType": "ENTITY:propertyInspections",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "collectionName": "propertyLeases",
+    "entityType": "ENTITY:propertyLeases",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "collectionName": "propertyOwners",
+    "entityType": "ENTITY:propertyOwners",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "collectionName": "propertyTypes",
+    "entityType": "ENTITY:propertyTypes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "collectionName": "purchaseOrders",
+    "entityType": "ENTITY:purchaseOrders",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "collectionName": "purchaseOrderItems",
+    "entityType": "ENTITY:purchaseOrderItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Question": {
+    "model": "Question",
+    "collectionName": "questions",
+    "entityType": "ENTITY:questions",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "collectionName": "quotations",
+    "entityType": "ENTITY:quotations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "collectionName": "quotationItems",
+    "entityType": "ENTITY:quotationItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "collectionName": "recentlyVieweds",
+    "entityType": "ENTITY:recentlyVieweds",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "collectionName": "recipes",
+    "entityType": "ENTITY:recipes",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Referral": {
+    "model": "Referral",
+    "collectionName": "referrals",
+    "entityType": "ENTITY:referrals",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "collectionName": "registeredDevices",
+    "entityType": "ENTITY:registeredDevices",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Request": {
+    "model": "Request",
+    "collectionName": "requests",
+    "entityType": "ENTITY:requests",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "collectionName": "restaurantAreas",
+    "entityType": "ENTITY:restaurantAreas",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "collectionName": "ingredients",
+    "entityType": "ENTITY:ingredients",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "collectionName": "reservations",
+    "entityType": "ENTITY:reservations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "collectionName": "restaurantTables",
+    "entityType": "ENTITY:restaurantTables",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Return": {
+    "model": "Return",
+    "collectionName": "returns",
+    "entityType": "ENTITY:returns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Review": {
+    "model": "Review",
+    "collectionName": "reviews",
+    "entityType": "ENTITY:reviews",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "collectionName": "riderEarnings",
+    "entityType": "ENTITY:riderEarnings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "storeId"
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "collectionName": "riderPayouts",
+    "entityType": "ENTITY:riderPayouts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "collectionName": "riderProfiles",
+    "entityType": "ENTITY:riderProfiles",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "collectionName": "riderVehicles",
+    "entityType": "ENTITY:riderVehicles",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Role": {
+    "model": "Role",
+    "collectionName": "roles",
+    "entityType": "ENTITY:roles",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "collectionName": "routeAccessAuditLogs",
+    "entityType": "ENTITY:routeAccessAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "collectionName": "routeAccessConfigs",
+    "entityType": "ENTITY:routeAccessConfigs",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SEO": {
+    "model": "SEO",
+    "collectionName": "sEOs",
+    "entityType": "ENTITY:sEOs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "collectionName": "salaryHistorys",
+    "entityType": "ENTITY:salaryHistorys",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "collectionName": "salesAgents",
+    "entityType": "ENTITY:salesAgents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "collectionName": "salesSummarys",
+    "entityType": "ENTITY:salesSummarys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "collectionName": "schoolFeePaymentLinks",
+    "entityType": "ENTITY:schoolFeePaymentLinks",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "collectionName": "seoBlogs",
+    "entityType": "ENTITY:seoBlogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Service": {
+    "model": "Service",
+    "collectionName": "services",
+    "entityType": "ENTITY:services",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "collectionName": "serviceAddons",
+    "entityType": "ENTITY:serviceAddons",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "collectionName": "bookings",
+    "entityType": "ENTITY:bookings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "collectionName": "serviceBookingItems",
+    "entityType": "ENTITY:serviceBookingItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "collectionName": "jobCards",
+    "entityType": "ENTITY:jobCards",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "collectionName": "serviceJobCardLineItems",
+    "entityType": "ENTITY:serviceJobCardLineItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "collectionName": "serviceQueue",
+    "entityType": "ENTITY:serviceQueue",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "collectionName": "serviceRecurrenceRules",
+    "entityType": "ENTITY:serviceRecurrenceRules",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "collectionName": "serviceResources",
+    "entityType": "ENTITY:serviceResources",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Session": {
+    "model": "Session",
+    "collectionName": "sessions",
+    "entityType": "ENTITY:sessions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Settings": {
+    "model": "Settings",
+    "collectionName": "settingss",
+    "entityType": "ENTITY:settingss",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "collectionName": "shippingSettingss",
+    "entityType": "ENTITY:shippingSettingss",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Showing": {
+    "model": "Showing",
+    "collectionName": "showings",
+    "entityType": "ENTITY:showings",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "collectionName": "smsConfigurations",
+    "entityType": "ENTITY:smsConfigurations",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "collectionName": "socialAccounts",
+    "entityType": "ENTITY:socialAccounts",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "collectionName": "socialBrandProfiles",
+    "entityType": "ENTITY:socialBrandProfiles",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "collectionName": "socialCampaigns",
+    "entityType": "ENTITY:socialCampaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "collectionName": "socialLinks",
+    "entityType": "ENTITY:socialLinks",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "collectionName": "socialMediaPosts",
+    "entityType": "ENTITY:socialMediaPosts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "collectionName": "socialPublications",
+    "entityType": "ENTITY:socialPublications",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "collectionName": "sponsors",
+    "entityType": "ENTITY:sponsors",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "collectionName": "staffAttendanceAuditLogs",
+    "entityType": "ENTITY:staffAttendanceAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "collectionName": "staffAttendance",
+    "entityType": "ENTITY:staffAttendance",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "collectionName": "staffLeaves",
+    "entityType": "ENTITY:staffLeaves",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "collectionName": "payroll",
+    "entityType": "ENTITY:payroll",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "collectionName": "staffPerformanceReviews",
+    "entityType": "ENTITY:staffPerformanceReviews",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "collectionName": "staff",
+    "entityType": "ENTITY:staff",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "collectionName": "staffSchedules",
+    "entityType": "ENTITY:staffSchedules",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "collectionName": "stockAllocations",
+    "entityType": "ENTITY:stockAllocations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "collectionName": "stockTransfers",
+    "entityType": "ENTITY:stockTransfers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "collectionName": "stockTransferItems",
+    "entityType": "ENTITY:stockTransferItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "collectionName": "categories",
+    "entityType": "ENTITY:categories",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "collectionName": "storeDailyMetrics",
+    "entityType": "ENTITY:storeDailyMetrics",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "collectionName": "storeDeliveryConfigs",
+    "entityType": "ENTITY:storeDeliveryConfigs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "collectionName": "storePrinters",
+    "entityType": "ENTITY:storePrinters",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "collectionName": "storePrinterAssignments",
+    "entityType": "ENTITY:storePrinterAssignments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "collectionName": "storeQualityAudits",
+    "entityType": "ENTITY:storeQualityAudits",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "collectionName": "storeQualityIssues",
+    "entityType": "ENTITY:storeQualityIssues",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "collectionName": "storeQualityTestRuns",
+    "entityType": "ENTITY:storeQualityTestRuns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "collectionName": "storeSettlementBalances",
+    "entityType": "ENTITY:storeSettlementBalances",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Student": {
+    "model": "Student",
+    "collectionName": "students",
+    "entityType": "ENTITY:students",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "collectionName": "studentAcademicLevels",
+    "entityType": "ENTITY:studentAcademicLevels",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "collectionName": "studentFeeRecords",
+    "entityType": "ENTITY:studentFeeRecords",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "collectionName": "subscriptions",
+    "entityType": "ENTITY:subscriptions",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "collectionName": "subscriptionCompanys",
+    "entityType": "ENTITY:subscriptionCompanys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "collectionName": "subscriptionPayments",
+    "entityType": "ENTITY:subscriptionPayments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "collectionName": "suppliers",
+    "entityType": "ENTITY:suppliers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "collectionName": "supplierBills",
+    "entityType": "ENTITY:supplierBills",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "collectionName": "supplierPayments",
+    "entityType": "ENTITY:supplierPayments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "collectionName": "supportCategories",
+    "entityType": "ENTITY:supportCategories",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "collectionName": "supportDepartments",
+    "entityType": "ENTITY:supportDepartments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "collectionName": "supportTickets",
+    "entityType": "ENTITY:supportTickets",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "collectionName": "tableSessions",
+    "entityType": "ENTITY:tableSessions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "collectionName": "tableTransferAudits",
+    "entityType": "ENTITY:tableTransferAudits",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Tag": {
+    "model": "Tag",
+    "collectionName": "tags",
+    "entityType": "ENTITY:tags",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Target": {
+    "model": "Target",
+    "collectionName": "targets",
+    "entityType": "ENTITY:targets",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Task": {
+    "model": "Task",
+    "collectionName": "tasks",
+    "entityType": "ENTITY:tasks",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "collectionName": "tenantAccessWhitelist",
+    "entityType": "ENTITY:tenantAccessWhitelist",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Term": {
+    "model": "Term",
+    "collectionName": "terms",
+    "entityType": "ENTITY:terms",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "collectionName": "testimonials",
+    "entityType": "ENTITY:testimonials",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "collectionName": "ticketAuditLogs",
+    "entityType": "ENTITY:ticketAuditLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "collectionName": "ticketMessages",
+    "entityType": "ENTITY:ticketMessages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "collectionName": "tourDepartures",
+    "entityType": "ENTITY:tourDepartures",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "collectionName": "tourPackages",
+    "entityType": "ENTITY:tourPackages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "collectionName": "tourReviews",
+    "entityType": "ENTITY:tourReviews",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "collectionName": "transactions",
+    "entityType": "ENTITY:transactions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "collectionName": "transactionLedgers",
+    "entityType": "ENTITY:transactionLedgers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "collectionName": "transportAssignments",
+    "entityType": "ENTITY:transportAssignments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "collectionName": "transportDrivers",
+    "entityType": "ENTITY:transportDrivers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "collectionName": "transportFuelLogs",
+    "entityType": "ENTITY:transportFuelLogs",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "collectionName": "transportIncidents",
+    "entityType": "ENTITY:transportIncidents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "collectionName": "transportMaintenances",
+    "entityType": "ENTITY:transportMaintenances",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "collectionName": "transportRoutes",
+    "entityType": "ENTITY:transportRoutes",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "collectionName": "transportShifts",
+    "entityType": "ENTITY:transportShifts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "collectionName": "transportVehicles",
+    "entityType": "ENTITY:transportVehicles",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "User": {
+    "model": "User",
+    "collectionName": "users",
+    "entityType": "ENTITY:users",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "collectionName": "userActivitys",
+    "entityType": "ENTITY:userActivitys",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "collectionName": "userProgresss",
+    "entityType": "ENTITY:userProgresss",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "collectionName": "userRoles",
+    "entityType": "ENTITY:userRoles",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "Variant": {
+    "model": "Variant",
+    "collectionName": "variants",
+    "entityType": "ENTITY:variants",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Video": {
+    "model": "Video",
+    "collectionName": "videos",
+    "entityType": "ENTITY:videos",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "collectionName": "videoAlbums",
+    "entityType": "ENTITY:videoAlbums",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "collectionName": "visitorPasss",
+    "entityType": "ENTITY:visitorPasss",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "collectionName": "volunteerAssignments",
+    "entityType": "ENTITY:volunteerAssignments",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "collectionName": "volunteerOpportunitys",
+    "entityType": "ENTITY:volunteerOpportunitys",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "collectionName": "volunteers",
+    "entityType": "ENTITY:volunteers",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Website": {
+    "model": "Website",
+    "collectionName": "websites",
+    "entityType": "ENTITY:websites",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "collectionName": "pages",
+    "entityType": "ENTITY:pages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "collectionName": "websiteRevisions",
+    "entityType": "ENTITY:websiteRevisions",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "collectionName": "websiteSections",
+    "entityType": "ENTITY:websiteSections",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "collectionName": "whatsAppAIConfigs",
+    "entityType": "ENTITY:whatsAppAIConfigs",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "collectionName": "whatsAppAIToolCalls",
+    "entityType": "ENTITY:whatsAppAIToolCalls",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "collectionName": "whatsAppAIUsages",
+    "entityType": "ENTITY:whatsAppAIUsages",
+    "operations": {
+      "create": true,
+      "update": false,
+      "delete": false,
+      "pull": false
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "collectionName": "whatsAppAccounts",
+    "entityType": "ENTITY:whatsAppAccounts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "collectionName": "whatsAppAgents",
+    "entityType": "ENTITY:whatsAppAgents",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "collectionName": "whatsAppAutomations",
+    "entityType": "ENTITY:whatsAppAutomations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "collectionName": "whatsAppCampaigns",
+    "entityType": "ENTITY:whatsAppCampaigns",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "collectionName": "whatsAppCampaignRecipients",
+    "entityType": "ENTITY:whatsAppCampaignRecipients",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "collectionName": "whatsAppContacts",
+    "entityType": "ENTITY:whatsAppContacts",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "collectionName": "whatsAppConversations",
+    "entityType": "ENTITY:whatsAppConversations",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "collectionName": "whatsAppKnowledgeBases",
+    "entityType": "ENTITY:whatsAppKnowledgeBases",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "collectionName": "whatsAppKnowledgeDocuments",
+    "entityType": "ENTITY:whatsAppKnowledgeDocuments",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "collectionName": "whatsAppMessages",
+    "entityType": "ENTITY:whatsAppMessages",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "collectionName": "whatsappTemplates",
+    "entityType": "ENTITY:whatsappTemplates",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "collectionName": "wishlists",
+    "entityType": "ENTITY:wishlists",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "userId"
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "collectionName": "wishlistItems",
+    "entityType": "ENTITY:wishlistItems",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "collectionName": "withdrawalRequests",
+    "entityType": "ENTITY:withdrawalRequests",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "Writer": {
+    "model": "Writer",
+    "collectionName": "writers",
+    "entityType": "ENTITY:writers",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "candidate": {
+    "model": "candidate",
+    "collectionName": "candidates",
+    "entityType": "ENTITY:candidates",
+    "operations": {
+      "create": false,
+      "update": false,
+      "delete": false,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "collectionName": "marketplaceListingss",
+    "entityType": "ENTITY:marketplaceListingss",
+    "operations": {
+      "create": true,
+      "update": true,
+      "delete": true,
+      "pull": true
+    },
+    "idempotencyKeyRequired": true,
+    "tenantFilterField": "companyId"
+  }
+}

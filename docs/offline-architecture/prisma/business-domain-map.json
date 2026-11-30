@@ -1,0 +1,1958 @@
+{
+  "AIAction": {
+    "model": "AIAction",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgent": {
+    "model": "AIAgent",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgentApproval": {
+    "model": "AIAgentApproval",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgentCampaign": {
+    "model": "AIAgentCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "AIAgentEscalation": {
+    "model": "AIAgentEscalation",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgentExecution": {
+    "model": "AIAgentExecution",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgentMemory": {
+    "model": "AIAgentMemory",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAgentTask": {
+    "model": "AIAgentTask",
+    "primaryDomain": "ai_automation"
+  },
+  "AIAuditLog": {
+    "model": "AIAuditLog",
+    "primaryDomain": "ai_automation"
+  },
+  "AICreditTransaction": {
+    "model": "AICreditTransaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "AIGenerationJob": {
+    "model": "AIGenerationJob",
+    "primaryDomain": "ai_automation"
+  },
+  "AIPackage": {
+    "model": "AIPackage",
+    "primaryDomain": "ai_automation"
+  },
+  "AIUsage": {
+    "model": "AIUsage",
+    "primaryDomain": "ai_automation"
+  },
+  "AcademicLevel": {
+    "model": "AcademicLevel",
+    "primaryDomain": "education"
+  },
+  "AcademicYear": {
+    "model": "AcademicYear",
+    "primaryDomain": "education"
+  },
+  "AccessCredential": {
+    "model": "AccessCredential",
+    "primaryDomain": "platform_sync"
+  },
+  "AccessDevice": {
+    "model": "AccessDevice",
+    "primaryDomain": "platform_sync"
+  },
+  "AccessDeviceAssignment": {
+    "model": "AccessDeviceAssignment",
+    "primaryDomain": "platform_sync"
+  },
+  "AccessEvent": {
+    "model": "AccessEvent",
+    "primaryDomain": "services_bookings"
+  },
+  "AccessPoint": {
+    "model": "AccessPoint",
+    "primaryDomain": "platform_sync"
+  },
+  "AccessPolicy": {
+    "model": "AccessPolicy",
+    "primaryDomain": "cms_marketing"
+  },
+  "AccessPolicyGrant": {
+    "model": "AccessPolicyGrant",
+    "primaryDomain": "nonprofit_community"
+  },
+  "AccessSubject": {
+    "model": "AccessSubject",
+    "primaryDomain": "hr_staff"
+  },
+  "Account": {
+    "model": "Account",
+    "primaryDomain": "platform_sync"
+  },
+  "Activity": {
+    "model": "Activity",
+    "primaryDomain": "platform_sync"
+  },
+  "ActivityAssignment": {
+    "model": "ActivityAssignment",
+    "primaryDomain": "platform_sync"
+  },
+  "ActivityAttempt": {
+    "model": "ActivityAttempt",
+    "primaryDomain": "platform_sync"
+  },
+  "ActivityType": {
+    "model": "ActivityType",
+    "primaryDomain": "platform_sync"
+  },
+  "AdCampaign": {
+    "model": "AdCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "AdCreative": {
+    "model": "AdCreative",
+    "primaryDomain": "cms_marketing"
+  },
+  "AdEvent": {
+    "model": "AdEvent",
+    "primaryDomain": "services_bookings"
+  },
+  "AdPlacement": {
+    "model": "AdPlacement",
+    "primaryDomain": "cms_marketing"
+  },
+  "AdTransaction": {
+    "model": "AdTransaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "AdWallet": {
+    "model": "AdWallet",
+    "primaryDomain": "finance_accounting"
+  },
+  "Address": {
+    "model": "Address",
+    "primaryDomain": "cms_marketing"
+  },
+  "AgentInventory": {
+    "model": "AgentInventory",
+    "primaryDomain": "retail_pos"
+  },
+  "AgentInventoryLog": {
+    "model": "AgentInventoryLog",
+    "primaryDomain": "retail_pos"
+  },
+  "AnalyticsConfig": {
+    "model": "AnalyticsConfig",
+    "primaryDomain": "platform_sync"
+  },
+  "Announcement": {
+    "model": "Announcement",
+    "primaryDomain": "crm_comms"
+  },
+  "AppPromo": {
+    "model": "AppPromo",
+    "primaryDomain": "cms_marketing"
+  },
+  "Appointment": {
+    "model": "Appointment",
+    "primaryDomain": "services_bookings"
+  },
+  "Asset": {
+    "model": "Asset",
+    "primaryDomain": "services_bookings"
+  },
+  "AssetTracking": {
+    "model": "AssetTracking",
+    "primaryDomain": "logistics_delivery"
+  },
+  "AssignmentQuestionResponse": {
+    "model": "AssignmentQuestionResponse",
+    "primaryDomain": "platform_sync"
+  },
+  "AssignmentSubmission": {
+    "model": "AssignmentSubmission",
+    "primaryDomain": "platform_sync"
+  },
+  "AssistanceRecord": {
+    "model": "AssistanceRecord",
+    "primaryDomain": "nonprofit_community"
+  },
+  "AttendanceRecord": {
+    "model": "AttendanceRecord",
+    "primaryDomain": "education"
+  },
+  "AuditLog": {
+    "model": "AuditLog",
+    "primaryDomain": "monitoring_infra"
+  },
+  "BackupSystemConfig": {
+    "model": "BackupSystemConfig",
+    "primaryDomain": "platform_sync"
+  },
+  "Banner": {
+    "model": "Banner",
+    "primaryDomain": "cms_marketing"
+  },
+  "Banners": {
+    "model": "Banners",
+    "primaryDomain": "cms_marketing"
+  },
+  "Beneficiary": {
+    "model": "Beneficiary",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitApplication": {
+    "model": "BenefitApplication",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitAuditLog": {
+    "model": "BenefitAuditLog",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitAward": {
+    "model": "BenefitAward",
+    "primaryDomain": "healthcare"
+  },
+  "BenefitCoupon": {
+    "model": "BenefitCoupon",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitEntitlement": {
+    "model": "BenefitEntitlement",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitProgramme": {
+    "model": "BenefitProgramme",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitReservation": {
+    "model": "BenefitReservation",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitSponsor": {
+    "model": "BenefitSponsor",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BenefitSponsorFunding": {
+    "model": "BenefitSponsorFunding",
+    "primaryDomain": "nonprofit_community"
+  },
+  "BillMergeAudit": {
+    "model": "BillMergeAudit",
+    "primaryDomain": "finance_accounting"
+  },
+  "BillSplitRecord": {
+    "model": "BillSplitRecord",
+    "primaryDomain": "finance_accounting"
+  },
+  "BillingTransaction": {
+    "model": "BillingTransaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "Blog": {
+    "model": "Blog",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogAuditLog": {
+    "model": "BlogAuditLog",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogBookmark": {
+    "model": "BlogBookmark",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogDailyMetric": {
+    "model": "BlogDailyMetric",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogEditorialComment": {
+    "model": "BlogEditorialComment",
+    "primaryDomain": "crm_comms"
+  },
+  "BlogMetrics": {
+    "model": "BlogMetrics",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogPoll": {
+    "model": "BlogPoll",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogPollVote": {
+    "model": "BlogPollVote",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogReaction": {
+    "model": "BlogReaction",
+    "primaryDomain": "cms_marketing"
+  },
+  "BlogRevision": {
+    "model": "BlogRevision",
+    "primaryDomain": "cms_marketing"
+  },
+  "Booking": {
+    "model": "Booking",
+    "primaryDomain": "services_bookings"
+  },
+  "Budget": {
+    "model": "Budget",
+    "primaryDomain": "finance_accounting"
+  },
+  "Campaign": {
+    "model": "Campaign",
+    "primaryDomain": "crm_comms"
+  },
+  "CampaignEnrollment": {
+    "model": "CampaignEnrollment",
+    "primaryDomain": "crm_comms"
+  },
+  "CampaignSequenceStep": {
+    "model": "CampaignSequenceStep",
+    "primaryDomain": "crm_comms"
+  },
+  "Case": {
+    "model": "Case",
+    "primaryDomain": "services_bookings"
+  },
+  "ChartOfAccount": {
+    "model": "ChartOfAccount",
+    "primaryDomain": "finance_accounting"
+  },
+  "ClassSchedule": {
+    "model": "ClassSchedule",
+    "primaryDomain": "education"
+  },
+  "Classroom": {
+    "model": "Classroom",
+    "primaryDomain": "education"
+  },
+  "Client": {
+    "model": "Client",
+    "primaryDomain": "crm_comms"
+  },
+  "ClientInventory": {
+    "model": "ClientInventory",
+    "primaryDomain": "retail_pos"
+  },
+  "ClientInventoryLog": {
+    "model": "ClientInventoryLog",
+    "primaryDomain": "retail_pos"
+  },
+  "ClinicalEncounter": {
+    "model": "ClinicalEncounter",
+    "primaryDomain": "healthcare"
+  },
+  "CloudAssetAuditLog": {
+    "model": "CloudAssetAuditLog",
+    "primaryDomain": "services_bookings"
+  },
+  "CloudAssetReference": {
+    "model": "CloudAssetReference",
+    "primaryDomain": "services_bookings"
+  },
+  "CloudStoragePolicy": {
+    "model": "CloudStoragePolicy",
+    "primaryDomain": "cms_marketing"
+  },
+  "Collection": {
+    "model": "Collection",
+    "primaryDomain": "retail_pos"
+  },
+  "CollectionItem": {
+    "model": "CollectionItem",
+    "primaryDomain": "retail_pos"
+  },
+  "Comment": {
+    "model": "Comment",
+    "primaryDomain": "crm_comms"
+  },
+  "Commission": {
+    "model": "Commission",
+    "primaryDomain": "finance_accounting"
+  },
+  "CommissionLog": {
+    "model": "CommissionLog",
+    "primaryDomain": "finance_accounting"
+  },
+  "CommissionRate": {
+    "model": "CommissionRate",
+    "primaryDomain": "finance_accounting"
+  },
+  "Communication": {
+    "model": "Communication",
+    "primaryDomain": "platform_sync"
+  },
+  "CommunityGroup": {
+    "model": "CommunityGroup",
+    "primaryDomain": "nonprofit_community"
+  },
+  "CommunityGroupMember": {
+    "model": "CommunityGroupMember",
+    "primaryDomain": "nonprofit_community"
+  },
+  "CommunityPost": {
+    "model": "CommunityPost",
+    "primaryDomain": "nonprofit_community"
+  },
+  "Company": {
+    "model": "Company",
+    "primaryDomain": "platform_sync"
+  },
+  "CompanyAddress": {
+    "model": "CompanyAddress",
+    "primaryDomain": "cms_marketing"
+  },
+  "CompanyCategory": {
+    "model": "CompanyCategory",
+    "primaryDomain": "platform_sync"
+  },
+  "CompanyLocation": {
+    "model": "CompanyLocation",
+    "primaryDomain": "platform_sync"
+  },
+  "CompanySettings": {
+    "model": "CompanySettings",
+    "primaryDomain": "platform_sync"
+  },
+  "ComplianceObligation": {
+    "model": "ComplianceObligation",
+    "primaryDomain": "platform_sync"
+  },
+  "Consumer": {
+    "model": "Consumer",
+    "primaryDomain": "crm_comms"
+  },
+  "ConsumerInventory": {
+    "model": "ConsumerInventory",
+    "primaryDomain": "retail_pos"
+  },
+  "ConsumerInventoryLog": {
+    "model": "ConsumerInventoryLog",
+    "primaryDomain": "retail_pos"
+  },
+  "Content": {
+    "model": "Content",
+    "primaryDomain": "cms_marketing"
+  },
+  "ContentAccess": {
+    "model": "ContentAccess",
+    "primaryDomain": "cms_marketing"
+  },
+  "Conversation": {
+    "model": "Conversation",
+    "primaryDomain": "crm_comms"
+  },
+  "ConversationParticipant": {
+    "model": "ConversationParticipant",
+    "primaryDomain": "crm_comms"
+  },
+  "CoreValues": {
+    "model": "CoreValues",
+    "primaryDomain": "cms_marketing"
+  },
+  "Course": {
+    "model": "Course",
+    "primaryDomain": "education"
+  },
+  "CourseAcademicLevel": {
+    "model": "CourseAcademicLevel",
+    "primaryDomain": "education"
+  },
+  "CourseAssignment": {
+    "model": "CourseAssignment",
+    "primaryDomain": "education"
+  },
+  "CourseAssignmentQuestion": {
+    "model": "CourseAssignmentQuestion",
+    "primaryDomain": "education"
+  },
+  "CourseCertificate": {
+    "model": "CourseCertificate",
+    "primaryDomain": "education"
+  },
+  "CourseEducatorAssignment": {
+    "model": "CourseEducatorAssignment",
+    "primaryDomain": "education"
+  },
+  "CourseEnrollment": {
+    "model": "CourseEnrollment",
+    "primaryDomain": "education"
+  },
+  "CourseMaterial": {
+    "model": "CourseMaterial",
+    "primaryDomain": "education"
+  },
+  "CreditTransaction": {
+    "model": "CreditTransaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "CustomerCreditAccount": {
+    "model": "CustomerCreditAccount",
+    "primaryDomain": "finance_accounting"
+  },
+  "CustomerOrder": {
+    "model": "CustomerOrder",
+    "primaryDomain": "retail_pos"
+  },
+  "DatabaseBackup": {
+    "model": "DatabaseBackup",
+    "primaryDomain": "monitoring_infra"
+  },
+  "DatabaseRestoreJob": {
+    "model": "DatabaseRestoreJob",
+    "primaryDomain": "platform_sync"
+  },
+  "Deal": {
+    "model": "Deal",
+    "primaryDomain": "crm_comms"
+  },
+  "Delivery": {
+    "model": "Delivery",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryAssignment": {
+    "model": "DeliveryAssignment",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryBid": {
+    "model": "DeliveryBid",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryDispute": {
+    "model": "DeliveryDispute",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryException": {
+    "model": "DeliveryException",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryOffer": {
+    "model": "DeliveryOffer",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryProof": {
+    "model": "DeliveryProof",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryRequest": {
+    "model": "DeliveryRequest",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryStop": {
+    "model": "DeliveryStop",
+    "primaryDomain": "logistics_delivery"
+  },
+  "DeliveryTracking": {
+    "model": "DeliveryTracking",
+    "primaryDomain": "logistics_delivery"
+  },
+  "Department": {
+    "model": "Department",
+    "primaryDomain": "hr_staff"
+  },
+  "Destination": {
+    "model": "Destination",
+    "primaryDomain": "travel_transport"
+  },
+  "Device": {
+    "model": "Device",
+    "primaryDomain": "platform_sync"
+  },
+  "DeviceSyncJob": {
+    "model": "DeviceSyncJob",
+    "primaryDomain": "platform_sync"
+  },
+  "Diagnosis": {
+    "model": "Diagnosis",
+    "primaryDomain": "healthcare"
+  },
+  "DigitalProductAsset": {
+    "model": "DigitalProductAsset",
+    "primaryDomain": "retail_pos"
+  },
+  "DirectPayLink": {
+    "model": "DirectPayLink",
+    "primaryDomain": "finance_accounting"
+  },
+  "DiscussionComment": {
+    "model": "DiscussionComment",
+    "primaryDomain": "crm_comms"
+  },
+  "DiscussionPost": {
+    "model": "DiscussionPost",
+    "primaryDomain": "retail_pos"
+  },
+  "DiscussionTopic": {
+    "model": "DiscussionTopic",
+    "primaryDomain": "crm_comms"
+  },
+  "Doctor": {
+    "model": "Doctor",
+    "primaryDomain": "healthcare"
+  },
+  "Document": {
+    "model": "Document",
+    "primaryDomain": "cms_marketing"
+  },
+  "DocumentTemplateSetting": {
+    "model": "DocumentTemplateSetting",
+    "primaryDomain": "cms_marketing"
+  },
+  "Donation": {
+    "model": "Donation",
+    "primaryDomain": "nonprofit_community"
+  },
+  "Donor": {
+    "model": "Donor",
+    "primaryDomain": "nonprofit_community"
+  },
+  "DownloadEntitlement": {
+    "model": "DownloadEntitlement",
+    "primaryDomain": "cms_marketing"
+  },
+  "ETIMSInvoice": {
+    "model": "ETIMSInvoice",
+    "primaryDomain": "finance_accounting"
+  },
+  "ETIMSSyncEvent": {
+    "model": "ETIMSSyncEvent",
+    "primaryDomain": "services_bookings"
+  },
+  "Educator": {
+    "model": "Educator",
+    "primaryDomain": "education"
+  },
+  "EducatorAcademicLevelAssignment": {
+    "model": "EducatorAcademicLevelAssignment",
+    "primaryDomain": "education"
+  },
+  "EmailAccount": {
+    "model": "EmailAccount",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailAttachment": {
+    "model": "EmailAttachment",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailAutomationRule": {
+    "model": "EmailAutomationRule",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailAutomationRun": {
+    "model": "EmailAutomationRun",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailConfiguration": {
+    "model": "EmailConfiguration",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailDeliveryLog": {
+    "model": "EmailDeliveryLog",
+    "primaryDomain": "logistics_delivery"
+  },
+  "EmailDomain": {
+    "model": "EmailDomain",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailIdentity": {
+    "model": "EmailIdentity",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailMessage": {
+    "model": "EmailMessage",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailSignature": {
+    "model": "EmailSignature",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailSuppression": {
+    "model": "EmailSuppression",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailTemplate": {
+    "model": "EmailTemplate",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailTenantQuota": {
+    "model": "EmailTenantQuota",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailThread": {
+    "model": "EmailThread",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailThreadNote": {
+    "model": "EmailThreadNote",
+    "primaryDomain": "crm_comms"
+  },
+  "EmailWebhookEvent": {
+    "model": "EmailWebhookEvent",
+    "primaryDomain": "services_bookings"
+  },
+  "Equipment": {
+    "model": "Equipment",
+    "primaryDomain": "services_bookings"
+  },
+  "EquipmentMaintenance": {
+    "model": "EquipmentMaintenance",
+    "primaryDomain": "property"
+  },
+  "Event": {
+    "model": "Event",
+    "primaryDomain": "services_bookings"
+  },
+  "EventLog": {
+    "model": "EventLog",
+    "primaryDomain": "services_bookings"
+  },
+  "EventRegistration": {
+    "model": "EventRegistration",
+    "primaryDomain": "services_bookings"
+  },
+  "EventTicket": {
+    "model": "EventTicket",
+    "primaryDomain": "services_bookings"
+  },
+  "EventTicketAttendee": {
+    "model": "EventTicketAttendee",
+    "primaryDomain": "services_bookings"
+  },
+  "EventTicketPurchase": {
+    "model": "EventTicketPurchase",
+    "primaryDomain": "services_bookings"
+  },
+  "Exam": {
+    "model": "Exam",
+    "primaryDomain": "education"
+  },
+  "ExamAnswer": {
+    "model": "ExamAnswer",
+    "primaryDomain": "education"
+  },
+  "ExamCategory": {
+    "model": "ExamCategory",
+    "primaryDomain": "education"
+  },
+  "ExamQuestion": {
+    "model": "ExamQuestion",
+    "primaryDomain": "education"
+  },
+  "ExamSubmission": {
+    "model": "ExamSubmission",
+    "primaryDomain": "education"
+  },
+  "Expense": {
+    "model": "Expense",
+    "primaryDomain": "finance_accounting"
+  },
+  "Expert": {
+    "model": "Expert",
+    "primaryDomain": "hr_staff"
+  },
+  "ExternalMarketingCampaign": {
+    "model": "ExternalMarketingCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "FAQ": {
+    "model": "FAQ",
+    "primaryDomain": "cms_marketing"
+  },
+  "FeatureFlagEntry": {
+    "model": "FeatureFlagEntry",
+    "primaryDomain": "ai_automation"
+  },
+  "FeeItem": {
+    "model": "FeeItem",
+    "primaryDomain": "education"
+  },
+  "FeeStructure": {
+    "model": "FeeStructure",
+    "primaryDomain": "education"
+  },
+  "FeeStructureItem": {
+    "model": "FeeStructureItem",
+    "primaryDomain": "education"
+  },
+  "FinanceAppointment": {
+    "model": "FinanceAppointment",
+    "primaryDomain": "services_bookings"
+  },
+  "FitnessAssessment": {
+    "model": "FitnessAssessment",
+    "primaryDomain": "fitness"
+  },
+  "FitnessEntitlement": {
+    "model": "FitnessEntitlement",
+    "primaryDomain": "fitness"
+  },
+  "FitnessExercise": {
+    "model": "FitnessExercise",
+    "primaryDomain": "fitness"
+  },
+  "FitnessMembership": {
+    "model": "FitnessMembership",
+    "primaryDomain": "fitness"
+  },
+  "FitnessTrainingPlan": {
+    "model": "FitnessTrainingPlan",
+    "primaryDomain": "fitness"
+  },
+  "FitnessWorkoutLog": {
+    "model": "FitnessWorkoutLog",
+    "primaryDomain": "fitness"
+  },
+  "Gallery": {
+    "model": "Gallery",
+    "primaryDomain": "cms_marketing"
+  },
+  "GalleryItem": {
+    "model": "GalleryItem",
+    "primaryDomain": "cms_marketing"
+  },
+  "GeneratedDocumentLog": {
+    "model": "GeneratedDocumentLog",
+    "primaryDomain": "cms_marketing"
+  },
+  "GhubaDailyMetric": {
+    "model": "GhubaDailyMetric",
+    "primaryDomain": "logistics_delivery"
+  },
+  "GhubaOrderMessage": {
+    "model": "GhubaOrderMessage",
+    "primaryDomain": "logistics_delivery"
+  },
+  "GovernanceMeeting": {
+    "model": "GovernanceMeeting",
+    "primaryDomain": "nonprofit_community"
+  },
+  "Grade": {
+    "model": "Grade",
+    "primaryDomain": "education"
+  },
+  "Grant": {
+    "model": "Grant",
+    "primaryDomain": "nonprofit_community"
+  },
+  "GrowthProspect": {
+    "model": "GrowthProspect",
+    "primaryDomain": "crm_comms"
+  },
+  "GymCheckIn": {
+    "model": "GymCheckIn",
+    "primaryDomain": "fitness"
+  },
+  "HeadTeacher": {
+    "model": "HeadTeacher",
+    "primaryDomain": "education"
+  },
+  "HelpArticle": {
+    "model": "HelpArticle",
+    "primaryDomain": "platform_sync"
+  },
+  "HostelAllocation": {
+    "model": "HostelAllocation",
+    "primaryDomain": "education"
+  },
+  "HostelBlock": {
+    "model": "HostelBlock",
+    "primaryDomain": "education"
+  },
+  "HostelFee": {
+    "model": "HostelFee",
+    "primaryDomain": "education"
+  },
+  "HostelMaintenanceRequest": {
+    "model": "HostelMaintenanceRequest",
+    "primaryDomain": "education"
+  },
+  "HostelMember": {
+    "model": "HostelMember",
+    "primaryDomain": "education"
+  },
+  "HostelRoom": {
+    "model": "HostelRoom",
+    "primaryDomain": "education"
+  },
+  "HostelStaff": {
+    "model": "HostelStaff",
+    "primaryDomain": "education"
+  },
+  "HostelVisitor": {
+    "model": "HostelVisitor",
+    "primaryDomain": "education"
+  },
+  "Hub": {
+    "model": "Hub",
+    "primaryDomain": "logistics_delivery"
+  },
+  "Idempotency": {
+    "model": "Idempotency",
+    "primaryDomain": "finance_accounting"
+  },
+  "ImpactIndicator": {
+    "model": "ImpactIndicator",
+    "primaryDomain": "nonprofit_community"
+  },
+  "IngredientStockLog": {
+    "model": "IngredientStockLog",
+    "primaryDomain": "hospitality"
+  },
+  "Inquiry": {
+    "model": "Inquiry",
+    "primaryDomain": "property"
+  },
+  "InventoryAudit": {
+    "model": "InventoryAudit",
+    "primaryDomain": "retail_pos"
+  },
+  "InventoryItem": {
+    "model": "InventoryItem",
+    "primaryDomain": "retail_pos"
+  },
+  "InventoryLog": {
+    "model": "InventoryLog",
+    "primaryDomain": "retail_pos"
+  },
+  "Invoice": {
+    "model": "Invoice",
+    "primaryDomain": "finance_accounting"
+  },
+  "InvoiceItem": {
+    "model": "InvoiceItem",
+    "primaryDomain": "finance_accounting"
+  },
+  "JournalEntry": {
+    "model": "JournalEntry",
+    "primaryDomain": "finance_accounting"
+  },
+  "JournalLine": {
+    "model": "JournalLine",
+    "primaryDomain": "finance_accounting"
+  },
+  "KraConfiguration": {
+    "model": "KraConfiguration",
+    "primaryDomain": "finance_accounting"
+  },
+  "LabOrder": {
+    "model": "LabOrder",
+    "primaryDomain": "healthcare"
+  },
+  "Lead": {
+    "model": "Lead",
+    "primaryDomain": "crm_comms"
+  },
+  "LeadActivity": {
+    "model": "LeadActivity",
+    "primaryDomain": "crm_comms"
+  },
+  "LeadConversation": {
+    "model": "LeadConversation",
+    "primaryDomain": "crm_comms"
+  },
+  "LeadTask": {
+    "model": "LeadTask",
+    "primaryDomain": "crm_comms"
+  },
+  "LeaveFreeze": {
+    "model": "LeaveFreeze",
+    "primaryDomain": "hr_staff"
+  },
+  "LeavePolicy": {
+    "model": "LeavePolicy",
+    "primaryDomain": "hr_staff"
+  },
+  "LeaveRequest": {
+    "model": "LeaveRequest",
+    "primaryDomain": "hr_staff"
+  },
+  "LegalContract": {
+    "model": "LegalContract",
+    "primaryDomain": "finance_accounting"
+  },
+  "Lesson": {
+    "model": "Lesson",
+    "primaryDomain": "education"
+  },
+  "LibraryAcquisition": {
+    "model": "LibraryAcquisition",
+    "primaryDomain": "education"
+  },
+  "LibraryBook": {
+    "model": "LibraryBook",
+    "primaryDomain": "education"
+  },
+  "LibraryCategory": {
+    "model": "LibraryCategory",
+    "primaryDomain": "education"
+  },
+  "LibraryFine": {
+    "model": "LibraryFine",
+    "primaryDomain": "education"
+  },
+  "LibraryIssuance": {
+    "model": "LibraryIssuance",
+    "primaryDomain": "education"
+  },
+  "LibraryMember": {
+    "model": "LibraryMember",
+    "primaryDomain": "education"
+  },
+  "LibraryReservation": {
+    "model": "LibraryReservation",
+    "primaryDomain": "education"
+  },
+  "LibrarySupplier": {
+    "model": "LibrarySupplier",
+    "primaryDomain": "education"
+  },
+  "LibrarySupplierCategory": {
+    "model": "LibrarySupplierCategory",
+    "primaryDomain": "education"
+  },
+  "ListingCapacityPackage": {
+    "model": "ListingCapacityPackage",
+    "primaryDomain": "platform_sync"
+  },
+  "ListingCapacityPurchase": {
+    "model": "ListingCapacityPurchase",
+    "primaryDomain": "platform_sync"
+  },
+  "ListingDailyMetric": {
+    "model": "ListingDailyMetric",
+    "primaryDomain": "ai_automation"
+  },
+  "ListingEntitlementAudit": {
+    "model": "ListingEntitlementAudit",
+    "primaryDomain": "monitoring_infra"
+  },
+  "Location": {
+    "model": "Location",
+    "primaryDomain": "platform_sync"
+  },
+  "Locations": {
+    "model": "Locations",
+    "primaryDomain": "platform_sync"
+  },
+  "LoyaltyProgram": {
+    "model": "LoyaltyProgram",
+    "primaryDomain": "crm_comms"
+  },
+  "LoyaltyTransaction": {
+    "model": "LoyaltyTransaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "MarketingConnection": {
+    "model": "MarketingConnection",
+    "primaryDomain": "cms_marketing"
+  },
+  "MarketingMetricSnapshot": {
+    "model": "MarketingMetricSnapshot",
+    "primaryDomain": "cms_marketing"
+  },
+  "MarketplaceListingComment": {
+    "model": "MarketplaceListingComment",
+    "primaryDomain": "retail_pos"
+  },
+  "MarketplaceListingLike": {
+    "model": "MarketplaceListingLike",
+    "primaryDomain": "retail_pos"
+  },
+  "MarketplaceSupplyGap": {
+    "model": "MarketplaceSupplyGap",
+    "primaryDomain": "platform_sync"
+  },
+  "MediaAsset": {
+    "model": "MediaAsset",
+    "primaryDomain": "services_bookings"
+  },
+  "MediaJob": {
+    "model": "MediaJob",
+    "primaryDomain": "cms_marketing"
+  },
+  "MediaVersion": {
+    "model": "MediaVersion",
+    "primaryDomain": "cms_marketing"
+  },
+  "MembershipPlan": {
+    "model": "MembershipPlan",
+    "primaryDomain": "fitness"
+  },
+  "Message": {
+    "model": "Message",
+    "primaryDomain": "crm_comms"
+  },
+  "Module": {
+    "model": "Module",
+    "primaryDomain": "platform_sync"
+  },
+  "MonitoringAlert": {
+    "model": "MonitoringAlert",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringError": {
+    "model": "MonitoringError",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringExternalServiceCheck": {
+    "model": "MonitoringExternalServiceCheck",
+    "primaryDomain": "services_bookings"
+  },
+  "MonitoringIncident": {
+    "model": "MonitoringIncident",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringMetric": {
+    "model": "MonitoringMetric",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringMetricAggregate": {
+    "model": "MonitoringMetricAggregate",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringRequest": {
+    "model": "MonitoringRequest",
+    "primaryDomain": "monitoring_infra"
+  },
+  "MonitoringServer": {
+    "model": "MonitoringServer",
+    "primaryDomain": "monitoring_infra"
+  },
+  "NewsletterCampaign": {
+    "model": "NewsletterCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "NewsletterSubscriber": {
+    "model": "NewsletterSubscriber",
+    "primaryDomain": "crm_comms"
+  },
+  "NonprofitMember": {
+    "model": "NonprofitMember",
+    "primaryDomain": "nonprofit_community"
+  },
+  "NonprofitOrgProfile": {
+    "model": "NonprofitOrgProfile",
+    "primaryDomain": "nonprofit_community"
+  },
+  "NonprofitProgram": {
+    "model": "NonprofitProgram",
+    "primaryDomain": "nonprofit_community"
+  },
+  "Notification": {
+    "model": "Notification",
+    "primaryDomain": "crm_comms"
+  },
+  "NotificationDeliveryAttempt": {
+    "model": "NotificationDeliveryAttempt",
+    "primaryDomain": "logistics_delivery"
+  },
+  "NotificationDevice": {
+    "model": "NotificationDevice",
+    "primaryDomain": "crm_comms"
+  },
+  "NotificationPreference": {
+    "model": "NotificationPreference",
+    "primaryDomain": "crm_comms"
+  },
+  "NotificationRecipient": {
+    "model": "NotificationRecipient",
+    "primaryDomain": "crm_comms"
+  },
+  "OfferContract": {
+    "model": "OfferContract",
+    "primaryDomain": "hr_staff"
+  },
+  "OrderItem": {
+    "model": "OrderItem",
+    "primaryDomain": "retail_pos"
+  },
+  "OutreachCampaign": {
+    "model": "OutreachCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "OutreachMessageLog": {
+    "model": "OutreachMessageLog",
+    "primaryDomain": "crm_comms"
+  },
+  "Package": {
+    "model": "Package",
+    "primaryDomain": "platform_sync"
+  },
+  "PageSection": {
+    "model": "PageSection",
+    "primaryDomain": "cms_marketing"
+  },
+  "Parent": {
+    "model": "Parent",
+    "primaryDomain": "education"
+  },
+  "Patient": {
+    "model": "Patient",
+    "primaryDomain": "healthcare"
+  },
+  "PatientInvoices": {
+    "model": "PatientInvoices",
+    "primaryDomain": "healthcare"
+  },
+  "Payment": {
+    "model": "Payment",
+    "primaryDomain": "finance_accounting"
+  },
+  "PaymentException": {
+    "model": "PaymentException",
+    "primaryDomain": "finance_accounting"
+  },
+  "PaymentSettings": {
+    "model": "PaymentSettings",
+    "primaryDomain": "finance_accounting"
+  },
+  "PayrollRecord": {
+    "model": "PayrollRecord",
+    "primaryDomain": "hr_staff"
+  },
+  "Photo": {
+    "model": "Photo",
+    "primaryDomain": "cms_marketing"
+  },
+  "PhotoAlbum": {
+    "model": "PhotoAlbum",
+    "primaryDomain": "cms_marketing"
+  },
+  "Plan": {
+    "model": "Plan",
+    "primaryDomain": "finance_accounting"
+  },
+  "PlatformAIModel": {
+    "model": "PlatformAIModel",
+    "primaryDomain": "ai_automation"
+  },
+  "PlatformAIProvider": {
+    "model": "PlatformAIProvider",
+    "primaryDomain": "ai_automation"
+  },
+  "PlatformAIServiceConfig": {
+    "model": "PlatformAIServiceConfig",
+    "primaryDomain": "services_bookings"
+  },
+  "PlatformDeliveryConfig": {
+    "model": "PlatformDeliveryConfig",
+    "primaryDomain": "logistics_delivery"
+  },
+  "PlatformSocialAppConfig": {
+    "model": "PlatformSocialAppConfig",
+    "primaryDomain": "cms_marketing"
+  },
+  "Podcast": {
+    "model": "Podcast",
+    "primaryDomain": "cms_marketing"
+  },
+  "PodcastDailyMetric": {
+    "model": "PodcastDailyMetric",
+    "primaryDomain": "cms_marketing"
+  },
+  "Policy": {
+    "model": "Policy",
+    "primaryDomain": "cms_marketing"
+  },
+  "PosMpesaTransaction": {
+    "model": "PosMpesaTransaction",
+    "primaryDomain": "retail_pos"
+  },
+  "PosSession": {
+    "model": "PosSession",
+    "primaryDomain": "retail_pos"
+  },
+  "Prescription": {
+    "model": "Prescription",
+    "primaryDomain": "healthcare"
+  },
+  "Product": {
+    "model": "Product",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductAssignment": {
+    "model": "ProductAssignment",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductCategory": {
+    "model": "ProductCategory",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductInteractionEvent": {
+    "model": "ProductInteractionEvent",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductMetrics": {
+    "model": "ProductMetrics",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductReview": {
+    "model": "ProductReview",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductReviewDislike": {
+    "model": "ProductReviewDislike",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductReviewLike": {
+    "model": "ProductReviewLike",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductReviewLog": {
+    "model": "ProductReviewLog",
+    "primaryDomain": "retail_pos"
+  },
+  "ProductReviewResponse": {
+    "model": "ProductReviewResponse",
+    "primaryDomain": "retail_pos"
+  },
+  "Project": {
+    "model": "Project",
+    "primaryDomain": "services_bookings"
+  },
+  "ProjectMember": {
+    "model": "ProjectMember",
+    "primaryDomain": "services_bookings"
+  },
+  "ProjectMilestone": {
+    "model": "ProjectMilestone",
+    "primaryDomain": "services_bookings"
+  },
+  "Promotion": {
+    "model": "Promotion",
+    "primaryDomain": "retail_pos"
+  },
+  "PromotionDiscount": {
+    "model": "PromotionDiscount",
+    "primaryDomain": "retail_pos"
+  },
+  "Property": {
+    "model": "Property",
+    "primaryDomain": "property"
+  },
+  "PropertyCategory": {
+    "model": "PropertyCategory",
+    "primaryDomain": "property"
+  },
+  "PropertyDeposit": {
+    "model": "PropertyDeposit",
+    "primaryDomain": "property"
+  },
+  "PropertyExpense": {
+    "model": "PropertyExpense",
+    "primaryDomain": "property"
+  },
+  "PropertyInspection": {
+    "model": "PropertyInspection",
+    "primaryDomain": "property"
+  },
+  "PropertyLease": {
+    "model": "PropertyLease",
+    "primaryDomain": "property"
+  },
+  "PropertyOwner": {
+    "model": "PropertyOwner",
+    "primaryDomain": "property"
+  },
+  "PropertyType": {
+    "model": "PropertyType",
+    "primaryDomain": "property"
+  },
+  "PurchaseOrder": {
+    "model": "PurchaseOrder",
+    "primaryDomain": "retail_pos"
+  },
+  "PurchaseOrderItem": {
+    "model": "PurchaseOrderItem",
+    "primaryDomain": "retail_pos"
+  },
+  "Question": {
+    "model": "Question",
+    "primaryDomain": "cms_marketing"
+  },
+  "Quotation": {
+    "model": "Quotation",
+    "primaryDomain": "retail_pos"
+  },
+  "QuotationItem": {
+    "model": "QuotationItem",
+    "primaryDomain": "retail_pos"
+  },
+  "RecentlyViewed": {
+    "model": "RecentlyViewed",
+    "primaryDomain": "retail_pos"
+  },
+  "RecipeItem": {
+    "model": "RecipeItem",
+    "primaryDomain": "hospitality"
+  },
+  "Referral": {
+    "model": "Referral",
+    "primaryDomain": "healthcare"
+  },
+  "RegisteredDevice": {
+    "model": "RegisteredDevice",
+    "primaryDomain": "platform_sync"
+  },
+  "Request": {
+    "model": "Request",
+    "primaryDomain": "services_bookings"
+  },
+  "RestaurantArea": {
+    "model": "RestaurantArea",
+    "primaryDomain": "hospitality"
+  },
+  "RestaurantIngredient": {
+    "model": "RestaurantIngredient",
+    "primaryDomain": "hospitality"
+  },
+  "RestaurantReservation": {
+    "model": "RestaurantReservation",
+    "primaryDomain": "hospitality"
+  },
+  "RestaurantTable": {
+    "model": "RestaurantTable",
+    "primaryDomain": "hospitality"
+  },
+  "Return": {
+    "model": "Return",
+    "primaryDomain": "retail_pos"
+  },
+  "Review": {
+    "model": "Review",
+    "primaryDomain": "crm_comms"
+  },
+  "RiderEarning": {
+    "model": "RiderEarning",
+    "primaryDomain": "logistics_delivery"
+  },
+  "RiderPayout": {
+    "model": "RiderPayout",
+    "primaryDomain": "logistics_delivery"
+  },
+  "RiderProfile": {
+    "model": "RiderProfile",
+    "primaryDomain": "logistics_delivery"
+  },
+  "RiderVehicle": {
+    "model": "RiderVehicle",
+    "primaryDomain": "travel_transport"
+  },
+  "Role": {
+    "model": "Role",
+    "primaryDomain": "hr_staff"
+  },
+  "RouteAccessAuditLog": {
+    "model": "RouteAccessAuditLog",
+    "primaryDomain": "travel_transport"
+  },
+  "RouteAccessConfig": {
+    "model": "RouteAccessConfig",
+    "primaryDomain": "travel_transport"
+  },
+  "RoutePolicySnapshot": {
+    "model": "RoutePolicySnapshot",
+    "primaryDomain": "travel_transport"
+  },
+  "RouteRegistryEntry": {
+    "model": "RouteRegistryEntry",
+    "primaryDomain": "travel_transport"
+  },
+  "SEO": {
+    "model": "SEO",
+    "primaryDomain": "cms_marketing"
+  },
+  "SalaryHistory": {
+    "model": "SalaryHistory",
+    "primaryDomain": "platform_sync"
+  },
+  "SalesAgent": {
+    "model": "SalesAgent",
+    "primaryDomain": "hr_staff"
+  },
+  "SalesSummary": {
+    "model": "SalesSummary",
+    "primaryDomain": "platform_sync"
+  },
+  "SchoolFeePaymentLink": {
+    "model": "SchoolFeePaymentLink",
+    "primaryDomain": "education"
+  },
+  "SeoBlog": {
+    "model": "SeoBlog",
+    "primaryDomain": "cms_marketing"
+  },
+  "Service": {
+    "model": "Service",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceAddon": {
+    "model": "ServiceAddon",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceBooking": {
+    "model": "ServiceBooking",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceBookingItem": {
+    "model": "ServiceBookingItem",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceJobCard": {
+    "model": "ServiceJobCard",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceJobCardLineItem": {
+    "model": "ServiceJobCardLineItem",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceQueueTicket": {
+    "model": "ServiceQueueTicket",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceRecurrenceRule": {
+    "model": "ServiceRecurrenceRule",
+    "primaryDomain": "services_bookings"
+  },
+  "ServiceResource": {
+    "model": "ServiceResource",
+    "primaryDomain": "services_bookings"
+  },
+  "Session": {
+    "model": "Session",
+    "primaryDomain": "platform_sync"
+  },
+  "Settings": {
+    "model": "Settings",
+    "primaryDomain": "platform_sync"
+  },
+  "ShippingSettings": {
+    "model": "ShippingSettings",
+    "primaryDomain": "logistics_delivery"
+  },
+  "Showing": {
+    "model": "Showing",
+    "primaryDomain": "property"
+  },
+  "SmsConfiguration": {
+    "model": "SmsConfiguration",
+    "primaryDomain": "crm_comms"
+  },
+  "SocialAccount": {
+    "model": "SocialAccount",
+    "primaryDomain": "cms_marketing"
+  },
+  "SocialBrandProfile": {
+    "model": "SocialBrandProfile",
+    "primaryDomain": "cms_marketing"
+  },
+  "SocialCampaign": {
+    "model": "SocialCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "SocialIntegration": {
+    "model": "SocialIntegration",
+    "primaryDomain": "cms_marketing"
+  },
+  "SocialLink": {
+    "model": "SocialLink",
+    "primaryDomain": "cms_marketing"
+  },
+  "SocialMediaPost": {
+    "model": "SocialMediaPost",
+    "primaryDomain": "retail_pos"
+  },
+  "SocialPublication": {
+    "model": "SocialPublication",
+    "primaryDomain": "cms_marketing"
+  },
+  "Sponsor": {
+    "model": "Sponsor",
+    "primaryDomain": "nonprofit_community"
+  },
+  "StaffAttendanceAuditLog": {
+    "model": "StaffAttendanceAuditLog",
+    "primaryDomain": "hr_staff"
+  },
+  "StaffAttendanceRecord": {
+    "model": "StaffAttendanceRecord",
+    "primaryDomain": "education"
+  },
+  "StaffLeave": {
+    "model": "StaffLeave",
+    "primaryDomain": "hr_staff"
+  },
+  "StaffPayroll": {
+    "model": "StaffPayroll",
+    "primaryDomain": "hr_staff"
+  },
+  "StaffPerformanceReview": {
+    "model": "StaffPerformanceReview",
+    "primaryDomain": "hr_staff"
+  },
+  "StaffProfile": {
+    "model": "StaffProfile",
+    "primaryDomain": "hr_staff"
+  },
+  "StaffSchedule": {
+    "model": "StaffSchedule",
+    "primaryDomain": "hr_staff"
+  },
+  "StockAllocation": {
+    "model": "StockAllocation",
+    "primaryDomain": "retail_pos"
+  },
+  "StockTransfer": {
+    "model": "StockTransfer",
+    "primaryDomain": "retail_pos"
+  },
+  "StockTransferItem": {
+    "model": "StockTransferItem",
+    "primaryDomain": "retail_pos"
+  },
+  "StoreCategory": {
+    "model": "StoreCategory",
+    "primaryDomain": "platform_sync"
+  },
+  "StoreDailyMetric": {
+    "model": "StoreDailyMetric",
+    "primaryDomain": "ai_automation"
+  },
+  "StoreDeliveryConfig": {
+    "model": "StoreDeliveryConfig",
+    "primaryDomain": "logistics_delivery"
+  },
+  "StorePrinter": {
+    "model": "StorePrinter",
+    "primaryDomain": "platform_sync"
+  },
+  "StorePrinterAssignment": {
+    "model": "StorePrinterAssignment",
+    "primaryDomain": "platform_sync"
+  },
+  "StoreQualityAudit": {
+    "model": "StoreQualityAudit",
+    "primaryDomain": "platform_sync"
+  },
+  "StoreQualityIssue": {
+    "model": "StoreQualityIssue",
+    "primaryDomain": "platform_sync"
+  },
+  "StoreQualityTestRun": {
+    "model": "StoreQualityTestRun",
+    "primaryDomain": "platform_sync"
+  },
+  "StoreSettlementBalance": {
+    "model": "StoreSettlementBalance",
+    "primaryDomain": "finance_accounting"
+  },
+  "Student": {
+    "model": "Student",
+    "primaryDomain": "education"
+  },
+  "StudentAcademicLevel": {
+    "model": "StudentAcademicLevel",
+    "primaryDomain": "education"
+  },
+  "StudentFeeRecord": {
+    "model": "StudentFeeRecord",
+    "primaryDomain": "education"
+  },
+  "Subscription": {
+    "model": "Subscription",
+    "primaryDomain": "finance_accounting"
+  },
+  "SubscriptionCompany": {
+    "model": "SubscriptionCompany",
+    "primaryDomain": "finance_accounting"
+  },
+  "SubscriptionPayment": {
+    "model": "SubscriptionPayment",
+    "primaryDomain": "finance_accounting"
+  },
+  "Supplier": {
+    "model": "Supplier",
+    "primaryDomain": "retail_pos"
+  },
+  "SupplierBill": {
+    "model": "SupplierBill",
+    "primaryDomain": "retail_pos"
+  },
+  "SupplierPayment": {
+    "model": "SupplierPayment",
+    "primaryDomain": "retail_pos"
+  },
+  "SupportCategory": {
+    "model": "SupportCategory",
+    "primaryDomain": "crm_comms"
+  },
+  "SupportDepartment": {
+    "model": "SupportDepartment",
+    "primaryDomain": "hr_staff"
+  },
+  "SupportTicket": {
+    "model": "SupportTicket",
+    "primaryDomain": "services_bookings"
+  },
+  "SyncChangeLog": {
+    "model": "SyncChangeLog",
+    "primaryDomain": "platform_sync"
+  },
+  "SyncConflictRecord": {
+    "model": "SyncConflictRecord",
+    "primaryDomain": "platform_sync"
+  },
+  "SyncOperationReceipt": {
+    "model": "SyncOperationReceipt",
+    "primaryDomain": "retail_pos"
+  },
+  "SyncSequenceCounter": {
+    "model": "SyncSequenceCounter",
+    "primaryDomain": "platform_sync"
+  },
+  "TableSession": {
+    "model": "TableSession",
+    "primaryDomain": "hospitality"
+  },
+  "TableTransferAudit": {
+    "model": "TableTransferAudit",
+    "primaryDomain": "hospitality"
+  },
+  "Tag": {
+    "model": "Tag",
+    "primaryDomain": "cms_marketing"
+  },
+  "Target": {
+    "model": "Target",
+    "primaryDomain": "cms_marketing"
+  },
+  "Task": {
+    "model": "Task",
+    "primaryDomain": "platform_sync"
+  },
+  "TenantAccessWhitelist": {
+    "model": "TenantAccessWhitelist",
+    "primaryDomain": "property"
+  },
+  "Term": {
+    "model": "Term",
+    "primaryDomain": "education"
+  },
+  "Testimonial": {
+    "model": "Testimonial",
+    "primaryDomain": "crm_comms"
+  },
+  "TicketAuditLog": {
+    "model": "TicketAuditLog",
+    "primaryDomain": "services_bookings"
+  },
+  "TicketMessage": {
+    "model": "TicketMessage",
+    "primaryDomain": "services_bookings"
+  },
+  "TourDeparture": {
+    "model": "TourDeparture",
+    "primaryDomain": "travel_transport"
+  },
+  "TourPackage": {
+    "model": "TourPackage",
+    "primaryDomain": "travel_transport"
+  },
+  "TourReview": {
+    "model": "TourReview",
+    "primaryDomain": "travel_transport"
+  },
+  "Transaction": {
+    "model": "Transaction",
+    "primaryDomain": "finance_accounting"
+  },
+  "TransactionLedger": {
+    "model": "TransactionLedger",
+    "primaryDomain": "finance_accounting"
+  },
+  "TransportAssignment": {
+    "model": "TransportAssignment",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportDriver": {
+    "model": "TransportDriver",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportFuelLog": {
+    "model": "TransportFuelLog",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportIncident": {
+    "model": "TransportIncident",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportMaintenance": {
+    "model": "TransportMaintenance",
+    "primaryDomain": "property"
+  },
+  "TransportRoute": {
+    "model": "TransportRoute",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportShift": {
+    "model": "TransportShift",
+    "primaryDomain": "travel_transport"
+  },
+  "TransportVehicle": {
+    "model": "TransportVehicle",
+    "primaryDomain": "travel_transport"
+  },
+  "User": {
+    "model": "User",
+    "primaryDomain": "platform_sync"
+  },
+  "UserActivity": {
+    "model": "UserActivity",
+    "primaryDomain": "platform_sync"
+  },
+  "UserProgress": {
+    "model": "UserProgress",
+    "primaryDomain": "platform_sync"
+  },
+  "UserRole": {
+    "model": "UserRole",
+    "primaryDomain": "hr_staff"
+  },
+  "Variant": {
+    "model": "Variant",
+    "primaryDomain": "retail_pos"
+  },
+  "VerificationToken": {
+    "model": "VerificationToken",
+    "primaryDomain": "platform_sync"
+  },
+  "Video": {
+    "model": "Video",
+    "primaryDomain": "cms_marketing"
+  },
+  "VideoAlbum": {
+    "model": "VideoAlbum",
+    "primaryDomain": "cms_marketing"
+  },
+  "VisitorPass": {
+    "model": "VisitorPass",
+    "primaryDomain": "services_bookings"
+  },
+  "VolunteerAssignment": {
+    "model": "VolunteerAssignment",
+    "primaryDomain": "nonprofit_community"
+  },
+  "VolunteerOpportunity": {
+    "model": "VolunteerOpportunity",
+    "primaryDomain": "nonprofit_community"
+  },
+  "VolunteerProfile": {
+    "model": "VolunteerProfile",
+    "primaryDomain": "nonprofit_community"
+  },
+  "Website": {
+    "model": "Website",
+    "primaryDomain": "cms_marketing"
+  },
+  "WebsitePage": {
+    "model": "WebsitePage",
+    "primaryDomain": "cms_marketing"
+  },
+  "WebsiteRevision": {
+    "model": "WebsiteRevision",
+    "primaryDomain": "cms_marketing"
+  },
+  "WebsiteSection": {
+    "model": "WebsiteSection",
+    "primaryDomain": "cms_marketing"
+  },
+  "WhatsAppAIConfig": {
+    "model": "WhatsAppAIConfig",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppAIToolCall": {
+    "model": "WhatsAppAIToolCall",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppAIUsage": {
+    "model": "WhatsAppAIUsage",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppAccount": {
+    "model": "WhatsAppAccount",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppAgent": {
+    "model": "WhatsAppAgent",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppAutomation": {
+    "model": "WhatsAppAutomation",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppCampaign": {
+    "model": "WhatsAppCampaign",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppCampaignRecipient": {
+    "model": "WhatsAppCampaignRecipient",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppContact": {
+    "model": "WhatsAppContact",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppConversation": {
+    "model": "WhatsAppConversation",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppKnowledgeBase": {
+    "model": "WhatsAppKnowledgeBase",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppKnowledgeDocument": {
+    "model": "WhatsAppKnowledgeDocument",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppMessage": {
+    "model": "WhatsAppMessage",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppTemplate": {
+    "model": "WhatsAppTemplate",
+    "primaryDomain": "crm_comms"
+  },
+  "WhatsAppWebhookEvent": {
+    "model": "WhatsAppWebhookEvent",
+    "primaryDomain": "services_bookings"
+  },
+  "Wishlist": {
+    "model": "Wishlist",
+    "primaryDomain": "retail_pos"
+  },
+  "WishlistItem": {
+    "model": "WishlistItem",
+    "primaryDomain": "retail_pos"
+  },
+  "WithdrawalRequest": {
+    "model": "WithdrawalRequest",
+    "primaryDomain": "finance_accounting"
+  },
+  "Writer": {
+    "model": "Writer",
+    "primaryDomain": "cms_marketing"
+  },
+  "candidate": {
+    "model": "candidate",
+    "primaryDomain": "hr_staff"
+  },
+  "marketplaceListings": {
+    "model": "marketplaceListings",
+    "primaryDomain": "retail_pos"
+  }
+}
