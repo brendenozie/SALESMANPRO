@@ -5,12 +5,12 @@ import { formatResponse } from "@/lib/formatResponse";
 
 
 import { NextResponse } from "next/server";
-async function fetchStoreCategories(req: Request) {
+async function fetchStoreCategories(req: Request, context: { companyId?: string } = {}) {
   // NOTE: Manual authentication and try/catch are no longer needed.
 
   const { searchParams } = new URL(req.url);
 
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || searchParams.get("companyId");
   // Page is the only relevant pagination parameter in the core logic
   const page = parseInt(searchParams.get("page") || "0", 10);
 
@@ -102,4 +102,4 @@ async function fetchStoreCategories(req: Request) {
 }
 
 // Wrap the core logic with the API handler for robust behavior.
-export const GET = withApiHandler(fetchStoreCategories);
+export const GET = withApiHandler(fetchStoreCategories, { requireTenant: true });

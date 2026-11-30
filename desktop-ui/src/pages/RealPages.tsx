@@ -28,18 +28,28 @@ function buildNormalizedCategories(
     if (!name) return;
     const key = name.toLowerCase();
     const catId = String(raw?.categoryId || nested?.id || raw?.id || name);
-    const subs = Array.isArray(raw?.subcategories) && raw.subcategories.length > 0
+    const rawSubs = Array.isArray(raw?.subcategories) && raw.subcategories.length > 0
       ? raw.subcategories
       : Array.isArray(nested?.subcategories)
         ? nested.subcategories
         : [];
-    const brands = Array.isArray(raw?.allBrands) && raw.allBrands.length > 0
+    const subs = rawSubs
+      .map((s: any) =>
+        typeof s === "string"
+          ? { id: s, name: s, slug: s.toLowerCase().replace(/[^a-z0-9]+/g, "-") }
+          : s && typeof s === "object" && s.name
+            ? s
+            : null
+      )
+      .filter(Boolean);
+    const rawBrands = Array.isArray(raw?.allBrands) && raw.allBrands.length > 0
       ? raw.allBrands
       : Array.isArray(raw?.brands) && raw.brands.length > 0
         ? raw.brands
         : Array.isArray(nested?.allBrands)
           ? nested.allBrands
           : [];
+    const brands = rawBrands.filter((b: any) => typeof b === "string" && b.trim().length > 0);
 
     if (!catMap.has(key)) {
       catMap.set(key, {

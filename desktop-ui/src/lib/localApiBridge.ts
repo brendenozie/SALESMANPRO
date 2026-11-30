@@ -210,7 +210,18 @@ export function installLocalApiBridge() {
         if (cats.length === 0) {
           const fallbackRes = await originalFetch(`${cfg.apiBase}/api/local/snapshots/productCategories`, { headers: localHeaders });
           const fallbackData = await fallbackRes.json();
-          cats = Array.isArray(fallbackData.items) ? fallbackData.items : [];
+          const rawCats = Array.isArray(fallbackData.items) ? fallbackData.items : [];
+          cats = rawCats.map((c: any) => ({
+            ...c,
+            subcategories: Array.isArray(c.subcategories)
+              ? c.subcategories.map((s: any) => (typeof s === "string" ? s : s?.name || "")).filter(Boolean)
+              : [],
+            brands: Array.isArray(c.brands)
+              ? c.brands
+              : Array.isArray(c.allBrands)
+                ? c.allBrands
+                : [],
+          }));
         }
         return jsonResponse({ success: true, categories: cats, count: cats.length }, res.status);
       }
