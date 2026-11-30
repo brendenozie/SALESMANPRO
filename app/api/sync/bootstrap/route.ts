@@ -141,7 +141,7 @@ export const POST = withApiHandler(async (req, context) => {
               discount: true,
               finalPrice: true,
               productCategoryId: true,
-              ProductCategory: {
+              productCategory: {
                 select: { id: true, name: true },
               },
             },
@@ -174,7 +174,7 @@ export const POST = withApiHandler(async (req, context) => {
               isAvailable: true,
               productCategoryId: true,
               updatedAt: true,
-              ProductCategory: {
+              productCategory: {
                 select: { id: true, name: true },
               },
             },
@@ -286,7 +286,7 @@ export const POST = withApiHandler(async (req, context) => {
         cloudAuthoritativeStock: authoritativeStock,
         allocatedOfflineStock,
         reorderThreshold: inv?.reorderThreshold ?? 5,
-        category: item.product?.ProductCategory?.name || "General",
+        category: item.product?.productCategory?.name || "General",
         categoryId: item.product?.productCategoryId || null,
         image: Array.isArray(item.mainImage)
           ? item.mainImage[0]
@@ -329,7 +329,7 @@ export const POST = withApiHandler(async (req, context) => {
           cloudAuthoritativeStock: authoritativeStock,
           allocatedOfflineStock: null,
           reorderThreshold: inv.reorderThreshold ?? 5,
-          category: inv.product.ProductCategory?.name || "General",
+          category: inv.product.productCategory?.name || "General",
           categoryId: inv.product.productCategoryId || null,
           image: null,
           options: [],

@@ -59,8 +59,11 @@ import { SyncAndHardwarePage } from "./pages/SyncAndHardwarePage";
 
 function AdminShell({ children }: { children: React.ReactNode }) {
   const { session, switchCompany } = useRuntime();
-  const { slug } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const slugMatch = location.pathname.match(/^\/admin\/([^/]+)/i);
+  const slug = slugMatch ? decodeURIComponent(slugMatch[1]) : undefined;
 
   const companies = session?.companies && session.companies.length > 0
     ? session.companies
