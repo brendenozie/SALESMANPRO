@@ -1,19 +1,47 @@
 import prisma from "@/server/db/prismadb";
+import { getUnifiedGhubaCategories } from "@/lib/marketplace/ghubaCategoriesService";
 
 interface SnapshotQuerySpec {
   key: string;
   delegates: string[];
   take?: number;
   orderByField?: string;
+  include?: Record<string, any>;
+  includeGlobal?: boolean;
 }
 
 const UNIVERSAL_SPECS: SnapshotQuerySpec[] = [
   // Core Store / Org / Finance
-  { key: "categories", delegates: ["storeCategory", "StoreCategory"], take: 300 },
-  { key: "productCategories", delegates: ["productCategory", "ProductCategory"], take: 300 },
-  { key: "branches", delegates: ["companyLocation", "CompanyLocation"], take: 150 },
+  {
+    key: "categories",
+    delegates: ["storeCategory", "StoreCategory"],
+    take: 300,
+    include: {
+      category: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          image: true,
+          icon: true,
+          allBrands: true,
+          tags: true,
+          subcategories: true,
+          attributes: true,
+        },
+      },
+    },
+  },
+  { key: "productCategories", delegates: ["productCategory", "ProductCategory"], take: 500, includeGlobal: true },
+  {
+    key: "branches",
+    delegates: ["companyLocation", "CompanyLocation"],
+    take: 150,
+    include: { location: true },
+  },
   { key: "locations", delegates: ["locations", "Locations", "location"], take: 150 },
   { key: "staff", delegates: ["staffProfile", "StaffProfile"], take: 300 },
+  { key: "salesAgents", delegates: ["salesAgent", "SalesAgent"], take: 200 },
   { key: "users", delegates: ["user", "User"], take: 300 },
   { key: "roles", delegates: ["role", "Role"], take: 150 },
   { key: "suppliers", delegates: ["supplier", "Supplier"], take: 300 },
@@ -238,12 +266,16 @@ async function safeFind(
     if (!model || typeof model.findMany !== "function") continue;
 
     for (const tenantField of ["companyId", "schoolId", "storeId"] as const) {
-      const where = { [tenantField]: companyId };
+      const where =
+        spec.includeGlobal && tenantField === "companyId"
+          ? { OR: [{ companyId }, { companyId: null }] }
+          : { [tenantField]: companyId };
       try {
         const [rows, totalCount] = await Promise.all([
           model.findMany({
             where,
             take,
+            ...(spec.include ? { include: spec.include } : {}),
             orderBy: { id: "asc" },
             ...cursorArgs,
           }),
@@ -267,6 +299,7 @@ async function safeFind(
             model.findMany({
               where,
               take,
+              ...(spec.include ? { include: spec.include } : {}),
               ...cursorArgs,
             }),
             typeof model.count === "function"
@@ -385,6 +418,24 @@ export async function fetchCompanyDomainSnapshots(
         counts[item.key] = item.rows.length;
         totalRecords += item.rows.length;
       }
+    }
+  }
+
+  // Provision unified Ghuba Marketplace taxonomy (categories, subcategories, brands, models, attribute schemas)
+  const wantGhubaCategories =
+    !options?.collection || options.collection.trim().toLowerCase() === "ghubacategories";
+  if (wantGhubaCategories) {
+    try {
+      const { categories: ghubaCats } = await getUnifiedGhubaCategories();
+      expectedCounts["ghubaCategories"] = ghubaCats.length;
+      completeness["ghubaCategories"] = true;
+      if (ghubaCats.length > 0) {
+        snapshots["ghubaCategories"] = ghubaCats;
+        counts["ghubaCategories"] = ghubaCats.length;
+        totalRecords += ghubaCats.length;
+      }
+    } catch (err) {
+      console.warn("[Snapshot] ghubaCategories provision failed:", err);
     }
   }
 

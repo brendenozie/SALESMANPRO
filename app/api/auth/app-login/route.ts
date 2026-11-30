@@ -475,6 +475,9 @@ export async function POST(req: NextRequest) {
       const staffDestination = staffDestResult.destination;
 
       const serializedStaffCompany = serializeAppCompany(resolvedCompany);
+      const { companies: staffCompanies } = await resolveUserCompanies(user.id, effectiveCompanyId).catch(() => ({
+        companies: serializedStaffCompany ? [serializedStaffCompany] : [],
+      }));
       return NextResponse.json(
         {
           success: true,
@@ -497,7 +500,7 @@ export async function POST(req: NextRequest) {
           },
           destination: staffDestination,
           company: serializedStaffCompany,
-          companies: serializedStaffCompany ? [serializedStaffCompany] : [],
+          companies: staffCompanies.length > 0 ? staffCompanies : serializedStaffCompany ? [serializedStaffCompany] : [],
           stores,
           activeStoreId,
           posSession: activePosSession

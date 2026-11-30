@@ -144,7 +144,24 @@ export async function resolveUserCompanies(
     if (preferred) addRaw(preferred);
   }
 
-  const [ownedCompanies, staffMemberships, agentMemberships] = await Promise.all([
+  const [
+    userRecord,
+    ownedCompanies,
+    staffMemberships,
+    agentMemberships,
+    educatorMemberships,
+    headTeacherMemberships,
+    driverMemberships,
+    doctorMemberships,
+    hostelStaffMemberships,
+    propertyOwnerMemberships,
+  ] = await Promise.all([
+    prisma.user
+      .findUnique({
+        where: { id: userId },
+        select: { companyId: true },
+      })
+      .catch(() => null),
     prisma.company
       .findMany({
         where: { userId, deletedAt: null },
@@ -155,7 +172,7 @@ export async function resolveUserCompanies(
       .catch(() => []),
     prisma.staffProfile
       .findMany({
-        where: { userId, employmentStatus: "ACTIVE" },
+        where: { userId, employmentStatus: { notIn: ["TERMINATED", "SUSPENDED", "RESIGNED"] as any } },
         include: { company: { select: APP_COMPANY_SELECT } },
         take: 25,
       })
@@ -167,11 +184,81 @@ export async function resolveUserCompanies(
         take: 25,
       })
       .catch(() => []),
+    prisma.educator
+      .findMany({
+        where: { userId },
+        include: { Company: { select: APP_COMPANY_SELECT } },
+        take: 25,
+      })
+      .catch(() => []),
+    prisma.headTeacher
+      .findMany({
+        where: { userId },
+        include: { Company: { select: APP_COMPANY_SELECT } },
+        take: 25,
+      })
+      .catch(() => []),
+    prisma.transportDriver
+      .findMany({
+        where: { userId, status: { not: "SUSPENDED" } },
+        include: { company: { select: APP_COMPANY_SELECT } },
+        take: 25,
+      })
+      .catch(() => []),
+    prisma.doctor
+      .findMany({
+        where: { userId },
+        include: { Company: { select: APP_COMPANY_SELECT } },
+        take: 25,
+      })
+      .catch(() => []),
+    prisma.hostelStaff
+      .findMany({
+        where: { userId },
+        include: { company: { select: APP_COMPANY_SELECT } },
+        take: 25,
+      })
+      .catch(() => []),
+    prisma.propertyOwner
+      .findMany({
+        where: { userId, isActive: true },
+        select: { companyId: true },
+        take: 25,
+      })
+      .catch(() => []),
   ]);
+
+  if (userRecord?.companyId && !byId.has(userRecord.companyId)) {
+    const directCompany = await prisma.company
+      .findUnique({
+        where: { id: userRecord.companyId },
+        select: APP_COMPANY_SELECT,
+      })
+      .catch(() => null);
+    if (directCompany) addRaw(directCompany);
+  }
 
   for (const c of ownedCompanies) addRaw(c);
   for (const s of staffMemberships) addRaw((s as any)?.company);
   for (const a of agentMemberships) addRaw((a as any)?.company);
+  for (const e of educatorMemberships) addRaw((e as any)?.Company);
+  for (const h of headTeacherMemberships) addRaw((h as any)?.Company);
+  for (const d of driverMemberships) addRaw((d as any)?.company);
+  for (const doc of doctorMemberships) addRaw((doc as any)?.Company);
+  for (const hs of hostelStaffMemberships) addRaw((hs as any)?.company);
+
+  const missingOwnerCompanyIds = propertyOwnerMemberships
+    .map((po) => po.companyId)
+    .filter((cid) => cid && !byId.has(cid));
+  if (missingOwnerCompanyIds.length > 0) {
+    const ownerCompanies = await prisma.company
+      .findMany({
+        where: { id: { in: missingOwnerCompanyIds }, deletedAt: null },
+        select: APP_COMPANY_SELECT,
+      })
+      .catch(() => []);
+    for (const oc of ownerCompanies) addRaw(oc);
+  }
 
   const companies = Array.from(byId.values());
   const primaryCompany =

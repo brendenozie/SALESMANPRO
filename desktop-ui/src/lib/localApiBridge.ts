@@ -203,6 +203,64 @@ export function installLocalApiBridge() {
       if (apiPath.startsWith("/api/services/queue/public")) {
         return jsonResponse({ success: true, storeName: "SalesmanPro Store", nowServing: [], waiting: [] });
       }
+      if (method === "GET" && apiPath.startsWith("/api/ghuba/seller/categories")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/snapshots/ghubaCategories`, { headers: localHeaders });
+        const data = await res.json();
+        let cats = Array.isArray(data.items) ? data.items : [];
+        if (cats.length === 0) {
+          const fallbackRes = await originalFetch(`${cfg.apiBase}/api/local/snapshots/productCategories`, { headers: localHeaders });
+          const fallbackData = await fallbackRes.json();
+          cats = Array.isArray(fallbackData.items) ? fallbackData.items : [];
+        }
+        return jsonResponse({ success: true, categories: cats, count: cats.length }, res.status);
+      }
+
+      if (method === "GET" && apiPath.startsWith("/api/admin/get-store-categories")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/snapshots/categories`, { headers: localHeaders });
+        const data = await res.json();
+        const results = Array.isArray(data.items) ? data.items : [];
+        return jsonResponse({
+          success: true,
+          data: {
+            InfoResponse: { count: results.length, next: null, prev: null, pages: 1 },
+            results,
+          },
+        }, res.status);
+      }
+
+      if (method === "GET" && apiPath.startsWith("/api/admin/get-all-categories")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/snapshots/productCategories`, { headers: localHeaders });
+        const data = await res.json();
+        const results = Array.isArray(data.items) ? data.items : [];
+        return jsonResponse({
+          success: true,
+          data: {
+            InfoResponse: { count: results.length, next: 0, prev: 0, pages: 1 },
+            results,
+          },
+        }, res.status);
+      }
+
+      if (method === "POST" && apiPath.startsWith("/api/admin/post-product")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/entities/products`, {
+          method: "POST",
+          headers: localHeaders,
+          body: typeof init?.body === "string" ? init.body : "{}",
+        });
+        const data = await res.json();
+        return jsonResponse({ success: data.success !== false, product: data.item, data: data.item, offlineCommitted: true }, res.status);
+      }
+
+      if (method === "POST" && apiPath.startsWith("/api/admin/post-market-list")) {
+        const res = await originalFetch(`${cfg.apiBase}/api/local/entities/marketplaceListings`, {
+          method: "POST",
+          headers: localHeaders,
+          body: typeof init?.body === "string" ? init.body : "{}",
+        });
+        const data = await res.json();
+        return jsonResponse({ success: data.success !== false, listing: data.item, data: data.item, offlineCommitted: true }, res.status);
+      }
+
       if (method === "GET" && (apiPath.startsWith("/api/admin/post-market-list") || apiPath.startsWith("/api/marketplace"))) {
         const res = await originalFetch(`${cfg.apiBase}/api/local/pos/products`, { headers: localHeaders });
         const data = await res.json();
@@ -274,6 +332,8 @@ export function installLocalApiBridge() {
         [/^\/api\/(admin\/)?hostel-?fees/i, "hostelFees"],
         [/^\/api\/(admin\/)?hostels?/i, "hostelBlocks"],
         [/^\/api\/(admin\/)?(staff-members|staff)/i, "staff"],
+        [/^\/api\/(admin\/)?sales-?agents/i, "salesAgents"],
+        [/^\/api\/ghuba\/seller\/listings/i, "marketplaceListings"],
         [/^\/api\/(admin\/)?roles/i, "roles"],
         [/^\/api\/(admin\/)?schedules/i, "staffSchedules"],
         [/^\/api\/(admin\/)?leave/i, "leaveRequests"],

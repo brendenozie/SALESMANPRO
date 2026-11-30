@@ -143,16 +143,53 @@ export async function resolveAuthorizedCompany(
         return { authorized: true, companyId: canonicalCompanyId, status: 200 };
       }
 
-      // Check staff profile
-      const staff = await prisma.staffProfile.findFirst({
-        where: {
-          userId: user.id,
-          companyId: canonicalCompanyId,
-        },
-        select: { id: true, companyId: true },
-      });
+      // Check staff profile or any vertical role membership on this company
+      const [
+        staff,
+        salesAgent,
+        educator,
+        headTeacher,
+        driver,
+        doctor,
+        hostelStaff,
+        propertyOwner,
+      ] = await Promise.all([
+        prisma.staffProfile
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true, companyId: true } })
+          .catch(() => null),
+        prisma.salesAgent
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, isActive: true }, select: { id: true } })
+          .catch(() => null),
+        prisma.educator
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+          .catch(() => null),
+        prisma.headTeacher
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+          .catch(() => null),
+        prisma.transportDriver
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+          .catch(() => null),
+        prisma.doctor
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+          .catch(() => null),
+        prisma.hostelStaff
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+          .catch(() => null),
+        prisma.propertyOwner
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, isActive: true }, select: { id: true } })
+          .catch(() => null),
+      ]);
 
-      if (staff && staff.companyId === canonicalCompanyId) {
+      if (
+        (staff && staff.companyId === canonicalCompanyId) ||
+        salesAgent ||
+        educator ||
+        headTeacher ||
+        driver ||
+        doctor ||
+        hostelStaff ||
+        propertyOwner
+      ) {
         return { authorized: true, companyId: canonicalCompanyId, status: 200 };
       }
 

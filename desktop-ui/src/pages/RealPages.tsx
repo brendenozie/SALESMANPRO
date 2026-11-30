@@ -7,11 +7,94 @@ const MarketplaceClientInventoryClient = React.lazy(
   () => import("@/app/admin/[slug]/mymarketplace/ClientInventoryClient")
 );
 import { localFetch, DashboardSummary, ProductItem, openCloudWeb } from "../lib/localApi";
+import { useDomainSnapshots, DomainSnapshotMap } from "../lib/domainSnapshots";
 import { useRuntime } from "../context/RuntimeContext";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DashboardPage } from "./DashboardPage";
 import { PosPage } from "./PosPage";
 import { InventoryPage } from "./InventoryPage";
+
+function buildNormalizedCategories(
+  snapshots: DomainSnapshotMap,
+  products: ProductItem[],
+  companyId: string,
+  includeGhubaFallback = false
+) {
+  const catMap = new Map<string, any>();
+
+  const upsertCat = (raw: any, sourceOrder = 0) => {
+    const nested = raw?.category && typeof raw.category === "object" ? raw.category : null;
+    const name = (raw?.displayName || nested?.name || raw?.name || raw?.categoryName || "").trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    const catId = String(raw?.categoryId || nested?.id || raw?.id || name);
+    const subs = Array.isArray(raw?.subcategories) && raw.subcategories.length > 0
+      ? raw.subcategories
+      : Array.isArray(nested?.subcategories)
+        ? nested.subcategories
+        : [];
+    const brands = Array.isArray(raw?.allBrands) && raw.allBrands.length > 0
+      ? raw.allBrands
+      : Array.isArray(raw?.brands) && raw.brands.length > 0
+        ? raw.brands
+        : Array.isArray(nested?.allBrands)
+          ? nested.allBrands
+          : [];
+
+    if (!catMap.has(key)) {
+      catMap.set(key, {
+        id: String(raw?.id || catId),
+        companyId,
+        categoryId: catId,
+        displayName: name,
+        icon: raw?.icon || nested?.icon || "📦",
+        image: raw?.image || nested?.image || null,
+        sortOrder: typeof raw?.sortOrder === "number" ? raw.sortOrder : sourceOrder,
+        visible: raw?.visible !== false,
+        subcategories: subs,
+        allBrands: brands.length > 0 ? brands : true,
+        categoryName: name,
+        categorySlug: raw?.slug || nested?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        category: {
+          id: catId,
+          name,
+          slug: raw?.slug || nested?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          icon: raw?.icon || nested?.icon || null,
+          image: raw?.image || nested?.image || null,
+          subcategories: subs,
+          allBrands: brands,
+        },
+      });
+    } else {
+      const existing = catMap.get(key)!;
+      if (existing.subcategories.length === 0 && subs.length > 0) {
+        existing.subcategories = subs;
+        existing.category.subcategories = subs;
+      }
+      if ((!Array.isArray(existing.allBrands) || existing.allBrands.length === 0) && brands.length > 0) {
+        existing.allBrands = brands;
+        existing.category.allBrands = brands;
+      }
+    }
+  };
+
+  const storeCats = snapshots.categories || [];
+  storeCats.forEach((c, i) => upsertCat(c, i));
+
+  const prodCats = snapshots.productcategories || [];
+  prodCats.forEach((c, i) => upsertCat(c, storeCats.length + i));
+
+  if (includeGhubaFallback) {
+    const ghubaCats = snapshots.ghubacategories || [];
+    ghubaCats.forEach((c, i) => upsertCat(c, storeCats.length + prodCats.length + i));
+  }
+
+  for (const p of products) {
+    if (p.categoryName) upsertCat({ displayName: p.categoryName }, catMap.size);
+  }
+
+  return Array.from(catMap.values());
+}
 
 export function RealDashboardWrapper() {
   const { session } = useRuntime();
@@ -55,6 +138,8 @@ export function RealDashboardWrapper() {
 
 export function RealPosWrapper() {
   const { session } = useRuntime();
+  const companyId = session?.company?.id || "store";
+  const { snapshots } = useDomainSnapshots(companyId);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -70,7 +155,6 @@ export function RealPosWrapper() {
     return <div className="p-8 text-center text-sm text-slate-400">Loading Store POS...</div>;
   }
 
-  const companyId = session?.company?.id || "store";
   const mappedProducts = products.map((p) => ({
     id: p.marketplaceListingId || p.id,
     productId: p.id,
@@ -90,30 +174,13 @@ export function RealPosWrapper() {
     option: [],
   })) as any[];
 
-  const catMap = new Map<string, any>();
-  for (const item of mappedProducts) {
-    if (!catMap.has(item.categoryId)) {
-      catMap.set(item.categoryId, {
-        id: item.categoryId,
-        companyId,
-        categoryId: item.categoryId,
-        displayName: item.category,
-        icon: "📦",
-        sortOrder: catMap.size,
-        visible: true,
-        subcategories: [],
-        allBrands: true,
-        categoryName: item.category,
-        categorySlug: item.category.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      });
-    }
-  }
+  const normalizedCategories = buildNormalizedCategories(snapshots, products, companyId);
 
   return (
     <ErrorBoundary fallback={<PosPage />}>
       <StorePOSPageClient
         companyId={companyId}
-        initialCategories={Array.from(catMap.values())}
+        initialCategories={normalizedCategories}
         initialProducts={mappedProducts}
         userId={session?.user?.id || null}
         userName={session?.user?.name || "Operator"}
@@ -126,6 +193,8 @@ export function RealPosWrapper() {
 
 export function RealInventoryWrapper() {
   const { session } = useRuntime();
+  const companyId = session?.company?.id || "store";
+  const { snapshots } = useDomainSnapshots(companyId);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -141,7 +210,6 @@ export function RealInventoryWrapper() {
     return <div className="p-8 text-center text-sm text-slate-400">Loading Inventory Workspace...</div>;
   }
 
-  const companyId = session?.company?.id || "store";
   const slug = session?.company?.slug || companyId;
   const mappedInventory = products.map((p) => ({
     id: p.id,
@@ -164,6 +232,12 @@ export function RealInventoryWrapper() {
     },
   })) as any[];
 
+  const normalizedCategories = buildNormalizedCategories(snapshots, products, companyId);
+  const cachedAgents = (snapshots.salesagents || []).map((a: any) => ({
+    id: a.id || "",
+    name: a.name || a.fullName || a.email || "Agent",
+  }));
+
   return (
     <ErrorBoundary fallback={<InventoryPage />}>
       <AdminInventoryClient
@@ -172,10 +246,10 @@ export function RealInventoryWrapper() {
         slug={slug}
         productsData={mappedInventory}
         initialProducts={mappedInventory}
-        categoriesData={[]}
-        initialCategories={[]}
-        agentsData={[]}
-        initialAgents={[]}
+        categoriesData={normalizedCategories}
+        initialCategories={normalizedCategories}
+        agentsData={cachedAgents}
+        initialAgents={cachedAgents}
       />
     </ErrorBoundary>
   );
@@ -189,6 +263,8 @@ const OFFLINE_PLACEHOLDER_IMG =
 
 export function RealMarketplaceListingsWrapper() {
   const { session } = useRuntime();
+  const companyId = session?.company?.id || "store";
+  const { snapshots } = useDomainSnapshots(companyId);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -204,7 +280,6 @@ export function RealMarketplaceListingsWrapper() {
     return <div className="p-8 text-center text-sm text-slate-400">Loading Marketplace Listings...</div>;
   }
 
-  const companyId = session?.company?.id || "store";
   const slug = session?.company?.slug || companyId;
 
   const catMap = new Map<string, any>();
@@ -245,6 +320,8 @@ export function RealMarketplaceListingsWrapper() {
     };
   }) as any[];
 
+  const normalizedCategories = buildNormalizedCategories(snapshots, products, companyId, true);
+
   return (
     <ErrorBoundary fallback={<InventoryPage />}>
       <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Marketplace Listings...</div>}>
@@ -252,7 +329,7 @@ export function RealMarketplaceListingsWrapper() {
           companyId={companyId}
           slug={slug}
           productsData={mappedListings}
-          categoriesData={Array.from(catMap.values())}
+          categoriesData={normalizedCategories}
           pagination={{
             page: 1,
             limit: Math.max(50, mappedListings.length),
