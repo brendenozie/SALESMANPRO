@@ -28,6 +28,11 @@ interface ProvisioningSummary {
   totalLocalRecords: number;
   readinessPercent: number;
   isFullyProvisioned: boolean;
+  offlineReady?: boolean;
+  readinessStatus?: string;
+  readinessReason?: string;
+  missingMandatoryCollections?: string[];
+  incompleteCollections?: string[];
   collections: ProvisioningCollectionStatus[];
 }
 
@@ -213,6 +218,27 @@ export function OfflineStoresHubPage() {
 
           {prov ? (
             <>
+              <div
+                className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-xs ${prov.offlineReady ?? prov.isFullyProvisioned
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400"
+                  }`}
+              >
+                <div className="flex items-center gap-2 font-bold">
+                  {(prov.offlineReady ?? prov.isFullyProvisioned) ? (
+                    <CheckCircleIcon className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <ExclamationTriangleIcon className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {prov.readinessStatus || ((prov.offlineReady ?? prov.isFullyProvisioned) ? "OFFLINE_READY" : "INCOMPLETE")}
+                  </span>
+                </div>
+                <span className="text-[11px] opacity-90">
+                  {prov.readinessReason || ((prov.offlineReady ?? prov.isFullyProvisioned) ? "All mandatory datasets verified." : "Some datasets are missing or incomplete.")}
+                </span>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
                   <div className="text-[11px] font-bold uppercase text-slate-500">Data Completeness</div>
