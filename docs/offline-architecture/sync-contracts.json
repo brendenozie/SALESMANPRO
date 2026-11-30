@@ -5786,8 +5786,8 @@
   },
   "marketplaceListings": {
     "model": "marketplaceListings",
-    "collectionName": "marketplaceListingss",
-    "entityType": "ENTITY:marketplaceListingss",
+    "collectionName": "marketplaceListings",
+    "entityType": "ENTITY:marketplaceListings",
     "operations": {
       "create": true,
       "update": true,

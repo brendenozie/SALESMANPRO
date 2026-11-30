@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-BASE_DIR = r"c:\Users\Brenden\Desktop\SalesForce\SalesMan"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA_PATH = os.path.join(BASE_DIR, "prisma", "schema.prisma")
 MAPPING_PATH = os.path.join(BASE_DIR, "docs", "offline-architecture", "prisma-to-local-mapping.json")
 

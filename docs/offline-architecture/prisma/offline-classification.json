@@ -633,8 +633,8 @@
     "requiredParents": [
       "BenefitProgramme"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "benefitAwards"
   },
   "BenefitCoupon": {
     "model": "BenefitCoupon",
@@ -1047,8 +1047,8 @@
     "requiredParents": [
       "Company"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "collections"
   },
   "CollectionItem": {
     "model": "CollectionItem",
@@ -1341,8 +1341,8 @@
       "AcademicLevel",
       "Course"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "courseAcademicLevels"
   },
   "CourseAssignment": {
     "model": "CourseAssignment",
@@ -1376,8 +1376,8 @@
     "fieldCount": 12,
     "tenantIsolation": "company",
     "requiredParents": [],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "courseCertificates"
   },
   "CourseEducatorAssignment": {
     "model": "CourseEducatorAssignment",
@@ -1565,8 +1565,8 @@
     "fieldCount": 15,
     "tenantIsolation": "indirect_via:Delivery(company)",
     "requiredParents": [],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "deliveryProofs"
   },
   "DeliveryRequest": {
     "model": "DeliveryRequest",
@@ -1590,8 +1590,8 @@
       "CustomerOrder",
       "Delivery"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "deliveryStops"
   },
   "DeliveryTracking": {
     "model": "DeliveryTracking",
@@ -2318,8 +2318,8 @@
       "Company",
       "Consumer"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "fitnessEntitlements"
   },
   "FitnessExercise": {
     "model": "FitnessExercise",
@@ -2330,8 +2330,8 @@
     "requiredParents": [
       "Company"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "fitnessExercises"
   },
   "FitnessMembership": {
     "model": "FitnessMembership",
@@ -2720,8 +2720,8 @@
     "requiredParents": [
       "Invoice"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "invoiceItems"
   },
   "JournalEntry": {
     "model": "JournalEntry",
@@ -2743,8 +2743,8 @@
       "ChartOfAccount",
       "JournalEntry"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "journalLines"
   },
   "KraConfiguration": {
     "model": "KraConfiguration",
@@ -2883,8 +2883,8 @@
     "requiredParents": [
       "Company"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "libraryAcquisitions"
   },
   "LibraryBook": {
     "model": "LibraryBook",
@@ -3414,8 +3414,8 @@
     "requiredParents": [
       "CustomerOrder"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "orderItems"
   },
   "OutreachCampaign": {
     "model": "OutreachCampaign",
@@ -3983,8 +3983,8 @@
     "requiredParents": [
       "PurchaseOrder"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "purchaseOrderItems"
   },
   "Question": {
     "model": "Question",
@@ -4019,8 +4019,8 @@
     "requiredParents": [
       "Quotation"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "quotationItems"
   },
   "RecentlyViewed": {
     "model": "RecentlyViewed",
@@ -4635,8 +4635,8 @@
     "requiredParents": [
       "User"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "staffPerformanceReviews"
   },
   "StaffProfile": {
     "model": "StaffProfile",
@@ -4694,8 +4694,8 @@
     "requiredParents": [
       "StockTransfer"
     ],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "stockTransferItems"
   },
   "StoreCategory": {
     "model": "StoreCategory",
@@ -5690,7 +5690,7 @@
     "fieldCount": 152,
     "tenantIsolation": "company",
     "requiredParents": [],
-    "coveredBySnapshot": false,
-    "snapshotKey": null
+    "coveredBySnapshot": true,
+    "snapshotKey": "marketplaceListings"
   }
 }

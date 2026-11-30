@@ -1,0 +1,25 @@
+name: Prisma Offline Schema Drift Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'prisma/schema.prisma'
+      - 'docs/offline-architecture/prisma-to-local-mapping.json'
+      - 'scripts/prisma-drift-check.py'
+  pull_request:
+    paths:
+      - 'prisma/schema.prisma'
+      - 'docs/offline-architecture/prisma-to-local-mapping.json'
+      - 'scripts/prisma-drift-check.py'
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Prisma-to-Offline Drift Check
+        run: python3 scripts/prisma-drift-check.py

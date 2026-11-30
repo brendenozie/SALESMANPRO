@@ -1119,23 +1119,52 @@ export async function processSyncOperationsBatch(params: {
         let changeType: "CREATED" | "UPDATED" | "DELETED" = "CREATED";
 
         if (model) {
+          const tryTenantCreate = async () => {
+            const tenantCandidates: Array<Record<string, any>> = [
+              { companyId },
+              { schoolId: companyId },
+              ...(opStoreId ? [{ storeId: opStoreId }] : [{ storeId: companyId }]),
+            ];
+            for (const tenantPatch of tenantCandidates) {
+              const created = await runWithoutSyncHook(() =>
+                model.create({ data: { ...rawPayload, ...tenantPatch } }).catch(() => null)
+              );
+              if (created?.id) return created;
+            }
+            return null;
+          };
+
+          const tryTenantWhere = () => [
+            { id: localEntityId, companyId },
+            { id: localEntityId, schoolId: companyId },
+            { id: localEntityId, storeId: opStoreId || companyId },
+          ];
+
           if (opType === "DELETE") {
             changeType = "DELETED";
             if (localEntityId && !localEntityId.startsWith("loc_")) {
-              await runWithoutSyncHook(() =>
-                model.deleteMany({ where: { id: localEntityId, companyId } }).catch(() => null)
-              );
+              for (const where of tryTenantWhere()) {
+                const del = await runWithoutSyncHook(() =>
+                  model.deleteMany({ where }).catch(() => null)
+                );
+                if (del && del.count > 0) break;
+              }
             }
           } else if (opType === "UPDATE") {
             changeType = "UPDATED";
             if (localEntityId && !localEntityId.startsWith("loc_")) {
-              const updated = await runWithoutSyncHook(() =>
-                model.updateMany({ where: { id: localEntityId, companyId }, data: rawPayload }).catch(() => ({ count: 0 }))
-              );
-              if (!updated || updated.count === 0) {
-                const created = await runWithoutSyncHook(() =>
-                  model.create({ data: { ...rawPayload, companyId } }).catch(() => null)
+              let updatedCount = 0;
+              for (const where of tryTenantWhere()) {
+                const updated = await runWithoutSyncHook(() =>
+                  model.updateMany({ where, data: rawPayload }).catch(() => ({ count: 0 }))
                 );
+                if (updated && updated.count > 0) {
+                  updatedCount = updated.count;
+                  break;
+                }
+              }
+              if (updatedCount === 0) {
+                const created = await tryTenantCreate();
                 if (created?.id) {
                   serverId = created.id;
                   savedPayload = created;
@@ -1144,9 +1173,7 @@ export async function processSyncOperationsBatch(params: {
             }
           } else {
             changeType = "CREATED";
-            const created = await runWithoutSyncHook(() =>
-              model.create({ data: { ...rawPayload, companyId } }).catch(() => null)
-            );
+            const created = await tryTenantCreate();
             if (created?.id) {
               serverId = created.id;
               savedPayload = created;

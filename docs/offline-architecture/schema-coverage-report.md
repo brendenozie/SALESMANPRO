@@ -7,7 +7,7 @@
 **Tier D (Deferred):** 101  
 **Tier E (Cloud-Only):** 43  
 **Dedicated SQLite Tables:** 29  
-**Snapshot Specs (`verticalSnapshotService.ts`):** 168  
+**Snapshot Specs (`verticalSnapshotService.ts`):** 185  
 
 ## Per-Vertical Offline Coverage Score (Tier A + B Essential/Supporting Models)
 
@@ -15,23 +15,23 @@
 |---|---:|---:|---:|---|
 | cms_marketing | 23 | 4 | 17.4% | AdCreative, AdPlacement, AppPromo, ContentAccess, MarketingConnection, Tag, AccessPolicy, CompanyAddress (+11 more) |
 | crm_comms | 10 | 6 | 60.0% | EmailConfiguration, Conversation, NotificationPreference, Message |
-| education | 50 | 35 | 70.0% | CourseCertificate, LibraryAcquisition, LibrarySupplier, LibrarySupplierCategory, EducatorAcademicLevelAssignment, HeadTeacher, CourseAcademicLevel, CourseAssignment (+7 more) |
-| finance_accounting | 32 | 13 | 40.6% | AdWallet, Idempotency, LegalContract, PaymentException, Subscription, SubscriptionCompany, AdTransaction, AICreditTransaction (+11 more) |
-| fitness | 7 | 5 | 71.4% | FitnessEntitlement, FitnessExercise |
-| healthcare | 9 | 8 | 88.9% | BenefitAward |
+| education | 50 | 38 | 76.0% | LibrarySupplier, LibrarySupplierCategory, EducatorAcademicLevelAssignment, HeadTeacher, CourseAssignment, CourseEducatorAssignment, CourseMaterial, ExamQuestion (+4 more) |
+| finance_accounting | 32 | 15 | 46.9% | AdWallet, Idempotency, LegalContract, PaymentException, Subscription, SubscriptionCompany, AdTransaction, AICreditTransaction (+9 more) |
+| fitness | 7 | 7 | 100.0% | None |
+| healthcare | 9 | 9 | 100.0% | None |
 | hospitality | 6 | 6 | 100.0% | None |
-| hr_staff | 18 | 9 | 50.0% | LeaveFreeze, OfferContract, SalesAgent, SupportDepartment, AccessSubject, Expert, candidate, StaffPerformanceReview (+1 more) |
-| logistics_delivery | 5 | 3 | 60.0% | DeliveryProof, DeliveryStop |
+| hr_staff | 18 | 10 | 55.6% | LeaveFreeze, OfferContract, SalesAgent, SupportDepartment, AccessSubject, Expert, candidate, UserRole |
+| logistics_delivery | 5 | 5 | 100.0% | None |
 | nonprofit_community | 25 | 13 | 52.0% | BenefitSponsor, GovernanceMeeting, Sponsor, VolunteerOpportunity, AssistanceRecord, BenefitApplication, BenefitSponsorFunding, CommunityGroupMember (+4 more) |
 | platform_sync | 15 | 7 | 46.7% | Company, RegisteredDevice, AccessDevice, AccessPoint, Session, Settings, AccessDeviceAssignment, AccessCredential |
 | property | 13 | 11 | 84.6% | EquipmentMaintenance, TransportMaintenance |
-| retail_pos | 40 | 14 | 35.0% | ConsumerInventory, CustomerOrder, DigitalProductAsset, Product, marketplaceListings, Collection, SocialMediaPost, OrderItem (+18 more) |
+| retail_pos | 40 | 20 | 50.0% | ConsumerInventory, CustomerOrder, DigitalProductAsset, Product, SocialMediaPost, DiscussionPost, RecentlyViewed, Wishlist (+12 more) |
 | services_bookings | 31 | 15 | 48.4% | AdEvent, ETIMSSyncEvent, MediaAsset, Project, AccessEvent, VisitorPass, ProjectMilestone, TicketMessage (+8 more) |
 | travel_transport | 12 | 7 | 58.3% | RouteAccessConfig, TransportIncident, TourReview, TransportAssignment, RiderVehicle |
 
 ## Relationship & Financial Precision Audit
 - **Tier A+B Inter-Model Relations:** 622
-- **Relations with both endpoints in Snapshot Service:** 201 (32.3%)
+- **Relations with both endpoints in Snapshot Service:** 231 (37.1%)
 - **Models with Monetary Float/Decimal Fields needing Integer Minor-Unit Storage:** 154
 - **Local SQLite Financial Columns Currently `REAL`:** `products.selling_price/final_price/cost_price`, `orders.subtotal/discount_amount/tax_amount/total_amount`, `expenses.amount`, `fee_records.amount`, `property_rent_receipts.amount`
 

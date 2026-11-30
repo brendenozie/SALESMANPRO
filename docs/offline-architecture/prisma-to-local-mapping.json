@@ -6323,7 +6323,7 @@
     "domain": "retail_pos",
     "storageMode": "local_entities_json",
     "localTable": "local_entities",
-    "collectionName": "marketplaceListingss",
+    "collectionName": "marketplaceListings",
     "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
     "moneyFieldsRequiringMinorUnits": [
       "profitMargin",

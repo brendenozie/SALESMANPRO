@@ -326,7 +326,7 @@
         "tier": "A",
         "collectionName": "courseCertificates",
         "requiredParents": [],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "Educator",
@@ -456,7 +456,7 @@
         "requiredParents": [
           "Company"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "LibraryCategory",
@@ -571,7 +571,7 @@
           "AcademicLevel",
           "Course"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "CourseAssignment",
@@ -1423,7 +1423,7 @@
         "requiredParents": [
           "Invoice"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "JournalLine",
@@ -1433,7 +1433,7 @@
           "ChartOfAccount",
           "JournalEntry"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "CommissionRate",
@@ -1898,9 +1898,9 @@
       {
         "model": "marketplaceListings",
         "tier": "A",
-        "collectionName": "marketplaceListingss",
+        "collectionName": "marketplaceListings",
         "requiredParents": [],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "Collection",
@@ -1909,7 +1909,7 @@
         "requiredParents": [
           "Company"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "Promotion",
@@ -1972,7 +1972,7 @@
         "requiredParents": [
           "CustomerOrder"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "InventoryItem",
@@ -2079,7 +2079,7 @@
         "requiredParents": [
           "Quotation"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "StockTransferItem",
@@ -2088,7 +2088,7 @@
         "requiredParents": [
           "StockTransfer"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "PurchaseOrder",
@@ -2176,7 +2176,7 @@
         "requiredParents": [
           "PurchaseOrder"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "SupplierPayment",
@@ -2206,7 +2206,7 @@
         "tier": "A",
         "collectionName": "deliveryProofs",
         "requiredParents": [],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "Delivery",
@@ -2243,7 +2243,7 @@
           "CustomerOrder",
           "Delivery"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       }
     ],
     "healthcare": [
@@ -2261,7 +2261,7 @@
         "requiredParents": [
           "BenefitProgramme"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "Patient",
@@ -2650,7 +2650,7 @@
         "requiredParents": [
           "User"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "UserRole",
@@ -2815,7 +2815,7 @@
           "Company",
           "Consumer"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "FitnessExercise",
@@ -2824,7 +2824,7 @@
         "requiredParents": [
           "Company"
         ],
-        "coveredBySnapshot": false
+        "coveredBySnapshot": true
       },
       {
         "model": "FitnessTrainingPlan",
