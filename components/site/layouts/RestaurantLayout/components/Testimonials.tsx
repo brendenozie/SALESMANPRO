@@ -93,6 +93,7 @@ const TestimonialCard: React.FC<TestimonialCardProps> = ({ testimonial, primaryC
             src={testimonial.avatarUrl || `https://placehold.co/60x60/${primaryColor.replace('#', '')}/FFFFFF?text=${testimonial.authorName?.split(' ').map(n => n[0]).join('')}`} // Fallback with initials
             alt={testimonial.authorName || 'authorName'}
             fill
+            unoptimized
             className="object-cover"
             onError={handleImageError}
           />

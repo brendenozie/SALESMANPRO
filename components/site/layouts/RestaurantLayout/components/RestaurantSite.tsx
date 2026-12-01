@@ -172,6 +172,7 @@ export default function RestaurantHero({
                 alt="Hero Background"
                 fill
                 priority
+                unoptimized
                 className="object-cover brightness-[0.4] saturate-[0.8]"
               />
             )}

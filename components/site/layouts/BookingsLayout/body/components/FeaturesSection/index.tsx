@@ -133,6 +133,7 @@ export default function FeaturesSection({ name, description, themeSettings, Core
                                                 src={feature.imageUrl}
                                                 alt={feature.title}
                                                 fill
+                                                unoptimized
                                                 sizes="(max-w: 768px) 100vw, (max-w: 1200px) 50vw, 25vw"
                                                 className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                                             />

@@ -166,6 +166,7 @@ export default function Hero({
               alt="Context Visual Background"
               fill
               priority
+              unoptimized
               className="object-cover object-center scale-100"
             />
           </EditableElement>

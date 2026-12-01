@@ -30,7 +30,7 @@ const laundryTestimonials = [
     },
 ];
 
-const TestimonialCard = ({ testimonial, isActive }: { testimonial: any, isActive: boolean }) => (
+const TestimonialCard = ({ testimonial, isActive, index }: { testimonial: any, isActive: boolean, index: number }) => (
     <motion.div
         initial={false}
         animate={{
@@ -139,7 +139,8 @@ export default function TestimonialsSection() {
                             <div className="lg:col-span-3">
                                 <TestimonialCard 
                                     testimonial={laundryTestimonials[index]} 
-                                    isActive={true} 
+                                    isActive={true}
+                                    index={index}
                                 />
                             </div>
 
@@ -147,7 +148,8 @@ export default function TestimonialsSection() {
                             <div className="hidden lg:block lg:col-span-2 transform translate-y-12">
                                 <TestimonialCard 
                                     testimonial={laundryTestimonials[(index + 1) % laundryTestimonials.length]} 
-                                    isActive={false} 
+                                    isActive={false}
+                                    index={(index + 1) % laundryTestimonials.length}
                                 />
                             </div>
                         </motion.div>

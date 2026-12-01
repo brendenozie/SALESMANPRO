@@ -131,7 +131,7 @@ export default function RestaurantGallery() {
 
   // Determine which gallery images to render: dynamic or fallback
   const imagesToRender = Array.isArray(galleryImages) && galleryImages.length > 0
-    ? galleryImages.sort((a, b) => (a.order || 0) - (b.order || 0))
+    ? [...galleryImages].sort((a, b) => (a.order || 0) - (b.order || 0))
     : fallbackGalleryImages;
 
   const handleImageClick = (image: GalleryImage) => {
@@ -220,6 +220,7 @@ export default function RestaurantGallery() {
                 src={image.imageUrl}
                 alt={image.altText}
                 fill
+                unoptimized
                 className="object-cover transition-transform duration-500 group-hover:scale-110"
                 sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw" // Optimize image loading
                 onError={handleImageError}

@@ -19,6 +19,7 @@ import CtaSection from './components/CtaSection';
 import FAQsSection from './components/FAQsSection';
 
 // Generic fetcher
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 const fetcher = (url: string) => fetch(url).then(res => res.json());
 
 export default function BookingsSite({ pageData, companyId }: { pageData: StoreForm, companyId: string }) {

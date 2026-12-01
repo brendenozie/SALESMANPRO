@@ -195,6 +195,7 @@ export default function Hero({
                 alt={activeSlide.name}
                 fill
                 priority
+                unoptimized
                 className="object-cover object-center transform scale-100 dark:brightness-90"
               />
             </EditableElement>

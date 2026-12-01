@@ -209,6 +209,7 @@ export default function Hero({
                 alt={activeSlide.name}
                 fill
                 priority
+                unoptimized
                 className="object-cover object-center scale-105 motion-safe:animate-[zoom_20s_infinite_alternate]"
               />
             </EditableElement>

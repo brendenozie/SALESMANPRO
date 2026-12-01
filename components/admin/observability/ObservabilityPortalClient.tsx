@@ -377,8 +377,8 @@ export default function ObservabilityPortalClient() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
             className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 backdrop-blur-md ${actionFeedback.isError
-                ? "bg-rose-50/90 dark:bg-rose-950/90 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800"
-                : "bg-emerald-50/90 dark:bg-emerald-950/90 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800"
+              ? "bg-rose-50/90 dark:bg-rose-950/90 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800"
+              : "bg-emerald-50/90 dark:bg-emerald-950/90 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800"
               }`}
           >
             {actionFeedback.isError ? (
@@ -414,10 +414,10 @@ export default function ObservabilityPortalClient() {
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${overviewData.systemStatus === "HEALTHY"
-                          ? "bg-emerald-500 animate-pulse"
-                          : overviewData.systemStatus === "CRITICAL"
-                            ? "bg-rose-500 animate-ping"
-                            : "bg-amber-500"
+                        ? "bg-emerald-500 animate-pulse"
+                        : overviewData.systemStatus === "CRITICAL"
+                          ? "bg-rose-500 animate-ping"
+                          : "bg-amber-500"
                         }`}
                     />
                     {overviewData.systemStatus}
@@ -515,8 +515,8 @@ export default function ObservabilityPortalClient() {
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key as TabKey)}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isActive
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 dark:border dark:border-indigo-500/30"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/40"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 dark:border dark:border-indigo-500/30"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/40"
                   }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-white dark:text-indigo-400" : "text-slate-400"}`} />
@@ -544,10 +544,10 @@ export default function ObservabilityPortalClient() {
             {/* Status Banner */}
             <div
               className={`p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm ${overviewData.systemStatus === "HEALTHY"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
-                  : overviewData.systemStatus === "CRITICAL"
-                    ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+                : overviewData.systemStatus === "CRITICAL"
+                  ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
                 }`}
             >
               <div className="flex items-center gap-3.5">
@@ -721,8 +721,8 @@ export default function ObservabilityPortalClient() {
                       <span className="text-slate-600 dark:text-slate-400">{d.displayName}</span>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${d.isAvailable
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                            : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
                           }`}
                       >
                         {d.isAvailable ? `${d.latencyMs}ms` : "Down"}
@@ -797,10 +797,10 @@ export default function ObservabilityPortalClient() {
                         <td className="py-2.5 px-4">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.method === "GET"
-                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                                : r.method === "POST"
-                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                              ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                              : r.method === "POST"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                               }`}
                           >
                             {r.method}
@@ -813,10 +813,10 @@ export default function ObservabilityPortalClient() {
                         <td className="py-2.5 px-4">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.statusCode < 300
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : r.statusCode < 400
-                                  ? "text-blue-600 dark:text-blue-400"
-                                  : "text-rose-600 dark:text-rose-400"
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : r.statusCode < 400
+                                ? "text-blue-600 dark:text-blue-400"
+                                : "text-rose-600 dark:text-rose-400"
                               }`}
                           >
                             {r.statusCode}
@@ -936,12 +936,12 @@ export default function ObservabilityPortalClient() {
         {activeTab === "database" && !databaseData && (
           <div className="p-8 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl text-center space-y-3">
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-              {tabLoading ? "Loading database telemetry..." : "Database health telemetry could not be loaded."}
+              {loading || refreshing ? "Loading database telemetry..." : "Database health telemetry could not be loaded."}
             </p>
-            {!tabLoading && (
+            {!(loading || refreshing) && (
               <button
                 type="button"
-                onClick={() => fetchTabData("database")}
+                onClick={() => fetchTabTelemetry("database", true)}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
               >
                 Retry Database Check
@@ -1124,8 +1124,8 @@ export default function ObservabilityPortalClient() {
                         <td className="py-2.5 px-4 font-sans">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${q.isHealthy
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
                               }`}
                           >
                             {q.isHealthy ? "HEALTHY" : "BACKLOG"}
@@ -1169,8 +1169,8 @@ export default function ObservabilityPortalClient() {
                     key={st}
                     onClick={() => setErrorStatusFilter(st)}
                     className={`px-3 py-1 rounded-lg text-[11px] transition-all ${errorStatusFilter === st
-                        ? "bg-indigo-600 text-white"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                       }`}
                   >
                     {st}

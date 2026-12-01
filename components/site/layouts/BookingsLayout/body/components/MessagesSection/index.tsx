@@ -358,6 +358,7 @@ export default function ServicesSection({ marketplaceListings, slug, themeSettin
                                         src={item.images?.[0] || 'https://images.unsplash.com/photo-1555548680-77a28e3a2b3b?q=80&w=2940&auto=format&fit=crop'}
                                         alt={item.name}
                                         fill
+                                        unoptimized
                                         className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                     />
@@ -472,6 +473,7 @@ export default function ServicesSection({ marketplaceListings, slug, themeSettin
                                             src={selected.images?.[0] || 'https://images.unsplash.com/photo-1555548680-77a28e3a2b3b?q=80&w=2940&auto=format&fit=crop'}
                                             alt={selected.name}
                                             fill
+                                            unoptimized
                                             sizes="(max-width: 1024px) 100vw, 60vw"
                                             className="object-cover"
                                             priority

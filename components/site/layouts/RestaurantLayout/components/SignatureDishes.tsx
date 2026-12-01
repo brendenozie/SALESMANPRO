@@ -21,7 +21,7 @@ export default function SignatureDishes({
   const categories = useMemo(() => {
     return [
       { id: "all-menu", displayName: "Full Menu" },
-      ...StoreCategory.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
+      ...[...StoreCategory].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
     ];
   }, [StoreCategory]);
 
@@ -87,7 +87,7 @@ export default function SignatureDishes({
             {categories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setActiveCategory(cat.categoryId || cat.category.id || "all-menu")}
+                onClick={() => setActiveCategory(cat.categoryId || cat.category?.id || cat.id || "all-menu")}
                 className={`whitespace-nowrap px-8 py-3 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 border ${
                   activeCategory === cat.id 
                   ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900 dark:border-white" 
@@ -105,6 +105,7 @@ export default function SignatureDishes({
           <AnimatePresence mode="popLayout">
             {filteredDishes.map((dish, idx) => (
               <DishCard 
+                key={dish.id || idx}
                 dish={dish} 
               />
             ))}

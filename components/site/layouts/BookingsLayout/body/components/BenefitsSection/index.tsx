@@ -148,6 +148,7 @@ export default function AboutAndBenefitsSection({ name, description, bannerUrl, 
                                     src={bannerUrl || sampleData.bannerUrl}
                                     alt="Service Infrastructure Dashboard"
                                     fill
+                                    unoptimized
                                     className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                                     sizes="(max-w: 1024px) 100vw, 40vw"
                                     priority
