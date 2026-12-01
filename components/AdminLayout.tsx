@@ -387,6 +387,48 @@ export default function AdminLayout({
       items = filterMediaMenuItems(items, resolveMediaProfile(storeFormData?.themeSettings));
     }
 
+    // Ensure every business admin menu exposes Staff Directory & Roles Studio
+    // (automatically hidden below for staff who lack staff.view / roles.view permissions)
+    const nonBusinessRoles = new Set(["STUDENT", "JUNIOR", "SENIOR", "PARENT", "SCHOOL_DRIVER", "STORE_DRIVER"]);
+    if (slug && !nonBusinessRoles.has(String(userRole || "").toUpperCase())) {
+      const hasRolesLink = items.some(
+        (it) =>
+          it.href?.endsWith("/staff-roles") ||
+          it.subItems?.some((s) => s.href?.endsWith("/staff-roles")),
+      );
+      if (!hasRolesLink) {
+        const staffGroupIdx = items.findIndex((it) =>
+          it.subItems?.some((s) => s.href?.endsWith("/staff-members")),
+        );
+        if (staffGroupIdx >= 0) {
+          const group = items[staffGroupIdx];
+          items = items.map((it, idx) =>
+            idx === staffGroupIdx
+              ? {
+                  ...group,
+                  subItems: [
+                    ...(group.subItems || []),
+                    { label: "Roles & Permissions", href: `/admin/${slug}/staff-roles` },
+                  ],
+                }
+              : it,
+          );
+        } else {
+          items = [
+            ...items,
+            {
+              label: "Team & Access",
+              icon: UserCircleIcon,
+              subItems: [
+                { label: "Staff Directory", href: `/admin/${slug}/staff-members` },
+                { label: "Roles & Permissions", href: `/admin/${slug}/staff-roles` },
+              ],
+            } as MenuItem,
+          ];
+        }
+      }
+    }
+
     // Dynamic permission-driven sidebar filtering for staff (owners & SUPER_ADMIN see full menu)
     if (rbac && !rbac.isCompanyOwner && !rbac.isSuperAdmin && rbac.isStaff) {
       const permSet = new Set(rbac.permissions || []);
