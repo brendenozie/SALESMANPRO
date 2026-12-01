@@ -13,6 +13,7 @@ export default function GlobalAppError({
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
   useEffect(() => {
+    console.error("[GlobalAppError]", error);
     const checkOffline = () => {
       const offline =
         typeof navigator !== "undefined" &&

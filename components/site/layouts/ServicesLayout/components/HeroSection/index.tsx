@@ -15,7 +15,8 @@ import {
   ClockIcon
 } from "@heroicons/react/24/outline";
 import { HeroSlide, MarketListingForm } from "@/types/typings";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
+import { useStoreContext } from "@/contexts/StoreContext";
 
 import bannerLaundry from "@/assets/homebanner.png";
 
@@ -36,6 +37,8 @@ export default function HeroSection({
   marketplaceListings?: MarketListingForm[] | null;
 }) {
   const router = useRouter();
+  const { buildUrl } = useEditableContent();
+  const { storeFormData: contextStoreFormData } = useStoreContext();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // --- Theme & Fallback Orchestration ---
@@ -49,8 +52,9 @@ export default function HeroSection({
     ],
   };
 
-  const currentStoreData = storeFormData || defaultStoreData;
+  const currentStoreData = storeFormData || contextStoreFormData || defaultStoreData;
   const { slug, name, description, themeSettings } = currentStoreData;
+  const currency = currentStoreData?.currency || "KES";
   const primaryColor = themeSettings?.primaryColor ?? "#4CAF50"; 
   const secondaryColor = themeSettings?.secondaryColor ?? "#FFC107"; 
 
@@ -64,7 +68,12 @@ export default function HeroSection({
   };
 
   // --- Functional Booking Core Engine ---
-  const verifiedListings = marketplaceListings?.length ? marketplaceListings : [];
+  const verifiedListings: MarketListingForm[] =
+    marketplaceListings?.length
+      ? marketplaceListings
+      : currentStoreData?.marketplaceListings?.length
+        ? currentStoreData.marketplaceListings
+        : [];
   const [selectedServiceId, setSelectedServiceId] = useState<string>("");
   const [date, setDate] = useState<Date | null>(new Date());
   const [timeSlot, setTimeSlot] = useState<string>("");
@@ -101,7 +110,7 @@ export default function HeroSection({
       timeSlot,
     };
     const params = new URLSearchParams(query);
-    router.push(`/bookings/checkout?${params.toString()}`);
+    router.push(buildUrl(`/service-provider/checkout?${params.toString()}`));
   };
 
   // --- Unified Animation Presets ---
@@ -314,11 +323,11 @@ export default function HeroSection({
               <form onSubmit={handleBookingSubmit} className="flex-1 overflow-y-auto py-8 space-y-8 pr-1 select-none">
                 
                 {/* Dynamic Selection Input Matrix Column */}
-                {verifiedListings.length > 0 && (
-                  <div className="group">
-                    <label className="block text-xs font-bold uppercase tracking-widest text-gray-400 mb-2.5">
-                      Select Desired Experience
-                    </label>
+                <div className="group">
+                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-400 mb-2.5">
+                    Select Desired Experience
+                  </label>
+                  {verifiedListings.length > 0 ? (
                     <div className="relative flex items-center border-b-2 border-gray-100 group-focus-within:border-gray-900 transition-colors pb-2">
                       <select
                         value={selectedServiceId}
@@ -327,14 +336,18 @@ export default function HeroSection({
                       >
                         {verifiedListings.map((service) => (
                           <option key={service.id} value={service.id}>
-                            {service.name} — ${service.finalPrice ?? service.sellingPrice ?? "0.00"}
+                            {service.name} — {currency} {service.finalPrice ?? service.sellingPrice ?? "0.00"}
                           </option>
                         ))}
                       </select>
                       <ChevronDownIcon className="absolute right-0 h-4 w-4 pointer-events-none text-gray-400" />
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <p className="text-sm text-gray-500 border-b-2 border-gray-100 pb-2">
+                      General Session (No specific services listed yet)
+                    </p>
+                  )}
+                </div>
 
                 {/* Date Selection Layer Configuration Row */}
                 <div className="group">

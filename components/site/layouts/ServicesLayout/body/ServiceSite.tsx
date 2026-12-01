@@ -38,8 +38,8 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
   }
 
   const sectionMap: Record<string, React.ReactNode> = {
-    'hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} />,
-    'services-hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} />,
+    'hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />,
+    'services-hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />,
     'about': <AboutSection />,
     'services-about': <AboutSection />,
     'excellence': <ExcellenceSection slug={siteData.slug} themeSettings={siteData.themeSettings} promotions={siteData.promotions} />,
@@ -67,7 +67,7 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
   const staticFallback = (
     <>
       <div id="section-hero" data-editor-section="hero" data-editor-component="HeroSection">
-        <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides}/>
+        <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />
       </div>
       <div id="section-about" data-editor-section="about" data-editor-component="AboutSection">
         <AboutSection />

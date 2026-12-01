@@ -3,8 +3,8 @@ import { EditableElement } from "@/components/site/EditableElement";
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  ArrowRightIcon, 
+import {
+  ArrowRightIcon,
   ShieldCheckIcon,
   ShoppingBagIcon
 } from '@heroicons/react/24/outline';
@@ -29,7 +29,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
   return (
     <section className="relative min-h-[90vh] flex items-center bg-[#FDFDFB] dark:bg-zinc-950 overflow-hidden">
-      
+
       {/* Background Brand Watermark */}
       <div className="absolute top-1/2 left-0 -translate-y-1/2 -translate-x-1/4 pointer-events-none select-none hidden lg:block">
         <EditableElement targetId="home.secondPromo.title" componentKey="SecondPromoSection" elementKey="title" label="Second Promo Title" defaultValue={promo.title}><h2 className="text-[20vw] font-serif italic text-zinc-100 dark:text-zinc-900/40 leading-none">
@@ -39,7 +39,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
       <div className="max-w-[1600px] mx-auto w-full px-6 md:px-12 relative z-10 py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-0 items-center">
-          
+
           {/* --- Left: Editorial Content --- */}
           <div className="lg:col-span-5 z-20">
             <motion.div
@@ -55,9 +55,9 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
               </div>
 
               <h2 className="text-7xl md:text-9xl font-serif text-zinc-900 dark:text-white leading-[0.8] tracking-tighter">
-                {promo.title.split(' ')[0]} <br />
+                {(promo.title || 'Archive Selection').split(' ')[0]} <br />
                 <span className="italic font-serif text-zinc-400 dark:text-zinc-600">
-                  {promo.title.split(' ').slice(1).join(' ')}
+                  {(promo.title || 'Archive Selection').split(' ').slice(1).join(' ')}
                 </span>
               </h2>
 
@@ -71,7 +71,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                   whileHover={{ x: 10 }}
                   className="group flex items-center gap-6"
                 >
-                  <div 
+                  <div
                     className="w-16 h-16 rounded-full flex items-center justify-center text-white transition-all duration-500 shadow-xl group-hover:shadow-2xl"
                     style={{ backgroundColor: primary }}
                   >
@@ -95,7 +95,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
           {/* --- Right: The Visual Composition --- */}
           <div className="lg:col-span-7 relative h-[600px] md:h-[800px] w-full lg:pl-12">
-            <motion.div 
+            <motion.div
               initial={{ clipPath: 'inset(0 100% 0 0)' }}
               whileInView={{ clipPath: 'inset(0 0% 0 0)' }}
               transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
@@ -110,7 +110,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                 alt={promo.title}
                 className="w-full h-full object-cover grayscale-[0.3] hover:grayscale-0 transition-all duration-1000"
               /></EditableElement>
-              
+
               {/* Floating Overlay Detail */}
               <div className="absolute bottom-12 right-12 hidden md:block">
                 <div className="bg-white/10 backdrop-blur-2xl p-8 border border-white/20">
@@ -119,7 +119,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                 </div>
               </div>
             </motion.div>
-            
+
             {/* Geometric Accents */}
             <div className="absolute -bottom-6 -left-6 w-32 h-32 border-l border-b border-zinc-200 dark:border-zinc-800 hidden lg:block" />
           </div>

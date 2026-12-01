@@ -76,6 +76,7 @@ interface LatestPodcastSectionProps {
 
 const LatestPodcastSection = ({ Podcast: podcasts, themeSettings }: LatestPodcastSectionProps) => {
   const primaryColor = themeSettings?.primaryColor || "#f97316";
+  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
 
   const podcastItems = React.useMemo(() => {
     return Array.isArray(podcasts) && podcasts.length > 0
@@ -101,7 +102,7 @@ const LatestPodcastSection = ({ Podcast: podcasts, themeSettings }: LatestPodcas
   return (
     <section className="w-full bg-slate-950 py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-900 font-sans relative">
       <div className="max-w-7xl mx-auto">
-        
+
         {/* ===== SECTION HEADER BLOCK ===== */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 pb-6 border-b border-slate-900">
           <div className="max-w-xl">
@@ -170,13 +171,15 @@ const LatestPodcastSection = ({ Podcast: podcasts, themeSettings }: LatestPodcas
               <motion.div
                 key={pc.id || idx}
                 variants={itemVariants}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
                 className="bg-slate-950 transition-colors duration-150 group cursor-pointer relative border-l-2 border-transparent hover:border-orange-500 -ml-[2px]"
               >
                 <a href={pc.slug ? `/blog/podcasts/${pc.slug}` : '#'} className="flex flex-col md:flex-row items-start md:items-center justify-between p-6 gap-6">
-                  
+
                   {/* Left Content Column Frame */}
                   <div className="flex flex-1 items-start gap-4 min-w-0">
-                    
+
                     {/* Index Sequence Counter */}
                     <span className="text-xs font-mono text-slate-600 pt-1 select-none">
                       {(idx + 1).toString().padStart(2, '0')}
@@ -233,10 +236,10 @@ const LatestPodcastSection = ({ Podcast: podcasts, themeSettings }: LatestPodcas
 
                   {/* Right Analytics and Play Column Frame */}
                   <div className="flex items-center justify-between md:justify-end w-full md:w-auto shrink-0 gap-8 pl-6 md:pl-0 border-t md:border-t-0 border-slate-900 pt-4 md:pt-0">
-                    
+
                     {/* Running Playback Duration Monospace Meter */}
                     <div className="flex items-center gap-3">
-                      <AudioWave isPlaying={isHovered} />
+                      <AudioWave isPlaying={hoveredIdx === idx} />
                       <span className="text-xs font-mono text-slate-500 tracking-wider">
                         {media.durationFormatted}
                       </span>

@@ -41,16 +41,20 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
     pageData?.description ||
     "A premier K-12 academic institution uniting rigorous scholarship, character formation, STEM innovation, and connected parent-student portals.";
 
+  const [imgSrc, setImgSrc] = useState<string>(heroImg);
+
   return (
     <section className="relative min-h-[82vh] w-full flex items-center overflow-hidden bg-slate-950">
       {/* Full-bleed Campus Background */}
       <div className="absolute inset-0 z-0">
         <Image
-          src={heroImg}
+          src={imgSrc || DEFAULT_CAMPUS_HERO}
           alt={`${schoolName} Campus`}
           fill
           priority
+          unoptimized
           sizes="100vw"
+          onError={() => setImgSrc(DEFAULT_CAMPUS_HERO)}
           className="object-cover object-center brightness-[0.55]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/75 to-slate-950/25" />
@@ -282,10 +286,10 @@ function AcademicDepartmentsSection({ pageData }: { pageData: StoreForm }) {
   const items =
     dbCourses.length > 0
       ? dbCourses.slice(0, 6).map((c: any) => ({
-          title: c.title || c.name || "Academic Programme",
-          level: c.code || c.level || "Academic Department",
-          description: c.description || "Structured institutional academic programme.",
-        }))
+        title: c.title || c.name || "Academic Programme",
+        level: c.code || c.level || "Academic Department",
+        description: c.description || "Structured institutional academic programme.",
+      }))
       : defaultProgrammes;
 
   return (
@@ -310,9 +314,9 @@ function AcademicDepartmentsSection({ pageData }: { pageData: StoreForm }) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {items.map((dept: any) => (
+          {items.map((dept: any, idx: number) => (
             <div
-              key={dept.title}
+              key={`${dept.title}-${idx}`}
               className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm hover:shadow-lg transition-all"
             >
               <div
@@ -454,9 +458,9 @@ function NoticesAndEventsSection({ pageData }: { pageData: StoreForm }) {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {notices.map((n) => (
+            {notices.map((n, idx) => (
               <div
-                key={n.id}
+                key={`${n.id}-${idx}`}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-6 flex flex-col justify-between"
               >
                 <div>
@@ -489,19 +493,19 @@ function SchoolFaqSection({ pageData }: { pageData: StoreForm }) {
     dbFaqs.length > 0
       ? dbFaqs.map((f: any) => ({ q: f.question || f.title, a: f.answer || f.description }))
       : [
-          {
-            q: "How do parents access attendance, grades, and fee statements?",
-            a: "Once your child is enrolled, the school office issues your Parent Portal credentials. Sign in via Parent & Guardian Portal to view only your linked children's records.",
-          },
-          {
-            q: "How are school fees invoiced and paid?",
-            a: "Term fee invoices are published to the Parent Portal and support verified M-Pesa, bank, and online payments with instant official receipts.",
-          },
-          {
-            q: "How can I schedule a campus tour or submit an admission inquiry?",
-            a: "Click 'Apply for Admission' in the navigation bar to submit an inquiry to our admissions team and book a guided campus visit.",
-          },
-        ];
+        {
+          q: "How do parents access attendance, grades, and fee statements?",
+          a: "Once your child is enrolled, the school office issues your Parent Portal credentials. Sign in via Parent & Guardian Portal to view only your linked children's records.",
+        },
+        {
+          q: "How are school fees invoiced and paid?",
+          a: "Term fee invoices are published to the Parent Portal and support verified M-Pesa, bank, and online payments with instant official receipts.",
+        },
+        {
+          q: "How can I schedule a campus tour or submit an admission inquiry?",
+          a: "Click 'Apply for Admission' in the navigation bar to submit an inquiry to our admissions team and book a guided campus visit.",
+        },
+      ];
 
   return (
     <section className="py-20 bg-slate-50 dark:bg-slate-950">

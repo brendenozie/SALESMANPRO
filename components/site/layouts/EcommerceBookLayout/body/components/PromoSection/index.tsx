@@ -22,7 +22,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
         <div className="flex flex-col lg:flex-row min-h-[80vh]">
           {/* Content Side */}
           <div className="flex-1 flex flex-col justify-center px-6 md:px-24 py-24 bg-zinc-50 dark:bg-zinc-900/50">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.8 }}
@@ -36,11 +36,11 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               </div>
 
               <h2 className="text-6xl md:text-9xl font-serif text-zinc-900 dark:text-white leading-[0.8] tracking-tighter">
-                <EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                <EditableElement targetId="home.promo.items.0.title" componentKey="PromoSection" elementKey="items.0.title" label="Promo 1 Title" defaultValue={promo.title}>{promo.title}</EditableElement>
               </h2>
 
               <p className="text-xl text-zinc-500 dark:text-zinc-400 font-serif italic leading-relaxed">
-                <EditableElement targetId={`home.promo.secondary.${idx}.description`} componentKey="PromoSection" elementKey={`secondary.${idx}.description`} label={`Promo ${idx + 2} Description`} defaultValue={promo.description}>{promo.description}</EditableElement>
+                <EditableElement targetId="home.promo.items.0.description" componentKey="PromoSection" elementKey="items.0.description" label="Promo 1 Description" defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
 
               <Link href={promo.ctaLink || '/bookecommerce/products'}>
@@ -48,7 +48,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                   whileHover={{ gap: '2.5rem' }}
                   className="flex items-center gap-6 py-4 border-b border-zinc-900 dark:border-white text-zinc-900 dark:text-white font-mono text-xs uppercase tracking-[0.3em] transition-all"
                 >
-                  <span><EditableElement targetId={`home.promo.secondary.${idx}.ctaText`} componentKey="PromoSection" elementKey={`secondary.${idx}.ctaText`} label={`Promo ${idx + 2} CTA`} defaultValue={promo.ctaText} inline>{promo.ctaText || 'Explore Collection'}</EditableElement></span>
+                  <span><EditableElement targetId="home.promo.items.0.ctaText" componentKey="PromoSection" elementKey="items.0.ctaText" label="Promo 1 CTA" defaultValue={promo.ctaText} inline>{promo.ctaText || 'Explore Collection'}</EditableElement></span>
                   <ArrowRightIcon className="w-5 h-5" />
                 </motion.button>
               </Link>
@@ -62,7 +62,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               whileInView={{ scale: 1 }}
               transition={{ duration: 1.5 }}
               src={promo.bannerUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb'}
-              alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+              alt={promo.title || 'Promotion'}
               className="absolute inset-0 w-full h-full object-cover grayscale-[0.2] hover:grayscale-0 transition-all duration-1000"
             />
           </div>
@@ -90,12 +90,12 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               >
                 <img
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   className="absolute inset-0 w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-[1.5s]"
                 />
-                
+
                 <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors duration-500" />
-                
+
                 {/* Minimalist Overlay Content */}
                 <div className="absolute inset-0 p-12 flex flex-col justify-end text-white">
                   <div className="translate-y-8 group-hover:translate-y-0 transition-transform duration-500 space-y-6">
@@ -103,11 +103,11 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                       <SparklesIcon className="w-4 h-4 text-white/70" />
                       <span className="font-mono text-[9px] uppercase tracking-[0.4em] text-white/70">Archive Spotlight</span>
                     </div>
-                    
+
                     <h3 className="text-4xl md:text-6xl font-serif italic leading-none tracking-tighter">
                       <EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
                     </h3>
-                    
+
                     <p className="text-white/60 text-sm font-mono uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity duration-700 delay-100">
                       <EditableElement targetId={`home.promo.items.${index}.ctaText`} componentKey="PromoSection" elementKey={`items.${index}.ctaText`} label={`Promo ${index + 1} CTA`} defaultValue={item.ctaText} inline>{item.ctaText || 'View Details'}</EditableElement>
                     </p>
