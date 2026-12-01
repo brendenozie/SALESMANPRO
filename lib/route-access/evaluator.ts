@@ -970,7 +970,19 @@ export async function evaluateRouteAccess(
     );
   }
 
-  if (route.accessScope === "ADMIN_ONLY" && userRole !== "ADMIN" && !isSuperAdmin) {
+  const userPerms = Array.isArray((context.user as any)?.permissions)
+    ? ((context.user as any).permissions as string[])
+    : [];
+  const hasExplicitStaffRbacAccess =
+    userPerms.length > 0 &&
+    !["USER", "CONSUMER", "STUDENT", "PARENT", "PATIENT"].includes(userRole);
+
+  if (
+    route.accessScope === "ADMIN_ONLY" &&
+    userRole !== "ADMIN" &&
+    !isSuperAdmin &&
+    !hasExplicitStaffRbacAccess
+  ) {
     trace.push({
       step: 5,
       name: "Role & Permissions",

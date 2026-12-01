@@ -104,10 +104,22 @@ export default async function SuperAdminLayout({
     currentPathname = h.get("x-route-pathname") || currentPathname;
   } catch { }
 
-  if (
-    currentPathname.startsWith("/super-admin/system/route-access") &&
-    role !== "SUPER_ADMIN"
-  ) {
+  const SUPER_ADMIN_ONLY_PREFIXES = [
+    "/super-admin/system",
+    "/super-admin/observability",
+    "/super-admin/integrations",
+    "/super-admin/etims",
+    "/super-admin/ai",
+    "/super-admin/ai-workforce",
+    "/super-admin/email",
+    "/super-admin/mascot",
+  ];
+
+  const isSuperAdminOnlyRoute = SUPER_ADMIN_ONLY_PREFIXES.some(
+    (prefix) => currentPathname === prefix || currentPathname.startsWith(`${prefix}/`),
+  );
+
+  if (isSuperAdminOnlyRoute && role !== "SUPER_ADMIN") {
     redirect("/unauthorized?reason=super_admin_required");
   }
 
@@ -155,7 +167,15 @@ export default async function SuperAdminLayout({
 
           {/* Navigation Items with custom scrollbar styling */}
           <nav className="space-y-1 max-h-[calc(100vh-300px)] overflow-y-auto pr-1">
-            {navigation.map((item) => (
+            {navigation
+              .filter(
+                (item) =>
+                  role === "SUPER_ADMIN" ||
+                  !SUPER_ADMIN_ONLY_PREFIXES.some(
+                    (prefix) => item.href === prefix || item.href.startsWith(`${prefix}/`),
+                  ),
+              )
+              .map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
