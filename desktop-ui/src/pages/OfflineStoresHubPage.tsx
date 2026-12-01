@@ -40,12 +40,17 @@ export function OfflineStoresHubPage() {
   const { session, switchCompany, triggerSyncNow, notify } = useRuntime();
   const navigate = useNavigate();
   const [prov, setProv] = useState<ProvisioningSummary | null>(null);
+  const [storeProvMap, setStoreProvMap] = useState<Record<string, ProvisioningSummary>>({});
   const [repairing, setRepairing] = useState(false);
 
   const loadProvisioning = async () => {
     try {
-      const res = await localFetch<{ provisioning?: ProvisioningSummary }>("/api/local/provisioning/status");
-      setProv(res?.provisioning || null);
+      const [activeRes, allRes] = await Promise.all([
+        localFetch<{ provisioning?: ProvisioningSummary }>("/api/local/provisioning/status").catch(() => null),
+        localFetch<{ stores?: Record<string, ProvisioningSummary> }>("/api/local/provisioning/status-all").catch(() => null),
+      ]);
+      setProv(activeRes?.provisioning || null);
+      if (allRes?.stores) setStoreProvMap(allRes.stores);
     } catch {
       setProv(null);
     }
@@ -143,6 +148,24 @@ export function OfflineStoresHubPage() {
                           Active
                         </span>
                       )}
+                      {(() => {
+                        const sp = storeProvMap[comp.id] || (isCurrent ? prov : null);
+                        const ready = Boolean(sp?.offlineReady ?? sp?.isFullyProvisioned);
+                        const label = sp?.readinessStatus || (ready ? "OFFLINE_READY" : "NOT_PROVISIONED");
+                        return (
+                          <span
+                            title={sp?.readinessReason || "Provisioning status"}
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${ready
+                              ? "bg-emerald-500/15 text-emerald-500"
+                              : sp && sp.totalLocalRecords > 0
+                                ? "bg-amber-500/15 text-amber-500"
+                                : "bg-slate-500/15 text-slate-400"
+                              }`}
+                          >
+                            {label === "OFFLINE_READY" ? "Offline Ready" : label.replace(/_/g, " ")}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
