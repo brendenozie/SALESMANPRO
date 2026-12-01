@@ -341,6 +341,62 @@ export const POST = withApiHandler(async (req, context) => {
             : new Date().toISOString(),
         });
       }
+
+      const directProducts = await prisma.product
+        .findMany({
+          where: { companyId },
+          select: {
+            id: true,
+            name: true,
+            model: true,
+            quantity: true,
+            sellingPrice: true,
+            costPrice: true,
+            discount: true,
+            finalPrice: true,
+            isAvailable: true,
+            productCategoryId: true,
+            updatedAt: true,
+            productCategory: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 2000,
+        })
+        .catch(() => []);
+
+      for (const dp of directProducts as any[]) {
+        if (!dp?.id || seenProductIds.has(dp.id)) continue;
+        seenProductIds.add(dp.id);
+        const authoritativeStock = Number(dp.quantity ?? 0);
+        products.push({
+          id: dp.id,
+          marketplaceListingId: null,
+          productId: dp.id,
+          companyId,
+          storeId: storeId || `store_${companyId}`,
+          name: dp.name || "Unnamed Product",
+          sku: dp.model || dp.id.slice(-8).toUpperCase(),
+          barcode: dp.model || dp.id,
+          price: Number(dp.sellingPrice ?? 0),
+          finalPrice: Number(dp.finalPrice || dp.sellingPrice || 0),
+          discount: Number(dp.discount ?? 0),
+          taxRate: 16,
+          stock: authoritativeStock,
+          cloudAuthoritativeStock: authoritativeStock,
+          allocatedOfflineStock: null,
+          reorderThreshold: 5,
+          category: dp.productCategory?.name || "General",
+          categoryId: dp.productCategoryId || null,
+          image: null,
+          options: [],
+          pricingTiers: [],
+          isAvailable: dp.isAvailable !== false && authoritativeStock > 0,
+          version: 1,
+          updatedAt: dp.updatedAt
+            ? new Date(dp.updatedAt).toISOString()
+            : new Date().toISOString(),
+        });
+      }
     }
 
     const customers = consumers.map((c: any) => ({
@@ -404,6 +460,7 @@ export const POST = withApiHandler(async (req, context) => {
           page,
           pageSize,
           totalListings,
+          totalProducts: Math.max(totalListings, products.length),
           hasMore: skip + listings.length < totalListings,
         },
         headSequence: seqInfo.headSequence,
@@ -419,5 +476,5 @@ export const POST = withApiHandler(async (req, context) => {
       { status: 500, headers: CORS_HEADERS }
     );
   }
-});
+}, { timeoutMs: 60000 });
 

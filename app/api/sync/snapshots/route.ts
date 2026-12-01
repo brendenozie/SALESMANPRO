@@ -104,4 +104,4 @@ export const GET = withApiHandler(async (req, context) => {
       { status: 500, headers: CORS_HEADERS }
     );
   }
-});
+}, { timeoutMs: 60000 });
