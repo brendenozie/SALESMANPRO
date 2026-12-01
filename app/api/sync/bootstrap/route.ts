@@ -304,65 +304,71 @@ export const POST = withApiHandler(async (req, context) => {
       };
     });
 
-    if (page === 1) {
       const seenProductIds = new Set<string>(
         listings.map((l: any) => l.productId).filter(Boolean)
       );
-      for (const inv of inventoryItems as any[]) {
-        if (!inv.product || seenProductIds.has(inv.productId)) continue;
-        seenProductIds.add(inv.productId);
-        const authoritativeStock = Number(inv.quantity ?? inv.product.quantity ?? 0);
-        products.push({
-          id: inv.product.id,
-          marketplaceListingId: null,
-          productId: inv.product.id,
-          companyId,
-          storeId: storeId || `store_${companyId}`,
-          name: inv.product.name || "Unnamed Product",
-          sku: inv.product.model || inv.product.id.slice(-8).toUpperCase(),
-          barcode: inv.product.model || inv.product.id,
-          price: Number(inv.product.sellingPrice ?? 0),
-          finalPrice: Number(inv.product.finalPrice || inv.product.sellingPrice || 0),
-          discount: Number(inv.product.discount ?? 0),
-          taxRate: 16,
-          stock: authoritativeStock,
-          cloudAuthoritativeStock: authoritativeStock,
-          allocatedOfflineStock: null,
-          reorderThreshold: inv.reorderThreshold ?? 5,
-          category: inv.product.productCategory?.name || "General",
-          categoryId: inv.product.productCategoryId || null,
-          image: null,
-          options: [],
-          pricingTiers: [],
-          isAvailable: inv.product.isAvailable !== false && authoritativeStock > 0,
-          version: 1,
-          updatedAt: inv.product.updatedAt
-            ? new Date(inv.product.updatedAt).toISOString()
-            : new Date().toISOString(),
-        });
+      if (page === 1) {
+        for (const inv of inventoryItems as any[]) {
+          if (!inv.product || seenProductIds.has(inv.productId)) continue;
+          seenProductIds.add(inv.productId);
+          const authoritativeStock = Number(inv.quantity ?? inv.product.quantity ?? 0);
+          products.push({
+            id: inv.product.id,
+            marketplaceListingId: null,
+            productId: inv.product.id,
+            companyId,
+            storeId: storeId || `store_${companyId}`,
+            name: inv.product.name || "Unnamed Product",
+            sku: inv.product.model || inv.product.id.slice(-8).toUpperCase(),
+            barcode: inv.product.model || inv.product.id,
+            price: Number(inv.product.sellingPrice ?? 0),
+            finalPrice: Number(inv.product.finalPrice || inv.product.sellingPrice || 0),
+            discount: Number(inv.product.discount ?? 0),
+            taxRate: 16,
+            stock: authoritativeStock,
+            cloudAuthoritativeStock: authoritativeStock,
+            allocatedOfflineStock: null,
+            reorderThreshold: inv.reorderThreshold ?? 5,
+            category: inv.product.productCategory?.name || "General",
+            categoryId: inv.product.productCategoryId || null,
+            image: null,
+            options: [],
+            pricingTiers: [],
+            isAvailable: inv.product.isAvailable !== false && authoritativeStock > 0,
+            version: 1,
+            updatedAt: inv.product.updatedAt
+              ? new Date(inv.product.updatedAt).toISOString()
+              : new Date().toISOString(),
+          });
+        }
       }
 
-      const directProducts = await prisma.product
-        .findMany({
-          where: { companyId },
-          select: {
-            id: true,
-            name: true,
-            model: true,
-            quantity: true,
-            sellingPrice: true,
-            costPrice: true,
-            discount: true,
-            finalPrice: true,
-            isAvailable: true,
-            productCategoryId: true,
-            updatedAt: true,
-            productCategory: { select: { id: true, name: true } },
-          },
-          orderBy: { createdAt: "desc" },
-          take: 2000,
-        })
-        .catch(() => []);
+      // Paginated direct prisma.product fallback (supports >2,000 non-listed products across pages)
+      const [totalDirectProducts, directProducts] = await Promise.all([
+        prisma.product.count({ where: { companyId } }).catch(() => 0),
+        prisma.product
+          .findMany({
+            where: { companyId },
+            select: {
+              id: true,
+              name: true,
+              model: true,
+              quantity: true,
+              sellingPrice: true,
+              costPrice: true,
+              discount: true,
+              finalPrice: true,
+              isAvailable: true,
+              productCategoryId: true,
+              updatedAt: true,
+              productCategory: { select: { id: true, name: true } },
+            },
+            orderBy: { createdAt: "desc" },
+            skip,
+            take: pageSize,
+          })
+          .catch(() => []),
+      ]);
 
       for (const dp of directProducts as any[]) {
         if (!dp?.id || seenProductIds.has(dp.id)) continue;
@@ -397,7 +403,6 @@ export const POST = withApiHandler(async (req, context) => {
             : new Date().toISOString(),
         });
       }
-    }
 
     const customers = consumers.map((c: any) => ({
       localCustomerId: c.id,
@@ -460,8 +465,11 @@ export const POST = withApiHandler(async (req, context) => {
           page,
           pageSize,
           totalListings,
-          totalProducts: Math.max(totalListings, products.length),
-          hasMore: skip + listings.length < totalListings,
+          totalDirectProducts,
+          totalProducts: Math.max(totalListings, totalDirectProducts, products.length),
+          hasMore:
+            skip + listings.length < totalListings ||
+            skip + directProducts.length < totalDirectProducts,
         },
         headSequence: seqInfo.headSequence,
         minRetainedSequence: seqInfo.minRetainedSequence,

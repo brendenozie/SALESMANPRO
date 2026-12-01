@@ -252,6 +252,50 @@ export function installLocalApiBridge() {
         }, res.status);
       }
 
+      if (method === "POST" && apiPath.startsWith("/api/media/upload-session")) {
+        let contentType = "image/jpeg";
+        try {
+          const parsed = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+          if (parsed?.contentType) contentType = String(parsed.contentType);
+        } catch { }
+        const mediaId = `locmedia_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const encodedSecret = encodeURIComponent(cfg.secret);
+        const uploadUrl = `${cfg.apiBase}/api/local/media/vault-upload/${mediaId}?secret=${encodedSecret}`;
+        const publicUrl = `${cfg.apiBase}/api/local/media/${mediaId}?secret=${encodedSecret}`;
+        return jsonResponse({
+          success: true,
+          mediaId,
+          storageKey: mediaId,
+          key: mediaId,
+          uploadUrl,
+          publicUrl,
+          cdnUrl: publicUrl,
+          contentType,
+          offlineVault: true,
+        }, 200);
+      }
+
+      if (method === "POST" && apiPath.startsWith("/api/media/verify-upload")) {
+        let parsed: any = {};
+        try {
+          parsed = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+        } catch { }
+        const mediaId = parsed?.mediaId || parsed?.storageKey || parsed?.key || "";
+        const encodedSecret = encodeURIComponent(cfg.secret);
+        const publicUrl = mediaId
+          ? `${cfg.apiBase}/api/local/media/${mediaId}?secret=${encodedSecret}`
+          : (parsed?.cdnUrl || parsed?.publicUrl || "");
+        return jsonResponse({
+          success: true,
+          verified: true,
+          mediaId,
+          url: publicUrl,
+          cdnUrl: publicUrl,
+          publicUrl,
+          offlineVault: true,
+        }, 200);
+      }
+
       if (method === "POST" && apiPath.startsWith("/api/admin/post-product")) {
         const res = await originalFetch(`${cfg.apiBase}/api/local/entities/products`, {
           method: "POST",

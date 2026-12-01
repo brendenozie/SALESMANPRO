@@ -36,23 +36,63 @@ interface ProvisioningSummary {
   collections: ProvisioningCollectionStatus[];
 }
 
+interface SyncConflictItem {
+  id: string;
+  companyId: string;
+  operationId: string;
+  entityType: string;
+  entityId?: string | null;
+  conflictType: string;
+  severity: string;
+  status: string;
+  localPayloadJson?: string | null;
+  serverStateJson?: string | null;
+  details?: string | null;
+  createdAt: string;
+}
+
 export function OfflineStoresHubPage() {
   const { session, switchCompany, triggerSyncNow, notify } = useRuntime();
   const navigate = useNavigate();
   const [prov, setProv] = useState<ProvisioningSummary | null>(null);
   const [storeProvMap, setStoreProvMap] = useState<Record<string, ProvisioningSummary>>({});
+  const [conflicts, setConflicts] = useState<SyncConflictItem[]>([]);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [repairing, setRepairing] = useState(false);
 
   const loadProvisioning = async () => {
     try {
-      const [activeRes, allRes] = await Promise.all([
+      const [activeRes, allRes, confRes] = await Promise.all([
         localFetch<{ provisioning?: ProvisioningSummary }>("/api/local/provisioning/status").catch(() => null),
         localFetch<{ stores?: Record<string, ProvisioningSummary> }>("/api/local/provisioning/status-all").catch(() => null),
+        localFetch<{ conflicts?: SyncConflictItem[] }>("/api/local/sync/conflicts").catch(() => null),
       ]);
       setProv(activeRes?.provisioning || null);
       if (allRes?.stores) setStoreProvMap(allRes.stores);
+      if (confRes?.conflicts) setConflicts(confRes.conflicts.filter((c) => c.status === "OPEN"));
     } catch {
       setProv(null);
+    }
+  };
+
+  const handleResolveConflict = async (conflictId: string, resolution: "KEEP_LOCAL" | "ACCEPT_CLOUD") => {
+    setResolvingId(conflictId);
+    try {
+      await localFetch(`/api/local/sync/conflicts/${encodeURIComponent(conflictId)}/resolve`, {
+        method: "POST",
+        body: JSON.stringify({ resolution }),
+      });
+      notify(
+        resolution === "KEEP_LOCAL"
+          ? "Kept local edit and re-queued for sync."
+          : "Accepted cloud state and dismissed conflict.",
+        "success"
+      );
+      await loadProvisioning();
+    } catch (err: any) {
+      notify(`Failed to resolve conflict: ${err.message}`, "error");
+    } finally {
+      setResolvingId(null);
     }
   };
 
@@ -330,6 +370,68 @@ export function OfflineStoresHubPage() {
             </>
           ) : (
             <div className="text-xs text-slate-500">No provisioning manifest recorded yet for this store.</div>
+          )}
+        </div>
+
+        {/* Interactive Sync Conflict Resolution */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-widest text-amber-500">
+                Sync Conflict Reconciliation
+              </div>
+              <h2 className="text-xl font-black mt-0.5">
+                Open Conflicts ({conflicts.length})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Review simultaneous cloud and offline edits side-by-side before choosing which version wins.
+              </p>
+            </div>
+          </div>
+
+          {conflicts.length === 0 ? (
+            <div className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl px-4 py-3 font-medium">
+              No open sync conflicts for this store.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {conflicts.map((c) => (
+                <div key={c.id} className="rounded-2xl border border-amber-500/30 bg-slate-50 dark:bg-slate-800/50 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-black">
+                      {c.entityType} {c.entityId ? `(${c.entityId})` : ""} — <span className="text-amber-500">{c.conflictType}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        disabled={resolvingId === c.id}
+                        onClick={() => handleResolveConflict(c.id, "KEEP_LOCAL")}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black disabled:opacity-50"
+                      >
+                        Keep Local (Retry Sync)
+                      </button>
+                      <button
+                        disabled={resolvingId === c.id}
+                        onClick={() => handleResolveConflict(c.id, "ACCEPT_CLOUD")}
+                        className="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-bold disabled:opacity-50"
+                      >
+                        Accept Cloud
+                      </button>
+                    </div>
+                  </div>
+                  {c.details && <div className="text-xs text-slate-500 dark:text-slate-400">{c.details}</div>}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+                      <div className="text-[10px] font-bold uppercase text-amber-500 mb-1">Local Payload</div>
+                      <pre className="whitespace-pre-wrap break-all">{c.localPayloadJson || "{}"}</pre>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+                      <div className="text-[10px] font-bold uppercase text-sky-500 mb-1">Cloud State</div>
+                      <pre className="whitespace-pre-wrap break-all">{c.serverStateJson || "{}"}</pre>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
