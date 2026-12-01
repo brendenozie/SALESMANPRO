@@ -1,16 +1,13 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/[adminSlug]/staff/[id]/route.ts
 import prisma from "@/server/db/prismadb";
-
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-// Helper to format staff data
+
 async function formatStaffData(staffMember: any) {
   const userName = staffMember.user?.name || "N/A";
   const userEmail = staffMember.user?.email || "N/A";
@@ -34,37 +31,35 @@ async function formatStaffData(staffMember: any) {
   };
 }
 
-// GET staff by ID
-async function getStaff(req: Request, { params }: { params: { id: string } }) {
-  
-  const { id } = params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-    
-    const cacheKey = buildTenantCacheKey(id, "school-staff", {});
+async function getStaff(_req: Request, context: any) {
+  const { id } = context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+
+  const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+  const cacheKey = buildTenantCacheKey(context.companyId || "super-admin", "school-staff", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch { }
 
   try {
-
-  const staffMember = await prisma.staffProfile.findUnique({
+    const staffMember = await prisma.staffProfile.findUnique({
       where: { id },
       include: { user: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } } },
     });
 
-  try {
-    if (staffMember) {
-      await cacheSet(cacheKey, staffMember, 60);
-    }
-  } catch (e) {}
-
     if (!staffMember) return formatResponse(false, null, "Staff member not found", 404);
+    if (!isSuperAdmin && staffMember.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Staff member belongs to another company", 403);
+    }
 
     const formattedStaff = await formatStaffData(staffMember);
+    try {
+      await cacheSet(cacheKey, formattedStaff, 60);
+    } catch { }
     return formatResponse(true, formattedStaff, "Staff fetched successfully", 200);
   } catch (err: any) {
     console.error(`GET staff/${id} error:`, err);
@@ -72,23 +67,28 @@ async function getStaff(req: Request, { params }: { params: { id: string } }) {
   }
 }
 
-// PUT staff by ID
-async function updateStaff(req: Request, { params }: { params: { id: string } }) {
- 
-  const { id } = params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function updateStaff(req: Request, context: any) {
+  const { id } = context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate } = body;
 
-  try {
-    const existingStaff = await prisma.staffProfile.findUnique({ where: { id }, select: { userId: true } });
-    if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
+  const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
 
-    // Update associated user
+  try {
+    const existingStaff = await prisma.staffProfile.findUnique({
+      where: { id },
+      select: { userId: true, companyId: true },
+    });
+    if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
+    if (!isSuperAdmin && existingStaff.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Staff member belongs to another company", 403);
+    }
+
     if (existingStaff.userId) {
       await prisma.user.update({
         where: { id: existingStaff.userId },
@@ -96,7 +96,6 @@ async function updateStaff(req: Request, { params }: { params: { id: string } })
       });
     }
 
-    // Update staff profile
     const updatedStaff = await prisma.staffProfile.update({
       where: { id },
       data: { jobTitle, department, employmentStatus, startDate: startDate ? new Date(startDate) : undefined },
@@ -104,11 +103,10 @@ async function updateStaff(req: Request, { params }: { params: { id: string } })
     });
 
     const formattedUpdatedStaff = await formatStaffData(updatedStaff);
-    
     try {
-      await cacheDel(`tenant:${id}:school-staff:*`);
+      await cacheDel(`tenant:${existingStaff.companyId}:school-staff:*`);
       await cacheDel(`admin:school-staff:*`);
-    } catch (e) {}
+    } catch { }
     return formatResponse(true, formattedUpdatedStaff, "Staff updated successfully", 200);
   } catch (err: any) {
     console.error(`PUT staff/${id} error:`, err);
@@ -116,23 +114,27 @@ async function updateStaff(req: Request, { params }: { params: { id: string } })
   }
 }
 
-// DELETE staff by ID
-async function deleteStaff(req: Request, { params }: { params: { id: string } }) {
-  
-  const { id } = params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function deleteStaff(_req: Request, context: any) {
+  const { id } = context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+  const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
   try {
-    const existingStaff = await prisma.staffProfile.findUnique({ where: { id }, select: { userId: true } });
+    const existingStaff = await prisma.staffProfile.findUnique({
+      where: { id },
+      select: { userId: true, companyId: true },
+    });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
+    if (!isSuperAdmin && existingStaff.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Staff member belongs to another company", 403);
+    }
 
     await prisma.staffProfile.delete({ where: { id } });
-    
     try {
-      await cacheDel(`tenant:${id}:school-staff:*`);
+      await cacheDel(`tenant:${existingStaff.companyId}:school-staff:*`);
       await cacheDel(`admin:school-staff:*`);
-    } catch (e) {}
+    } catch { }
     return formatResponse(true, null, "Staff member deleted successfully", 200);
   } catch (err: any) {
     console.error(`DELETE staff/${id} error:`, err);
@@ -140,7 +142,18 @@ async function deleteStaff(req: Request, { params }: { params: { id: string } })
   }
 }
 
-// Export wrapped handlers
-export const GET = withApiHandler(getStaff);
-export const PUT = withApiHandler(updateStaff);
-export const DELETE = withApiHandler(deleteStaff);
+export const GET = withApiHandler(getStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN", "HEADTEACHER", "PRINCIPAL", "MANAGER"],
+});
+export const PUT = withApiHandler(updateStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN", "HEADTEACHER", "PRINCIPAL"],
+});
+export const DELETE = withApiHandler(deleteStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN", "HEADTEACHER", "PRINCIPAL"],
+});

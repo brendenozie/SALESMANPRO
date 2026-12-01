@@ -12,6 +12,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import {
   getGhubaOrderPackages,
   confirmProductAvailability,
@@ -54,11 +55,22 @@ export async function GET(req: NextRequest) {
     const skip = parseInt(searchParams.get("skip") || "0", 10);
 
     const userRole = String((session.user as any)?.role || "").toUpperCase();
-    const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+    const isPlatformAdmin = userRole === "SUPER_ADMIN" || userRole === "GHUBA_ADMIN";
 
-    // If not admin, enforce that companyId belongs to user
-    const userCompanyId = (session.user as any)?.companyId;
-    const targetCompanyId = isAdmin ? companyId : (companyId || userCompanyId);
+    let targetCompanyId: string | undefined = companyId;
+    if (!isPlatformAdmin) {
+      const scope = await resolveAuthorizedCompany(
+        session.user as any,
+        companyId || (session.user as any)?.companyId
+      );
+      if (!scope.authorized || !scope.companyId) {
+        return NextResponse.json(
+          { success: false, error: scope.error || "Access denied: Not authorized for this store" },
+          { status: scope.status || 403 }
+        );
+      }
+      targetCompanyId = scope.companyId;
+    }
 
     const result = await getGhubaOrderPackages({
       companyId: targetCompanyId,
@@ -109,7 +121,19 @@ export async function POST(req: NextRequest) {
 
     const user = session.user as any;
     const userRole = String(user?.role || "").toUpperCase();
-    const isPlatformAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+    const isPlatformAdmin = userRole === "SUPER_ADMIN" || userRole === "GHUBA_ADMIN";
+
+    let scopedCompanyId = companyId || user.companyId;
+    if (!isPlatformAdmin && action !== "set_responsibility" && action !== "approve_settlement") {
+      const scope = await resolveAuthorizedCompany(user, companyId || user.companyId);
+      if (!scope.authorized || !scope.companyId) {
+        return NextResponse.json(
+          { success: false, error: scope.error || "Access denied: Not authorized for this store" },
+          { status: scope.status || 403 }
+        );
+      }
+      scopedCompanyId = scope.companyId;
+    }
 
     const actor = {
       id: user.id,
@@ -123,7 +147,7 @@ export async function POST(req: NextRequest) {
         const estimatedPrepTime = data.estimatedPrepTime;
         const res = await confirmProductAvailability({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           isAvailable,
           estimatedPrepTime,
           actor,
@@ -134,7 +158,7 @@ export async function POST(req: NextRequest) {
       case "accept_order": {
         const res = await acceptStoreOrder({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           estimatedPrepTime: data.estimatedPrepTime,
           actor,
         });
@@ -148,7 +172,7 @@ export async function POST(req: NextRequest) {
         }
         const res = await declineStoreOrder({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           reason,
           actor,
         });
@@ -181,7 +205,7 @@ export async function POST(req: NextRequest) {
       case "mark_ready": {
         const res = await markReadyForCollection({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           notes: data.notes,
           actor,
         });
@@ -191,7 +215,7 @@ export async function POST(req: NextRequest) {
       case "handover_rider": {
         const res = await recordHandoverToGhubaRider({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           riderName: data.riderName,
           riderPhone: data.riderPhone,
           actor,
@@ -202,7 +226,7 @@ export async function POST(req: NextRequest) {
       case "dispatch_store": {
         const res = await dispatchStoreManagedDelivery({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           carrierName: data.carrierName,
           trackingRef: data.trackingRef,
           actor,
@@ -222,7 +246,7 @@ export async function POST(req: NextRequest) {
       case "request_settlement": {
         const res = await requestOrderSettlement({
           orderId,
-          companyId: companyId || user.companyId,
+          companyId: scopedCompanyId,
           requestedById: user.id,
           notes: data.notes,
           actor,

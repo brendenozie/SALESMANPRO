@@ -46,7 +46,7 @@ export const GET = withApiHandler(
   },
   {
     requireAuth: true,
-    allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+    allowedRoles: ["SUPER_ADMIN"],
   }
 );
 
@@ -87,6 +87,6 @@ export const DELETE = withApiHandler(
   },
   {
     requireAuth: true,
-    allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+    allowedRoles: ["SUPER_ADMIN"],
   }
 );

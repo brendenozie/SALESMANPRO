@@ -8,6 +8,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
 import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
+import { canAccessRoute, resolveAuthorizationContext } from "@/lib/rbac";
 import prisma from "@/server/db/prismadb";
 import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
@@ -60,8 +61,8 @@ export default async function AdminStoreLayout({ params, children }: Props) {
   }
 
   const staff = await prisma.staffProfile
-    .findUnique({
-      where: { userId: user.id },
+    .findFirst({
+      where: { userId: user.id, employmentStatus: "ACTIVE" },
       select: { companyId: true },
     })
     .catch(() => null);
@@ -123,6 +124,20 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     currentPathname = h.get("x-route-pathname") || currentPathname;
   } catch {}
 
+  // Resolve live centralized RBAC context (verifies active user, status, authVersion & active staff)
+  const authCtx = await resolveAuthorizationContext(user, rawCompany.id);
+  if (!authCtx.authorized) {
+    redirect("/unauthorized?reason=account_inactive");
+  }
+
+  // Server-side direct URL route protection for non-education staff members
+  if (!isEducationRole) {
+    const routeDecision = canAccessRoute(authCtx, currentPathname);
+    if (!routeDecision.allowed) {
+      redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);
+    }
+  }
+
   await enforcePageRouteAccess({
     pathname: currentPathname,
     user: {
@@ -133,7 +148,8 @@ export default async function AdminStoreLayout({ params, children }: Props) {
       emailVerified: user.emailVerified,
       isActive: user.isActive,
       hasTenantAccess: user.hasTenantAccess,
-    },
+      permissions: authCtx.permissions,
+    } as any,
     authoritativeCompanyId: rawCompany.id,
     authoritativeCompanySlug: rawCompany.slug,
     companyOwnerId: rawCompany.userId,
@@ -148,6 +164,15 @@ export default async function AdminStoreLayout({ params, children }: Props) {
       initialStore={serializedStoreForm}
       userRole={userRole}
       userId={user.id}
+      rbac={{
+        permissions: authCtx.permissions,
+        isCompanyOwner: authCtx.isCompanyOwner,
+        isSuperAdmin: authCtx.isSuperAdmin,
+        isStaff: authCtx.isStaff,
+        roleName: authCtx.roleName,
+        accessScope: authCtx.accessScope,
+        assignedLocationIds: authCtx.assignedLocationIds,
+      }}
     >
       <ImpersonationBanner />
       <AdminLayout params={Promise.resolve({ slug })}>{children}</AdminLayout>

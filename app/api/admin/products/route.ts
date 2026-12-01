@@ -77,12 +77,12 @@ export const GET = withApiHandler(
           ...(categoryId ? { productCategoryId: categoryId } : {}),
           ...(search
             ? {
-                OR: [
-                  { name: { contains: search, mode: "insensitive" } },
-                  { description: { contains: search, mode: "insensitive" } },
-                  { model: { contains: search, mode: "insensitive" } },
-                ],
-              }
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { description: { contains: search, mode: "insensitive" } },
+                { model: { contains: search, mode: "insensitive" } },
+              ],
+            }
             : {}),
         };
 
@@ -122,7 +122,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, responseData, "Products fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.create"], requireStoreScope: true },
 );
 
 // POST /api/admin/products
@@ -269,9 +269,9 @@ export const POST = withApiHandler(
     try {
       await cacheDel(`tenant:${companyId}:admin_products:*`);
       await cacheDel(`tenant:${companyId}:products:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, newProduct, "Product created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.create"], requireStoreScope: true },
 );

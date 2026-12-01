@@ -300,9 +300,15 @@ async function handlePost(req: Request, context: any) {
 
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["inventory.view", "inventory.adjust"],
+  requireStoreScope: true,
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["inventory.adjust"],
+  requireStoreScope: true,
 });
 

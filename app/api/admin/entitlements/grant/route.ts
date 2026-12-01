@@ -11,9 +11,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
+import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import prisma from "@/server/db/prismadb";
 import {
   grantComplimentaryAccess,
@@ -22,7 +21,7 @@ import {
 } from "@/lib/digital-products/unified-access-service";
 
 async function authorizeAdmin(companyId: string | null) {
-  const session = await getServerSession(authOptions);
+  const session = await getAuthSession();
   const user = session?.user as any;
   if (!user?.id) {
     return { ok: false as const, status: 401, message: "Authentication required." };
@@ -30,10 +29,11 @@ async function authorizeAdmin(companyId: string | null) {
   if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
     return { ok: false as const, status: 400, message: "Valid companyId is required." };
   }
-  if (!canAccessCompanyAdmin(user, companyId)) {
-    return { ok: false as const, status: 403, message: "Forbidden: store admin access required." };
+  const scope = await resolveAuthorizedCompany(user, companyId);
+  if (!scope.authorized || !scope.companyId) {
+    return { ok: false as const, status: scope.status || 403, message: scope.error || "Forbidden: store admin access required." };
   }
-  return { ok: true as const, user };
+  return { ok: true as const, user, companyId: scope.companyId };
 }
 
 export async function GET(req: NextRequest) {

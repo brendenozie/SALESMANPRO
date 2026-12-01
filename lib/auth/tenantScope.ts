@@ -63,10 +63,10 @@ export async function resolveAuthorizedCompany(
     user.id = effectiveUserId;
   }
 
-  if (options.requireActiveAccount && user.isActive === false) {
+  if (options.requireActiveAccount && (user.isActive === false || String((user as any).status || "").toUpperCase() === "SUSPENDED" || String((user as any).status || "").toUpperCase() === "INACTIVE")) {
     return {
       authorized: false,
-      error: "Forbidden: Account is inactive",
+      error: "Forbidden: Account is inactive or suspended",
       status: 403,
     };
   }
@@ -155,7 +155,7 @@ export async function resolveAuthorizedCompany(
         propertyOwner,
       ] = await Promise.all([
         prisma.staffProfile
-          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true, companyId: true } })
+          .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, employmentStatus: "ACTIVE" }, select: { id: true, companyId: true } })
           .catch(() => null),
         prisma.salesAgent
           .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, isActive: true }, select: { id: true } })
@@ -243,9 +243,9 @@ export async function resolveAuthorizedCompany(
       return { authorized: true, companyId: ownedCompany.id, status: 200 };
     }
 
-    // Fallback: check staff profile
+    // Fallback: check active staff profile
     const staffProfile = await prisma.staffProfile.findFirst({
-      where: { userId: user.id },
+      where: { userId: user.id, employmentStatus: "ACTIVE" },
       select: { companyId: true },
     });
 

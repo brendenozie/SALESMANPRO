@@ -53,18 +53,7 @@ export async function GET(req: NextRequest) {
   // =========================================================================
   if (incomingToken) {
     try {
-      let decoded = await consumeHandoverToken(incomingToken, host);
-
-      // Resilient fallback: If incomingToken is a standard session JWT from app-login or OAuth
-      if (!decoded || !decoded.id || !decoded.email) {
-        const fallbackSession = await decode({
-          token: incomingToken,
-          secret: getAuthSecret(),
-        });
-        if (fallbackSession && fallbackSession.id && fallbackSession.email) {
-          decoded = fallbackSession as any;
-        }
-      }
+      const decoded = await consumeHandoverToken(incomingToken, host);
 
       if (!decoded || !decoded.id || !decoded.email) {
         authLog(cId, "handover_consume_duration", Date.now() - start, {
@@ -307,16 +296,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let decoded = await consumeHandoverToken(token, host);
-    if (!decoded || !decoded.id || !decoded.email) {
-      const fallbackSession = await decode({
-        token,
-        secret: getAuthSecret(),
-      });
-      if (fallbackSession && fallbackSession.id && fallbackSession.email) {
-        decoded = fallbackSession as any;
-      }
-    }
+    const decoded = await consumeHandoverToken(token, host);
 
     if (!decoded || !decoded.id || !decoded.email) {
       authLog(cId, "handover_api_consume", Date.now() - start, {

@@ -1,7 +1,8 @@
 import RolesManagementClient from "./RolesManagementClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { getRbacAuditLogs, normalizePermissions } from "@/lib/rbac";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -10,26 +11,44 @@ interface PageProps {
 export default async function RolesSSRPage({ params }: PageProps) {
   const { slug } = await params;
   const session = await getAuthSession();
-  const identifier = slug || session?.user?.id || '';
+  const identifier = slug || session?.user?.id || "";
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
-    return <div>Company not found</div>;
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
 
   const companyId = company.id;
 
   let initialRoles: any[] = [];
+  let initialAuditLogs: any[] = [];
   try {
-    const rawRoles = await prisma.role.findMany({
-      where: { companyId },
-      orderBy: { createdAt: 'desc' }
-    });
+    const [rawRoles, auditLogs] = await Promise.all([
+      (prisma.role as any).findMany({
+        where: { companyId },
+        include: {
+          _count: { select: { staffMembers: true, users: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      getRbacAuditLogs(companyId, { limit: 30 }),
+    ]);
 
-    initialRoles = rawRoles.map(r => ({
-      ...r,
+    initialRoles = rawRoles.map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description || "",
+      vertical: r.vertical || "general",
+      isActive: r.isActive !== false,
+      permissions: normalizePermissions(r.permissions),
+      staffCount: (r._count?.staffMembers || 0) + (r._count?.users || 0),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
+    }));
+
+    initialAuditLogs = auditLogs.map((l: any) => ({
+      ...l,
+      createdAt: l.createdAt instanceof Date ? l.createdAt.toISOString() : l.createdAt,
     }));
   } catch (err) {
     console.error("[RolesSSRPage] Failed to query roles", err);
@@ -38,7 +57,9 @@ export default async function RolesSSRPage({ params }: PageProps) {
   return (
     <RolesManagementClient
       initialRoles={initialRoles}
+      initialAuditLogs={initialAuditLogs}
       companyId={companyId}
+      slug={company.slug}
     />
   );
 }

@@ -379,7 +379,12 @@ export const createAuthOptions = (
             credentials.email,
           );
           if (!userFoundInDb || !userFoundInDb.password) return null;
-          if (userFoundInDb.isActive === false) return null;
+          if (
+            userFoundInDb.isActive === false ||
+            String((userFoundInDb as any).status || "ACTIVE").toUpperCase() !== "ACTIVE"
+          ) {
+            return null;
+          }
 
           const passwordMatch = await bcrypt.compare(
             credentials.password,
@@ -420,7 +425,12 @@ export const createAuthOptions = (
           if (!loginCodeResult || !loginCodeResult.user) return null;
 
           const user = loginCodeResult.user;
-          if (user.isActive === false) return null;
+          if (
+            user.isActive === false ||
+            String((user as any).status || "ACTIVE").toUpperCase() !== "ACTIVE"
+          ) {
+            return null;
+          }
 
           const effectiveCompanyId = loginCodeResult.companyId || user.companyId;
           const hasTenantAccess = await resolveHasTenantAccess(
@@ -641,7 +651,7 @@ export const createAuthOptions = (
               }
               if (!companyId && user.id) {
                 const staffRec = await prisma.staffProfile.findFirst({
-                  where: { userId: user.id },
+                  where: { userId: user.id, employmentStatus: "ACTIVE" },
                   select: { companyId: true, posRole: true },
                 });
                 if (staffRec?.companyId) {
@@ -649,7 +659,7 @@ export const createAuthOptions = (
                   if (staffRec.posRole && role === "USER") role = staffRec.posRole;
                 } else {
                   const salesAgentRec = await prisma.salesAgent.findFirst({
-                    where: { userId: user.id },
+                    where: { userId: user.id, isActive: true },
                     select: { companyId: true },
                   });
                   if (salesAgentRec?.companyId) {

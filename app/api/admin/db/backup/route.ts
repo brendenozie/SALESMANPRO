@@ -99,7 +99,7 @@ export const GET = withApiHandler(
   },
   {
     requireAuth: true,
-    allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+    allowedRoles: ["SUPER_ADMIN"],
     timeoutMs: 120_000,
   }
 );
@@ -132,7 +132,7 @@ export const POST = withApiHandler(
   },
   {
     requireAuth: true,
-    allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+    allowedRoles: ["SUPER_ADMIN"],
   }
 );
 

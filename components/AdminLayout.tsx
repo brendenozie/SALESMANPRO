@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
+import { matchAdminRoutePolicy } from "@/lib/rbac/routePolicies";
 import { motion, AnimatePresence } from "framer-motion";
 import { mutate } from "swr";
 import {
@@ -292,7 +293,7 @@ export default function AdminLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { data: session } = useSession();
-  const { storeFormData, userRole, userId } = useStoreContext();
+  const { storeFormData, userRole, userId, rbac } = useStoreContext();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -381,12 +382,37 @@ export default function AdminLayout({
   );
 
   const menuItems = useMemo(() => {
-    const items = getMenuItemsFor(userRole, categoryType, menus);
+    let items = getMenuItemsFor(userRole, categoryType, menus);
     if (categoryType === "Media & Entertainment") {
-      return filterMediaMenuItems(items, resolveMediaProfile(storeFormData?.themeSettings));
+      items = filterMediaMenuItems(items, resolveMediaProfile(storeFormData?.themeSettings));
     }
+
+    // Dynamic permission-driven sidebar filtering for staff (owners & SUPER_ADMIN see full menu)
+    if (rbac && !rbac.isCompanyOwner && !rbac.isSuperAdmin && rbac.isStaff) {
+      const permSet = new Set(rbac.permissions || []);
+      const isHrefAllowed = (href?: string): boolean => {
+        if (!href) return true;
+        if (href === `/admin/${slug}` || href === `/admin/${slug}/`) return true;
+        const policy = matchAdminRoutePolicy(href);
+        if (!policy) return true;
+        if (policy.ownerOnly) return false;
+        return policy.anyOf.some((p) => permSet.has(p));
+      };
+
+      items = items
+        .map((item) => {
+          if (item.subItems && item.subItems.length > 0) {
+            const allowedSubs = item.subItems.filter((sub) => isHrefAllowed(sub.href));
+            if (allowedSubs.length === 0) return null;
+            return { ...item, subItems: allowedSubs };
+          }
+          return isHrefAllowed(item.href) ? item : null;
+        })
+        .filter((x): x is MenuItem => x !== null);
+    }
+
     return items;
-  }, [userRole, categoryType, menus, storeFormData?.themeSettings]);
+  }, [userRole, categoryType, menus, storeFormData?.themeSettings, rbac, slug]);
 
   useEffect(() => {
     // Check if the current route is a core dashboard route

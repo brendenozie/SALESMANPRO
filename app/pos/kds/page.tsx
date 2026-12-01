@@ -1,4 +1,7 @@
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+import { getAuthSession } from '@/lib/auth';
+import { resolveAuthorizedCompany } from '@/lib/auth/tenantScope';
 import KDSClient from './KDSClient';
 
 interface KDSPageProps {
@@ -10,9 +13,19 @@ interface KDSPageProps {
 }
 
 export default async function KDSPage({ searchParams }: KDSPageProps) {
+  const session = await getAuthSession();
+  if (!session?.user?.id) {
+    redirect('/signin');
+  }
+
   const params = await searchParams;
-  const companyId = params.companyId || '';
+  const requestedCompanyId = params.companyId || (session.user as any)?.companyId || '';
   const station = params.station || 'ALL';
+
+  const scope = await resolveAuthorizedCompany(session.user as any, requestedCompanyId || undefined);
+  if (!scope.authorized || !scope.companyId) {
+    redirect('/unauthorized');
+  }
 
   return (
     <Suspense
@@ -25,7 +38,7 @@ export default async function KDSPage({ searchParams }: KDSPageProps) {
         </div>
       }
     >
-      <KDSClient companyId={companyId} initialStation={station} />
+      <KDSClient companyId={scope.companyId} initialStation={station} />
     </Suspense>
   );
 }

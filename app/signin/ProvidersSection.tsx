@@ -116,7 +116,9 @@ export default function SignInClient({ providers }: { providers: Provider[] }) {
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showTimeoutWarning, setShowTimeoutWarning] = useState<boolean>(false);
-  const [data, setData] = useState({ email: "", password: "" });
+  const [authTab, setAuthTab] = useState<"email" | "pin">("email");
+  const [staffPin, setStaffPin] = useState("");
+  const [data, setData] = useState({ email: params.get("email") || "", password: "" });
 
   // Double-click lock ref
   const isSubmittingRef = useRef<boolean>(false);
@@ -147,6 +149,38 @@ export default function SignInClient({ providers }: { providers: Provider[] }) {
     const registerUrl = new URL("/signup", baseOrigin);
     registerUrl.searchParams.set("callbackUrl", resolvedCallbackUrl);
     window.location.href = registerUrl.toString();
+  };
+
+  const loginWithPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingRef.current) return;
+    setError(null);
+    const cleanPin = staffPin.trim();
+    if (!/^\d{6}$/.test(cleanPin)) {
+      setError("Please enter your 6-digit numeric Staff PIN.");
+      return;
+    }
+
+    isSubmittingRef.current = true;
+    setLoadingProvider("pin");
+    try {
+      const res = await signIn("school-code-login", {
+        loginCode: cleanPin,
+        redirect: false,
+        callbackUrl: resolvedCallbackUrl,
+      });
+      if (res?.error) {
+        setError("Invalid, expired, or inactive Staff PIN. Please check with your administrator.");
+        isSubmittingRef.current = false;
+        setLoadingProvider(null);
+        return;
+      }
+      window.location.href = res?.url || resolvedCallbackUrl;
+    } catch {
+      setError("Unable to sign in with Staff PIN right now.");
+      isSubmittingRef.current = false;
+      setLoadingProvider(null);
+    }
   };
 
   const loginUser = async (e: React.FormEvent) => {
@@ -371,8 +405,74 @@ export default function SignInClient({ providers }: { providers: Provider[] }) {
           </div>
         )}
 
+        {/* --- Auth Mode Switcher (Email & Password vs 6-Digit Staff PIN) --- */}
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+          <button
+            type="button"
+            onClick={() => { setAuthTab("email"); setError(null); }}
+            className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
+              authTab === "email"
+                ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
+                : "text-gray-500 dark:text-gray-400 hover:text-gray-700"
+            }`}
+          >
+            Email & Password
+          </button>
+          <button
+            type="button"
+            onClick={() => { setAuthTab("pin"); setError(null); }}
+            className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
+              authTab === "pin"
+                ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
+                : "text-gray-500 dark:text-gray-400 hover:text-gray-700"
+            }`}
+          >
+            6-Digit Staff PIN
+          </button>
+        </div>
+
+        {/* --- Staff PIN Form --- */}
+        {authTab === "pin" && (
+          <form onSubmit={loginWithPin} className="space-y-5">
+            <div>
+              <label htmlFor="staffPin" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Staff / Operator Login PIN
+              </label>
+              <input
+                id="staffPin"
+                name="staffPin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={staffPin}
+                onChange={(e) => setStaffPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="Enter 6-digit PIN"
+                required
+                className="w-full text-center tracking-[0.35em] font-mono text-lg py-3 px-4 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-yellow-500"
+              />
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+                Use the 6-digit PIN sent to your email by your store administrator.
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={loadingProvider !== null}
+              className="w-full flex justify-center items-center py-3 px-4 rounded-xl shadow-lg text-base font-semibold text-white bg-yellow-500 hover:bg-yellow-600 disabled:opacity-60 transition"
+            >
+              {loadingProvider === "pin" ? (
+                <>
+                  <LoaderIcon className="animate-spin mr-2 h-5 w-5" />
+                  Verifying PIN...
+                </>
+              ) : (
+                "Sign in with Staff PIN"
+              )}
+            </button>
+          </form>
+        )}
+
         {/* --- Credentials Form (Always accessible fallback) --- */}
-        {credentialProvider && (
+        {authTab === "email" && credentialProvider && (
           <form onSubmit={loginUser} className="space-y-6">
             <InputField
               label="Email Address"

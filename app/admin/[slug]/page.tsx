@@ -33,6 +33,8 @@ import PrincipalDashboard from '@/components/admin/PrincipalDashboard';
 import UncategorizedDashboard from '@/components/admin/AdminDashClient';
 import PlaygroupDashboard from '@/components/admin/PlaygroupDashboard';
 import DriverShiftClientDashboard from '@/components/admin/DriverShiftClientDashboard';
+import StaffRoleDashboard from '@/components/admin/StaffRoleDashboard';
+import { getAuthorizedStores, resolveAuthorizationContext } from '@/lib/rbac';
 import LogisticsDashboard from '@/components/admin/LogisticsDashboard';
 import BarbershopDashboardClient from '@/components/admin/BarbershopDashboardClient';
 import PropertyManagementDashboardClient from '@/components/admin/PropertyManagementDashboardClient';
@@ -195,8 +197,11 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
 };
 
 const allowedRoles = [
-  'SUPER_ADMIN', 'ADMIN', 'STUDENT', 'USER', 'EDUCATOR', 'CONSUMER', 'JUNIOR', 'SENIOR',
-  'TEACHER', 'LECTURER', 'TUTOR', 'HEAD_TEACHER', 'PRINCIPAL', 'HEAD_OF_SCHOOL',
+  'SUPER_ADMIN', 'ADMIN', 'STAFF', 'STAFF_MEMBER', 'MANAGER', 'CASHIER', 'AGENT',
+  'STORE_DRIVER', 'RIDER', 'SERVICE_PROVIDER', 'FINANCE', 'FINANCE_OFFICER',
+  'EDITOR', 'EDITORIAL_MANAGER', 'WRITER', 'CONTRIBUTOR', 'SOCIAL_MANAGER', 'ANALYST', 'MODERATOR',
+  'DOCTOR', 'STUDENT', 'USER', 'EDUCATOR', 'CONSUMER', 'JUNIOR', 'SENIOR',
+  'TEACHER', 'LECTURER', 'TUTOR', 'HEAD_TEACHER', 'HEADTEACHER', 'PRINCIPAL', 'HEAD_OF_SCHOOL',
   'SCHOOL_HEAD', 'EDUCATIONAL_ADMIN', 'EDUCATIONAL_LEADER', 'EDUCATIONAL_MANAGER',
   'EDUCATIONAL_COORDINATOR', 'EDUCATIONAL_DIRECTOR', 'EDUCATIONAL_SUPERVISOR',
   'EDUCATIONAL_ADMINISTRATOR', 'EDUCATIONAL_OFFICER', 'SCHOOL_DRIVER', 'PARENT',
@@ -449,6 +454,38 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
     userRole !== 'STUDENT' && !company && !educationRolesList.includes(userRole)
   ) {
     redirect('/dashboards');
+  }
+
+  // Dynamic permission-driven Staff Dashboard for non-owner, non-education staff
+  if (company && !educationRolesList.includes(userRole) && userRole !== 'STORE_DRIVER') {
+    const authCtx = await resolveAuthorizationContext(session.user as any, company.id);
+    if (authCtx.authorized && authCtx.isStaff && !authCtx.isCompanyOwner && !authCtx.isSuperAdmin) {
+      const [assignedStores, ordersCount, lowStockCount, customersCount] = await Promise.all([
+        getAuthorizedStores(authCtx),
+        authCtx.permissionSet.has('orders.view') || authCtx.permissionSet.has('orders.process')
+          ? prisma.customerOrder.count({ where: { companyId: company.id } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+        authCtx.permissionSet.has('inventory.view')
+          ? prisma.inventoryItem.count({ where: { companyId: company.id, quantity: { lte: 5 } } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+        authCtx.permissionSet.has('customers.view')
+          ? prisma.client.count({ where: { companyId: company.id } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
+
+      return (
+        <StaffRoleDashboard
+          slug={company.slug}
+          companyName={company.name}
+          userName={session.user.name || 'Staff Member'}
+          roleName={authCtx.roleName || userRole}
+          accessScope={authCtx.accessScope}
+          permissions={authCtx.permissions}
+          assignedStores={assignedStores}
+          metrics={{ ordersCount, lowStockCount, customersCount }}
+        />
+      );
+    }
   }
 
   try {

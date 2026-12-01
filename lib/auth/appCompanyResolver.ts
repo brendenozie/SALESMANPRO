@@ -134,16 +134,6 @@ export async function resolveUserCompanies(
     }
   };
 
-  if (preferredCompanyId) {
-    const preferred = await prisma.company
-      .findUnique({
-        where: { id: preferredCompanyId },
-        select: APP_COMPANY_SELECT,
-      })
-      .catch(() => null);
-    if (preferred) addRaw(preferred);
-  }
-
   const [
     userRecord,
     ownedCompanies,
@@ -159,7 +149,7 @@ export async function resolveUserCompanies(
     prisma.user
       .findUnique({
         where: { id: userId },
-        select: { companyId: true },
+        select: { companyId: true, role: true },
       })
       .catch(() => null),
     prisma.company
@@ -172,7 +162,7 @@ export async function resolveUserCompanies(
       .catch(() => []),
     prisma.staffProfile
       .findMany({
-        where: { userId, employmentStatus: { notIn: ["TERMINATED", "SUSPENDED", "RESIGNED"] as any } },
+        where: { userId, employmentStatus: "ACTIVE" },
         include: { company: { select: APP_COMPANY_SELECT } },
         take: 25,
       })

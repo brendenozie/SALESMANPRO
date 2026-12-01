@@ -2,13 +2,45 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import {
+  getRbacAuditLogs,
+  hasPermission,
+  invalidateUserAuthCache,
+  mapCanonicalToPosPermissions,
+  normalizePermissions,
+  recordRbacAuditLog,
+} from "@/lib/rbac";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
-async function formatStaffData(staffMember: any) {
+const updateStaffSchema = z
+  .object({
+    name: z.string().trim().optional(),
+    email: z.string().trim().email().optional(),
+    phone: z.string().trim().optional(),
+    profilePicture: z.string().trim().optional(),
+    jobTitle: z.string().trim().optional(),
+    department: z.string().trim().optional(),
+    employmentStatus: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]).optional(),
+    startDate: z.string().optional(),
+    salary: z.union([z.number(), z.string()]).optional(),
+    roleId: z.string().trim().nullable().optional(),
+    accessScope: z
+      .enum(["COMPANY", "ASSIGNED_STORES", "ASSIGNED_BRANCHES", "ASSIGNED_LOCATIONS", "OWN_RECORDS"])
+      .optional(),
+    assignedLocationIds: z.array(z.string()).optional(),
+    grantedPermissions: z.array(z.string()).optional(),
+    revokedPermissions: z.array(z.string()).optional(),
+    posRole: z.string().trim().optional(),
+    isPosActive: z.boolean().optional(),
+    suspend: z.boolean().optional(),
+    suspendedReason: z.string().trim().max(500).nullable().optional(),
+    revokeSessions: z.boolean().optional(),
+  })
+  .passthrough();
+
+function formatStaffDetail(staffMember: any) {
   const userName = staffMember.user?.name || "N/A";
   const userEmail = staffMember.user?.email || "N/A";
   const userPhone = staffMember.user?.phone || "N/A";
@@ -23,45 +55,74 @@ async function formatStaffData(staffMember: any) {
     email: userEmail,
     phone: userPhone,
     profilePicture: userProfilePicture,
+    userRole: staffMember.user?.role || "STAFF",
+    userStatus: staffMember.user?.status || "ACTIVE",
+    isActive: staffMember.user?.isActive !== false && staffMember.employmentStatus === "ACTIVE" && !staffMember.suspendedAt,
+    lastLogin: staffMember.user?.lastLogin || null,
     jobTitle: staffMember.jobTitle || "N/A",
     department: staffMember.department || "N/A",
     employmentStatus: staffMember.employmentStatus,
+    suspendedAt: staffMember.suspendedAt || null,
+    suspendedReason: staffMember.suspendedReason || null,
+    roleId: staffMember.roleId || null,
+    roleName: staffMember.role?.name || staffMember.posRole || "STAFF",
+    rolePermissions: normalizePermissions(staffMember.role?.permissions),
+    accessScope: staffMember.accessScope || "COMPANY",
+    assignedLocationIds: Array.isArray(staffMember.assignedLocationIds) ? staffMember.assignedLocationIds : [],
+    grantedPermissions: Array.isArray(staffMember.grantedPermissions) ? staffMember.grantedPermissions : [],
+    revokedPermissions: Array.isArray(staffMember.revokedPermissions) ? staffMember.revokedPermissions : [],
+    posRole: staffMember.posRole || "CASHIER",
+    isPosActive: staffMember.isPosActive !== false,
     startDate: staffMember.startDate ? new Date(staffMember.startDate).toLocaleDateString() : "N/A",
     createdAt: staffMember.createdAt ? new Date(staffMember.createdAt).toLocaleDateString() : "N/A",
   };
 }
 
-async function getStaff(req: Request, context: any) {
+async function getStaff(_req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const companyId = context.companyId;
-  if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
   try {
     const cacheKey = buildTenantCacheKey(companyId, "staff", { id });
-
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) { }
+    } catch { }
 
-    const staffMember = await prisma.staffProfile.findFirst({
+    const staffMember = await (prisma.staffProfile as any).findFirst({
       where: { id, companyId },
-      include: { user: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            profilePicture: true,
+            role: true,
+            status: true,
+            isActive: true,
+            lastLogin: true,
+          },
+        },
+        role: { select: { id: true, name: true, permissions: true, isActive: true } },
+      },
     });
 
     if (!staffMember) return formatResponse(false, null, "Staff member not found", 404);
 
-    const formattedStaff = await formatStaffData(staffMember);
+    const auditHistory = await getRbacAuditLogs(companyId, { targetStaffId: id, limit: 20 });
+    const formatted = { ...formatStaffDetail(staffMember), auditHistory };
 
     try {
-      await cacheSet(cacheKey, formattedStaff, 60);
-    } catch (e) { }
+      await cacheSet(cacheKey, formatted, 30);
+    } catch { }
 
-    return formatResponse(true, formattedStaff, "Staff fetched successfully", 200);
+    return formatResponse(true, formatted, "Staff fetched successfully", 200);
   } catch (err) {
     console.error(`GET staff/${id} error:`, err);
     return formatResponse(false, null, "Internal server error", 500);
@@ -70,74 +131,254 @@ async function getStaff(req: Request, context: any) {
 
 async function updateStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const companyId = context.companyId;
-  if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
-  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  const parsed_body = await parseJsonBody(req, updateStaffSchema);
   if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, salary } = body;
+  const body = parsed_body.data;
+
+  // Guard privileged RBAC changes behind `staff.assign_roles`
+  const isChangingAccess =
+    body.roleId !== undefined ||
+    body.grantedPermissions !== undefined ||
+    body.revokedPermissions !== undefined ||
+    body.accessScope !== undefined ||
+    body.assignedLocationIds !== undefined;
+
+  if (isChangingAccess && !hasPermission(context.authContext, "staff.assign_roles")) {
+    return formatResponse(
+      false,
+      null,
+      "Forbidden: Missing required permission (staff.assign_roles) to modify roles, permissions, or store scope",
+      403,
+    );
+  }
+
+  // Guard salary edits behind `payroll.manage`
+  if (body.salary !== undefined && !hasPermission(context.authContext, "payroll.manage")) {
+    return formatResponse(false, null, "Forbidden: Missing required permission (payroll.manage)", 403);
+  }
 
   try {
-    const existingStaff = await prisma.staffProfile.findFirst({ where: { id, companyId }, select: { userId: true, companyId: true } });
+    const existingStaff = await (prisma.staffProfile as any).findFirst({
+      where: { id, companyId },
+      include: {
+        user: { select: { id: true, name: true, email: true, isActive: true, status: true, authVersion: true } },
+        role: { select: { id: true, name: true, permissions: true } },
+      },
+    });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
 
-    if (existingStaff.userId) {
-      await prisma.user.update({
-        where: { id: existingStaff.userId },
-        data: {
-          ...(name && { name }),
-          ...(email && { email }),
-          ...(phone && { phone }),
-          ...(profilePicture && { profilePicture })
-        },
+    // Validate new roleId belongs to this company
+    let nextRolePerms = normalizePermissions(existingStaff.role?.permissions);
+    if (body.roleId !== undefined && body.roleId !== null && body.roleId !== "") {
+      if (!isValidObjectId(body.roleId)) {
+        return formatResponse(false, null, "Invalid roleId format", 400);
+      }
+      const roleRec = await prisma.role.findFirst({
+        where: { id: body.roleId, companyId },
+        select: { id: true, permissions: true },
       });
+      if (!roleRec) {
+        return formatResponse(false, null, "Role not found in this company", 404);
+      }
+      nextRolePerms = normalizePermissions(roleRec.permissions);
+    } else if (body.roleId === null || body.roleId === "") {
+      nextRolePerms = [];
     }
 
-    const updatedStaff = await prisma.staffProfile.update({
+    // Validate assignedLocationIds
+    let validatedLocationIds: string[] | undefined;
+    if (body.assignedLocationIds !== undefined) {
+      const validLocs = await prisma.companyLocation.findMany({
+        where: { companyId, id: { in: body.assignedLocationIds.filter(isValidObjectId) } },
+        select: { id: true },
+      });
+      validatedLocationIds = validLocs.map((l) => l.id);
+    }
+
+    const grantedPermissions =
+      body.grantedPermissions !== undefined ? normalizePermissions(body.grantedPermissions) : undefined;
+    const revokedPermissions =
+      body.revokedPermissions !== undefined ? normalizePermissions(body.revokedPermissions) : undefined;
+
+    const shouldBumpAuthVersion =
+      Boolean(body.revokeSessions) ||
+      body.suspend === true ||
+      body.employmentStatus === "TERMINATED" ||
+      isChangingAccess;
+
+    // Sync User record
+    if (existingStaff.userId) {
+      const userUpdate: Record<string, any> = {};
+      if (body.name) userUpdate.name = body.name;
+      if (body.email) userUpdate.email = body.email.toLowerCase();
+      if (body.phone !== undefined) userUpdate.phone = body.phone;
+      if (body.profilePicture !== undefined) userUpdate.profilePicture = body.profilePicture;
+
+      if (body.suspend === true) {
+        userUpdate.status = "SUSPENDED";
+        userUpdate.isActive = false;
+      } else if (body.suspend === false || body.employmentStatus === "ACTIVE") {
+        userUpdate.status = "ACTIVE";
+        userUpdate.isActive = true;
+      }
+      if (body.employmentStatus === "TERMINATED") {
+        userUpdate.status = "INACTIVE";
+        userUpdate.isActive = false;
+      }
+      if (shouldBumpAuthVersion) {
+        userUpdate.authVersion = { increment: 1 };
+      }
+
+      if (Object.keys(userUpdate).length > 0) {
+        await (prisma.user as any).update({
+          where: { id: existingStaff.userId },
+          data: userUpdate,
+        });
+      }
+    }
+
+    const staffUpdate: Record<string, any> = {};
+    if (body.jobTitle !== undefined) staffUpdate.jobTitle = body.jobTitle;
+    if (body.department !== undefined) staffUpdate.department = body.department;
+    if (body.employmentStatus !== undefined) staffUpdate.employmentStatus = body.employmentStatus;
+    if (body.startDate) staffUpdate.startDate = new Date(body.startDate);
+    if (body.salary !== undefined) staffUpdate.salary = parseFloat(String(body.salary));
+    if (body.roleId !== undefined) staffUpdate.roleId = body.roleId || null;
+    if (body.accessScope !== undefined) staffUpdate.accessScope = body.accessScope;
+    if (validatedLocationIds !== undefined) staffUpdate.assignedLocationIds = validatedLocationIds;
+    if (grantedPermissions !== undefined) staffUpdate.grantedPermissions = grantedPermissions;
+    if (revokedPermissions !== undefined) staffUpdate.revokedPermissions = revokedPermissions;
+    if (body.posRole !== undefined) staffUpdate.posRole = body.posRole;
+    if (body.isPosActive !== undefined) staffUpdate.isPosActive = body.isPosActive;
+
+    if (body.suspend === true) {
+      staffUpdate.suspendedAt = new Date();
+      staffUpdate.suspendedReason = body.suspendedReason || "Suspended by administrator";
+      staffUpdate.isPosActive = false;
+    } else if (body.suspend === false) {
+      staffUpdate.suspendedAt = null;
+      staffUpdate.suspendedReason = null;
+    }
+
+    if (isChangingAccess) {
+      const merged = [
+        ...nextRolePerms,
+        ...(grantedPermissions ?? existingStaff.grantedPermissions ?? []),
+      ];
+      staffUpdate.posPermissions = mapCanonicalToPosPermissions(merged);
+    }
+
+    const updatedStaff = await (prisma.staffProfile as any).update({
       where: { id },
-      data: {
-        ...(jobTitle && { jobTitle }),
-        ...(department && { department }),
-        ...(employmentStatus && { employmentStatus }),
-        ...(startDate && { startDate: new Date(startDate) }),
-        ...(salary !== undefined && { salary: parseFloat(salary) })
+      data: staffUpdate,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            profilePicture: true,
+            role: true,
+            status: true,
+            isActive: true,
+            lastLogin: true,
+          },
+        },
+        role: { select: { id: true, name: true, permissions: true } },
       },
-      include: { user: { select: { name: true, email: true, phone: true, profilePicture: true } } },
     });
 
-    const formattedUpdatedStaff = await formatStaffData(updatedStaff);
+    if (existingStaff.userId) {
+      await invalidateUserAuthCache(existingStaff.userId, companyId);
+    }
+
+    // Record RBAC audit trail
+    const action = body.revokeSessions
+      ? "STAFF_SESSIONS_REVOKED"
+      : body.suspend === true
+        ? "STAFF_SUSPENDED"
+        : body.suspend === false
+          ? "STAFF_REACTIVATED"
+          : body.employmentStatus === "TERMINATED"
+            ? "STAFF_TERMINATED"
+            : body.roleId !== undefined
+              ? "STAFF_ASSIGNED_ROLE"
+              : body.assignedLocationIds !== undefined || body.accessScope !== undefined
+                ? "STAFF_STORES_UPDATED"
+                : "STAFF_PERMISSIONS_UPDATED";
+
+    await recordRbacAuditLog({
+      companyId,
+      actorUserId: context.user.id,
+      actorName: context.user.name,
+      actorEmail: context.user.email,
+      targetUserId: existingStaff.userId,
+      targetStaffId: id,
+      targetRoleId: updatedStaff.roleId,
+      action,
+      summary: `Updated staff ${updatedStaff.user?.name || id} (${action})`,
+      beforeState: {
+        roleId: existingStaff.roleId,
+        accessScope: existingStaff.accessScope,
+        assignedLocationIds: existingStaff.assignedLocationIds,
+        grantedPermissions: existingStaff.grantedPermissions,
+        revokedPermissions: existingStaff.revokedPermissions,
+        employmentStatus: existingStaff.employmentStatus,
+        suspendedAt: existingStaff.suspendedAt,
+      },
+      afterState: {
+        roleId: updatedStaff.roleId,
+        accessScope: updatedStaff.accessScope,
+        assignedLocationIds: updatedStaff.assignedLocationIds,
+        grantedPermissions: updatedStaff.grantedPermissions,
+        revokedPermissions: updatedStaff.revokedPermissions,
+        employmentStatus: updatedStaff.employmentStatus,
+        suspendedAt: updatedStaff.suspendedAt,
+      },
+    });
 
     try {
       await cacheDel(`tenant:${existingStaff.companyId}:staff:*`);
       await cacheDel(`admin:staff:*`);
-    } catch (e) { }
-    return formatResponse(true, formattedUpdatedStaff, "Staff updated successfully", 200);
+    } catch { }
+    return formatResponse(true, formatStaffDetail(updatedStaff), "Staff updated successfully", 200);
   } catch (err) {
     console.error(`PUT staff/${id} error:`, err);
     return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
-async function deleteStaff(req: Request, context: any) {
+async function deleteStaff(_req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const companyId = context.companyId;
-  if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
   try {
-    const existingStaff = await prisma.staffProfile.findFirst({ where: { id, companyId }, select: { userId: true, companyId: true } });
+    const existingStaff = await prisma.staffProfile.findFirst({
+      where: { id, companyId },
+      select: { userId: true, companyId: true, jobTitle: true },
+    });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
 
     if (existingStaff.userId) {
       await prisma.staffPerformanceReview.deleteMany({ where: { employeeId: existingStaff.userId } });
+      await (prisma.user as any)
+        .update({
+          where: { id: existingStaff.userId },
+          data: { isActive: false, status: "INACTIVE", authVersion: { increment: 1 } },
+        })
+        .catch(() => { });
+      await invalidateUserAuthCache(existingStaff.userId, companyId);
     }
     await prisma.staffLeave.deleteMany({ where: { staffId: id } });
     await prisma.staffAttendanceRecord.deleteMany({ where: { staffId: id } });
@@ -145,10 +386,21 @@ async function deleteStaff(req: Request, context: any) {
 
     await prisma.staffProfile.delete({ where: { id } });
 
+    await recordRbacAuditLog({
+      companyId,
+      actorUserId: context.user.id,
+      actorName: context.user.name,
+      actorEmail: context.user.email,
+      targetUserId: existingStaff.userId,
+      targetStaffId: id,
+      action: "STAFF_TERMINATED",
+      summary: `Deleted staff profile ${id} (${existingStaff.jobTitle})`,
+    });
+
     try {
       await cacheDel(`tenant:${existingStaff.companyId}:staff:*`);
       await cacheDel(`admin:staff:*`);
-    } catch (e) { }
+    } catch { }
 
     return formatResponse(true, null, "Staff member deleted successfully", 200);
   } catch (err) {
@@ -157,6 +409,21 @@ async function deleteStaff(req: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const DELETE = withApiHandler(deleteStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["staff.view"],
+});
+export const PUT = withApiHandler(updateStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["staff.edit", "staff.assign_roles"],
+});
+export const DELETE = withApiHandler(deleteStaff, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["staff.delete"],
+});

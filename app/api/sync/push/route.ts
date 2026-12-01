@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { canAccessStore } from "@/lib/rbac";
 import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { processSyncOperationsBatch } from "@/lib/sync/syncCommandProcessor";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
@@ -68,6 +69,23 @@ export const POST = withApiHandler(async (req, context) => {
     }
 
     const companyId = tenantScope.companyId;
+    const isSyntheticFallbackStore = storeId === `store_${companyId}`;
+    if (
+      storeId &&
+      !isSyntheticFallbackStore &&
+      context.authContext &&
+      !canAccessStore(context.authContext, storeId)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "STORE_SCOPE_VIOLATION",
+          error: "Forbidden: Staff member is not assigned to this store/branch for offline sync",
+        },
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const operations = Array.isArray(body.operations) ? body.operations : [];
 
     // Enforce strict tenant isolation on every operation in the batch

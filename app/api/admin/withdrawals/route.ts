@@ -78,7 +78,7 @@ const portalPayloadSchema = z.object({}).passthrough();
               );
             }
           },
-          { requireAuth: true, requireTenant: true, requireRateLimit: true }
+          { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.approve"] }
 );
 
     export const POST = withApiHandler(
@@ -207,5 +207,5 @@ const portalPayloadSchema = z.object({}).passthrough();
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.approve"] }
 );

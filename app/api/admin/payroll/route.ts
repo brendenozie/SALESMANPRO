@@ -1,51 +1,44 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+async function handleGetPayroll(_req: Request, context: any) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized company context required", 403);
+  }
   const month = new Date().getMonth() + 1;
   const year = new Date().getFullYear();
 
   try {
-    // 1. Get all staff for this company
-    
     const cacheKey = buildTenantCacheKey(companyId, "payroll", { month, year });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return NextResponse.json(cached);
+    } catch {}
 
-  const staffMembers = await prisma.staffProfile.findMany({
+    const staffMembers = await prisma.staffProfile.findMany({
       take: 500,
-      where: { companyId: companyId as string },
-      include: { user: { select: { name: true } } }
+      where: { companyId },
+      include: { user: { select: { name: true } } },
     });
 
-  try {
-    if (staffMembers) {
-      await cacheSet(cacheKey, staffMembers, 60);
-    }
-  } catch (e) {}
-
-    // 2. Generate or Update records for current month
-    const payrollRows = staffMembers.map(staff => {
-      const tax = staff.salary * 0.15; // 15% Statutory Tax
+    const payrollRows = staffMembers.map((staff) => {
+      const tax = staff.salary * 0.15;
       const net = staff.salary - tax;
 
       return {
         id: `PAY-${staff.id.substring(18)}-${month}`,
-        staff: staff.user.name,
+        staff: staff.user?.name || "Staff Member",
         base: staff.salary,
-        tax: tax,
-        net: net,
+        tax,
+        net,
         status: "CALCULATED",
         bankAccount: staff.bankAccount,
-        bankCode: staff.bankCode
+        bankCode: staff.bankCode,
       };
     });
 
@@ -54,15 +47,20 @@ export async function GET(req: Request) {
       totalTax: payrollRows.reduce((acc, curr) => acc + curr.tax, 0),
     };
 
-    //cache
-
-    // const cacheKey = `admin:payroll:${companyId || 'global'}:${month}-${year}`;
+    const payload = { data: payrollRows, summary };
     try {
-      await cacheSet(cacheKey, { data: payrollRows, summary }, 60);
-    } catch (e) {}
+      await cacheSet(cacheKey, payload, 60);
+    } catch {}
 
-    return NextResponse.json({ data: payrollRows, summary });
+    return NextResponse.json(payload);
   } catch (error) {
     return NextResponse.json({ error: "Calculation failed" }, { status: 500 });
   }
 }
+
+export const GET = withApiHandler(handleGetPayroll, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["payroll.view", "payroll.manage"],
+});

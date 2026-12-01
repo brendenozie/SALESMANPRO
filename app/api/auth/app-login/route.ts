@@ -17,6 +17,7 @@ import {
   resolveUserCompanies,
   serializeAppCompany,
 } from "@/lib/auth/appCompanyResolver";
+import { resolveAuthorizationContext, canAccessStore, hasAnyPermission } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -233,9 +234,12 @@ export async function POST(req: NextRequest) {
       let role = "STAFF";
       let staffProfile: any = null;
 
-      // 1. Check StaffProfile (POS Cashier / Operator / Manager)
-      staffProfile = await prisma.staffProfile.findFirst({
+      // 1. Check StaffProfile (POS Cashier / Operator / Manager) — must be ACTIVE and not suspended
+      staffProfile = await (prisma.staffProfile as any).findFirst({
         where: {
+          employmentStatus: "ACTIVE",
+          suspendedAt: null,
+          isPosActive: { not: false },
           OR: [
             { loginCode: staffCode },
             { codeHash: hashedCode },
@@ -417,8 +421,21 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const stores = effectiveCompanyId ? await resolveCompanyStores(effectiveCompanyId) : [];
-      const activeStoreId = body.storeId || stores[0]?.id || null;
+      const rbacCtx = await resolveAuthorizationContext(user, effectiveCompanyId, { bypassCache: true });
+      if (!rbacCtx.authorized) {
+        return NextResponse.json(
+          { success: false, error: rbacCtx.reason || "Account is inactive or suspended" },
+          { status: rbacCtx.httpStatus || 403, headers: CORS_HEADERS }
+        );
+      }
+
+      const allStores = effectiveCompanyId ? await resolveCompanyStores(effectiveCompanyId) : [];
+      const stores =
+        rbacCtx.isCompanyOwner || rbacCtx.isSuperAdmin || rbacCtx.accessScope === "COMPANY"
+          ? allStores
+          : allStores.filter((st: any) => canAccessStore(rbacCtx, st.id));
+      const requestedStoreValid = body.storeId && stores.some((st: any) => st.id === body.storeId);
+      const activeStoreId = requestedStoreValid ? body.storeId : stores[0]?.id || null;
 
       let offlineGrant: any = null;
       let staffPinDigests: any[] = [];
@@ -436,7 +453,13 @@ export async function POST(req: NextRequest) {
           customPosPermissions: Array.isArray(staffProfile?.posPermissions) ? staffProfile.posPermissions : [],
         });
         offlineGrant = issued.grant;
-        staffPinDigests = await getProvisionedStaffPinDigests(effectiveCompanyId);
+        if (hasAnyPermission(rbacCtx, ["staff.edit", "pos.open_shift"])) {
+          const allDigests = await getProvisionedStaffPinDigests(effectiveCompanyId);
+          staffPinDigests =
+            rbacCtx.isCompanyOwner || rbacCtx.isSuperAdmin
+              ? allDigests
+              : allDigests.filter((d: any) => d.userId === user.id || d.role !== "ADMIN");
+        }
       }
 
       const maxAgeSeconds = 30 * 24 * 60 * 60;
@@ -448,11 +471,12 @@ export async function POST(req: NextRequest) {
           sub: user.id,
           name: user.name || "Operator",
           email: user.email || `${user.id}@salesmanpro.local`,
-          role: user.role || role || "STAFF",
+          role: user.role === "USER" && role ? role : (user.role || role || "STAFF"),
           companyId: effectiveCompanyId,
           terminalId: terminalId || "T01",
           sessionId: activePosSession?.id || null,
-          hasTenantAccess: true,
+          hasTenantAccess: String(user.role || "").toUpperCase() !== "STUDENT",
+          authVersion: rbacCtx.authVersion,
         },
         secret: getAuthSecret(),
         maxAge: maxAgeSeconds,

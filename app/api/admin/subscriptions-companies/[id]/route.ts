@@ -1,51 +1,48 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import prisma from '@/server/db/prismadb';
-import { SubscriptionStatus, BillingCycle } from '@prisma/client';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse';
-
+import prisma from "@/server/db/prismadb";
+import { SubscriptionStatus } from "@prisma/client";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-// ============================================================================
-// GET /api/subscriptions/[id]
-// ============================================================================
-async function handleGET(_: Request, { params }: { params: { id: string } }) {
+
+async function handleGET(_: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
-    
-    const cacheKey = buildTenantCacheKey('global', "subscriptions-companies", {});
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const cacheKey = buildTenantCacheKey(context.companyId || "super-admin", "subscriptions-companies", { id });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  const subscription = await prisma.subscriptionCompany.findUnique({
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch {}
+
+    const subscription = await prisma.subscriptionCompany.findUnique({
       where: { id },
       include: {
         user: { select: { id: true, name: true, email: true } },
         plan: true,
-        payments: {
-          orderBy: { paidAt: "desc" }
-        }
-      }
+        payments: { orderBy: { paidAt: "desc" } },
+      },
     });
-
-  try {
-    if (subscription) {
-      await cacheSet(cacheKey, subscription, 60);
-    }
-  } catch (e) {}
 
     if (!subscription) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }
+    if (!isSuperAdmin && subscription.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Subscription belongs to another company", 403);
+    }
+
+    try {
+      await cacheSet(cacheKey, subscription, 60);
+    } catch {}
 
     return formatResponse(true, subscription);
   } catch (error: any) {
@@ -54,12 +51,9 @@ async function handleGET(_: Request, { params }: { params: { id: string } }) {
   }
 }
 
-// ============================================================================
-// PUT /api/subscriptions/[id]
-// ============================================================================
-async function handlePUT(request: Request, { params }: { params: { id: string } }) {
+async function handlePUT(request: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -67,21 +61,7 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
 
-    const {
-      status,
-      planId,
-      billingCycle,
-      renewalDate,
-      cancelAtPeriodEnd,
-      gateway,
-      gatewaySubscriptionId,
-      amountPaid
-    } = body;
-
-    const subscription = await prisma.subscriptionCompany.findUnique({
-      where: { id }
-    });
-
+    const subscription = await prisma.subscriptionCompany.findUnique({ where: { id } });
     if (!subscription) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }
@@ -89,22 +69,21 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
     const updated = await prisma.subscriptionCompany.update({
       where: { id },
       data: {
-        status: status || subscription.status,
-        planId: planId || subscription.planId,
-        billingCycle: billingCycle || subscription.billingCycle,
-        renewalDate: renewalDate ? new Date(renewalDate) : subscription.renewalDate,
-        cancelAtPeriodEnd: cancelAtPeriodEnd ?? subscription.cancelAtPeriodEnd,
-        gateway: gateway || subscription.gateway,
-        gatewaySubscriptionId: gatewaySubscriptionId || subscription.gatewaySubscriptionId,
-        amountPaid: amountPaid || subscription.amountPaid
-      }
+        status: body.status || subscription.status,
+        planId: body.planId || subscription.planId,
+        billingCycle: body.billingCycle || subscription.billingCycle,
+        renewalDate: body.renewalDate ? new Date(body.renewalDate) : subscription.renewalDate,
+        cancelAtPeriodEnd: body.cancelAtPeriodEnd ?? subscription.cancelAtPeriodEnd,
+        gateway: body.gateway || subscription.gateway,
+        gatewaySubscriptionId: body.gatewaySubscriptionId || subscription.gatewaySubscriptionId,
+        amountPaid: body.amountPaid || subscription.amountPaid,
+      },
     });
 
-    
     try {
-      await cacheDel(`tenant:${'global'}:subscriptions-companies:*`);
+      await cacheDel(`tenant:${subscription.companyId}:subscriptions-companies:*`);
       await cacheDel(`admin:subscriptions-companies:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, updated, "Subscription updated.");
   } catch (error: any) {
     console.error("Error updating subscription:", error);
@@ -112,38 +91,30 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
   }
 }
 
-// ============================================================================
-// DELETE /api/subscriptions/[id]
-// Option A: Hard delete
-// Option B: Soft cancel (recommended for SaaS)
-// ============================================================================
-async function handleDELETE(_: Request, { params }: { params: { id: string } }) {
+async function handleDELETE(_: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
     const exists = await prisma.subscriptionCompany.findUnique({ where: { id } });
-
     if (!exists) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }
+    if (!isSuperAdmin && exists.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Subscription belongs to another company", 403);
+    }
 
-    // Recommended: Soft delete (cancel subscription)
     const cancelled = await prisma.subscriptionCompany.update({
       where: { id },
-      data: {
-        status: SubscriptionStatus.CANCELLED,
-        endedAt: new Date()
-      }
+      data: { status: SubscriptionStatus.CANCELLED, endedAt: new Date() },
     });
 
-    
     try {
-      await cacheDel(`tenant:${'global'}:subscriptions-companies:*`);
+      await cacheDel(`tenant:${exists.companyId}:subscriptions-companies:*`);
       await cacheDel(`admin:subscriptions-companies:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, cancelled, "Subscription cancelled.");
   } catch (error: any) {
     console.error("Error deleting subscription:", error);
@@ -151,6 +122,17 @@ async function handleDELETE(_: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export const GET = withApiHandler(handleGET);
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const GET = withApiHandler(handleGET, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+});
+export const PUT = withApiHandler(handlePUT, {
+  requireAuth: true,
+  allowedRoles: ["SUPER_ADMIN"],
+});
+export const DELETE = withApiHandler(handleDELETE, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+});

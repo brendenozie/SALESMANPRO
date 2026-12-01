@@ -3760,17 +3760,24 @@ model Transaction {
 }
 
 model Role {
-  id        String  @id @default(auto()) @map("_id") @db.ObjectId
-  name      String // e.g., "Senior Registrar"
-  companyId String  @db.ObjectId
-  company   Company @relation(fields: [companyId], references: [id])
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  name        String // e.g., "Store Manager", "Cashier"
+  description String?
+  companyId   String  @db.ObjectId
+  company     Company @relation(fields: [companyId], references: [id])
 
-  // The JSON structure for your matrix: [{category: "Finance", actions: ["View"], status: [true]}]
+  // Canonical permission IDs: string[] (e.g. ["pos.access", "inventory.view"])
   permissions Json?
 
-  users     UserRole[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  isSystem    Boolean @default(false)
+  isActive    Boolean @default(true)
+  vertical    String?
+  templateKey String?
+
+  users        UserRole[]
+  staffMembers StaffProfile[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   @@unique([name, companyId])
 }
@@ -3795,8 +3802,9 @@ model User {
   email    String  @unique
   password String?
 
-  isActive  Boolean   @default(true)
-  deletedAt DateTime?
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  authVersion Int       @default(1) // Incremented to immediately revoke active JWT/Bearer sessions
 
   role ROLES? @default(USER) // Assuming ROLES enum exists with values like USER, ADMIN, etc.
 
@@ -8054,9 +8062,18 @@ model StaffProfile {
   isPosActive      Boolean          @default(true)
   tableSessions    TableSession[]
   // Optional fields for Staff
-  position         String?
-  permissions      Json? // Store staff-specific permissions here
-  salary           Float            @default(0.0)
+  position           String?
+  permissions        Json? // Legacy/custom JSON permissions
+  roleId             String?          @db.ObjectId
+  role               Role?            @relation(fields: [roleId], references: [id])
+  accessScope        StaffAccessScope @default(COMPANY)
+  assignedLocationIds String[]        @default([]) // CompanyLocation / Store / Branch IDs
+  grantedPermissions String[]         @default([]) // Individual permission grants
+  revokedPermissions String[]         @default([]) // Explicit permission revocations
+  departmentId       String?          @db.ObjectId
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  salary             Float            @default(0.0)
   bankAccount      String?
   bankCode         String? // SWIFT or Sort Code
 
@@ -8085,6 +8102,7 @@ model StaffProfile {
   @@index([companyId])
   @@index([jobTitle])
   @@index([department])
+  @@index([roleId])
   // @@index([userId])
   @@index([doctorId])
 }
@@ -17774,6 +17792,62 @@ model BenefitAuditLog {
   @@index([entityType, entityId])
   @@index([actorUserId, createdAt])
   @@index([action, createdAt])
+}
+
+// ============================================================================
+// CENTRALIZED RBAC: ACCESS SCOPE, AUDIT TRAIL & STAFF INVITATIONS
+// ============================================================================
+
+enum StaffAccessScope {
+  COMPANY
+  ASSIGNED_STORES
+  ASSIGNED_BRANCHES
+  ASSIGNED_LOCATIONS
+  OWN_RECORDS
+}
+
+model RbacAuditLog {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String   @db.ObjectId
+  actorUserId   String   @db.ObjectId
+  actorName     String?
+  actorEmail    String?
+  targetUserId  String?  @db.ObjectId
+  targetStaffId String?  @db.ObjectId
+  targetRoleId  String?  @db.ObjectId
+  action        String // ROLE_CREATED | ROLE_UPDATED | ROLE_DEACTIVATED | STAFF_ASSIGNED_ROLE | STAFF_PERMISSIONS_UPDATED | STAFF_STORES_UPDATED | STAFF_SUSPENDED | STAFF_REACTIVATED | STAFF_SESSIONS_REVOKED | STAFF_INVITED
+  summary       String?
+  beforeState   Json?
+  afterState    Json?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([targetStaffId, createdAt])
+  @@index([targetRoleId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model StaffInvitation {
+  id                  String           @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String           @db.ObjectId
+  email               String
+  name                String?
+  jobTitle            String?
+  department          String?
+  roleId              String?          @db.ObjectId
+  accessScope         StaffAccessScope @default(COMPANY)
+  assignedLocationIds String[]         @default([])
+  grantedPermissions  String[]         @default([])
+  tokenHash           String           @unique
+  invitedById         String           @db.ObjectId
+  status              String           @default("PENDING") // PENDING | ACCEPTED | REVOKED | EXPIRED
+  expiresAt           DateTime
+  acceptedAt          DateTime?
+  createdAt           DateTime         @default(now())
+
+  @@index([companyId, status])
+  @@index([email, companyId])
 }
 
 

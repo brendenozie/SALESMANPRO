@@ -46,7 +46,11 @@ const getInvoiceLogic = async (_req: Request, context: RouteContext) => {
   return formatResponse(true, invoice, "Invoice retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getInvoiceLogic);
+export const GET = withApiHandler(getInvoiceLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
 
 const putInvoiceLogic = async (req: Request, context: RouteContext) => {
   const params = await Promise.resolve(context.params);
@@ -113,7 +117,11 @@ const putInvoiceLogic = async (req: Request, context: RouteContext) => {
   return formatResponse(true, updatedInvoice, "Invoice updated successfully", 200);
 };
 
-export const PUT = withApiHandler(putInvoiceLogic);
+export const PUT = withApiHandler(putInvoiceLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["finance.transactions"],
+});
 
 const deleteInvoiceLogic = async (_req: Request, context: RouteContext) => {
   const params = await Promise.resolve(context.params);

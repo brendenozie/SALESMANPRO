@@ -9,15 +9,8 @@ import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { decode } from "next-auth/jwt";
 import { authOptions } from "@/lib/auth";
+import { getAuthSecret } from "@/lib/auth/secret";
 import { verifyAuth, VerifiedUser } from "@/lib/verifyAuth";
-
-function getAuthSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "default-salesmanpro-auth-secret-32-chars-min"
-  );
-}
 
 export async function getAuthenticatedUser(
   request: Request | NextRequest

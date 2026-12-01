@@ -68,9 +68,9 @@ export default function AddStaffModal({
     
     // We send either userId (existing) or name/email (new)
     const payload = {
-      userId: selectedUser?.id || null,
-      name: formData.get("name"),
-      email: formData.get("email"),
+      userId: selectedUser?.id || undefined,
+      name: selectedUser?.name || formData.get("name") || undefined,
+      email: selectedUser?.email || formData.get("email") || undefined,
       jobTitle: formData.get("jobTitle"),
       department: formData.get("department"),
       role: formData.get("role"),

@@ -18,6 +18,16 @@ import { buildTenantUrl } from '@/lib/tenant/tenant-router';
 //
 // 1. Define the shape of what our context will provide.
 //
+export interface StoreRbacState {
+  permissions: string[];
+  isCompanyOwner: boolean;
+  isSuperAdmin: boolean;
+  isStaff: boolean;
+  roleName: string | null;
+  accessScope: string;
+  assignedLocationIds: string[];
+}
+
 interface StoreContextType {
   // The full StoreForm fetched from Prisma → passed in from StoreLayout
   storeFormData: StoreForm | null;
@@ -42,6 +52,10 @@ interface StoreContextType {
 
   // Non-destructive component overrides
   componentOverrides?: Record<string, any>;
+
+  // Centralized RBAC state for permission-aware UI rendering
+  rbac?: StoreRbacState;
+  hasPermission: (permission: string) => boolean;
 }
 
 //
@@ -57,6 +71,8 @@ const defaultStoreContext: StoreContextType = {
   userId: '',
   buildUrl: (path: string) => path,
   componentOverrides: {},
+  rbac: undefined,
+  hasPermission: () => false,
 };
 
 const StoreContext = createContext<StoreContextType | null>(null);
@@ -84,6 +100,7 @@ interface StoreContextProviderProps {
   userRole: string; // New prop for the user's role
   userId: string; // New prop for the user's ID
   componentOverrides?: Record<string, any>;
+  rbac?: StoreRbacState;
 }
 
 export function StoreContextProvider({
@@ -92,6 +109,7 @@ export function StoreContextProvider({
   userRole, // Destructure userRole from props
   userId, // New prop for the user's ID
   componentOverrides = {},
+  rbac,
 }: StoreContextProviderProps) {
   const [storeFormData, setStoreFormData] = useState<StoreForm | null>(initialStore);
   const [inquiryServiceId, setInquiryServiceId] = useState<string | number | null>(null);
@@ -125,6 +143,19 @@ export function StoreContextProvider({
       buildTenantUrl({ slug, path, query });
   }, [storeFormData?.slug]);
 
+  const permissionSet = useMemo(
+    () => new Set(rbac?.permissions || []),
+    [rbac?.permissions],
+  );
+
+  const hasPermission = useMemo(() => {
+    return (permission: string) => {
+      if (!rbac) return true; // Legacy fallback when provider does not pass rbac
+      if (rbac.isSuperAdmin || rbac.isCompanyOwner) return true;
+      return permissionSet.has(permission);
+    };
+  }, [rbac, permissionSet]);
+
   // Memoize context value to prevent unnecessary re-rendering across storefront tree
   const value = useMemo<StoreContextType>(
     () => ({
@@ -136,8 +167,10 @@ export function StoreContextProvider({
       userId,
       buildUrl,
       componentOverrides,
+      rbac,
+      hasPermission,
     }),
-    [storeFormData, inquiryServiceId, userRole, userId, buildUrl, componentOverrides],
+    [storeFormData, inquiryServiceId, userRole, userId, buildUrl, componentOverrides, rbac, hasPermission],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

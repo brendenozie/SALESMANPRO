@@ -127,12 +127,17 @@ export default async function middleware(
         (pathname === "/api/admin/plan" && request.method === "GET") ||
         (pathname === "/api/admin/activities" && request.method === "GET") ||
         (pathname === "/api/admin/activity-types" && request.method === "GET") ||
-        (pathname === "/api/admin/activity-attempts" && request.method === "POST") ||
-        pathname.startsWith("/api/admin/db/backup");
+        (pathname === "/api/admin/activity-attempts" && request.method === "POST");
 
       if (!isPublicAdminForm) {
         const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
-        if (secret) {
+        if (!secret) {
+          return NextResponse.json(
+            { success: false, error: "Server authentication secret is not configured" },
+            { status: 500, headers: { "x-request-id": requestId } },
+          );
+        }
+        {
           let apiToken = await getToken({
             req: request,
             secret,
@@ -140,6 +145,20 @@ export default async function middleware(
           });
           if (!apiToken) {
             apiToken = await getToken({ req: request, secret });
+          }
+
+          // Cross-platform parity: allow Authorization: Bearer <JWE> from Desktop & Android
+          const authHeader = request.headers.get("authorization");
+          if (!apiToken && authHeader?.startsWith("Bearer ")) {
+            const rawBearer = authHeader.slice(7).trim();
+            if (rawBearer) {
+              try {
+                const { decode } = await import("next-auth/jwt");
+                apiToken = await decode({ token: rawBearer, secret });
+              } catch {
+                apiToken = null;
+              }
+            }
           }
 
           if (!apiToken) {

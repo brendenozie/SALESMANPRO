@@ -1,66 +1,61 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import prisma from '@/server/db/prismadb';
-import { SubscriptionStatus, BillingCycle } from '@prisma/client';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse';
-
+import prisma from "@/server/db/prismadb";
+import { SubscriptionStatus } from "@prisma/client";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const adminPayloadSchema = z.object({}).passthrough();
-// ============================================================================
-// GET /api/subscriptions/[id]
-// ============================================================================
-async function handleGET(_: Request, { params }: { params: { id: string } }) {
+
+async function handleGET(_: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
-    
-    const cacheKey = buildTenantCacheKey('global', "payments-companies", {});
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const cacheTenant = isSuperAdmin ? "super-admin" : context.companyId || "none";
+    const cacheKey = buildTenantCacheKey(cacheTenant, "payments-companies", { id });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  const subscription = await prisma.subscriptionCompany.findUnique({
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch {}
+
+    const subscription = await prisma.subscriptionCompany.findUnique({
       where: { id },
       include: {
         user: { select: { id: true, name: true, email: true } },
         plan: true,
-        payments: {
-          orderBy: { paidAt: "desc" }
-        }
-      }
+        payments: { orderBy: { paidAt: "desc" } },
+      },
     });
-
-  try {
-    if (subscription) {
-      await cacheSet(cacheKey, subscription, 60);
-    }
-  } catch (e) {}
 
     if (!subscription) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }
 
+    if (!isSuperAdmin && subscription.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Subscription belongs to another company", 403);
+    }
+
+    try {
+      await cacheSet(cacheKey, subscription, 60);
+    } catch {}
+
     return formatResponse(true, subscription);
   } catch (error: any) {
-    console.error("Error fetching subscription:", error);
     console.error("[PAYMENTS_COMPANIES_ID_ERROR]", error);
     return formatResponse(false, null, "Failed to process payment request", 500);
   }
 }
 
-// ============================================================================
-// PUT /api/subscriptions/[id]
-// ============================================================================
-async function handlePUT(request: Request, { params }: { params: { id: string } }) {
+async function handlePUT(request: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -76,11 +71,11 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
       cancelAtPeriodEnd,
       gateway,
       gatewaySubscriptionId,
-      amountPaid
+      amountPaid,
     } = body;
 
     const subscription = await prisma.subscriptionCompany.findUnique({
-      where: { id }
+      where: { id },
     });
 
     if (!subscription) {
@@ -97,63 +92,71 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
         cancelAtPeriodEnd: cancelAtPeriodEnd ?? subscription.cancelAtPeriodEnd,
         gateway: gateway || subscription.gateway,
         gatewaySubscriptionId: gatewaySubscriptionId || subscription.gatewaySubscriptionId,
-        amountPaid: amountPaid || subscription.amountPaid
-      }
+        amountPaid: amountPaid || subscription.amountPaid,
+      },
     });
 
-    
     try {
-      await cacheDel(`tenant:${'global'}:payments-companies:*`);
+      await cacheDel(`tenant:${subscription.companyId}:payments-companies:*`);
+      await cacheDel(`tenant:super-admin:payments-companies:*`);
       await cacheDel(`admin:payments-companies:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, updated, "Subscription updated.");
   } catch (error: any) {
-    console.error("Error updating subscription:", error);
     console.error("[PAYMENTS_COMPANIES_ID_ERROR]", error);
     return formatResponse(false, null, "Failed to process payment request", 500);
   }
 }
 
-// ============================================================================
-// DELETE /api/subscriptions/[id]
-// Option A: Hard delete
-// Option B: Soft cancel (recommended for SaaS)
-// ============================================================================
-async function handleDELETE(_: Request, { params }: { params: { id: string } }) {
+async function handleDELETE(_: Request, context: any) {
   try {
-    const { id } = params;
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
     const exists = await prisma.subscriptionCompany.findUnique({ where: { id } });
 
     if (!exists) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }
 
-    // Recommended: Soft delete (cancel subscription)
+    if (!isSuperAdmin && exists.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Subscription belongs to another company", 403);
+    }
+
     const cancelled = await prisma.subscriptionCompany.update({
       where: { id },
       data: {
         status: SubscriptionStatus.CANCELLED,
-        endedAt: new Date()
-      }
+        endedAt: new Date(),
+      },
     });
 
-    
     try {
-      await cacheDel(`tenant:${'global'}:payments-companies:*`);
+      await cacheDel(`tenant:${exists.companyId}:payments-companies:*`);
+      await cacheDel(`tenant:super-admin:payments-companies:*`);
       await cacheDel(`admin:payments-companies:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, cancelled, "Subscription cancelled.");
   } catch (error: any) {
-    console.error("Error deleting subscription:", error);
     console.error("[PAYMENTS_COMPANIES_ID_ERROR]", error);
     return formatResponse(false, null, "Failed to process payment request", 500);
   }
 }
 
-export const GET = withApiHandler(handleGET);
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const GET = withApiHandler(handleGET, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+});
+export const PUT = withApiHandler(handlePUT, {
+  requireAuth: true,
+  allowedRoles: ["SUPER_ADMIN"],
+});
+export const DELETE = withApiHandler(handleDELETE, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN"],
+});

@@ -1,28 +1,28 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/[adminSlug]/staff/[id]/route.ts
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-// GET a single store with category tree and counts
-async function getStore(req: Request, { params }: { params: { id: string } }) {
-  
+
+async function getStore(_req: Request, context: any) {
   try {
-    const storeId = params.id;
+    const storeId = context.params?.id;
     if (!isValidObjectId(storeId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    if (!isSuperAdmin && context.companyId !== storeId) {
+      return formatResponse(false, null, "Access denied: Store belongs to another company", 403);
+    }
+
     const cacheKey = buildTenantCacheKey(storeId, "stores", {});
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch {}
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const store = await prisma.company.findUnique({
+    const store = await prisma.company.findUnique({
       where: { id: storeId },
       include: {
         productCategories: true,
@@ -36,11 +36,9 @@ async function getStore(req: Request, { params }: { params: { id: string } }) {
       return formatResponse(false, null, "Store not found", 404);
     }
 
-  try {
-    if (store) {
+    try {
       await cacheSet(cacheKey, store, 60);
-    }
-  } catch (e) {}
+    } catch {}
 
     return formatResponse(true, store, "Store fetched successfully");
   } catch (error: any) {
@@ -49,5 +47,7 @@ async function getStore(req: Request, { params }: { params: { id: string } }) {
   }
 }
 
-// Export wrapped handler
-export const GET = withApiHandler(getStore);
+export const GET = withApiHandler(getStore, {
+  requireAuth: true,
+  requireTenant: true,
+});

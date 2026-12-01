@@ -8,6 +8,9 @@ export interface LocalAuthSession {
     role?: string;
     companyId?: string;
     image?: string | null;
+    permissions?: string[];
+    accessScope?: string;
+    assignedLocationIds?: string[];
   };
   expires?: string;
 }

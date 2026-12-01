@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 function getOrderRevenue(o: { totalFinalPrice?: number | null; totalPrice?: number | null }): number {
   if (typeof o.totalFinalPrice === "number" && o.totalFinalPrice > 0) {
@@ -19,9 +21,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
   }
 
-  const companyId = req.nextUrl.searchParams.get("companyId");
+  const session = await getAuthSession();
+  if (!session?.user?.id) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  const requestedCompanyId = req.nextUrl.searchParams.get("companyId");
   const period = parseInt(req.nextUrl.searchParams.get("period") ?? "30");
-  if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+  if (!requestedCompanyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+
+  const scope = await resolveAuthorizedCompany(session.user as any, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return NextResponse.json({ success: false, error: scope.error || "Access denied for this company" }, { status: scope.status || 403 });
+  }
+  const companyId = scope.companyId;
 
   const now = new Date();
   // Anchor to end of today to avoid timezone cutoff for today's orders

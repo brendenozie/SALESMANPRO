@@ -18,6 +18,8 @@ import {
   ExclamationCircleIcon,
 } from "@heroicons/react/24/outline";
 import AddStaffModal from "./AddStaffModal";
+import StaffAccessDrawer from "./StaffAccessDrawer";
+import InviteStaffModal from "./InviteStaffModal";
 
 interface StaffProfile {
   id?: string;
@@ -29,22 +31,41 @@ interface StaffProfile {
 
 interface StaffMember {
   id: string;
+  userId?: string;
   name?: string;
   email: string;
   image?: string;
   isActive: boolean;
+  employmentStatus?: string;
+  suspendedAt?: string | null;
+  lastLogin?: string | null;
+  roleId?: string | null;
+  roleName?: string;
+  accessScope?: string;
+  assignedLocationIds?: string[];
+  grantedPermissions?: string[];
+  revokedPermissions?: string[];
   staffProfile?: StaffProfile;
 }
 
 interface StaffMembersClientProps {
   initialStaff: StaffMember[];
   companyId: string;
+  companyRoles?: { id: string; name: string; permissions: any[] }[];
+  companyLocations?: { id: string; name: string; city?: string }[];
 }
 
-const StaffMembersClient = ({ initialStaff = [], companyId }: StaffMembersClientProps) => {
+const StaffMembersClient = ({
+  initialStaff = [],
+  companyId,
+  companyRoles = [],
+  companyLocations = [],
+}: StaffMembersClientProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [staffList, setStaffList] = useState<StaffMember[]>(initialStaff);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [managingStaff, setManagingStaff] = useState<StaffMember | null>(null);
   const [darkMode, setDarkMode] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -174,6 +195,12 @@ const StaffMembersClient = ({ initialStaff = [], companyId }: StaffMembersClient
                 className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 text-slate-900 dark:text-slate-100 rounded-xl py-3 pl-11 pr-4 text-xs font-semibold focus:ring-2 focus:ring-blue-500/35 focus:border-blue-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-650"
               />
             </div>
+            <button
+              onClick={() => setIsInviteOpen(true)}
+              className="flex items-center justify-center gap-2 px-5 py-3.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 rounded-xl font-bold text-xs uppercase tracking-wide transition-all shadow-sm shrink-0"
+            >
+              <EnvelopeIcon className="h-4 w-4 stroke-[2.5]" /> Invite via Email
+            </button>
             <button 
               onClick={() => setIsModalOpen(true)} 
               className="flex items-center justify-center gap-2 px-5 py-3.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs uppercase tracking-wide transition-all shadow-sm shrink-0"
@@ -298,8 +325,13 @@ const StaffMembersClient = ({ initialStaff = [], companyId }: StaffMembersClient
                           <EnvelopeIcon className="h-4 w-4" />
                           <span className="hidden xl:inline">{sharingId === user.id ? 'Sending...' : 'Email PIN'}</span>
                        </button>
-                       <button className="p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-500 dark:text-slate-450 hover:text-slate-900 dark:hover:text-white rounded-xl transition-colors">
+                       <button
+                         onClick={() => setManagingStaff(user)}
+                         title="Manage roles, permissions, stores & sessions"
+                         className="p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 rounded-xl transition-colors flex items-center gap-1 text-[11px] font-bold"
+                       >
                           <EllipsisHorizontalIcon className="h-4 w-4" />
+                          <span className="hidden xl:inline">Manage Access</span>
                        </button>
                     </div>
                   </td>
@@ -389,8 +421,12 @@ const StaffMembersClient = ({ initialStaff = [], companyId }: StaffMembersClient
                     <EnvelopeIcon className="h-3.5 w-3.5" />
                     <span>{sharingId === user.id ? 'Sending...' : 'Email PIN'}</span>
                   </button>
-                  <button className="p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-lg">
+                  <button
+                    onClick={() => setManagingStaff(user)}
+                    className="p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 text-slate-600 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg text-xs font-bold flex items-center gap-1"
+                  >
                     <EllipsisHorizontalIcon className="h-3.5 w-3.5" />
+                    <span>Access</span>
                   </button>
                 </div>
               </div>
@@ -413,6 +449,25 @@ const StaffMembersClient = ({ initialStaff = [], companyId }: StaffMembersClient
         onClose={() => setIsModalOpen(false)} 
         companyId={companyId} 
       />
+
+      <InviteStaffModal
+        isOpen={isInviteOpen}
+        onClose={() => setIsInviteOpen(false)}
+        companyId={companyId}
+        roles={companyRoles}
+        locations={companyLocations}
+      />
+
+      {managingStaff && (
+        <StaffAccessDrawer
+          staff={managingStaff}
+          companyId={companyId}
+          roles={companyRoles}
+          locations={companyLocations}
+          onClose={() => setManagingStaff(null)}
+          onUpdated={() => window.location.reload()}
+        />
+      )}
     </main>
   );
 };

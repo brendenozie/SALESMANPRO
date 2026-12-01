@@ -41,12 +41,27 @@ export const DASHBOARD_ROLES = new Set([
 
 export const CONSUMER_ACCOUNT_ROLES = new Set(["USER", "CONSUMER"]);
 
+/**
+ * Portal-only / non-operator roles that must NEVER pass canAccessDashboard()
+ * or /api/admin/* even if they have a companyId or hasTenantAccess flag.
+ */
+export const NON_OPERATOR_PORTAL_ROLES = new Set([
+  "STUDENT",
+  "PARENT",
+  "PATIENT",
+  "JUNIOR",
+  "SENIOR",
+  "SOPHOMORE",
+  "FRESHMAN",
+]);
+
 export type AccessUser = {
   id?: string | null;
   role?: string | null;
   companyId?: string | null;
   emailVerified?: boolean | null;
   isActive?: boolean | null;
+  status?: string | null;
   hasTenantAccess?: boolean | null;
 };
 
@@ -66,15 +81,24 @@ export function isEmailVerifiedForAccess(emailVerified?: boolean | null): boolea
   return emailVerified !== false;
 }
 
-export function isAccountActive(isActive?: boolean | null): boolean {
-  return isActive !== false;
+export function isAccountActive(isActive?: boolean | null, status?: string | null): boolean {
+  if (isActive === false) return false;
+  if (status) {
+    const normalized = String(status).toUpperCase();
+    if (normalized === "SUSPENDED" || normalized === "INACTIVE") {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function canAccessDashboard(user: AccessUser | null | undefined): boolean {
   if (!user) return false;
-  if (!isAccountActive(user.isActive)) return false;
+  if (!isAccountActive(user.isActive, user.status)) return false;
   if (!isEmailVerifiedForAccess(user.emailVerified)) return false;
-  if (hasDashboardRole(user.role)) return true;
+  const role = normalizeRole(user.role);
+  if (NON_OPERATOR_PORTAL_ROLES.has(role)) return false;
+  if (hasDashboardRole(role)) return true;
   if (user.companyId) return true;
   if (user.hasTenantAccess) return true;
   return false;
@@ -86,7 +110,7 @@ export function canAccessCompanyAdmin(opts: {
   staffCompanyId?: string | null;
 }): boolean {
   const { user, company, staffCompanyId } = opts;
-  if (!isAccountActive(user.isActive)) return false;
+  if (!isAccountActive(user.isActive, user.status)) return false;
   if (!isEmailVerifiedForAccess(user.emailVerified)) return false;
   if (normalizeRole(user.role) === "SUPER_ADMIN") return true;
   if (user.id && company.userId && user.id === company.userId) return true;

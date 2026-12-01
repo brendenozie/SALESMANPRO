@@ -91,16 +91,17 @@ export default async function AgentDashboardPage({ params }: Props) {
       },
     }).catch(() => 0),
 
-    // Pending tasks for this agent/staff
+    // Pending tasks for this agent/staff scoped strictly to companyId
     prisma.task.findMany({
       where: {
+        companyId,
         status: { in: ["PENDING", "IN_PROGRESS"] },
       },
       take: 4,
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
-        title: true,
+        taskName: true,
         status: true,
         dueDate: true,
       },

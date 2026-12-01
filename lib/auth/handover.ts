@@ -4,15 +4,13 @@ import { cacheGet, cacheSet } from "../cache";
 import { isAllowedReturnUrl } from "./context";
 import { AUTH_HOSTS, HUB_URL, normalizeHost, parseAbsoluteUrl } from "./domain";
 
+import { getAuthSecret } from "./secret";
+
 const HANDOVER_MAX_AGE = 300; // 5 minutes for mobile deep links and app switching
 const PURPOSE = "cross-domain-handover";
 
 function handoverSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "default-salesmanpro-handover-secret-32-chars-min"
-  );
+  return getAuthSecret();
 }
 
 export async function createHandoverToken(user: {

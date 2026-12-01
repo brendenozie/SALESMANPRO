@@ -177,5 +177,11 @@ async function handleGetSellerOrders(req: Request, { params }: RouteParams) {
 }
 
 // Wrap the core logic with the API handler middleware.
-export const GET = withApiHandler(handleGetSellerOrders);
+export const GET = withApiHandler(handleGetSellerOrders, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["orders.view", "orders.process"],
+  requireStoreScope: true,
+});
 

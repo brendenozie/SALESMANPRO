@@ -1,48 +1,81 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-export const PATCH = withApiHandler(async (request: Request, { params }: any) => {
-  const { id } = params;
+
+export const PATCH = withApiHandler(
+  async (request: Request, context: any) => {
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-
-  const updated = await prisma.transportAssignment.update({
-    where: { id },
-    data: { 
-      endDate: body.endDate ? new Date(body.endDate) : undefined,
-      routeId: body.routeId || undefined
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const existing = await prisma.transportAssignment.findUnique({
+      where: { id },
+      select: { id: true, companyId: true },
+    });
+    if (!existing) return formatResponse(false, null, "Assignment not found", 404);
+    if (!isSuperAdmin && existing.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Assignment belongs to another company", 403);
     }
-  });
 
-  
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
+
+    const updated = await prisma.transportAssignment.update({
+      where: { id },
+      data: {
+        endDate: body.endDate ? new Date(body.endDate) : undefined,
+        routeId: body.routeId || undefined,
+      },
+    });
+
     try {
-      await cacheDel(`tenant:${id}:drivers:*`);
+      await cacheDel(`tenant:${existing.companyId}:drivers:*`);
       await cacheDel(`admin:drivers:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, updated, "Assignment updated", 200);
-}, { requireAuth: true });
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requiredPermissions: ["logistics.manage"],
+  },
+);
 
-export const DELETE = withApiHandler(async (request: Request, { params }: any) => {
-  const { id } = params;
+export const DELETE = withApiHandler(
+  async (_request: Request, context: any) => {
+    const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  await prisma.transportAssignment.delete({ where: { id } });
-  
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const existing = await prisma.transportAssignment.findUnique({
+      where: { id },
+      select: { id: true, companyId: true },
+    });
+    if (!existing) return formatResponse(false, null, "Assignment not found", 404);
+    if (!isSuperAdmin && existing.companyId !== context.companyId) {
+      return formatResponse(false, null, "Access denied: Assignment belongs to another company", 403);
+    }
+
+    await prisma.transportAssignment.delete({ where: { id } });
+
     try {
-      await cacheDel(`tenant:${id}:drivers:*`);
+      await cacheDel(`tenant:${existing.companyId}:drivers:*`);
       await cacheDel(`admin:drivers:*`);
-    } catch (e) {}
+    } catch {}
     return formatResponse(true, null, "Assignment removed", 200);
-}, { requireAuth: true });
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requiredPermissions: ["logistics.manage"],
+  },
+);
