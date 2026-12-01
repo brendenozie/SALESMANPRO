@@ -82,9 +82,22 @@ function signAwsRequest(params: {
   };
 }
 
+function wrapBase64(b64: string): string {
+  return b64.replace(/.{1,76}/g, "$&\r\n").trimEnd();
+}
+
+function formatMimeSubject(subject: string): string {
+  const clean = (subject || "(No Subject)").replace(/[\r\n]+/g, " ").trim();
+  // Only RFC-2047 encode if non-ASCII characters exist (avoids spam-filter Base64-ASCII penalties)
+  if (/^[\x20-\x7E]*$/.test(clean)) {
+    return clean;
+  }
+  return `=?UTF-8?B?${Buffer.from(clean, "utf8").toString("base64")}?=`;
+}
+
 /**
  * Builds a standards-compliant RFC-5322 MIME message supporting HTML, plain text,
- * custom threading headers, and binary attachments.
+ * proper Date & Message-ID headers, 76-char RFC-2045 wrapped Base64, custom headers, and attachments.
  */
 export function buildRawMimeMessage(payload: EmailPayload): string {
   const mixedBoundary = `----=_SP_MIXED_${crypto.randomBytes(12).toString("hex")}`;
@@ -93,6 +106,11 @@ export function buildRawMimeMessage(payload: EmailPayload): string {
   const ccList = payload.cc ? (Array.isArray(payload.cc) ? payload.cc : [payload.cc]) : [];
   const replyTo = payload.replyTo || payload.sender.replyTo || payload.sender.fromEmail;
   const fromFormatted = `"${payload.sender.fromName.replace(/"/g, "")}" <${payload.sender.fromEmail}>`;
+  const senderDomain = (payload.sender.fromEmail.split("@")[1] || "salesmanpro.store").trim();
+
+  const headerKeysLower = new Set(
+    Object.keys(payload.headers || {}).map((k) => k.toLowerCase())
+  );
 
   const lines: string[] = [
     `From: ${fromFormatted}`,
@@ -100,7 +118,13 @@ export function buildRawMimeMessage(payload: EmailPayload): string {
   ];
   if (ccList.length > 0) lines.push(`Cc: ${ccList.join(", ")}`);
   if (replyTo) lines.push(`Reply-To: ${replyTo}`);
-  lines.push(`Subject: =?UTF-8?B?${Buffer.from(payload.subject, "utf8").toString("base64")}?=`);
+  lines.push(`Subject: ${formatMimeSubject(payload.subject)}`);
+  if (!headerKeysLower.has("date")) {
+    lines.push(`Date: ${new Date().toUTCString()}`);
+  }
+  if (!headerKeysLower.has("message-id")) {
+    lines.push(`Message-ID: <${crypto.randomUUID()}@${senderDomain}>`);
+  }
   lines.push(`MIME-Version: 1.0`);
 
   if (payload.headers) {
@@ -128,14 +152,14 @@ export function buildRawMimeMessage(payload: EmailPayload): string {
   lines.push(`Content-Type: text/plain; charset="UTF-8"`);
   lines.push(`Content-Transfer-Encoding: base64`);
   lines.push("");
-  lines.push(Buffer.from(textBody, "utf8").toString("base64"));
+  lines.push(wrapBase64(Buffer.from(textBody, "utf8").toString("base64")));
 
   // HTML part
   lines.push(`--${altBoundary}`);
   lines.push(`Content-Type: text/html; charset="UTF-8"`);
   lines.push(`Content-Transfer-Encoding: base64`);
   lines.push("");
-  lines.push(Buffer.from(payload.html, "utf8").toString("base64"));
+  lines.push(wrapBase64(Buffer.from(payload.html, "utf8").toString("base64")));
   lines.push(`--${altBoundary}--`);
 
   if (hasAttachments && payload.attachments) {
@@ -150,7 +174,7 @@ export function buildRawMimeMessage(payload: EmailPayload): string {
       if (att.cid) lines.push(`Content-ID: <${att.cid}>`);
       lines.push(`Content-Transfer-Encoding: base64`);
       lines.push("");
-      lines.push(b64);
+      lines.push(wrapBase64(b64));
     }
     lines.push(`--${mixedBoundary}--`);
   }
