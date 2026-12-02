@@ -146,10 +146,8 @@ export const POST = withApiHandler(
 
     let emailSent = false;
     try {
-      await EmailService.sendEmail({
-        to: emailLower,
-        subject: `You're invited to join ${company?.name || "SalesmanPro"} as ${data.jobTitle}`,
-        html: `
+      const inviteSubject = `You're invited to join ${company?.name || "SalesmanPro"} as ${data.jobTitle}`;
+      const inviteHtml = `
           <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
             <h2 style="color: #0f172a;">Welcome to ${company?.name || "SalesmanPro"}</h2>
             <p>Hi ${data.name},</p>
@@ -162,9 +160,24 @@ export const POST = withApiHandler(
             </p>
             <p style="font-size: 12px; color: #64748b;">This invitation link expires on ${expiresAt.toDateString()}. If you did not expect this invitation, you can safely ignore this email.</p>
           </div>
-        `,
+        `;
+      const sendRes = await EmailService.sendEmail({
+        tenantType: "STORE",
+        companyId,
+        category: "TRANSACTIONAL",
+        billingCategory: "TRANSACTIONAL_AUTH",
+        template: "DIRECT_MESSAGE",
+        recipient: emailLower,
+        data: {
+          subject: inviteSubject,
+          headline: `Welcome to ${company?.name || "SalesmanPro"}`,
+          recipientName: data.name,
+          bodyText: `You have been invited to join ${company?.name || "the team"} as ${data.jobTitle}. Accept invitation: ${inviteUrl}`,
+          htmlContent: inviteHtml,
+        },
+        async: false,
       });
-      emailSent = true;
+      emailSent = sendRes.success;
     } catch (err) {
       console.warn("[STAFF_INVITE_EMAIL_WARNING]", err);
     }

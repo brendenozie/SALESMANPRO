@@ -371,37 +371,82 @@ export async function sendFromUnifiedInbox(params: {
 
   let dispatchResult: { success: boolean; messageId?: string; error?: string };
 
-  if (account?.provider === "GMAIL_OAUTH") {
-    const token = await getValidOAuthAccessToken(account);
-    dispatchResult = await sendViaGmailOAuth(token, emailPayload);
-  } else if (account?.provider === "MS365_OAUTH") {
-    const token = await getValidOAuthAccessToken(account);
-    dispatchResult = await sendViaMsGraphOAuth(token, emailPayload);
-  } else if (account?.provider === "IMAP_SMTP" && account.smtpHost) {
-    const username =
-      decryptEmailSecret({
-        value: account.usernameEncrypted,
-        iv: account.usernameIv,
-        tag: account.usernameTag,
-      }) || account.email;
-    const password = decryptEmailSecret({
-      value: account.passwordEncrypted,
-      iv: account.passwordIv,
-      tag: account.passwordTag,
+  if (
+    account?.provider === "GMAIL_OAUTH" ||
+    account?.provider === "MS365_OAUTH" ||
+    (account?.provider === "IMAP_SMTP" && account.smtpHost)
+  ) {
+    // Enforce centralized email usage metering on direct connected-mailbox sends
+    const { EmailUsageEngine } = await import("@/lib/email/usage/emailUsageEngine");
+    const reservation = await EmailUsageEngine.reserveEmailCredit({
+      companyId,
+      recipient: to[0],
+      template: "DIRECT_MESSAGE",
+      category: "TRANSACTIONAL",
+      billingCategory: "BUSINESS_COMM",
+      idempotencyKey: idempotencyKey || `mailbox_${companyId}_${rfcMessageId}`,
+      provider: account.provider,
     });
-    const smtp = new SmtpProvider({
-      host: account.smtpHost,
-      port: account.smtpPort || 587,
-      secure: account.smtpSecure ?? false,
-      username,
-      password: password || undefined,
-    });
-    dispatchResult = await smtp.send(emailPayload);
+
+    if (!reservation.allowed) {
+      dispatchResult = {
+        success: false,
+        error:
+          reservation.error ||
+          "Email credits exhausted. Purchase a top-up package to continue sending.",
+      };
+    } else {
+      try {
+        if (account.provider === "GMAIL_OAUTH") {
+          const token = await getValidOAuthAccessToken(account);
+          dispatchResult = await sendViaGmailOAuth(token, emailPayload);
+        } else if (account.provider === "MS365_OAUTH") {
+          const token = await getValidOAuthAccessToken(account);
+          dispatchResult = await sendViaMsGraphOAuth(token, emailPayload);
+        } else {
+          const username =
+            decryptEmailSecret({
+              value: account.usernameEncrypted,
+              iv: account.usernameIv,
+              tag: account.usernameTag,
+            }) || account.email;
+          const password = decryptEmailSecret({
+            value: account.passwordEncrypted,
+            iv: account.passwordIv,
+            tag: account.passwordTag,
+          });
+          const smtp = new SmtpProvider({
+            host: account.smtpHost!,
+            port: account.smtpPort || 587,
+            secure: account.smtpSecure ?? false,
+            username,
+            password: password || undefined,
+          });
+          dispatchResult = await smtp.send(emailPayload);
+        }
+      } catch (err: any) {
+        dispatchResult = {
+          success: false,
+          error: err?.message || "Connected mailbox send failed",
+        };
+      }
+
+      if (reservation.reservationId) {
+        await EmailUsageEngine.reconcileEmailSend(reservation.reservationId, {
+          success: dispatchResult.success,
+          provider: account.provider,
+          providerMessageId: dispatchResult.messageId || null,
+          error: dispatchResult.error || null,
+        }).catch(() => {});
+      }
+    }
   } else {
     dispatchResult = await EmailService.sendEmail({
       tenantType: "STORE",
       companyId,
       identityId: identity?.id,
+      category: "TRANSACTIONAL",
+      billingCategory: "BUSINESS_COMM",
       template: "DIRECT_MESSAGE",
       recipient: to[0],
       cc: cc.length > 0 ? cc : undefined,

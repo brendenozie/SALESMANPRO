@@ -193,6 +193,62 @@ export async function POST(req: Request) {
               }
 
               // =========================================================================
+              // 1A. EMAIL CREDIT TOP-UP RECONCILIATION
+              // =========================================================================
+              if (purpose === "EMAIL_CREDIT_TOPUP" || reference.startsWith("EMCRED-")) {
+                const emailTx = await prisma.emailCreditTransaction.findFirst({
+                  where: {
+                    OR: [
+                      { gatewayRef: reference },
+                      { idempotencyKey: reference },
+                      ...(data.metadata?.transactionId && isMongoId(data.metadata.transactionId)
+                        ? [{ id: data.metadata.transactionId }]
+                        : []),
+                    ],
+                  },
+                });
+
+                if (emailTx) {
+                  if (emailTx.status === "COMPLETED") {
+                    return NextResponse.json({
+                      ok: true,
+                      message: "Email credits already allocated",
+                    });
+                  }
+
+                  const { EmailUsageEngine } = await import(
+                    "@/lib/email/usage/emailUsageEngine"
+                  );
+                  const snapshot = (emailTx.packageSnapshot as any) || {};
+                  const creditsToAdd = Math.abs(
+                    Number(data.metadata?.creditsToAdd || emailTx.creditsDelta)
+                  );
+
+                  await EmailUsageEngine.fulfillVerifiedTopUp({
+                    companyId: emailTx.companyId,
+                    pendingTransactionId: emailTx.id,
+                    packageId: emailTx.packageId,
+                    packageSnapshot: snapshot,
+                    credits: creditsToAdd,
+                    amountPaid: Number(amountInUnits || emailTx.amountPaid || 0),
+                    currency: emailTx.currency || data.currency || "KES",
+                    gateway: "PAYSTACK",
+                    gatewayRef: reference,
+                    receiptNumber: String(data.id || reference),
+                    userId: emailTx.userId,
+                    expiryMode: snapshot.expiryMode || undefined,
+                    expiryDays: snapshot.expiryDays ?? null,
+                    idempotencyKey: emailTx.idempotencyKey,
+                  });
+
+                  console.log(
+                    `✅ [PAYSTACK_WEBHOOK] Allocated ${creditsToAdd} email credits to company ${emailTx.companyId} via Paystack.`
+                  );
+                  return NextResponse.json({ ok: true, type: "EMAIL_CREDIT_TOPUP" });
+                }
+              }
+
+              // =========================================================================
               // 1B. GHUBA MARKETPLACE LISTING CAPACITY UPGRADES
               // =========================================================================
               if (purpose === "LISTING_CAPACITY" || reference.startsWith("GHUBA-CAP-") || data.metadata?.type === "LISTING_CAPACITY") {

@@ -224,6 +224,8 @@ export const POST = withApiHandler(
         broadcastId,
         tenantType: "STORE",
         companyId: targetCompanyId,
+        category: "MARKETING",
+        billingCategory: "MARKETING",
         template: templateId,
         recipients,
         commonData: commonEmailData,
@@ -253,6 +255,8 @@ export const POST = withApiHandler(
           const result = await EmailService.sendEmail({
             tenantType: "STORE",
             companyId: targetCompanyId,
+            category: "MARKETING",
+            billingCategory: "MARKETING",
             template: templateId,
             recipient: recipient.email,
             data: {

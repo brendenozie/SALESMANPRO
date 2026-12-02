@@ -241,42 +241,102 @@ export async function shareDocuments(options: ShareDocumentOptions): Promise<Bul
               </div>
             `;
 
-            const emailRes = await emailProvider.send({
-              to: recipient.email,
-              subject,
-              html: emailHtml,
-              text: `${customMessage || `Please find attached your official document ${docResult.documentNumber} from ${companyName}.`}\n\nDownload Link: ${documentDownloadUrl}`,
-              sender: emailContext.sender,
-              replyTo: emailContext.sender.replyTo || emailContext.sender.fromEmail,
-              attachments: [
-                {
-                  filename: docResult.fileName,
-                  content: docResult.buffer,
-                  contentType: "application/pdf",
-                },
-              ],
+            const docBillingCategory =
+              documentType === "RECEIPT" || documentType === "INVOICE"
+                ? "TRANSACTIONAL_PAYMENT"
+                : "BUSINESS_COMM";
+            const docReservation = await (
+              await import("@/lib/email/usage/emailUsageEngine")
+            ).EmailUsageEngine.reserveEmailCredit({
+              companyId,
+              recipient: recipient.email,
+              template: "DIRECT_MESSAGE",
+              category: "TRANSACTIONAL",
+              billingCategory: docBillingCategory,
+              idempotencyKey: `doc_share_${companyId}_${recipient.sourceEntityId}_${recipient.email}_${Date.now()}`,
+              provider: emailContext.providerType,
+              metadata: { documentType, documentNumber: docResult.documentNumber },
             });
 
-            if (emailRes.success) {
-              itemResult.emailStatus = "SENT";
-              itemResult.emailMessageId = emailRes.messageId;
-              hasSuccess = true;
-
-              await prisma.generatedDocumentLog.create({
-                data: {
-                  companyId,
-                  documentType: documentType as any,
-                  documentNumber: docResult.documentNumber,
-                  sourceEntityId: recipient.sourceEntityId,
-                  templateId: docResult.templateId,
-                  action: "SHARED_EMAIL",
-                  userId: userId || null,
-                },
-              });
-            } else {
+            if (!docReservation.allowed) {
               itemResult.emailStatus = "FAILED";
-              itemResult.emailError = emailRes.error || "Email delivery failed";
+              itemResult.emailError =
+                docReservation.error || "Email credits exhausted.";
               hasFailure = true;
+            } else {
+              const emailRes = await emailProvider.send({
+                to: recipient.email,
+                subject,
+                html: emailHtml,
+                text: `${customMessage || `Please find attached your official document ${docResult.documentNumber} from ${companyName}.`}\n\nDownload Link: ${documentDownloadUrl}`,
+                sender: emailContext.sender,
+                replyTo: emailContext.sender.replyTo || emailContext.sender.fromEmail,
+                attachments: [
+                  {
+                    filename: docResult.fileName,
+                    content: docResult.buffer,
+                    contentType: "application/pdf",
+                  },
+                ],
+              });
+
+              const deliveryLog = await prisma.emailDeliveryLog
+                .create({
+                  data: {
+                    scope: "STORE",
+                    companyId,
+                    category: "TRANSACTIONAL",
+                    recipient: recipient.email,
+                    template: "DIRECT_MESSAGE",
+                    provider: emailContext.providerType,
+                    fromAddress: emailContext.sender.fromEmail,
+                    status: emailRes.success ? "SENT" : "FAILED",
+                    providerMessageId: emailRes.messageId || null,
+                    error: emailRes.error || null,
+                    attempts: 1,
+                    sentAt: emailRes.success ? new Date() : null,
+                    metadata: {
+                      subject,
+                      documentType,
+                      documentNumber: docResult.documentNumber,
+                    },
+                  },
+                })
+                .catch(() => null);
+
+              if (docReservation.reservationId) {
+                await (
+                  await import("@/lib/email/usage/emailUsageEngine")
+                ).EmailUsageEngine.reconcileEmailSend(docReservation.reservationId, {
+                  success: emailRes.success,
+                  provider: emailContext.providerType,
+                  providerMessageId: emailRes.messageId || null,
+                  deliveryLogId: deliveryLog?.id || null,
+                  error: emailRes.error || null,
+                }).catch(() => {});
+              }
+
+              if (emailRes.success) {
+                itemResult.emailStatus = "SENT";
+                itemResult.emailMessageId = emailRes.messageId;
+                hasSuccess = true;
+
+                await prisma.generatedDocumentLog.create({
+                  data: {
+                    companyId,
+                    documentType: documentType as any,
+                    documentNumber: docResult.documentNumber,
+                    sourceEntityId: recipient.sourceEntityId,
+                    templateId: docResult.templateId,
+                    action: "SHARED_EMAIL",
+                    userId: userId || null,
+                  },
+                });
+              } else {
+                itemResult.emailStatus = "FAILED";
+                itemResult.emailError = emailRes.error || "Email delivery failed";
+                hasFailure = true;
+              }
             }
           } catch (emailErr: any) {
             itemResult.emailStatus = "FAILED";

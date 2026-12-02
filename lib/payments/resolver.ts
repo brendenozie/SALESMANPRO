@@ -40,6 +40,7 @@ export type PaymentPurpose =
   | "ORDER"
   | "STORE_CHECKOUT"
   | "AI_CREDIT_TOPUP"
+  | "EMAIL_CREDIT_TOPUP"
   | "SUBSCRIPTION"
   | "PLATFORM_SERVICE"
   | "DELIVERY"
@@ -258,6 +259,7 @@ export async function resolvePaymentConfiguration(
   // These ALWAYS route to platform default credentials regardless of storeId.
   if (
     purpose === "AI_CREDIT_TOPUP" ||
+    purpose === "EMAIL_CREDIT_TOPUP" ||
     purpose === "SUBSCRIPTION" ||
     purpose === "PLATFORM_SERVICE" ||
     purpose === "AD_WALLET_TOPUP"

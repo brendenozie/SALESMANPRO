@@ -42,6 +42,8 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<"catalog" | "entitlements" | "analytics">("catalog");
   const [packages, setPackages] = useState<any[]>([]);
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
+  const [componentSearchMap, setComponentSearchMap] = useState<Record<number, string>>({});
+  const [componentFilterMap, setComponentFilterMap] = useState<Record<number, "ALL" | "SERVICE" | "PRODUCT" | "MARKETPLACE">>({});
   const [analytics, setAnalytics] = useState<any>(null);
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -720,84 +722,170 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
                   + Add Component
                 </button>
               </div>
-              {form.components.map((comp: any, idx: number) => (
-                <div key={idx} className="space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60">
-                  {catalogItems.length > 0 && (
-                    <select
-                      value={comp.marketplaceListingId || ""}
-                      onChange={(e) => {
-                        const selected = catalogItems.find((ci: any) => ci.id === e.target.value);
-                        const next = [...form.components];
-                        if (selected) {
-                          next[idx] = {
-                            ...comp,
-                            marketplaceListingId: selected.id,
-                            productId: selected.productId || null,
-                            title: selected.name,
-                            componentType: selected.itemType === "SERVICE" ? "SERVICE" : "PRODUCT",
-                            unitValue: Number(selected.finalPrice ?? selected.sellingPrice ?? 0),
-                          };
-                        } else {
-                          next[idx] = { ...comp, marketplaceListingId: null, productId: null };
-                        }
-                        setForm({ ...form, components: next });
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200"
-                    >
-                      <option value="">— Match to an existing Service or Product in your store (optional) —</option>
-                      {catalogItems.map((ci: any) => (
-                        <option key={ci.id} value={ci.id}>
-                          [{ci.itemType || "PRODUCT"}] {ci.name} ({form.currency} {Number(ci.finalPrice ?? ci.sellingPrice ?? 0).toLocaleString()})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <div className="grid grid-cols-12 gap-2 items-center">
-                    <input
-                      placeholder="Component title (e.g. Carpet Cleaning)"
-                      value={comp.title}
-                      onChange={(e) => {
-                        const next = [...form.components];
-                        next[idx] = { ...comp, title: e.target.value };
-                        setForm({ ...form, components: next });
-                      }}
-                      className="col-span-5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                    />
-                    <select
-                      value={comp.componentType}
-                      onChange={(e) => {
-                        const next = [...form.components];
-                        next[idx] = { ...comp, componentType: e.target.value };
-                        setForm({ ...form, components: next });
-                      }}
-                      className="col-span-3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                    >
-                      {COMPONENT_TYPES.map((ct) => (
-                        <option key={ct} value={ct}>{ct}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      min={1}
-                      placeholder="Qty"
-                      value={comp.quantity}
-                      onChange={(e) => {
-                        const next = [...form.components];
-                        next[idx] = { ...comp, quantity: Number(e.target.value) || 1 };
-                        setForm({ ...form, components: next });
-                      }}
-                      className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setForm({ ...form, components: form.components.filter((_: any, i: number) => i !== idx) })}
-                      className="col-span-2 text-xs text-rose-600 hover:underline"
-                    >
-                      Remove
-                    </button>
+              {form.components.map((comp: any, idx: number) => {
+                const searchVal = componentSearchMap[idx] || "";
+                const sourceFilter = componentFilterMap[idx] || "ALL";
+                const matchedItem = catalogItems.find(
+                  (ci: any) =>
+                    (comp.marketplaceListingId && ci.marketplaceListingId === comp.marketplaceListingId) ||
+                    (comp.productId && !comp.marketplaceListingId && ci.productId === comp.productId) ||
+                    (comp.serviceId && ci.serviceId === comp.serviceId),
+                );
+                const filteredCatalog = catalogItems
+                  .filter((ci: any) => {
+                    if (sourceFilter === "SERVICE" && ci.itemType !== "SERVICE" && ci.source !== "SERVICE") return false;
+                    if (sourceFilter === "PRODUCT" && ci.itemType !== "PRODUCT" && ci.source !== "PRODUCT") return false;
+                    if (sourceFilter === "MARKETPLACE" && ci.source !== "MARKETPLACE") return false;
+                    const q = searchVal.trim().toLowerCase();
+                    if (!q) return true;
+                    return `${ci.name} ${ci.category || ""} ${ci.itemType || ""} ${ci.source || ""}`
+                      .toLowerCase()
+                      .includes(q);
+                  })
+                  .slice(0, 20);
+
+                return (
+                  <div key={idx} className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60">
+                    {catalogItems.length > 0 && (
+                      <div className="space-y-1.5">
+                        {matchedItem ? (
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs">
+                            <span className="truncate">
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold mr-1.5">
+                                {matchedItem.itemType}
+                              </span>
+                              <strong>{matchedItem.name}</strong> ({form.currency} {Number(matchedItem.price || 0).toLocaleString()})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = [...form.components];
+                                next[idx] = { ...comp, marketplaceListingId: null, productId: null, serviceId: null };
+                                setForm({ ...form, components: next });
+                              }}
+                              className="text-rose-600 hover:underline font-semibold shrink-0"
+                            >
+                              Change / Unlink
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <div className="relative flex-1 min-w-[180px]">
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                <input
+                                  type="text"
+                                  value={searchVal}
+                                  onChange={(e) => setComponentSearchMap({ ...componentSearchMap, [idx]: e.target.value })}
+                                  placeholder="Search store services, products, or marketplace listings..."
+                                  className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                />
+                              </div>
+                              {(["ALL", "SERVICE", "PRODUCT", "MARKETPLACE"] as const).map((f) => (
+                                <button
+                                  key={f}
+                                  type="button"
+                                  onClick={() => setComponentFilterMap({ ...componentFilterMap, [idx]: f })}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition ${
+                                    sourceFilter === f
+                                      ? "bg-indigo-600 text-white"
+                                      : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                                  }`}
+                                >
+                                  {f === "ALL" ? "All" : f === "SERVICE" ? "Services" : f === "PRODUCT" ? "Products" : "Listings"}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+                              {filteredCatalog.length === 0 ? (
+                                <p className="text-[11px] text-slate-400 text-center py-1.5">
+                                  No matching items — you can type a custom/sample title below.
+                                </p>
+                              ) : (
+                                filteredCatalog.map((ci: any) => (
+                                  <button
+                                    key={ci.key}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...form.components];
+                                      next[idx] = {
+                                        ...comp,
+                                        marketplaceListingId: ci.marketplaceListingId,
+                                        productId: ci.productId,
+                                        serviceId: ci.serviceId,
+                                        title: ci.name,
+                                        componentType: ci.itemType === "SERVICE" ? "SERVICE" : "PRODUCT",
+                                        unitValue: Number(ci.price || 0),
+                                      };
+                                      setForm({ ...form, components: next });
+                                      setComponentSearchMap({ ...componentSearchMap, [idx]: "" });
+                                    }}
+                                    className="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs flex items-center justify-between gap-2 transition"
+                                  >
+                                    <span className="truncate">
+                                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-bold mr-1.5">
+                                        {ci.itemType}
+                                      </span>
+                                      {ci.name}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                                      {form.currency} {Number(ci.price || 0).toLocaleString()}
+                                    </span>
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-12 gap-2 items-center">
+                      <input
+                        placeholder="Component title (e.g. Carpet Cleaning)"
+                        value={comp.title}
+                        onChange={(e) => {
+                          const next = [...form.components];
+                          next[idx] = { ...comp, title: e.target.value };
+                          setForm({ ...form, components: next });
+                        }}
+                        className="col-span-5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      />
+                      <select
+                        value={comp.componentType}
+                        onChange={(e) => {
+                          const next = [...form.components];
+                          next[idx] = { ...comp, componentType: e.target.value };
+                          setForm({ ...form, components: next });
+                        }}
+                        className="col-span-3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      >
+                        {COMPONENT_TYPES.map((ct) => (
+                          <option key={ct} value={ct}>{ct}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Qty"
+                        value={comp.quantity}
+                        onChange={(e) => {
+                          const next = [...form.components];
+                          next[idx] = { ...comp, quantity: Number(e.target.value) || 1 };
+                          setForm({ ...form, components: next });
+                        }}
+                        className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, components: form.components.filter((_: any, i: number) => i !== idx) })}
+                        className="col-span-2 text-xs text-rose-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Tiers */}

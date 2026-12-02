@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { listStorePackages } from "@/lib/packages/packageService";
+import { listStorePackages, syncCompanyPricingTiersToStorePackages } from "@/lib/packages/packageService";
 import { StorePackageType } from "@prisma/client";
 
 export async function GET(
@@ -11,7 +11,7 @@ export async function GET(
     const { slug } = await params;
     const company = await prisma.company.findUnique({
       where: { slug },
-      select: { id: true, name: true, slug: true, currency: true },
+      select: { id: true, name: true, slug: true, currency: true, category: true, pricingTiers: true },
     });
     if (!company) {
       return NextResponse.json({ success: false, message: "Store not found" }, { status: 404 });
@@ -22,12 +22,27 @@ export async function GET(
     const vertical = searchParams.get("vertical") || undefined;
     const search = searchParams.get("search") || undefined;
 
-    const packages = await listStorePackages(company.id, {
+    let packages = await listStorePackages(company.id, {
       publishedOnly: true,
       packageType: packageType || undefined,
       vertical,
       search,
     });
+
+    // If store has onboarding/edit pricingTiers not yet synced to StorePackage, auto-sync once
+    if (
+      packages.length === 0 &&
+      !search &&
+      !packageType &&
+      Array.isArray(company.pricingTiers) &&
+      company.pricingTiers.length > 0
+    ) {
+      await syncCompanyPricingTiersToStorePackages(company.id, company.pricingTiers as any[], {
+        currency: company.currency || "KES",
+        vertical: company.category || undefined,
+      }).catch(() => {});
+      packages = await listStorePackages(company.id, { publishedOnly: true, vertical });
+    }
 
     return NextResponse.json({
       success: true,

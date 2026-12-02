@@ -556,6 +556,10 @@ const commonEcommerce = (
           href: `/admin/${adminSlug}/email-settings`,
           minTier: "Ghuba Starter",
         },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
       ],
     },
     {
@@ -1496,6 +1500,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+          {
+            label: "Email Usage & Billing",
+            href: `/admin/${adminSlug}/email-billing`,
+          },
         ],
       },
       {
@@ -1774,6 +1782,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -1928,6 +1940,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -2241,6 +2257,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -2512,6 +2532,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -2835,6 +2859,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -3170,6 +3198,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -3421,6 +3453,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -3842,6 +3878,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -4526,6 +4566,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -4751,6 +4795,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -5080,6 +5128,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -5312,6 +5364,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -6025,6 +6081,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -6230,6 +6290,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -6437,6 +6501,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -6639,6 +6707,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -6835,6 +6907,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -7008,6 +7084,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -7203,6 +7283,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -7409,6 +7493,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -7720,6 +7808,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -8012,6 +8104,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -8230,6 +8326,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -8344,6 +8444,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -8523,6 +8627,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -8806,6 +8914,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -9079,6 +9191,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
+        },
         ],
       },
       {
@@ -10844,6 +10960,10 @@ export const getCategoryMenus = (
           label: "Email Settings & Domains",
           href: `/admin/${adminSlug}/email-settings`,
           minTier: "Ghuba Starter",
+        },
+        {
+          label: "Email Usage & Billing",
+          href: `/admin/${adminSlug}/email-billing`,
         },
       ],
     },

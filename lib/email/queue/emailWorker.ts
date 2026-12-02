@@ -53,6 +53,8 @@ export function createEmailBroadcastWorker(): Worker<EmailBroadcastJobData> {
         broadcastId,
         tenantType,
         companyId,
+        category,
+        billingCategory,
         template,
         recipients,
         commonData,
@@ -74,6 +76,8 @@ export function createEmailBroadcastWorker(): Worker<EmailBroadcastJobData> {
               const res = await EmailService.sendEmail({
                 tenantType,
                 companyId,
+                category: category || "MARKETING",
+                billingCategory: billingCategory || "MARKETING",
                 template,
                 recipient: r.email,
                 data: {

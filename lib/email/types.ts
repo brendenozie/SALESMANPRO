@@ -85,13 +85,18 @@ export interface EmailSendResult {
   accepted?: string[];
   rejected?: string[];
   deduplicated?: boolean;
+  billingCode?: "ACCOUNT_SUSPENDED" | "INSUFFICIENT_EMAIL_CREDITS";
+  billingTreatment?: string;
+  heldJobId?: string;
 }
 
 export interface SendEmailOptions {
   tenantType: EmailTenantType;
   companyId?: string; // Authoritative store / company ID if tenantType === "STORE"
+  locationId?: string; // Optional branch/location attribution
   identityId?: string; // Optional specific EmailIdentity ID for multi-identity sending
   category?: EmailCategory; // Defaults to TRANSACTIONAL; MARKETING enforces marketingEnabled & suppression
+  billingCategory?: import("./usage/types").EmailBillingCategory; // Fine-grained metering/protection category
   template: EmailTemplateId;
   recipient: string;
   cc?: string | string[];

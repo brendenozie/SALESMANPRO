@@ -132,6 +132,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   // AI, Mascot, Email, Docs, Benefits, Marketplace & Extra Verticals
   { prefix: "ai-", anyOf: ["marketing.manage", "settings.company", "cms.publish"], label: "AI Studio & Workforce" },
   { prefix: "mascot", anyOf: ["marketing.manage", "settings.company"], label: "AI Mascot" },
+  { prefix: "email-billing", anyOf: ["settings.company", "finance.view"], label: "Email Usage & Billing" },
   { prefix: "email-settings", anyOf: ["settings.company"], label: "Email Settings" },
   { prefix: "email", anyOf: ["marketing.view", "customers.view", "settings.company"], label: "Email Platform" },
   { prefix: "document-settings", anyOf: ["settings.company", "settings.store"], label: "Document Settings" },

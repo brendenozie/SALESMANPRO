@@ -7,7 +7,13 @@
 
 import { Queue } from "bullmq";
 import { redisConnection, isRedisAvailable } from "@/lib/redis";
-import { EmailAttachmentInput, EmailTemplateId, EmailTenantType } from "../types";
+import {
+  EmailAttachmentInput,
+  EmailCategory,
+  EmailTemplateId,
+  EmailTenantType,
+} from "../types";
+import type { EmailBillingCategory } from "../usage/types";
 
 export const EMAIL_QUEUE_NAME = "email-delivery";
 
@@ -15,6 +21,11 @@ export interface EmailJobData {
   logId: string;
   tenantType: EmailTenantType;
   companyId?: string;
+  locationId?: string;
+  identityId?: string;
+  category?: EmailCategory;
+  billingCategory?: EmailBillingCategory;
+  reservationId?: string;
   template: EmailTemplateId;
   recipient: string;
   cc?: string | string[];
@@ -69,6 +80,8 @@ export interface EmailBroadcastJobData {
   broadcastId: string;
   tenantType: EmailTenantType;
   companyId?: string;
+  category?: EmailCategory;
+  billingCategory?: EmailBillingCategory;
   template: EmailTemplateId;
   recipients: Array<{ email: string; name?: string | null }>;
   commonData: Record<string, any>;

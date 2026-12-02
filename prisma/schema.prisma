@@ -557,6 +557,12 @@ model Company {
   emailTemplates      EmailTemplate[]
   emailAutomationRules EmailAutomationRule[]
   emailAutomationRuns EmailAutomationRun[]
+  emailUsageAccount   EmailUsageAccount?
+  emailCreditLots     EmailCreditLot[]
+  emailCreditTransactions EmailCreditTransaction[]
+  emailUsageTransactions EmailUsageTransaction[]
+  customEmailPackages EmailCreditPackage[]
+  heldEmailJobs       EmailHeldJob[]
 
   Subscription          Subscription[]
   CoreValues            CoreValues[]
@@ -2358,6 +2364,184 @@ model EmailTenantQuota {
   complaintRateThreshold Float     @default(0.001) // 0.1% complaint circuit breaker
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
+}
+
+model EmailUsagePolicy {
+  id                          String   @id @default(auto()) @map("_id") @db.ObjectId
+  policyKey                   String   @unique @default("DEFAULT")
+  monetizationEnabled         Boolean  @default(true)
+  defaultFreeAllowance        Int      @default(100)
+  freeAllowanceResetFrequency String   @default("YEARLY") // "NEVER" | "MONTHLY" | "YEARLY"
+  freeAllowanceExpires        Boolean  @default(true)
+  defaultPaidExpiryMode       String   @default("END_OF_MONTH") // "END_OF_MONTH" | "FIXED_DAYS" | "NEVER"
+  defaultPaidExpiryDays       Int?
+  categoryPolicies            Json?    // Record<EmailBillingCategory, "METERED" | "PROTECTED_PLATFORM_FUNDED" | "PROTECTED_FREE">
+  warningThresholds           Int[]    @default([80, 90, 100])
+  lowPaidCreditThreshold      Int      @default(50)
+  defaultDailySendLimit       Int      @default(500)
+  defaultMonthlySendLimit     Int      @default(10000)
+  updatedBy                   String?
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+}
+
+model EmailUsageAccount {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String    @unique @db.ObjectId
+  company             Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  freeAllowanceTotal  Int       @default(100)
+  freeAllowanceUsed   Int       @default(0)
+  customFreeAllowance Int?
+  freePeriodStart     DateTime  @default(now())
+  freePeriodEnd       DateTime?
+  paidCreditsBalance  Int       @default(0)
+  reservedCredits     Int       @default(0)
+  totalEmailsSent     Int       @default(0)
+  totalFreeSent       Int       @default(0)
+  totalPaidSent       Int       @default(0)
+  totalProtectedSent  Int       @default(0)
+  totalFailed         Int       @default(0)
+  isSuspended         Boolean   @default(false)
+  suspensionReason    String?
+  suspendedAt         DateTime?
+  suspendedBy         String?
+  lastFreeWarningPct  Int       @default(0)
+  lastPaidLowAlertAt  DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  creditLots         EmailCreditLot[]
+  creditTransactions EmailCreditTransaction[]
+  usageTransactions  EmailUsageTransaction[]
+}
+
+model EmailCreditLot {
+  id                    String            @id @default(auto()) @map("_id") @db.ObjectId
+  accountId             String            @db.ObjectId
+  account               EmailUsageAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  companyId             String            @db.ObjectId
+  company               Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  source                String            @default("PURCHASE") // "PURCHASE" | "ADMIN_GRANT" | "PROMO" | "RECURRING"
+  initialCredits        Int
+  remainingCredits      Int
+  expiresAt             DateTime?
+  status                String            @default("ACTIVE") // "ACTIVE" | "EXHAUSTED" | "EXPIRED"
+  packageId             String?           @db.ObjectId
+  purchaseTransactionId String?           @db.ObjectId
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([companyId, status, expiresAt])
+  @@index([accountId, status])
+}
+
+model EmailCreditPackage {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  name               String
+  slug               String   @unique
+  description        String?
+  emailCredits       Int
+  price              Float
+  currency           String   @default("KES")
+  isActive           Boolean  @default(true)
+  isRecommended      Boolean  @default(false)
+  isPromotional      Boolean  @default(false)
+  promoLabel         String?
+  isRecurringMonthly Boolean  @default(false)
+  expiryMode         String   @default("END_OF_MONTH") // "END_OF_MONTH" | "FIXED_DAYS" | "NEVER"
+  expiryDays         Int?
+  targetCompanyId    String?  @db.ObjectId
+  targetCompany      Company? @relation(fields: [targetCompanyId], references: [id], onDelete: SetNull)
+  sortOrder          Int      @default(0)
+  version            Int      @default(1)
+  versionHistory     Json?
+  createdBy          String?
+  updatedBy          String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@index([targetCompanyId])
+}
+
+model EmailCreditTransaction {
+  id              String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String            @db.ObjectId
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  accountId       String            @db.ObjectId
+  account         EmailUsageAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  userId          String?           @db.ObjectId
+  adminUserId     String?           @db.ObjectId
+  type            String            // "PURCHASE" | "FREE_GRANT" | "FREE_RESET" | "ADMIN_GRANT" | "ADMIN_DEDUCT" | "EXPIRY" | "REFUND" | "ALLOWANCE_ADJUST"
+  status          String            @default("COMPLETED") // "PENDING" | "COMPLETED" | "FAILED" | "CANCELLED" | "REFUNDED"
+  creditsDelta    Int
+  balanceBefore   Int               @default(0)
+  balanceAfter    Int               @default(0)
+  amountPaid      Float?
+  currency        String?           @default("KES")
+  gateway         String?           // "MPESA" | "PAYSTACK" | "MANUAL" | "SYSTEM"
+  gatewayRef      String?
+  receiptNumber   String?
+  packageId       String?           @db.ObjectId
+  packageSnapshot Json?
+  reason          String?
+  idempotencyKey  String            @unique
+  metadata        Json?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([companyId, createdAt])
+  @@index([gatewayRef])
+  @@index([type, status])
+}
+
+model EmailUsageTransaction {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String            @db.ObjectId
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  locationId        String?           @db.ObjectId
+  accountId         String            @db.ObjectId
+  account           EmailUsageAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  deliveryLogId     String?           @db.ObjectId
+  idempotencyKey    String            @unique
+  category          String
+  billingTreatment  String            // "FREE_ALLOWANCE" | "PAID_CREDITS" | "PROTECTED_PLATFORM" | "MONETIZATION_DISABLED"
+  status            String            @default("RESERVED") // "RESERVED" | "CONSUMED" | "RELEASED" | "FAILED"
+  creditsReserved   Int               @default(0)
+  creditsConsumed   Int               @default(0)
+  creditLotId       String?           @db.ObjectId
+  provider          String?
+  providerMessageId String?
+  recipient         String
+  template          String?
+  error             String?
+  metadata          Json?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([companyId, createdAt])
+  @@index([companyId, category])
+  @@index([deliveryLogId])
+  @@index([status])
+}
+
+model EmailHeldJob {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String    @db.ObjectId
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  recipient      String
+  category       String
+  template       String
+  payload        Json
+  idempotencyKey String    @unique
+  status         String    @default("HELD") // "HELD" | "RETRIED" | "CANCELLED"
+  reason         String    @default("INSUFFICIENT_EMAIL_CREDITS")
+  retriedAt      DateTime?
+  retriedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([companyId, status, createdAt])
 }
 
 model EmailAccount {

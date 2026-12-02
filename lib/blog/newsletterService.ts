@@ -143,9 +143,11 @@ export async function sendNewsletterCampaign(params: {
 
   for (const sub of subscribers) {
     try {
-      await EmailService.sendEmail({
+      const sendRes = await EmailService.sendEmail({
         tenantType: "STORE",
         companyId: params.companyId,
+        category: "MARKETING",
+        billingCategory: "NEWSLETTER",
         template: "CUSTOM_NEWSLETTER" as any,
         recipient: sub.email,
         data: {
@@ -157,7 +159,8 @@ export async function sendNewsletterCampaign(params: {
         },
         async: true,
       });
-      deliveredCount++;
+      if (sendRes.success) deliveredCount++;
+      else failedCount++;
     } catch {
       failedCount++;
     }

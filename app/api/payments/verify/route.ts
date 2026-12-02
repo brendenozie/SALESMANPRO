@@ -185,6 +185,58 @@ export async function GET(req: Request) {
           return NextResponse.redirect(targetUrl);
         }
 
+        // Check if Paystack payment is for Email Credits
+        const emailTx = await prisma.emailCreditTransaction.findFirst({
+          where: {
+            OR: [{ gatewayRef: reference }, { idempotencyKey: reference }],
+          },
+        });
+
+        if (emailTx) {
+          if (paymentStatus === "success" && emailTx.status !== "COMPLETED") {
+            const { EmailUsageEngine } = await import(
+              "@/lib/email/usage/emailUsageEngine"
+            );
+            const snapshot = (emailTx.packageSnapshot as any) || {};
+            await EmailUsageEngine.fulfillVerifiedTopUp({
+              companyId: emailTx.companyId,
+              pendingTransactionId: emailTx.id,
+              packageId: emailTx.packageId,
+              packageSnapshot: snapshot,
+              credits: Math.abs(emailTx.creditsDelta),
+              amountPaid: Number(emailTx.amountPaid || 0),
+              currency: emailTx.currency || "KES",
+              gateway: "PAYSTACK",
+              gatewayRef: reference,
+              receiptNumber: reference,
+              userId: emailTx.userId,
+              expiryMode: snapshot.expiryMode || undefined,
+              expiryDays: snapshot.expiryDays ?? null,
+              idempotencyKey: emailTx.idempotencyKey,
+            });
+          }
+
+          const refreshed = await prisma.emailCreditTransaction.findUnique({
+            where: { id: emailTx.id },
+          });
+
+          result = {
+            provider: "paystack",
+            type: "EMAIL_CREDITS",
+            status: refreshed?.status || emailTx.status,
+            credits: Math.abs(emailTx.creditsDelta),
+            transactionId: emailTx.id,
+          };
+          if (wantsJson) {
+            return withCors({ success: true, data: result });
+          }
+          const slugMeta = (emailTx.metadata as any)?.storeSlug;
+          const redirectPath = slugMeta
+            ? `/admin/${slugMeta}/email-billing?status=${result.status}`
+            : `/dashboards?emailBillingStatus=${result.status}`;
+          return NextResponse.redirect(new URL(`${resolvedBaseUrl}${redirectPath}`));
+        }
+
         if (wantsJson) {
           return withCors({ success: false, message: "Order or transaction not found for provided Paystack reference" }, 404);
         }

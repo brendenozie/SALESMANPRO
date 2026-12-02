@@ -350,6 +350,84 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
   }
 
   // =========================================================================
+  // 2B. MATCH EMAIL CREDIT TOP-UP TRANSACTION
+  // =========================================================================
+  const emailCreditTx = await prisma.emailCreditTransaction.findFirst({
+    where: {
+      OR: [
+        { gatewayRef: CheckoutRequestID },
+        { gatewayRef: MerchantRequestID },
+        { idempotencyKey: CheckoutRequestID },
+        { idempotencyKey: MerchantRequestID },
+      ],
+    },
+  });
+
+  if (emailCreditTx) {
+    if (emailCreditTx.status === "COMPLETED") {
+      return {
+        success: true,
+        message: "Email credits already allocated for this transaction",
+        emailCreditTransactionId: emailCreditTx.id,
+      };
+    }
+
+    if (isSuccess) {
+      const { EmailUsageEngine } = await import("@/lib/email/usage/emailUsageEngine");
+      const snapshot = (emailCreditTx.packageSnapshot as any) || {};
+      const creditsToAdd = Math.abs(emailCreditTx.creditsDelta);
+
+      await EmailUsageEngine.fulfillVerifiedTopUp({
+        companyId: emailCreditTx.companyId,
+        pendingTransactionId: emailCreditTx.id,
+        packageId: emailCreditTx.packageId,
+        packageSnapshot: snapshot,
+        credits: creditsToAdd,
+        amountPaid: Number(amountPaid || emailCreditTx.amountPaid || 0),
+        currency: emailCreditTx.currency || "KES",
+        gateway: "MPESA",
+        gatewayRef: CheckoutRequestID,
+        receiptNumber: mpesaReceipt || null,
+        userId: emailCreditTx.userId,
+        expiryMode: snapshot.expiryMode || undefined,
+        expiryDays: snapshot.expiryDays ?? null,
+        idempotencyKey: emailCreditTx.idempotencyKey,
+      });
+
+      console.log(
+        `✅ [EMAIL_CREDITS_ALLOCATED] ${creditsToAdd} email credits allocated to company ${emailCreditTx.companyId}. Receipt: ${mpesaReceipt}`
+      );
+      return {
+        success: true,
+        message: `Successfully allocated ${creditsToAdd} email credits upon M-Pesa confirmation.`,
+        emailCreditTransactionId: emailCreditTx.id,
+      };
+    } else {
+      await prisma.emailCreditTransaction.update({
+        where: { id: emailCreditTx.id },
+        data: {
+          status: "FAILED",
+          metadata: {
+            ...((emailCreditTx.metadata as any) || {}),
+            resultCode: ResultCode,
+            failureReason: ResultDesc,
+            failedAt: new Date().toISOString(),
+          },
+        },
+      });
+
+      console.warn(
+        `❌ [EMAIL_CREDITS_PAYMENT_FAILED] M-Pesa payment failed for email credits. Code: ${ResultCode}, Reason: ${ResultDesc}`
+      );
+      return {
+        success: false,
+        message: `Email credit purchase payment failed: ${ResultDesc}`,
+        emailCreditTransactionId: emailCreditTx.id,
+      };
+    }
+  }
+
+  // =========================================================================
   // 3. MATCH SUBSCRIPTION PAYMENT
   // =========================================================================
   const subPayment = await prisma.subscriptionPayment.findFirst({

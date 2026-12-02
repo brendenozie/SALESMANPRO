@@ -173,18 +173,26 @@ export async function POST(
             const fallbackEmail = proposed.email || (typeof proposed.recipient === "string" && proposed.recipient.includes("@") ? proposed.recipient : null);
             if (fallbackEmail) {
               try {
-                await SendMail({
-                  to: fallbackEmail,
-                  email: fallbackEmail,
-                  fname: recipientName,
-                  company: companyName,
-                  message: messageBody,
-                  text: messageBody,
+                const emailRes = await EmailService.sendEmail({
+                  tenantType: approval.companyId ? "STORE" : "PLATFORM",
+                  companyId: approval.companyId || undefined,
+                  category: "MARKETING",
+                  billingCategory: "MARKETING",
+                  template: "DIRECT_MESSAGE",
+                  recipient: fallbackEmail,
+                  data: {
+                    subject: `Message from ${companyName}`,
+                    headline: `Hello ${recipientName}`,
+                    recipientName,
+                    bodyText: messageBody,
+                  },
+                  async: false,
                 });
                 dispatchResult = {
-                  dispatched: true,
+                  dispatched: emailRes.success,
                   channel: "EMAIL_FALLBACK",
                   recipient: fallbackEmail,
+                  ...(emailRes.error ? { error: emailRes.error } : {}),
                 };
               } catch (mailErr: any) {
                 dispatchResult = {
@@ -221,19 +229,27 @@ export async function POST(
         if (recipientEmail && typeof recipientEmail === "string" && recipientEmail.includes("@")) {
           try {
             console.log(`[WORKFORCE_OUTBOUND_DISPATCH] Dispatching approved outreach email to: ${recipientEmail}`);
-            await SendMail({
-              to: recipientEmail,
-              email: recipientEmail,
-              fname: recipientName,
-              company: companyName,
-              message: messageBody,
-              text: messageBody,
+            const emailRes = await EmailService.sendEmail({
+              tenantType: approval.companyId ? "STORE" : "PLATFORM",
+              companyId: approval.companyId || undefined,
+              category: "MARKETING",
+              billingCategory: "MARKETING",
+              template: "DIRECT_MESSAGE",
+              recipient: recipientEmail,
+              data: {
+                subject: proposed.subject || `Message from ${companyName}`,
+                headline: `Hello ${recipientName}`,
+                recipientName,
+                bodyText: messageBody,
+              },
+              async: false,
             });
 
             dispatchResult = {
-              dispatched: true,
+              dispatched: emailRes.success,
               channel: "EMAIL",
               recipient: recipientEmail,
+              ...(emailRes.error ? { error: emailRes.error } : {}),
             };
 
             // If linked to a GrowthProspect, update outreach status
