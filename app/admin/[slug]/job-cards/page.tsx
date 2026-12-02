@@ -59,7 +59,16 @@ export default function AdminJobCardsPage() {
   const [workspaceMeta, setWorkspaceMeta] = useState<{
     staffList: { id: string; name: string; jobTitle: string }[];
     bookingsList: any[];
-    serviceListings: { id: string; name: string; finalPrice?: number; sellingPrice?: number }[];
+    serviceListings: {
+      id: string;
+      name: string;
+      itemType?: string;
+      finalPrice?: number;
+      sellingPrice?: number;
+      category?: string;
+      productId?: string | null;
+      storePackageId?: string | null;
+    }[];
     inventoryProducts: { id: string; name: string; costPrice: number; sellingPrice: number; availableQuantity: number }[];
   }>({ staffList: [], bookingsList: [], serviceListings: [], inventoryProducts: [] });
   const [loading, setLoading] = useState(true);
@@ -74,6 +83,10 @@ export default function AdminJobCardsPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
 
   const [intakePath, setIntakePath] = useState<"WALK_IN" | "BOOKING">("WALK_IN");
+  const [bookingSearch, setBookingSearch] = useState("");
+  const [intakeItemSearch, setIntakeItemSearch] = useState("");
+  const [intakeItemTypeFilter, setIntakeItemTypeFilter] = useState<"ALL" | "SERVICE" | "PACKAGE" | "PRODUCT">("ALL");
+  const [lineItemCatalogSearch, setLineItemCatalogSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<POSCustomerRecord | null>(null);
   const [form, setForm] = useState({
     bookingId: "",
@@ -597,26 +610,133 @@ export default function AdminJobCardsPage() {
             </div>
           </div>
 
-          {intakePath === "BOOKING" && workspaceMeta.bookingsList.length > 0 && (
-            <div>
-              <label className="block text-[11px] font-medium text-gray-500 mb-1">
-                Select Scheduled / Ghuba / POS Booking (opens existing job card if already created)
-              </label>
-              <select
-                value={form.bookingId}
-                onChange={(e) => handleSelectBooking(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
-              >
-                <option value="">-- Choose an existing booking --</option>
-                {workspaceMeta.bookingsList.map((bk) => {
-                  const hasCard = (bk.jobCards || []).find((c: any) => c.stage !== "CANCELLED");
-                  return (
-                    <option key={bk.id} value={bk.id}>
-                      {bk.bookingReference || bk.id.slice(-6)} · {bk.customerName} ({bk.marketplaceListing?.name || bk.vertical}) · {bk.channel}{hasCard ? ` [Open #${hasCard.jobNumber}]` : ""}
-                    </option>
-                  );
-                })}
-              </select>
+          {intakePath === "BOOKING" && (
+            <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/60 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-indigo-950 dark:text-indigo-200">
+                  Select Scheduled / Ghuba / POS / Package Booking
+                </label>
+                {form.bookingId && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBooking("")}
+                    className="text-xs text-rose-600 hover:underline font-medium"
+                  >
+                    Clear selected booking
+                  </button>
+                )}
+              </div>
+
+              {workspaceMeta.bookingsList.length === 0 ? (
+                <div className="p-4 rounded-lg bg-white dark:bg-gray-900 border border-dashed border-gray-300 dark:border-gray-700 text-center space-y-2">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                    No active service bookings found yet.
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Bookings from your Website, Ghuba, POS, or Customer Packages will appear here automatically.
+                  </p>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={fetchJobCards}
+                      className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
+                    >
+                      Refresh Bookings
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIntakePath("WALK_IN")}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                    >
+                      Switch to Walk-In Intake
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <MagnifyingGlassIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={bookingSearch}
+                      onChange={(e) => setBookingSearch(e.target.value)}
+                      placeholder="Search by customer name, phone, ref, service, date, or PKG voucher..."
+                      className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                    />
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    {workspaceMeta.bookingsList
+                      .filter((bk) => {
+                        const q = bookingSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        const hay = `${bk.bookingReference || ""} ${bk.id} ${bk.customerName || ""} ${bk.customerPhone || ""} ${bk.marketplaceListing?.name || ""} ${bk.vertical || ""} ${bk.notes || ""} ${bk.bookingDate ? new Date(bk.bookingDate).toLocaleDateString() : ""}`.toLowerCase();
+                        return hay.includes(q);
+                      })
+                      .map((bk) => {
+                        const hasCard = (bk.jobCards || []).find((c: any) => c.stage !== "CANCELLED");
+                        const isSelected = form.bookingId === bk.id;
+                        const isPackageBooking = bk.pricingModel === "PACKAGE" || Boolean(bk.customerPackageId);
+                        const dateLabel = bk.bookingDate
+                          ? `${new Date(bk.bookingDate).toLocaleDateString()}${bk.startTime ? ` @ ${bk.startTime}` : ""}`
+                          : "Unscheduled";
+
+                        return (
+                          <button
+                            key={bk.id}
+                            type="button"
+                            onClick={() => handleSelectBooking(bk.id)}
+                            className={`w-full text-left p-2.5 rounded-lg border transition flex items-center justify-between gap-3 ${
+                              isSelected
+                                ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500"
+                                : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-indigo-400"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                                  {bk.bookingReference || bk.id.slice(-6)}
+                                </span>
+                                <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                  {bk.customerName}
+                                </span>
+                                {bk.customerPhone && (
+                                  <span className="text-[11px] text-gray-500">({bk.customerPhone})</span>
+                                )}
+                                {isPackageBooking && (
+                                  <span className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
+                                    PACKAGE
+                                  </span>
+                                )}
+                                <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-[10px] font-semibold">
+                                  {bk.channel || "WEBSITE"}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                                  {bk.status}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                                {bk.marketplaceListing?.name || bk.vertical?.replace(/_/g, " ")} • {dateLabel}
+                                {bk.notes ? ` • ${bk.notes}` : ""}
+                              </p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              {hasCard ? (
+                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-2 py-0.5 rounded-md">
+                                  Open #{hasCard.jobNumber}
+                                </span>
+                              ) : isSelected ? (
+                                <CheckCircleIcon className="w-5 h-5 text-indigo-600" />
+                              ) : (
+                                <span className="text-[11px] font-semibold text-indigo-600">Select</span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -660,25 +780,6 @@ export default function AdminJobCardsPage() {
               ))}
             </select>
             <select
-              value={form.marketplaceListingId}
-              onChange={(e) => {
-                const svc = workspaceMeta.serviceListings.find((s) => s.id === e.target.value);
-                setForm((prev) => ({
-                  ...prev,
-                  marketplaceListingId: e.target.value,
-                  estimatedAmount: prev.estimatedAmount || (svc ? String(svc.finalPrice || svc.sellingPrice || "") : ""),
-                }));
-              }}
-              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
-            >
-              <option value="">-- Select Service (Optional) --</option>
-              {workspaceMeta.serviceListings.map((svc) => (
-                <option key={svc.id} value={svc.id}>
-                  {svc.name} (KES {Number(svc.finalPrice || svc.sellingPrice || 0).toLocaleString()})
-                </option>
-              ))}
-            </select>
-            <select
               value={form.assignedStaffId}
               onChange={(e) => setForm({ ...form, assignedStaffId: e.target.value })}
               className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
@@ -697,6 +798,127 @@ export default function AdminJobCardsPage() {
               onChange={(e) => setForm({ ...form, estimatedAmount: e.target.value })}
               className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
             />
+          </div>
+
+          {/* Searchable Service / Package / Marketplace Listing Selector */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-gray-800/40 border border-slate-200 dark:border-gray-700 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                2. Link Service, Package, or Marketplace Item (Optional)
+              </label>
+              <div className="inline-flex items-center gap-1 text-[11px]">
+                {(["ALL", "SERVICE", "PACKAGE", "PRODUCT"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setIntakeItemTypeFilter(t)}
+                    className={`px-2 py-0.5 rounded-md font-semibold transition ${
+                      intakeItemTypeFilter === t
+                        ? "bg-indigo-600 text-white"
+                        : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
+                    }`}
+                  >
+                    {t === "ALL" ? "All" : t === "SERVICE" ? "Services" : t === "PACKAGE" ? "Packages" : "Products"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.marketplaceListingId ? (
+              (() => {
+                const chosen = workspaceMeta.serviceListings.find((s) => s.id === form.marketplaceListingId);
+                return (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold">
+                        {chosen?.itemType || "ITEM"}
+                      </span>
+                      <span className="font-bold text-gray-900 dark:text-white truncate">
+                        {chosen?.name || form.marketplaceListingId}
+                      </span>
+                      {chosen && (
+                        <span className="text-gray-500">
+                          (KES {Number(chosen.finalPrice || chosen.sellingPrice || 0).toLocaleString()})
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, marketplaceListingId: "" }))}
+                      className="text-rose-600 hover:underline font-semibold shrink-0"
+                    >
+                      Change
+                    </button>
+                  </div>
+                );
+              })()
+            ) : (
+              <>
+                <div className="relative">
+                  <MagnifyingGlassIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={intakeItemSearch}
+                    onChange={(e) => setIntakeItemSearch(e.target.value)}
+                    placeholder="Search services, packages, or marketplace items by name or category..."
+                    className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                  />
+                </div>
+                <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {workspaceMeta.serviceListings
+                    .filter((item) => {
+                      const normType = (item.itemType || "PRODUCT").toUpperCase();
+                      if (intakeItemTypeFilter !== "ALL" && normType !== intakeItemTypeFilter) return false;
+                      const q = intakeItemSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return `${item.name} ${item.category || ""} ${normType}`.toLowerCase().includes(q);
+                    })
+                    .slice(0, 40)
+                    .map((item) => {
+                      const normType = (item.itemType || "PRODUCT").toUpperCase();
+                      const badgeCls =
+                        normType === "PACKAGE"
+                          ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
+                          : normType === "SERVICE"
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                            : "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300";
+                      const price = Number(item.finalPrice || item.sellingPrice || 0);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              marketplaceListingId: item.id,
+                              estimatedAmount: prev.estimatedAmount || (price > 0 ? String(price) : ""),
+                            }));
+                            setIntakeItemSearch("");
+                          }}
+                          className="text-left px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-indigo-400 transition flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold mr-1.5 ${badgeCls}`}>
+                              {normType}
+                            </span>
+                            <span className="text-xs font-semibold text-gray-900 dark:text-white truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                            KES {price.toLocaleString()}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  {workspaceMeta.serviceListings.length === 0 && (
+                    <p className="col-span-full text-xs text-gray-500 py-2 text-center">
+                      No active services, packages, or marketplace items found yet.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {createIntakeFields.length > 0 && (
@@ -1037,7 +1259,10 @@ export default function AdminJobCardsPage() {
               <form onSubmit={handleAddLineItem} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2">
                 <select
                   value={lineItemForm.itemType}
-                  onChange={(e) => setLineItemForm({ ...lineItemForm, itemType: e.target.value, productId: "" })}
+                  onChange={(e) => {
+                    setLineItemForm({ ...lineItemForm, itemType: e.target.value, productId: "" });
+                    setLineItemCatalogSearch("");
+                  }}
                   className="sm:col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
                 >
                   <option value="PART">PART</option>
@@ -1045,26 +1270,106 @@ export default function AdminJobCardsPage() {
                   <option value="FEE">FEE</option>
                 </select>
                 {lineItemForm.itemType === "PART" && workspaceMeta.inventoryProducts.length > 0 && (
-                  <select
-                    value={lineItemForm.productId}
-                    onChange={(e) => {
-                      const prod = workspaceMeta.inventoryProducts.find((p) => p.id === e.target.value);
-                      setLineItemForm((prev) => ({
-                        ...prev,
-                        productId: e.target.value,
-                        description: prod ? prod.name : prev.description,
-                        unitCost: prod ? String(prod.sellingPrice) : prev.unitCost,
-                      }));
-                    }}
-                    className="sm:col-span-9 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
-                  >
-                    <option value="">-- Select Inventory Part (deducts stock) or type custom --</option>
-                    {workspaceMeta.inventoryProducts.map((p) => (
-                      <option key={p.id} value={p.id} disabled={p.availableQuantity <= 0}>
-                        {p.name} · Avail: {p.availableQuantity} · KES {Number(p.sellingPrice).toLocaleString()}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="sm:col-span-9 space-y-1.5">
+                    <div className="relative">
+                      <MagnifyingGlassIcon className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={lineItemCatalogSearch}
+                        onChange={(e) => setLineItemCatalogSearch(e.target.value)}
+                        placeholder="Search inventory parts (deducts stock)..."
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                      />
+                    </div>
+                    <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-gray-200 dark:border-gray-800 p-1 bg-slate-50/70 dark:bg-gray-900/50">
+                      {workspaceMeta.inventoryProducts
+                        .filter((p) =>
+                          !lineItemCatalogSearch.trim()
+                            ? true
+                            : p.name.toLowerCase().includes(lineItemCatalogSearch.trim().toLowerCase()),
+                        )
+                        .slice(0, 25)
+                        .map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            disabled={p.availableQuantity <= 0}
+                            onClick={() => {
+                              setLineItemForm((prev) => ({
+                                ...prev,
+                                productId: p.id,
+                                description: p.name,
+                                unitCost: String(p.sellingPrice),
+                              }));
+                              setLineItemCatalogSearch("");
+                            }}
+                            className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between gap-2 transition disabled:opacity-40 ${
+                              lineItemForm.productId === p.id
+                                ? "bg-indigo-100 dark:bg-indigo-950 font-semibold"
+                                : "hover:bg-white dark:hover:bg-gray-800"
+                            }`}
+                          >
+                            <span className="truncate">{p.name}</span>
+                            <span className="text-[11px] text-gray-500 shrink-0">
+                              Avail: {p.availableQuantity} · KES {Number(p.sellingPrice).toLocaleString()}
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                {lineItemForm.itemType === "LABOR" && workspaceMeta.serviceListings.length > 0 && (
+                  <div className="sm:col-span-9 space-y-1.5">
+                    <div className="relative">
+                      <MagnifyingGlassIcon className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={lineItemCatalogSearch}
+                        onChange={(e) => setLineItemCatalogSearch(e.target.value)}
+                        placeholder="Search Services or Packages to auto-fill labor & price..."
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                      />
+                    </div>
+                    <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-gray-200 dark:border-gray-800 p-1 bg-slate-50/70 dark:bg-gray-900/50">
+                      {workspaceMeta.serviceListings
+                        .filter((s) =>
+                          !lineItemCatalogSearch.trim()
+                            ? true
+                            : `${s.name} ${s.itemType || ""} ${s.category || ""}`
+                                .toLowerCase()
+                                .includes(lineItemCatalogSearch.trim().toLowerCase()),
+                        )
+                        .slice(0, 25)
+                        .map((s) => {
+                          const price = Number(s.finalPrice || s.sellingPrice || 0);
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setLineItemForm((prev) => ({
+                                  ...prev,
+                                  description: s.name,
+                                  unitCost: String(price),
+                                }));
+                                setLineItemCatalogSearch("");
+                              }}
+                              className="w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between gap-2 hover:bg-white dark:hover:bg-gray-800 transition"
+                            >
+                              <span className="truncate">
+                                <span className="px-1 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold mr-1.5">
+                                  {(s.itemType || "SERVICE").toUpperCase()}
+                                </span>
+                                {s.name}
+                              </span>
+                              <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                                KES {price.toLocaleString()}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
                 )}
                 <input
                   required

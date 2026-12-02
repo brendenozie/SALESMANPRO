@@ -138,7 +138,7 @@ export const GET = withApiHandler(
         prisma.serviceBooking.findMany({
           where: { companyId, status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] } },
           orderBy: { bookingDate: "desc" },
-          take: 50,
+          take: 100,
           select: {
             id: true,
             bookingReference: true,
@@ -146,6 +146,10 @@ export const GET = withApiHandler(
             customerPhone: true,
             consumerId: true,
             vertical: true,
+            pricingModel: true,
+            customerPackageId: true,
+            notes: true,
+            totalAmount: true,
             bookingDate: true,
             startTime: true,
             channel: true,
@@ -159,10 +163,23 @@ export const GET = withApiHandler(
           },
         }),
         prisma.marketplaceListings.findMany({
-          where: { companyId, itemType: "SERVICE", status: "ACTIVE", isAvailable: true },
-          select: { id: true, name: true, finalPrice: true, sellingPrice: true, category: true },
+          where: {
+            companyId,
+            status: { in: ["ACTIVE", "FEATURED"] },
+          },
+          select: {
+            id: true,
+            name: true,
+            itemType: true,
+            finalPrice: true,
+            sellingPrice: true,
+            category: true,
+            quantity: true,
+            productId: true,
+            storePackageId: true,
+          },
           orderBy: { name: "asc" },
-          take: 100,
+          take: 300,
         }),
         prisma.product.findMany({
           where: { companyId, active: true },
