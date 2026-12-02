@@ -619,6 +619,62 @@ export async function calculateOrderPricing(
   for (const item of normalizedItems) {
     const listing = listingMap.get(item.marketplaceListingId);
 
+    const detectedPackageId =
+      item.storePackageId ||
+      (listing as any)?.storePackageId ||
+      (item.itemType === "PACKAGE" ? item.marketplaceListingId : null);
+
+    if (detectedPackageId) {
+      const { resolvePackagePricingAndAvailability } = await import("@/lib/packages/packagePricing");
+      const pkgQuote = await resolvePackagePricingAndAvailability({
+        storePackageId: detectedPackageId,
+        companyId: request.companyId,
+        quantity: item.quantity,
+        tierId: item.tierId ?? null,
+        selectedAddons: Array.isArray(item.selectedAddons) ? item.selectedAddons : undefined,
+        selectedOptions: item.selectedOptions as any,
+        bookingDate: item.date ?? null,
+        timeSlot: item.timeSlot ?? null,
+        participants: item.participants ?? null,
+      });
+
+      const lineSubtotal = roundMoney(pkgQuote.unitPrice * pkgQuote.quantity);
+      const lineTax = roundMoney(pkgQuote.taxAmount);
+      const lineTotal = roundMoney(pkgQuote.lineTotal);
+
+      if (pkgQuote.snapshot.fulfillmentType === "DELIVERY" || pkgQuote.snapshot.fulfillmentType === "HYBRID") {
+        requiresDelivery = true;
+      }
+      if (pkgQuote.snapshot.bookingRequired) {
+        requiresBooking = true;
+      }
+
+      subtotal += lineSubtotal;
+      tax += lineTax;
+
+      resultItems.push({
+        marketplaceListingId: pkgQuote.marketplaceListingId || listing?.id || item.marketplaceListingId,
+        name: pkgQuote.snapshot.tierName
+          ? `${pkgQuote.snapshot.packageName} (${pkgQuote.snapshot.tierName})`
+          : pkgQuote.snapshot.packageName,
+        quantity: pkgQuote.quantity,
+        unitPrice: roundMoney(pkgQuote.snapshot.unitPrice),
+        optionsTotal: roundMoney(pkgQuote.snapshot.addonsTotalPerUnit),
+        unitPriceWithOptions: roundMoney(pkgQuote.unitPrice),
+        subtotal: lineSubtotal,
+        discount: 0,
+        tax: lineTax,
+        shipping: 0,
+        total: lineTotal,
+        pricingMode: "PACKAGE",
+        selectedOptions: item.selectedOptions ?? [],
+        itemType: "PACKAGE",
+        storePackageId: pkgQuote.storePackageId,
+        packageSnapshot: pkgQuote.snapshot,
+      } as any);
+      continue;
+    }
+
     if (!listing) {
       throw new ListingNotFoundError(item.marketplaceListingId);
     }

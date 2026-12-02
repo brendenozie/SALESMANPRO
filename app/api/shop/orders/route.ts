@@ -117,6 +117,10 @@ export const POST = withApiHandler(
             serviceNotes: item.serviceNotes ?? null,
             productId: item.productId,
             appointmentId: item.appointmentId,
+            itemType: item.itemType,
+            storePackageId: item.storePackageId,
+            tierId: item.tierId ?? null,
+            selectedAddons: Array.isArray(item.selectedAddons) ? item.selectedAddons : undefined,
           }))
           : [],
       };

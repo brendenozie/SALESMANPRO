@@ -300,6 +300,14 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
 
                   {/* Premium Action Button */}
                   <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        const m = window.location.pathname.match(/\/site\/([^/]+)/);
+                        const slug = m?.[1];
+                        if (slug) window.location.href = `/site/${slug}/packages`;
+                      }
+                    }}
                     className="mt-8 px-6 py-3.5 w-full rounded-2xl font-bold text-sm tracking-wide shadow-sm transition-all duration-200 transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 border"
                     style={{
                       backgroundColor: plan.isFeatured ? primaryColor : 'transparent',

@@ -7,7 +7,8 @@ export type PricingMode =
   | "BOOKING"
   | "PROPERTY"
   | "VEHICLE"
-  | "DIGITAL";
+  | "DIGITAL"
+  | "PACKAGE";
 
 export type PricingOption = {
   category: string;
@@ -39,6 +40,11 @@ export type PricingItemInput = {
    * Server may derive this from listing configuration.
    */
   durationHours?: number | null;
+  itemType?: string | null;
+  storePackageId?: string | null;
+  tierId?: string | null;
+  selectedAddons?: Array<{ addonId: string; quantity?: number }> | null;
+  participants?: number | null;
 };
 
 export type PricingRequest = {
@@ -88,6 +94,9 @@ export type PricingItemResult = {
   discount: number;
 
   tax: number;
+  itemType?: string;
+  storePackageId?: string;
+  packageSnapshot?: any;
 
   shipping: number;
 
@@ -114,6 +123,9 @@ export type PricingResult = {
   shipping: number;
 
   tax: number;
+  itemType?: string;
+  storePackageId?: string;
+  packageSnapshot?: any;
 
   total: number;
 

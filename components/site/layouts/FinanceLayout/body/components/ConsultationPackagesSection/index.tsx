@@ -248,6 +248,14 @@ export default function ConsultationPackagesSection({ packages }: ConsultationPa
 
                 {/* Direct Action Submission Controller */}
                 <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      const m = window.location.pathname.match(/\/site\/([^/]+)/);
+                      const slug = m?.[1];
+                      if (slug) window.location.href = `/site/${slug}/packages`;
+                    }
+                  }}
                   className={`w-full py-4 px-6 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] ${
                     isFeatured
                       ? "bg-slate-900 text-white hover:bg-blue-600 shadow-lg shadow-slate-900/10 hover:shadow-blue-600/20"

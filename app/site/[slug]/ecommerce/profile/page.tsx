@@ -16,9 +16,11 @@ import {
   TruckIcon,
   PlusIcon,
   ArrowDownTrayIcon,
+  TicketIcon,
 } from "@heroicons/react/24/outline";
 import { useParams } from "next/navigation";
 import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
+import CustomerPackagesPanel from "@/components/site/shared/CustomerPackagesPanel";
 
 import { StarIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
 
@@ -360,6 +362,7 @@ export default function AccountDashboard() {
   // --- Tabs Data for Navigation ---
   const navItems = [
     { id: "orders", label: "My Orders", icon: ShoppingBagIcon },
+    { id: "packages", label: "My Packages", icon: TicketIcon },
     { id: "downloads", label: "My Downloads", icon: ArrowDownTrayIcon },
     { id: "wishlist", label: "Wishlist", icon: HeartIcon },
     { id: "addresses", label: "Addresses", icon: MapPinIcon },
@@ -462,6 +465,7 @@ export default function AccountDashboard() {
               >
                 {/* Render Tab Content based on activeTab */}
                 {activeTab === "orders" && <OrdersTabContent orders={orders} />}
+                {activeTab === "packages" && <CustomerPackagesPanel slug={storeSlug} />}
                 {activeTab === "downloads" && <CustomerDownloadsPanel slug={storeSlug} />}
                 {activeTab === "wishlist" && <WishlistTabContent wishlist={wishlist} moveToCart={moveToCart} />}
                 {activeTab === "addresses" && <AddressesTabContent addresses={addresses} deleteAddress={deleteAddress} setDefault={setDefault} mutateAddresses={mutateAddresses} />}

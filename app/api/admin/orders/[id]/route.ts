@@ -64,12 +64,25 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
       return updatedOrder;
     });
 
-    // If order transitioned to CANCELLED, restore deducted inventory
+    // If order transitioned to CANCELLED, restore deducted inventory & revoke package entitlements
     if (
       String(existingOrder?.status || "").toUpperCase() !== "CANCELLED" &&
       String(status).toUpperCase() === "CANCELLED"
     ) {
       await restoreOrderInventoryOnCancellation(orderId, companyId, "admin");
+      try {
+        const {
+          restorePackageInventoryForOrder,
+          revokeCustomerPackagesForOrder,
+        } = await import("@/lib/packages/packageFulfilment");
+        await restorePackageInventoryForOrder(orderId, companyId);
+        await revokeCustomerPackagesForOrder(orderId, {
+          reason: "Order cancelled by admin",
+          isRefund: false,
+        });
+      } catch (pkgCancelErr) {
+        console.warn("[ADMIN_ORDER_CANCEL_PACKAGE_WARNING]", pkgCancelErr);
+      }
     }
 
     await cacheDel(`tenant:${companyId}:orders:*`);

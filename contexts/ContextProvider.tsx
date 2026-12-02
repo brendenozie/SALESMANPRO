@@ -183,14 +183,30 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     else document.body.classList.remove("dark");
   }, [isDarkMode]);
 
-  // Deterministic identifier string to safely evaluate multi-variant line equality
+  // Deterministic identifier string to safely evaluate multi-variant & package line equality
   const getLineHash = (item: CartItem) => {
-    if (!item.selectedOptions) return `${item.id}-default`;
-    const sortedOptionsHash = Object.entries(item.selectedOptions)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}:${v}`)
-      .join("|");
-    return `${item.id}-${sortedOptionsHash}`;
+    const baseParts = [item.id];
+    if (item.itemType === "PACKAGE" || item.storePackageId) {
+      baseParts.push(`pkg:${item.storePackageId || item.id}`);
+      if (item.tierId) baseParts.push(`tier:${item.tierId}`);
+      if (Array.isArray(item.selectedAddons) && item.selectedAddons.length > 0) {
+        const addonHash = [...item.selectedAddons]
+          .sort((a: any, b: any) => String(a.addonId).localeCompare(String(b.addonId)))
+          .map((a: any) => `${a.addonId}x${a.quantity || 1}`)
+          .join(",");
+        baseParts.push(`addons:${addonHash}`);
+      }
+      if (item.bookingDate) baseParts.push(`date:${item.bookingDate}`);
+      if (item.timeSlot) baseParts.push(`slot:${item.timeSlot}`);
+    }
+    if (item.selectedOptions && typeof item.selectedOptions === "object") {
+      const sortedOptionsHash = Object.entries(item.selectedOptions)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}:${v}`)
+        .join("|");
+      if (sortedOptionsHash) baseParts.push(sortedOptionsHash);
+    }
+    return baseParts.join("-");
   };
 
   // CART FUNCTIONS

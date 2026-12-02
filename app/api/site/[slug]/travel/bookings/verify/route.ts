@@ -48,8 +48,18 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Booking not found" }, { status: 404 });
     }
 
-    if (booking.paymentStatus === "PAID" && booking.status === "CONFIRMED") {
-      return NextResponse.json({ success: true, data: booking, message: "Booking already verified" });
+    const prevAudit = Array.isArray(booking.auditLog) ? (booking.auditLog as any[]) : [];
+    const alreadyAppliedReference =
+      prevAudit.some(
+        (entry: any) =>
+          entry?.action === "PAYMENT_VERIFIED" &&
+          (entry?.reference === reference ||
+            (typeof entry?.note === "string" && entry.note.includes(`Ref: ${reference}`))),
+      ) ||
+      (booking.paymentReference === reference && (booking.amountPaid ?? 0) > 0);
+
+    if ((booking.paymentStatus === "PAID" && booking.status === "CONFIRMED") || alreadyAppliedReference) {
+      return NextResponse.json({ success: true, data: booking, message: "Booking payment already verified" });
     }
 
     const resolved = await resolvePaymentConfiguration({
@@ -66,14 +76,20 @@ export async function POST(
       );
     }
 
+    const txBookingId = (txData as any)?.metadata?.bookingId;
+    if (txBookingId && txBookingId !== booking.id) {
+      return NextResponse.json(
+        { success: false, message: "Payment reference does not match this booking" },
+        { status: 400 },
+      );
+    }
+
     const verifiedAmount = Number(txData.amount || 0) / 100;
     const totalPrice = booking.totalPrice ?? 0;
     const newAmountPaid = Number(((booking.amountPaid ?? 0) + verifiedAmount).toFixed(2));
     const newBalanceDue = Math.max(0, Number((totalPrice - newAmountPaid).toFixed(2)));
     const newPaymentStatus =
       newAmountPaid >= totalPrice && totalPrice > 0 ? "PAID" : "PARTIALLY_PAID";
-
-    const prevAudit = Array.isArray(booking.auditLog) ? (booking.auditLog as any[]) : [];
 
     const updated = await prisma.booking.update({
       where: { id: booking.id },
@@ -90,6 +106,7 @@ export async function POST(
             actorId: "system",
             actorName: "Paystack Verification",
             action: "PAYMENT_VERIFIED",
+            reference,
             fromStatus: booking.status,
             toStatus: "CONFIRMED",
             note: `Verified ${verifiedAmount} ${booking.currency || "KES"} (Ref: ${reference})`,

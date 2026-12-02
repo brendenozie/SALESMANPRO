@@ -319,6 +319,15 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
         .catch((benErr) => {
           console.warn("[syncPayment] Benefit reservation commit warning:", benErr?.message || benErr);
         });
+
+      // Unified Package Engine: activate CustomerPackage & PackageEntitlements idempotently
+      import("@/lib/packages/packageFulfilment")
+        .then(({ activateCustomerPackagesForOrder }) =>
+          activateCustomerPackagesForOrder(order.id, targetCompanyId)
+        )
+        .catch((pkgErr) => {
+          console.warn("[syncPayment] Package activation warning:", pkgErr?.message || pkgErr);
+        });
     } catch (entErr: any) {
       console.warn("[syncPayment] Failed to trigger unified access entitlements:", entErr?.message || entErr);
     }
@@ -380,6 +389,19 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       )
       .catch((benRevErr) => {
         console.warn("[syncPayment] Benefit entitlement refund reversal warning:", benRevErr?.message || benRevErr);
+      });
+
+    // Unified Package Engine: revoke/refund CustomerPackages and unused PackageEntitlements
+    import("@/lib/packages/packageFulfilment")
+      .then(({ revokeCustomerPackagesForOrder }) =>
+        revokeCustomerPackagesForOrder(order.id, {
+          reason: "PAYMENT_REFUNDED",
+          actorUserId: userId || undefined,
+          isRefund: true,
+        })
+      )
+      .catch((pkgRevErr) => {
+        console.warn("[syncPayment] Package refund revocation warning:", pkgRevErr?.message || pkgRevErr);
       });
   }
 

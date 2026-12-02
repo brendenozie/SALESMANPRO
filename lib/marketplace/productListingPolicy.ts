@@ -35,7 +35,6 @@ export const PRODUCT_OWNED_FIELDS = new Set<string>([
   "inventoryItems",
   "requests",
   "commissions",
-  "pricingTiers",
 ]);
 
 // Fields strictly owned by the public MarketplaceListing
@@ -90,6 +89,8 @@ export const SHARED_SPECIFICATION_FIELDS = new Set<string>([
   "brand",
   "model",
   "condition",
+  "option",
+  "pricingTiers",
   "categoryAttributes",
   "dimensions",
   "weight",

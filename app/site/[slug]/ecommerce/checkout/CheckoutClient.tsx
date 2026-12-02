@@ -137,10 +137,20 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
           body: JSON.stringify({
             companyId: storeFormData.id,
             items: cart.map((i: any) => ({
-              marketplaceListingId: i.id,
+              marketplaceListingId: i.marketplaceListingId || i.id,
               quantity: i.quantity,
               price: i.finalPrice || i.sellingPrice,
               selectedOptions: i.selectedOptions || [],
+              ...(i.itemType === "PACKAGE" || i.storePackageId
+                ? {
+                    itemType: "PACKAGE",
+                    storePackageId: i.storePackageId || i.id,
+                    tierId: i.tierId ?? null,
+                    selectedAddons: Array.isArray(i.selectedAddons) ? i.selectedAddons : [],
+                    date: i.bookingDate ?? null,
+                    timeSlot: i.timeSlot ?? null,
+                  }
+                : {}),
             })),
             shippingMethod: shipping.method === 'Express' ? 'express' : shipping.method === 'Standard' ? 'standard' : 'pickup',
             promoCode: promoCode ? promoCode.trim() : undefined,
@@ -272,7 +282,23 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
         email: billing.email,
         phone: billing.phone,
         promoCode,
-        items: cart.map((i: any) => ({ marketplaceListingId: i.id, quantity: i.quantity, price: i.finalPrice, totalPrice: i.finalPrice * i.quantity, selectedOptions: i.selectedOptions || [] })),
+        items: cart.map((i: any) => ({
+          marketplaceListingId: i.marketplaceListingId || i.id,
+          quantity: i.quantity,
+          price: i.finalPrice,
+          totalPrice: i.finalPrice * i.quantity,
+          selectedOptions: i.selectedOptions || [],
+          ...(i.itemType === "PACKAGE" || i.storePackageId
+            ? {
+                itemType: "PACKAGE",
+                storePackageId: i.storePackageId || i.id,
+                tierId: i.tierId ?? null,
+                selectedAddons: Array.isArray(i.selectedAddons) ? i.selectedAddons : [],
+                date: i.bookingDate ?? null,
+                timeSlot: i.timeSlot ?? null,
+              }
+            : {}),
+        })),
         shippingAddress: {
           display_name: shipping.display_name,
           lat: shipping.lat,

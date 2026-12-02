@@ -93,7 +93,7 @@ const ProgramCard = ({
 
   // Stronger, more vibrant blue/indigo gradient
   const buttonClass = "bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800";
-  const linkHref = `#`; //`/site/${storeSlug}/publicspeaking/products/${id}`; // Use a real link if available
+  const linkHref = storeSlug ? `/site/${storeSlug}/packages/${id}` : `#`;
 
   return (
     <motion.div variants={itemVariants}>

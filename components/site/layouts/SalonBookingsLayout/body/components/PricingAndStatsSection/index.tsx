@@ -400,6 +400,14 @@ export default function PricingAndStatsSection({ stats, pricingTiers, themeSetti
                                     </ul>
 
                                     <motion.button
+                                        type="button"
+                                        onClick={() => {
+                                            if (typeof window !== 'undefined') {
+                                                const m = window.location.pathname.match(/\/site\/([^/]+)/);
+                                                const slug = m?.[1];
+                                                if (slug) window.location.href = `/site/${slug}/packages`;
+                                            }
+                                        }}
                                         whileHover={{ scale: 1.05 }}
                                         whileTap={{ scale: 0.98 }}
                                         className={`mt-10 w-full px-8 py-4 rounded-full font-bold text-lg flex items-center justify-center transition-all duration-300 group shadow-lg`}

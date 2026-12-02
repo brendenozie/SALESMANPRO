@@ -271,26 +271,34 @@ async function handlePost(req: Request, context: any) {
   let effectiveQuantity = parsedQuantity;
   let effectiveIsAvailable = Boolean(isAvailable);
 
+  let verifiedProductId: string | null = null;
   if (productId) {
     try {
-      const parentProduct = await prisma.product.findUnique({
-        where: { id: productId },
-        select: { quantity: true, isAvailable: true },
+      const parentProduct = await prisma.product.findFirst({
+        where: { id: productId, companyId },
+        select: { id: true, quantity: true, isAvailable: true },
       });
-      if (parentProduct) {
-        if (quantity != null && Number(quantity) > 0) {
-          effectiveQuantity = Number(quantity);
-          effectiveIsAvailable = Boolean(effectiveQuantity > 0);
-          await prisma.product.update({
-            where: { id: productId },
-            data: { quantity: effectiveQuantity, isAvailable: effectiveIsAvailable },
-          });
-        } else {
-          effectiveQuantity = parentProduct.quantity ?? 0;
-          effectiveIsAvailable = Boolean(
-            parentProduct.isAvailable && effectiveQuantity > 0
-          );
-        }
+      if (!parentProduct) {
+        return formatResponse(
+          false,
+          null,
+          "Referenced product not found in your store.",
+          404,
+        );
+      }
+      verifiedProductId = parentProduct.id;
+      if (quantity != null && Number(quantity) > 0) {
+        effectiveQuantity = Number(quantity);
+        effectiveIsAvailable = Boolean(effectiveQuantity > 0);
+        await prisma.product.update({
+          where: { id: verifiedProductId },
+          data: { quantity: effectiveQuantity, isAvailable: effectiveIsAvailable },
+        });
+      } else {
+        effectiveQuantity = parentProduct.quantity ?? 0;
+        effectiveIsAvailable = Boolean(
+          parentProduct.isAvailable && effectiveQuantity > 0
+        );
       }
     } catch (pErr) {
       console.warn("[POST_MARKET_PRODUCT_QUANTITY_SYNC_ERROR]", pErr);
@@ -302,7 +310,7 @@ async function handlePost(req: Request, context: any) {
     company: { connect: { id: companyId } },
     ...(sellerId && { seller: { connect: { id: sellerId } } }),
     sellerType,
-    ...(productId && { product: { connect: { id: productId } } }),
+    ...(verifiedProductId && { product: { connect: { id: verifiedProductId } } }),
     productCategory: { connect: { id: productCategoryId } },
     ...(propertyTypeId && {
       propertyType: { connect: { id: propertyTypeId } },
@@ -536,8 +544,20 @@ async function handleDelete(
   }
 }
 
-// Wrap withApiHandler
-export const POST = withApiHandler(handlePost, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handlePost, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDelete, { requireAuth: true, requireTenant: true });
+// Wrap withApiHandler with tenant isolation & RBAC
+export const POST = withApiHandler(handlePost, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["products.publish"],
+});
+export const PUT = withApiHandler(handlePost, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["products.edit"],
+});
+export const DELETE = withApiHandler(handleDelete, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["products.delete"],
+});
 

@@ -54,13 +54,29 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
   const totalPrice = (product.finalPrice || (product.sellingPrice || 0)) + (selectedTier?.price || 0);
 
   const handleSecureBooking = () => {
-    addToCart({ ...product, selectedTier });
+    const serializableTier = selectedTier
+      ? {
+          id: selectedTier.id,
+          name: selectedTier.name,
+          price: selectedTier.price,
+          description: selectedTier.description,
+        }
+      : null;
+    addToCart({
+      ...product,
+      finalPrice: totalPrice,
+      tierId: serializableTier?.id ?? null,
+      tierName: serializableTier?.name ?? null,
+      selectedTier: serializableTier,
+    });
     if (slug) {
       const qs = new URLSearchParams({
         listingId: product.id,
-        name: product.name,
+        name: serializableTier ? `${product.name} (${serializableTier.name})` : product.name,
         price: String(totalPrice),
         productType: 'service',
+        ...(serializableTier?.id ? { tierId: String(serializableTier.id) } : {}),
+        ...(serializableTier?.name ? { tierName: String(serializableTier.name) } : {}),
       });
       router.push(`/site/${slug}/service-provider/checkout?${qs.toString()}`);
     }

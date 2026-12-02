@@ -736,6 +736,10 @@ model Company {
   donations                Donation[]
   nonprofitOrgProfile      NonprofitOrgProfile?
 
+  // Unified Package Engine
+  storePackages            StorePackage[]
+  customerPackages         CustomerPackage[]
+
   @@index([userId])
   @@index([name])
   @@index([companyCategoryId])
@@ -4342,7 +4346,8 @@ model marketplaceListings {
 
   productCategoryId String?          @db.ObjectId
   productCategory   ProductCategory? @relation(fields: [productCategoryId], references: [id])
-  itemType          String           @default("PRODUCT") // PRODUCT, SERVICE
+  itemType          String           @default("PRODUCT") // PRODUCT, SERVICE, PACKAGE
+  storePackageId    String?          @db.ObjectId
   category          String? // Consider enum or relation
   subCategory       Json // Consider specific model if structure is fixed
   subCategoryName   String? // Matches Product model
@@ -5295,6 +5300,9 @@ model OrderItem {
   voidReason           String?
   voidedByStaff        String?
   selectedOptions      Json? // e.g., [{category: "color", name: "Red", extraPrice: 20}, {category: "size", name: "7", extraPrice: 50}]
+  itemType             String?              @default("PRODUCT") // PRODUCT, SERVICE, PACKAGE
+  storePackageId       String?              @db.ObjectId
+  packageSnapshot      Json? // Immutable purchase snapshot of package, tier, components, add-ons, terms
 
   // Ghuba Marketplace Fulfilment & Attribution
   storeConfirmationStatus String?   @default("PENDING") // PENDING, CONFIRMED_AVAILABLE, ACCEPTED, DECLINED, UNAVAILABLE
@@ -15819,6 +15827,10 @@ model ServiceBooking {
   orderId              String?                 @db.ObjectId
   order                CustomerOrder?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
+  // Link to purchased package / redemption when booked from a CustomerPackage entitlement
+  customerPackageId    String?                 @db.ObjectId
+  packageRedemptionId  String?                 @db.ObjectId
+
   // Assigned Staff Member (Barber, Stylist, Technician, Cleaner)
   assignedStaffId      String?                 @db.ObjectId
   assignedStaff        StaffProfile?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
@@ -17425,6 +17437,7 @@ enum BenefitResourceType {
   EVENT_TICKET
   RENTAL
   PROPERTY
+  PACKAGE
 }
 
 model BenefitSponsor {
@@ -17849,6 +17862,324 @@ model StaffInvitation {
   @@index([companyId, status])
   @@index([email, companyId])
 }
+
+// ============================================================================
+// UNIFIED PACKAGE MANAGEMENT, ENTITLEMENTS & FULFILMENT ENGINE
+// ============================================================================
+
+enum StorePackageType {
+  PRODUCT_BUNDLE
+  SERVICE_PACKAGE
+  BOOKING_PACKAGE
+  SUBSCRIPTION
+  PREPAID_PACK
+  TIERED_PACKAGE
+  DIGITAL_PACKAGE
+  HYBRID
+}
+
+enum PackageComponentType {
+  PRODUCT
+  SERVICE
+  DIGITAL_ASSET
+  COURSE
+  TOUR_PACKAGE
+  MEMBERSHIP_PLAN
+  CUSTOM
+}
+
+enum PackageInventoryMode {
+  DEDUCT_COMPONENTS
+  DEDUCT_PACKAGE_STOCK
+  HYBRID
+  NONE
+}
+
+enum CustomerPackageStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  PARTIALLY_REDEEMED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+  SUSPENDED
+}
+
+enum PackageRedemptionStatus {
+  COMPLETED
+  REVERSED
+  CANCELLED
+}
+
+model StorePackage {
+  id                      String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId               String               @db.ObjectId
+  company                 Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  marketplaceListingId    String?              @db.ObjectId
+
+  name                    String
+  slug                    String
+  shortDescription        String?
+  description             String?
+  images                  String[]             @default([])
+  category                String?
+  vertical                String?              // E.g. ECOMMERCE, SALON, BARBERSHOP, FITNESS, TRAVEL, etc.
+  packageType             StorePackageType     @default(PRODUCT_BUNDLE)
+
+  // Pricing
+  basePrice               Float                @default(0)
+  compareAtPrice          Float?
+  currency                String               @default("KES")
+  discountType            String?              // PERCENTAGE | FIXED | NONE
+  discountValue           Float?               @default(0)
+  taxRate                 Float?               @default(0)
+
+  // Details & Rules
+  inclusions              String[]             @default([])
+  exclusions              String[]             @default([])
+  highlights              String[]             @default([])
+  terms                   String?
+  cancellationPolicy      String?
+  durationLabel           String?              // e.g. "90 mins", "3 Days / 2 Nights", "Monthly"
+  durationDays            Int?
+  validityDays            Int?                 // Days from activation before expiry
+  validFrom               DateTime?
+  validUntil              DateTime?
+  maxPurchasesPerCustomer Int?
+  maxQuantityPerOrder     Int?                 @default(10)
+
+  // Inventory & Fulfilment
+  inventoryMode           PackageInventoryMode @default(DEDUCT_COMPONENTS)
+  packageStock            Int?                 // Used when DEDUCT_PACKAGE_STOCK or HYBRID
+  fulfillmentType         String               @default("DELIVERY") // DELIVERY | PICKUP | ON_SITE | DIGITAL | HYBRID
+  bookingRequired         Boolean              @default(false)
+  subscriptionInterval    String?              // DAILY | WEEKLY | MONTHLY | QUARTERLY | YEARLY
+  allowPartialFulfilment  Boolean              @default(true)
+
+  // Publication & Visibility
+  status                  PackageStatus        @default(DRAFT)
+  isPublished             Boolean              @default(false)
+  isFeatured              Boolean              @default(false)
+  showOnGhuba             Boolean              @default(false)
+  sortOrder               Int                  @default(0)
+  metadata                Json?
+
+  // Relations
+  tiers                   PackageTier[]
+  components              PackageComponent[]
+  addons                  PackageAddon[]
+  customerPackages        CustomerPackage[]
+
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+
+  @@unique([companyId, slug])
+  @@index([companyId, status, isPublished])
+  @@index([companyId, packageType])
+  @@index([marketplaceListingId])
+  @@index([showOnGhuba, isPublished])
+}
+
+model PackageTier {
+  id                 String       @id @default(auto()) @map("_id") @db.ObjectId
+  storePackageId     String       @db.ObjectId
+  storePackage       StorePackage @relation(fields: [storePackageId], references: [id], onDelete: Cascade)
+
+  name               String       // Basic, Standard, Premium, Enterprise
+  badge              String?      // "Popular", "Best Value"
+  description        String?
+  price              Float        @default(0)
+  compareAtPrice     Float?
+  isPopular          Boolean      @default(false)
+  sortOrder          Int          @default(0)
+  features           String[]     @default([])
+  validityDays       Int?
+  componentOverrides Json?        // Optional [{ componentId, quantity, included }]
+
+  components         PackageComponent[]
+
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([storePackageId, sortOrder])
+}
+
+model PackageComponent {
+  id                    String               @id @default(auto()) @map("_id") @db.ObjectId
+  storePackageId        String               @db.ObjectId
+  storePackage          StorePackage         @relation(fields: [storePackageId], references: [id], onDelete: Cascade)
+  tierId                String?              @db.ObjectId
+  tier                  PackageTier?         @relation(fields: [tierId], references: [id], onDelete: SetNull)
+
+  componentType         PackageComponentType @default(PRODUCT)
+  productId             String?              @db.ObjectId
+  marketplaceListingId  String?              @db.ObjectId
+  serviceId             String?              @db.ObjectId
+  digitalAssetId        String?              @db.ObjectId
+  courseId              String?              @db.ObjectId
+  tourPackageId         String?              @db.ObjectId
+  membershipPlanId      String?              @db.ObjectId
+
+  title                 String
+  description           String?
+  quantity              Int                  @default(1) // Qty or sessions/credits included
+  isOptional            Boolean              @default(false)
+  allowVariantSelection Boolean              @default(false)
+  unitValue             Float                @default(0) // Allocated unit value for reporting/refunds
+  sortOrder             Int                  @default(0)
+  metadata              Json?
+
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@index([storePackageId, sortOrder])
+  @@index([tierId])
+  @@index([productId])
+  @@index([marketplaceListingId])
+}
+
+model PackageAddon {
+  id                   String               @id @default(auto()) @map("_id") @db.ObjectId
+  storePackageId       String               @db.ObjectId
+  storePackage         StorePackage         @relation(fields: [storePackageId], references: [id], onDelete: Cascade)
+
+  title                String
+  description          String?
+  price                Float                @default(0)
+  componentType        PackageComponentType @default(SERVICE)
+  productId            String?              @db.ObjectId
+  marketplaceListingId String?              @db.ObjectId
+  maxQuantity          Int                  @default(5)
+  isActive             Boolean              @default(true)
+  sortOrder            Int                  @default(0)
+
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([storePackageId, isActive])
+}
+
+model CustomerPackage {
+  id                  String                @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String                @db.ObjectId
+  company             Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  storePackageId      String                @db.ObjectId
+  storePackage        StorePackage          @relation(fields: [storePackageId], references: [id])
+
+  orderId             String                @db.ObjectId
+  orderItemId         String?               @db.ObjectId
+  consumerId          String?               @db.ObjectId
+  userId              String?               @db.ObjectId
+  customerName        String?
+  customerEmail       String?
+  customerPhone       String?
+
+  packageType         StorePackageType
+  packageName         String
+  tierId              String?               @db.ObjectId
+  tierName            String?
+  voucherCode         String                @unique
+  status              CustomerPackageStatus @default(PENDING_PAYMENT)
+
+  quantityPurchased   Int                   @default(1)
+  totalPaid           Float                 @default(0)
+  refundedAmount      Float                 @default(0)
+  currency            String                @default("KES")
+  packageSnapshot     Json                  // Immutable snapshot at purchase time
+
+  activatedAt         DateTime?
+  expiresAt           DateTime?
+  cancelledAt         DateTime?
+  refundedAt          DateTime?
+  nextRenewalAt       DateTime?
+  cancellationReason  String?
+  idempotencyKey      String                @unique
+
+  entitlements        PackageEntitlement[]
+  redemptions         PackageRedemption[]
+
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, consumerId])
+  @@index([companyId, userId])
+  @@index([companyId, customerEmail])
+  @@index([orderId])
+  @@index([storePackageId])
+}
+
+model PackageEntitlement {
+  id                String               @id @default(auto()) @map("_id") @db.ObjectId
+  customerPackageId String               @db.ObjectId
+  customerPackage   CustomerPackage      @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  companyId         String               @db.ObjectId
+
+  componentId       String?              @db.ObjectId
+  componentType     PackageComponentType @default(SERVICE)
+  targetId          String?              @db.ObjectId // productId / listingId / serviceId / etc.
+  title             String
+  totalUnits        Int                  @default(1)
+  usedUnits         Int                  @default(0)
+  remainingUnits    Int                  @default(1)
+  unitValue         Float                @default(0)
+  status            String               @default("ACTIVE") // ACTIVE | EXHAUSTED | EXPIRED | REVOKED | REFUNDED
+  expiresAt         DateTime?
+  metadata          Json?
+
+  redemptions       PackageRedemption[]
+
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([customerPackageId])
+  @@index([companyId, status])
+}
+
+model PackageRedemption {
+  id                String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String                  @db.ObjectId
+  customerPackageId String                  @db.ObjectId
+  customerPackage   CustomerPackage         @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  entitlementId     String                  @db.ObjectId
+  entitlement       PackageEntitlement      @relation(fields: [entitlementId], references: [id], onDelete: Cascade)
+
+  redeemedByStaffId String?                 @db.ObjectId
+  redeemedByUserId  String?                 @db.ObjectId
+  unitsUsed         Int                     @default(1)
+  serviceBookingId  String?                 @db.ObjectId
+  bookingId         String?                 @db.ObjectId
+  deliveryId        String?                 @db.ObjectId
+  notes             String?
+  status            PackageRedemptionStatus @default(COMPLETED)
+  idempotencyKey    String                  @unique
+
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([companyId, createdAt])
+  @@index([customerPackageId, createdAt])
+  @@index([entitlementId])
+}
+
+model PackageAuditLog {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String   @db.ObjectId
+  storePackageId    String?  @db.ObjectId
+  customerPackageId String?  @db.ObjectId
+  actorUserId       String?  @db.ObjectId
+  action            String   // CREATED | UPDATED | PUBLISHED | ACTIVATED | REDEEMED | REVERSED | CANCELLED | REFUNDED
+  beforeState       Json?
+  afterState        Json?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([storePackageId, createdAt])
+  @@index([customerPackageId, createdAt])
+}
+
 
 
 

@@ -10720,6 +10720,11 @@ export const getCategoryMenus = (
       ],
     },
     {
+      label: "Packages & Bundles",
+      href: `/admin/${adminSlug}/packages`,
+      icon: CubeIcon,
+    },
+    {
       label: "Notifications",
       href: `/admin/${adminSlug}/notifications`,
       icon: BellIcon,

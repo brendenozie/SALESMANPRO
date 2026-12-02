@@ -191,7 +191,7 @@ export default function PricingAndStatsSection({ stats, pricingTiers }: any) {
                                     </EditableElement>
                                     <div className="flex items-baseline gap-2">
                                         <span className="text-6xl font-black tracking-tighter">
-                                            ${billingCycle === 'monthly' ? tier.monthlyPrice : Math.round(tier.monthlyPrice * 0.8)}
+                                            ${billingCycle === 'monthly' ? Number(tier.monthlyPrice ?? tier.price ?? 0) : Math.round(Number(tier.monthlyPrice ?? tier.price ?? 0) * 0.8)}
                                         </span>
                                         <span className="text-zinc-400 dark:text-zinc-600 font-serif italic text-xl">
                                             /{billingCycle === 'monthly' ? 'mo' : 'yr'}
@@ -210,6 +210,14 @@ export default function PricingAndStatsSection({ stats, pricingTiers }: any) {
 
                                 <EditableElement targetId={`barbershop.home.pricing.tier${i}.cta`} fieldType="text" label={`Tier ${i + 1} CTA`}>
                                     <button 
+                                        type="button"
+                                        onClick={() => {
+                                            if (typeof window !== 'undefined') {
+                                                const m = window.location.pathname.match(/\/site\/([^/]+)/);
+                                                const slug = m?.[1];
+                                                if (slug) window.location.href = `/site/${slug}/packages`;
+                                            }
+                                        }}
                                         className={`w-full py-6 rounded-2xl font-black uppercase tracking-[0.2em] text-[11px] transition-all flex items-center justify-center gap-3 ${
                                             featured 
                                             ? 'text-white dark:text-black' 

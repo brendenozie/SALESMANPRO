@@ -19,6 +19,12 @@ export const unifiedOrderItemSchema = z.object({
   selectedOptions: z.array(selectedOptionSchema).optional(),
   appointmentId: z.string().optional(),
   productId: z.string().optional(),
+  itemType: z.string().optional(),
+  storePackageId: z.string().optional(),
+  tierId: z.string().nullable().optional(),
+  selectedAddons: z
+    .array(z.object({ addonId: z.string(), quantity: z.number().int().positive().optional() }))
+    .optional(),
 });
 
 export const unifiedOrderSchema = z.object({
@@ -29,7 +35,7 @@ export const unifiedOrderSchema = z.object({
   consumerId: z.string().optional(),
   companyId: z.string().optional(),
   orderType: z
-    .enum(["PRODUCT", "SERVICE", "RENTAL", "BOOKING", "OTHER"])
+    .enum(["PRODUCT", "SERVICE", "RENTAL", "BOOKING", "PACKAGE", "OTHER"])
     .default("PRODUCT"),
   source: z
     .enum(["WEBSITE", "IN_PERSON", "MOBILE", "WHATSAPP", "AI", "POS", "REELS_FEED"])

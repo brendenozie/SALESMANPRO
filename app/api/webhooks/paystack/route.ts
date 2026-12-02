@@ -239,6 +239,14 @@ export async function POST(req: Request) {
                   });
 
                 if (sub) {
+                  const existingSubPayment = await prisma.subscriptionPayment.findFirst({
+                    where: { gatewayRef: reference, subscriptionId: sub.id },
+                  });
+                  if (existingSubPayment) {
+                    console.log(`ℹ️ [PAYSTACK_WEBHOOK] Subscription payment ${reference} already processed (idempotent skip).`);
+                    return NextResponse.json({ ok: true, type: "SUBSCRIPTION", alreadyProcessed: true });
+                  }
+
                   const billingPeriod = data.metadata?.billingPeriod || sub.billingCycle || "MONTHLY";
                   const renewalDate = new Date();
                   if (billingPeriod === "ANNUALLY") {
@@ -303,6 +311,69 @@ export async function POST(req: Request) {
                     type: "NONPROFIT_DONATION",
                     alreadyProcessed: settled.alreadyProcessed,
                   });
+                }
+              }
+
+              // =========================================================================
+              // 2C. TRAVEL PACKAGE BOOKING RECONCILIATION
+              // =========================================================================
+              if (purpose === "TRAVEL_BOOKING" || reference.startsWith("TRV-") || data.metadata?.bookingId) {
+                const bookingId = data.metadata?.bookingId;
+                const booking = bookingId && isMongoId(bookingId)
+                  ? await prisma.booking.findUnique({ where: { id: bookingId } })
+                  : await prisma.booking.findFirst({
+                      where: {
+                        OR: [
+                          { paymentReference: reference },
+                          { bookingRef: reference },
+                        ],
+                      },
+                    });
+
+                if (booking) {
+                  const prevAudit = Array.isArray(booking.auditLog) ? (booking.auditLog as any[]) : [];
+                  const alreadyProcessed =
+                    prevAudit.some(
+                      (entry: any) =>
+                        entry?.action === "PAYMENT_VERIFIED" &&
+                        (entry?.reference === reference ||
+                          (typeof entry?.note === "string" && entry.note.includes(`Ref: ${reference}`))),
+                    ) ||
+                    (booking.paymentStatus === "PAID" && booking.status === "CONFIRMED");
+
+                  if (!alreadyProcessed) {
+                    const totalPrice = booking.totalPrice ?? 0;
+                    const newAmountPaid = Number(((booking.amountPaid ?? 0) + amountInUnits).toFixed(2));
+                    const newBalanceDue = Math.max(0, Number((totalPrice - newAmountPaid).toFixed(2)));
+                    const newPaymentStatus =
+                      newAmountPaid >= totalPrice && totalPrice > 0 ? "PAID" : "PARTIALLY_PAID";
+
+                    await prisma.booking.update({
+                      where: { id: booking.id },
+                      data: {
+                        amountPaid: newAmountPaid,
+                        balanceDue: newBalanceDue,
+                        paymentStatus: newPaymentStatus,
+                        paymentReference: reference,
+                        status: "CONFIRMED",
+                        auditLog: [
+                          ...prevAudit,
+                          {
+                            timestamp: new Date().toISOString(),
+                            actorId: "system",
+                            actorName: "Paystack Webhook",
+                            action: "PAYMENT_VERIFIED",
+                            reference,
+                            fromStatus: booking.status,
+                            toStatus: "CONFIRMED",
+                            note: `Webhook confirmed ${amountInUnits} ${booking.currency || "KES"} (Ref: ${reference})`,
+                          },
+                        ],
+                      },
+                    });
+                    console.log(`✅ [PAYSTACK_WEBHOOK] Travel booking ${booking.id} confirmed via webhook.`);
+                  }
+                  return NextResponse.json({ ok: true, type: "TRAVEL_BOOKING", alreadyProcessed });
                 }
               }
 
@@ -417,6 +488,36 @@ export async function POST(req: Request) {
                 console.log(`⚠️ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as FAILED (Paystack charge failed).`);
               }
               return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
+            } else if (event.event === "refund.processed") {
+              const data = event.data;
+              const reference = String(data?.transaction_reference || data?.reference || "");
+              if (reference) {
+                const order = await prisma.customerOrder.findFirst({
+                  where: {
+                    OR: [
+                      { trackingNumber: reference },
+                      { transactionReference: reference },
+                    ],
+                  },
+                });
+                if (order) {
+                  await syncAuthoritativePayment({
+                    orderId: order.id,
+                    transactionId: String(data?.id || `PSTK-REFUND-${reference}`),
+                    providerTransactionId: String(data?.id || reference),
+                    internalReference: reference,
+                    amount: Number(data?.amount || 0) / 100,
+                    currency: data?.currency || "KES",
+                    provider: PaymentMethodType.PAYSTACK,
+                    channel: order.channel || OrderChannel.WEBSITE,
+                    status: PaymentStatus.REFUNDED,
+                    companyId: order.companyId,
+                    metadata: data,
+                  });
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.id} refunded & entitlements revoked.`);
+                }
+              }
+              return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });
             }
 
             return NextResponse.json({ ok: true });

@@ -308,12 +308,16 @@ export async function createOrder(
   // 4. Calculate Pricing Authoritatively via calculateOrderPricing Engine
   const pricing = await calculateOrderPricing({
     companyId: resolvedCompanyId,
-    items: input.items.map((item) => ({
+    items: input.items.map((item: any) => ({
       marketplaceListingId: item.marketplaceListingId,
       quantity: item.quantity,
       selectedOptions: item.selectedOptions ?? [],
       date: item.date ?? undefined,
       timeSlot: item.timeSlot ?? undefined,
+      itemType: item.itemType ?? undefined,
+      storePackageId: item.storePackageId ?? undefined,
+      tierId: item.tierId ?? undefined,
+      selectedAddons: item.selectedAddons ?? undefined,
     })),
     promoCode: input.promoCode ?? undefined,
     awardId: input.awardId ?? undefined,
@@ -556,12 +560,19 @@ export async function createOrder(
               );
               const isSourced = isMarketplaceOrder && marketplaceSourcedItems.some((s) => s.listingId === pItem.marketplaceListingId);
               return {
-                marketplaceListingId: pItem.marketplaceListingId,
+                marketplaceListingId: /^[0-9a-fA-F]{24}$/.test(pItem.marketplaceListingId)
+                  ? pItem.marketplaceListingId
+                  : undefined,
                 quantity: pItem.quantity,
                 price: pItem.unitPriceWithOptions,
                 totalPrice: pItem.total,
                 discount: pItem.discount,
                 tax: pItem.tax,
+                itemType: (pItem as any).itemType || (origItem as any)?.itemType || "PRODUCT",
+                storePackageId: (pItem as any).storePackageId || (origItem as any)?.storePackageId || undefined,
+                packageSnapshot: (pItem as any).packageSnapshot
+                  ? ((pItem as any).packageSnapshot as unknown as Prisma.InputJsonValue)
+                  : undefined,
                 serviceNotes: origItem?.serviceNotes ?? (isSourced ? "Marketplace On-Demand Sourcing Required" : undefined),
                 course: origItem?.course ?? undefined,
                 kitchenStatus: origItem?.kitchenStatus ?? (resolvedKitchenStatus === "SENT" ? "SENT" : "PENDING"),

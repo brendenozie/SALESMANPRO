@@ -248,6 +248,16 @@ export default function GhubaCheckoutClient() {
                   name: String(name),
                 }))
               : [],
+            ...(i.itemType === "PACKAGE" || i.storePackageId
+              ? {
+                  itemType: "PACKAGE",
+                  storePackageId: i.storePackageId || i.id,
+                  tierId: i.tierId ?? null,
+                  selectedAddons: Array.isArray(i.selectedAddons) ? i.selectedAddons : [],
+                  date: i.bookingDate ?? null,
+                  timeSlot: i.timeSlot ?? null,
+                }
+              : {}),
           })),
           shippingAddress: {
             display_name: formData.shippingAddress?.display_name,
