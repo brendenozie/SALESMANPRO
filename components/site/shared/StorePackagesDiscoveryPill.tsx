@@ -18,6 +18,16 @@ export default function StorePackagesDiscoveryPill({ slug }: { slug: string }) {
     pathname.includes(`/site/${slug}/my-packages`);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !slug) return;
+    try {
+      const promo = new URLSearchParams(window.location.search).get("promo")?.trim().toUpperCase();
+      if (promo) {
+        sessionStorage.setItem(`salesman_promo:${slug}`, promo);
+      }
+    } catch {}
+  }, [slug, pathname]);
+
+  useEffect(() => {
     if (!slug || isAlreadyOnPackagesPage) return;
     let cancelled = false;
 

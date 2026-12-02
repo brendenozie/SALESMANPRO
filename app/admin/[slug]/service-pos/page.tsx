@@ -248,6 +248,49 @@ export default async function PosPage({ params, searchParams }: PageProps) {
         ...initialCategories,
       ];
     }
+
+    // Include published StorePackages in Service POS catalog for walk-in counter sales
+    const storePackages = await prisma.storePackage.findMany({
+      where: { companyId, isPublished: true, status: { in: ["ACTIVE", "FEATURED"] } },
+      orderBy: { sortOrder: "asc" },
+      take: 100,
+    });
+    if (storePackages.length > 0) {
+      const pkgItems = storePackages.map((pkg) => ({
+        id: pkg.marketplaceListingId || pkg.id,
+        marketplaceListingId: pkg.marketplaceListingId || pkg.id,
+        storePackageId: pkg.id,
+        itemType: "PACKAGE",
+        name: `Package: ${pkg.name}`,
+        sellingPrice: pkg.basePrice,
+        finalPrice: pkg.basePrice,
+        quantity: pkg.packageStock ?? 9999,
+        isAvailable: true,
+        images: pkg.images || [],
+        category: "Packages & Bundles",
+        description: pkg.shortDescription || pkg.description || `${pkg.packageType.replace(/_/g, " ")}`,
+        barcode: `PKG-${pkg.id.slice(-6).toUpperCase()}`,
+        sku: `STORE_PACKAGE:${pkg.id}`,
+        categoryId: "store-packages",
+      })) as any[];
+      initialProducts = [...pkgItems, ...initialProducts];
+      initialCategories = [
+        {
+          id: "store-packages",
+          companyId,
+          categoryId: "store-packages",
+          displayName: "Packages & Bundles",
+          icon: "🎁",
+          sortOrder: -2,
+          visible: true,
+          subcategories: [],
+          allBrands: true,
+          categoryName: "Packages & Bundles",
+          categorySlug: "store-packages",
+        } as any,
+        ...initialCategories,
+      ];
+    }
   } catch (error) {
     console.error("[SERVICE_POS_PRODUCTS_FETCH_ERROR]", error);
   }

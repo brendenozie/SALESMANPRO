@@ -104,6 +104,21 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
   // Promo / discounts
   const [promoCode, setPromoCode] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
+
+  // Auto-apply ?promo=CODE captured from shareable promo links or checkout URL
+  useEffect(() => {
+    if (typeof window === 'undefined' || promoCode) return;
+    try {
+      const urlPromo = new URLSearchParams(window.location.search).get('promo')?.trim().toUpperCase();
+      const storedPromo = storeFormData?.slug
+        ? sessionStorage.getItem(`salesman_promo:${storeFormData.slug}`)?.trim().toUpperCase()
+        : null;
+      const resolved = urlPromo || storedPromo;
+      if (resolved) {
+        setPromoCode(resolved);
+      }
+    } catch {}
+  }, [storeFormData?.slug]);
   const [discountRate, setDiscountRate] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
