@@ -16,6 +16,9 @@ import {
   Square3Stack3DIcon as Layers,
   CalendarIcon as Calendar,
   ShieldCheckIcon as ShieldCheck,
+  DocumentDuplicateIcon,
+  PhotoIcon,
+  QrCodeIcon,
 } from "@heroicons/react/24/outline";
 
 const PACKAGE_TYPES = [
@@ -59,6 +62,8 @@ export default function PackagesManagerClient({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [entSearch, setEntSearch] = useState("");
+  const [voucherLookup, setVoucherLookup] = useState("");
+  const [imageUrlInput, setImageUrlInput] = useState("");
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modal state
@@ -69,6 +74,7 @@ export default function PackagesManagerClient({
     name: "",
     shortDescription: "",
     description: "",
+    images: [] as string[],
     packageType: "PRODUCT_BUNDLE",
     basePrice: 0,
     compareAtPrice: "",
@@ -145,6 +151,7 @@ export default function PackagesManagerClient({
       name: "",
       shortDescription: "",
       description: "",
+      images: [],
       packageType: "PRODUCT_BUNDLE",
       basePrice: 0,
       compareAtPrice: "",
@@ -176,6 +183,7 @@ export default function PackagesManagerClient({
       name: pkg.name || "",
       shortDescription: pkg.shortDescription || "",
       description: pkg.description || "",
+      images: Array.isArray(pkg.images) ? pkg.images : [],
       packageType: pkg.packageType || "PRODUCT_BUNDLE",
       basePrice: pkg.basePrice ?? 0,
       compareAtPrice: pkg.compareAtPrice ?? "",
@@ -258,6 +266,113 @@ export default function PackagesManagerClient({
       loadCatalog();
     } catch (err: any) {
       showToast("error", err?.message || "Delete failed");
+    }
+  };
+
+  const handleTogglePublish = async (pkg: any) => {
+    try {
+      const nextPublished = !pkg.isPublished;
+      const res = await fetch(`/api/admin/store-packages/${pkg.id}?companyId=${encodeURIComponent(companyId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          isPublished: nextPublished,
+          status: nextPublished ? "ACTIVE" : "DRAFT",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message);
+      showToast("success", nextPublished ? `"${pkg.name}" published live` : `"${pkg.name}" moved to Draft`);
+      loadCatalog();
+    } catch (err: any) {
+      showToast("error", err?.message || "Toggle failed");
+    }
+  };
+
+  const handleDuplicate = async (pkg: any) => {
+    try {
+      const res = await fetch(`/api/admin/store-packages?companyId=${encodeURIComponent(companyId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          name: `${pkg.name} (Copy)`,
+          shortDescription: pkg.shortDescription,
+          description: pkg.description,
+          images: pkg.images || [],
+          packageType: pkg.packageType,
+          basePrice: pkg.basePrice,
+          compareAtPrice: pkg.compareAtPrice,
+          currency: pkg.currency || defaultCurrency,
+          durationLabel: pkg.durationLabel,
+          validityDays: pkg.validityDays,
+          inventoryMode: pkg.inventoryMode,
+          packageStock: pkg.packageStock,
+          fulfillmentType: pkg.fulfillmentType,
+          bookingRequired: pkg.bookingRequired,
+          subscriptionInterval: pkg.subscriptionInterval,
+          inclusions: pkg.inclusions || [],
+          exclusions: pkg.exclusions || [],
+          terms: pkg.terms,
+          cancellationPolicy: pkg.cancellationPolicy,
+          isPublished: false,
+          status: "DRAFT",
+          components: (pkg.components || []).map((c: any) => ({
+            title: c.title,
+            componentType: c.componentType,
+            marketplaceListingId: c.marketplaceListingId,
+            productId: c.productId,
+            serviceId: c.serviceId,
+            quantity: c.quantity,
+            unitValue: c.unitValue,
+          })),
+          tiers: (pkg.tiers || []).map((t: any) => ({
+            name: t.name,
+            badge: t.badge,
+            description: t.description,
+            price: t.price,
+            compareAtPrice: t.compareAtPrice,
+            isPopular: t.isPopular,
+            features: t.features || [],
+          })),
+          addons: (pkg.addons || []).map((a: any) => ({
+            title: a.title,
+            description: a.description,
+            price: a.price,
+            maxQuantity: a.maxQuantity,
+            isActive: a.isActive,
+          })),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message);
+      showToast("success", `Cloned "${pkg.name}" as Draft`);
+      loadCatalog();
+    } catch (err: any) {
+      showToast("error", err?.message || "Duplicate failed");
+    }
+  };
+
+  const handleVoucherLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = voucherLookup.trim().toUpperCase();
+    if (!code) {
+      loadEntitlements();
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({ companyId, voucherCode: code });
+      const res = await fetch(`/api/admin/store-packages/entitlements?${qs.toString()}`);
+      const json = await res.json();
+      if (json.success) {
+        setEntitlements(json.data || []);
+        if ((json.data || []).length === 0) {
+          showToast("error", `No package found for voucher ${code}`);
+        }
+      }
+    } catch {
+      showToast("error", "Voucher lookup failed");
     }
   };
 
@@ -475,12 +590,29 @@ export default function PackagesManagerClient({
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                      <span className="text-xs text-slate-400">
-                        {pkg.showOnGhuba ? "Listed on Ghuba" : "Storefront Only"}
-                      </span>
-                      <div className="flex items-center gap-2">
+                    <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePublish(pkg)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                          pkg.isPublished
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-50 hover:text-indigo-700"
+                        }`}
+                      >
+                        {pkg.isPublished ? "Unpublish" : "Publish Live"}
+                      </button>
+                      <div className="flex items-center gap-1">
                         <button
+                          type="button"
+                          onClick={() => handleDuplicate(pkg)}
+                          className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title="Duplicate Package"
+                        >
+                          <DocumentDuplicateIcon className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openEditModal(pkg)}
                           className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                           title="Edit"
@@ -488,6 +620,7 @@ export default function PackagesManagerClient({
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(pkg.id)}
                           className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
                           title="Delete / Archive"
@@ -506,22 +639,45 @@ export default function PackagesManagerClient({
         {/* TAB 2: ENTITLEMENTS & STAFF REDEMPTIONS */}
         {activeTab === "entitlements" && (
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={entSearch}
-                  onChange={(e) => setEntSearch(e.target.value)}
-                  placeholder="Lookup by voucher code (PKG-...), customer name, email, or phone..."
-                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
+            <div className="flex flex-col md:flex-row gap-3">
+              <form onSubmit={handleVoucherLookup} className="flex items-center gap-2 flex-1 max-w-md">
+                <div className="relative flex-1">
+                  <QrCodeIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-indigo-500" />
+                  <input
+                    value={voucherLookup}
+                    onChange={(e) => setVoucherLookup(e.target.value.toUpperCase())}
+                    placeholder="Scan / enter voucher code (e.g. PKG-A1B2C3D4)..."
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border-2 border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-sm font-mono uppercase"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shrink-0"
+                >
+                  Lookup
+                </button>
+              </form>
+              <div className="flex items-center gap-2 flex-1">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={entSearch}
+                    onChange={(e) => setEntSearch(e.target.value)}
+                    placeholder="Or search by customer name, email, phone..."
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVoucherLookup("");
+                    loadEntitlements();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium"
+                >
+                  Search
+                </button>
               </div>
-              <button
-                onClick={loadEntitlements}
-                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium"
-              >
-                Search
-              </button>
             </div>
 
             {entitlements.length === 0 ? (
@@ -723,6 +879,51 @@ export default function PackagesManagerClient({
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
               />
+            </div>
+
+            {/* Cover Images */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase text-slate-500 flex items-center gap-1.5">
+                <PhotoIcon className="w-4 h-4 text-indigo-500" />
+                Package Images (Storefront &amp; Ghuba Cover)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {(form.images || []).map((url: string, idx: number) => (
+                  <div key={idx} className="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 group">
+                    <img src={url} alt={`Cover ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, images: (form.images || []).filter((_: string, i: number) => i !== idx) })
+                      }
+                      className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  placeholder="Paste image URL (https://...) and click Add"
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmed = imageUrlInput.trim();
+                    if (!trimmed) return;
+                    setForm({ ...form, images: [...(form.images || []), trimmed] });
+                    setImageUrlInput("");
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold"
+                >
+                  Add Image
+                </button>
+              </div>
             </div>
 
             {/* Components */}

@@ -89,6 +89,7 @@ export default async function AdminBenefitsPage({
 
   return (
     <MerchantBenefitsDashboard
+      slug={slug}
       companyId={company.id}
       companyName={company.name}
       storeCategory={company.category || undefined}

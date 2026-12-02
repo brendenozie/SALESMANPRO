@@ -318,7 +318,7 @@ export default function AdminJobCardsPage() {
       const res = await fetch("/api/services/jobcards", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: jobCardId, stage, ...extra }),
+        body: JSON.stringify({ companyId: companyId || undefined, id: jobCardId, stage, ...extra }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update stage");
@@ -364,6 +364,7 @@ export default function AdminJobCardsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId: companyId || undefined,
           id: quoteCard.id,
           action: "CREATE_QUOTATION",
           amount: total,
@@ -397,6 +398,7 @@ export default function AdminJobCardsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId: companyId || undefined,
           id: selectedCard.id,
           action: "ADD_LINE_ITEM",
           itemType: lineItemForm.itemType,
@@ -427,6 +429,7 @@ export default function AdminJobCardsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId: companyId || undefined,
           id: selectedCard.id,
           action: "REMOVE_LINE_ITEM",
           lineItemId,
@@ -451,6 +454,7 @@ export default function AdminJobCardsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId: companyId || undefined,
           id: selectedCard.id,
           servicePayload: payloadDraft,
         }),
@@ -467,6 +471,67 @@ export default function AdminJobCardsPage() {
 
   const handleCollectBalancePOS = (jc: any) => {
     router.push(`/admin/${slug}/service-pos?jobCardId=${encodeURIComponent(jc.id)}&ref=${encodeURIComponent(jc.jobNumber)}`);
+  };
+
+  const handlePrintIntakeTag = (jc: any) => {
+    const win = window.open("", "_blank", "width=380,height=520");
+    if (!win) return;
+    win.document.write(`
+      <html><head><title>Job Tag #${jc.jobNumber}</title>
+      <style>body{font-family:monospace;padding:16px;font-size:12px;color:#111} .box{border:2px dashed #111;padding:12px} h2{margin:0 0 6px;font-size:18px} .row{margin:4px 0}</style>
+      </head><body>
+      <div class="box">
+        <h2>#${jc.jobNumber}</h2>
+        <div class="row"><strong>Customer:</strong> ${jc.customerName}</div>
+        <div class="row"><strong>Phone:</strong> ${jc.customerPhone || "N/A"}</div>
+        <div class="row"><strong>Service:</strong> ${jc.marketplaceListing?.name || jc.vertical?.replace(/_/g, " ")}</div>
+        <div class="row"><strong>Stage:</strong> ${jc.stage}</div>
+        <div class="row"><strong>Amount:</strong> KES ${Number(jc.finalAmount || 0).toLocaleString()}</div>
+        <div class="row"><strong>Date:</strong> ${new Date(jc.createdAt || Date.now()).toLocaleString()}</div>
+      </div>
+      <script>window.print()</script>
+      </body></html>
+    `);
+    win.document.close();
+  };
+
+  const handleRedeemLinkedPackage = async (jc: any) => {
+    const cpId = jc?.booking?.customerPackageId;
+    if (!cpId || !companyId) return;
+    setDrawerSaving(true);
+    setError("");
+    try {
+      const lookupRes = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`);
+      const lookupJson = await lookupRes.json();
+      const cp = (lookupJson?.data || []).find((p: any) => p.id === cpId);
+      const activeEnt = (cp?.entitlements || []).find((e: any) => e.status === "ACTIVE" && e.remainingUnits > 0);
+      if (!cp || !activeEnt) {
+        throw new Error("No remaining active package credits found for this booking.");
+      }
+      const redeemRes = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          customerPackageId: cp.id,
+          entitlementId: activeEnt.id,
+          unitsUsed: 1,
+          serviceBookingId: jc.bookingId || undefined,
+          notes: `Redeemed via Job Card #${jc.jobNumber}`,
+          idempotencyKey: `jc-redeem:${jc.id}:${activeEnt.id}:${Date.now()}`,
+        }),
+      });
+      const redeemJson = await redeemRes.json();
+      if (!redeemRes.ok || !redeemJson.success) {
+        throw new Error(redeemJson.message || "Redemption failed");
+      }
+      setQuoteSuccess(`Redeemed 1 unit of "${activeEnt.title}" from package ${cp.voucherCode} for #${jc.jobNumber}.`);
+      setTimeout(() => setQuoteSuccess(""), 5000);
+    } catch (err: any) {
+      setError(err?.message || "Package redemption failed");
+    } finally {
+      setDrawerSaving(false);
+    }
   };
 
   const createIntakeFields = getVerticalProfile(form.vertical).intakeFields;
@@ -1130,6 +1195,15 @@ export default function AdminJobCardsPage() {
                     Done
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => handlePrintIntakeTag(jc)}
+                  title="Quick Print Intake Tag"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
+                >
+                  <PrinterIcon className="w-3.5 h-3.5" />
+                  Tag
+                </button>
               </div>
             </div>
           ))}
@@ -1171,7 +1245,7 @@ export default function AdminJobCardsPage() {
                     const res = await fetch("/api/services/jobcards", {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ id: selectedCard.id, assignedStaffId: nextStaffId || null }),
+                      body: JSON.stringify({ companyId: companyId || undefined, id: selectedCard.id, assignedStaffId: nextStaffId || null }),
                     });
                     if (!res.ok) {
                       const d = await res.json();
@@ -1194,6 +1268,30 @@ export default function AdminJobCardsPage() {
                 ))}
               </select>
             </div>
+
+            {/* Linked Package Credit Redemption */}
+            {(selectedCard.booking?.customerPackageId || selectedCard.booking?.pricingModel === "PACKAGE") && (
+              <div className="p-3.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                    Prepaid Package Booking
+                  </span>
+                  <p className="text-xs text-purple-900 dark:text-purple-100 mt-0.5">
+                    {selectedCard.booking?.notes || "Linked to an active customer package entitlement."}
+                  </p>
+                </div>
+                {selectedCard.booking?.customerPackageId && (
+                  <button
+                    type="button"
+                    disabled={drawerSaving}
+                    onClick={() => handleRedeemLinkedPackage(selectedCard)}
+                    className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    Redeem 1 Session
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Vertical Intake Payload */}
             <div className="space-y-3">

@@ -19,6 +19,7 @@ export interface BenefitCatalogItem {
 }
 
 interface MerchantBenefitsDashboardProps {
+  slug?: string;
   companyId: string;
   companyName: string;
   storeCategory?: string;
@@ -145,6 +146,7 @@ function ItemTargetPicker({
 }
 
 export function MerchantBenefitsDashboard({
+  slug,
   companyId,
   companyName,
   storeCategory,
@@ -175,6 +177,9 @@ export function MerchantBenefitsDashboard({
     grantMode: "AUTOMATIC",
     resourceScope: defaultScope,
     discountPercentage: "15",
+    minPurchaseAmount: "",
+    startsAt: "",
+    expiresAt: "",
     perBeneficiaryAllocation: "",
     seatCapacity: "",
     status: "ACTIVE",
@@ -187,6 +192,9 @@ export function MerchantBenefitsDashboard({
     code: "",
     mechanism: "PERCENTAGE_DISCOUNT",
     value: "15",
+    minPurchaseAmount: "",
+    startsAt: "",
+    expiresAt: "",
     maxTotalRedemptions: "50",
     resourceScope: "ALL",
     eligibleListingIds: [] as string[],
@@ -230,6 +238,9 @@ export function MerchantBenefitsDashboard({
         companyId,
         ...progForm,
         discountPercentage: progForm.discountPercentage ? Number(progForm.discountPercentage) : undefined,
+        minPurchaseAmount: progForm.minPurchaseAmount ? Number(progForm.minPurchaseAmount) : undefined,
+        startsAt: progForm.startsAt || undefined,
+        expiresAt: progForm.expiresAt || undefined,
         perBeneficiaryAllocation: progForm.perBeneficiaryAllocation
           ? Number(progForm.perBeneficiaryAllocation)
           : undefined,
@@ -240,7 +251,15 @@ export function MerchantBenefitsDashboard({
     setNotice(json?.message || "Saved");
     if (json?.success) {
       setShowProgForm(false);
-      setProgForm((p) => ({ ...p, name: "", eligibleListingIds: [], eligibleCourseIds: [] }));
+      setProgForm((p) => ({
+        ...p,
+        name: "",
+        minPurchaseAmount: "",
+        startsAt: "",
+        expiresAt: "",
+        eligibleListingIds: [],
+        eligibleCourseIds: [],
+      }));
       loadData();
     }
   }
@@ -256,6 +275,9 @@ export function MerchantBenefitsDashboard({
         code: couponForm.code.trim() || undefined,
         mechanism: couponForm.mechanism,
         value: Number(couponForm.value || 0),
+        minPurchaseAmount: couponForm.minPurchaseAmount ? Number(couponForm.minPurchaseAmount) : undefined,
+        startsAt: couponForm.startsAt || undefined,
+        expiresAt: couponForm.expiresAt || undefined,
         maxTotalRedemptions: couponForm.maxTotalRedemptions
           ? Number(couponForm.maxTotalRedemptions)
           : undefined,
@@ -269,8 +291,48 @@ export function MerchantBenefitsDashboard({
     setNotice(json?.message || "Saved");
     if (json?.success) {
       setShowCouponForm(false);
-      setCouponForm((c) => ({ ...c, name: "", code: "", eligibleListingIds: [], eligibleCourseIds: [] }));
+      setCouponForm((c) => ({
+        ...c,
+        name: "",
+        code: "",
+        minPurchaseAmount: "",
+        startsAt: "",
+        expiresAt: "",
+        eligibleListingIds: [],
+        eligibleCourseIds: [],
+      }));
       loadData();
+    }
+  }
+
+  async function handleUpdateProgrammeStatus(id: string, status: "ACTIVE" | "PAUSED" | "CANCELLED") {
+    const res = await fetch(`/api/benefits/programmes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    const json = await res.json();
+    setNotice(json?.message || `Programme updated to ${status}`);
+    if (json?.success) loadData();
+  }
+
+  async function handleUpdateCouponStatus(id: string, status: "ACTIVE" | "PAUSED" | "REVOKED") {
+    const res = await fetch(`/api/benefits/coupons/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    const json = await res.json();
+    setNotice(json?.message || `Coupon updated to ${status}`);
+    if (json?.success) loadData();
+  }
+
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(`Copied ${label}: ${text}`);
+    } catch {
+      setNotice(`Copy failed — value: ${text}`);
     }
   }
 
@@ -344,6 +406,9 @@ export function MerchantBenefitsDashboard({
             <input type="number" placeholder="Discount %" value={progForm.discountPercentage} onChange={(e) => setProgForm({ ...progForm, discountPercentage: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input type="number" placeholder="Seat Capacity (for classes/courses)" value={progForm.seatCapacity} onChange={(e) => setProgForm({ ...progForm, seatCapacity: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input type="number" placeholder={`Per-Beneficiary Funding (${currency})`} value={progForm.perBeneficiaryAllocation} onChange={(e) => setProgForm({ ...progForm, perBeneficiaryAllocation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="number" min={0} placeholder={`Min Spend (${currency}, optional)`} value={progForm.minPurchaseAmount} onChange={(e) => setProgForm({ ...progForm, minPurchaseAmount: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="date" title="Start Date" value={progForm.startsAt} onChange={(e) => setProgForm({ ...progForm, startsAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="date" title="Expiry Date" value={progForm.expiresAt} onChange={(e) => setProgForm({ ...progForm, expiresAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
           </div>
 
           <ItemTargetPicker
@@ -382,6 +447,9 @@ export function MerchantBenefitsDashboard({
             </select>
             <input type="number" required placeholder="Discount Value" value={couponForm.value} onChange={(e) => setCouponForm({ ...couponForm, value: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input type="number" placeholder="Max Redemptions" value={couponForm.maxTotalRedemptions} onChange={(e) => setCouponForm({ ...couponForm, maxTotalRedemptions: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="number" min={0} placeholder={`Min Spend (${currency}, optional)`} value={couponForm.minPurchaseAmount} onChange={(e) => setCouponForm({ ...couponForm, minPurchaseAmount: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="date" title="Start Date" value={couponForm.startsAt} onChange={(e) => setCouponForm({ ...couponForm, startsAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="date" title="Expiry Date" value={couponForm.expiresAt} onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
           </div>
 
           <ItemTargetPicker
@@ -421,8 +489,9 @@ export function MerchantBenefitsDashboard({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {programmes.map((p) => {
             const targetCount = (p.eligibleListingIds?.length || 0) + (p.eligibleCourseIds?.length || 0);
+            const isActive = p.status === "ACTIVE" || p.status === "PUBLISHED";
             return (
-              <div key={p.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+              <div key={p.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase text-emerald-600">{p.benefitType}</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">{p.status}</span>
@@ -432,7 +501,29 @@ export function MerchantBenefitsDashboard({
                   Scope: {p.resourceScope}
                   {targetCount > 0 ? ` (${targetCount} specific item${targetCount > 1 ? "s" : ""})` : " (All)"} · Beneficiaries: {p.currentBeneficiaries}
                   {p.maxBeneficiaries ? `/${p.maxBeneficiaries}` : ""}
+                  {p.minPurchaseAmount ? ` · Min ${currency} ${Number(p.minPurchaseAmount).toLocaleString()}` : ""}
+                  {p.expiresAt ? ` · Ends ${new Date(p.expiresAt).toLocaleDateString()}` : ""}
                 </p>
+                {p.status !== "CANCELLED" && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateProgrammeStatus(p.id, isActive ? "PAUSED" : "ACTIVE")}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {isActive ? "Pause" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm(`Cancel programme "${p.name}"?`)) handleUpdateProgrammeStatus(p.id, "CANCELLED");
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -444,16 +535,65 @@ export function MerchantBenefitsDashboard({
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
           {coupons.map((c) => {
             const targetCount = (c.eligibleListingIds?.length || 0) + (c.eligibleCourseIds?.length || 0);
+            const isActive = c.status === "ACTIVE";
+            const shareUrl =
+              typeof window !== "undefined" && slug
+                ? `${window.location.origin}/site/${slug}?promo=${encodeURIComponent(c.code)}`
+                : "";
             return (
-              <div key={c.id} className="p-4 flex items-center justify-between text-xs gap-2">
+              <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-3">
                 <div>
-                  <span className="font-mono font-black text-emerald-600 mr-2">{c.code}</span>
-                  <span className="font-bold">{c.name}</span>
-                  <span className="ml-2 text-[11px] text-slate-400">
-                    ({c.resourceScope}{targetCount > 0 ? ` · ${targetCount} item${targetCount > 1 ? "s" : ""}` : ""})
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono font-black text-emerald-600">{c.code}</span>
+                    <span className="font-bold">{c.name}</span>
+                    <span className="text-[11px] text-slate-400">
+                      ({c.resourceScope}{targetCount > 0 ? ` · ${targetCount} item${targetCount > 1 ? "s" : ""}` : ""})
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {c.currentRedemptions}/{c.maxTotalRedemptions ?? "∞"} used · {c.status}
+                    {c.minPurchaseAmount ? ` · Min ${currency} ${Number(c.minPurchaseAmount).toLocaleString()}` : ""}
+                    {c.expiresAt ? ` · Expires ${new Date(c.expiresAt).toLocaleDateString()}` : ""}
+                  </p>
                 </div>
-                <span className="text-slate-500 shrink-0">{c.currentRedemptions}/{c.maxTotalRedemptions ?? "∞"} used · {c.status}</span>
+                <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => copyText(c.code, "coupon code")}
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    Copy Code
+                  </button>
+                  {shareUrl && (
+                    <button
+                      type="button"
+                      onClick={() => copyText(shareUrl, "promo link")}
+                      className="px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/50"
+                    >
+                      Copy Link
+                    </button>
+                  )}
+                  {c.status !== "REVOKED" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateCouponStatus(c.id, isActive ? "PAUSED" : "ACTIVE")}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {isActive ? "Pause" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(`Revoke coupon "${c.code}"?`)) handleUpdateCouponStatus(c.id, "REVOKED");
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                      >
+                        Revoke
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })}
