@@ -10,6 +10,7 @@ import { useStateContext } from "@/contexts/ContextProvider";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { useProductTelemetry } from "@/hooks/useProductTelemetry";
 import ShippingAddress from "@/components/shippingAddress";
+import CheckoutPackageGuard from "@/components/site/shared/CheckoutPackageGuard";
 import {
   CreditCardIcon,
   TruckIcon,
@@ -475,6 +476,14 @@ export default function GhubaCheckoutClient() {
           </div>
         )}
       </div>
+
+      {storeFormData?.slug && (
+        <CheckoutPackageGuard
+          slug={storeFormData.slug}
+          cart={validCartItems}
+          onRemoveItem={removeFromCart}
+        />
+      )}
 
       <div className="grid lg:grid-cols-12 gap-8 items-start">
         {/* Main Interactive Form Step Window */}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLiveStorePackages } from "@/hooks/useLiveStorePackages";
+
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { 
@@ -80,8 +82,9 @@ export default function PricingAndStatsSection({ stats, pricingTiers }: any) {
         }
     ];
     
+    const { livePackages } = useLiveStorePackages();
     const normalizedStats = stats && stats.length > 0 ? stats : sampleStats;
-    const normalizedPricingTiers = pricingTiers && pricingTiers.length > 0 ? pricingTiers : samplePricingTiers;
+    const normalizedPricingTiers = livePackages.length > 0 ? livePackages : (pricingTiers && pricingTiers.length > 0 ? pricingTiers : samplePricingTiers);
 
     return (
         <section className="relative py-24 lg:py-40 bg-white dark:bg-[#050505] transition-colors duration-500 overflow-hidden text-zinc-900 dark:text-white">

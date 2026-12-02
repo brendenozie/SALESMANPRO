@@ -22,6 +22,7 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import ProductCard from '@/components/site/layouts/EcommerceLayout/body/components/ProductCard';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import PackageCoverageBanner from '@/components/site/shared/PackageCoverageBanner';
 
 // Service-specific tiers (mapped from your LensOptions structure)
 const SERVICE_TIERS = [
@@ -157,6 +158,16 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
         {/* --- RIGHT: SERVICE CONFIGURATION --- */}
         <div className="w-full lg:w-5/12 bg-white dark:bg-[#0a0a0a] p-8 lg:p-20 border-l border-zinc-100 dark:border-zinc-900 shadow-[-30px_0_60px_rgba(0,0,0,0.02)]">
           <div className="max-w-md mx-auto">
+            {slug && (
+              <PackageCoverageBanner
+                slug={slug}
+                listingId={product.id}
+                productId={(product as any).productId}
+                itemName={product.name}
+                isService
+                className="mb-8"
+              />
+            )}
 
             <header className="mb-12">
               <div className="flex items-center gap-2 mb-6">

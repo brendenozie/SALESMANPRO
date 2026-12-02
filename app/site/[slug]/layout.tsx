@@ -20,6 +20,7 @@ import { resolveCanonicalTemplate } from '@/lib/website-builder/template-registr
 import { isGhubaMarketplace } from '@/lib/ghuba-helpers';
 import { SEOService } from '@/lib/seo';
 import TenantStoreBottomNav from '@/components/search/TenantStoreBottomNav';
+import StorePackagesDiscoveryPill from '@/components/site/shared/StorePackagesDiscoveryPill';
 import { applyWebsiteConfigToStoreData } from '@/lib/website-builder/applyWebsiteConfigToStoreData';
 import { getAuthSession } from '@/lib/auth';
 import { enforcePageRouteAccess } from '@/lib/route-access/enforcement';
@@ -374,6 +375,7 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
               {children}
             </Suspense>
             <WhatsAppBubble productName={''} />
+            {!isGhuba && <StorePackagesDiscoveryPill slug={raw.slug || slug} />}
             <AnalyticsProvider config={raw.AnalyticsConfig} />
           </LayoutComponent>
 

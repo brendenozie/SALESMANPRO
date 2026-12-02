@@ -299,6 +299,11 @@ const commonEcommerce = (
       ],
     },
     {
+      label: "Packages & Bundles",
+      href: `/admin/${adminSlug}/packages`,
+      icon: CubeIcon,
+    },
+    {
       label: "Users",
       icon: UsersIcon,
       minTier: "Ghuba Basic",
@@ -1350,6 +1355,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Bookings",
         icon: CalendarIcon,
         minTier: "Ghuba Starter",
@@ -1471,23 +1481,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -1672,6 +1682,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Bookings",
         icon: CalendarIcon,
         minTier: "Ghuba Starter",
@@ -1744,23 +1759,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -1898,23 +1913,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -2211,23 +2226,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -2395,6 +2410,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Gallery",
         href: `/admin/${adminSlug}/gallery`,
         icon: PhotoIcon,
@@ -2477,23 +2497,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -2719,6 +2739,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Transport",
         href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
@@ -2795,23 +2820,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -3049,6 +3074,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Transport",
         href: `/admin/${adminSlug}/store-transport-routes`,
         icon: HomeIcon,
@@ -3125,23 +3155,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -3325,6 +3355,11 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
         icon: UsersIcon,
@@ -3371,23 +3406,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -3792,23 +3827,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -4158,6 +4193,11 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "AI Studio",
         href: `/admin/${adminSlug}/ai-studio`,
         icon: PresentationChartBarIcon,
@@ -4248,6 +4288,11 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Billing & Reports",
         icon: BanknotesIcon,
         subItems: [
@@ -4318,6 +4363,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/campaigns`,
         icon: MegaphoneIcon,
         minTier: "Ghuba Growth",
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Donors",
@@ -4461,23 +4511,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -4581,6 +4631,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
         icon: UsersIcon,
@@ -4681,23 +4736,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -4873,6 +4928,11 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Orders",
         href: `/admin/${adminSlug}/orders`,
         icon: UsersIcon,
@@ -5005,23 +5065,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -5081,6 +5141,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/manage-events`,
         icon: TicketIcon,
         minTier: "Ghuba Starter",
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Tickets",
@@ -5232,23 +5297,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -5356,6 +5421,11 @@ export const getCategoryMenus = (
           //   href: `/admin/${adminSlug}/saasleadstatuses`,
           // },
         ],
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Notifications",
@@ -5866,6 +5936,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Blogs",
         href: `/admin/${adminSlug}/blogs`,
         icon: DocumentTextIcon,
@@ -5935,23 +6010,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -6054,6 +6129,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Testimonials",
         href: `/admin/${adminSlug}/finance-testimonials`,
         icon: ChatBubbleLeftRightIcon,
@@ -6135,23 +6215,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -6342,23 +6422,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -6391,6 +6471,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/showings`,
         icon: CalendarDaysIcon,
         minTier: "Ghuba Growth",
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Quotations",
@@ -6463,6 +6548,12 @@ export const getCategoryMenus = (
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Starter",
       }, // Track and manage all property inquiries and messages
+      
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
       {
         label: "Blogs",
         icon: DocumentTextIcon,
@@ -6533,23 +6624,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -6655,6 +6746,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       }, // Track and manage all property inquiries and messages
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Blogs",
         icon: DocumentTextIcon,
         href: `/admin/${adminSlug}/blogs`,
@@ -6724,23 +6820,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -6897,23 +6993,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -7092,23 +7188,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -7193,6 +7289,11 @@ export const getCategoryMenus = (
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Starter",
       }, // Track and manage all property inquiries and messages
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
       {
         label: "Media Library",
         href: `/admin/${adminSlug}/properties-media`,
@@ -7293,23 +7394,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -7604,23 +7705,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -7657,6 +7758,11 @@ export const getCategoryMenus = (
         label: "Memberships & Plans",
         href: `/admin/${adminSlug}/fitness-memberships`,
         icon: BanknotesIcon,
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Gym Check-In",
@@ -7754,6 +7860,11 @@ export const getCategoryMenus = (
           //   href: `/admin/${adminSlug}/saasleadstatuses`,
           // },
         ],
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Payments",
@@ -7854,6 +7965,11 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "WhatsApp Engine",
         // href: `/admin/${adminSlug}/whatsapp-inbox`,
         icon: ChatBubbleLeftRightIcon,
@@ -7881,23 +7997,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -8066,7 +8182,11 @@ export const getCategoryMenus = (
           // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
         ],
       },
-
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
       {
         label: "WhatsApp Engine",
         // href: `/admin/${adminSlug}/whatsapp-inbox`,
@@ -8095,23 +8215,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -8209,23 +8329,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -8354,6 +8474,11 @@ export const getCategoryMenus = (
           //   href: `/admin/${adminSlug}/saasleadstatuses`,
           // },
         ],
+      },      
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "WhatsApp Engine",
@@ -8383,23 +8508,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -8549,6 +8674,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/services`,
         minTier: "Ghuba Starter",
       },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
       // {
       //   label: "Bookings",
       //   href: `/admin/${adminSlug}/appointments`,
@@ -8661,23 +8791,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -8872,6 +9002,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Post Management",
         href: `/admin/${adminSlug}/social`,
         icon: PencilSquareIcon,
@@ -8929,23 +9064,23 @@ export const getCategoryMenus = (
           },
         ],
       },
-    {
-      label: "Business Email",
-      icon: EnvelopeIcon,
-      minTier: "Ghuba Starter",
-      subItems: [
-        {
-          label: "Unified Inbox",
-          href: `/admin/${adminSlug}/email`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Email Settings & Domains",
-          href: `/admin/${adminSlug}/email-settings`,
-          minTier: "Ghuba Starter",
-        },
-      ],
-    },
+      {
+        label: "Business Email",
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Unified Inbox",
+            href: `/admin/${adminSlug}/email`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Email Settings & Domains",
+            href: `/admin/${adminSlug}/email-settings`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
       {
         label: "AI Media Studio",
         icon: SparklesIcon,
@@ -10160,6 +10295,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Basic",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Inquiries & Quotes",
         icon: DocumentTextIcon,
         minTier: "Ghuba Growth",
@@ -10336,6 +10476,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
         label: "Barbers & Staff",
         href: `/admin/${adminSlug}/staff-members`,
         icon: UsersIcon,
@@ -10456,6 +10601,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/services`,
         icon: WrenchScrewdriverIcon,
         minTier: "Ghuba Starter",
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
       },
       {
         label: "Pickups & Drop-offs",
@@ -10606,6 +10756,11 @@ export const getCategoryMenus = (
           href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         },
       ],
+    },
+    {
+      label: "Packages & Bundles",
+      href: `/admin/${adminSlug}/packages`,
+      icon: CubeIcon,
     },
     {
       label: "Stylists & Staff",

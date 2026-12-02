@@ -373,10 +373,52 @@ export async function activateCustomerPackagesForOrder(orderId: string, companyI
         },
       });
 
-      return tx.customerPackage.findUnique({
+      const fullPackage = await tx.customerPackage.findUnique({
         where: { id: cp.id },
         include: { entitlements: true },
       });
+
+      // If customer selected a booking date at checkout, auto-create confirmed ServiceBookings
+      // linked to the matched services so they appear immediately in the store's booking calendar
+      if (snapshot.bookingDate && fullPackage) {
+        const parsedDate = new Date(snapshot.bookingDate);
+        if (!isNaN(parsedDate.getTime())) {
+          const serviceEntitlements = fullPackage.entitlements.filter(
+            (e) => e.componentType === "SERVICE" || snapshot.packageType === "SERVICE_PACKAGE" || snapshot.packageType === "BOOKING_PACKAGE",
+          );
+          const primaryEnt = serviceEntitlements[0];
+          if (primaryEnt) {
+            await tx.serviceBooking.create({
+              data: {
+                companyId: targetCompanyId,
+                marketplaceListingId:
+                  primaryEnt.targetId && /^[0-9a-fA-F]{24}$/.test(primaryEnt.targetId)
+                    ? primaryEnt.targetId
+                    : snapshot.marketplaceListingId || null,
+                orderId: order.id,
+                customerPackageId: cp.id,
+                consumerId: order.consumerId ?? null,
+                customerName: cp.customerName || "Customer",
+                customerPhone: cp.customerPhone || "N/A",
+                customerEmail: cp.customerEmail || null,
+                pricingModel: "PACKAGE",
+                bookingDate: parsedDate,
+                startTime: snapshot.timeSlot || "10:00",
+                endTime: snapshot.timeSlot || "11:00",
+                durationMinutes: 60,
+                basePrice: 0,
+                totalAmount: 0,
+                paymentStatus: "COMPLETED",
+                status: "CONFIRMED",
+                channel: order.channel || "WEBSITE",
+                notes: `Package ${cp.voucherCode} (${cp.packageName}): ${serviceEntitlements.map((e) => `${e.totalUnits}x ${e.title}`).join(", ")}`,
+              },
+            });
+          }
+        }
+      }
+
+      return fullPackage;
     });
 
     if (created) createdPackages.push(created);

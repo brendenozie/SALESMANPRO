@@ -9,8 +9,10 @@ import { redeemPackageEntitlement } from "@/lib/packages/packageFulfilment";
 const bookFromPackageSchema = z.object({
   customerPackageId: z.string().min(1),
   entitlementId: z.string().min(1),
-  bookingDate: z.string().min(1),
+  claimType: z.enum(["SERVICE_BOOKING", "PRODUCT_CLAIM"]).optional(),
+  bookingDate: z.string().optional(),
   startTime: z.string().default("10:00"),
+  quantity: z.coerce.number().int().min(1).default(1),
   notes: z.string().optional(),
 });
 
@@ -118,8 +120,34 @@ export async function POST(
     }
 
     const ent = cp.entitlements.find((e) => e.id === parsed.data.entitlementId);
-    if (!ent || ent.remainingUnits < 1 || ent.status !== "ACTIVE") {
-      return NextResponse.json({ success: false, message: "Entitlement is not available for booking" }, { status: 400 });
+    const qty = Math.max(1, parsed.data.quantity ?? 1);
+    if (!ent || ent.remainingUnits < qty || ent.status !== "ACTIVE") {
+      return NextResponse.json({ success: false, message: "Entitlement is not available for redemption" }, { status: 400 });
+    }
+
+    const isProductClaim =
+      parsed.data.claimType === "PRODUCT_CLAIM" ||
+      (!parsed.data.bookingDate && ent.componentType !== "SERVICE");
+
+    if (isProductClaim) {
+      const redemptionResult = await redeemPackageEntitlement({
+        companyId: company.id,
+        customerPackageId: cp.id,
+        entitlementId: ent.id,
+        unitsUsed: qty,
+        actorUserId: userId,
+        notes: parsed.data.notes || `Zero-checkout claim via Package ${cp.voucherCode}: ${ent.title}`,
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: { claimType: "PRODUCT_CLAIM", redemption: redemptionResult },
+        message: `Claimed ${qty}x ${ent.title} from your package (KES 0)!`,
+      });
+    }
+
+    if (!parsed.data.bookingDate) {
+      return NextResponse.json({ success: false, message: "Please select a booking date" }, { status: 400 });
     }
 
     const bookingDateObj = new Date(parsed.data.bookingDate);
@@ -155,7 +183,7 @@ export async function POST(
       companyId: company.id,
       customerPackageId: cp.id,
       entitlementId: ent.id,
-      unitsUsed: 1,
+      unitsUsed: qty,
       actorUserId: userId,
       serviceBookingId: booking.id,
       notes: `Customer self-booking for ${parsed.data.bookingDate} ${parsed.data.startTime}`,

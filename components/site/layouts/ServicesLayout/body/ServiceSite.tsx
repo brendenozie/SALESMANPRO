@@ -46,8 +46,8 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
     'services-excellence': <ExcellenceSection slug={siteData.slug} themeSettings={siteData.themeSettings} promotions={siteData.promotions} />,
     'services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />,
     'services-services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />,
-    'pricing': <PricingSection pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
-    'services-pricing': <PricingSection pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
+    'pricing': <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
+    'services-pricing': <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
     'testimonial': <TestimonialSection />,
     'testimonials': <TestimonialSection />,
     'services-testimonial': <TestimonialSection />,
@@ -79,7 +79,7 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
         <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />
       </div>
       <div id="section-pricing" data-editor-section="pricing" data-editor-component="PricingSection">
-        <PricingSection pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />
+        <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />
       </div>
       <div id="section-testimonial" data-editor-section="testimonial" data-editor-component="TestimonialSection">
         <TestimonialSection />

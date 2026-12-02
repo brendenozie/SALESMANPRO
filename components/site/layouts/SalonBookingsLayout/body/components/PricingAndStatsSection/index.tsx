@@ -12,6 +12,7 @@ import {
 } from '@heroicons/react/24/solid'; 
 import { PricingTier, Stat } from '@/types/typings';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useLiveStorePackages } from '@/hooks/useLiveStorePackages';
 
 
 // --- Helper Types & Maps (Retained) ---
@@ -100,9 +101,19 @@ export default function PricingAndStatsSection({ stats, pricingTiers, themeSetti
         }),
     };
     
-    // Data processing (Retained)
+    // Data processing (Retained + Live StorePackages Hydration)
+    const { livePackages } = useLiveStorePackages();
     const normalizedStats: Stat[] = Array.isArray(stats) && stats.length > 0 ? stats : sampleData.stats;
-    const processedTiers = pricingTiers && pricingTiers.length > 0 ? pricingTiers : sampleData.pricingTiers;
+    const processedTiers = livePackages.length > 0
+      ? livePackages.map((p) => ({
+          name: p.name,
+          monthlyPrice: p.price,
+          annualPrice: Math.round(p.price * 12 * 0.8),
+          description: p.description,
+          features: p.features,
+          isFeatured: p.isFeatured,
+        }))
+      : (pricingTiers && pricingTiers.length > 0 ? pricingTiers : sampleData.pricingTiers);
 
     // Helper for Price Calculation (Retained)
     const getPriceDetails = (tier: PricingTier) => {

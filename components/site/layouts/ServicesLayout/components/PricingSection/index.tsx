@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckIcon, SparklesIcon, RocketLaunchIcon, CubeIcon, CalendarIcon } from '@heroicons/react/24/outline';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PricingTier } from '@/types/typings';
@@ -47,6 +47,8 @@ const defaultPricingPlans: Array<{
 ];
 
 interface PricingSectionProps {
+  slug?: string;
+  currency?: string;
   pricingTiers?: PricingTier[];
   themeSettings?: {
     primaryColor?: string;
@@ -54,11 +56,82 @@ interface PricingSectionProps {
   };
 }
 
-export default function PricingSectionLight({ pricingTiers, themeSettings }: PricingSectionProps) {
+export default function PricingSectionLight({ slug, currency, pricingTiers, themeSettings }: PricingSectionProps) {
   const primaryColor = themeSettings?.primaryColor || '#4CAF50';
   const secondaryColor = themeSettings?.secondaryColor || '#FFC107';
 
-  const allPlans = pricingTiers && pricingTiers.length > 0 ? pricingTiers : defaultPricingPlans;
+  const [livePackages, setLivePackages] = useState<any[]>([]);
+  const [storeCurrency, setStoreCurrency] = useState<string>(currency || 'KES');
+  const [resolvedSlug, setResolvedSlug] = useState<string>(slug || '');
+
+  useEffect(() => {
+    let activeSlug = slug || '';
+    if (!activeSlug && typeof window !== 'undefined') {
+      const m = window.location.pathname.match(/\/site\/([^/]+)/);
+      activeSlug = m?.[1] || '';
+    }
+    if (activeSlug) setResolvedSlug(activeSlug);
+    if (!activeSlug) return;
+
+    let cancelled = false;
+    fetch(`/api/site/${encodeURIComponent(activeSlug)}/packages`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled) return;
+        if (json?.store?.currency) setStoreCurrency(json.store.currency);
+        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          setLivePackages(json.data);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const mappedLivePlans = livePackages.map((pkg) => {
+    const minTierPrice =
+      pkg.packageType === 'TIERED_PACKAGE' && Array.isArray(pkg.tiers) && pkg.tiers.length > 0
+        ? Math.min(...pkg.tiers.map((t: any) => Number(t.price) || 0))
+        : Number(pkg.basePrice) || 0;
+
+    const componentLines = Array.isArray(pkg.components)
+      ? pkg.components.map((c: any) => `${c.quantity > 1 ? `${c.quantity}x ` : ''}${c.title}`)
+      : [];
+    const inclusionLines = Array.isArray(pkg.inclusions) ? pkg.inclusions : [];
+    const features = componentLines.length > 0 ? componentLines : inclusionLines;
+
+    const freq: 'Monthly' | 'Yearly' | 'One-time' =
+      pkg.subscriptionInterval === 'YEARLY'
+        ? 'Yearly'
+        : pkg.subscriptionInterval === 'MONTHLY'
+          ? 'Monthly'
+          : 'One-time';
+
+    return {
+      id: pkg.id,
+      slug: pkg.slug || pkg.id,
+      name: pkg.name,
+      price: minTierPrice,
+      compareAtPrice: pkg.compareAtPrice ? Number(pkg.compareAtPrice) : null,
+      currency: pkg.currency || storeCurrency,
+      description: pkg.shortDescription || pkg.description || '',
+      features,
+      isFeatured: Boolean(pkg.isFeatured),
+      frequency: freq,
+      durationLabel: pkg.durationLabel || (pkg.validityDays ? `Valid ${pkg.validityDays} days` : null),
+      badge: pkg.isFeatured ? 'Popular' : (pkg.packageType || '').replace(/_/g, ' '),
+      isUnifiedPackage: true,
+    };
+  });
+
+  const allPlans: any[] =
+    mappedLivePlans.length > 0
+      ? mappedLivePlans
+      : pricingTiers && pricingTiers.length > 0
+        ? pricingTiers
+        : defaultPricingPlans;
 
   // Extract valid frequencies
   const availableCycles = Array.from(
@@ -67,14 +140,23 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
 
   // Set initial state safely based on what cycles actually exist
   const [billingCycle, setBillingCycle] = useState<'Monthly' | 'Yearly' | 'One-time'>(
-    availableCycles.includes('Monthly') ? 'Monthly' : availableCycles[0] || 'Monthly'
+    availableCycles.includes('Monthly') ? 'Monthly' : availableCycles[0] || 'One-time'
   );
 
-  // Filter current plans securely
-  const currentPricingPlans = allPlans.filter((plan) => {
-    if (!plan.frequency) return billingCycle === 'Monthly';
-    return plan.frequency === billingCycle;
-  });
+  useEffect(() => {
+    if (availableCycles.length > 0 && !availableCycles.includes(billingCycle)) {
+      setBillingCycle(availableCycles[0]);
+    }
+  }, [livePackages.length]);
+
+  // Filter current plans securely (if only 1 cycle exists, show all plans directly)
+  const currentPricingPlans =
+    availableCycles.length <= 1
+      ? allPlans
+      : allPlans.filter((plan) => {
+          if (!plan.frequency) return billingCycle === 'Monthly';
+          return plan.frequency === billingCycle;
+        });
 
   // Dynamic Hex transparency helpers
   const hexToRgba = (hex: string, alpha: number) => {
@@ -272,12 +354,21 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
                   </div>
 
                   {/* Price Section */}
-                  <div className="mb-6 flex items-baseline gap-1">
-                    <span className="text-5xl font-black tracking-tight text-slate-900">
-                      ${plan.price.toFixed(0)}
+                  <div className="mb-6 flex items-baseline gap-2 flex-wrap">
+                    <span className="text-4xl font-black tracking-tight text-slate-900">
+                      {plan.currency || storeCurrency} {Number(plan.price || 0).toLocaleString()}
                     </span>
-                    <span className="text-sm font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                      {plan.frequency ? `/ ${plan.frequency.toLowerCase()}` : '/ service'}
+                    {plan.compareAtPrice && plan.compareAtPrice > plan.price && (
+                      <span className="text-base line-through text-slate-400 font-semibold">
+                        {plan.currency || storeCurrency} {Number(plan.compareAtPrice).toLocaleString()}
+                      </span>
+                    )}
+                    <span className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+                      {plan.durationLabel
+                        ? `/ ${plan.durationLabel}`
+                        : plan.frequency
+                          ? `/ ${plan.frequency.toLowerCase()}`
+                          : '/ service'}
                     </span>
                   </div>
 
@@ -285,7 +376,7 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
 
                   {/* Features List */}
                   <ul className="space-y-3.5 text-left flex-grow text-slate-600 text-sm">
-                    {plan.features?.map((feature, i) => (
+                    {plan.features?.map((feature: string, i: number) => (
                       <li key={i} className="flex items-start gap-3">
                         <div 
                           className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
@@ -302,10 +393,11 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
                   <button
                     type="button"
                     onClick={() => {
-                      if (typeof window !== 'undefined') {
-                        const m = window.location.pathname.match(/\/site\/([^/]+)/);
-                        const slug = m?.[1];
-                        if (slug) window.location.href = `/site/${slug}/packages`;
+                      const targetSlug = resolvedSlug || slug;
+                      if (typeof window !== 'undefined' && targetSlug) {
+                        window.location.href = plan.isUnifiedPackage && plan.slug
+                          ? `/site/${targetSlug}/packages/${plan.slug}`
+                          : `/site/${targetSlug}/packages`;
                       }
                     }}
                     className="mt-8 px-6 py-3.5 w-full rounded-2xl font-bold text-sm tracking-wide shadow-sm transition-all duration-200 transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 border"
@@ -316,7 +408,7 @@ export default function PricingSectionLight({ pricingTiers, themeSettings }: Pri
                       '--tw-ring-color': primaryColor,
                     } as React.CSSProperties}
                   >
-                    Get Started Now
+                    {plan.isUnifiedPackage ? 'Configure & Get Started' : 'Get Started Now'}
                   </button>
                 </motion.div>
               );

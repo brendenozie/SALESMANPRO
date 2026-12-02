@@ -41,6 +41,7 @@ const COMPONENT_TYPES = ["PRODUCT", "SERVICE", "DIGITAL_ASSET", "COURSE", "TOUR_
 export default function PackagesManagerClient({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<"catalog" | "entitlements" | "analytics">("catalog");
   const [packages, setPackages] = useState<any[]>([]);
+  const [catalogItems, setCatalogItems] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,11 +88,12 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/store-packages?analytics=true&search=${encodeURIComponent(search)}`);
+      const res = await fetch(`/api/admin/store-packages?analytics=true&includeCatalog=true&search=${encodeURIComponent(search)}`);
       const json = await res.json();
       if (json.success && json.data) {
         setPackages(json.data.packages || []);
         setAnalytics(json.data.analytics || null);
+        setCatalogItems(json.data.catalogItems || []);
       }
     } catch {
       showToast("error", "Failed to load packages");
@@ -297,7 +299,32 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
               Unified management for product bundles, service packages, tiered plans, prepaid packs, and customer redemptions.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await fetch("/api/admin/store-packages", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "SYNC_FROM_PRICING_TIERS" }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json.success) throw new Error(json.message);
+                  const d = json.data || {};
+                  showToast(
+                    "success",
+                    `Synced wizard packages (${d.created || 0} created, ${d.updated || 0} updated, ${d.matchedComponents || 0} matched to catalog)`,
+                  );
+                  loadCatalog();
+                } catch (err: any) {
+                  showToast("error", err?.message || "Sync failed");
+                }
+              }}
+              className="px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition"
+            >
+              Sync Store Wizard Packages
+            </button>
             <a
               href={`/site/${slug}/packages`}
               target="_blank"
@@ -694,49 +721,81 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
                 </button>
               </div>
               {form.components.map((comp: any, idx: number) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                  <input
-                    placeholder="Component title (e.g. 60-min Massage)"
-                    value={comp.title}
-                    onChange={(e) => {
-                      const next = [...form.components];
-                      next[idx] = { ...comp, title: e.target.value };
-                      setForm({ ...form, components: next });
-                    }}
-                    className="col-span-5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
-                  />
-                  <select
-                    value={comp.componentType}
-                    onChange={(e) => {
-                      const next = [...form.components];
-                      next[idx] = { ...comp, componentType: e.target.value };
-                      setForm({ ...form, components: next });
-                    }}
-                    className="col-span-3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  >
-                    {COMPONENT_TYPES.map((ct) => (
-                      <option key={ct} value={ct}>{ct}</option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="Qty"
-                    value={comp.quantity}
-                    onChange={(e) => {
-                      const next = [...form.components];
-                      next[idx] = { ...comp, quantity: Number(e.target.value) || 1 };
-                      setForm({ ...form, components: next });
-                    }}
-                    className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, components: form.components.filter((_: any, i: number) => i !== idx) })}
-                    className="col-span-2 text-xs text-rose-600 hover:underline"
-                  >
-                    Remove
-                  </button>
+                <div key={idx} className="space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60">
+                  {catalogItems.length > 0 && (
+                    <select
+                      value={comp.marketplaceListingId || ""}
+                      onChange={(e) => {
+                        const selected = catalogItems.find((ci: any) => ci.id === e.target.value);
+                        const next = [...form.components];
+                        if (selected) {
+                          next[idx] = {
+                            ...comp,
+                            marketplaceListingId: selected.id,
+                            productId: selected.productId || null,
+                            title: selected.name,
+                            componentType: selected.itemType === "SERVICE" ? "SERVICE" : "PRODUCT",
+                            unitValue: Number(selected.finalPrice ?? selected.sellingPrice ?? 0),
+                          };
+                        } else {
+                          next[idx] = { ...comp, marketplaceListingId: null, productId: null };
+                        }
+                        setForm({ ...form, components: next });
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200"
+                    >
+                      <option value="">— Match to an existing Service or Product in your store (optional) —</option>
+                      {catalogItems.map((ci: any) => (
+                        <option key={ci.id} value={ci.id}>
+                          [{ci.itemType || "PRODUCT"}] {ci.name} ({form.currency} {Number(ci.finalPrice ?? ci.sellingPrice ?? 0).toLocaleString()})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      placeholder="Component title (e.g. Carpet Cleaning)"
+                      value={comp.title}
+                      onChange={(e) => {
+                        const next = [...form.components];
+                        next[idx] = { ...comp, title: e.target.value };
+                        setForm({ ...form, components: next });
+                      }}
+                      className="col-span-5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                    />
+                    <select
+                      value={comp.componentType}
+                      onChange={(e) => {
+                        const next = [...form.components];
+                        next[idx] = { ...comp, componentType: e.target.value };
+                        setForm({ ...form, components: next });
+                      }}
+                      className="col-span-3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    >
+                      {COMPONENT_TYPES.map((ct) => (
+                        <option key={ct} value={ct}>{ct}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Qty"
+                      value={comp.quantity}
+                      onChange={(e) => {
+                        const next = [...form.components];
+                        next[idx] = { ...comp, quantity: Number(e.target.value) || 1 };
+                        setForm({ ...form, components: next });
+                      }}
+                      className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, components: form.components.filter((_: any, i: number) => i !== idx) })}
+                      className="col-span-2 text-xs text-rose-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -28,6 +28,7 @@ import ShippingAddress from '@/components/shippingAddress';
 import { formatCreditCardNumber, formatExpirationDate, formatCVC } from '@/data/cardFormatter';
 import { useStoreContext } from '@/contexts/StoreContext';
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
+import CheckoutPackageGuard from "@/components/site/shared/CheckoutPackageGuard";
 
 // --- CONFIGURATION MAPPING ---
 const METHOD_CONFIG: Record<string, { label: string; Icon: any; colorClass: string }> = {
@@ -429,6 +430,14 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
             <ProgressHeader currentStep={currentStep} />
             <div className="text-sm text-gray-500">Step {currentStep + 1} of {STEPS.length}</div>
           </div>
+
+          {storeFormData?.slug && (
+            <CheckoutPackageGuard
+              slug={storeFormData.slug}
+              cart={cart}
+              onRemoveItem={removeFromCart}
+            />
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-8 space-y-6">

@@ -19,6 +19,9 @@ interface PricingTier {
   features: string[];
   duration?: string;
   description?: string;
+  packageType?: string;
+  validityDays?: number;
+  bookingRequired?: boolean;
 }
 
 interface ProductPricingAndTiersProps {
@@ -99,17 +102,22 @@ export default function ProductPricingAndTiers({
             className="px-6 py-6 bg-white space-y-6"
           >
             {/* Header */}
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="text-xl font-semibold text-gray-800">
-                Pricing Tiers / Packages
-              </h4>
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
+              <div>
+                <h4 className="text-xl font-semibold text-gray-800">
+                  Pricing Tiers / Packages
+                </h4>
+                <p className="text-xs text-gray-500 mt-1">
+                  Packages created here automatically sync to your unified <strong>Packages &amp; Bundles</strong> system. List sample services or products now — you can match them to live catalog listings later.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handleAddPricingTier}
-                className="inline-flex items-center px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow transition"
+                className="inline-flex items-center px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow transition shrink-0"
               >
                 <PlusCircleIcon className="h-5 w-5 mr-2" />
-                Add Tier
+                Add Package
               </button>
             </div>
 
@@ -179,6 +187,45 @@ export default function ProductPricingAndTiers({
                       placeholder="Duration"
                       className="p-2 border rounded-md text-sm focus:ring-blue-500 focus:border-blue-500"
                     />
+                  </div>
+
+                  {/* Package Type & Validity */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <select
+                      value={tier.packageType || 'SERVICE_PACKAGE'}
+                      onChange={(e) =>
+                        handleUpdatePricingTier(index, 'packageType', e.target.value)
+                      }
+                      className="p-2 border rounded-md text-sm bg-white focus:ring-blue-500 focus:border-blue-500"
+                    >
+                      <option value="SERVICE_PACKAGE">Service Package</option>
+                      <option value="PRODUCT_BUNDLE">Product Bundle</option>
+                      <option value="BOOKING_PACKAGE">Booking / Experience Package</option>
+                      <option value="PREPAID_PACK">Prepaid Session / Credit Pack</option>
+                      <option value="SUBSCRIPTION">Subscription Plan</option>
+                      <option value="TIERED_PACKAGE">Tiered Package</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      value={tier.validityDays ?? 90}
+                      onChange={(e) =>
+                        handleUpdatePricingTier(index, 'validityDays', +e.target.value)
+                      }
+                      placeholder="Validity (days, e.g. 90)"
+                      className="p-2 border rounded-md text-sm focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <label className="flex items-center gap-2 text-sm text-gray-700 px-2">
+                      <input
+                        type="checkbox"
+                        checked={tier.bookingRequired ?? true}
+                        onChange={(e) =>
+                          handleUpdatePricingTier(index, 'bookingRequired', e.target.checked)
+                        }
+                        className="h-4 w-4 text-blue-600"
+                      />
+                      <span>Requires Booking Date</span>
+                    </label>
                   </div>
 
                   {/* Featured Checkbox */}

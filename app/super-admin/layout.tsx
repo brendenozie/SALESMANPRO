@@ -29,6 +29,7 @@ import {
   ChatBubbleLeftRightIcon,
   FilmIcon,
   UserGroupIcon,
+  CubeIcon,
 } from "@heroicons/react/24/outline";
 import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
 import prisma from "@/server/db/prismadb";
@@ -50,6 +51,7 @@ const navigation = [
   { name: "Integrations & APIs", href: "/super-admin/integrations", icon: KeyIcon },
   { name: "Notification Center", href: "/super-admin/notifications", icon: BellAlertIcon },
   { name: "Payments Intelligence", href: "/super-admin/payments", icon: BanknotesIcon },
+  { name: "Packages & Entitlements", href: "/super-admin/packages", icon: CubeIcon },
   { name: "Grants & Benefits", href: "/super-admin/benefits", icon: SparklesIcon },
   { name: "System Observability", href: "/super-admin/observability", icon: CommandLineIcon },
   { name: "AI Workforce", href: "/super-admin/ai-workforce", icon: CpuChipIcon },

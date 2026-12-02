@@ -71,6 +71,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "inventory", anyOf: ["inventory.view", "inventory.edit", "inventory.adjust"], label: "Inventory" },
   { prefix: "asset-tracking", anyOf: ["inventory.view", "inventory.edit"], label: "Asset Tracking" },
   { prefix: "listings", anyOf: ["products.view", "products.create", "products.edit"], label: "Product Listings" },
+  { prefix: "packages", anyOf: ["products.view", "products.create", "products.edit", "orders.process"], label: "Packages & Bundles" },
   { prefix: "categories", anyOf: ["products.view", "products.edit"], label: "Categories" },
   { prefix: "bulkcsvlistingsgenerator", anyOf: ["products.create", "products.edit"], label: "Bulk Product Import" },
 

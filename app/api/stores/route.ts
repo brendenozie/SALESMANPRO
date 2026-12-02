@@ -670,6 +670,20 @@ async function createCompany(req: Request, context: HandlerContext) {
       console.error("⚠️ Failed to initialize Website during store creation (will lazily synthesize on builder open):", websiteInitErr);
     }
 
+    // Auto-sync onboarding pricingTiers into first-class StorePackage + PackageComponent records
+    if (Array.isArray(data.pricingTiers) && data.pricingTiers.length > 0) {
+      try {
+        const { syncCompanyPricingTiersToStorePackages } = await import("@/lib/packages/packageService");
+        await syncCompanyPricingTiersToStorePackages(newCompany.id, data.pricingTiers, {
+          currency: newCompany.currency || "KES",
+          vertical: newCompany.category || undefined,
+          actorUserId: user.id,
+        });
+      } catch (pkgSyncErr) {
+        console.warn("⚠️ Failed to sync onboarding pricingTiers to StorePackages:", pkgSyncErr);
+      }
+    }
+
     await invalidateAllStoreAndWebsiteCaches({
       companyId: newCompany.id,
       slug: newCompany.slug,

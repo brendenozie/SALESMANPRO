@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useLiveStorePackages } from "@/hooks/useLiveStorePackages";
 
 // --- SYSTEM LIGHTWEIGHT VECTOR ICONS ---
 const CheckIcon = ({ className }: { className?: string }) => (
@@ -106,7 +107,18 @@ interface ConsultationPackagesProps {
 }
 
 export default function ConsultationPackagesSection({ packages }: ConsultationPackagesProps) {
-  const list = packages && packages.length > 0 ? packages : samplePackages;
+  const { livePackages } = useLiveStorePackages();
+  const mappedLive: ConsultationPlan[] = livePackages.map((p) => ({
+    id: p.id,
+    title: p.name,
+    description: p.description || "Structured advisory package",
+    price: `${p.currency} ${p.price.toLocaleString()}`,
+    frequency: p.durationLabel || p.frequency.toLowerCase(),
+    features: p.features,
+    featured: p.isFeatured,
+    buttonText: p.buttonText,
+  }));
+  const list = mappedLive.length > 0 ? mappedLive : (packages && packages.length > 0 ? packages : samplePackages);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   return (

@@ -710,3 +710,153 @@ export async function getPackageAnalytics(companyId: string) {
     byType,
   };
 }
+
+/**
+ * Syncs legacy/onboarding Company.pricingTiers into first-class StorePackage + PackageComponent records.
+ * - Automatically matches feature/item titles against existing store marketplaceListings (services/products)
+ *   when available.
+ * - If no listings exist yet (e.g. during initial store creation), stores sample component items with
+ *   marketplaceListingId: null so packages work immediately and can be matched to catalog items later.
+ * - Idempotent: updates/re-matches existing packages with the same name instead of duplicating.
+ */
+export async function syncCompanyPricingTiersToStorePackages(
+  companyId: string,
+  pricingTiers?: any[],
+  options: { currency?: string; vertical?: string; actorUserId?: string } = {},
+) {
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { id: true, currency: true, category: true, pricingTiers: true },
+  });
+  if (!company) return { created: 0, updated: 0, matchedComponents: 0 };
+
+  const rawTiers =
+    Array.isArray(pricingTiers) && pricingTiers.length > 0
+      ? pricingTiers
+      : Array.isArray(company.pricingTiers)
+        ? (company.pricingTiers as any[])
+        : [];
+
+  if (rawTiers.length === 0) {
+    return { created: 0, updated: 0, matchedComponents: 0 };
+  }
+
+  // Fetch store's existing services/products to auto-match component names
+  const catalogListings = await prisma.marketplaceListings.findMany({
+    where: { companyId, itemType: { not: "PACKAGE" } },
+    select: { id: true, name: true, itemType: true, productId: true, finalPrice: true, sellingPrice: true },
+    take: 500,
+  });
+
+  const catalogByName = new Map<string, (typeof catalogListings)[number]>();
+  for (const item of catalogListings) {
+    if (item.name) catalogByName.set(item.name.trim().toLowerCase(), item);
+  }
+
+  const currency = options.currency || company.currency || "KES";
+  const vertical = options.vertical || company.category || "GENERAL";
+
+  let created = 0;
+  let updated = 0;
+  let matchedComponents = 0;
+
+  for (let i = 0; i < rawTiers.length; i++) {
+    const tier = rawTiers[i];
+    const name = String(tier?.name || "").trim();
+    if (!name) continue;
+
+    const price = Math.max(0, Number(tier?.price ?? tier?.monthlyPrice ?? 0) || 0);
+    const packageType: StorePackageType =
+      tier?.packageType && Object.values(StorePackageType).includes(tier.packageType)
+        ? tier.packageType
+        : vertical.toLowerCase().includes("ecommerce") || vertical.toLowerCase().includes("shop")
+          ? "PRODUCT_BUNDLE"
+          : "SERVICE_PACKAGE";
+
+    const defaultCompType: PackageComponentType =
+      packageType === "PRODUCT_BUNDLE" ? "PRODUCT" : "SERVICE";
+
+    const rawFeatures: any[] = Array.isArray(tier?.components) && tier.components.length > 0
+      ? tier.components
+      : Array.isArray(tier?.features)
+        ? tier.features
+        : [];
+
+    const components: PackageComponentInput[] = rawFeatures
+      .map((f, idx) => {
+        const title = typeof f === "string" ? f.trim() : String(f?.title || f?.name || "").trim();
+        if (!title) return null;
+
+        const explicitListingId = typeof f === "object" ? f?.marketplaceListingId || null : null;
+        const matched = explicitListingId
+          ? catalogListings.find((c) => c.id === explicitListingId)
+          : catalogByName.get(title.toLowerCase());
+
+        if (matched) matchedComponents++;
+
+        return {
+          title,
+          componentType: matched
+            ? matched.itemType === "SERVICE"
+              ? "SERVICE"
+              : "PRODUCT"
+            : (typeof f === "object" && f?.componentType ? f.componentType : defaultCompType),
+          marketplaceListingId: matched?.id ?? explicitListingId ?? null,
+          productId: matched?.productId ?? (typeof f === "object" ? f?.productId ?? null : null),
+          quantity: typeof f === "object" && f?.quantity ? Math.max(1, Number(f.quantity)) : 1,
+          unitValue: matched
+            ? Number(matched.finalPrice ?? matched.sellingPrice ?? 0)
+            : typeof f === "object" && f?.unitValue
+              ? Number(f.unitValue)
+              : 0,
+          sortOrder: idx,
+        } as PackageComponentInput;
+      })
+      .filter(Boolean) as PackageComponentInput[];
+
+    const existing = await prisma.storePackage.findFirst({
+      where: {
+        companyId,
+        name: { equals: name, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+
+    const payload: StorePackagePayload = {
+      name,
+      shortDescription: tier?.description || null,
+      description: tier?.description || null,
+      packageType,
+      basePrice: price,
+      currency,
+      vertical,
+      durationLabel: tier?.duration || null,
+      validityDays: tier?.validityDays ? Number(tier.validityDays) : 90,
+      inventoryMode: packageType === "PRODUCT_BUNDLE" ? "DEDUCT_COMPONENTS" : "NONE",
+      fulfillmentType: packageType === "PRODUCT_BUNDLE" ? "DELIVERY" : "ON_SITE",
+      bookingRequired: Boolean(tier?.bookingRequired ?? packageType !== "PRODUCT_BUNDLE"),
+      subscriptionInterval:
+        tier?.frequency === "Monthly"
+          ? "MONTHLY"
+          : tier?.frequency === "Yearly"
+            ? "YEARLY"
+            : null,
+      inclusions: components.map((c) => c.title),
+      isFeatured: Boolean(tier?.isFeatured),
+      isPublished: true,
+      status: tier?.isFeatured ? "FEATURED" : "ACTIVE",
+      sortOrder: i,
+      components,
+    };
+
+    if (existing) {
+      await updateStorePackage(existing.id, companyId, payload, options.actorUserId);
+      updated++;
+    } else {
+      await createStorePackage(companyId, payload, options.actorUserId);
+      created++;
+    }
+  }
+
+  return { created, updated, matchedComponents };
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLiveStorePackages } from "@/hooks/useLiveStorePackages";
+
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { EditableElement } from '@/components/site/EditableElement';
@@ -61,8 +63,9 @@ export default function PricingAndStatsSection({ stats, pricingTiers }: any) {
         { name: "COUTURE", monthlyPrice: 199, isFeatured: false, features: ["Unlimited garments", "Same-day priority", "Master tailor repairs", "Custom garment bags"] },
     ];
 
+    const { livePackages } = useLiveStorePackages();
     const normalizedStats = stats && stats.length > 0 ? stats : sampleStats;
-    const tiers = pricingTiers && pricingTiers.length > 0 ? pricingTiers : defaultPricingTiers;
+    const tiers = livePackages.length > 0 ? livePackages : (pricingTiers && pricingTiers.length > 0 ? pricingTiers : defaultPricingTiers);
 
     return (
         <section className="relative py-24 lg:py-40 bg-white dark:bg-[#080a0c] overflow-hidden transition-colors duration-700">
