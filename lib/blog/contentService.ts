@@ -14,6 +14,7 @@ import prisma from "@/server/db/prismadb";
 import { BlogStatus } from "@prisma/client";
 import { cacheDel } from "@/lib/cache";
 import { revalidateTag } from "next/cache";
+import { sanitizeArticleHtml } from "./sanitize";
 
 export function computeReadingMetrics(htmlOrText: string): { wordCount: number; readingTimeMinutes: number } {
   const plain = (htmlOrText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -38,6 +39,8 @@ export async function invalidateBlogCaches(companyId: string, slug?: string) {
     await cacheDel(`tenant:${companyId}:get-all-blogs:*`);
     await cacheDel(`tenant:${companyId}:post-blog:*`);
     await cacheDel(`tenant:${companyId}:blog:*`);
+    // Public blog detail page caches by company.id (and optionally slug)
+    await cacheDel(`public:blog-detail:${companyId}:*`);
     if (slug) {
       await cacheDel(`public:blog-detail:${slug}:*`);
     }
@@ -84,7 +87,13 @@ export interface UpsertBlogInput {
   currency?: string;
   media?: any;
   blocks?: any;
-  seo?: { title?: string | null; description?: string | null; keywords?: string[] } | null;
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+    keywords?: string[];
+    ogImage?: string | null;
+    noIndex?: boolean;
+  } | null;
   aiAssisted?: boolean;
   aiModelUsed?: string | null;
   changeSummary?: string;
@@ -135,8 +144,9 @@ export async function upsertBlog(input: UpsertBlogInput) {
     actorRole,
   } = input;
 
+  const sanitizedContent = sanitizeArticleHtml(content || "");
   const cleanSlug = slugifyTitle(input.slug || title);
-  const { wordCount, readingTimeMinutes } = computeReadingMetrics(content);
+  const { wordCount, readingTimeMinutes } = computeReadingMetrics(sanitizedContent);
   const now = new Date();
 
   const parsedScheduledAt = scheduledAt ? new Date(scheduledAt) : null;
@@ -148,7 +158,7 @@ export async function upsertBlog(input: UpsertBlogInput) {
     companyId,
     title: title.trim(),
     slug: cleanSlug,
-    content,
+    content: sanitizedContent,
     excerpt: excerpt ?? null,
     previewExcerpt: previewExcerpt ?? excerpt ?? null,
     coverImage: coverImage ?? null,
@@ -192,6 +202,17 @@ export async function upsertBlog(input: UpsertBlogInput) {
       throw new Error("Blog not found or access denied for this tenant");
     }
 
+    // Prevent unique constraint (P2002) crash if edited slug collides with another article
+    if (cleanSlug !== existing.slug) {
+      const slugConflict = await prisma.blog.findFirst({
+        where: { companyId, slug: cleanSlug, id: { not: id } },
+        select: { id: true },
+      });
+      if (slugConflict) {
+        baseData.slug = `${cleanSlug}-${Date.now().toString(36)}`;
+      }
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const saved = await tx.blog.update({
         where: { id },
@@ -206,12 +227,16 @@ export async function upsertBlog(input: UpsertBlogInput) {
                     title: seo.title || null,
                     description: seo.description || null,
                     keywords: Array.isArray(seo.keywords) ? seo.keywords : [],
+                    ogImage: seo.ogImage || null,
+                    noIndex: Boolean(seo.noIndex),
                     companyId,
                   },
                   update: {
                     title: seo.title ?? undefined,
                     description: seo.description ?? undefined,
                     keywords: Array.isArray(seo.keywords) ? seo.keywords : undefined,
+                    ogImage: seo.ogImage !== undefined ? seo.ogImage || null : undefined,
+                    noIndex: seo.noIndex !== undefined ? Boolean(seo.noIndex) : undefined,
                   },
                 },
               }
@@ -277,6 +302,8 @@ export async function upsertBlog(input: UpsertBlogInput) {
                 title: seo.title || null,
                 description: seo.description || null,
                 keywords: Array.isArray(seo.keywords) ? seo.keywords : [],
+                ogImage: seo.ogImage || null,
+                noIndex: Boolean(seo.noIndex),
                 companyId,
               },
             }
@@ -354,7 +381,7 @@ export async function autosaveBlog(params: {
     };
   }
 
-  const nextContent = content !== undefined ? content : existing.content;
+  const nextContent = content !== undefined ? sanitizeArticleHtml(content) : existing.content;
   const { wordCount, readingTimeMinutes } = computeReadingMetrics(nextContent);
 
   const saved = await prisma.$transaction(async (tx) => {
@@ -362,7 +389,7 @@ export async function autosaveBlog(params: {
       where: { id: blogId },
       data: {
         ...(title !== undefined ? { title: title.trim() } : {}),
-        ...(content !== undefined ? { content } : {}),
+        ...(content !== undefined ? { content: nextContent } : {}),
         ...(excerpt !== undefined ? { excerpt } : {}),
         ...(blocks !== undefined ? { blocks } : {}),
         wordCount,

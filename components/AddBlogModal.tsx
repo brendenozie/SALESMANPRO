@@ -1,11 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import Modal from "./Modal";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   CheckCircleIcon,
   XMarkIcon,
   DocumentTextIcon,
@@ -14,42 +11,84 @@ import {
   MagnifyingGlassIcon,
   SparklesIcon,
   LockClosedIcon,
-  KeyIcon,
   EyeIcon,
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
+  GlobeAltIcon,
+  ClockIcon,
+  ArrowPathIcon,
+  ExclamationTriangleIcon,
+  ClipboardDocumentIcon,
+  PlusIcon,
+  PaperAirplaneIcon,
+  AdjustmentsHorizontalIcon,
+  ChartBarIcon,
 } from "@heroicons/react/24/outline";
 import dynamic from "next/dynamic";
-import CategoryPicker from "./CategoryPicker";
 import ImageUploader, { UnifiedMediaItem } from "./ImageUploader";
 import MediaLibraryPickerModal, { PickedMediaAsset } from "./MediaLibraryPickerModal";
 import { uploadSingleMedia } from "@/lib/media/unifiedUploadEngine";
 import { sanitizeArticleHtml } from "@/lib/blog/sanitize";
-import Stepper from "./Stepper";
 
-// Load the new package dynamically, no SSR
+// Load ReactQuill dynamically without SSR
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 import "react-quill-new/dist/quill.snow.css";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-const modules = {
+const QUILL_MODULES = {
   toolbar: [
     [{ header: [1, 2, 3, false] }],
     ["bold", "italic", "underline", "strike"],
+    [{ align: [] }],
     [{ list: "ordered" }, { list: "bullet" }],
-    ["link", "blockquote", "code-block"],
+    ["blockquote", "code-block"],
+    ["link", "video"],
     ["clean"],
   ],
 };
 
-const STEP_LABELS: Record<number, string> = {
-  1: "Categorization",
-  2: "Content Details",
-  3: "Media Assets",
-  4: "SEO & Meta",
-  5: "Review & Publish",
-};
+type WorkspaceArea = "content" | "publishing" | "optimization";
+
+type SellyTaskId =
+  | "OUTLINE"
+  | "DRAFT"
+  | "HEADLINES"
+  | "SUMMARY"
+  | "PROOFREAD"
+  | "SEO_META"
+  | "SOCIAL_CAPTIONS"
+  | "ALT_TEXT"
+  | "TRANSLATE";
+
+const SELLY_TASKS: Array<{ id: SellyTaskId; label: string; desc: string }> = [
+  { id: "OUTLINE", label: "Outline", desc: "Structured H2/H3 outline from title" },
+  { id: "DRAFT", label: "Draft Article", desc: "Full HTML draft from your title" },
+  { id: "HEADLINES", label: "Headlines", desc: "5 engaging title ideas" },
+  { id: "SUMMARY", label: "Excerpt", desc: "Concise 2-sentence summary" },
+  { id: "PROOFREAD", label: "Improve Clarity", desc: "Grammar, tone & readability edits" },
+  { id: "SEO_META", label: "SEO Metadata", desc: "SEO title, description & keywords" },
+  { id: "SOCIAL_CAPTIONS", label: "Social Posts", desc: "LinkedIn, X, FB, IG & WhatsApp copy" },
+  { id: "ALT_TEXT", label: "Image Alt Text", desc: "Accessible cover image description" },
+  { id: "TRANSLATE", label: "Translate", desc: "Translate article preserving HTML" },
+];
+
+function slugify(value: string): string {
+  return (value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function computeClientReadingStats(html: string): { words: number; minutes: number } {
+  const plain = (html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (!plain) return { words: 0, minutes: 1 };
+  const words = plain.split(" ").filter(Boolean).length;
+  return { words, minutes: Math.max(1, Math.ceil(words / 200)) };
+}
 
 export async function uploadFiles(
   files: File[],
@@ -78,7 +117,7 @@ export async function uploadFiles(
         contentType: result.contentType,
       };
     } catch (err) {
-      console.error("❌ Upload error:", err);
+      console.error("Upload error:", err);
       throw err;
     }
   });
@@ -105,68 +144,197 @@ export default function AddEditBlogModal({
   companySlug,
   onSuccess,
 }: AddEditBlogModalProps) {
-  const totalSteps = Object.keys(STEP_LABELS).length;
-  const [step, setStep] = useState(1);
+  const [activeArea, setActiveArea] = useState<WorkspaceArea>("content");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialData?.slug));
+  const [showCoverUploader, setShowCoverUploader] = useState(false);
+
+  // Preview & Media Library
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
+  const [mediaPickerTarget, setMediaPickerTarget] = useState<"cover" | "inline" | "og" | null>(null);
+  const [inlineUploading, setInlineUploading] = useState(false);
+  const inlineFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Structured Product-Embed Blocks (Blog.blocks)
+  const [productSearch, setProductSearch] = useState("");
+  const [productResults, setProductResults] = useState<any[]>([]);
+  const [productSearching, setProductSearching] = useState(false);
+
+  // Selly AI Copilot state
+  const [showSelly, setShowSelly] = useState(false);
+  const [sellyBusy, setSellyBusy] = useState(false);
+  const [sellyTone, setSellyTone] = useState("professional");
+  const [sellyLanguage, setSellyLanguage] = useState("Swahili");
+  const [sellyTask, setSellyTask] = useState<SellyTaskId | null>(null);
+  const [sellyOutput, setSellyOutput] = useState<string>("");
+  const [sellyError, setSellyError] = useState<string | null>(null);
+  const [sellyUsed, setSellyUsed] = useState(Boolean(initialData?.aiAssisted));
+  const [sellyModel, setSellyModel] = useState<string | null>(initialData?.aiModelUsed || null);
+
+  // Chip inputs
+  const [tagInput, setTagInput] = useState("");
+  const [customCategoryInput, setCustomCategoryInput] = useState("");
+  const [keywordInput, setKeywordInput] = useState("");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 1. Find the parent category first to avoid duplicate searches and crashes
-  const initialCategory = categoriesData.find(
-    (c) => c.displayName === initialData.category || c.id === initialData.category
-  ) || null;
+  // Resolve initial categories cleanly (supports string[], legacy category string, or StoreCategory objects)
+  const initialCategoriesList: string[] = useMemo(() => {
+    const set = new Set<string>();
+    if (Array.isArray(initialData?.categories)) {
+      initialData.categories.forEach((c: any) => {
+        if (typeof c === "string" && c.trim()) set.add(c.trim());
+      });
+    }
+    if (typeof initialData?.category === "string" && initialData.category.trim()) {
+      set.add(initialData.category.trim());
+    }
+    return Array.from(set);
+  }, [initialData]);
 
-  // 2. Find the subcategory safely from the resolved parent category
-  const initialSubCategory = initialCategory
-    ? initialCategory.subcategories?.find(
-      (sc: any) => sc.name === initialData.subCategory || sc.id === initialData.subCategory
-    ) || null
-    : null;
+  const initialAuthorString =
+    typeof initialData?.author === "string"
+      ? initialData.author
+      : initialData?.author?.name || initialData?.authorName || "";
 
-  // 3. Initialize your useState hook
   const [formData, setFormData] = useState<any>({
-    id: initialData.id || "",
-    title: initialData.title || "",
-    slug: initialData.slug || "",
-    excerpt: initialData.excerpt || "",
-    content: initialData.content || "",
-    isFeature: initialData.isFeature || false,
-    isPremium: initialData.isPremium ?? initialData.requiresSubscription ?? false,
-    price: initialData.price ?? 0,
-    currency: initialData.currency || "KES",
-    previewExcerpt: initialData.previewExcerpt || initialData.excerpt || "",
-    requiresSubscription: initialData.requiresSubscription || initialData.isPremium || false,
-    subscriptionTier: initialData.subscriptionTier || "premium",
-    status: initialData.status || "DRAFT",
-    categories: initialData.categories || [],
-    tags: initialData.tags || [],
-    coverImage: initialData.coverImage || "",
-    seoTitle: initialData.seo?.title || "",
-    seoDescription: initialData.seo?.description || "",
-    metaKeywords: initialData.seo?.keywords || [],
-    category: initialCategory,
-    subCategory: initialSubCategory,
-    brand: initialData.brand || null,
+    id: initialData?.id || "",
+    title: initialData?.title || "",
+    slug: initialData?.slug || "",
+    excerpt: initialData?.excerpt || "",
+    content: initialData?.content || "",
+    isFeature: Boolean(initialData?.isFeature),
+    isPremium: Boolean(initialData?.isPremium ?? initialData?.requiresSubscription ?? false),
+    price: initialData?.price ?? 0,
+    currency: initialData?.currency || "KES",
+    previewExcerpt: initialData?.previewExcerpt || initialData?.excerpt || "",
+    requiresSubscription: Boolean(initialData?.requiresSubscription || initialData?.isPremium),
+    subscriptionTier: initialData?.subscriptionTier || "premium",
+    status: initialData?.status || "DRAFT",
+    visibility: initialData?.visibility || "PUBLIC",
+    categories: initialCategoriesList,
+    subCategory: typeof initialData?.subCategory === "string" ? initialData.subCategory : initialData?.subCategory?.name || "",
+    tags: Array.isArray(initialData?.tags) ? initialData.tags : [],
+    coverImage: initialData?.coverImage || "",
+    coverAlt: initialData?.media?.coverAlt || "",
+    seoTitle: initialData?.seo?.title || "",
+    seoDescription: initialData?.seo?.description || "",
+    metaKeywords: Array.isArray(initialData?.seo?.keywords) ? initialData.seo.keywords : [],
+    ogImage: initialData?.seo?.ogImage || "",
+    noIndex: Boolean(initialData?.seo?.noIndex),
+    blocks: Array.isArray(initialData?.blocks) ? initialData.blocks : [],
     companyId: companyId,
-    author: initialData.author || initialData.authorName || "Admin",
-    articleType: initialData.articleType || "ARTICLE",
-    scheduledAt: initialData.scheduledAt ? new Date(initialData.scheduledAt).toISOString().slice(0, 16) : "",
-    canonicalUrl: initialData.canonicalUrl || "",
+    author: initialAuthorString || "Editorial Team",
+    articleType: initialData?.articleType || "ARTICLE",
+    scheduledAt: initialData?.scheduledAt
+      ? new Date(initialData.scheduledAt).toISOString().slice(0, 16)
+      : "",
+    canonicalUrl: initialData?.canonicalUrl || "",
   });
 
-  const versionRef = useRef<number>(Number(initialData.version || 1));
-  const [versionConflict, setVersionConflict] = useState<string | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
-  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
-  const [mediaPickerTarget, setMediaPickerTarget] = useState<"cover" | "inline" | null>(null);
+  // Cleanly initialize images without the legacy `[[]]` bug
+  const [images, setImages] = useState<UnifiedMediaItem[]>(() => {
+    if (Array.isArray(initialData?.images) && initialData.images.length > 0) {
+      return initialData.images
+        .filter((img: any) => img && (img.url || img.coverPreviewUrl))
+        .map((img: any, idx: number) => ({
+          id: img.id || `server-img-${idx}`,
+          title: img.title || initialData?.title || "Cover Image",
+          author: initialAuthorString || "Author",
+          url: img.url || img.coverPreviewUrl,
+          coverPreviewUrl: img.url || img.coverPreviewUrl,
+          source: "server" as const,
+        }));
+    }
+    if (initialData?.coverImage) {
+      return [
+        {
+          id: "server-cover-0",
+          title: initialData?.title || "Cover Image",
+          author: initialAuthorString || "Author",
+          url: initialData.coverImage,
+          coverPreviewUrl: initialData.coverImage,
+          source: "server" as const,
+        },
+      ];
+    }
+    return [];
+  });
 
-  const draftKey = `salesmanpro_blog_draft_${companyId || "default"}_${initialData.id || "new"}`;
+  const [isDirty, setIsDirty] = useState(false);
+  const versionRef = useRef<number>(Number(initialData?.version || 1));
+  const [versionConflict, setVersionConflict] = useState<string | null>(null);
+  const draftKey = `salesmanpro_blog_draft_${companyId || "default"}_${initialData?.id || "new"}`;
   const [autosavedAt, setAutosavedAt] = useState<string | null>(null);
   const [recoveredDraft, setRecoveredDraft] = useState<any | null>(null);
 
+  const availableCategories: string[] = useMemo(() => {
+    const names = new Set<string>();
+    (categoriesData || []).forEach((c: any) => {
+      const label = typeof c === "string" ? c : c?.displayName || c?.name;
+      if (label && label.trim()) names.add(label.trim());
+    });
+    (formData.categories || []).forEach((c: string) => {
+      if (c && c.trim()) names.add(c.trim());
+    });
+    return Array.from(names);
+  }, [categoriesData, formData.categories]);
+
+  const readingStats = useMemo(() => computeClientReadingStats(formData.content), [formData.content]);
+  const activeCoverUrl = images[0]?.coverPreviewUrl || images[0]?.url || formData.coverImage || "";
+
+  // Body scroll lock & beforeunload unsaved-changes guard
+  useEffect(() => {
+    if (!show) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [show, isDirty]);
+
+  const requestClose = useCallback(() => {
+    if (isDirty && !isSubmitting) {
+      setShowCloseConfirm(true);
+    } else {
+      onClose();
+    }
+  }, [isDirty, isSubmitting, onClose]);
+
+  // Escape key handler
+  useEffect(() => {
+    if (!show) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (mediaPickerTarget) {
+          setMediaPickerTarget(null);
+        } else if (showCloseConfirm) {
+          setShowCloseConfirm(false);
+        } else {
+          requestClose();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [show, mediaPickerTarget, showCloseConfirm, requestClose]);
+
+  // Check for unsaved localStorage draft
   useEffect(() => {
     if (!show || typeof window === "undefined") return;
     try {
@@ -177,34 +345,31 @@ export default function AddEditBlogModal({
           setRecoveredDraft(parsed);
         }
       }
-    } catch { }
+    } catch {}
   }, [show, draftKey]);
 
+  // Full-state localStorage autosave (1.5s debounce)
   useEffect(() => {
-    if (!show || typeof window === "undefined") return;
+    if (!show || !isDirty || typeof window === "undefined") return;
     if (!formData.title && !formData.content) return;
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(
           draftKey,
           JSON.stringify({
-            title: formData.title,
-            slug: formData.slug,
-            excerpt: formData.excerpt,
-            content: formData.content,
-            articleType: formData.articleType,
+            ...formData,
             savedAt: new Date().toISOString(),
           })
         );
         setAutosavedAt(new Date().toLocaleTimeString());
-      } catch { }
+      } catch {}
     }, 1500);
     return () => clearTimeout(timer);
-  }, [show, draftKey, formData.title, formData.slug, formData.excerpt, formData.content, formData.articleType]);
+  }, [show, isDirty, draftKey, formData]);
 
-  // Server-side autosave with optimistic concurrency when editing an existing article
+  // Server-side autosave with optimistic concurrency (6s debounce on existing articles)
   useEffect(() => {
-    if (!show || !formData.id || !companySlug) return;
+    if (!show || !isDirty || !formData.id || !companySlug) return;
     if (!formData.title && !formData.content) return;
     const timer = setTimeout(async () => {
       try {
@@ -220,7 +385,9 @@ export default function AddEditBlogModal({
           }),
         });
         if (res.status === 409) {
-          setVersionConflict("Another editor modified this article. Saving will overwrite newer changes unless you reload.");
+          setVersionConflict(
+            "Another editor updated this article. Reload latest changes or save to overwrite."
+          );
           return;
         }
         if (res.ok) {
@@ -236,94 +403,290 @@ export default function AddEditBlogModal({
       }
     }, 6000);
     return () => clearTimeout(timer);
-  }, [show, formData.id, companySlug, formData.title, formData.content, formData.excerpt]);
+  }, [show, isDirty, formData.id, companySlug, formData.title, formData.content, formData.excerpt]);
 
-  const [images, setImages] = useState<UnifiedMediaItem[]>(
-    formData?.images?.map((img: any, idx: number) => ({
-      index: idx,
-      url: img.url,
-      source: "server",
-    })) || [formData.coverImage ? { index: 0, url: formData.coverImage, source: "server" } : []]
-  );
+  const reloadLatestFromServer = async () => {
+    if (!formData.id || !companySlug) return;
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blogs/${formData.id}`);
+      const data = await res.json();
+      if (res.ok && data?.blog) {
+        versionRef.current = Number(data.blog.version || 1);
+        setFormData((prev: any) => ({
+          ...prev,
+          title: data.blog.title || prev.title,
+          content: data.blog.content || prev.content,
+          excerpt: data.blog.excerpt || prev.excerpt,
+          status: data.blog.status || prev.status,
+        }));
+        setVersionConflict(null);
+        setSuccessBanner("Reloaded latest server version.");
+        setTimeout(() => setSuccessBanner(null), 3500);
+      }
+    } catch {
+      setErrorBanner("Could not reload latest version from server.");
+    }
+  };
+
+  const updateField = (name: string, value: any) => {
+    setIsDirty(true);
+    setErrorBanner(null);
+    setFormData((prev: any) => {
+      const next = { ...prev, [name]: value };
+      if (name === "title" && !slugManuallyEdited) {
+        next.slug = slugify(value);
+      }
+      return next;
+    });
+  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value, type } = e.target;
-    setFormData((prev: any) => ({
-      ...prev,
-      [name]:
-        type === "checkbox"
-          ? (e.target as HTMLInputElement).checked
-          : name === "tags" || name === "categories"
-            ? value
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-            : value,
-    }));
+    if (name === "slug") setSlugManuallyEdited(true);
+    updateField(name, type === "checkbox" ? (e.target as HTMLInputElement).checked : value);
   };
 
-  const handleQuillChange = (value: string) => {
-    setFormData((prev: any) => ({ ...prev, content: value }));
+  const toggleCategory = (catName: string) => {
+    const exists = (formData.categories || []).includes(catName);
+    const next = exists
+      ? formData.categories.filter((c: string) => c !== catName)
+      : [...(formData.categories || []), catName];
+    updateField("categories", next);
   };
 
-  const isStepValid = useMemo(() => {
-    if (step === 1) return formData.category && formData.subCategory;
-    if (step === 2) return formData.title && formData.content.length > 20;
-    if (step === 3) return images.length > 0;
-    if (step === 4) return formData.seoTitle && formData.seoDescription;
-    return true;
-  }, [step, formData, images]);
+  const addCustomCategory = () => {
+    const trimmed = customCategoryInput.trim();
+    if (!trimmed) return;
+    if (!(formData.categories || []).includes(trimmed)) {
+      updateField("categories", [...(formData.categories || []), trimmed]);
+    }
+    setCustomCategoryInput("");
+  };
 
-  const handleSubmit = async () => {
+  const addTagChip = (raw: string) => {
+    const parts = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+    const merged = Array.from(new Set([...(formData.tags || []), ...parts]));
+    updateField("tags", merged);
+    setTagInput("");
+  };
+
+  const addKeywordChip = (raw: string) => {
+    const parts = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+    const merged = Array.from(new Set([...(formData.metaKeywords || []), ...parts]));
+    updateField("metaKeywords", merged);
+    setKeywordInput("");
+  };
+
+  const searchStoreProducts = async (query: string) => {
+    setProductSearching(true);
+    try {
+      const qs = new URLSearchParams({ limit: "8" });
+      if (query.trim()) qs.set("search", query.trim());
+      const res = await fetch(`/api/admin/products?${qs.toString()}`);
+      const data = await res.json();
+      const list = data?.data?.products || data?.data?.items || data?.products || data?.data || [];
+      setProductResults(Array.isArray(list) ? list : []);
+    } catch {
+      setProductResults([]);
+    } finally {
+      setProductSearching(false);
+    }
+  };
+
+  const addProductEmbedBlock = (prod: any) => {
+    const existingBlocks = Array.isArray(formData.blocks) ? formData.blocks : [];
+    if (existingBlocks.some((b: any) => b?.type === "PRODUCT_EMBED" && b.productId === prod.id)) {
+      return;
+    }
+    const firstImg = Array.isArray(prod.images)
+      ? typeof prod.images[0] === "string"
+        ? prod.images[0]
+        : prod.images[0]?.url || prod.images[0]?.coverPreviewUrl || null
+      : prod.image || null;
+    const block = {
+      id: `prod-${prod.id}-${Date.now()}`,
+      type: "PRODUCT_EMBED",
+      productId: prod.id,
+      title: prod.name || prod.title || "Store Product",
+      price: Number(prod.sellingPrice ?? prod.price ?? 0),
+      currency: prod.currency || formData.currency || "KES",
+      image: firstImg,
+      ctaLabel: "View & Buy",
+    };
+    updateField("blocks", [...existingBlocks, block]);
+  };
+
+  const handleDirectInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (!files.length) return;
+    setInlineUploading(true);
+    setErrorBanner(null);
+    try {
+      const uploaded = await uploadFiles(files, "image", undefined, companyId);
+      const htmlFragments = uploaded
+        .map((u, idx) => {
+          const safeAlt = (files[idx]?.name?.replace(/\.[^.]+$/, "") || formData.title || "Article image").replace(/"/g, "&quot;");
+          return `<p><img src="${u.url}" alt="${safeAlt}" /></p>`;
+        })
+        .join("");
+      updateField("content", `${formData.content || ""}${htmlFragments}`);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to upload inline image.");
+    } finally {
+      setInlineUploading(false);
+    }
+  };
+
+  // Run Selly AI task (non-destructive: displays preview for explicit user approval)
+  const runSellyTask = async (task: SellyTaskId) => {
+    if (!companySlug) {
+      setSellyError("Store context unavailable for AI assistant.");
+      return;
+    }
+    if (!formData.title && !formData.content) {
+      setSellyError("Enter a title or some content first so Selly has context.");
+      return;
+    }
+    setSellyBusy(true);
+    setSellyError(null);
+    setSellyTask(task);
+    try {
+      const targetId = formData.id || "new";
+      const res = await fetch(`/api/admin/${companySlug}/blogs/${targetId}/ai`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task,
+          title: formData.title,
+          topic: formData.title || formData.excerpt,
+          content: formData.content,
+          tone: sellyTone,
+          targetLanguage: sellyLanguage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Selly AI request failed");
+      }
+      setSellyOutput(typeof data.output === "string" ? data.output : JSON.stringify(data.output, null, 2));
+      setSellyUsed(true);
+      if (data.modelUsed) setSellyModel(data.modelUsed);
+    } catch (err: any) {
+      setSellyError(err?.message || "Selly AI request failed.");
+    } finally {
+      setSellyBusy(false);
+    }
+  };
+
+  const applySellyOutputToSeo = () => {
+    try {
+      const cleaned = sellyOutput.replace(/```json|```/gi, "").trim();
+      const parsed = JSON.parse(cleaned);
+      if (parsed.metaTitle) updateField("seoTitle", String(parsed.metaTitle));
+      if (parsed.metaDescription) updateField("seoDescription", String(parsed.metaDescription));
+      if (Array.isArray(parsed.keywords)) updateField("metaKeywords", parsed.keywords.map(String));
+      setSuccessBanner("Applied Selly SEO suggestions to Optimization fields.");
+      setTimeout(() => setSuccessBanner(null), 3500);
+    } catch {
+      setSellyError("Could not parse structured SEO JSON. Copy manually from the output.");
+    }
+  };
+
+  const handleSubmit = async (overrideStatus?: string) => {
+    setErrorBanner(null);
+    const targetStatus = overrideStatus || formData.status || "DRAFT";
+
+    if (!formData.title?.trim()) {
+      setActiveArea("content");
+      setErrorBanner("Please enter a post title before saving.");
+      return;
+    }
+
+    const plainTextLen = (formData.content || "").replace(/<[^>]+>/g, " ").trim().length;
+    if (targetStatus !== "DRAFT" && plainTextLen < 20) {
+      setActiveArea("content");
+      setErrorBanner("Please write at least 20 characters of content before publishing or scheduling.");
+      return;
+    }
+
+    if (targetStatus === "SCHEDULED" && !formData.scheduledAt) {
+      setActiveArea("publishing");
+      setErrorBanner("Please select a scheduled publication date and time.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const newImageItems = images.filter((i) => i.source === "local" && i.file);
+      const validImages = (images || []).filter((i) => i && (i.url || i.file));
+      const newImageItems = validImages.filter((i) => i.source === "local" && i.file);
 
-      const uploadImagePromises = newImageItems.map((item) =>
-        uploadFiles([item.file!], "image").then((result) => ({
-          id: item.id,
-          url: result[0].url,
-        }))
+      const uploadedImages = await Promise.all(
+        newImageItems.map((item) =>
+          uploadFiles([item.file!], "image", undefined, companyId).then((result) => ({
+            id: item.id,
+            url: result[0].url,
+          }))
+        )
       );
-
-      const [uploadedImages] = await Promise.all([Promise.all(uploadImagePromises)]);
       const imageUrlMap = new Map(uploadedImages.map((i) => [i.id, i.url]));
 
-      const finalImageUrls = images
+      const finalImageUrls = validImages
         .map((img) => (img.source === "server" ? img.url : imageUrlMap.get(img.id)!))
         .filter(Boolean);
 
+      const resolvedCategories = Array.isArray(formData.categories) ? formData.categories.filter(Boolean) : [];
+      const primaryCategory = resolvedCategories[0] || null;
+
       const payload = {
-        id: formData.id,
-        title: formData.title,
-        slug: formData.slug,
-        excerpt: formData.excerpt,
-        content: formData.content,
-        isFeature: formData.isFeature,
-        isPremium: !!formData.isPremium || !!formData.requiresSubscription,
+        id: formData.id || undefined,
+        title: formData.title.trim(),
+        slug: formData.slug?.trim() || slugify(formData.title),
+        excerpt: formData.excerpt?.trim() || "",
+        content: formData.content || "",
+        isFeature: Boolean(formData.isFeature),
+        isPremium: Boolean(formData.isPremium || formData.requiresSubscription),
         price: parseFloat(formData.price) || 0,
         currency: formData.currency || "KES",
-        previewExcerpt: formData.previewExcerpt || formData.excerpt,
-        requiresSubscription: formData.requiresSubscription || formData.isPremium,
-        subscriptionTier: formData.requiresSubscription || formData.isPremium ? (formData.subscriptionTier || "premium") : "free",
-        status: formData.status,
-        categories: formData.category?.displayName ? [formData.category.displayName] : [],
-        tags: formData.tags,
+        previewExcerpt: formData.previewExcerpt || formData.excerpt || "",
+        requiresSubscription: Boolean(formData.requiresSubscription || formData.isPremium),
+        subscriptionTier:
+          formData.requiresSubscription || formData.isPremium
+            ? formData.subscriptionTier || "premium"
+            : "free",
+        status: targetStatus,
+        visibility: formData.visibility || "PUBLIC",
+        categories: resolvedCategories,
+        tags: Array.isArray(formData.tags) ? formData.tags : [],
         coverImage: finalImageUrls[0] || formData.coverImage || null,
-        category: formData.category.displayName || null,
-        subCategory: formData.subCategory.name || null,
+        media: formData.coverAlt ? { coverAlt: formData.coverAlt } : undefined,
+        category: primaryCategory,
+        subCategory: formData.subCategory || null,
         seo: {
-          title: formData.seoTitle,
-          description: formData.seoDescription,
-          keywords: formData.metaKeywords,
+          title: formData.seoTitle?.trim() || formData.title.trim(),
+          description: formData.seoDescription?.trim() || formData.excerpt?.trim() || "",
+          keywords: Array.isArray(formData.metaKeywords) ? formData.metaKeywords.filter(Boolean) : [],
+          ogImage: formData.ogImage?.trim() || null,
+          noIndex: Boolean(formData.noIndex),
         },
-        companyId: formData.companyId,
-        author: formData.author,
-        articleType: formData.articleType,
-        scheduledAt: formData.scheduledAt || undefined,
-        canonicalUrl: formData.canonicalUrl || undefined,
+        blocks: Array.isArray(formData.blocks) ? formData.blocks : [],
+        companyId: formData.companyId || companyId,
+        author: formData.author?.trim() || "Editorial Team",
+        articleType: formData.articleType || "ARTICLE",
+        scheduledAt: targetStatus === "SCHEDULED" ? formData.scheduledAt || undefined : undefined,
+        canonicalUrl: formData.canonicalUrl?.trim() || undefined,
+        aiAssisted: sellyUsed,
+        aiModelUsed: sellyModel || undefined,
       };
 
       const res = await fetch(`${apiBaseUrl}/admin/post-blog`, {
@@ -338,408 +701,837 @@ export default function AddEditBlogModal({
       if (typeof window !== "undefined") {
         localStorage.removeItem(draftKey);
       }
+      setIsDirty(false);
       onClose();
       onSuccess?.();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Submission failed", error);
-      alert("Failed to submit blog post.");
+      setErrorBanner(error?.message || "Failed to save blog post. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Shared stunning input styles
+  if (!show) return null;
+
+  const primaryCtaLabel =
+    formData.status === "PUBLISHED"
+      ? formData.id
+        ? "Update Published"
+        : "Publish Now"
+      : formData.status === "SCHEDULED"
+        ? "Schedule Post"
+        : formData.status === "ARCHIVED"
+          ? "Archive Post"
+          : "Save Draft";
+
+  const seoTitleLen = (formData.seoTitle || formData.title || "").length;
+  const seoDescLen = (formData.seoDescription || formData.excerpt || "").length;
+
   const inputClass =
-    "w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/60 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 outline-none placeholder-gray-400 dark:placeholder-gray-500 shadow-sm";
-  const labelClass = "block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5";
+    "w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/70 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition outline-none placeholder-gray-400";
+  const labelClass = "block text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400 mb-1.5";
 
   return (
-    <Modal isOpen={show} onClose={onClose} showCloseButton={false}>
-      <div className="bg-white dark:bg-gray-800 w-full max-w-4xl mx-auto h-[90vh] sm:h-[85vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden ring-1 ring-gray-900/5 dark:ring-white/10 transition-colors duration-300">
-
-        {/* Header */}
-        <div className="flex justify-between items-center px-6 py-5 bg-gray-50/80 dark:bg-gray-900/50 backdrop-blur-md border-b border-gray-200 dark:border-gray-700/60 z-20">
-          <div className="flex items-center gap-3">
-            <div className="bg-indigo-100 dark:bg-indigo-500/20 p-2 rounded-lg">
-              <DocumentTextIcon className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="blog-editor-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
+    >
+      <div className="bg-white dark:bg-gray-900 w-full max-w-[1280px] h-full sm:h-[92vh] flex flex-col sm:rounded-2xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-800">
+        {/* TOP WORKSPACE BAR */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-gray-50/90 dark:bg-gray-950/80 border-b border-gray-200 dark:border-gray-800 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="bg-indigo-100 dark:bg-indigo-500/20 p-2 rounded-xl shrink-0">
+              <DocumentTextIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             </div>
-            <div>
-              <h2 className="text-xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                {formData.id ? "Edit Publication" : "Create New Story"}
-              </h2>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-0.5">
-                Step {step} of {totalSteps}: {STEP_LABELS[step]}
-                {autosavedAt ? ` · Autosaved at ${autosavedAt}` : ""}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2
+                  id="blog-editor-title"
+                  className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate"
+                >
+                  {formData.id ? "Edit Article" : "New Article"}
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                  {formData.status}
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                {readingStats.words} words · ~{readingStats.minutes} min read
+                {autosavedAt ? ` · Saved ${autosavedAt}` : isDirty ? " · Unsaved changes" : ""}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          {/* 3-AREA SEGMENTED SWITCHER */}
+          <div className="flex items-center bg-gray-200/70 dark:bg-gray-800 p-1 rounded-xl order-3 lg:order-2 w-full lg:w-auto justify-center">
+            {[
+              { id: "content" as WorkspaceArea, label: "Content", icon: DocumentTextIcon },
+              { id: "publishing" as WorkspaceArea, label: "Publishing", icon: AdjustmentsHorizontalIcon },
+              { id: "optimization" as WorkspaceArea, label: "Optimization", icon: ChartBarIcon },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = !showPreview && activeArea === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setShowPreview(false);
+                    setActiveArea(tab.id);
+                  }}
+                  className={`flex-1 lg:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    active
+                      ? "bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* RIGHT ACTIONS */}
+          <div className="flex items-center gap-2 order-2 lg:order-3">
+            <button
+              type="button"
+              onClick={() => setShowSelly((s) => !s)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                showSelly
+                  ? "bg-violet-600 text-white border-violet-600 shadow-sm"
+                  : "bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800 hover:bg-violet-100"
+              }`}
+              title="Toggle Selly AI Editorial Copilot"
+            >
+              <SparklesIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Ask Selly</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setShowPreview((p) => !p)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                showPreview
+                  ? "bg-indigo-600 text-white border-indigo-600"
+                  : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+              }`}
             >
-              <EyeIcon className="h-4 w-4 text-indigo-500" />
-              {showPreview ? "Back to Editor" : "Preview"}
+              <EyeIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">{showPreview ? "Editor" : "Preview"}</span>
             </button>
+
+            {formData.status !== "DRAFT" && (
+              <button
+                type="button"
+                onClick={() => handleSubmit("DRAFT")}
+                disabled={isSubmitting}
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+              >
+                Save Draft
+              </button>
+            )}
+
             <button
-              onClick={onClose}
-              className="p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+              type="button"
+              onClick={() => handleSubmit()}
+              disabled={isSubmitting}
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm disabled:opacity-50 transition"
             >
-              <XMarkIcon className="h-6 w-6" />
+              {isSubmitting ? (
+                <>
+                  <ArrowPathIcon className="h-4 w-4 animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  <CheckCircleIcon className="h-4 w-4" /> {primaryCtaLabel}
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label="Close editor"
+              className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-200/70 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition"
+            >
+              <XMarkIcon className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        {/* Stepper Area */}
-        <div className="px-8 pt-6 pb-2 border-b border-gray-100 dark:border-gray-800 z-10 bg-white dark:bg-gray-800">
-          <Stepper step={step} stepsForCategory={[1, 2, 3, 4, 5]} STEP_LABELS={STEP_LABELS} />
-          {recoveredDraft && (
-            <div className="mt-3 flex items-center justify-between rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
-              <span>Unsaved local draft found ({recoveredDraft.title || "Untitled"}).</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormData((prev: any) => ({ ...prev, ...recoveredDraft }));
-                    setRecoveredDraft(null);
-                  }}
-                  className="font-bold underline"
-                >
-                  Recover
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof window !== "undefined") localStorage.removeItem(draftKey);
-                    setRecoveredDraft(null);
-                  }}
-                  className="text-amber-600 dark:text-amber-400"
-                >
+        {/* ALERTS & RECOVERY BANNERS */}
+        {(errorBanner || successBanner || recoveredDraft || versionConflict) && (
+          <div className="px-4 sm:px-6 pt-3 space-y-2 shrink-0 bg-white dark:bg-gray-900">
+            {errorBanner && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-200">
+                <span className="flex items-center gap-2 font-medium">
+                  <ExclamationTriangleIcon className="h-4 w-4 shrink-0" /> {errorBanner}
+                </span>
+                <button type="button" onClick={() => setErrorBanner(null)} className="font-bold underline">
                   Dismiss
                 </button>
               </div>
-            </div>
-          )}
-          {versionConflict && (
-            <div className="mt-3 flex items-center justify-between rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-700/40 px-4 py-2 text-xs text-rose-800 dark:text-rose-200">
-              <span>{versionConflict}</span>
-              <button
-                type="button"
-                onClick={() => setVersionConflict(null)}
-                className="font-semibold underline ml-3"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+            {successBanner && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-200">
+                <span className="font-medium">{successBanner}</span>
+                <button type="button" onClick={() => setSuccessBanner(null)} className="font-bold underline">
+                  Dismiss
+                </button>
+              </div>
+            )}
+            {recoveredDraft && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+                <span>Unsaved local draft found ({recoveredDraft.title || "Untitled"}).</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData((prev: any) => ({ ...prev, ...recoveredDraft }));
+                      setIsDirty(true);
+                      setRecoveredDraft(null);
+                    }}
+                    className="font-bold underline"
+                  >
+                    Recover Draft
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined") localStorage.removeItem(draftKey);
+                      setRecoveredDraft(null);
+                    }}
+                    className="opacity-75 hover:opacity-100"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
+            {versionConflict && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-2 text-xs text-rose-800 dark:text-rose-200">
+                <span>{versionConflict}</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={reloadLatestFromServer}
+                    className="font-bold underline"
+                  >
+                    Reload Latest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVersionConflict(null)}
+                    className="opacity-75"
+                  >
+                    Ignore
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* Scrollable Content Body or Live Preview */}
-        <div className="flex-grow overflow-y-auto p-6 sm:p-8 custom-scrollbar relative">
-          {showPreview ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-700">
-                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Live Reader Preview ({previewViewport})
-                </span>
-                <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewViewport("desktop")}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold ${previewViewport === "desktop"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 shadow-sm"
-                        : "text-gray-500"
+        {/* MAIN WORKSPACE BODY + OPTIONAL SELLY SIDEBAR */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 custom-scrollbar">
+            {showPreview ? (
+              /* LIVE STOREFRONT READER PREVIEW */
+              <div className="max-w-4xl mx-auto space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800">
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                    Live Reader Preview ({previewViewport})
+                  </span>
+                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewViewport("desktop")}
+                      className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold ${
+                        previewViewport === "desktop"
+                          ? "bg-white dark:bg-gray-900 text-indigo-600 shadow-sm"
+                          : "text-gray-500"
                       }`}
-                  >
-                    <ComputerDesktopIcon className="h-4 w-4" /> Desktop
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewViewport("mobile")}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold ${previewViewport === "mobile"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 shadow-sm"
-                        : "text-gray-500"
+                    >
+                      <ComputerDesktopIcon className="h-4 w-4" /> Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewViewport("mobile")}
+                      className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold ${
+                        previewViewport === "mobile"
+                          ? "bg-white dark:bg-gray-900 text-indigo-600 shadow-sm"
+                          : "text-gray-500"
                       }`}
-                  >
-                    <DevicePhoneMobileIcon className="h-4 w-4" /> Mobile
-                  </button>
-                </div>
-              </div>
-              <div
-                className={`mx-auto rounded-2xl border border-gray-200 dark:border-gray-700 bg-slate-950 text-slate-200 p-6 sm:p-8 transition-all ${previewViewport === "mobile" ? "max-w-[375px]" : "max-w-3xl"
-                  }`}
-              >
-                <div className="text-[11px] font-mono uppercase tracking-widest text-amber-400 mb-2">
-                  {formData.articleType || "ARTICLE"} · {formData.category?.displayName || "General"}
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
-                  {formData.title || "Untitled Article"}
-                </h1>
-                {formData.excerpt && (
-                  <p className="text-sm text-slate-400 mb-5">{formData.excerpt}</p>
-                )}
-                {(images[0]?.url || formData.coverImage) && (
-                  <img
-                    src={images[0]?.url || formData.coverImage}
-                    alt={formData.title || "Cover"}
-                    className="w-full aspect-video object-cover rounded-xl mb-6 border border-slate-800"
-                  />
-                )}
-                <div
-                  className="prose prose-invert prose-slate max-w-none text-sm leading-relaxed"
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeArticleHtml(
-                      formData.content || "<p>Start writing your article to preview it here...</p>"
-                    ),
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={step}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                className="max-w-3xl mx-auto h-full"
-              >
-                {/* Step 1 */}
-                {step === 1 && (
-                  <div className="space-y-6">
-                    <div className="mb-6">
-                      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                        Where does this belong?
-                      </h3>
-                      <p className="text-gray-500 dark:text-gray-400 text-sm">
-                        Select the appropriate category and subcategory for proper organization.
-                      </p>
-                    </div>
-                    <CategoryPicker
-                      formData={formData}
-                      categories={categoriesData}
-                      filteredBrands={[]}
-                      onCategoryChange={(cat) =>
-                        setFormData((f: any) => ({ ...f, category: cat, subCategory: null, brand: null }))
-                      }
-                      onSubCategoryChange={(sub) =>
-                        setFormData((f: any) => ({ ...f, subCategory: sub }))
-                      }
-                      onBrandChange={(b) => setFormData((f: any) => ({ ...f, brand: b }))}
-                    />
+                    >
+                      <DevicePhoneMobileIcon className="h-4 w-4" /> Mobile
+                    </button>
                   </div>
-                )}
-
-                {/* Step 2 */}
-                {step === 2 && (
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="md:col-span-2">
-                        <label className={labelClass}>Post Title</label>
+                </div>
+                <div
+                  className={`mx-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-slate-950 text-slate-200 p-6 sm:p-10 transition-all ${
+                    previewViewport === "mobile" ? "max-w-[390px]" : "max-w-3xl"
+                  }`}
+                >
+                  <div className="text-[11px] font-mono uppercase tracking-widest text-amber-400 mb-2">
+                    {formData.articleType || "ARTICLE"} · {(formData.categories || [])[0] || "General"} · ~
+                    {readingStats.minutes} min read
+                  </div>
+                  <h1 className="text-2xl sm:text-4xl font-extrabold text-white mb-3 leading-tight">
+                    {formData.title || "Untitled Article"}
+                  </h1>
+                  <div className="text-xs text-slate-400 mb-5">
+                    By <span className="text-slate-200 font-semibold">{formData.author || "Editorial Team"}</span>
+                  </div>
+                  {formData.excerpt && (
+                    <p className="text-sm sm:text-base text-slate-300 mb-6 leading-relaxed">{formData.excerpt}</p>
+                  )}
+                  {activeCoverUrl && (
+                    <img
+                      src={activeCoverUrl}
+                      alt={formData.coverAlt || formData.title || "Cover"}
+                      className="w-full aspect-video object-cover rounded-xl mb-8 border border-slate-800"
+                    />
+                  )}
+                  <div
+                    className="prose prose-invert prose-slate max-w-none text-sm sm:text-base leading-relaxed"
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeArticleHtml(
+                        formData.content || "<p>Start writing your article in the Content tab to preview it here...</p>"
+                      ),
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeArea}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.18 }}
+                  className="max-w-4xl mx-auto"
+                >
+                  {/* ===================== AREA 1: CONTENT ===================== */}
+                  {activeArea === "content" && (
+                    <div className="space-y-6">
+                      {/* Title */}
+                      <div>
                         <input
                           name="title"
                           value={formData.title}
                           onChange={handleChange}
-                          className={inputClass}
-                          placeholder="e.g. The Future of African Tech..."
-                          required
+                          placeholder="Article title..."
+                          className="w-full bg-transparent text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white placeholder-gray-300 dark:placeholder-gray-600 border-b border-gray-200 dark:border-gray-800 pb-3 focus:border-indigo-500 outline-none transition"
                         />
                       </div>
 
+                      {/* Excerpt */}
                       <div>
-                        <label className={labelClass}>URL Slug</label>
-                        <input
-                          name="slug"
-                          value={formData.slug}
+                        <label className={labelClass}>Summary / Excerpt</label>
+                        <textarea
+                          name="excerpt"
+                          value={formData.excerpt}
                           onChange={handleChange}
-                          className={inputClass}
-                          placeholder="the-future-of-african-tech"
-                          required
+                          rows={2}
+                          placeholder="Write a concise 1–2 sentence hook shown on your blog listing cards..."
+                          className={`${inputClass} resize-none`}
                         />
                       </div>
 
-                      <div>
-                        <label className={labelClass}>Tags (Comma separated)</label>
-                        <div className="relative">
-                          <TagIcon className="h-5 w-5 absolute left-3 top-3.5 text-gray-400" />
-                          <input
-                            name="tags"
-                            value={formData.tags.join(", ")}
-                            onChange={handleChange}
-                            className={`${inputClass} pl-10`}
-                            placeholder="tech, innovation, future"
-                          />
+                      {/* Featured Cover Image */}
+                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/50 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
+                            <PhotoIcon className="h-4 w-4 text-indigo-500" /> Featured Cover Image
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setMediaPickerTarget("cover")}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100"
+                            >
+                              Media Library
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowCoverUploader((v) => !v)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-100"
+                            >
+                              {showCoverUploader ? "Hide Uploader" : "Upload New"}
+                            </button>
+                            {activeCoverUrl && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImages([]);
+                                  updateField("coverImage", "");
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {activeCoverUrl && !showCoverUploader && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                            <img
+                              src={activeCoverUrl}
+                              alt={formData.coverAlt || formData.title || "Cover preview"}
+                              className="w-full aspect-video object-cover rounded-xl border border-gray-200 dark:border-gray-700"
+                            />
+                            <div className="sm:col-span-2 space-y-2">
+                              <label className={labelClass}>Cover Image Alt Text (Accessibility & SEO)</label>
+                              <input
+                                name="coverAlt"
+                                value={formData.coverAlt || ""}
+                                onChange={handleChange}
+                                placeholder="Describe what is shown in this cover image..."
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {showCoverUploader && (
+                          <div className="pt-2">
+                            <ImageUploader
+                              images={images}
+                              setImages={(next) => {
+                                setIsDirty(true);
+                                setImages(next);
+                              }}
+                              videos={[]}
+                              setVideos={() => {}}
+                              books={[]}
+                              setBooks={() => {}}
+                              companyId={companyId}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Rich Text Editor */}
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className={`${labelClass} mb-0`}>Article Content</label>
+                          <div className="flex items-center gap-3">
+                            <input
+                              ref={inlineFileRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleDirectInlineImageUpload}
+                            />
+                            <button
+                              type="button"
+                              disabled={inlineUploading}
+                              onClick={() => inlineFileRef.current?.click()}
+                              className="flex items-center gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-indigo-600 disabled:opacity-50"
+                            >
+                              <PhotoIcon className="h-4 w-4" />
+                              {inlineUploading ? "Uploading..." : "Upload Inline Image"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMediaPickerTarget("inline")}
+                              className="flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                            >
+                              <PhotoIcon className="h-4 w-4" /> Insert from Media Library
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700/80 shadow-sm bg-white dark:bg-gray-950 editor-wrapper">
+                          {mounted ? (
+                            <ReactQuill
+                              value={formData.content}
+                              onChange={(val) => updateField("content", val)}
+                              modules={QUILL_MODULES}
+                              theme="snow"
+                              placeholder="Write your story here..."
+                              className="text-gray-900 dark:text-white"
+                            />
+                          ) : (
+                            <div className="h-80 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+                              <span className="text-gray-400 text-sm animate-pulse">Loading Editor...</span>
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <div>
-                        <label className={labelClass}>Content Type</label>
-                        <select
-                          name="articleType"
-                          value={formData.articleType || "ARTICLE"}
-                          onChange={handleChange}
-                          className={inputClass}
-                        >
-                          <option value="ARTICLE">Blog Article</option>
-                          <option value="NEWS">News</option>
-                          <option value="ANNOUNCEMENT">Announcement</option>
-                          <option value="TUTORIAL">Tutorial / Guide</option>
-                          <option value="CASE_STUDY">Case Study</option>
-                          <option value="PRESS_RELEASE">Press Release</option>
-                        </select>
-                      </div>
 
-                      <div>
-                        <label className={labelClass}>Author Display Name</label>
-                        <input
-                          name="author"
-                          value={formData.author || ""}
-                          onChange={handleChange}
-                          className={inputClass}
-                          placeholder="Author name"
-                        />
-                      </div>
-                    </div>
+                      {/* Structured Shoppable Product-Embed Blocks (Blog.blocks) */}
+                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/50 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                              Embedded Shoppable Product Cards ({(formData.blocks || []).filter((b: any) => b?.type === "PRODUCT_EMBED").length})
+                            </div>
+                            <p className="text-[11px] text-gray-500">
+                              Attach live store products that readers can click and purchase directly from this article.
+                            </p>
+                          </div>
+                        </div>
 
-                    <div>
-                      <label className={labelClass}>Short Excerpt</label>
-                      <textarea
-                        name="excerpt"
-                        value={formData.excerpt}
-                        onChange={handleChange}
-                        className={`${inputClass} resize-none`}
-                        rows={3}
-                        placeholder="A brief summary of the article..."
-                      />
-                    </div>
-
-                    <div className="relative">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className={`${labelClass} mb-0`}>Full Content</label>
-                        <button
-                          type="button"
-                          onClick={() => setMediaPickerTarget("inline")}
-                          className="flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                        >
-                          <PhotoIcon className="h-4 w-4" /> Insert Image from Media Library
-                        </button>
-                      </div>
-                      <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700/60 shadow-sm bg-white dark:bg-gray-900 editor-wrapper">
-                        {mounted ? (
-                          <ReactQuill
-                            value={formData.content}
-                            onChange={handleQuillChange}
-                            modules={modules}
-                            theme="snow"
-                            className="text-gray-900 dark:text-white"
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={productSearch}
+                            onChange={(e) => setProductSearch(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                searchStoreProducts(productSearch);
+                              }
+                            }}
+                            placeholder="Search your store products to embed..."
+                            className={inputClass}
                           />
-                        ) : (
-                          <div className="h-64 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-                            <span className="text-gray-400 animate-pulse">Loading Editor...</span>
+                          <button
+                            type="button"
+                            onClick={() => searchStoreProducts(productSearch)}
+                            disabled={productSearching}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 shrink-0"
+                          >
+                            {productSearching ? "Searching..." : "Search"}
+                          </button>
+                        </div>
+
+                        {productResults.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pt-1">
+                            {productResults.map((prod: any) => {
+                              const alreadyAdded = (formData.blocks || []).some(
+                                (b: any) => b?.type === "PRODUCT_EMBED" && b.productId === prod.id
+                              );
+                              return (
+                                <div
+                                  key={prod.id}
+                                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                      {prod.name || prod.title}
+                                    </div>
+                                    <div className="text-[11px] text-gray-500">
+                                      {prod.currency || "KES"} {Number(prod.sellingPrice ?? prod.price ?? 0).toLocaleString()}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={alreadyAdded}
+                                    onClick={() => addProductEmbedBlock(prod)}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 shrink-0"
+                                  >
+                                    {alreadyAdded ? "Embedded" : "+ Embed"}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {(formData.blocks || []).filter((b: any) => b?.type === "PRODUCT_EMBED").length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-gray-200 dark:border-gray-800">
+                            {(formData.blocks || [])
+                              .filter((b: any) => b?.type === "PRODUCT_EMBED")
+                              .map((blk: any) => (
+                                <div
+                                  key={blk.id || blk.productId}
+                                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-indigo-200 dark:border-indigo-900/50"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {blk.image && (
+                                      <img
+                                        src={blk.image}
+                                        alt={blk.title}
+                                        className="w-10 h-10 rounded-lg object-cover shrink-0"
+                                      />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                        {blk.title}
+                                      </div>
+                                      <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                                        {blk.currency || "KES"} {Number(blk.price || 0).toLocaleString()}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateField(
+                                        "blocks",
+                                        (formData.blocks || []).filter((x: any) => x.productId !== blk.productId)
+                                      )
+                                    }
+                                    className="p-1 rounded-lg text-gray-400 hover:text-rose-600"
+                                    aria-label="Remove product embed"
+                                  >
+                                    <XMarkIcon className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              ))}
                           </div>
                         )}
                       </div>
                     </div>
+                  )}
 
-                    {/* Multi-Row Configuration Controls */}
-                    <div className="flex flex-col gap-4 p-5 bg-indigo-50/50 dark:bg-indigo-500/5 border border-indigo-100 dark:border-indigo-500/20 rounded-xl space-y-2">
-                      {/* General Post Feature and Status Row */}
-                      <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between">
-                        <label className="flex items-center gap-3 cursor-pointer group">
-                          <div className="relative flex items-center justify-center">
-                            <input
-                              type="checkbox"
-                              name="isFeature"
-                              checked={formData.isFeature}
-                              onChange={handleChange}
-                              className="peer sr-only"
-                            />
-                            <div className="w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full peer-checked:bg-indigo-600 transition-colors duration-300"></div>
-                            <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform duration-300 peer-checked:translate-x-6"></div>
-                          </div>
-                          <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                            Feature this post
-                          </span>
-                        </label>
+                  {/* ===================== AREA 2: PUBLISHING ===================== */}
+                  {activeArea === "publishing" && (
+                    <div className="space-y-6">
+                      <div>
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                          Publishing, Organization & Monetization
+                        </h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          Control when this post goes live, who can read it, and how readers discover it.
+                        </p>
+                      </div>
 
-                        <div className="h-6 w-px bg-indigo-200 dark:bg-indigo-500/20 hidden sm:block"></div>
-
-                        <label className="flex items-center gap-3">
-                          <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Publish Status:</span>
+                      {/* Status, Visibility & Schedule */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40">
+                        <div>
+                          <label className={labelClass}>Publication Status</label>
                           <select
                             name="status"
                             value={formData.status}
                             onChange={handleChange}
-                            className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none text-gray-800 dark:text-gray-200"
+                            className={inputClass}
                           >
-                            <option value="DRAFT">Draft</option>
-                            <option value="SCHEDULED">Scheduled</option>
-                            <option value="PUBLISHED">Published</option>
-                            <option value="ARCHIVED">Archived</option>
+                            <option value="DRAFT">Draft (Unpublished)</option>
+                            <option value="SCHEDULED">Scheduled (Auto-Publish)</option>
+                            <option value="PUBLISHED">Published (Live on Storefront)</option>
+                            <option value="ARCHIVED">Archived (Hidden)</option>
                           </select>
-                        </label>
-                      </div>
+                        </div>
 
-                      {formData.status === "SCHEDULED" && (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
-                          <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                            Scheduled Publish Date & Time:
-                          </label>
-                          <input
-                            type="datetime-local"
-                            name="scheduledAt"
-                            value={formData.scheduledAt || ""}
+                        <div>
+                          <label className={labelClass}>Audience Visibility</label>
+                          <select
+                            name="visibility"
+                            value={formData.visibility || "PUBLIC"}
                             onChange={handleChange}
-                            className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs rounded-lg px-3 py-1.5 outline-none text-gray-800 dark:text-gray-200"
+                            className={inputClass}
+                          >
+                            <option value="PUBLIC">Public (Anyone)</option>
+                            <option value="MEMBERS_ONLY">Members / Logged-in Customers</option>
+                            <option value="PRIVATE">Private (Staff Only)</option>
+                          </select>
+                        </div>
+
+                        {formData.status === "SCHEDULED" && (
+                          <div className="md:col-span-2">
+                            <label className={labelClass}>
+                              <ClockIcon className="h-3.5 w-3.5 inline mr-1" /> Scheduled Publish Date & Time
+                            </label>
+                            <input
+                              type="datetime-local"
+                              name="scheduledAt"
+                              value={formData.scheduledAt || ""}
+                              onChange={handleChange}
+                              className={inputClass}
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className={labelClass}>Content Type</label>
+                          <select
+                            name="articleType"
+                            value={formData.articleType || "ARTICLE"}
+                            onChange={handleChange}
+                            className={inputClass}
+                          >
+                            <option value="ARTICLE">Blog Article</option>
+                            <option value="NEWS">News</option>
+                            <option value="ANNOUNCEMENT">Announcement</option>
+                            <option value="TUTORIAL">Tutorial / Guide</option>
+                            <option value="CASE_STUDY">Case Study</option>
+                            <option value="PRESS_RELEASE">Press Release</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>Author Display Name</label>
+                          <input
+                            name="author"
+                            value={formData.author || ""}
+                            onChange={handleChange}
+                            placeholder="e.g. Jane Doe or Editorial Team"
+                            className={inputClass}
                           />
                         </div>
-                      )}
+                      </div>
 
-                      <div className="h-px w-full bg-indigo-100 dark:bg-indigo-500/20"></div>
+                      {/* Flexible Blog Categories (Decoupled from mandatory product subcategories) */}
+                      <div className="p-5 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <label className={`${labelClass} mb-0`}>
+                            Blog Categories (Optional — Select one or more)
+                          </label>
+                          <span className="text-[11px] text-gray-400">
+                            {(formData.categories || []).length} selected
+                          </span>
+                        </div>
 
-                      {/* Paywall Access Config Row */}
-                      <div className="flex flex-col gap-4 pt-1">
-                        <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between">
-                          <label className="flex items-center gap-3 cursor-pointer group">
-                            <div className="relative flex items-center justify-center">
-                              <input
-                                type="checkbox"
-                                name="isPremium"
-                                checked={!!formData.isPremium || !!formData.requiresSubscription}
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setFormData((prev: any) => ({
-                                    ...prev,
-                                    isPremium: checked,
-                                    requiresSubscription: checked,
-                                  }));
-                                }}
-                                className="peer sr-only"
-                              />
-                              <div className="w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full peer-checked:bg-amber-500 transition-colors duration-300"></div>
-                              <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform duration-300 peer-checked:translate-x-6"></div>
-                            </div>
-                            <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                        {availableCategories.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {availableCategories.map((cat) => {
+                              const selected = (formData.categories || []).includes(cat);
+                              return (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  onClick={() => toggleCategory(cat)}
+                                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                                    selected
+                                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                      : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400"
+                                  }`}
+                                >
+                                  {selected ? "✓ " : ""}
+                                  {cat}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={customCategoryInput}
+                            onChange={(e) => setCustomCategoryInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addCustomCategory();
+                              }
+                            }}
+                            placeholder="Add a custom blog category (e.g. Company News, Guides, Tips)..."
+                            className={inputClass}
+                          />
+                          <button
+                            type="button"
+                            onClick={addCustomCategory}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 shrink-0 flex items-center gap-1"
+                          >
+                            <PlusIcon className="h-4 w-4" /> Add
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Tag Chips */}
+                      <div className="p-5 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-3">
+                        <label className={`${labelClass} mb-0`}>Tags</label>
+                        <div className="flex flex-wrap gap-2">
+                          {(formData.tags || []).map((tag: string) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200"
+                            >
+                              #{tag}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateField(
+                                    "tags",
+                                    formData.tags.filter((t: string) => t !== tag)
+                                  )
+                                }
+                                className="text-gray-400 hover:text-rose-500"
+                                aria-label={`Remove tag ${tag}`}
+                              >
+                                <XMarkIcon className="h-3.5 w-3.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="relative flex-1">
+                            <TagIcon className="h-4 w-4 absolute left-3 top-3 text-gray-400" />
+                            <input
+                              type="text"
+                              value={tagInput}
+                              onChange={(e) => setTagInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === ",") {
+                                  e.preventDefault();
+                                  addTagChip(tagInput);
+                                }
+                              }}
+                              onBlur={() => tagInput.trim() && addTagChip(tagInput)}
+                              placeholder="Type a tag and press Enter..."
+                              className={`${inputClass} pl-9`}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addTagChip(tagInput)}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 shrink-0"
+                          >
+                            Add Tag
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Featured & Paywall */}
+                      <div className="p-5 rounded-2xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-4">
+                        <label className="flex items-center gap-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            name="isFeature"
+                            checked={Boolean(formData.isFeature)}
+                            onChange={handleChange}
+                            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                            Feature this article at the top of the storefront blog
+                          </span>
+                        </label>
+
+                        <div className="h-px bg-indigo-100 dark:bg-indigo-900/40" />
+
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <label className="flex items-center gap-3 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(formData.isPremium || formData.requiresSubscription)}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setIsDirty(true);
+                                setFormData((prev: any) => ({
+                                  ...prev,
+                                  isPremium: checked,
+                                  requiresSubscription: checked,
+                                }));
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-amber-500 focus:ring-amber-500"
+                            />
+                            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                               <LockClosedIcon className="h-4 w-4 text-amber-500" />
                               Premium Paywall Gated
                             </span>
                           </label>
 
                           {(formData.isPremium || formData.requiresSubscription) && (
-                            <motion.div
-                              initial={{ opacity: 0, x: 20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              className="flex items-center gap-3 w-full sm:w-auto justify-end"
-                            >
-                              <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                                Unlock Price:
-                              </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">Price:</span>
                               <select
                                 name="currency"
                                 value={formData.currency || "KES"}
                                 onChange={handleChange}
-                                className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-xs rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none text-gray-900 dark:text-white"
+                                className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-xs rounded-lg px-2.5 py-1.5"
                               >
                                 <option value="KES">KES</option>
                                 <option value="USD">USD</option>
@@ -753,243 +1545,531 @@ export default function AddEditBlogModal({
                                 step="any"
                                 value={formData.price ?? 0}
                                 onChange={handleChange}
-                                placeholder="0"
-                                className="w-24 bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-500/30 text-xs font-bold rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none text-amber-900 dark:text-amber-300"
+                                className="w-24 bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-700 text-xs font-bold rounded-lg px-2.5 py-1.5"
                               />
-                            </motion.div>
+                            </div>
                           )}
                         </div>
 
                         {(formData.isPremium || formData.requiresSubscription) && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            className="pt-2 border-t border-indigo-100/60 dark:border-indigo-500/10"
-                          >
-                            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                              Paywall Preview Excerpt (Free Teaser Text shown before Paywall Card):
-                            </label>
+                          <div>
+                            <label className={labelClass}>Free Teaser Excerpt (Shown Before Paywall)</label>
                             <textarea
                               name="previewExcerpt"
                               value={formData.previewExcerpt || ""}
                               onChange={handleChange}
                               rows={2}
-                              placeholder="Hook your readers with a compelling excerpt before prompting them to unlock the full post..."
-                              className="w-full bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-900/40 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-amber-500 outline-none resize-none shadow-sm"
+                              placeholder="Hook readers before prompting them to unlock the full post..."
+                              className={`${inputClass} resize-none`}
                             />
-                          </motion.div>
+                          </div>
                         )}
                       </div>
                     </div>
+                  )}
+
+                  {/* ===================== AREA 3: OPTIMIZATION ===================== */}
+                  {activeArea === "optimization" && (
+                    <div className="space-y-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                            <MagnifyingGlassIcon className="h-5 w-5 text-indigo-500" />
+                            SEO & Discoverability
+                          </h3>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Customize search engine metadata, URL slug, and social sharing appearance.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSelly(true);
+                            runSellyTask("SEO_META");
+                          }}
+                          disabled={sellyBusy}
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
+                        >
+                          <SparklesIcon className="h-4 w-4" /> Generate SEO with Selly
+                        </button>
+                      </div>
+
+                      {/* Live Google SERP Preview */}
+                      <div className="p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
+                          <GlobeAltIcon className="h-4 w-4" /> Search Engine Preview
+                        </div>
+                        <div className="text-xs text-emerald-700 dark:text-emerald-400 truncate">
+                          https://{companySlug || "your-store"}.salesmanpro.store/blog/listings/
+                          {formData.slug || slugify(formData.title) || "your-article-slug"}
+                        </div>
+                        <div className="text-lg font-semibold text-blue-700 dark:text-blue-400 leading-snug">
+                          {formData.seoTitle || formData.title || "Your SEO Title Appears Here"}
+                        </div>
+                        <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+                          {formData.seoDescription ||
+                            formData.excerpt ||
+                            "Add a compelling meta description (120–160 characters) to improve click-through rates from Google Search."}
+                        </div>
+                      </div>
+
+                      {/* URL Slug */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className={`${labelClass} mb-0`}>URL Slug</label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlugManuallyEdited(false);
+                              updateField("slug", slugify(formData.title));
+                            }}
+                            className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          >
+                            Auto-generate from title
+                          </button>
+                        </div>
+                        <input
+                          name="slug"
+                          value={formData.slug}
+                          onChange={handleChange}
+                          placeholder="e.g. how-to-grow-your-store-in-2026"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      {/* SEO Title & Meta Description with counters */}
+                      <div className="grid grid-cols-1 gap-5">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className={`${labelClass} mb-0`}>SEO Title</label>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                seoTitleLen >= 40 && seoTitleLen <= 60
+                                  ? "text-emerald-600"
+                                  : seoTitleLen > 60
+                                    ? "text-amber-600"
+                                    : "text-gray-400"
+                              }`}
+                            >
+                              {seoTitleLen} / 60 chars
+                            </span>
+                          </div>
+                          <input
+                            name="seoTitle"
+                            value={formData.seoTitle}
+                            onChange={handleChange}
+                            placeholder={formData.title || "Optimal length: 50–60 characters"}
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className={`${labelClass} mb-0`}>Meta Description</label>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                seoDescLen >= 110 && seoDescLen <= 160
+                                  ? "text-emerald-600"
+                                  : seoDescLen > 160
+                                    ? "text-amber-600"
+                                    : "text-gray-400"
+                              }`}
+                            >
+                              {seoDescLen} / 160 chars
+                            </span>
+                          </div>
+                          <textarea
+                            name="seoDescription"
+                            value={formData.seoDescription}
+                            onChange={handleChange}
+                            rows={3}
+                            placeholder="Summarize the value of this article for search results (120–160 characters)..."
+                            className={`${inputClass} resize-none`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Meta Keywords */}
+                      <div className="space-y-2">
+                        <label className={labelClass}>Focus Keywords</label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(formData.metaKeywords || []).map((kw: string) => (
+                            <span
+                              key={kw}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300"
+                            >
+                              {kw}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateField(
+                                    "metaKeywords",
+                                    formData.metaKeywords.filter((k: string) => k !== kw)
+                                  )
+                                }
+                              >
+                                <XMarkIcon className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={keywordInput}
+                            onChange={(e) => setKeywordInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === ",") {
+                                e.preventDefault();
+                                addKeywordChip(keywordInput);
+                              }
+                            }}
+                            onBlur={() => keywordInput.trim() && addKeywordChip(keywordInput)}
+                            placeholder="Add keyword and press Enter..."
+                            className={inputClass}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => addKeywordChip(keywordInput)}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-800 shrink-0"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Canonical URL */}
+                      <div>
+                        <label className={labelClass}>Canonical URL (Optional)</label>
+                        <input
+                          name="canonicalUrl"
+                          value={formData.canonicalUrl || ""}
+                          onChange={handleChange}
+                          placeholder="https://example.com/original-article"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      {/* OG Social Share Image Override & Robots noindex */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <label className={`${labelClass} mb-0`}>Social Share (OG) Image Override</label>
+                            <button
+                              type="button"
+                              onClick={() => setMediaPickerTarget("og")}
+                              className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                            >
+                              Pick from Library
+                            </button>
+                          </div>
+                          <input
+                            name="ogImage"
+                            value={formData.ogImage || ""}
+                            onChange={handleChange}
+                            placeholder="Defaults to Featured Cover Image (1200×630 recommended)"
+                            className={inputClass}
+                          />
+                          {(formData.ogImage || activeCoverUrl) && (
+                            <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+                              <img
+                                src={formData.ogImage || activeCoverUrl}
+                                alt="Social share card preview"
+                                className="w-full h-28 object-cover"
+                              />
+                              <div className="p-2.5">
+                                <div className="text-[10px] uppercase text-gray-400">
+                                  {companySlug || "your-store"}.salesmanpro.store
+                                </div>
+                                <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                  {formData.seoTitle || formData.title || "Article Title"}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col justify-between p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+                          <div>
+                            <div className="text-xs font-bold text-gray-900 dark:text-white mb-1">
+                              Search Engine Indexing (Robots)
+                            </div>
+                            <p className="text-[11px] text-gray-500 leading-relaxed">
+                              Enable <code className="font-mono">noindex</code> to hide this article from Google Search and exclude it from your XML sitemap (useful for private promos or internal updates).
+                            </p>
+                          </div>
+                          <label className="mt-4 flex items-center gap-3 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              name="noIndex"
+                              checked={Boolean(formData.noIndex)}
+                              onChange={handleChange}
+                              className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                              Exclude from search engines (<code className="font-mono">noindex, nofollow</code>)
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Publishing Readiness Checklist */}
+                      <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40">
+                        <div className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3">
+                          Publishing Readiness
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          {[
+                            { ok: Boolean(formData.title?.trim()), label: "Article title added" },
+                            { ok: readingStats.words >= 50, label: `Body content (${readingStats.words} words)` },
+                            { ok: Boolean(activeCoverUrl), label: "Featured cover image set" },
+                            { ok: (formData.categories || []).length > 0, label: "Category assigned" },
+                            { ok: Boolean(formData.seoDescription || formData.excerpt), label: "Meta description / excerpt ready" },
+                            { ok: Boolean(formData.slug || slugify(formData.title)), label: "SEO-friendly URL slug ready" },
+                          ].map((item) => (
+                            <div key={item.label} className="flex items-center gap-2">
+                              <span
+                                className={`h-2 w-2 rounded-full ${
+                                  item.ok ? "bg-emerald-500" : "bg-amber-400"
+                                }`}
+                              />
+                              <span className={item.ok ? "text-gray-700 dark:text-gray-300" : "text-gray-500"}>
+                                {item.label}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            )}
+          </div>
+
+          {/* OPTIONAL SELLY AI COPILOT SIDEBAR (HUMAN-IN-THE-LOOP) */}
+          {showSelly && (
+            <aside className="w-full sm:w-80 lg:w-96 border-l border-gray-200 dark:border-gray-800 bg-gray-50/90 dark:bg-gray-950/90 flex flex-col shrink-0 overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                <div className="flex items-center gap-2">
+                  <SparklesIcon className="h-4 w-4 text-violet-500" />
+                  <div>
+                    <div className="text-xs font-extrabold text-gray-900 dark:text-white">
+                      Selly Editorial Copilot
+                    </div>
+                    <div className="text-[10px] text-gray-500">
+                      Suggestions only — nothing changes without your click
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSelly(false)}
+                  className="p-1 rounded-lg text-gray-400 hover:text-gray-600"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {/* Tone & Language Controls */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">Tone</label>
+                    <select
+                      value={sellyTone}
+                      onChange={(e) => setSellyTone(e.target.value)}
+                      className="w-full text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1.5"
+                    >
+                      <option value="professional">Professional</option>
+                      <option value="conversational">Conversational</option>
+                      <option value="persuasive">Persuasive</option>
+                      <option value="educational">Educational</option>
+                      <option value="executive">Executive</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">Translate To</label>
+                    <select
+                      value={sellyLanguage}
+                      onChange={(e) => setSellyLanguage(e.target.value)}
+                      className="w-full text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1.5"
+                    >
+                      <option value="Swahili">Swahili</option>
+                      <option value="English">English</option>
+                      <option value="French">French</option>
+                      <option value="Spanish">Spanish</option>
+                      <option value="Arabic">Arabic</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Task Grid */}
+                <div className="grid grid-cols-2 gap-2">
+                  {SELLY_TASKS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={sellyBusy}
+                      onClick={() => runSellyTask(t.id)}
+                      title={t.desc}
+                      className={`text-left p-2.5 rounded-xl border text-xs font-semibold transition disabled:opacity-50 ${
+                        sellyTask === t.id
+                          ? "bg-violet-600 text-white border-violet-600"
+                          : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-800 hover:border-violet-400"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {sellyBusy && (
+                  <div className="flex items-center gap-2 text-xs text-violet-600 dark:text-violet-400 py-3">
+                    <ArrowPathIcon className="h-4 w-4 animate-spin" /> Selly is drafting suggestions...
                   </div>
                 )}
 
-                {/* Step 3 */}
-                {step === 3 && (
-                  <div className="space-y-6">
-                    <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                          Visual Assets
-                        </h3>
-                        <p className="text-gray-500 dark:text-gray-400 text-sm">
-                          Upload high-quality images or reuse existing store media. The first image will be used as the cover.
-                        </p>
-                      </div>
+                {sellyError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                    {sellyError}
+                  </div>
+                )}
+
+                {sellyOutput && !sellyBusy && (
+                  <div className="space-y-3">
+                    <div className="text-[11px] font-bold uppercase text-gray-500">
+                      Selly Suggestion ({sellyTask})
+                    </div>
+                    <div className="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs whitespace-pre-wrap max-h-64 overflow-y-auto text-gray-800 dark:text-gray-200">
+                      {sellyOutput}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(sellyTask === "OUTLINE" || sellyTask === "DRAFT" || sellyTask === "PROOFREAD" || sellyTask === "TRANSLATE") && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateField("content", `${formData.content || ""}\n${sellyOutput}`);
+                              setSuccessBanner("Appended Selly suggestion to article content.");
+                              setTimeout(() => setSuccessBanner(null), 3000);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+                          >
+                            Append to Content
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateField("content", sellyOutput);
+                              setSuccessBanner("Replaced article content with Selly suggestion.");
+                              setTimeout(() => setSuccessBanner(null), 3000);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-600 text-white hover:bg-amber-700"
+                          >
+                            Replace Content
+                          </button>
+                        </>
+                      )}
+                      {sellyTask === "SUMMARY" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateField("excerpt", sellyOutput.trim());
+                            setSuccessBanner("Applied Selly summary to Excerpt.");
+                            setTimeout(() => setSuccessBanner(null), 3000);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white"
+                        >
+                          Apply to Excerpt
+                        </button>
+                      )}
+                      {sellyTask === "ALT_TEXT" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateField("coverAlt", sellyOutput.replace(/^["']|["']$/g, "").trim());
+                            setSuccessBanner("Applied Selly description to Cover Alt Text.");
+                            setTimeout(() => setSuccessBanner(null), 3000);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white"
+                        >
+                          Apply to Alt Text
+                        </button>
+                      )}
+                      {sellyTask === "SEO_META" && (
+                        <button
+                          type="button"
+                          onClick={applySellyOutputToSeo}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white"
+                        >
+                          Apply to SEO Fields
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setMediaPickerTarget("cover")}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 hover:bg-indigo-100 shrink-0"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(sellyOutput);
+                          setSuccessBanner("Copied to clipboard.");
+                          setTimeout(() => setSuccessBanner(null), 2000);
+                        }}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200"
                       >
-                        <PhotoIcon className="h-4 w-4" /> Choose from Media Library
+                        <ClipboardDocumentIcon className="h-3.5 w-3.5" /> Copy
                       </button>
                     </div>
-                    <div className="bg-gray-50 dark:bg-gray-900 p-6 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700">
-                      <ImageUploader
-                        images={images}
-                        setImages={setImages}
-                        videos={[]}
-                        setVideos={() => { }}
-                        books={[]}
-                        setBooks={() => { }}
-                        companyId={companyId}
-                      />
-                    </div>
                   </div>
                 )}
-
-                {/* Step 4 */}
-                {step === 4 && (
-                  <div className="space-y-6">
-                    <div className="mb-6">
-                      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                        <MagnifyingGlassIcon className="h-6 w-6 text-indigo-500" />
-                        Search Engine Optimization
-                      </h3>
-                      <p className="text-gray-500 dark:text-gray-400 text-sm">
-                        Optimize how your post appears on Google and social media.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>SEO Title</label>
-                      <input
-                        name="seoTitle"
-                        value={formData.seoTitle}
-                        onChange={handleChange}
-                        className={inputClass}
-                        placeholder="Best title for search engines (50-60 chars)"
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>SEO Description</label>
-                      <textarea
-                        name="seoDescription"
-                        value={formData.seoDescription}
-                        onChange={handleChange}
-                        className={`${inputClass} resize-none`}
-                        rows={3}
-                        placeholder="Compelling meta description..."
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Meta Keywords (Comma separated)</label>
-                      <input
-                        name="metaKeywords"
-                        value={formData.metaKeywords.join(", ")}
-                        onChange={(e) =>
-                          setFormData((prev: any) => ({
-                            ...prev,
-                            metaKeywords: e.target.value.split(",").map((s) => s.trim()),
-                          }))
-                        }
-                        className={inputClass}
-                        placeholder="startup, saas, growth"
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Canonical URL (Optional)</label>
-                      <input
-                        name="canonicalUrl"
-                        value={formData.canonicalUrl || ""}
-                        onChange={handleChange}
-                        className={inputClass}
-                        placeholder="https://example.com/original-article"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Step 5 */}
-                {step === 5 && (
-                  <div className="space-y-6">
-                    <div className="text-center mb-8">
-                      <div className="mx-auto w-16 h-16 bg-emerald-100 dark:bg-emerald-500/20 rounded-full flex items-center justify-center mb-4">
-                        <SparklesIcon className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-                      </div>
-                      <h3 className="text-3xl font-extrabold text-gray-900 dark:text-white">
-                        Ready to Publish?
-                      </h3>
-                      <p className="text-gray-500 dark:text-gray-400 mt-2">
-                        Review the details below before making this live.
-                      </p>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700/80 rounded-2xl p-6 shadow-sm">
-                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-6">
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Post Title</dt>
-                          <dd className="mt-1 text-base font-semibold text-gray-900 dark:text-white">{formData.title || "—"}</dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Status</dt>
-                          <dd className="mt-1">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300 uppercase">
-                              {formData.status}
-                            </span>
-                          </dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Access Policy</dt>
-                          <dd className="mt-1">
-                            {formData.requiresSubscription ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 uppercase">
-                                <LockClosedIcon className="h-3.5 w-3.5" /> Paywall ({formData.subscriptionTier})
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 uppercase">
-                                Free Access
-                              </span>
-                            )}
-                          </dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Category</dt>
-                          <dd className="mt-1 text-sm text-gray-900 dark:text-white">{formData.category?.displayName || "—"}</dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Media</dt>
-                          <dd className="mt-1 flex items-center gap-2 text-sm text-gray-900 dark:text-white">
-                            <PhotoIcon className="h-5 w-5 text-gray-400" />
-                            {images.length} Image(s) Attached
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </div>
-
-        {/* Footer Navigation */}
-        <div className="bg-gray-50/80 dark:bg-gray-900/50 backdrop-blur-md px-6 py-4 border-t border-gray-200 dark:border-gray-700/60 flex justify-between items-center rounded-b-2xl z-20">
-          <button
-            onClick={() => step > 1 && setStep(step - 1)}
-            disabled={step === 1 || isSubmitting}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all duration-200 ${step === 1
-                ? "opacity-0 pointer-events-none"
-                : "text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              }`}
-          >
-            <ArrowLeftIcon className="h-5 w-5" /> Back
-          </button>
-
-          {step < totalSteps ? (
-            <button
-              onClick={() => {
-                if (!isStepValid) return alert("Please complete required fields first.");
-                setStep(step + 1);
-              }}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-semibold shadow-md shadow-indigo-500/30 hover:shadow-indigo-500/50 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              Continue <ArrowRightIcon className="h-5 w-5" />
-            </button>
-          ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              className={`flex items-center gap-2 px-8 py-2.5 rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${isSubmitting
-                  ? "bg-gray-400 cursor-not-allowed shadow-none"
-                  : "bg-emerald-600 hover:bg-emerald-500 shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:-translate-y-0.5"
-                }`}
-            >
-              {isSubmitting ? (
-                <>Processing...</>
-              ) : (
-                <>
-                  Publish Post <CheckCircleIcon className="h-6 w-6" />
-                </>
-              )}
-            </button>
+              </div>
+            </aside>
           )}
         </div>
       </div>
 
+      {/* UNSAVED CHANGES CONFIRMATION DIALOG */}
+      {showCloseConfirm && (
+        <div className="fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 border border-gray-200 dark:border-gray-700 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              Leave without saving?
+            </h3>
+            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+              You have unsaved changes. You can save this article as a draft now, or discard and close (a local recovery copy is kept automatically).
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCloseConfirm(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCloseConfirm(false);
+                  handleSubmit("DRAFT");
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+              >
+                Save Draft & Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCloseConfirm(false);
+                  onClose();
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700"
+              >
+                Discard & Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MEDIA LIBRARY PICKER MODAL */}
       <MediaLibraryPickerModal
         isOpen={mediaPickerTarget !== null}
         onClose={() => setMediaPickerTarget(null)}
@@ -998,8 +2078,8 @@ export default function AddEditBlogModal({
         onSelect={(asset: PickedMediaAsset) => {
           const url = asset.cdnUrl || asset.url;
           if (mediaPickerTarget === "cover") {
-            setImages((prev) => [
-              ...prev.filter(Boolean),
+            setIsDirty(true);
+            setImages([
               {
                 id: asset.id || `media-${Date.now()}`,
                 title: asset.filename || formData.title || "Media Asset",
@@ -1010,31 +2090,37 @@ export default function AddEditBlogModal({
                 source: "server",
               },
             ]);
+            updateField("coverImage", url);
           } else if (mediaPickerTarget === "inline") {
             const safeAlt = (asset.filename || "Image").replace(/"/g, "&quot;");
-            setFormData((prev: any) => ({
-              ...prev,
-              content: `${prev.content || ""}<p><img src="${url}" alt="${safeAlt}" /></p>`,
-            }));
+            updateField("content", `${formData.content || ""}<p><img src="${url}" alt="${safeAlt}" /></p>`);
+          } else if (mediaPickerTarget === "og") {
+            updateField("ogImage", url);
           }
+          setMediaPickerTarget(null);
         }}
       />
 
-      {/* Global dark mode override for React Quill (Injected just for this modal) */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
+      {/* Global dark mode & height styles for ReactQuill */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
         .editor-wrapper .ql-toolbar {
           border-top: none !important;
           border-left: none !important;
           border-right: none !important;
-          border-color: inherit;
           background-color: transparent;
-          border-bottom: 1px solid rgba(156, 163, 175, 0.2) !important;
+          border-bottom: 1px solid rgba(156, 163, 175, 0.25) !important;
         }
         .editor-wrapper .ql-container {
           border: none !important;
-          min-height: 200px;
+          min-height: 360px;
+          font-size: 0.95rem;
+          line-height: 1.7;
           font-family: inherit;
+        }
+        .editor-wrapper .ql-editor {
+          min-height: 360px;
         }
         @media (prefers-color-scheme: dark) {
           .editor-wrapper .ql-toolbar .ql-stroke { stroke: #d1d5db; }
@@ -1046,7 +2132,9 @@ export default function AddEditBlogModal({
         html.dark .editor-wrapper .ql-toolbar .ql-fill { fill: #d1d5db; }
         html.dark .editor-wrapper .ql-toolbar .ql-picker { color: #d1d5db; }
         html.dark .editor-wrapper .ql-editor.ql-blank::before { color: #6b7280; }
-      `}} />
-    </Modal>
+      `,
+        }}
+      />
+    </div>
   );
 }

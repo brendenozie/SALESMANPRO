@@ -305,6 +305,11 @@ export class MascotActionEngine {
           result = await this.handleSocialPost(companyId, storeSlug, entities);
           break;
 
+        case "marketing:draft_blog_article":
+        case "marketing:optimize_blog_seo":
+          result = await this.handleBlogDraft(companyId, storeSlug, userId, context.userRole, entities);
+          break;
+
         case "marketplace:view_ghuba_sync_status":
         case "marketplace:publish_listings":
           result = await this.handleMarketplace(companyId, storeSlug, entities, approved);
@@ -1447,6 +1452,121 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
         { label: "Social Media Center", href: `/admin/${storeSlug}/social` },
       ],
       data: { draftCaption, topic: cleanedTopic },
+    };
+  }
+
+  private static async handleBlogDraft(
+    companyId: string,
+    storeSlug: string,
+    userId: string,
+    userRole: string | undefined,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const rawTopic = String(entities.topic || "Store Update & Customer Guide").trim();
+    const cleanedTopic =
+      rawTopic
+        .replace(
+          /^(?:hey\s+selly[,!\s]+)?(please\s+)?(create|write|draft|generate)\s+(me\s+)?(a\s+|an\s+)?(blog\s+post|blog\s+article|blog\s+draft|blog|article)\s*(about|on|for|regarding)?\s*/i,
+          "",
+        )
+        .trim() || rawTopic;
+
+    const draftTitle =
+      cleanedTopic.length > 6
+        ? cleanedTopic.charAt(0).toUpperCase() + cleanedTopic.slice(1).replace(/[.?!]+$/, "")
+        : `Guide: ${cleanedTopic}`;
+
+    let draftHtml = `<h2>Introduction</h2><p>Here is a starter draft about <strong>${draftTitle}</strong>. Customize the details below before publishing to your storefront.</p><h2>Key Highlights</h2><ul><li>Share your unique value proposition and customer benefits.</li><li>Include practical tips or product recommendations.</li></ul><h2>Next Steps</h2><p>Visit our store or contact our team to learn more.</p>`;
+    let draftExcerpt = `Explore our latest insights and guide on ${draftTitle}.`;
+
+    try {
+      const llmRes = await aiService.generateText(
+        {
+          prompt: `Write a well-structured, engaging blog article draft in clean HTML (using <h2>, <h3>, <p>, <ul>, <li>, <blockquote>) about: "${draftTitle}". Keep it around 300-450 words.`,
+          systemPrompt:
+            "You are Selly, an editorial assistant on SalesmanPro. Return clean semantic HTML only (no markdown fences, no <html>/<body> wrappers).",
+          temperature: 0.65,
+          maxTokens: 1200,
+        },
+        {
+          companyId: companyId && companyId !== "platform" ? companyId : "PLATFORM_MASCOT",
+          userId,
+          feature: "MASCOT_BLOG_DRAFT",
+          source: "WEB",
+          skipCreditAccounting: true,
+        },
+      );
+      if (llmRes?.text?.trim()) {
+        draftHtml = llmRes.text.replace(/^```html|```$/gim, "").trim();
+        const plain = draftHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        if (plain.length > 30) {
+          draftExcerpt = plain.slice(0, 180).trim() + (plain.length > 180 ? "..." : "");
+        }
+      }
+    } catch {
+      // Structured starter draft already prepared above
+    }
+
+    let createdBlogId: string | null = null;
+    if (companyId && companyId !== "platform") {
+      try {
+        const { upsertBlog } = await import("@/lib/blog/contentService");
+        const { hasEditorialPermission } = await import("@/lib/blog/permissions");
+        if (hasEditorialPermission(userRole, "CREATE_CONTENT")) {
+          const saved = await upsertBlog({
+            companyId,
+            title: draftTitle.slice(0, 200),
+            content: draftHtml,
+            excerpt: draftExcerpt,
+            status: "DRAFT",
+            visibility: "PUBLIC",
+            articleType: "ARTICLE",
+            authorId: userId || null,
+            aiAssisted: true,
+            aiModelUsed: "selly-mascot",
+            seo: {
+              title: draftTitle.slice(0, 60),
+              description: draftExcerpt.slice(0, 155),
+              keywords: cleanedTopic
+                .toLowerCase()
+                .split(/\s+/)
+                .filter((w) => w.length > 3)
+                .slice(0, 6),
+            },
+            actorId: userId || null,
+            actorRole: userRole || null,
+            changeSummary: "Created via Selly Voice/Chat-to-Draft",
+          });
+          createdBlogId = saved.id;
+        }
+      } catch (err) {
+        console.warn("[MASCOT_BLOG_DRAFT_SAVE_WARN]", err);
+      }
+    }
+
+    const editHref = createdBlogId
+      ? `/admin/${storeSlug}/blogs?editBlogId=${createdBlogId}`
+      : `/admin/${storeSlug}/blogs`;
+
+    return {
+      success: true,
+      summary:
+        `### ✍️ Blog Draft Ready: ${draftTitle}\n\n` +
+        (createdBlogId
+          ? `I saved this article as an **unpublished Draft** so nothing goes live without your approval.\n\n`
+          : `Here is your starter draft ready to paste into the Editorial Studio.\n\n`) +
+        `> ${draftExcerpt}\n\n` +
+        `Click **Open Draft in Blog Editor** below to polish, add media or embedded products, and publish when ready.`,
+      deepLinks: [
+        { label: "Open Draft in Blog Editor", href: editHref },
+        { label: "Editorial Studio", href: `/admin/${storeSlug}/blogs` },
+      ],
+      data: {
+        blogId: createdBlogId,
+        title: draftTitle,
+        status: "DRAFT",
+        excerpt: draftExcerpt,
+      },
     };
   }
 

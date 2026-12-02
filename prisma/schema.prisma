@@ -3483,11 +3483,29 @@ model SeoBlog {
   title       String?
   description String?
   keywords    String[]
+  ogImage     String?
+  noIndex     Boolean  @default(false)
   blogId      String   @unique @db.ObjectId
   blog        Blog     @relation(fields: [blogId], references: [id])
   Company     Company? @relation(fields: [companyId], references: [id])
   companyId   String?  @db.ObjectId
 
+  @@index([companyId])
+}
+
+model BlogCategory {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
+  name        String
+  slug        String
+  description String?
+  image       String?
+  sortOrder   Int      @default(0)
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([companyId, slug])
   @@index([companyId])
 }
 

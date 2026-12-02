@@ -871,6 +871,25 @@ export class MascotTaskPlanner {
       };
     }
 
+    // --- INTENT J0: Voice/Chat-to-Draft Blog Article ---
+    if (
+      /\b(blog\s*(post|article|draft|story)|draft\s+(a\s+)?(blog|article)|write\s+(a\s+)?(blog|article)|create\s+(a\s+)?(blog|article))\b/i.test(
+        promptLower,
+      )
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "marketing:draft_blog_article");
+      return {
+        intent: "draft_blog_article",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { topic: userPrompt },
+        actionType: "PREPARE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Create a draft blog article and open it in the Editorial Studio for your review.",
+      };
+    }
+
     // --- INTENT J: Marketing & Social Post (word-boundary guarded so 'post-sale' never triggers) ---
     if (
       /\b(social media|social post|facebook post|instagram post|instagram caption|tiktok post|create a post|draft a post|promotional post|write.*caption)\b/i.test(

@@ -86,8 +86,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       ? {
         title: blog.seo.title || undefined,
         description: blog.seo.description || undefined,
-        image: blog.coverImage || undefined,
+        image: blog.seo.ogImage || blog.coverImage || undefined,
         canonicalUrl: blog.canonicalUrl || undefined,
+        noIndex: Boolean(blog.seo.noIndex),
       }
       : {
         canonicalUrl: blog.canonicalUrl || undefined,

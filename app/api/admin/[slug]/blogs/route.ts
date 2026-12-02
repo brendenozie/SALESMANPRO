@@ -32,6 +32,7 @@ export const GET = withApiHandler(
 
       const { searchParams } = new URL(request.url);
       const status = searchParams.get("status");
+      const trashed = searchParams.get("trashed") === "true";
       const articleType = searchParams.get("articleType");
       const category = searchParams.get("category");
       const authorId = searchParams.get("authorId");
@@ -41,8 +42,8 @@ export const GET = withApiHandler(
 
       const where: any = {
         companyId: authRes.companyId,
-        isDeleted: false,
-        ...(status ? { status } : {}),
+        isDeleted: trashed,
+        ...(status && !trashed ? { status } : {}),
         ...(articleType ? { articleType } : {}),
         ...(authorId ? { authorId } : {}),
         ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),

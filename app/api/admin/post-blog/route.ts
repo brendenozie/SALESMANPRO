@@ -8,7 +8,46 @@ import { upsertBlog } from "@/lib/blog/contentService";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
+const postBlogSchema = z
+  .object({
+    id: z.string().optional().nullable(),
+    companyId: z.string().optional().nullable(),
+    title: z.string().trim().min(1, "Title is required").max(300, "Title is too long"),
+    slug: z.string().trim().max(300).optional().nullable(),
+    content: z.string().max(500_000, "Content exceeds maximum size").optional().default(""),
+    excerpt: z.string().max(1000).optional().nullable(),
+    isFeature: z.boolean().optional(),
+    coverImage: z.string().max(2048).optional().nullable(),
+    categories: z.union([z.array(z.string()), z.string()]).optional().nullable(),
+    category: z.string().max(150).optional().nullable(),
+    subCategory: z.string().max(150).optional().nullable(),
+    tags: z.union([z.array(z.string()), z.string()]).optional().nullable(),
+    author: z.union([z.string().max(150), z.object({ name: z.string().optional() }).passthrough()]).optional().nullable(),
+    seo: z.any().optional().nullable(),
+    status: z.string().max(40).optional(),
+    publishedAt: z.string().optional().nullable(),
+    isPremium: z.boolean().optional(),
+    price: z.union([z.number(), z.string()]).optional(),
+    currency: z.string().max(10).optional(),
+    previewExcerpt: z.string().max(1000).optional().nullable(),
+    media: z.any().optional(),
+    blocks: z.any().optional(),
+    articleType: z.string().max(40).optional(),
+    visibility: z.enum(["PUBLIC", "PRIVATE", "RESTRICTED", "MEMBERS_ONLY"]).optional(),
+    language: z.string().max(20).optional(),
+    scheduledAt: z.string().optional().nullable(),
+    expiresAt: z.string().optional().nullable(),
+    timezone: z.string().max(80).optional(),
+    canonicalUrl: z.string().max(2048).optional().nullable(),
+    editorialBrief: z.string().max(5000).optional().nullable(),
+    assignedToId: z.string().optional().nullable(),
+    reviewerId: z.string().optional().nullable(),
+    deadline: z.string().optional().nullable(),
+    aiAssisted: z.boolean().optional(),
+    aiModelUsed: z.string().max(120).optional().nullable(),
+  })
+  .passthrough();
+
 const parseJsonSafely = (data: any, fallback: any = null) => {
   try {
     return typeof data === "string" ? JSON.parse(data) : data;
@@ -17,8 +56,24 @@ const parseJsonSafely = (data: any, fallback: any = null) => {
   }
 };
 
+const resolveAuthorName = (author: any, fallback?: string): string | undefined => {
+  if (typeof author === "string") {
+    const trimmed = author.trim();
+    if (!trimmed) return fallback;
+    if (trimmed.startsWith("{")) {
+      const parsed = parseJsonSafely(trimmed, null);
+      if (parsed?.name) return String(parsed.name).trim();
+    }
+    return trimmed;
+  }
+  if (author && typeof author === "object" && author.name) {
+    return String(author.name).trim() || fallback;
+  }
+  return fallback;
+};
+
 const createOrUpdateBlog = async (req: Request, context: any) => {
-  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  const parsed_body = await parseJsonBody(req, postBlogSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const {
@@ -67,11 +122,11 @@ const createOrUpdateBlog = async (req: Request, context: any) => {
   const companyId = authRes.companyId;
   const userRole = user?.role || "USER";
 
-  if (!title || !content) {
+  if (!title || (!content && status && status !== "DRAFT")) {
     return formatResponse(
       false,
       null,
-      "Missing required fields: title or content.",
+      !title ? "Missing required field: title." : "Content is required to publish or schedule an article.",
       400
     );
   }
@@ -114,15 +169,15 @@ const createOrUpdateBlog = async (req: Request, context: any) => {
     ? [categories]
     : [];
   const safeTags = Array.isArray(tags) ? tags : tags ? [tags] : [];
-  const safeAuthor = parseJsonSafely(author, {});
   const safeSeo = parseJsonSafely(seo, null);
+  const resolvedAuthorName = resolveAuthorName(author, user?.name || undefined);
 
   const blog = await upsertBlog({
-    id,
+    id: id || undefined,
     companyId,
     title,
-    slug,
-    content,
+    slug: slug || undefined,
+    content: content || "",
     excerpt: excerpt || null,
     previewExcerpt: previewExcerpt || excerpt || null,
     coverImage: coverImage || null,
@@ -131,7 +186,7 @@ const createOrUpdateBlog = async (req: Request, context: any) => {
     subCategory: subCategory || null,
     tags: safeTags,
     authorId: user?.id || null,
-    authorName: safeAuthor?.name || user?.name || undefined,
+    authorName: resolvedAuthorName,
     status: effectiveStatus,
     articleType: articleType || "ARTICLE",
     visibility: visibility || "PUBLIC",

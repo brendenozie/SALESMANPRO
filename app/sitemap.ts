@@ -207,7 +207,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       }));
 
-      // Published Blog Articles belonging to this tenant
+      // Published Blog Articles belonging to this tenant (excluding noIndex articles)
       const blogs = await prisma.blog.findMany({
         where: {
           companyId: company.id,
@@ -219,17 +219,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           id: true,
           slug: true,
           updatedAt: true,
+          seo: { select: { noIndex: true } },
         },
         orderBy: { publishedAt: "desc" },
         take: 1000,
       });
 
-      const blogRoutes: MetadataRoute.Sitemap = blogs.map((b) => ({
-        url: `${canonicalBase}/blog/listings/${b.slug || b.id}`,
-        lastModified: b.updatedAt ? new Date(b.updatedAt) : new Date(),
-        changeFrequency: "weekly",
-        priority: 0.75,
-      }));
+      const blogRoutes: MetadataRoute.Sitemap = blogs
+        .filter((b: any) => !b.seo?.noIndex)
+        .map((b) => ({
+          url: `${canonicalBase}/blog/listings/${b.slug || b.id}`,
+          lastModified: b.updatedAt ? new Date(b.updatedAt) : new Date(),
+          changeFrequency: "weekly",
+          priority: 0.75,
+        }));
 
       return [...storeRoutes, ...customPageRoutes, ...productRoutes, ...blogRoutes];
     } catch {

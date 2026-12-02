@@ -62,7 +62,7 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
 
   const companyId = company.id;
 
-  const [rawBlogs, totalItems, rawCategories] = await Promise.all([
+  const [rawBlogs, totalItems, rawCategories, rawBlogCategories] = await Promise.all([
     prisma.blog.findMany({
       where: { companyId, isDeleted: false },
       orderBy: { createdAt: "desc" },
@@ -79,9 +79,27 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
       orderBy: { sortOrder: "asc" },
       include: { category: { select: { id: true, name: true, image: true, tags: true, status: true } } },
     }),
+    prisma.blogCategory
+      .findMany({
+        where: { companyId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      })
+      .catch(() => []),
   ]);
 
-  const categoriesData = rawCategories.map((sc) => {
+  const dedicatedBlogCategories = (rawBlogCategories as any[]).map((bc) => ({
+    id: bc.id,
+    displayName: bc.name,
+    name: bc.name,
+    slug: bc.slug,
+    description: bc.description || "",
+    image: bc.image || "",
+    isVisible: bc.isVisible ?? true,
+    subcategories: [],
+    allBrands: [],
+  }));
+
+  const storeFallbackCategories = rawCategories.map((sc) => {
     const resolvedName = sc.displayName || sc.category?.name || "General";
     return {
       id: sc.id,
@@ -103,6 +121,13 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
         : undefined,
     };
   });
+
+  // Merge dedicated BlogCategories first, followed by any non-duplicate store categories
+  const seenCatNames = new Set(dedicatedBlogCategories.map((c) => c.name.toLowerCase()));
+  const categoriesData = [
+    ...dedicatedBlogCategories,
+    ...storeFallbackCategories.filter((c) => !seenCatNames.has(c.displayName.toLowerCase())),
+  ];
 
   const blogsData: BlogItem[] = rawBlogs.map((b: any) => ({
     id: b.id,

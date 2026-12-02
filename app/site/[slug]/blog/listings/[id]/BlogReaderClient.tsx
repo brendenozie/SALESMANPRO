@@ -48,6 +48,16 @@ interface BlogReaderClientProps {
     currency?: string;
     previewExcerpt?: string | null;
     companyId?: string;
+    blocks?: Array<{
+      id?: string;
+      type: string;
+      productId?: string;
+      title?: string;
+      price?: number;
+      currency?: string;
+      image?: string | null;
+      ctaLabel?: string;
+    }> | null;
     author: { name: string; profileImage?: string } | null;
   };
 }
@@ -523,6 +533,55 @@ export default function BlogReaderClient({ blog, storeSlug = "", relatedBlogs = 
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Embedded Shoppable Product Cards (Blog.blocks) */}
+          {hasAccess && Array.isArray(blog.blocks) && blog.blocks.some((b) => b?.type === "PRODUCT_EMBED") && (
+            <section className="mt-12 pt-8 border-t border-slate-800">
+              <div className="flex items-center justify-between mb-5">
+                <h2 className="text-xs font-mono uppercase tracking-widest text-amber-400">
+                  Featured Products Mentioned
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {blog.blocks
+                  .filter((b) => b?.type === "PRODUCT_EMBED" && b.productId)
+                  .map((item, idx) => (
+                    <Link
+                      key={item.id || `${item.productId}-${idx}`}
+                      href={storeSlug ? `/site/${storeSlug}/products/${item.productId}` : `/products/${item.productId}`}
+                      className="group flex items-center gap-4 p-4 rounded-2xl border border-slate-800 bg-slate-900/70 hover:border-amber-500/50 transition"
+                    >
+                      <div className="w-20 h-20 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden shrink-0">
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.title || "Product"}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] font-mono text-slate-600">
+                            PRODUCT
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-white group-hover:text-amber-300 truncate">
+                          {item.title || "Store Product"}
+                        </div>
+                        {typeof item.price === "number" && (
+                          <div className="text-xs font-mono text-amber-400 mt-1">
+                            {item.currency || "KES"} {item.price.toLocaleString()}
+                          </div>
+                        )}
+                        <span className="inline-block mt-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 group-hover:text-white">
+                          {item.ctaLabel || "View & Buy"} →
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+              </div>
+            </section>
           )}
 
           {/* Footer & Recommendations Signoff */}

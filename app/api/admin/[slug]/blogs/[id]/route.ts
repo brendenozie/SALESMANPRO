@@ -82,16 +82,20 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ error: authRes.error }, { status: authRes.status });
     }
 
-    const existing = await prisma.blog.findFirst({
-      where: { id, companyId: authRes.companyId, isDeleted: false },
-      select: { id: true, authorId: true, assignedToId: true },
-    });
-    if (!existing) return NextResponse.json({ error: "Article not found" }, { status: 404 });
-
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
     const action = body.action as string;
+
+    const existing = await prisma.blog.findFirst({
+      where: {
+        id,
+        companyId: authRes.companyId,
+        ...(action === "restore_trash" ? { isDeleted: true } : { isDeleted: false }),
+      },
+      select: { id: true, authorId: true, assignedToId: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
     if (action === "autosave") {
       if (
@@ -172,8 +176,8 @@ export const PATCH = withApiHandler(
     if (action === "editorial_comment") {
       const canComment =
         hasEditorialPermission(user?.role, "CREATE_CONTENT") ||
-        hasEditorialPermission(user?.role, "REVIEW_ARTICLE") ||
-        hasEditorialPermission(user?.role, "EDIT_ANY_ARTICLE");
+        hasEditorialPermission(user?.role, "REVIEW_SUBMISSION") ||
+        hasEditorialPermission(user?.role, "EDIT_ANY");
       if (!canComment) {
         return NextResponse.json({ error: "Forbidden: cannot post editorial notes" }, { status: 403 });
       }
@@ -192,6 +196,32 @@ export const PATCH = withApiHandler(
         },
       });
       return NextResponse.json({ success: true, editorialComment: comment }, { status: 201 });
+    }
+
+    if (action === "restore_trash") {
+      if (!canDeleteArticle({ role: user?.role, userId: user?.id, articleAuthorId: existing.authorId })) {
+        return NextResponse.json({ error: "Forbidden: cannot restore this article" }, { status: 403 });
+      }
+      const restored = await prisma.$transaction(async (tx) => {
+        const saved = await tx.blog.update({
+          where: { id },
+          data: { isDeleted: false, deletedAt: null, status: "DRAFT", published: false },
+        });
+        await tx.blogAuditLog.create({
+          data: {
+            blogId: id,
+            companyId: authRes.companyId,
+            actorId: user?.id || null,
+            actorName: user?.name || null,
+            actorRole: user?.role || null,
+            action: "RESTORED_FROM_TRASH",
+            toStatus: "DRAFT",
+          },
+        });
+        return saved;
+      });
+      await invalidateBlogCaches(authRes.companyId, slug);
+      return NextResponse.json({ success: true, blog: restored });
     }
 
     return NextResponse.json({ error: "Unsupported action" }, { status: 400 });

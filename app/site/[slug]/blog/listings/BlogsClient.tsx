@@ -59,6 +59,7 @@ export default function BlogsClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState(initialSearch);
+  const articleBasePath = (pathname || "/blog/listings").replace(/\/$/, "");
 
   const updateFilters = (updates: { q?: string; category?: string; tag?: string }) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -216,7 +217,7 @@ export default function BlogsClient({
                 className="group grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pb-16 border-b border-slate-900"
               >
                 <Link 
-                  href={`/blog/listings/${featuredBlog.slug || featuredBlog.id}`}
+                  href={`${articleBasePath}/${featuredBlog.slug || featuredBlog.id}`}
                   className="lg:col-span-7 aspect-[16/10] bg-slate-900 border border-slate-900 rounded overflow-hidden block relative"
                 >
                   {featuredBlog.coverImage ? (
@@ -234,7 +235,7 @@ export default function BlogsClient({
                   <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500 mb-3 block">
                     {featuredBlog.categories?.[0] || 'Uncategorized'}
                   </div>
-                  <Link href={`/blog/listings/${featuredBlog.slug || featuredBlog.id}`} className="block group-hover:text-slate-200">
+                  <Link href={`${articleBasePath}/${featuredBlog.slug || featuredBlog.id}`} className="block group-hover:text-slate-200">
                     <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white uppercase mb-4 leading-snug transition-colors">
                       {featuredBlog.title}
                     </h2>
@@ -249,7 +250,7 @@ export default function BlogsClient({
                       {new Date(featuredBlog.publishedAt || featuredBlog.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
                     </span>
                     <Link 
-                      href={`/blog/listings/${featuredBlog.slug || featuredBlog.id}`}
+                      href={`${articleBasePath}/${featuredBlog.slug || featuredBlog.id}`}
                       className="text-white flex items-center gap-1.5 font-bold tracking-wider uppercase group-hover:gap-2.5 transition-all"
                     >
                       Read Article <ArrowLongRightIcon className="h-4 w-4" />
@@ -275,7 +276,7 @@ export default function BlogsClient({
                     className="group flex flex-col items-start"
                   >
                     <Link 
-                      href={`/blog/listings/${blog.slug || blog.id}`}
+                      href={`${articleBasePath}/${blog.slug || blog.id}`}
                       className="w-full aspect-[16/10] bg-slate-900 border border-slate-900 rounded overflow-hidden mb-4 block relative"
                     >
                       {blog.coverImage ? (
@@ -293,7 +294,7 @@ export default function BlogsClient({
                       {blog.categories?.[0] || 'General'}
                     </div>
 
-                    <Link href={`/blog/listings/${blog.slug || blog.id}`} className="block">
+                    <Link href={`${articleBasePath}/${blog.slug || blog.id}`} className="block">
                       <h3 className="text-sm font-bold tracking-wide text-slate-200 group-hover:text-white transition-colors uppercase line-clamp-2 mb-2 leading-snug">
                         {blog.title}
                       </h3>

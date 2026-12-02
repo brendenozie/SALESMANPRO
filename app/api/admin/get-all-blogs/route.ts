@@ -1,30 +1,27 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import prisma from "@/server/db/prismadb"; // adjust path if needed
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
+import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { clampLimit } from "@/lib/api/pagination";
-import { formatResponse } from "@/lib/formatResponse"; // Assumed to return a NextResponse for errors
+import { formatResponse } from "@/lib/formatResponse";
 
-
-async function fetchBlogs(req: Request) {
-  // NOTE: The manual authentication check and try/catch blocks are removed,
-  // as they are now handled by the `withApiHandler` wrapper.
-
+async function fetchBlogs(req: Request, context: any) {
   const { searchParams } = new URL(req.url);
 
   // Pagination & filtering params
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
 
-  // --- Validation ---
-  if (!companyId) {
-    // Return a standardized 400 response via formatResponse
-    return formatResponse(false, null, "Missing required query parameter: companyId.", 400);
+  // Enforce strict tenant authorization (prevents cross-tenant IDOR)
+  const authRes = await resolveAuthorizedCompany(context?.user, requestedCompanyId);
+  if (!authRes.authorized || !authRes.companyId) {
+    return formatResponse(false, null, authRes.error || "Forbidden", authRes.status || 403);
   }
+  const companyId = authRes.companyId;
 
   if (isNaN(limit) || limit <= 0 || isNaN(page) || page <= 0) {
-    // Return a standardized 400 response via formatResponse
     return formatResponse(false, null, "'limit' and 'page' must be positive integers.", 400);
   }
 
