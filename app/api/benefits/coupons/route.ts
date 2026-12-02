@@ -68,6 +68,7 @@ const createCouponSchema = z.object({
       "EVENT_TICKET",
       "RENTAL",
       "PROPERTY",
+      "PACKAGE",
     ])
     .default("ALL"),
   eligibleListingIds: z.array(z.string()).optional().default([]),

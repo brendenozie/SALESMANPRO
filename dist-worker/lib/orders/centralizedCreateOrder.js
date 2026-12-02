@@ -206,6 +206,10 @@ async function createOrder(input) {
             selectedOptions: item.selectedOptions ?? [],
             date: item.date ?? undefined,
             timeSlot: item.timeSlot ?? undefined,
+            itemType: item.itemType ?? undefined,
+            storePackageId: item.storePackageId ?? undefined,
+            tierId: item.tierId ?? undefined,
+            selectedAddons: item.selectedAddons ?? undefined,
         })),
         promoCode: input.promoCode ?? undefined,
         awardId: input.awardId ?? undefined,
@@ -411,12 +415,19 @@ async function createOrder(input) {
                         const origItem = input.items.find((i) => i.marketplaceListingId === pItem.marketplaceListingId);
                         const isSourced = isMarketplaceOrder && marketplaceSourcedItems.some((s) => s.listingId === pItem.marketplaceListingId);
                         return {
-                            marketplaceListingId: pItem.marketplaceListingId,
+                            marketplaceListingId: /^[0-9a-fA-F]{24}$/.test(pItem.marketplaceListingId)
+                                ? pItem.marketplaceListingId
+                                : undefined,
                             quantity: pItem.quantity,
                             price: pItem.unitPriceWithOptions,
                             totalPrice: pItem.total,
                             discount: pItem.discount,
                             tax: pItem.tax,
+                            itemType: pItem.itemType || origItem?.itemType || "PRODUCT",
+                            storePackageId: pItem.storePackageId || origItem?.storePackageId || undefined,
+                            packageSnapshot: pItem.packageSnapshot
+                                ? pItem.packageSnapshot
+                                : undefined,
                             serviceNotes: origItem?.serviceNotes ?? (isSourced ? "Marketplace On-Demand Sourcing Required" : undefined),
                             course: origItem?.course ?? undefined,
                             kitchenStatus: origItem?.kitchenStatus ?? (resolvedKitchenStatus === "SENT" ? "SENT" : "PENDING"),

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { MerchantBenefitsDashboard } from "@/components/benefits/MerchantBenefitsDashboard";
+import { MerchantBenefitsDashboard, type BenefitCatalogItem } from "@/components/benefits/MerchantBenefitsDashboard";
 
 export default async function AdminBenefitsPage({
   params,
@@ -18,7 +18,7 @@ export default async function AdminBenefitsPage({
 
   const company = await prisma.company.findUnique({
     where: { slug },
-    select: { id: true, name: true },
+    select: { id: true, name: true, category: true, currency: true },
   });
   if (!company) {
     redirect("/dashboards");
@@ -29,5 +29,71 @@ export default async function AdminBenefitsPage({
     redirect("/unauthorized");
   }
 
-  return <MerchantBenefitsDashboard companyId={company.id} companyName={company.name} />;
+  const [listings, packages, courses] = await Promise.all([
+    prisma.marketplaceListings.findMany({
+      where: { companyId: company.id, status: { in: ["ACTIVE", "Available"] } },
+      select: { id: true, name: true, itemType: true, finalPrice: true, sellingPrice: true, category: true },
+      orderBy: { name: "asc" },
+      take: 300,
+    }),
+    prisma.storePackage.findMany({
+      where: { companyId: company.id, isPublished: true },
+      select: { id: true, name: true, marketplaceListingId: true, basePrice: true, packageType: true },
+      orderBy: { name: "asc" },
+      take: 100,
+    }),
+    prisma.course.findMany({
+      where: { companyId: company.id },
+      select: { id: true, title: true, price: true },
+      orderBy: { title: "asc" },
+      take: 150,
+    }).catch(() => []),
+  ]);
+
+  const seenListingIds = new Set<string>();
+  const catalogItems: BenefitCatalogItem[] = [];
+
+  for (const pkg of packages) {
+    const targetId = pkg.marketplaceListingId || pkg.id;
+    if (pkg.marketplaceListingId) seenListingIds.add(pkg.marketplaceListingId);
+    catalogItems.push({
+      id: targetId,
+      name: pkg.name,
+      kind: "PACKAGE",
+      price: Number(pkg.basePrice || 0),
+      targetField: "eligibleListingIds",
+    });
+  }
+
+  for (const ml of listings) {
+    if (seenListingIds.has(ml.id)) continue;
+    const normType = String(ml.itemType || "PRODUCT").toUpperCase();
+    catalogItems.push({
+      id: ml.id,
+      name: ml.name,
+      kind: normType === "PACKAGE" ? "PACKAGE" : normType === "SERVICE" ? "SERVICE" : "PRODUCT",
+      price: Number(ml.finalPrice ?? ml.sellingPrice ?? 0),
+      targetField: "eligibleListingIds",
+    });
+  }
+
+  for (const c of courses as any[]) {
+    catalogItems.push({
+      id: c.id,
+      name: c.title || "Course",
+      kind: "COURSE",
+      price: Number(c.price || 0),
+      targetField: "eligibleCourseIds",
+    });
+  }
+
+  return (
+    <MerchantBenefitsDashboard
+      companyId={company.id}
+      companyName={company.name}
+      storeCategory={company.category || undefined}
+      currency={company.currency || "KES"}
+      catalogItems={catalogItems}
+    />
+  );
 }

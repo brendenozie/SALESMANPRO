@@ -17,6 +17,7 @@ import { executeStockMutation } from "@/lib/inventory/inventory-service";
 import { generateDocumentNumber } from "@/lib/documents/numbering";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { notifyCustomerJobCardStage } from "@/lib/services/jobCardNotifier";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -40,12 +41,25 @@ function generateJobNumber(vertical: string): string {
 
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
-    const companyId = context.companyId;
+    const { searchParams } = new URL(req.url);
+    const storeSlug = searchParams.get("slug")?.trim();
+    let companyId = context.companyId;
+    if (storeSlug) {
+      const storeBySlug = await prisma.company.findUnique({
+        where: { slug: storeSlug },
+        select: { id: true },
+      });
+      if (storeBySlug) {
+        const authScope = await resolveAuthorizedCompany(context.user as any, storeBySlug.id);
+        if (!authScope.authorized) {
+          return NextResponse.json({ success: false, error: "Forbidden for this store" }, { status: 403 });
+        }
+        companyId = authScope.companyId;
+      }
+    }
     if (!companyId) {
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
-
-    const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     const vertical = searchParams.get("vertical") as any;
     const stage = searchParams.get("stage") as any;
@@ -165,7 +179,7 @@ export const GET = withApiHandler(
         prisma.marketplaceListings.findMany({
           where: {
             companyId,
-            status: { in: ["ACTIVE", "FEATURED"] },
+            status: { in: ["ACTIVE", "Available"] },
           },
           select: {
             id: true,

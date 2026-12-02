@@ -162,18 +162,26 @@ export default function AdminJobCardsPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/services/jobcards?includeMeta=true&limit=200`);
+      const qs = new URLSearchParams({ includeMeta: "true", limit: "200" });
+      if (slug) qs.set("slug", slug);
+      const res = await fetch(`/api/services/jobcards?${qs.toString()}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load job cards");
+      if (!res.ok) {
+        const errMsg =
+          typeof data?.error === "string"
+            ? data.error
+            : data?.error?.message || data?.message || "Failed to load job cards";
+        throw new Error(errMsg);
+      }
       setJobCards(data.data || data.jobCards || []);
       if (data.companyId) setCompanyId(data.companyId);
       if (data.workspaceMeta) setWorkspaceMeta(data.workspaceMeta);
     } catch (err: any) {
-      setError(err.message);
+      setError(err?.message || "Failed to load job cards");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     fetchJobCards();
@@ -259,6 +267,7 @@ export default function AdminJobCardsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId: companyId || undefined,
           bookingId: form.bookingId || undefined,
           consumerId: form.consumerId || undefined,
           marketplaceListingId: form.marketplaceListingId || undefined,

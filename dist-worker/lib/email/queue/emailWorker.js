@@ -33,7 +33,7 @@ function createEmailWorker() {
 }
 function createEmailBroadcastWorker() {
     const worker = new bullmq_1.Worker(emailQueue_1.EMAIL_BROADCAST_QUEUE_NAME, async (job) => {
-        const { broadcastId, tenantType, companyId, template, recipients, commonData, replyTo, } = job.data;
+        const { broadcastId, tenantType, companyId, category, billingCategory, template, recipients, commonData, replyTo, } = job.data;
         console.log(`[EmailBroadcastWorker] Processing broadcast ${broadcastId} with ${recipients.length} recipients`);
         const chunkSize = 25;
         let sentCount = 0;
@@ -45,6 +45,8 @@ function createEmailBroadcastWorker() {
                     const res = await emailService_1.EmailService.sendEmail({
                         tenantType,
                         companyId,
+                        category: category || "MARKETING",
+                        billingCategory: billingCategory || "MARKETING",
                         template,
                         recipient: r.email,
                         data: {

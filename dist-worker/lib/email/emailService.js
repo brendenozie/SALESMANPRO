@@ -52,6 +52,8 @@ const providerFactory_1 = require("./providers/providerFactory");
 const emailQueue_1 = require("./queue/emailQueue");
 const security_1 = require("./security");
 const suppressionAndQuota_1 = require("./suppressionAndQuota");
+const emailUsageEngine_1 = require("./usage/emailUsageEngine");
+const crypto_1 = __importDefault(require("crypto"));
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 const localIdempotencyCache = new Map();
 async function claimEmailIdempotencyKey(key) {
@@ -92,7 +94,7 @@ class EmailService {
      * Main entry point for sending emails in SalesmanPro.
      */
     static async sendEmail(options) {
-        const { tenantType, companyId, identityId, category = "TRANSACTIONAL", template, recipient, cc, bcc, data, replyTo, headers, attachments, idempotencyKey, } = options;
+        const { tenantType, companyId, locationId, identityId, category = "TRANSACTIONAL", billingCategory, template, recipient, cc, bcc, data, replyTo, headers, attachments, idempotencyKey, } = options;
         if (!recipient || !recipient.includes("@")) {
             throw new Error(`Invalid email recipient: ${recipient}`);
         }
@@ -130,6 +132,74 @@ class EmailService {
         }
         // 1. Authoritatively resolve email context & credentials
         const context = await (0, contextResolver_1.resolveEmailContext)(tenantType, companyId, identityId);
+        // 1b. Centralized Email Usage & Credit Reservation (for STORE traffic)
+        let reservationId;
+        let billingTreatment;
+        if (tenantType === "STORE" && companyId) {
+            const usageIdempKey = idempotencyKey ||
+                `email_${companyId}_${Date.now()}_${crypto_1.default.randomBytes(6).toString("hex")}`;
+            const reservation = await emailUsageEngine_1.EmailUsageEngine.reserveEmailCredit({
+                companyId,
+                locationId,
+                recipient,
+                template,
+                category,
+                billingCategory,
+                idempotencyKey: usageIdempKey,
+                provider: context.providerType,
+            });
+            if (!reservation.allowed) {
+                if (idempotencyKey) {
+                    await releaseEmailIdempotencyKey(idempotencyKey);
+                }
+                let heldJobId;
+                if (reservation.code === "INSUFFICIENT_EMAIL_CREDITS") {
+                    const held = await emailUsageEngine_1.EmailUsageEngine.holdExhaustedEmailJob({
+                        companyId,
+                        recipient,
+                        category: reservation.billingCategory,
+                        template,
+                        payload: {
+                            tenantType,
+                            companyId,
+                            locationId,
+                            identityId,
+                            category,
+                            billingCategory: reservation.billingCategory,
+                            template,
+                            recipient,
+                            cc,
+                            bcc,
+                            data,
+                            replyTo,
+                            headers,
+                        },
+                        idempotencyKey: `held_${usageIdempKey}`,
+                        reason: reservation.code,
+                    }).catch(() => null);
+                    heldJobId = held?.id;
+                }
+                return {
+                    success: false,
+                    provider: context.providerType,
+                    error: reservation.error ||
+                        "Email credits exhausted. Purchase a top-up package to continue sending.",
+                    billingCode: reservation.code,
+                    heldJobId,
+                };
+            }
+            if (reservation.deduplicated) {
+                return {
+                    success: true,
+                    provider: context.providerType,
+                    messageId: `dedup_${usageIdempKey}`,
+                    deduplicated: true,
+                    billingTreatment: reservation.billingTreatment,
+                };
+            }
+            reservationId = reservation.reservationId;
+            billingTreatment = reservation.billingTreatment;
+        }
         // 2. Render localized, brand-aware HTML and plain text
         const rendered = (0, renderer_1.renderEmailTemplate)(template, data, context.branding);
         // 3. Create durable delivery log entry in database
@@ -149,6 +219,8 @@ class EmailService {
                     brandName: context.branding.brandName,
                     isCustomStoreProvider: context.isCustomStoreProvider,
                     subject: rendered.subject,
+                    ...(reservationId ? { reservationId } : {}),
+                    ...(billingTreatment ? { billingTreatment } : {}),
                     ...(idempotencyKey ? { idempotencyKey } : {}),
                 },
             },
@@ -157,6 +229,11 @@ class EmailService {
             logId: deliveryLog.id,
             tenantType,
             companyId,
+            locationId,
+            identityId,
+            category,
+            billingCategory,
+            reservationId,
             template,
             recipient,
             cc,
@@ -175,6 +252,7 @@ class EmailService {
                     success: true,
                     provider: context.providerType,
                     messageId: `queued_${deliveryLog.id}`,
+                    billingTreatment,
                 };
             }
             // If queueing failed (e.g. Redis unavailable), seamlessly process inline as fallback
@@ -186,17 +264,20 @@ class EmailService {
             // Release lock on hard failure so explicit retries can succeed
             await releaseEmailIdempotencyKey(idempotencyKey);
         }
-        return result;
+        return {
+            ...result,
+            billingTreatment,
+        };
     }
     /**
      * Internal execution handler used both by synchronous sends and BullMQ worker jobs.
      */
     static async executeSend(jobData, existingLogId) {
-        const { tenantType, companyId, template, recipient, cc, bcc, data, replyTo, headers, attachments, logId, } = jobData;
+        const { tenantType, companyId, identityId, reservationId, template, recipient, cc, bcc, data, replyTo, headers, attachments, logId, } = jobData;
         const targetLogId = existingLogId || logId;
         try {
-            // Resolve context & provider
-            const context = await (0, contextResolver_1.resolveEmailContext)(tenantType, companyId);
+            // Resolve context & provider (now properly honoring identityId)
+            const context = await (0, contextResolver_1.resolveEmailContext)(tenantType, companyId, identityId);
             const rendered = (0, renderer_1.renderEmailTemplate)(template, data, context.branding);
             const provider = providerFactory_1.ProviderFactory.createProvider(context.providerType, context.credentials);
             // Execute provider dispatch
@@ -212,6 +293,18 @@ class EmailService {
                 headers,
                 attachments,
             });
+            // Reconcile credit reservation against provider acceptance/rejection
+            if (reservationId) {
+                await emailUsageEngine_1.EmailUsageEngine.reconcileEmailSend(reservationId, {
+                    success: result.success,
+                    provider: context.providerType,
+                    providerMessageId: result.messageId || null,
+                    deliveryLogId: targetLogId || null,
+                    error: result.error || null,
+                }).catch((err) => {
+                    console.error("[EmailService] Failed to reconcile email reservation:", err);
+                });
+            }
             // Update delivery log
             if (targetLogId) {
                 await prismadb_1.default.emailDeliveryLog.update({
@@ -231,6 +324,14 @@ class EmailService {
         }
         catch (err) {
             console.error("[EmailService] Unexpected send failure:", err.message);
+            // Release reserved credit so user is never charged on unexpected failure
+            if (reservationId) {
+                await emailUsageEngine_1.EmailUsageEngine.reconcileEmailSend(reservationId, {
+                    success: false,
+                    deliveryLogId: targetLogId || null,
+                    error: err.message || "Unknown error during email dispatch",
+                }).catch(() => { });
+            }
             if (targetLogId) {
                 await prismadb_1.default.emailDeliveryLog.update({
                     where: { id: targetLogId },

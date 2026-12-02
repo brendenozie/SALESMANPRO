@@ -38,7 +38,17 @@ const INVENTORY_MODES = [
 
 const COMPONENT_TYPES = ["PRODUCT", "SERVICE", "DIGITAL_ASSET", "COURSE", "TOUR_PACKAGE", "MEMBERSHIP_PLAN", "CUSTOM"];
 
-export default function PackagesManagerClient({ slug }: { slug: string }) {
+export default function PackagesManagerClient({
+  slug,
+  companyId,
+  companyName,
+  defaultCurrency = "KES",
+}: {
+  slug: string;
+  companyId: string;
+  companyName?: string;
+  defaultCurrency?: string;
+}) {
   const [activeTab, setActiveTab] = useState<"catalog" | "entitlements" | "analytics">("catalog");
   const [packages, setPackages] = useState<any[]>([]);
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
@@ -90,7 +100,13 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/store-packages?analytics=true&includeCatalog=true&search=${encodeURIComponent(search)}`);
+      const qs = new URLSearchParams({
+        companyId,
+        analytics: "true",
+        includeCatalog: "true",
+        search,
+      });
+      const res = await fetch(`/api/admin/store-packages?${qs.toString()}`);
       const json = await res.json();
       if (json.success && json.data) {
         setPackages(json.data.packages || []);
@@ -102,17 +118,18 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [companyId, search]);
 
   const loadEntitlements = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/store-packages/entitlements?search=${encodeURIComponent(entSearch)}`);
+      const qs = new URLSearchParams({ companyId, search: entSearch });
+      const res = await fetch(`/api/admin/store-packages/entitlements?${qs.toString()}`);
       const json = await res.json();
       if (json.success) setEntitlements(json.data || []);
     } catch {
       showToast("error", "Failed to load customer entitlements");
     }
-  }, [entSearch]);
+  }, [companyId, entSearch]);
 
   useEffect(() => {
     loadCatalog();
@@ -190,6 +207,7 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
     try {
       const payload = {
         ...form,
+        companyId,
         basePrice: Number(form.basePrice) || 0,
         compareAtPrice: form.compareAtPrice !== "" ? Number(form.compareAtPrice) : null,
         validityDays: form.validityDays !== "" ? Number(form.validityDays) : null,
@@ -207,7 +225,9 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
         addons: (form.addons || []).filter((a: any) => a.title?.trim()),
       };
 
-      const url = editingId ? `/api/admin/store-packages/${editingId}` : "/api/admin/store-packages";
+      const url = editingId
+        ? `/api/admin/store-packages/${editingId}?companyId=${encodeURIComponent(companyId)}`
+        : `/api/admin/store-packages?companyId=${encodeURIComponent(companyId)}`;
       const method = editingId ? "PUT" : "POST";
       const res = await fetch(url, {
         method,
@@ -231,7 +251,7 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const handleDelete = async (id: string) => {
     if (!confirm("Delete or archive this package?")) return;
     try {
-      const res = await fetch(`/api/admin/store-packages/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/store-packages/${id}?companyId=${encodeURIComponent(companyId)}`, { method: "DELETE" });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message);
       showToast("success", json.data?.archived ? "Package archived (has active purchases)" : "Package deleted");
@@ -244,10 +264,10 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const handleRedeem = async (customerPackageId: string, entitlementId: string) => {
     const notes = prompt("Optional redemption note (e.g. session completed by staff):") || "";
     try {
-      const res = await fetch("/api/admin/store-packages/entitlements", {
+      const res = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerPackageId, entitlementId, unitsUsed: 1, notes }),
+        body: JSON.stringify({ companyId, customerPackageId, entitlementId, unitsUsed: 1, notes }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message);
@@ -261,10 +281,10 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
   const handleRevoke = async (customerPackageId: string, action: "CANCEL" | "REFUND") => {
     const reason = prompt(`Enter reason for ${action.toLowerCase()}:`) || `${action} by admin`;
     try {
-      const res = await fetch("/api/admin/store-packages/entitlements", {
+      const res = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerPackageId, action, reason }),
+        body: JSON.stringify({ companyId, customerPackageId, action, reason }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message);
@@ -306,10 +326,10 @@ export default function PackagesManagerClient({ slug }: { slug: string }) {
               type="button"
               onClick={async () => {
                 try {
-                  const res = await fetch("/api/admin/store-packages", {
+                  const res = await fetch(`/api/admin/store-packages?companyId=${encodeURIComponent(companyId)}`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action: "SYNC_FROM_PRICING_TIERS" }),
+                    body: JSON.stringify({ companyId, action: "SYNC_FROM_PRICING_TIERS" }),
                   });
                   const json = await res.json();
                   if (!res.ok || !json.success) throw new Error(json.message);

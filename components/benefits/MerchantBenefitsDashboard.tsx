@@ -1,14 +1,156 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import { PlusIcon, TagIcon, SparklesIcon, AcademicCapIcon } from "@heroicons/react/24/outline";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
+import {
+  PlusIcon,
+  TagIcon,
+  SparklesIcon,
+  AcademicCapIcon,
+  MagnifyingGlassIcon,
+  CheckIcon,
+} from "@heroicons/react/24/outline";
+
+export interface BenefitCatalogItem {
+  id: string;
+  name: string;
+  kind: "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE";
+  price: number;
+  targetField: "eligibleListingIds" | "eligibleCourseIds";
+}
 
 interface MerchantBenefitsDashboardProps {
   companyId: string;
   companyName: string;
+  storeCategory?: string;
+  currency?: string;
+  catalogItems?: BenefitCatalogItem[];
 }
 
-export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBenefitsDashboardProps) {
+function ItemTargetPicker({
+  items,
+  selectedListingIds,
+  selectedCourseIds,
+  onToggle,
+  currency,
+}: {
+  items: BenefitCatalogItem[];
+  selectedListingIds: string[];
+  selectedCourseIds: string[];
+  onToggle: (item: BenefitCatalogItem) => void;
+  currency: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [kindFilter, setKindFilter] = useState<"ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE">("ALL");
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items
+      .filter((i) => {
+        if (kindFilter !== "ALL" && i.kind !== kindFilter) return false;
+        if (q && !`${i.name} ${i.kind}`.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .slice(0, 40);
+  }, [items, search, kindFilter]);
+
+  const totalSelected = selectedListingIds.length + selectedCourseIds.length;
+
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+          Connect to Specific Store Items (optional — leave empty to apply to all items in scope)
+          {totalSelected > 0 && (
+            <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
+              {totalSelected} selected
+            </span>
+          )}
+        </span>
+        <div className="flex flex-wrap gap-1">
+          {(["ALL", "SERVICE", "PRODUCT", "PACKAGE", "COURSE"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKindFilter(k)}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                kindFilter === k
+                  ? "bg-emerald-600 text-white"
+                  : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {k === "ALL" ? "All" : `${k[0]}${k.slice(1).toLowerCase()}s`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative">
+        <MagnifyingGlassIcon className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search services, products, packages, or courses..."
+          className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+        />
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-[11px] text-slate-400 text-center py-2">
+          No active catalog items found for this store yet.
+        </p>
+      ) : (
+        <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {filtered.map((item) => {
+            const checked =
+              item.targetField === "eligibleCourseIds"
+                ? selectedCourseIds.includes(item.id)
+                : selectedListingIds.includes(item.id);
+            return (
+              <button
+                key={`${item.kind}:${item.id}`}
+                type="button"
+                onClick={() => onToggle(item)}
+                className={`text-left px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 transition ${
+                  checked
+                    ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-400"
+                }`}
+              >
+                <span className="truncate flex items-center gap-1.5">
+                  <span
+                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                      checked
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "border-slate-300 dark:border-slate-600"
+                    }`}
+                  >
+                    {checked && <CheckIcon className="w-3 h-3" />}
+                  </span>
+                  <span className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-bold">
+                    {item.kind}
+                  </span>
+                  <span className="font-medium truncate">{item.name}</span>
+                </span>
+                <span className="text-[10px] text-slate-500 shrink-0">
+                  {currency} {item.price.toLocaleString()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MerchantBenefitsDashboard({
+  companyId,
+  companyName,
+  storeCategory,
+  currency = "KES",
+  catalogItems = [],
+}: MerchantBenefitsDashboardProps) {
   const [tab, setTab] = useState<"programmes" | "coupons" | "applications">("programmes");
   const [programmes, setProgrammes] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -17,6 +159,13 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
   const [showProgForm, setShowProgForm] = useState(false);
   const [showCouponForm, setShowCouponForm] = useState(false);
 
+  const defaultScope = useMemo(() => {
+    const cat = (storeCategory || "").toLowerCase();
+    if (cat.includes("course") || cat.includes("school") || cat.includes("educat")) return "COURSE";
+    if (cat.includes("service") || cat.includes("clean") || cat.includes("salon") || cat.includes("barber")) return "SERVICE";
+    return "MARKETPLACE_LISTING";
+  }, [storeCategory]);
+
   const [progForm, setProgForm] = useState({
     name: "",
     description: "",
@@ -24,11 +173,13 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
     mechanism: "PERCENTAGE_DISCOUNT",
     fundingMode: "SELLER_DISCOUNT",
     grantMode: "AUTOMATIC",
-    resourceScope: "MARKETPLACE_LISTING",
+    resourceScope: defaultScope,
     discountPercentage: "15",
     perBeneficiaryAllocation: "",
     seatCapacity: "",
     status: "ACTIVE",
+    eligibleListingIds: [] as string[],
+    eligibleCourseIds: [] as string[],
   });
 
   const [couponForm, setCouponForm] = useState({
@@ -38,6 +189,8 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
     value: "15",
     maxTotalRedemptions: "50",
     resourceScope: "ALL",
+    eligibleListingIds: [] as string[],
+    eligibleCourseIds: [] as string[],
   });
 
   const loadData = useCallback(async () => {
@@ -55,6 +208,18 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const toggleItem = (
+    setter: React.Dispatch<React.SetStateAction<any>>,
+    item: BenefitCatalogItem,
+  ) => {
+    setter((prev: any) => {
+      const list: string[] = prev[item.targetField] || [];
+      const exists = list.includes(item.id);
+      const next = exists ? list.filter((id) => id !== item.id) : [...list, item.id];
+      return { ...prev, [item.targetField]: next };
+    });
+  };
 
   async function handleCreateProgramme(e: React.FormEvent) {
     e.preventDefault();
@@ -75,6 +240,7 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
     setNotice(json?.message || "Saved");
     if (json?.success) {
       setShowProgForm(false);
+      setProgForm((p) => ({ ...p, name: "", eligibleListingIds: [], eligibleCourseIds: [] }));
       loadData();
     }
   }
@@ -94,6 +260,8 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
           ? Number(couponForm.maxTotalRedemptions)
           : undefined,
         resourceScope: couponForm.resourceScope,
+        eligibleListingIds: couponForm.eligibleListingIds,
+        eligibleCourseIds: couponForm.eligibleCourseIds,
         status: "ACTIVE",
       }),
     });
@@ -101,6 +269,7 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
     setNotice(json?.message || "Saved");
     if (json?.success) {
       setShowCouponForm(false);
+      setCouponForm((c) => ({ ...c, name: "", code: "", eligibleListingIds: [], eligibleCourseIds: [] }));
       loadData();
     }
   }
@@ -127,7 +296,7 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
             Promotions, Coupons, Grants &amp; Scholarships
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Launch storefront offers, issue redeemable coupons, manage course scholarships, and review beneficiary applications.
+            Launch storefront offers, connect coupons to specific services, products, packages, or courses, and review beneficiary applications.
           </p>
         </div>
         <div className="flex gap-2">
@@ -165,16 +334,26 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
             </select>
             <select value={progForm.resourceScope} onChange={(e) => setProgForm({ ...progForm, resourceScope: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
               <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
-              <option value="PRODUCT">Products</option>
               <option value="SERVICE">Services</option>
+              <option value="PRODUCT">Products</option>
+              <option value="PACKAGE">Packages &amp; Bundles</option>
               <option value="COURSE">Courses</option>
               <option value="CLASS">Scheduled Classes</option>
               <option value="ALL">All Eligible Items</option>
             </select>
             <input type="number" placeholder="Discount %" value={progForm.discountPercentage} onChange={(e) => setProgForm({ ...progForm, discountPercentage: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input type="number" placeholder="Seat Capacity (for classes/courses)" value={progForm.seatCapacity} onChange={(e) => setProgForm({ ...progForm, seatCapacity: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" placeholder="Per-Beneficiary Funding (KES)" value={progForm.perBeneficiaryAllocation} onChange={(e) => setProgForm({ ...progForm, perBeneficiaryAllocation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <input type="number" placeholder={`Per-Beneficiary Funding (${currency})`} value={progForm.perBeneficiaryAllocation} onChange={(e) => setProgForm({ ...progForm, perBeneficiaryAllocation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
           </div>
+
+          <ItemTargetPicker
+            items={catalogItems}
+            selectedListingIds={progForm.eligibleListingIds}
+            selectedCourseIds={progForm.eligibleCourseIds}
+            onToggle={(item) => toggleItem(setProgForm, item)}
+            currency={currency}
+          />
+
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowProgForm(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
             <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Publish</button>
@@ -184,13 +363,35 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
 
       {showCouponForm && (
         <form onSubmit={handleCreateCoupon} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <h2 className="text-sm font-bold">Create Store / Course Coupon</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <h2 className="text-sm font-bold">Create Store / Service / Package / Course Coupon</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input required placeholder="Coupon Label" value={couponForm.name} onChange={(e) => setCouponForm({ ...couponForm, name: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input placeholder="Code (blank = auto)" value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+            <select value={couponForm.resourceScope} onChange={(e) => setCouponForm({ ...couponForm, resourceScope: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+              <option value="ALL">All Store Items</option>
+              <option value="SERVICE">Services Only</option>
+              <option value="PRODUCT">Products Only</option>
+              <option value="PACKAGE">Packages &amp; Bundles Only</option>
+              <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
+              <option value="COURSE">Courses Only</option>
+            </select>
+            <select value={couponForm.mechanism} onChange={(e) => setCouponForm({ ...couponForm, mechanism: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+              <option value="PERCENTAGE_DISCOUNT">Percentage Discount (%)</option>
+              <option value="FIXED_DISCOUNT">Fixed Amount Off ({currency})</option>
+              <option value="BUNDLE_PRICING">Bundle / Package Discount (%)</option>
+            </select>
             <input type="number" required placeholder="Discount Value" value={couponForm.value} onChange={(e) => setCouponForm({ ...couponForm, value: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
             <input type="number" placeholder="Max Redemptions" value={couponForm.maxTotalRedemptions} onChange={(e) => setCouponForm({ ...couponForm, maxTotalRedemptions: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
           </div>
+
+          <ItemTargetPicker
+            items={catalogItems}
+            selectedListingIds={couponForm.eligibleListingIds}
+            selectedCourseIds={couponForm.eligibleCourseIds}
+            onToggle={(item) => toggleItem(setCouponForm, item)}
+            currency={currency}
+          />
+
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowCouponForm(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
             <button type="submit" className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold">Create Coupon</button>
@@ -218,31 +419,44 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
 
       {tab === "programmes" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {programmes.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase text-emerald-600">{p.benefitType}</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">{p.status}</span>
+          {programmes.map((p) => {
+            const targetCount = (p.eligibleListingIds?.length || 0) + (p.eligibleCourseIds?.length || 0);
+            return (
+              <div key={p.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase text-emerald-600">{p.benefitType}</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">{p.status}</span>
+                </div>
+                <h3 className="text-sm font-black">{p.name}</h3>
+                <p className="text-xs text-slate-500">
+                  Scope: {p.resourceScope}
+                  {targetCount > 0 ? ` (${targetCount} specific item${targetCount > 1 ? "s" : ""})` : " (All)"} · Beneficiaries: {p.currentBeneficiaries}
+                  {p.maxBeneficiaries ? `/${p.maxBeneficiaries}` : ""}
+                </p>
               </div>
-              <h3 className="text-sm font-black">{p.name}</h3>
-              <p className="text-xs text-slate-500">Scope: {p.resourceScope} · Beneficiaries: {p.currentBeneficiaries}{p.maxBeneficiaries ? `/${p.maxBeneficiaries}` : ""}</p>
-            </div>
-          ))}
+            );
+          })}
           {programmes.length === 0 && <p className="text-xs text-slate-500">No programmes yet.</p>}
         </div>
       )}
 
       {tab === "coupons" && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-          {coupons.map((c) => (
-            <div key={c.id} className="p-4 flex items-center justify-between text-xs">
-              <div>
-                <span className="font-mono font-black text-emerald-600 mr-2">{c.code}</span>
-                <span className="font-bold">{c.name}</span>
+          {coupons.map((c) => {
+            const targetCount = (c.eligibleListingIds?.length || 0) + (c.eligibleCourseIds?.length || 0);
+            return (
+              <div key={c.id} className="p-4 flex items-center justify-between text-xs gap-2">
+                <div>
+                  <span className="font-mono font-black text-emerald-600 mr-2">{c.code}</span>
+                  <span className="font-bold">{c.name}</span>
+                  <span className="ml-2 text-[11px] text-slate-400">
+                    ({c.resourceScope}{targetCount > 0 ? ` · ${targetCount} item${targetCount > 1 ? "s" : ""}` : ""})
+                  </span>
+                </div>
+                <span className="text-slate-500 shrink-0">{c.currentRedemptions}/{c.maxTotalRedemptions ?? "∞"} used · {c.status}</span>
               </div>
-              <span className="text-slate-500">{c.currentRedemptions}/{c.maxTotalRedemptions ?? "∞"} used · {c.status}</span>
-            </div>
-          ))}
+            );
+          })}
           {coupons.length === 0 && <div className="p-6 text-center text-xs text-slate-500">No coupons yet.</div>}
         </div>
       )}
@@ -253,7 +467,7 @@ export function MerchantBenefitsDashboard({ companyId, companyName }: MerchantBe
             <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-bold">{a.applicantName} — {a.programme?.name}</div>
-                <div className="text-[11px] text-slate-500">Status: {a.status} · Requested KES {Number(a.requestedAmount).toLocaleString()}</div>
+                <div className="text-[11px] text-slate-500">Status: {a.status} · Requested {currency} {Number(a.requestedAmount).toLocaleString()}</div>
               </div>
               {["SUBMITTED", "UNDER_REVIEW"].includes(a.status) && (
                 <div className="flex gap-2">

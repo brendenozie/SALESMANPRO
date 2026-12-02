@@ -124,6 +124,7 @@ async function resolvePaymentConfiguration(options) {
     // 1. PLATFORM OWNED PAYMENTS (AI Credits, Subscriptions, Platform Services, Ad Wallet)
     // These ALWAYS route to platform default credentials regardless of storeId.
     if (purpose === "AI_CREDIT_TOPUP" ||
+        purpose === "EMAIL_CREDIT_TOPUP" ||
         purpose === "SUBSCRIPTION" ||
         purpose === "PLATFORM_SERVICE" ||
         purpose === "AD_WALLET_TOPUP") {
