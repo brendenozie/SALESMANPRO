@@ -143,7 +143,8 @@ export const GET = withApiHandler(
 
     let workspaceMeta: any = undefined;
     if (includeMeta) {
-      const [staffProfiles, recentBookings, services, products] = await Promise.all([
+      const now = new Date();
+      const [staffProfiles, recentBookings, listings, standaloneServices, products, activeCustomerPackages] = await Promise.all([
         prisma.staffProfile.findMany({
           where: { companyId, employmentStatus: "ACTIVE" },
           select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } },
@@ -176,10 +177,11 @@ export const GET = withApiHandler(
             jobCards: { select: { id: true, jobNumber: true, stage: true } },
           },
         }),
+        // Match /admin/[slug]/services: load ALL store-specific non-package marketplaceListings regardless of null/PENDING status
         prisma.marketplaceListings.findMany({
           where: {
             companyId,
-            status: { in: ["ACTIVE", "Available"] },
+            itemType: { not: "PACKAGE" },
           },
           select: {
             id: true,
@@ -190,10 +192,21 @@ export const GET = withApiHandler(
             category: true,
             quantity: true,
             productId: true,
-            storePackageId: true,
+            status: true,
           },
           orderBy: { name: "asc" },
           take: 300,
+        }),
+        prisma.service.findMany({
+          where: { companyId },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            duration: true,
+          },
+          orderBy: { name: "asc" },
+          take: 200,
         }),
         prisma.product.findMany({
           where: { companyId, active: true },
@@ -213,7 +226,68 @@ export const GET = withApiHandler(
           orderBy: { name: "asc" },
           take: 200,
         }),
+        // Separate active CustomerPackages for cost-offset / entitlement redemption (never mixed with deliverables)
+        prisma.customerPackage.findMany({
+          where: {
+            companyId,
+            status: { in: ["ACTIVE", "PARTIALLY_REDEEMED"] },
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
+          select: {
+            id: true,
+            voucherCode: true,
+            packageName: true,
+            tierName: true,
+            consumerId: true,
+            customerName: true,
+            customerPhone: true,
+            customerEmail: true,
+            expiresAt: true,
+            status: true,
+            entitlements: {
+              where: { status: "ACTIVE", remainingUnits: { gt: 0 } },
+              select: {
+                id: true,
+                title: true,
+                componentType: true,
+                targetId: true,
+                totalUnits: true,
+                remainingUnits: true,
+                unitValue: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        }),
       ]);
+
+      const mergedDeliverables = [
+        ...listings
+          .filter((l) => l.status !== "REJECTED" && l.status !== "SOLD")
+          .map((l) => ({
+            id: l.id,
+            source: "MARKETPLACE" as const,
+            marketplaceListingId: l.id,
+            name: l.name,
+            itemType: String(l.itemType || "SERVICE").toUpperCase(),
+            finalPrice: l.finalPrice,
+            sellingPrice: l.sellingPrice,
+            category: l.category,
+            productId: l.productId,
+          })),
+        ...standaloneServices.map((s) => ({
+          id: `svc:${s.id}`,
+          source: "SERVICE" as const,
+          marketplaceListingId: null,
+          name: s.name,
+          itemType: "SERVICE",
+          finalPrice: s.price,
+          sellingPrice: s.price,
+          category: s.duration || "Service",
+          productId: null,
+        })),
+      ];
 
       workspaceMeta = {
         staffList: staffProfiles.map((s) => ({
@@ -222,7 +296,8 @@ export const GET = withApiHandler(
           jobTitle: s.jobTitle,
         })),
         bookingsList: recentBookings,
-        serviceListings: services,
+        serviceListings: mergedDeliverables,
+        activeCustomerPackages: activeCustomerPackages.filter((cp) => cp.entitlements.length > 0),
         inventoryProducts: products.map((p) => ({
           id: p.id,
           name: p.name,
@@ -275,17 +350,47 @@ export const POST = withApiHandler(
       estimatedAmount,
       finalAmount,
       allowMultiple = false,
+      applyPackageOffset,
     } = body;
 
-    const resolvedInspectionNotes = inspectionNotes ?? intakeNotes ?? null;
+    let packageOffsetNote = "";
+    let packageOffsetAmount = 0;
+
+    if (
+      applyPackageOffset &&
+      applyPackageOffset.customerPackageId &&
+      applyPackageOffset.entitlementId
+    ) {
+      const { redeemPackageEntitlement } = await import("@/lib/packages/packageFulfilment");
+      const redeemResult = await redeemPackageEntitlement({
+        companyId,
+        customerPackageId: String(applyPackageOffset.customerPackageId),
+        entitlementId: String(applyPackageOffset.entitlementId),
+        unitsUsed: 1,
+        actorUserId: context.user?.id,
+        serviceBookingId: bookingId && /^[0-9a-fA-F]{24}$/.test(bookingId) ? bookingId : undefined,
+        notes: `Cost offset applied during Job Card intake`,
+        idempotencyKey: `jc-intake-offset:${companyId}:${applyPackageOffset.customerPackageId}:${applyPackageOffset.entitlementId}:${Date.now()}`,
+      });
+      packageOffsetAmount = Math.max(0, Number(applyPackageOffset.offsetAmount || 0));
+      const voucherLabel = applyPackageOffset.voucherCode || applyPackageOffset.customerPackageId.slice(-6);
+      const entTitle = redeemResult.entitlement?.title || applyPackageOffset.entitlementTitle || "Package Credit";
+      packageOffsetNote = `[Package Offset: ${voucherLabel} · ${entTitle} (-KES ${packageOffsetAmount.toLocaleString()})]`;
+    }
+
+    const resolvedInspectionNotes = [inspectionNotes ?? intakeNotes ?? "", packageOffsetNote]
+      .filter(Boolean)
+      .join(" ")
+      .trim() || null;
     const resolvedLabor = Number(estimatedLaborCost || 0);
     const resolvedParts = Number(estimatedPartsCost || 0);
-    const resolvedFinal =
+    const rawFinal =
       finalAmount !== undefined
         ? Number(finalAmount)
         : estimatedAmount !== undefined
           ? Number(estimatedAmount)
           : resolvedLabor + resolvedParts;
+    const resolvedFinal = Math.max(0, Number((rawFinal - packageOffsetAmount).toFixed(2)));
 
     if (!customerName || !customerPhone) {
       return NextResponse.json(

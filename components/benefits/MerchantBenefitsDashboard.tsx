@@ -8,6 +8,7 @@ import {
   AcademicCapIcon,
   MagnifyingGlassIcon,
   CheckIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 
 export interface BenefitCatalogItem {
@@ -27,21 +28,39 @@ interface MerchantBenefitsDashboardProps {
   catalogItems?: BenefitCatalogItem[];
 }
 
+type ActiveFormMode = "NONE" | "PROMOTION" | "COUPON" | "GRANT";
+
+function scopeToFilter(scope: string): "ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE" {
+  if (scope === "SERVICE") return "SERVICE";
+  if (scope === "PRODUCT") return "PRODUCT";
+  if (scope === "PACKAGE") return "PACKAGE";
+  if (scope === "COURSE" || scope === "CLASS") return "COURSE";
+  return "ALL";
+}
+
 function ItemTargetPicker({
   items,
   selectedListingIds,
   selectedCourseIds,
   onToggle,
   currency,
+  defaultKind = "ALL",
+  availableKinds,
 }: {
   items: BenefitCatalogItem[];
   selectedListingIds: string[];
   selectedCourseIds: string[];
   onToggle: (item: BenefitCatalogItem) => void;
   currency: string;
+  defaultKind?: "ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE";
+  availableKinds: Array<"ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE">;
 }) {
   const [search, setSearch] = useState("");
-  const [kindFilter, setKindFilter] = useState<"ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE">("ALL");
+  const [kindFilter, setKindFilter] = useState<"ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE">(defaultKind);
+
+  useEffect(() => {
+    setKindFilter(defaultKind);
+  }, [defaultKind]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -57,10 +76,11 @@ function ItemTargetPicker({
   const totalSelected = selectedListingIds.length + selectedCourseIds.length;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2.5">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-          Connect to Specific Store Items (optional — leave empty to apply to all items in scope)
+        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          Target Specific Store Items{" "}
+          <span className="font-normal text-slate-500">(optional — leave empty to apply to all items in scope)</span>
           {totalSelected > 0 && (
             <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
               {totalSelected} selected
@@ -68,7 +88,7 @@ function ItemTargetPicker({
           )}
         </span>
         <div className="flex flex-wrap gap-1">
-          {(["ALL", "SERVICE", "PRODUCT", "PACKAGE", "COURSE"] as const).map((k) => (
+          {availableKinds.map((k) => (
             <button
               key={k}
               type="button"
@@ -91,17 +111,17 @@ function ItemTargetPicker({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search services, products, packages, or courses..."
+          placeholder="Search this store's items by name..."
           className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
         />
       </div>
 
       {items.length === 0 ? (
         <p className="text-[11px] text-slate-400 text-center py-2">
-          No active catalog items found for this store yet.
+          No catalog items found for this store yet — this offer will apply store-wide.
         </p>
       ) : (
-        <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {filtered.map((item) => {
             const checked =
               item.targetField === "eligibleCourseIds"
@@ -154,18 +174,30 @@ export function MerchantBenefitsDashboard({
   catalogItems = [],
 }: MerchantBenefitsDashboardProps) {
   const [tab, setTab] = useState<"programmes" | "coupons" | "applications">("programmes");
+  const [activeForm, setActiveForm] = useState<ActiveFormMode>("NONE");
   const [programmes, setProgrammes] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showProgForm, setShowProgForm] = useState(false);
-  const [showCouponForm, setShowCouponForm] = useState(false);
+
+  const hasCourses = useMemo(
+    () =>
+      catalogItems.some((i) => i.kind === "COURSE") ||
+      /course|school|educat|academy|fitness/i.test(storeCategory || ""),
+    [catalogItems, storeCategory],
+  );
+
+  const availableKinds = useMemo(() => {
+    const kinds: Array<"ALL" | "SERVICE" | "PRODUCT" | "PACKAGE" | "COURSE"> = ["ALL", "SERVICE", "PRODUCT", "PACKAGE"];
+    if (hasCourses) kinds.push("COURSE");
+    return kinds;
+  }, [hasCourses]);
 
   const defaultScope = useMemo(() => {
     const cat = (storeCategory || "").toLowerCase();
     if (cat.includes("course") || cat.includes("school") || cat.includes("educat")) return "COURSE";
     if (cat.includes("service") || cat.includes("clean") || cat.includes("salon") || cat.includes("barber")) return "SERVICE";
-    return "MARKETPLACE_LISTING";
+    return "ALL";
   }, [storeCategory]);
 
   const [progForm, setProgForm] = useState({
@@ -196,7 +228,7 @@ export function MerchantBenefitsDashboard({
     startsAt: "",
     expiresAt: "",
     maxTotalRedemptions: "50",
-    resourceScope: "ALL",
+    resourceScope: defaultScope,
     eligibleListingIds: [] as string[],
     eligibleCourseIds: [] as string[],
   });
@@ -229,8 +261,22 @@ export function MerchantBenefitsDashboard({
     });
   };
 
+  const openForm = (mode: ActiveFormMode) => {
+    setActiveForm((prev) => (prev === mode ? "NONE" : mode));
+    if (mode === "PROMOTION") {
+      setProgForm((p) => ({ ...p, benefitType: "PROMOTION", grantMode: "AUTOMATIC" }));
+    } else if (mode === "GRANT") {
+      setProgForm((p) => ({
+        ...p,
+        benefitType: hasCourses ? "SCHOLARSHIP" : "GRANT",
+        grantMode: "APPLICATION_BASED",
+      }));
+    }
+  };
+
   async function handleCreateProgramme(e: React.FormEvent) {
     e.preventDefault();
+    const isGrantOrScholarship = ["GRANT", "SCHOLARSHIP"].includes(progForm.benefitType);
     const res = await fetch("/api/benefits/programmes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -241,16 +287,20 @@ export function MerchantBenefitsDashboard({
         minPurchaseAmount: progForm.minPurchaseAmount ? Number(progForm.minPurchaseAmount) : undefined,
         startsAt: progForm.startsAt || undefined,
         expiresAt: progForm.expiresAt || undefined,
-        perBeneficiaryAllocation: progForm.perBeneficiaryAllocation
-          ? Number(progForm.perBeneficiaryAllocation)
-          : undefined,
-        seatCapacity: progForm.seatCapacity ? Number(progForm.seatCapacity) : undefined,
+        perBeneficiaryAllocation:
+          isGrantOrScholarship && progForm.perBeneficiaryAllocation
+            ? Number(progForm.perBeneficiaryAllocation)
+            : undefined,
+        seatCapacity:
+          (progForm.resourceScope === "COURSE" || progForm.resourceScope === "CLASS") && progForm.seatCapacity
+            ? Number(progForm.seatCapacity)
+            : undefined,
       }),
     });
     const json = await res.json();
     setNotice(json?.message || "Saved");
     if (json?.success) {
-      setShowProgForm(false);
+      setActiveForm("NONE");
       setProgForm((p) => ({
         ...p,
         name: "",
@@ -290,7 +340,7 @@ export function MerchantBenefitsDashboard({
     const json = await res.json();
     setNotice(json?.message || "Saved");
     if (json?.success) {
-      setShowCouponForm(false);
+      setActiveForm("NONE");
       setCouponForm((c) => ({
         ...c,
         name: "",
@@ -347,68 +397,206 @@ export function MerchantBenefitsDashboard({
     loadData();
   }
 
+  const isGrantMode = activeForm === "GRANT" || ["GRANT", "SCHOLARSHIP"].includes(progForm.benefitType);
+  const showSeatCapacity = progForm.resourceScope === "COURSE" || progForm.resourceScope === "CLASS";
+
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-black uppercase tracking-widest text-emerald-600">
-            {companyName}
+            {companyName}{storeCategory ? ` · ${storeCategory}` : ""}
           </span>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-            Promotions, Coupons, Grants &amp; Scholarships
+            Promotions, Coupons &amp; Benefits
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Launch storefront offers, connect coupons to specific services, products, packages, or courses, and review beneficiary applications.
+            Create targeted store promotions, redeemable promo codes, or beneficiary grants tailored to your store catalog.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => setShowProgForm((s) => !s)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+            type="button"
+            onClick={() => openForm("PROMOTION")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              activeForm === "PROMOTION"
+                ? "bg-emerald-700 text-white ring-2 ring-emerald-400"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+            }`}
           >
-            <PlusIcon className="h-4 w-4" /> New Offer / Scholarship
+            <PlusIcon className="h-4 w-4" /> New Store Promotion
           </button>
           <button
-            onClick={() => setShowCouponForm((s) => !s)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold"
+            type="button"
+            onClick={() => openForm("COUPON")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              activeForm === "COUPON"
+                ? "bg-indigo-600 text-white ring-2 ring-indigo-400"
+                : "bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white"
+            }`}
           >
             <TagIcon className="h-4 w-4" /> New Coupon
+          </button>
+          <button
+            type="button"
+            onClick={() => openForm("GRANT")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              activeForm === "GRANT"
+                ? "bg-purple-600 text-white border-purple-600"
+                : "border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <AcademicCapIcon className="h-4 w-4" /> {hasCourses ? "Grant / Scholarship" : "Grant / Sponsored Access"}
           </button>
         </div>
       </div>
 
       {notice && (
-        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-          {notice}
+        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="text-[11px] underline">Dismiss</button>
         </div>
       )}
 
-      {showProgForm && (
-        <form onSubmit={handleCreateProgramme} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <h2 className="text-sm font-bold">Create Store Promotion or Course Scholarship</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input required placeholder="Campaign Name" value={progForm.name} onChange={(e) => setProgForm({ ...progForm, name: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <select value={progForm.benefitType} onChange={(e) => setProgForm({ ...progForm, benefitType: e.target.value, grantMode: e.target.value === "SCHOLARSHIP" || e.target.value === "GRANT" ? "APPLICATION_BASED" : "AUTOMATIC" })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
-              <option value="PROMOTION">Promotional Offer</option>
-              <option value="SCHOLARSHIP">Course / Class Scholarship</option>
-              <option value="GRANT">Product / Service Grant</option>
-              <option value="FREE_ACCESS">Free Access Programme</option>
-            </select>
-            <select value={progForm.resourceScope} onChange={(e) => setProgForm({ ...progForm, resourceScope: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
-              <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
-              <option value="SERVICE">Services</option>
-              <option value="PRODUCT">Products</option>
-              <option value="PACKAGE">Packages &amp; Bundles</option>
-              <option value="COURSE">Courses</option>
-              <option value="CLASS">Scheduled Classes</option>
-              <option value="ALL">All Eligible Items</option>
-            </select>
-            <input type="number" placeholder="Discount %" value={progForm.discountPercentage} onChange={(e) => setProgForm({ ...progForm, discountPercentage: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" placeholder="Seat Capacity (for classes/courses)" value={progForm.seatCapacity} onChange={(e) => setProgForm({ ...progForm, seatCapacity: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" placeholder={`Per-Beneficiary Funding (${currency})`} value={progForm.perBeneficiaryAllocation} onChange={(e) => setProgForm({ ...progForm, perBeneficiaryAllocation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" min={0} placeholder={`Min Spend (${currency}, optional)`} value={progForm.minPurchaseAmount} onChange={(e) => setProgForm({ ...progForm, minPurchaseAmount: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="date" title="Start Date" value={progForm.startsAt} onChange={(e) => setProgForm({ ...progForm, startsAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="date" title="Expiry Date" value={progForm.expiresAt} onChange={(e) => setProgForm({ ...progForm, expiresAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+      {/* FORM 1: PROMOTION OR GRANT / SCHOLARSHIP (Mutually Exclusive) */}
+      {(activeForm === "PROMOTION" || activeForm === "GRANT") && (
+        <form onSubmit={handleCreateProgramme} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <h2 className="text-sm font-bold">
+              {activeForm === "GRANT"
+                ? hasCourses
+                  ? "Create Grant or Course Scholarship"
+                  : "Create Store Grant / Sponsored Access"
+                : "Create Automatic Storefront Promotion"}
+            </h2>
+            <button type="button" onClick={() => setActiveForm("NONE")} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              <XMarkIcon className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Campaign Name *</label>
+              <input
+                required
+                placeholder={activeForm === "GRANT" ? "e.g. Community Support Grant" : "e.g. Weekend 15% Off"}
+                value={progForm.name}
+                onChange={(e) => setProgForm({ ...progForm, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            {activeForm === "GRANT" && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Programme Type</label>
+                <select
+                  value={progForm.benefitType}
+                  onChange={(e) =>
+                    setProgForm({
+                      ...progForm,
+                      benefitType: e.target.value,
+                      grantMode: e.target.value === "FREE_ACCESS" ? "AUTOMATIC" : "APPLICATION_BASED",
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                >
+                  <option value="GRANT">Product / Service Grant</option>
+                  {hasCourses && <option value="SCHOLARSHIP">Course / Class Scholarship</option>}
+                  <option value="FREE_ACCESS">Free Access Programme</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Applies To (Scope)</label>
+              <select
+                value={progForm.resourceScope}
+                onChange={(e) => setProgForm({ ...progForm, resourceScope: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              >
+                <option value="ALL">All Store Items</option>
+                <option value="SERVICE">Services Only</option>
+                <option value="PRODUCT">Products Only</option>
+                <option value="PACKAGE">Packages &amp; Bundles Only</option>
+                <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
+                {hasCourses && <option value="COURSE">Courses Only</option>}
+                {hasCourses && <option value="CLASS">Scheduled Classes</option>}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Discount Percentage (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                placeholder="15"
+                value={progForm.discountPercentage}
+                onChange={(e) => setProgForm({ ...progForm, discountPercentage: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Minimum Spend ({currency}, optional)</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 2000"
+                value={progForm.minPurchaseAmount}
+                onChange={(e) => setProgForm({ ...progForm, minPurchaseAmount: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            {isGrantMode && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Per-Beneficiary Funding ({currency})</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="e.g. 5000"
+                  value={progForm.perBeneficiaryAllocation}
+                  onChange={(e) => setProgForm({ ...progForm, perBeneficiaryAllocation: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                />
+              </div>
+            )}
+
+            {showSeatCapacity && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Seat Capacity</label>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 30"
+                  value={progForm.seatCapacity}
+                  onChange={(e) => setProgForm({ ...progForm, seatCapacity: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Start Date (optional)</label>
+              <input
+                type="date"
+                value={progForm.startsAt}
+                onChange={(e) => setProgForm({ ...progForm, startsAt: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Expiry Date (optional)</label>
+              <input
+                type="date"
+                value={progForm.expiresAt}
+                onChange={(e) => setProgForm({ ...progForm, expiresAt: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
           </div>
 
           <ItemTargetPicker
@@ -417,39 +605,139 @@ export function MerchantBenefitsDashboard({
             selectedCourseIds={progForm.eligibleCourseIds}
             onToggle={(item) => toggleItem(setProgForm, item)}
             currency={currency}
+            defaultKind={scopeToFilter(progForm.resourceScope)}
+            availableKinds={availableKinds}
           />
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowProgForm(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Publish</button>
+            <button type="button" onClick={() => setActiveForm("NONE")} className="px-4 py-2 text-xs font-bold">
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Publish {activeForm === "GRANT" ? "Programme" : "Promotion"}
+            </button>
           </div>
         </form>
       )}
 
-      {showCouponForm && (
-        <form onSubmit={handleCreateCoupon} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <h2 className="text-sm font-bold">Create Store / Service / Package / Course Coupon</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input required placeholder="Coupon Label" value={couponForm.name} onChange={(e) => setCouponForm({ ...couponForm, name: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input placeholder="Code (blank = auto)" value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <select value={couponForm.resourceScope} onChange={(e) => setCouponForm({ ...couponForm, resourceScope: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
-              <option value="ALL">All Store Items</option>
-              <option value="SERVICE">Services Only</option>
-              <option value="PRODUCT">Products Only</option>
-              <option value="PACKAGE">Packages &amp; Bundles Only</option>
-              <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
-              <option value="COURSE">Courses Only</option>
-            </select>
-            <select value={couponForm.mechanism} onChange={(e) => setCouponForm({ ...couponForm, mechanism: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
-              <option value="PERCENTAGE_DISCOUNT">Percentage Discount (%)</option>
-              <option value="FIXED_DISCOUNT">Fixed Amount Off ({currency})</option>
-              <option value="BUNDLE_PRICING">Bundle / Package Discount (%)</option>
-            </select>
-            <input type="number" required placeholder="Discount Value" value={couponForm.value} onChange={(e) => setCouponForm({ ...couponForm, value: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" placeholder="Max Redemptions" value={couponForm.maxTotalRedemptions} onChange={(e) => setCouponForm({ ...couponForm, maxTotalRedemptions: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="number" min={0} placeholder={`Min Spend (${currency}, optional)`} value={couponForm.minPurchaseAmount} onChange={(e) => setCouponForm({ ...couponForm, minPurchaseAmount: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="date" title="Start Date" value={couponForm.startsAt} onChange={(e) => setCouponForm({ ...couponForm, startsAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
-            <input type="date" title="Expiry Date" value={couponForm.expiresAt} onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+      {/* FORM 2: REDEEMABLE COUPON (Mutually Exclusive) */}
+      {activeForm === "COUPON" && (
+        <form onSubmit={handleCreateCoupon} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <h2 className="text-sm font-bold">Create Redeemable Coupon Code</h2>
+            <button type="button" onClick={() => setActiveForm("NONE")} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              <XMarkIcon className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Coupon Label *</label>
+              <input
+                required
+                placeholder="e.g. First Clean 15% Off"
+                value={couponForm.name}
+                onChange={(e) => setCouponForm({ ...couponForm, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Promo Code (blank = auto)</label>
+              <input
+                placeholder="e.g. CLEAN15"
+                value={couponForm.code}
+                onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Applies To (Scope)</label>
+              <select
+                value={couponForm.resourceScope}
+                onChange={(e) => setCouponForm({ ...couponForm, resourceScope: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              >
+                <option value="ALL">All Store Items</option>
+                <option value="SERVICE">Services Only</option>
+                <option value="PRODUCT">Products Only</option>
+                <option value="PACKAGE">Packages &amp; Bundles Only</option>
+                <option value="MARKETPLACE_LISTING">Marketplace Listings</option>
+                {hasCourses && <option value="COURSE">Courses Only</option>}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Discount Type</label>
+              <select
+                value={couponForm.mechanism}
+                onChange={(e) => setCouponForm({ ...couponForm, mechanism: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              >
+                <option value="PERCENTAGE_DISCOUNT">Percentage Discount (%)</option>
+                <option value="FIXED_DISCOUNT">Fixed Amount Off ({currency})</option>
+                <option value="BUNDLE_PRICING">Bundle / Package Discount (%)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                Discount Value ({couponForm.mechanism === "FIXED_DISCOUNT" ? currency : "%"}) *
+              </label>
+              <input
+                type="number"
+                required
+                min={0}
+                value={couponForm.value}
+                onChange={(e) => setCouponForm({ ...couponForm, value: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Max Redemptions</label>
+              <input
+                type="number"
+                min={1}
+                placeholder="50"
+                value={couponForm.maxTotalRedemptions}
+                onChange={(e) => setCouponForm({ ...couponForm, maxTotalRedemptions: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Minimum Spend ({currency}, optional)</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 1500"
+                value={couponForm.minPurchaseAmount}
+                onChange={(e) => setCouponForm({ ...couponForm, minPurchaseAmount: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Start Date (optional)</label>
+              <input
+                type="date"
+                value={couponForm.startsAt}
+                onChange={(e) => setCouponForm({ ...couponForm, startsAt: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Expiry Date (optional)</label>
+              <input
+                type="date"
+                value={couponForm.expiresAt}
+                onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+            </div>
           </div>
 
           <ItemTargetPicker
@@ -458,18 +746,25 @@ export function MerchantBenefitsDashboard({
             selectedCourseIds={couponForm.eligibleCourseIds}
             onToggle={(item) => toggleItem(setCouponForm, item)}
             currency={currency}
+            defaultKind={scopeToFilter(couponForm.resourceScope)}
+            availableKinds={availableKinds}
           />
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowCouponForm(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold">Create Coupon</button>
+            <button type="button" onClick={() => setActiveForm("NONE")} className="px-4 py-2 text-xs font-bold">
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold">
+              Create Coupon
+            </button>
           </div>
         </form>
       )}
 
+      {/* Tabs */}
       <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         {[
-          ["programmes", `Programmes & Scholarships (${programmes.length})`, SparklesIcon],
+          ["programmes", `Promotions & Grants (${programmes.length})`, SparklesIcon],
           ["coupons", `Coupons (${coupons.length})`, TagIcon],
           ["applications", `Applications (${applications.length})`, AcademicCapIcon],
         ].map(([k, label]) => (
@@ -527,7 +822,7 @@ export function MerchantBenefitsDashboard({
               </div>
             );
           })}
-          {programmes.length === 0 && <p className="text-xs text-slate-500">No programmes yet.</p>}
+          {programmes.length === 0 && <p className="text-xs text-slate-500">No promotions or grants yet.</p>}
         </div>
       )}
 

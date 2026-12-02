@@ -29,18 +29,31 @@ export default async function AdminBenefitsPage({
     redirect("/unauthorized");
   }
 
-  const [listings, packages, courses] = await Promise.all([
+  // Load ALL store-specific items (matching /services & /packages — no restrictive status filter)
+  const [listings, packages, standaloneServices, products, courses] = await Promise.all([
     prisma.marketplaceListings.findMany({
-      where: { companyId: company.id, status: { in: ["ACTIVE", "Available"] } },
-      select: { id: true, name: true, itemType: true, finalPrice: true, sellingPrice: true, category: true },
+      where: { companyId: company.id },
+      select: { id: true, name: true, itemType: true, finalPrice: true, sellingPrice: true, productId: true, status: true },
       orderBy: { name: "asc" },
-      take: 300,
+      take: 400,
     }),
     prisma.storePackage.findMany({
-      where: { companyId: company.id, isPublished: true },
+      where: { companyId: company.id, status: { not: "ARCHIVED" } },
       select: { id: true, name: true, marketplaceListingId: true, basePrice: true, packageType: true },
       orderBy: { name: "asc" },
-      take: 100,
+      take: 150,
+    }),
+    prisma.service.findMany({
+      where: { companyId: company.id },
+      select: { id: true, name: true, price: true },
+      orderBy: { name: "asc" },
+      take: 150,
+    }),
+    prisma.product.findMany({
+      where: { companyId: company.id, active: true },
+      select: { id: true, name: true, finalPrice: true, sellingPrice: true },
+      orderBy: { name: "asc" },
+      take: 250,
     }),
     prisma.course.findMany({
       where: { companyId: company.id },
@@ -51,6 +64,7 @@ export default async function AdminBenefitsPage({
   ]);
 
   const seenListingIds = new Set<string>();
+  const linkedProductIds = new Set<string>();
   const catalogItems: BenefitCatalogItem[] = [];
 
   for (const pkg of packages) {
@@ -66,13 +80,36 @@ export default async function AdminBenefitsPage({
   }
 
   for (const ml of listings) {
-    if (seenListingIds.has(ml.id)) continue;
+    if (seenListingIds.has(ml.id) || ml.status === "REJECTED") continue;
+    if (ml.productId) linkedProductIds.add(ml.productId);
     const normType = String(ml.itemType || "PRODUCT").toUpperCase();
+    if (normType === "PACKAGE") continue;
     catalogItems.push({
       id: ml.id,
       name: ml.name,
-      kind: normType === "PACKAGE" ? "PACKAGE" : normType === "SERVICE" ? "SERVICE" : "PRODUCT",
+      kind: normType === "SERVICE" ? "SERVICE" : "PRODUCT",
       price: Number(ml.finalPrice ?? ml.sellingPrice ?? 0),
+      targetField: "eligibleListingIds",
+    });
+  }
+
+  for (const svc of standaloneServices) {
+    catalogItems.push({
+      id: svc.id,
+      name: svc.name,
+      kind: "SERVICE",
+      price: Number(svc.price || 0),
+      targetField: "eligibleListingIds",
+    });
+  }
+
+  for (const prod of products) {
+    if (linkedProductIds.has(prod.id)) continue;
+    catalogItems.push({
+      id: prod.id,
+      name: prod.name,
+      kind: "PRODUCT",
+      price: Number(prod.finalPrice ?? prod.sellingPrice ?? 0),
       targetField: "eligibleListingIds",
     });
   }

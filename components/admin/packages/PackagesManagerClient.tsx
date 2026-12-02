@@ -20,6 +20,7 @@ import {
   PhotoIcon,
   QrCodeIcon,
 } from "@heroicons/react/24/outline";
+import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaUploadGateway";
 
 const PACKAGE_TYPES = [
   { value: "PRODUCT_BUNDLE", label: "Product Bundle" },
@@ -881,47 +882,70 @@ export default function PackagesManagerClient({
               />
             </div>
 
-            {/* Cover Images */}
-            <div className="space-y-2">
+            {/* Cover Images — SalesmanPro Store Media Upload + Existing Previews */}
+            <div className="space-y-3 p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
               <label className="text-xs font-semibold uppercase text-slate-500 flex items-center gap-1.5">
                 <PhotoIcon className="w-4 h-4 text-indigo-500" />
                 Package Images (Storefront &amp; Ghuba Cover)
               </label>
-              <div className="flex flex-wrap gap-2">
-                {(form.images || []).map((url: string, idx: number) => (
-                  <div key={idx} className="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 group">
-                    <img src={url} alt={`Cover ${idx + 1}`} className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm({ ...form, images: (form.images || []).filter((_: string, i: number) => i !== idx) })
-                      }
-                      className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
+
+              {Array.isArray(form.images) && form.images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {form.images.map((url: string, idx: number) => (
+                    <div key={`${url}-${idx}`} className="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 group">
+                      <img src={url} alt={`Cover ${idx + 1}`} className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm({ ...form, images: (form.images || []).filter((_: string, i: number) => i !== idx) })
+                        }
+                        className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white"
+                        title="Remove image"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <MediaUploadGateway
+                companyId={companyId}
+                mediaType="image"
+                maxFiles={6}
+                onMediaChanged={(items: UploadedMediaItem[]) => {
+                  const uploadedUrls = items.map((i) => i.url).filter(Boolean);
+                  if (uploadedUrls.length === 0) return;
+                  setForm((prev: any) => {
+                    const existing: string[] = Array.isArray(prev.images) ? prev.images : [];
+                    const merged = Array.from(new Set([...existing, ...uploadedUrls]));
+                    return { ...prev, images: merged };
+                  });
+                }}
+              />
+
+              <div className="flex items-center gap-2 pt-1">
                 <input
                   type="url"
                   value={imageUrlInput}
                   onChange={(e) => setImageUrlInput(e.target.value)}
-                  placeholder="Paste image URL (https://...) and click Add"
-                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
+                  placeholder="Or paste an external image URL (https://...) and click Add"
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => {
                     const trimmed = imageUrlInput.trim();
                     if (!trimmed) return;
-                    setForm({ ...form, images: [...(form.images || []), trimmed] });
+                    setForm((prev: any) => ({
+                      ...prev,
+                      images: Array.from(new Set([...(prev.images || []), trimmed])),
+                    }));
                     setImageUrlInput("");
                   }}
                   className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold"
                 >
-                  Add Image
+                  Add URL
                 </button>
               </div>
             </div>
@@ -967,99 +991,101 @@ export default function PackagesManagerClient({
 
                 return (
                   <div key={idx} className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60">
-                    {catalogItems.length > 0 && (
-                      <div className="space-y-1.5">
-                        {matchedItem ? (
-                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs">
-                            <span className="truncate">
-                              <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold mr-1.5">
-                                {matchedItem.itemType}
-                              </span>
-                              <strong>{matchedItem.name}</strong> ({form.currency} {Number(matchedItem.price || 0).toLocaleString()})
+                    <div className="space-y-1.5">
+                      {matchedItem ? (
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs">
+                          <span className="truncate">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold mr-1.5">
+                              {matchedItem.source === "MARKETPLACE" ? `${matchedItem.itemType} · LISTING` : matchedItem.itemType}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = [...form.components];
-                                next[idx] = { ...comp, marketplaceListingId: null, productId: null, serviceId: null };
-                                setForm({ ...form, components: next });
-                              }}
-                              className="text-rose-600 hover:underline font-semibold shrink-0"
-                            >
-                              Change / Unlink
-                            </button>
+                            <strong>{matchedItem.name}</strong> ({form.currency} {Number(matchedItem.price || 0).toLocaleString()})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = [...form.components];
+                              next[idx] = { ...comp, marketplaceListingId: null, productId: null, serviceId: null };
+                              setForm({ ...form, components: next });
+                            }}
+                            className="text-rose-600 hover:underline font-semibold shrink-0"
+                          >
+                            Change / Use Custom Text
+                          </button>
+                        </div>
+                      ) : catalogItems.length > 0 ? (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="relative flex-1 min-w-[180px]">
+                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                              <input
+                                type="text"
+                                value={searchVal}
+                                onChange={(e) => setComponentSearchMap({ ...componentSearchMap, [idx]: e.target.value })}
+                                placeholder="Search this store's services, products, or marketplace listings (or type custom below)..."
+                                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                              />
+                            </div>
+                            {(["ALL", "SERVICE", "PRODUCT", "MARKETPLACE"] as const).map((f) => (
+                              <button
+                                key={f}
+                                type="button"
+                                onClick={() => setComponentFilterMap({ ...componentFilterMap, [idx]: f })}
+                                className={`px-2 py-1 rounded-md text-[10px] font-bold transition ${
+                                  sourceFilter === f
+                                    ? "bg-indigo-600 text-white"
+                                    : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                                }`}
+                              >
+                                {f === "ALL" ? "All" : f === "SERVICE" ? "Services" : f === "PRODUCT" ? "Products" : "Listings"}
+                              </button>
+                            ))}
                           </div>
-                        ) : (
-                          <>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <div className="relative flex-1 min-w-[180px]">
-                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                                <input
-                                  type="text"
-                                  value={searchVal}
-                                  onChange={(e) => setComponentSearchMap({ ...componentSearchMap, [idx]: e.target.value })}
-                                  placeholder="Search store services, products, or marketplace listings..."
-                                  className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                                />
-                              </div>
-                              {(["ALL", "SERVICE", "PRODUCT", "MARKETPLACE"] as const).map((f) => (
+                          <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+                            {filteredCatalog.length === 0 ? (
+                              <p className="text-[11px] text-slate-400 text-center py-1.5">
+                                No matching store items — type any custom component title below.
+                              </p>
+                            ) : (
+                              filteredCatalog.map((ci: any) => (
                                 <button
-                                  key={f}
+                                  key={ci.key}
                                   type="button"
-                                  onClick={() => setComponentFilterMap({ ...componentFilterMap, [idx]: f })}
-                                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition ${
-                                    sourceFilter === f
-                                      ? "bg-indigo-600 text-white"
-                                      : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                                  }`}
+                                  onClick={() => {
+                                    const next = [...form.components];
+                                    next[idx] = {
+                                      ...comp,
+                                      marketplaceListingId: ci.marketplaceListingId,
+                                      productId: ci.productId,
+                                      serviceId: ci.serviceId,
+                                      title: ci.name,
+                                      componentType: ci.itemType === "SERVICE" ? "SERVICE" : "PRODUCT",
+                                      unitValue: Number(ci.price || 0),
+                                    };
+                                    setForm({ ...form, components: next });
+                                    setComponentSearchMap({ ...componentSearchMap, [idx]: "" });
+                                  }}
+                                  className="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs flex items-center justify-between gap-2 transition"
                                 >
-                                  {f === "ALL" ? "All" : f === "SERVICE" ? "Services" : f === "PRODUCT" ? "Products" : "Listings"}
+                                  <span className="truncate">
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-bold mr-1.5">
+                                      {ci.itemType}
+                                    </span>
+                                    {ci.name}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                                    {form.currency} {Number(ci.price || 0).toLocaleString()}
+                                  </span>
                                 </button>
-                              ))}
-                            </div>
-                            <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
-                              {filteredCatalog.length === 0 ? (
-                                <p className="text-[11px] text-slate-400 text-center py-1.5">
-                                  No matching items — you can type a custom/sample title below.
-                                </p>
-                              ) : (
-                                filteredCatalog.map((ci: any) => (
-                                  <button
-                                    key={ci.key}
-                                    type="button"
-                                    onClick={() => {
-                                      const next = [...form.components];
-                                      next[idx] = {
-                                        ...comp,
-                                        marketplaceListingId: ci.marketplaceListingId,
-                                        productId: ci.productId,
-                                        serviceId: ci.serviceId,
-                                        title: ci.name,
-                                        componentType: ci.itemType === "SERVICE" ? "SERVICE" : "PRODUCT",
-                                        unitValue: Number(ci.price || 0),
-                                      };
-                                      setForm({ ...form, components: next });
-                                      setComponentSearchMap({ ...componentSearchMap, [idx]: "" });
-                                    }}
-                                    className="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs flex items-center justify-between gap-2 transition"
-                                  >
-                                    <span className="truncate">
-                                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-bold mr-1.5">
-                                        {ci.itemType}
-                                      </span>
-                                      {ci.name}
-                                    </span>
-                                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
-                                      {form.currency} {Number(ci.price || 0).toLocaleString()}
-                                    </span>
-                                  </button>
-                                ))
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
+                              ))
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          No services, products, or marketplace listings added to this store yet — enter a custom component title below (you can link it later).
+                        </p>
+                      )}
+                    </div>
                     <div className="grid grid-cols-12 gap-2 items-center">
                       <input
                         placeholder="Component title (e.g. Carpet Cleaning)"

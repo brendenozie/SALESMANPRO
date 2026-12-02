@@ -72,7 +72,6 @@ async function handleGet(request: Request, context: any) {
       ? prisma.marketplaceListings.findMany({
           where: {
             companyId,
-            itemType: { not: "PACKAGE" },
           },
           select: {
             id: true,
@@ -82,9 +81,10 @@ async function handleGet(request: Request, context: any) {
             sellingPrice: true,
             productId: true,
             category: true,
+            status: true,
           },
           orderBy: { name: "asc" },
-          take: 300,
+          take: 400,
         })
       : Promise.resolve(null),
     includeCatalog
@@ -121,6 +121,8 @@ async function handleGet(request: Request, context: any) {
   if (includeCatalog) {
     const linkedProductIds = new Set<string>();
     for (const ml of catalogListings || []) {
+      const normType = String(ml.itemType || "PRODUCT").toUpperCase();
+      if (normType === "PACKAGE" || ml.status === "REJECTED") continue;
       if (ml.productId) linkedProductIds.add(ml.productId);
       catalogItems.push({
         key: `ml:${ml.id}`,
@@ -129,7 +131,7 @@ async function handleGet(request: Request, context: any) {
         productId: ml.productId || null,
         serviceId: null,
         name: ml.name,
-        itemType: (ml.itemType || "PRODUCT").toUpperCase(),
+        itemType: normType,
         price: Number(ml.finalPrice ?? ml.sellingPrice ?? 0),
         category: ml.category || null,
       });

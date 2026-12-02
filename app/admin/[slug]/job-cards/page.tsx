@@ -61,16 +61,18 @@ export default function AdminJobCardsPage() {
     bookingsList: any[];
     serviceListings: {
       id: string;
+      source?: "MARKETPLACE" | "SERVICE";
+      marketplaceListingId?: string | null;
       name: string;
       itemType?: string;
       finalPrice?: number;
       sellingPrice?: number;
       category?: string;
       productId?: string | null;
-      storePackageId?: string | null;
     }[];
+    activeCustomerPackages?: any[];
     inventoryProducts: { id: string; name: string; costPrice: number; sellingPrice: number; availableQuantity: number }[];
-  }>({ staffList: [], bookingsList: [], serviceListings: [], inventoryProducts: [] });
+  }>({ staffList: [], bookingsList: [], serviceListings: [], activeCustomerPackages: [], inventoryProducts: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -85,7 +87,16 @@ export default function AdminJobCardsPage() {
   const [intakePath, setIntakePath] = useState<"WALK_IN" | "BOOKING">("WALK_IN");
   const [bookingSearch, setBookingSearch] = useState("");
   const [intakeItemSearch, setIntakeItemSearch] = useState("");
-  const [intakeItemTypeFilter, setIntakeItemTypeFilter] = useState<"ALL" | "SERVICE" | "PACKAGE" | "PRODUCT">("ALL");
+  const [intakeItemTypeFilter, setIntakeItemTypeFilter] = useState<"ALL" | "SERVICE" | "PRODUCT">("ALL");
+  const [packageOffsetSearch, setPackageOffsetSearch] = useState("");
+  const [selectedPackageOffset, setSelectedPackageOffset] = useState<{
+    customerPackageId: string;
+    entitlementId: string;
+    voucherCode: string;
+    packageName: string;
+    entitlementTitle: string;
+    offsetAmount: number;
+  } | null>(null);
   const [lineItemCatalogSearch, setLineItemCatalogSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<POSCustomerRecord | null>(null);
   const [form, setForm] = useState({
@@ -270,7 +281,10 @@ export default function AdminJobCardsPage() {
           companyId: companyId || undefined,
           bookingId: form.bookingId || undefined,
           consumerId: form.consumerId || undefined,
-          marketplaceListingId: form.marketplaceListingId || undefined,
+          marketplaceListingId:
+            form.marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(form.marketplaceListingId)
+              ? form.marketplaceListingId
+              : undefined,
           assignedStaffId: form.assignedStaffId || undefined,
           customerName: form.customerName,
           customerPhone: form.customerPhone,
@@ -279,12 +293,15 @@ export default function AdminJobCardsPage() {
           servicePayload: Object.keys(form.servicePayload).length > 0 ? form.servicePayload : undefined,
           estimatedLaborCost: form.estimatedAmount ? Number(form.estimatedAmount) : 0,
           finalAmount: form.estimatedAmount ? Number(form.estimatedAmount) : 0,
+          applyPackageOffset: selectedPackageOffset || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create job card");
       setShowCreate(false);
       setSelectedCustomer(null);
+      setSelectedPackageOffset(null);
+      setPackageOffsetSearch("");
       setForm({
         bookingId: "",
         consumerId: "",
@@ -874,14 +891,14 @@ export default function AdminJobCardsPage() {
             />
           </div>
 
-          {/* Searchable Service / Package / Marketplace Listing Selector */}
+          {/* 2. Searchable Service / Marketplace Listing Deliverable (Packages separated below) */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-gray-800/40 border border-slate-200 dark:border-gray-700 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                2. Link Service, Package, or Marketplace Item (Optional)
+                2. Select Service or Marketplace Item (Deliverable)
               </label>
               <div className="inline-flex items-center gap-1 text-[11px]">
-                {(["ALL", "SERVICE", "PACKAGE", "PRODUCT"] as const).map((t) => (
+                {(["ALL", "SERVICE", "PRODUCT"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -892,7 +909,7 @@ export default function AdminJobCardsPage() {
                         : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
                     }`}
                   >
-                    {t === "ALL" ? "All" : t === "SERVICE" ? "Services" : t === "PACKAGE" ? "Packages" : "Products"}
+                    {t === "ALL" ? "All" : t === "SERVICE" ? "Services" : "Marketplace Items"}
                   </button>
                 ))}
               </div>
@@ -905,7 +922,7 @@ export default function AdminJobCardsPage() {
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold">
-                        {chosen?.itemType || "ITEM"}
+                        {chosen?.itemType || "SERVICE"}
                       </span>
                       <span className="font-bold text-gray-900 dark:text-white truncate">
                         {chosen?.name || form.marketplaceListingId}
@@ -934,14 +951,14 @@ export default function AdminJobCardsPage() {
                     type="text"
                     value={intakeItemSearch}
                     onChange={(e) => setIntakeItemSearch(e.target.value)}
-                    placeholder="Search services, packages, or marketplace items by name or category..."
+                    placeholder="Search store services or marketplace items by name or category..."
                     className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
                   />
                 </div>
                 <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {workspaceMeta.serviceListings
                     .filter((item) => {
-                      const normType = (item.itemType || "PRODUCT").toUpperCase();
+                      const normType = (item.itemType || "SERVICE").toUpperCase();
                       if (intakeItemTypeFilter !== "ALL" && normType !== intakeItemTypeFilter) return false;
                       const q = intakeItemSearch.trim().toLowerCase();
                       if (!q) return true;
@@ -949,13 +966,11 @@ export default function AdminJobCardsPage() {
                     })
                     .slice(0, 40)
                     .map((item) => {
-                      const normType = (item.itemType || "PRODUCT").toUpperCase();
+                      const normType = (item.itemType || "SERVICE").toUpperCase();
                       const badgeCls =
-                        normType === "PACKAGE"
-                          ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-                          : normType === "SERVICE"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                            : "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300";
+                        normType === "SERVICE"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300";
                       const price = Number(item.finalPrice || item.sellingPrice || 0);
                       return (
                         <button
@@ -965,7 +980,8 @@ export default function AdminJobCardsPage() {
                             setForm((prev) => ({
                               ...prev,
                               marketplaceListingId: item.id,
-                              estimatedAmount: prev.estimatedAmount || (price > 0 ? String(price) : ""),
+                              summary: prev.summary || (item.source === "SERVICE" ? `Service: ${item.name}` : ""),
+                              estimatedAmount: price > 0 ? String(price) : prev.estimatedAmount,
                             }));
                             setIntakeItemSearch("");
                           }}
@@ -987,13 +1003,150 @@ export default function AdminJobCardsPage() {
                     })}
                   {workspaceMeta.serviceListings.length === 0 && (
                     <p className="col-span-full text-xs text-gray-500 py-2 text-center">
-                      No active services, packages, or marketplace items found yet.
+                      No services or marketplace items found for this store yet.
                     </p>
                   )}
                 </div>
               </>
             )}
           </div>
+
+          {/* 3. Customer Package Credit / Cost Offset (Separated from Services & Products) */}
+          {(workspaceMeta.activeCustomerPackages || []).length > 0 && (
+            <div className="p-3.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/70 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-purple-900 dark:text-purple-200">
+                  3. Apply Customer Package Credit / Cost Offset (Optional)
+                </label>
+                {selectedPackageOffset && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPackageOffset(null)}
+                    className="text-xs font-semibold text-rose-600 hover:underline"
+                  >
+                    Remove Offset
+                  </button>
+                )}
+              </div>
+
+              {selectedPackageOffset ? (
+                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                      Applied: {selectedPackageOffset.packageName} ({selectedPackageOffset.voucherCode}) — {selectedPackageOffset.entitlementTitle}
+                    </span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                      -KES {selectedPackageOffset.offsetAmount.toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
+                    Estimated: KES {Number(form.estimatedAmount || 0).toLocaleString()} − Package Offset: KES{" "}
+                    {selectedPackageOffset.offsetAmount.toLocaleString()} ={" "}
+                    <strong>
+                      Net Payable: KES{" "}
+                      {Math.max(0, Number(form.estimatedAmount || 0) - selectedPackageOffset.offsetAmount).toLocaleString()}
+                    </strong>{" "}
+                    (1 unit redeemed on create)
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <MagnifyingGlassIcon className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={packageOffsetSearch}
+                      onChange={(e) => setPackageOffsetSearch(e.target.value)}
+                      placeholder="Search active customer packages by voucher (PKG-...), customer name, or phone..."
+                      className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 text-xs"
+                    />
+                  </div>
+                  <div className="max-h-36 overflow-y-auto space-y-1.5">
+                    {(() => {
+                      const chosenSvc = workspaceMeta.serviceListings.find((s) => s.id === form.marketplaceListingId);
+                      const chosenName = (chosenSvc?.name || "").trim().toLowerCase();
+                      const q = packageOffsetSearch.trim().toLowerCase();
+                      const custPhone = form.customerPhone.trim().toLowerCase();
+                      const custName = form.customerName.trim().toLowerCase();
+
+                      const matchingPackages = (workspaceMeta.activeCustomerPackages || []).filter((cp: any) => {
+                        if (q) {
+                          return `${cp.voucherCode} ${cp.packageName} ${cp.customerName || ""} ${cp.customerPhone || ""}`
+                            .toLowerCase()
+                            .includes(q);
+                        }
+                        if (form.consumerId && cp.consumerId === form.consumerId) return true;
+                        if (custPhone && cp.customerPhone && cp.customerPhone.toLowerCase().includes(custPhone)) return true;
+                        if (custName && cp.customerName && cp.customerName.toLowerCase().includes(custName)) return true;
+                        return !form.consumerId && !custPhone && !custName;
+                      });
+
+                      if (matchingPackages.length === 0) {
+                        return (
+                          <p className="text-[11px] text-purple-700/70 dark:text-purple-300/70 text-center py-2">
+                            No active packages found for this customer. Type a voucher code above to search all store packages.
+                          </p>
+                        );
+                      }
+
+                      return matchingPackages.slice(0, 10).flatMap((cp: any) =>
+                        (cp.entitlements || []).map((ent: any) => {
+                          const isExactMatch =
+                            (form.marketplaceListingId && ent.targetId === form.marketplaceListingId) ||
+                            (chosenName && ent.title?.toLowerCase().includes(chosenName));
+                          const est = Number(form.estimatedAmount || 0);
+                          const offsetVal = est > 0 ? est : Number(ent.unitValue || 0);
+                          return (
+                            <button
+                              key={`${cp.id}:${ent.id}`}
+                              type="button"
+                              onClick={() =>
+                                setSelectedPackageOffset({
+                                  customerPackageId: cp.id,
+                                  entitlementId: ent.id,
+                                  voucherCode: cp.voucherCode,
+                                  packageName: cp.packageName,
+                                  entitlementTitle: ent.title,
+                                  offsetAmount: offsetVal,
+                                })
+                              }
+                              className={`w-full text-left px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 transition ${
+                                isExactMatch
+                                  ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40"
+                                  : "border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 hover:border-purple-400"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-mono text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                                    {cp.voucherCode}
+                                  </span>
+                                  <span className="font-bold text-gray-900 dark:text-white truncate">
+                                    {ent.title}
+                                  </span>
+                                  {isExactMatch && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold">
+                                      COVERS SELECTED ITEM
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-gray-500 truncate">
+                                  {cp.packageName} · {cp.customerName || "Customer"} · {ent.remainingUnits}/{ent.totalUnits} left
+                                </p>
+                              </div>
+                              <span className="text-[11px] font-bold text-emerald-600 shrink-0">
+                                Apply Offset
+                              </span>
+                            </button>
+                          );
+                        }),
+                      );
+                    })()}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {createIntakeFields.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
