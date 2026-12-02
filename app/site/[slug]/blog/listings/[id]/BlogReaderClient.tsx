@@ -51,11 +51,14 @@ interface BlogReaderClientProps {
     blocks?: Array<{
       id?: string;
       type: string;
+      itemType?: "PRODUCT" | "LISTING" | "SERVICE";
       productId?: string;
       title?: string;
       price?: number;
       currency?: string;
       image?: string | null;
+      subtitle?: string | null;
+      href?: string | null;
       ctaLabel?: string;
     }> | null;
     author: { name: string; profileImage?: string } | null;
@@ -535,51 +538,73 @@ export default function BlogReaderClient({ blog, storeSlug = "", relatedBlogs = 
             </div>
           )}
 
-          {/* Embedded Shoppable Product Cards (Blog.blocks) */}
+          {/* Embedded Shoppable Cards (Products, Marketplace Listings & Services) */}
           {hasAccess && Array.isArray(blog.blocks) && blog.blocks.some((b) => b?.type === "PRODUCT_EMBED") && (
             <section className="mt-12 pt-8 border-t border-slate-800">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="text-xs font-mono uppercase tracking-widest text-amber-400">
-                  Featured Products Mentioned
+                  Featured Products, Listings &amp; Services
                 </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {blog.blocks
                   .filter((b) => b?.type === "PRODUCT_EMBED" && b.productId)
-                  .map((item, idx) => (
-                    <Link
-                      key={item.id || `${item.productId}-${idx}`}
-                      href={storeSlug ? `/site/${storeSlug}/products/${item.productId}` : `/products/${item.productId}`}
-                      className="group flex items-center gap-4 p-4 rounded-2xl border border-slate-800 bg-slate-900/70 hover:border-amber-500/50 transition"
-                    >
-                      <div className="w-20 h-20 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden shrink-0">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.title || "Product"}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[10px] font-mono text-slate-600">
-                            PRODUCT
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-bold text-white group-hover:text-amber-300 truncate">
-                          {item.title || "Store Product"}
+                  .map((item, idx) => {
+                    const relPath =
+                      item.href ||
+                      (item.itemType === "SERVICE"
+                        ? `/services?serviceId=${item.productId}`
+                        : `/products/${item.productId}`);
+                    const targetHref = storeSlug
+                      ? `/site/${storeSlug}${relPath.startsWith("/") ? relPath : `/${relPath}`}`
+                      : relPath;
+                    const badgeLabel =
+                      item.itemType === "SERVICE"
+                        ? "SERVICE"
+                        : item.itemType === "LISTING"
+                          ? "LISTING"
+                          : "PRODUCT";
+                    return (
+                      <Link
+                        key={item.id || `${item.productId}-${idx}`}
+                        href={targetHref}
+                        className="group flex items-center gap-4 p-4 rounded-2xl border border-slate-800 bg-slate-900/70 hover:border-amber-500/50 transition"
+                      >
+                        <div className="w-20 h-20 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden shrink-0">
+                          {item.image ? (
+                            <img
+                              src={item.image}
+                              alt={item.title || "Item"}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[10px] font-mono text-slate-500">
+                              {badgeLabel}
+                            </div>
+                          )}
                         </div>
-                        {typeof item.price === "number" && (
-                          <div className="text-xs font-mono text-amber-400 mt-1">
-                            {item.currency || "KES"} {item.price.toLocaleString()}
+                        <div className="min-w-0 flex-1">
+                          <span className="inline-block text-[9px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 mb-1">
+                            {badgeLabel}
+                          </span>
+                          <div className="text-sm font-bold text-white group-hover:text-amber-300 truncate">
+                            {item.title || "Store Item"}
                           </div>
-                        )}
-                        <span className="inline-block mt-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 group-hover:text-white">
-                          {item.ctaLabel || "View & Buy"} →
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                          {item.subtitle && (
+                            <div className="text-[11px] text-slate-400 truncate">{item.subtitle}</div>
+                          )}
+                          {typeof item.price === "number" && item.price > 0 && (
+                            <div className="text-xs font-mono text-amber-400 mt-1">
+                              {item.currency || "KES"} {item.price.toLocaleString()}
+                            </div>
+                          )}
+                          <span className="inline-block mt-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300 group-hover:text-white">
+                            {item.ctaLabel || (item.itemType === "SERVICE" ? "Book Service" : "View & Buy")} →
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
               </div>
             </section>
           )}
@@ -618,7 +643,7 @@ export default function BlogReaderClient({ blog, storeSlug = "", relatedBlogs = 
                 {relatedBlogs.map((rel) => (
                   <Link
                     key={rel.id}
-                    href={`/blog/listings/${rel.slug || rel.id}`}
+                    href={storeSlug ? `/site/${storeSlug}/blog/listings/${rel.slug || rel.id}` : `/blog/listings/${rel.slug || rel.id}`}
                     className="group rounded-xl border border-slate-800 bg-slate-900/50 overflow-hidden hover:border-amber-500/50 transition-colors flex flex-col"
                   >
                     {rel.coverImage && (

@@ -274,7 +274,7 @@ export default function PerformanceMetricsDashboard({ pagedata }: ComponentProps
             animate={inView ? "visible" : "hidden"}
             className={`grid gap-4 ${dynamicGridClass}`}
           >
-            {finalMetrics.map((metric) => (
+            {finalMetrics.map((metric, index) => (
               <MetricTile key={metric.id} metric={metric} index={index} />
             ))}
           </motion.div>

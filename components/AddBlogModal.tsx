@@ -160,10 +160,12 @@ export default function AddEditBlogModal({
   const [inlineUploading, setInlineUploading] = useState(false);
   const inlineFileRef = useRef<HTMLInputElement | null>(null);
 
-  // Structured Product-Embed Blocks (Blog.blocks)
+  // Structured Shoppable Embed Blocks (Store Products, Marketplace Listings & Services)
+  const [embedTypeFilter, setEmbedTypeFilter] = useState<"ALL" | "PRODUCT" | "LISTING" | "SERVICE">("ALL");
   const [productSearch, setProductSearch] = useState("");
   const [productResults, setProductResults] = useState<any[]>([]);
   const [productSearching, setProductSearching] = useState(false);
+  const [embedLoadedOnce, setEmbedLoadedOnce] = useState(false);
 
   // Selly AI Copilot state
   const [showSelly, setShowSelly] = useState(false);
@@ -286,6 +288,25 @@ export default function AddEditBlogModal({
     });
     return Array.from(names);
   }, [categoriesData, formData.categories]);
+
+  const availableSubCategories: string[] = useMemo(() => {
+    const selectedSet = new Set((formData.categories || []).map((c: string) => c.toLowerCase()));
+    const subs = new Set<string>();
+    (categoriesData || []).forEach((c: any) => {
+      const label = typeof c === "string" ? c : c?.displayName || c?.name;
+      const isSelected = label && selectedSet.has(label.trim().toLowerCase());
+      if (isSelected && Array.isArray(c?.subcategories)) {
+        c.subcategories.forEach((sc: any) => {
+          const scName = typeof sc === "string" ? sc : sc?.name || sc?.displayName;
+          if (scName && scName.trim()) subs.add(scName.trim());
+        });
+      }
+    });
+    if (formData.subCategory && typeof formData.subCategory === "string" && formData.subCategory.trim()) {
+      subs.add(formData.subCategory.trim());
+    }
+    return Array.from(subs);
+  }, [categoriesData, formData.categories, formData.subCategory]);
 
   const readingStats = useMemo(() => computeClientReadingStats(formData.content), [formData.content]);
   const activeCoverUrl = images[0]?.coverPreviewUrl || images[0]?.url || formData.coverImage || "";
@@ -487,41 +508,55 @@ export default function AddEditBlogModal({
     setKeywordInput("");
   };
 
-  const searchStoreProducts = async (query: string) => {
-    setProductSearching(true);
-    try {
-      const qs = new URLSearchParams({ limit: "8" });
-      if (query.trim()) qs.set("search", query.trim());
-      const res = await fetch(`/api/admin/products?${qs.toString()}`);
-      const data = await res.json();
-      const list = data?.data?.products || data?.data?.items || data?.products || data?.data || [];
-      setProductResults(Array.isArray(list) ? list : []);
-    } catch {
-      setProductResults([]);
-    } finally {
-      setProductSearching(false);
-    }
-  };
+  const searchStoreProducts = useCallback(
+    async (query: string, typeFilter: "ALL" | "PRODUCT" | "LISTING" | "SERVICE" = embedTypeFilter) => {
+      if (!companySlug) return;
+      setProductSearching(true);
+      try {
+        const qs = new URLSearchParams({ limit: "12", type: typeFilter });
+        if (query.trim()) qs.set("search", query.trim());
+        const res = await fetch(`/api/admin/${companySlug}/blog-embeddables?${qs.toString()}`);
+        const data = await res.json();
+        const list = Array.isArray(data?.items) ? data.items : [];
+        setProductResults(list);
+        setEmbedLoadedOnce(true);
+      } catch {
+        setProductResults([]);
+      } finally {
+        setProductSearching(false);
+      }
+    },
+    [companySlug, embedTypeFilter]
+  );
 
-  const addProductEmbedBlock = (prod: any) => {
+  // Auto-load this store's products, marketplace listings, and services when editor opens
+  useEffect(() => {
+    if (!show || !companySlug || embedLoadedOnce) return;
+    searchStoreProducts("", "ALL");
+  }, [show, companySlug, embedLoadedOnce, searchStoreProducts]);
+
+  const addProductEmbedBlock = (item: any) => {
     const existingBlocks = Array.isArray(formData.blocks) ? formData.blocks : [];
-    if (existingBlocks.some((b: any) => b?.type === "PRODUCT_EMBED" && b.productId === prod.id)) {
+    const itemType = item.itemType || "PRODUCT";
+    if (
+      existingBlocks.some(
+        (b: any) => b?.type === "PRODUCT_EMBED" && b.productId === item.id && (b.itemType || "PRODUCT") === itemType
+      )
+    ) {
       return;
     }
-    const firstImg = Array.isArray(prod.images)
-      ? typeof prod.images[0] === "string"
-        ? prod.images[0]
-        : prod.images[0]?.url || prod.images[0]?.coverPreviewUrl || null
-      : prod.image || null;
     const block = {
-      id: `prod-${prod.id}-${Date.now()}`,
+      id: `${itemType.toLowerCase()}-${item.id}-${Date.now()}`,
       type: "PRODUCT_EMBED",
-      productId: prod.id,
-      title: prod.name || prod.title || "Store Product",
-      price: Number(prod.sellingPrice ?? prod.price ?? 0),
-      currency: prod.currency || formData.currency || "KES",
-      image: firstImg,
-      ctaLabel: "View & Buy",
+      itemType,
+      productId: item.id,
+      title: item.title || item.name || "Store Item",
+      price: Number(item.price ?? item.sellingPrice ?? 0),
+      currency: item.currency || formData.currency || "KES",
+      image: item.image || null,
+      subtitle: item.subtitle || null,
+      href: item.href || `/products/${item.id}`,
+      ctaLabel: item.ctaLabel || (itemType === "SERVICE" ? "Book Service" : itemType === "LISTING" ? "View Listing" : "View & Buy"),
     };
     updateField("blocks", [...existingBlocks, block]);
   };
@@ -1169,16 +1204,42 @@ export default function AddEditBlogModal({
                         </div>
                       </div>
 
-                      {/* Structured Shoppable Product-Embed Blocks (Blog.blocks) */}
+                      {/* Structured Shoppable Cards (Products, Marketplace Listings & Services) */}
                       <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/50 p-4 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <div className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                              Embedded Shoppable Product Cards ({(formData.blocks || []).filter((b: any) => b?.type === "PRODUCT_EMBED").length})
+                              Embedded Shoppable Cards ({(formData.blocks || []).filter((b: any) => b?.type === "PRODUCT_EMBED").length})
                             </div>
                             <p className="text-[11px] text-gray-500">
-                              Attach live store products that readers can click and purchase directly from this article.
+                              Attach this store&apos;s products, marketplace listings, or bookable services so readers can buy or book directly from the article.
                             </p>
+                          </div>
+                          <div className="flex items-center gap-1 bg-white dark:bg-gray-900 p-1 rounded-xl border border-gray-200 dark:border-gray-800">
+                            {(
+                              [
+                                ["ALL", "All"],
+                                ["PRODUCT", "Products"],
+                                ["LISTING", "Listings"],
+                                ["SERVICE", "Services"],
+                              ] as const
+                            ).map(([tVal, tLabel]) => (
+                              <button
+                                key={tVal}
+                                type="button"
+                                onClick={() => {
+                                  setEmbedTypeFilter(tVal);
+                                  searchStoreProducts(productSearch, tVal);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                                  embedTypeFilter === tVal
+                                    ? "bg-indigo-600 text-white"
+                                    : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                }`}
+                              >
+                                {tLabel}
+                              </button>
+                            ))}
                           </div>
                         </div>
 
@@ -1190,45 +1251,63 @@ export default function AddEditBlogModal({
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
-                                searchStoreProducts(productSearch);
+                                searchStoreProducts(productSearch, embedTypeFilter);
                               }
                             }}
-                            placeholder="Search your store products to embed..."
+                            placeholder="Search this store's products, listings, or services..."
                             className={inputClass}
                           />
                           <button
                             type="button"
-                            onClick={() => searchStoreProducts(productSearch)}
+                            onClick={() => searchStoreProducts(productSearch, embedTypeFilter)}
                             disabled={productSearching}
                             className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 shrink-0"
                           >
-                            {productSearching ? "Searching..." : "Search"}
+                            {productSearching ? "Loading..." : "Search"}
                           </button>
                         </div>
 
-                        {productResults.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pt-1">
-                            {productResults.map((prod: any) => {
+                        {productResults.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pt-1">
+                            {productResults.map((item: any) => {
                               const alreadyAdded = (formData.blocks || []).some(
-                                (b: any) => b?.type === "PRODUCT_EMBED" && b.productId === prod.id
+                                (b: any) =>
+                                  b?.type === "PRODUCT_EMBED" &&
+                                  b.productId === item.id &&
+                                  (b.itemType || "PRODUCT") === (item.itemType || "PRODUCT")
                               );
                               return (
                                 <div
-                                  key={prod.id}
-                                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"
+                                  key={`${item.itemType || "PRODUCT"}-${item.id}`}
+                                  className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"
                                 >
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                                      {prod.name || prod.title}
-                                    </div>
-                                    <div className="text-[11px] text-gray-500">
-                                      {prod.currency || "KES"} {Number(prod.sellingPrice ?? prod.price ?? 0).toLocaleString()}
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {item.image && (
+                                      <img
+                                        src={item.image}
+                                        alt={item.title}
+                                        className="w-10 h-10 rounded-lg object-cover shrink-0 border border-gray-200 dark:border-gray-800"
+                                      />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
+                                          {item.itemType || "PRODUCT"}
+                                        </span>
+                                        <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                          {item.title}
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] text-gray-500 truncate">
+                                        {item.currency || "KES"} {Number(item.price ?? 0).toLocaleString()}
+                                        {item.subtitle ? ` · ${item.subtitle}` : ""}
+                                      </div>
                                     </div>
                                   </div>
                                   <button
                                     type="button"
                                     disabled={alreadyAdded}
-                                    onClick={() => addProductEmbedBlock(prod)}
+                                    onClick={() => addProductEmbedBlock(item)}
                                     className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 shrink-0"
                                   >
                                     {alreadyAdded ? "Embedded" : "+ Embed"}
@@ -1237,6 +1316,13 @@ export default function AddEditBlogModal({
                               );
                             })}
                           </div>
+                        ) : (
+                          embedLoadedOnce &&
+                          !productSearching && (
+                            <p className="text-xs text-gray-500 text-center py-2">
+                              No matching products, marketplace listings, or services found for this store.
+                            </p>
+                          )
                         )}
 
                         {(formData.blocks || []).filter((b: any) => b?.type === "PRODUCT_EMBED").length > 0 && (
@@ -1245,7 +1331,7 @@ export default function AddEditBlogModal({
                               .filter((b: any) => b?.type === "PRODUCT_EMBED")
                               .map((blk: any) => (
                                 <div
-                                  key={blk.id || blk.productId}
+                                  key={blk.id || `${blk.itemType || "PRODUCT"}-${blk.productId}`}
                                   className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-indigo-200 dark:border-indigo-900/50"
                                 >
                                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1257,8 +1343,13 @@ export default function AddEditBlogModal({
                                       />
                                     )}
                                     <div className="min-w-0">
-                                      <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                                        {blk.title}
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
+                                          {blk.itemType || "PRODUCT"}
+                                        </span>
+                                        <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                          {blk.title}
+                                        </span>
                                       </div>
                                       <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
                                         {blk.currency || "KES"} {Number(blk.price || 0).toLocaleString()}
@@ -1270,11 +1361,17 @@ export default function AddEditBlogModal({
                                     onClick={() =>
                                       updateField(
                                         "blocks",
-                                        (formData.blocks || []).filter((x: any) => x.productId !== blk.productId)
+                                        (formData.blocks || []).filter(
+                                          (x: any) =>
+                                            !(
+                                              x.productId === blk.productId &&
+                                              (x.itemType || "PRODUCT") === (blk.itemType || "PRODUCT")
+                                            )
+                                        )
                                       )
                                     }
                                     className="p-1 rounded-lg text-gray-400 hover:text-rose-600"
-                                    aria-label="Remove product embed"
+                                    aria-label="Remove embedded item"
                                   >
                                     <XMarkIcon className="h-4 w-4" />
                                   </button>
@@ -1428,6 +1525,56 @@ export default function AddEditBlogModal({
                           >
                             <PlusIcon className="h-4 w-4" /> Add
                           </button>
+                        </div>
+
+                        {/* Optional Subcategory Selection */}
+                        <div className="pt-3 mt-2 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <label className={`${labelClass} mb-0`}>Subcategory (Optional)</label>
+                            {formData.subCategory && (
+                              <button
+                                type="button"
+                                onClick={() => updateField("subCategory", "")}
+                                className="text-[11px] font-semibold text-rose-500 hover:underline"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                          {availableSubCategories.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {availableSubCategories.map((sub) => {
+                                const selected = formData.subCategory === sub;
+                                return (
+                                  <button
+                                    key={sub}
+                                    type="button"
+                                    onClick={() => updateField("subCategory", selected ? "" : sub)}
+                                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
+                                      selected
+                                        ? "bg-sky-600 text-white border-sky-600 shadow-sm"
+                                        : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-sky-400"
+                                    }`}
+                                  >
+                                    {selected ? "✓ " : ""}
+                                    {sub}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          <input
+                            type="text"
+                            name="subCategory"
+                            value={formData.subCategory || ""}
+                            onChange={handleChange}
+                            placeholder={
+                              availableSubCategories.length > 0
+                                ? "Pick a subcategory above or type a custom subcategory..."
+                                : "Type an optional subcategory (e.g. Product Updates, How-To)..."
+                            }
+                            className={inputClass}
+                          />
                         </div>
                       </div>
 

@@ -57,7 +57,7 @@ const itemVariants = {
 
 // --- PARTNER VERIFICATION CARD COMPONENT ---
 
-const VerificationCard = ({ ver }: { ver: typeof mockVerifications[0] }) => {
+const VerificationCard = ({ ver, idx }: { ver: typeof mockVerifications[0]; idx: number }) => {
   return (
     <motion.div
       variants={itemVariants}
@@ -72,7 +72,7 @@ const VerificationCard = ({ ver }: { ver: typeof mockVerifications[0] }) => {
       <div className="mb-8 relative z-10">
         <p className="text-zinc-700 dark:text-zinc-300 text-base font-light leading-relaxed tracking-wide text-justify transition-colors">
           <EditableElement
-                    targetId={`home.testimonials.items..quote`}
+                    targetId={`home.testimonials.items.${idx}.quote`}
                     componentKey="TestimonialsNewsSection"
                     elementKey="quote"
                     label={`Testimonial #${idx + 1} Quote`}
@@ -102,7 +102,7 @@ const VerificationCard = ({ ver }: { ver: typeof mockVerifications[0] }) => {
           </h4>
           <p className="text-[11px] font-mono mt-0.5 tracking-wider truncate text-zinc-500 dark:text-zinc-500 group-hover:text-amber-600 dark:group-hover:text-amber-500 transition-colors duration-300">
             <EditableElement
-                        targetId={`home.testimonials.items..role`}
+                        targetId={`home.testimonials.items.${idx}.role`}
                         componentKey="TestimonialsNewsSection"
                         elementKey="role"
                         label={`Testimonial #${idx + 1} Role`}
@@ -177,10 +177,11 @@ export default function TestimonialsSection({ pagedata }: { pagedata?: any }) {
             animate={inView ? "show" : "hidden"}
             className={`grid grid-cols-1 md:grid-cols-2 ${verificationsToRender.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2 lg:max-w-4xl lg:mx-auto'} gap-6`}
           >
-            {verificationsToRender.map((ver: any) => (
+            {verificationsToRender.map((ver: any, idx: number) => (
               <VerificationCard
-                key={ver.id}
+                key={ver.id || idx}
                 ver={ver}
+                idx={idx}
               />
             ))}
           </motion.div>

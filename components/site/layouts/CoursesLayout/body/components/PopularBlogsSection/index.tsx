@@ -4,7 +4,13 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { EditableElement } from '@/components/site/EditableElement';
-import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import {
+  ArrowRightIcon,
+  CalendarIcon,
+  MapPinIcon,
+  TicketIcon,
+  ClockIcon,
+} from '@heroicons/react/24/outline';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) => 
   `${src}?w=${width}&q=${quality || 75}`;
@@ -82,8 +88,8 @@ export default function LatestEventsSection({ storeFormData }: any) {
           >
             <EditableElement targetId="courses.home.blogs.event0.imageUrl" fieldType="image" label="Hero Event Image">
               <Image decoding="async" 
-                src={events[0].imageUrl} 
-                alt={events[0].title} 
+                src={events[0]?.imageUrl || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=2670"} 
+                alt={events[0]?.title || "Featured Event"} 
                 fill
                 className="object-cover transition-transform duration-700 group-hover:scale-105"
               />

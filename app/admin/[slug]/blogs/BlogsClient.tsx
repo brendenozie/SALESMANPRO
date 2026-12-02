@@ -35,7 +35,7 @@ interface BlogsClientProps {
   perPage: number;
 }
 
-type StudioTab = "articles" | "categories" | "comments" | "newsletter" | "analytics";
+type StudioTab = "articles" | "comments" | "newsletter" | "analytics";
 
 const SOCIAL_PLATFORMS = [
   "FACEBOOK",
@@ -61,7 +61,7 @@ export default function BlogsClient({
   const searchParams = useSearchParams();
 
   const initialTabParam = searchParams.get("tab");
-  const validTabs: StudioTab[] = ["articles", "categories", "comments", "newsletter", "analytics"];
+  const validTabs: StudioTab[] = ["articles", "comments", "newsletter", "analytics"];
   const resolvedInitialTab: StudioTab = validTabs.includes(initialTabParam as StudioTab)
     ? (initialTabParam as StudioTab)
     : "articles";
@@ -127,17 +127,6 @@ export default function BlogsClient({
   // Analytics Tab
   const [analyticsData, setAnalyticsData] = useState<any | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
-
-  // Categories Manager Tab
-  const [blogCategories, setBlogCategories] = useState<any[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(false);
-  const [catForm, setCatForm] = useState<{
-    id?: string;
-    name: string;
-    description: string;
-    image: string;
-    isVisible: boolean;
-  }>({ name: "", description: "", image: "", isVisible: true });
 
   useEffect(() => {
     setBlogs(initialBlogs);
@@ -443,61 +432,7 @@ export default function BlogsClient({
     }
   };
 
-  const loadCategories = async () => {
-    setCategoriesLoading(true);
-    try {
-      const res = await fetch(`/api/admin/${companySlug}/blog-categories`);
-      const data = await res.json();
-      if (res.ok) setBlogCategories(data.categories || []);
-    } finally {
-      setCategoriesLoading(false);
-    }
-  };
-
-  const handleSaveCategory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!catForm.name.trim()) return;
-    setBusyId("cat-save");
-    try {
-      const res = await fetch(`/api/admin/${companySlug}/blog-categories`, {
-        method: catForm.id ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(catForm),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save category");
-      setCatForm({ name: "", description: "", image: "", isVisible: true });
-      showToast("ok", catForm.id ? "Category updated." : "Category created.");
-      await loadCategories();
-      router.refresh();
-    } catch (err: any) {
-      showToast("err", err.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleDeleteCategory = async (cat: any) => {
-    if (!confirm(`Delete blog category "${cat.name}"? Articles will keep their existing tags.`)) return;
-    setBusyId(cat.id);
-    try {
-      const res = await fetch(`/api/admin/${companySlug}/blog-categories?id=${encodeURIComponent(cat.id)}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Delete failed");
-      showToast("ok", `Deleted category "${cat.name}".`);
-      await loadCategories();
-      router.refresh();
-    } catch (err: any) {
-      showToast("err", err.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   useEffect(() => {
-    if (activeTab === "categories") loadCategories();
     if (activeTab === "comments") loadComments();
     if (activeTab === "newsletter") loadNewsletter();
     if (activeTab === "analytics") loadAnalytics();
@@ -567,7 +502,6 @@ export default function BlogsClient({
         <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-200 dark:border-gray-800 pb-3">
           {[
             { id: "articles", label: "Articles", icon: DocumentTextIcon },
-            { id: "categories", label: "Categories", icon: SparklesIcon },
             { id: "comments", label: "Comment Moderation", icon: ChatBubbleLeftRightIcon },
             { id: "newsletter", label: "Newsletter", icon: EnvelopeIcon },
             { id: "analytics", label: "Analytics", icon: ChartBarIcon },
@@ -799,162 +733,7 @@ export default function BlogsClient({
           </>
         )}
 
-        {/* TAB 2: DEDICATED BLOG CATEGORIES MANAGER */}
-        {activeTab === "categories" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
-              <h2 className="text-lg font-bold mb-1 text-gray-900 dark:text-white">
-                {catForm.id ? "Edit Blog Category" : "Create Blog Category"}
-              </h2>
-              <p className="text-xs text-gray-500 mb-4">
-                Dedicated categories get their own storefront landing pages with descriptions & cover visuals.
-              </p>
-              <form onSubmit={handleSaveCategory} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                    Category Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={catForm.name}
-                    onChange={(e) => setCatForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="e.g. Company News, Guides, Case Studies"
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={catForm.description}
-                    onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="Shown on the public storefront category page..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm resize-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                    Cover Image URL (Optional)
-                  </label>
-                  <input
-                    type="url"
-                    value={catForm.image}
-                    onChange={(e) => setCatForm((p) => ({ ...p, image: e.target.value }))}
-                    placeholder="https://..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  <input
-                    type="checkbox"
-                    checked={catForm.isVisible}
-                    onChange={(e) => setCatForm((p) => ({ ...p, isVisible: e.target.checked }))}
-                  />
-                  Visible on public storefront
-                </label>
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="submit"
-                    disabled={busyId === "cat-save"}
-                    className="flex-1 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:opacity-50"
-                  >
-                    {busyId === "cat-save" ? "Saving..." : catForm.id ? "Update Category" : "Create Category"}
-                  </button>
-                  {catForm.id && (
-                    <button
-                      type="button"
-                      onClick={() => setCatForm({ name: "", description: "", image: "", isVisible: true })}
-                      className="px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            </div>
-
-            <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
-              <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
-                Blog Categories ({blogCategories.length})
-              </h2>
-              {categoriesLoading ? (
-                <p className="text-sm text-gray-500">Loading blog categories...</p>
-              ) : blogCategories.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  No dedicated blog categories yet. Create your first category on the left.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {blogCategories.map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col bg-gray-50/50 dark:bg-gray-900/50"
-                    >
-                      {cat.image && (
-                        <img src={cat.image} alt={cat.name} className="w-full h-28 object-cover" />
-                      )}
-                      <div className="p-4 flex-1 flex flex-col">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="font-bold text-sm text-gray-900 dark:text-white">{cat.name}</h3>
-                            <p className="text-[11px] font-mono text-gray-400">/{cat.slug}</p>
-                          </div>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                            {cat.articleCount ?? 0} posts
-                          </span>
-                        </div>
-                        {cat.description && (
-                          <p className="text-xs text-gray-600 dark:text-gray-400 mt-2 line-clamp-2">
-                            {cat.description}
-                          </p>
-                        )}
-                        <div className="mt-auto pt-3 flex items-center justify-between text-xs border-t border-gray-200 dark:border-gray-800">
-                          <Link
-                            href={`/site/${companySlug}/blog/category/${cat.slug}`}
-                            target="_blank"
-                            className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
-                          >
-                            View Page ↗
-                          </Link>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCatForm({
-                                  id: cat.id,
-                                  name: cat.name,
-                                  description: cat.description || "",
-                                  image: cat.image || "",
-                                  isVisible: cat.isVisible ?? true,
-                                })
-                              }
-                              className="font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCategory(cat)}
-                              disabled={busyId === cat.id}
-                              className="font-semibold text-rose-600 hover:underline disabled:opacity-50"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: COMMENT MODERATION */}
+        {/* TAB 2: COMMENT MODERATION */}
         {activeTab === "comments" && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
             <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Reader Comment Moderation</h2>
