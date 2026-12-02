@@ -1,24 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
-import { CalendarDaysIcon, MapPinIcon, TicketIcon, ShareIcon } from '@heroicons/react/24/outline';
-import { motion } from 'framer-motion';
+import {
+  CalendarDaysIcon,
+  MapPinIcon,
+  TicketIcon,
+  ShareIcon,
+  CheckIcon,
+  HeartIcon,
+  SparklesIcon,
+} from '@heroicons/react/24/outline';
+import { PlayIcon, HeartIcon as HeartSolidIcon, FireIcon } from '@heroicons/react/24/solid';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import Link from 'next/link';
 import Image from 'next/image';
-import { PlayIcon } from '@heroicons/react/24/solid';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 
 interface EventCardProps {
-  event: any; // Swap with your structured MarketListingForm or Event types definition
+  event: any;
   index?: number;
 }
 
 const FALLBACK_IMAGE_URL = 'https://via.placeholder.com/600x400';
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => 
-  `${src}?w=${width}&q=${quality || 75}`;
 
 // Custom WhatsApp Icon for booking/inquiries
 const WhatsAppIcon = ({ className }: { className?: string }) => (
@@ -29,144 +34,311 @@ const WhatsAppIcon = ({ className }: { className?: string }) => (
 
 const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
   const { storeFormData } = useStoreContext();
-  
-  // Custom theme fallback
+  const [isSaved, setIsSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Dynamic store brand color
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#10b981';
+  const eventUrl = getTenantProductPublicUrl('/events/products', event);
 
-  // Format date parts safely for the visual badge (e.g., "OCT", "24")
-  const eventDate = event.date ? new Date(event.date) : new Date();
-  const monthStr = eventDate.toLocaleString('en-US', { month: 'short' }).toUpperCase();
-  const dayStr = eventDate.getDate();
+  // Parse Date & Relative Day Indicator
+  const { monthStr, dayStr, weekdayStr, relativeBadge } = useMemo(() => {
+    const rawDate = event.date || event.startDateTime;
+    const d = rawDate ? new Date(rawDate) : new Date();
+    const validDate = isNaN(d.getTime()) ? new Date() : d;
 
-  // WhatsApp Config for Group Booking/Inquiries
-  const whatsappNumber = `${storeFormData?.contactPhone || "254732771353"}`;
-  const message = encodeURIComponent(`Hi! I'm interested in getting tickets / more details for the upcoming event: "${event.name}". Could you provide availability details?`);
+    const now = new Date();
+    const diffDays = Math.ceil((validDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    let badge: string | null = null;
+    if (diffDays === 0) badge = 'Happening Today';
+    else if (diffDays === 1) badge = 'Tomorrow';
+
+    return {
+      monthStr: validDate.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+      dayStr: validDate.getDate(),
+      weekdayStr: validDate.toLocaleString('en-US', { weekday: 'short' }),
+      relativeBadge: badge,
+    };
+  }, [event.date, event.startDateTime]);
+
+  // WhatsApp Config
+  const whatsappNumber = `${storeFormData?.contactPhone || '254732771353'}`;
+  const message = encodeURIComponent(
+    `Hi! I'm interested in getting tickets / more details for the upcoming event: "${event.name}". Could you provide availability details?`
+  );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
 
+  // Availability & Pricing Logic
   const isSoldOut = event.ticketsAvailable === 0 || event.isSoldOut;
+  const isLowStock =
+    !isSoldOut && typeof event.ticketsAvailable === 'number' && event.ticketsAvailable <= 15;
   const isFree = !event.finalPrice || event.finalPrice === 0;
+  const hasDiscount =
+    !isFree && event.originalPrice && Number(event.originalPrice) > Number(event.finalPrice);
 
-  // Unified media resolution
+  // Unified Media Resolution
   const media = resolveProductMedia(event);
   const displayImage = media.thumbnailUrl || media.originalUrl || FALLBACK_IMAGE_URL;
 
+  // Native Share / Copy Handler
+  const handleShare = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const fullUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}${eventUrl}` : eventUrl;
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: event.name,
+          text: `Check out ${event.name} at ${event.location || 'this upcoming event'}!`,
+          url: fullUrl,
+        });
+        return;
+      } catch {
+        // User cancelled or unsupported; fall back to clipboard
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
   return (
-    <div className="group relative flex flex-col bg-white dark:bg-zinc-900 rounded-[2.5rem] border border-zinc-100 dark:border-zinc-800/80 shadow-sm hover:shadow-xl hover:border-zinc-200/60 dark:hover:border-zinc-700/50 p-4 transition-all duration-300">
-      {/* Event Hero Media Container */}
-      <div className="relative aspect-[16/10] w-full rounded-[1.8rem] overflow-hidden bg-zinc-100 dark:bg-zinc-800 mb-5">
-        <Link href={getTenantProductPublicUrl('/events/products', event)} className="block w-full h-full">
-          <Image decoding="async"
-            src={displayImage}
-            alt={event.name}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            placeholder={media.blurDataUrl ? "blur" : "empty"}
-            blurDataURL={media.blurDataUrl || undefined}
-            className="object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-          
-          {/* Overlay Hover Effect */}
-          <div className="absolute inset-0 bg-zinc-950/0 group-hover:bg-zinc-950/30 transition-colors duration-300 flex items-center justify-center">
-            <div className="opacity-0 group-hover:opacity-100 translate-y-3 group-hover:translate-y-0 transition-all bg-white text-zinc-900 px-5 py-2.5 rounded-full font-black text-[10px] uppercase tracking-widest shadow-2xl">
-              View Event Details
+    <motion.article
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{
+        duration: 0.45,
+        delay: Math.min(index * 0.08, 0.35),
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      style={{ '--brand-color': primaryColor } as React.CSSProperties}
+      className="group relative flex flex-col bg-white dark:bg-zinc-900/95 rounded-[2.25rem] border border-zinc-200/80 dark:border-zinc-800/90 shadow-sm hover:shadow-2xl hover:shadow-zinc-950/10 dark:hover:shadow-black/40 hover:-translate-y-1.5 transition-all duration-300 overflow-hidden"
+    >
+      {/* ==== TOP MEDIA STAGE ==== */}
+      <div className="p-3 pb-0">
+        <div className="relative aspect-[16/10] w-full rounded-[1.65rem] overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+          <Link href={eventUrl} className="block w-full h-full">
+            <Image
+              decoding="async"
+              src={displayImage}
+              alt={event.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              placeholder={media.blurDataUrl ? 'blur' : 'empty'}
+              blurDataURL={media.blurDataUrl || undefined}
+              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
+                isSoldOut ? 'grayscale opacity-75' : ''
+              }`}
+            />
+
+            {/* Subtle Bottom Vignette for Pill Readability */}
+            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/65 via-zinc-950/10 to-transparent opacity-80 group-hover:opacity-95 transition-opacity duration-300" />
+
+            {/* Hover Action Pill */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md text-zinc-900 dark:text-white px-5 py-2.5 rounded-full font-black text-[10px] uppercase tracking-widest shadow-2xl border border-white/20">
+                Explore Event
+              </div>
             </div>
-          </div>
-        </Link>
+          </Link>
 
-        {/* Video Reel Badge */}
-        {media.hasVideo && (
-          <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[10px] font-bold tracking-wider uppercase border border-white/20">
-            <PlayIcon className="w-3 h-3 text-red-500 fill-red-500" />
-            <span>Video</span>
+          {/* Top-Left: Calendar Date Badge */}
+          <div className="absolute top-3.5 left-3.5 flex flex-col items-center justify-center bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md shadow-lg rounded-2xl overflow-hidden min-w-[52px] border border-black/5 dark:border-white/10">
+            <span
+              style={{ backgroundColor: primaryColor }}
+              className="w-full py-1 text-[9px] font-black tracking-widest text-white uppercase text-center leading-none"
+            >
+              {monthStr}
+            </span>
+            <span className="text-lg font-mono font-black text-zinc-900 dark:text-white py-1.5 leading-none">
+              {dayStr}
+            </span>
           </div>
-        )}
 
-        {/* Floating Date Badge Component */}
-        <div className="absolute top-4 left-4 flex flex-col items-center justify-center bg-white/95 dark:bg-zinc-900/95 shadow-xl rounded-2xl px-3.5 py-2 min-w-[52px] text-center">
-          <span className="text-[10px] font-black tracking-wider text-zinc-400 dark:text-zinc-500 uppercase leading-none">
-            {monthStr}
-          </span>
-          <span className="text-xl font-mono font-black text-zinc-900 dark:text-white mt-1 leading-none">
-            {dayStr}
-          </span>
+          {/* Top-Right: Quick Action Buttons (Share & Save) */}
+          <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share event"
+              className="relative p-2 rounded-full bg-zinc-950/55 hover:bg-zinc-950/80 backdrop-blur-md text-white border border-white/15 transition-all active:scale-90 cursor-pointer"
+              title="Share Event"
+            >
+              {copied ? (
+                <CheckIcon className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <ShareIcon className="w-4 h-4" />
+              )}
+              <AnimatePresence>
+                {copied && (
+                  <motion.span
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute -bottom-8 right-0 bg-zinc-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shadow-lg"
+                  >
+                    Link Copied!
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsSaved((prev) => !prev);
+              }}
+              aria-label={isSaved ? 'Remove from saved events' : 'Save event'}
+              className="p-2 rounded-full bg-zinc-950/55 hover:bg-zinc-950/80 backdrop-blur-md text-white border border-white/15 transition-all active:scale-90 cursor-pointer"
+              title={isSaved ? 'Saved' : 'Save Event'}
+            >
+              {isSaved ? (
+                <HeartSolidIcon className="w-4 h-4 text-rose-500" />
+              ) : (
+                <HeartIcon className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+
+          {/* Bottom-Left: Category & Video Badges */}
+          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {event.category && (
+                <span className="bg-zinc-950/75 backdrop-blur-md text-white text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-lg border border-white/15">
+                  {event.category}
+                </span>
+              )}
+
+              {relativeBadge && !isSoldOut && (
+                <span className="inline-flex items-center gap-1 bg-amber-500/95 text-zinc-950 text-[9px] font-black tracking-wider uppercase px-2.5 py-1 rounded-lg shadow">
+                  <SparklesIcon className="w-3 h-3" />
+                  {relativeBadge}
+                </span>
+              )}
+            </div>
+
+            {media.hasVideo && (
+              <div className="flex items-center gap-1 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[9px] font-bold tracking-wider uppercase border border-white/20 shrink-0">
+                <PlayIcon className="w-3 h-3 text-rose-500" />
+                <span>Preview</span>
+              </div>
+            )}
+          </div>
         </div>
-
-        {/* Floating Category/Status Pill */}
-        {event.category && (
-          <div className="absolute top-4 right-4 bg-zinc-900/95 text-white text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-xl border border-white/10">
-            {event.category}
-          </div>
-        )}
       </div>
 
-      {/* Event Meta Content */}
-      <div className="flex flex-col flex-grow px-2">
-        
-        {/* Title and Rating Info */}
-        <div className="space-y-1.5 mb-4">
-          <Link href={getTenantProductPublicUrl('/events/products', event)}>
-            <h3 className="text-xl font-black text-zinc-950 dark:text-white tracking-tight leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-2">
-              {event.name}
-            </h3>
-          </Link>
-        </div>
+      {/* ==== EVENT DETAILS BODY ==== */}
+      <div className="flex flex-col flex-grow px-5 pt-4 pb-3">
+        {/* Title */}
+        <Link href={eventUrl} className="block mb-3">
+          <h3 className="text-lg sm:text-xl font-black text-zinc-950 dark:text-white tracking-tight leading-snug group-hover:text-[var(--brand-color)] transition-colors line-clamp-2">
+            {event.name}
+          </h3>
+        </Link>
 
-        {/* Structural Info Stack (Time, Locations, and Access Tiers) */}
-        <div className="space-y-2.5 text-zinc-500 dark:text-zinc-400 font-medium text-xs mb-5">
+        {/* Date/Time & Venue Metadata */}
+        <div className="space-y-2 text-xs text-zinc-500 dark:text-zinc-400 font-medium">
           <div className="flex items-center gap-2.5">
-            <CalendarDaysIcon className="w-4 h-4 shrink-0 text-zinc-400" />
-            <span className="truncate">{event.timeString || 'Starts at 7:00 PM'}</span>
+            <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 shrink-0">
+              <CalendarDaysIcon className="w-3.5 h-3.5" />
+            </div>
+            <span className="truncate">
+              {weekdayStr}, {monthStr} {dayStr} • {event.timeString || '7:00 PM'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <MapPinIcon className="w-4 h-4 shrink-0 text-zinc-400" />
+            <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 shrink-0">
+              <MapPinIcon className="w-3.5 h-3.5" />
+            </div>
             <span className="truncate font-semibold text-zinc-700 dark:text-zinc-300">
               {event.location || 'Virtual / Online'}
             </span>
           </div>
         </div>
+      </div>
 
-        <hr className="border-zinc-100 dark:border-zinc-800/80 mb-4" />
+      {/* ==== TICKET PERFORATION DIVIDER ==== */}
+      <div className="relative flex items-center my-1">
+        {/* Left Ticket Notch */}
+        <div className="w-4 h-7 -ml-2 rounded-r-full bg-zinc-50 dark:bg-zinc-950 border-y border-r border-zinc-200/80 dark:border-zinc-800/90" />
+        {/* Dashed Tear Line */}
+        <div className="flex-1 border-t-2 border-dashed border-zinc-200/80 dark:border-zinc-800 mx-2" />
+        {/* Right Ticket Notch */}
+        <div className="w-4 h-7 -mr-2 rounded-l-full bg-zinc-50 dark:bg-zinc-950 border-y border-l border-zinc-200/80 dark:border-zinc-800/90" />
+      </div>
 
-        {/* Pricing Layout and Action Row */}
-        <div className="mt-auto pt-1 flex items-center justify-between gap-4">
-          <div className="flex flex-col">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Tickets From</span>
-            <span className="text-lg font-mono font-bold text-zinc-950 dark:text-white tracking-tighter">
-              {isFree ? 'FREE' : `KSh ${event.finalPrice?.toLocaleString()}`}
+      {/* ==== TICKET STUB FOOTER (Pricing & Conversion) ==== */}
+      <div className="px-5 pt-2 pb-5 mt-auto">
+        {/* Scarcity Callout */}
+        {isLowStock && (
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-2.5">
+            <FireIcon className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+            <span>Only {event.ticketsAvailable} tickets left!</span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3">
+          {/* Price Stack */}
+          <div className="flex flex-col shrink-0">
+            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">
+              {isFree ? 'Admission' : 'From'}
             </span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg sm:text-xl font-mono font-black text-zinc-950 dark:text-white tracking-tight">
+                {isFree ? 'FREE' : `KSh ${Number(event.finalPrice).toLocaleString()}`}
+              </span>
+              {hasDiscount && (
+                <span className="text-xs font-mono text-zinc-400 line-through">
+                  {Number(event.originalPrice).toLocaleString()}
+                </span>
+              )}
+            </div>
           </div>
 
-          <Link href={getTenantProductPublicUrl('/events/products', event)} className="flex-1">
-            <motion.button
-              whileHover={{ scale: isSoldOut ? 1 : 1.02 }}
-              whileTap={{ scale: isSoldOut ? 1 : 0.98 }}
-              disabled={isSoldOut}
-              className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all duration-300 shadow-sm
-                ${isSoldOut 
-                  ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed' 
-                  : 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white'
+          {/* Primary Ticket CTA + WhatsApp Quick Inquiry */}
+          <div className="flex items-center gap-2 flex-1 justify-end">
+            <Link href={eventUrl} className="flex-1 max-w-[175px]">
+              <motion.button
+                type="button"
+                whileHover={{ scale: isSoldOut ? 1 : 1.02 }}
+                whileTap={{ scale: isSoldOut ? 1 : 0.97 }}
+                disabled={isSoldOut}
+                style={!isSoldOut ? { backgroundColor: primaryColor } : undefined}
+                className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all duration-300 shadow-sm cursor-pointer ${
+                  isSoldOut
+                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed'
+                    : 'text-white hover:brightness-110 shadow-md'
                 }`}
+              >
+                <TicketIcon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{isSoldOut ? 'Sold Out' : 'Get Tickets'}</span>
+              </motion.button>
+            </Link>
+
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Inquire on WhatsApp"
+              className="p-3 bg-zinc-100/80 dark:bg-zinc-800/90 text-zinc-500 dark:text-zinc-400 hover:bg-[#25D366]/15 hover:text-[#25D366] rounded-2xl border border-zinc-200/60 dark:border-zinc-700/50 transition-all shrink-0"
+              title="Inquire or Book via WhatsApp"
             >
-              <TicketIcon className="w-4 h-4" />
-              {isSoldOut ? 'Sold Out' : 'Secure Access'}
-            </motion.button>
-          </Link>
-
-          {/* WhatsApp Direct Inquiry Icon Button */}
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="p-3 bg-zinc-50 dark:bg-zinc-800 text-zinc-400 hover:text-[#25D366] rounded-2xl border border-zinc-100 dark:border-zinc-700/40 transition-colors"
-            title="Inquire on WhatsApp"
-          >
-            <WhatsAppIcon className="w-4 h-4" />
-          </a>
+              <WhatsAppIcon className="w-4 h-4" />
+            </a>
+          </div>
         </div>
-
       </div>
-    </div>
+    </motion.article>
   );
 };
 
