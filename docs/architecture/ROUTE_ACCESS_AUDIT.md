@@ -1,98 +1,98 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-26T11:24:42.173Z` (scan duration: 102808ms)
+Generated at: `2026-12-02T18:20:46.860Z` (scan duration: 232209ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3843** |
-| App Router Pages (`app/**/page.*`) | **1400** |
-| API Route Handler Files (`app/**/route.*`) | **1480** |
-| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2440** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3901** |
+| App Router Pages (`app/**/page.*`) | **1409** |
+| API Route Handler Files (`app/**/route.*`) | **1508** |
+| Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2489** |
 | Server Action Files (`"use server"`) | **3** |
 | Exported Server Action Functions | **3** |
 | App Router Layouts (`app/**/layout.*`) | **36** |
 | Legacy Pages Router Files (`pages/`) | **0** |
-| Critical Un-toggleable Infrastructure Routes | **64** |
-| Routes With Server or Middleware Protection | **2802** |
-| Routes With Insufficient Protection Signals | **6** |
-| Routes With Module Dependencies | **381** |
+| Critical Un-toggleable Infrastructure Routes | **66** |
+| Routes With Server or Middleware Protection | **2852** |
+| Routes With Insufficient Protection Signals | **0** |
+| Routes With Module Dependencies | **390** |
 | Overlapping / Duplicate Route Policy Groups | **19** |
 
 ## 2. Route Classification Breakdown (10 Required Classes)
 
 | Classification | Count |
 |---|---|
-| `PUBLIC` | 897 |
+| `PUBLIC` | 909 |
 | `AUTHENTICATED_USER` | 7 |
 | `STORE_TENANT` | 158 |
-| `ADMIN` | 1893 |
-| `SUPER_ADMIN` | 139 |
-| `API` | 629 |
-| `INTERNAL_SYSTEM` | 26 |
+| `ADMIN` | 1912 |
+| `SUPER_ADMIN` | 153 |
+| `API` | 634 |
+| `INTERNAL_SYSTEM` | 28 |
 | `DEVELOPMENT_TESTING` | 19 |
-| `MOBILE_DESKTOP` | 52 |
-| `AUTH_INFRASTRUCTURE` | 23 |
+| `MOBILE_DESKTOP` | 56 |
+| `AUTH_INFRASTRUCTURE` | 25 |
 
 ## 3. Risk Distribution
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1288 |
-| `MEDIUM` | 1313 |
-| `HIGH` | 1049 |
-| `CRITICAL` | 193 |
+| `LOW` | 1305 |
+| `MEDIUM` | 1327 |
+| `HIGH` | 1058 |
+| `CRITICAL` | 211 |
 
 ## 4. Top Modules & Verticals
 
 ### By Vertical
 | Vertical | Entries |
 |---|---|
-| `commerce` | 2054 |
-| `platform` | 439 |
-| `ai` | 199 |
+| `commerce` | 2078 |
+| `platform` | 461 |
+| `ai` | 204 |
 | `realestate` | 173 |
 | `logistics` | 142 |
 | `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `marketplace` | 92 |
+| `marketplace` | 95 |
 | `payments` | 78 |
 | `restaurant` | 34 |
 | `communication` | 32 |
 | `productivity` | 26 |
 | `crm` | 24 |
-| `mobile_desktop` | 17 |
+| `mobile_desktop` | 21 |
 | `compliance` | 15 |
 | `payments_and_integrations` | 13 |
 
 ### Top 25 Modules
 | Module | Entries |
 |---|---|
-| `ai` | 199 |
+| `ai` | 204 |
 | `property` | 173 |
 | `logistics` | 142 |
 | `education` | 141 |
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `ghuba` | 92 |
+| `ghuba` | 95 |
 | `payments` | 78 |
 | `admin.library` | 53 |
-| `storefront.[slug]` | 45 |
+| `storefront.[slug]` | 52 |
 | `pos` | 44 |
 | `agents` | 38 |
 | `restaurant` | 34 |
 | `whatsapp` | 32 |
 | `subscriptions` | 30 |
 | `documents` | 26 |
+| `auth` | 24 |
 | `clients` | 24 |
 | `benefits` | 24 |
 | `super-admin.route-access` | 24 |
 | `admin.db` | 23 |
-| `auth` | 22 |
 | `notifications` | 22 |
 | `super-admin.ai` | 21 |
 | `admin.dashboard` | 21 |
@@ -112,16 +112,10 @@ Generated at: `2026-11-26T11:24:42.173Z` (scan duration: 102808ms)
 
 ## 6. Automated Static Findings — Insufficient Protection Signals
 
-Total flagged entries: **6** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
+Total flagged entries: **0** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
 
 | Route ID | Method | Source File | Issue | Severity |
 |---|---|---|---|---|
-| `api:GET:/api/super-admin/store-quality/[companyId]/export` | GET | `app/api/super-admin/store-quality/[companyId]/export/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
-| `api:GET:/api/super-admin/store-quality/[companyId]` | GET | `app/api/super-admin/store-quality/[companyId]/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
-| `api:POST:/api/super-admin/store-quality/[companyId]/test` | POST | `app/api/super-admin/store-quality/[companyId]/test/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
-| `api:POST:/api/super-admin/store-quality/audit` | POST | `app/api/super-admin/store-quality/audit/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
-| `api:PATCH:/api/super-admin/store-quality/issues/[issueId]` | PATCH | `app/api/super-admin/store-quality/issues/[issueId]/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
-| `api:GET:/api/super-admin/store-quality` | GET | `app/api/super-admin/store-quality/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
 
 ## 7. Overlapping / Duplicate Route Groups
 

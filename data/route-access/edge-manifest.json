@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-26T11:24:42.173Z",
+  "generatedAt": "2026-12-02T18:20:46.860Z",
   "totals": {
-    "totalRoutes": 3843,
-    "pages": 1400,
-    "apiRouteFiles": 1480,
-    "apiMethodHandlers": 2440,
+    "totalRoutes": 3901,
+    "pages": 1409,
+    "apiRouteFiles": 1508,
+    "apiMethodHandlers": 2489,
     "serverActionFiles": 3,
     "serverActionHandlers": 3,
     "layoutsCount": 36,
@@ -69,6 +69,16 @@
     {
       "routeId": "api:POST:/api/auth/[...nextauth]",
       "pathPattern": "/api/auth/[...nextauth]",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/auth/accept-invite",
+      "pathPattern": "/api/auth/accept-invite",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/auth/accept-invite",
+      "pathPattern": "/api/auth/accept-invite",
       "httpMethod": "POST"
     },
     {
