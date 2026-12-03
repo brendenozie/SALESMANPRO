@@ -29,7 +29,11 @@ export async function GET(req: NextRequest) {
     }
 
     const filterCompanyId = identity.isSuperAdmin ? undefined : identity.companyId;
-    const projects = await pdfProjectStorage.listProjects(filterCompanyId, identity.isSuperAdmin);
+    const projects = await pdfProjectStorage.listProjects(
+      filterCompanyId,
+      identity.isSuperAdmin,
+      identity.companySlug
+    );
 
     return formatResponse(
       true,

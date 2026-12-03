@@ -6,7 +6,21 @@ import type { PDFProjectRecord } from "./project-storage";
 export interface PDFSessionIdentity {
   userId: string;
   companyId: string;
+  companySlug?: string;
   isSuperAdmin?: boolean;
+}
+
+export function isAllowedCompanySlug(
+  companySlug: string | undefined,
+  allowedCompanySlugs: string[] | undefined
+): boolean {
+  if (!allowedCompanySlugs || allowedCompanySlugs.length === 0) return false;
+  if (!companySlug) return false;
+  const normalized = companySlug.toLowerCase().trim();
+  return allowedCompanySlugs.some((allowed) => {
+    const target = allowed.toLowerCase().trim();
+    return normalized === target || normalized.startsWith(`${target}-`);
+  });
 }
 
 export async function getPDFSessionIdentity(
@@ -69,9 +83,22 @@ export async function getPDFSessionIdentity(
       } catch { }
     }
 
+    let resolvedSlug: string | undefined;
+    const finalCompanyId = resolvedCompanyId || "store_default";
+    if (finalCompanyId !== "store_default") {
+      try {
+        const comp = await prisma.company.findUnique({
+          where: { id: finalCompanyId },
+          select: { slug: true },
+        });
+        if (comp?.slug) resolvedSlug = comp.slug.toLowerCase();
+      } catch { }
+    }
+
     return {
       userId: user.id,
-      companyId: resolvedCompanyId || "store_default",
+      companyId: finalCompanyId,
+      companySlug: resolvedSlug,
       isSuperAdmin: Boolean(isSuperAdmin),
     };
   }
@@ -95,7 +122,10 @@ export function ownsPDFProject(
 ): boolean {
   const project = ("originalPdfKey" in first ? first : second) as PDFProjectRecord;
   const identity = ("originalPdfKey" in first ? second : first) as PDFSessionIdentity;
-  if (project.isSuperAdminOnly && !identity.isSuperAdmin) return false;
   if (identity.isSuperAdmin) return true;
+  if (project.allowedCompanySlugs && project.allowedCompanySlugs.length > 0) {
+    return isAllowedCompanySlug(identity.companySlug, project.allowedCompanySlugs);
+  }
+  if (project.isSuperAdminOnly) return false;
   return project.companyId === identity.companyId && project.userId === identity.userId;
 }

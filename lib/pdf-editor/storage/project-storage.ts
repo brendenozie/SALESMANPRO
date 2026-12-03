@@ -55,6 +55,7 @@ export interface PDFProjectRecord {
   companyId: string;
   name: string;
   isSuperAdminOnly?: boolean;
+  allowedCompanySlugs?: string[];
   originalPdfKey: string;
   originalPdfSha256: string;
   currentDocument: PDFDocumentModel;
@@ -77,6 +78,7 @@ export interface PDFProjectSummary {
   companyId: string;
   name: string;
   isSuperAdminOnly?: boolean;
+  allowedCompanySlugs?: string[];
   pageCount: number;
   fileSizeBytes: number;
   hasExported: boolean;
@@ -435,7 +437,7 @@ export class PDFProjectStorage {
     return bytes;
   }
 
-  async listProjects(companyId?: string, isSuperAdmin?: boolean): Promise<PDFProjectSummary[]> {
+  async listProjects(companyId?: string, isSuperAdmin?: boolean, companySlug?: string): Promise<PDFProjectSummary[]> {
     if (!fs.existsSync(this.baseDir)) return [];
     let entries: fs.Dirent[] = [];
     try {
@@ -451,8 +453,19 @@ export class PDFProjectStorage {
       if (!fs.existsSync(metaPath)) continue;
       try {
         const data = JSON.parse(fs.readFileSync(metaPath, "utf-8")) as PDFProjectRecord;
-        if (data.isSuperAdminOnly && !isSuperAdmin) continue;
-        if (companyId && data.companyId !== companyId) continue;
+        if (!isSuperAdmin) {
+          if (data.allowedCompanySlugs && data.allowedCompanySlugs.length > 0) {
+            const slugNorm = (companySlug || "").toLowerCase().trim();
+            const allowed = data.allowedCompanySlugs.some((s) => {
+              const target = s.toLowerCase().trim();
+              return slugNorm === target || slugNorm.startsWith(`${target}-`);
+            });
+            if (!allowed) continue;
+          } else {
+            if (data.isSuperAdminOnly) continue;
+            if (companyId && data.companyId !== companyId) continue;
+          }
+        }
 
         let fileSizeBytes = data.fileSizeBytes || 0;
         if (!fileSizeBytes) {
@@ -470,6 +483,7 @@ export class PDFProjectStorage {
           companyId: data.companyId,
           name: data.name,
           isSuperAdminOnly: Boolean(data.isSuperAdminOnly),
+          allowedCompanySlugs: data.allowedCompanySlugs,
           pageCount,
           fileSizeBytes,
           hasExported: Boolean(data.exportedPdfKey),
