@@ -1235,15 +1235,32 @@ export default function PDFEditorClient({
     [history]
   );
 
-  // Run OCR
-  const handleRunOCR = async () => {
+  // Run OCR using high-DPI rendered PDF.js canvas PNG (works on Flate/CCITT/JBIG2/rotated scans)
+  const handleRunOCR = async (language = "eng") => {
     if (!history) return;
     try {
       setIsOcrRunning(true);
+      let imageBase64: string | undefined;
+      try {
+        const renderedCanvas = document.querySelector(
+          '[data-pdf-rendered-canvas="true"]'
+        ) as HTMLCanvasElement | null;
+        if (renderedCanvas && renderedCanvas.width > 10 && renderedCanvas.height > 10) {
+          imageBase64 = renderedCanvas.toDataURL("image/png");
+        }
+      } catch {
+        // Fallback to server-side stream extraction
+      }
+
       const res = await fetch(`/api/pdf/projects/${projectId}/ocr`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pageIndex: activePageIndex, baseRevision: projectRevision }),
+        body: JSON.stringify({
+          pageIndex: activePageIndex,
+          baseRevision: projectRevision,
+          imageBase64,
+          language,
+        }),
       });
       if (!res.ok) throw new Error("OCR processing failed");
       const resJson = await res.json();
@@ -1251,9 +1268,89 @@ export default function PDFEditorClient({
       if (payload?.document) {
         setHistory(createHistory(payload.document));
         setProjectRevision(payload.revision ?? projectRevision + 1);
+        toast.success(`OCR complete (${payload.textElements?.length || 0} lines detected)`);
       }
     } catch (err: any) {
       toast.error(`OCR failed: ${err.message}`);
+    } finally {
+      setIsOcrRunning(false);
+    }
+  };
+
+  // Re-run upgraded native layout analyzer on original.pdf for any saved project
+  const handleRescanLayout = async () => {
+    if (!history || !projectId || projectId === "default") return;
+    try {
+      setIsOcrRunning(true);
+      const res = await fetch(`/api/pdf/projects/${projectId}/ocr`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rescanLayout: true,
+          baseRevision: projectRevision,
+        }),
+      });
+      if (!res.ok) throw new Error("Layout rescan failed");
+      const resJson = await res.json();
+      const payload = resJson.data || resJson;
+      if (payload?.document) {
+        setOriginalDocument(JSON.parse(JSON.stringify(payload.document)));
+        setHistory(createHistory(payload.document));
+        setProjectRevision(payload.revision ?? projectRevision + 1);
+        setSelectedElementId(null);
+        toast.success("Document layout rescanned with upgraded analyzer");
+      }
+    } catch (err: any) {
+      toast.error(`Rescan failed: ${err.message}`);
+    } finally {
+      setIsOcrRunning(false);
+    }
+  };
+
+  // In-place Page or Selected Element Translation (single undoable batch)
+  const handleTranslatePage = async (targetLanguage: string, elementId?: string) => {
+    if (!history || !projectId || projectId === "default") {
+      toast.error("Save or open a PDF project first.");
+      return;
+    }
+    try {
+      setIsOcrRunning(true);
+      const res = await fetch(`/api/pdf/projects/${projectId}/ai`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task: "translate",
+          targetLanguage,
+          pageIndex: activePageIndex,
+          elementId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || json.message || "Translation failed");
+      const proposals = (json.proposals || json.data?.proposals || []) as Array<{
+        elementId?: string;
+        proposedText: string;
+      }>;
+      if (proposals.length === 0) {
+        toast("No translatable text changes returned.");
+        return;
+      }
+      const ops: EditorOperation[] = [];
+      for (const p of proposals) {
+        if (p.elementId && p.proposedText) {
+          ops.push(makeUpdate(history.doc, p.elementId, { text: p.proposedText }, "text"));
+        }
+      }
+      if (ops.length > 0) {
+        applyOp({
+          type: "batch",
+          label: `Translate to ${targetLanguage} (${ops.length})`,
+          operations: ops,
+        });
+        toast.success(`Translated ${ops.length} text block(s) to ${targetLanguage} (Ctrl+Z to undo)`);
+      }
+    } catch (err: any) {
+      toast.error(`Translation failed: ${err.message}`);
     } finally {
       setIsOcrRunning(false);
     }
@@ -1574,6 +1671,8 @@ export default function PDFEditorClient({
           projectId={projectId}
           activePageIndex={activePageIndex}
           onRunOCR={handleRunOCR}
+          onRescanLayout={handleRescanLayout}
+          onTranslatePage={handleTranslatePage}
           isOcrRunning={isOcrRunning}
           onRegisterCustomFont={handleRegisterCustomFont}
         />

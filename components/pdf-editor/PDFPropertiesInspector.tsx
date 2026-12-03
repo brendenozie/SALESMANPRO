@@ -80,7 +80,9 @@ export interface PDFPropertiesInspectorProps {
   onRestoreVersion?: (versionId: string) => Promise<void>;
   projectId?: string;
   activePageIndex?: number;
-  onRunOCR: () => void;
+  onRunOCR: (language?: string) => void;
+  onRescanLayout?: () => void;
+  onTranslatePage?: (targetLanguage: string, elementId?: string) => void;
   isOcrRunning?: boolean;
   onRegisterCustomFont?: (font: FontDefinition) => void;
 }
@@ -139,6 +141,8 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
   projectId,
   activePageIndex = 0,
   onRunOCR,
+  onRescanLayout,
+  onTranslatePage,
   isOcrRunning = false,
   onRegisterCustomFont,
 }) => {
@@ -154,6 +158,8 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
   const [tableCols, setTableCols] = useState(3);
   const [replyText, setReplyText] = useState("");
   const [snapshotLabel, setSnapshotLabel] = useState("");
+  const [ocrLanguage, setOcrLanguage] = useState("eng");
+  const [translateTargetLang, setTranslateTargetLang] = useState("English");
 
   // Source mode form state
   const [sourceFieldsForm, setSourceFieldsForm] = useState<Record<string, any>>({});
@@ -1674,14 +1680,87 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
                 <ArrowUpTrayIcon className="h-4 w-4" />
                 <span>Upload Font (.otf / .ttf)</span>
               </button>
-              <button
-                onClick={onRunOCR}
-                disabled={isOcrRunning}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 p-2 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
-              >
-                <LanguageIcon className="h-4 w-4" />
-                <span>{isOcrRunning ? "Running OCR..." : "Run Page OCR Recognition"}</span>
-              </button>
+              <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                <label className="block text-[10px] font-medium text-slate-400">
+                  OCR Scan Language
+                </label>
+                <select
+                  value={ocrLanguage}
+                  onChange={(e) => setOcrLanguage(e.target.value)}
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                >
+                  <option value="eng">English (eng)</option>
+                  <option value="fra">French (fra)</option>
+                  <option value="swa">Swahili (swa)</option>
+                  <option value="ara">Arabic (ara)</option>
+                  <option value="spa">Spanish (spa)</option>
+                  <option value="deu">German (deu)</option>
+                  <option value="por">Portuguese (por)</option>
+                  <option value="eng+fra">English + French</option>
+                  <option value="eng+swa">English + Swahili</option>
+                </select>
+                <button
+                  onClick={() => onRunOCR(ocrLanguage)}
+                  disabled={isOcrRunning}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 p-2 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
+                >
+                  <LanguageIcon className="h-4 w-4" />
+                  <span>{isOcrRunning ? "Scanning..." : "Scan / Rescan Page OCR"}</span>
+                </button>
+                {onRescanLayout && (
+                  <button
+                    type="button"
+                    onClick={onRescanLayout}
+                    disabled={isOcrRunning}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 p-2 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
+                    title="Re-analyze original PDF structure with upgraded coordinate & object detection"
+                  >
+                    <span>Rescan Native Document Layout</span>
+                  </button>
+                )}
+              </div>
+
+              {onTranslatePage && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+                  <label className="block text-[10px] font-medium text-slate-400">
+                    In-Place Document Translation
+                  </label>
+                  <select
+                    value={translateTargetLang}
+                    onChange={(e) => setTranslateTargetLang(e.target.value)}
+                    className="w-full rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-xs text-slate-200 outline-none focus:border-emerald-500"
+                  >
+                    <option value="English">English</option>
+                    <option value="French">French</option>
+                    <option value="Swahili">Swahili</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="Arabic">Arabic</option>
+                    <option value="German">German</option>
+                    <option value="Portuguese">Portuguese</option>
+                    <option value="Chinese">Chinese (Simplified)</option>
+                  </select>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isOcrRunning}
+                      onClick={() => onTranslatePage(translateTargetLang)}
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+                    >
+                      Translate Page
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isOcrRunning || !selectedElement || selectedElement.kind !== "text"}
+                      onClick={() =>
+                        selectedElement && onTranslatePage(translateTargetLang, selectedElement.id)
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                    >
+                      Selection Only
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Document Themes */}

@@ -13,7 +13,7 @@ import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
 import { analyzePDF } from "../lib/pdf-editor/engine/analyzer";
 import { exportPDF } from "../lib/pdf-editor/engine/exporter";
-import { runPageOCR } from "../lib/pdf-editor/engine/ocr";
+import { runPageOCR, normalizeOCRLanguage } from "../lib/pdf-editor/engine/ocr";
 import {
   getViewportSize,
   pagePointToScreen,
@@ -313,21 +313,31 @@ async function runBenchmark() {
   assert.equal(hist.doc.pages[0].elements.find((e) => e.id === firstText.id)!.zIndex, raisedEl.zIndex, "Redo must reapply zIndex");
   console.log("[PASS] Real-world Aurum fixture + Layer ordering + Undo/Redo + Overflow detection");
 
-  // 5. OCR raster dimension calibration (using TINY_PNG_BYTES 1x1 header -> verifies actual header parsing instead of 1240x1754)
-  const ocrRes = await runPageOCR(TINY_PNG_BYTES, "p1", 595, 842, async () => ({
-    recognize: async () => ({
-      data: {
-        text: "SCANNED HEADER",
-        confidence: 92,
-        lines: [{ text: "SCANNED HEADER", confidence: 92, bbox: { x0: 0, y0: 0, x1: 1, y1: 1 } }],
-      },
+  // 5. OCR raster dimension calibration + multi-language normalization
+  assert.equal(normalizeOCRLanguage("eng+fra"), "eng+fra");
+  assert.equal(normalizeOCRLanguage("invalid_lang"), "eng");
+  const ocrRes = await runPageOCR(
+    TINY_PNG_BYTES,
+    "p1",
+    595,
+    842,
+    async () => ({
+      recognize: async () => ({
+        data: {
+          text: "SCANNED HEADER",
+          confidence: 92,
+          lines: [{ text: "SCANNED HEADER", confidence: 92, bbox: { x0: 0, y0: 0, x1: 1, y1: 1 } }],
+        },
+      }),
+      terminate: async () => {},
     }),
-    terminate: async () => {},
-  }));
+    "eng+fra"
+  );
   assert.equal(ocrRes.success, true);
+  assert.equal(ocrRes.language, "eng+fra");
   assert.equal(ocrRes.textElements[0].origin, "ocr");
   assert.equal(Math.round(ocrRes.textElements[0].bbox.width), 595, "OCR must calibrate width against real PNG header");
-  console.log("[PASS] OCR actual raster dimension calibration");
+  console.log("[PASS] OCR actual raster dimension calibration + multi-language support");
 
   console.log("==================================================================");
   console.log("      ALL BENCHMARK SUITE CHECKS PASSED (15/15 DOCUMENTS)         ");

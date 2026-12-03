@@ -35,13 +35,66 @@ export async function POST(
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { pageId, pageIndex, imageBase64, baseRevision } = body;
+    const { pageId, pageIndex, imageBase64, baseRevision, language, rescanLayout } = body;
     if (!Number.isInteger(baseRevision) || baseRevision < 0) {
       return formatResponse(false, null, {
         code: "REVISION_REQUIRED",
         message: "baseRevision is required for OCR project updates",
         currentRevision: project.revision,
       }, 400);
+    }
+
+    // Optional: Re-run upgraded native layout analyzer on original.pdf (preserves user-added elements)
+    if (rescanLayout === true) {
+      const origBytes = await pdfProjectStorage.getOriginalPdf(id);
+      if (!origBytes) {
+        return formatResponse(false, null, "Original PDF binary not found for layout rescan", 404);
+      }
+      const { analyzePDF } = await import("@/lib/pdf-editor/engine/analyzer");
+      const freshDoc = await analyzePDF(origBytes);
+      // Preserve user-added elements (annotations, added text/shapes/images) per page index
+      for (let idx = 0; idx < freshDoc.pages.length; idx++) {
+        const prevPage = project.currentDocument.pages[idx];
+        if (!prevPage) continue;
+        const addedEls = prevPage.elements.filter((e) => e.origin === "added");
+        if (addedEls.length > 0) {
+          freshDoc.pages[idx].elements.push(
+            ...addedEls.map((e) => ({ ...e, pageId: freshDoc.pages[idx].id }))
+          );
+        }
+      }
+      freshDoc.branding = project.currentDocument.branding;
+      freshDoc.assets = project.currentDocument.assets;
+      freshDoc.sourceFeature = project.currentDocument.sourceFeature;
+
+      try {
+        const saved = await pdfProjectStorage.updateProject(id, baseRevision, {
+          currentDocument: freshDoc,
+          operations: [],
+          updatedAt: new Date().toISOString(),
+        });
+        await pdfProjectStorage.saveBaselineDocument(id, freshDoc);
+        return formatResponse(
+          true,
+          {
+            rescanned: true,
+            pageCount: saved.currentDocument.pages.length,
+            document: saved.currentDocument,
+            revision: saved.revision,
+          },
+          "Document layout rescanned successfully",
+          200
+        );
+      } catch (error) {
+        if (error instanceof PDFProjectConflictError) {
+          return formatResponse(false, {
+            code: "REVISION_CONFLICT",
+            currentRevision: error.currentProject.revision,
+            currentProject: error.currentProject,
+          }, "Revision conflict", 409);
+        }
+        throw error;
+      }
     }
 
     let targetPage = pageId
@@ -113,7 +166,9 @@ export async function POST(
       imageSrc,
       targetPage.id,
       targetPage.width,
-      targetPage.height
+      targetPage.height,
+      undefined,
+      typeof language === "string" ? language : "eng"
     );
     if (!ocrResult.success) {
       const error = ocrResult.error || {
@@ -123,10 +178,11 @@ export async function POST(
       return formatResponse(false, ocrResult, error, error.code === "OCR_TIMEOUT" ? 504 : 422);
     }
 
-    // Merge detected OCR text elements into target page
+    // Idempotent OCR merge: replace any prior OCR elements on this page so rescanning never duplicates text
+    targetPage.elements = targetPage.elements.filter((e) => e.origin !== "ocr");
     if (ocrResult.textElements.length > 0) {
       targetPage.elements.push(...ocrResult.textElements);
-      targetPage.ocrStatus = "completed";
+      targetPage.ocrStatus = "done";
       try {
         const saved = await pdfProjectStorage.updateProject(id, baseRevision, {
           currentDocument: project.currentDocument,

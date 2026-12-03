@@ -495,6 +495,17 @@ export async function exportPDF(
       }
     }
 
+    // Also cover scanned raster ink behind OCR text elements so edited/translated OCR text never collides with scan ink
+    const ocrTextElements = pageModel.elements.filter(
+      (e) => e.kind === "text" && e.origin === "ocr"
+    ) as PDFTextElement[];
+    for (const ocrEl of ocrTextElements) {
+      unmappedBackdropMasks.push({
+        bbox: ocrEl.bbox,
+        color: resolveElementBackdropColor(pageModel, ocrEl.bbox, ocrEl.zIndex, ocrEl.id),
+      });
+    }
+
     // Isolate all newly appended overlays inside q ... Q so leftover stream CTMs/clips cannot shift them
     const hasAppendedContent =
       unmappedBackdropMasks.length > 0 ||

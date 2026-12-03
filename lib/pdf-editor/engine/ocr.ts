@@ -12,9 +12,34 @@ import { roundRect } from "../model/geometry";
 export interface OCRResult {
   success: boolean;
   confidence: number;
+  language?: string;
   textElements: PDFTextElement[];
   rawText: string;
   error?: { code: string; message: string };
+}
+
+export const SUPPORTED_OCR_LANGUAGES = [
+  "eng",
+  "fra",
+  "spa",
+  "deu",
+  "por",
+  "ita",
+  "swa",
+  "ara",
+  "chi_sim",
+] as const;
+
+export type OCRLanguage = (typeof SUPPORTED_OCR_LANGUAGES)[number];
+
+export function normalizeOCRLanguage(lang?: string): string {
+  if (!lang || typeof lang !== "string") return "eng";
+  const parts = lang
+    .toLowerCase()
+    .split("+")
+    .map((p) => p.trim())
+    .filter((p) => (SUPPORTED_OCR_LANGUAGES as readonly string[]).includes(p));
+  return parts.length > 0 ? parts.join("+") : "eng";
 }
 
 export interface OCRWorker {
@@ -75,7 +100,9 @@ export async function runPageOCR(
   pageWidth: number,
   pageHeight: number,
   workerFactory?: () => Promise<OCRWorker>,
+  language?: string,
 ): Promise<OCRResult> {
+  const ocrLang = normalizeOCRLanguage(language);
   if (!imageBufferOrDataUrl || (typeof imageBufferOrDataUrl === "string" && !imageBufferOrDataUrl.trim())) {
     return {
       success: false,
@@ -103,7 +130,7 @@ export async function runPageOCR(
           worker = await (workerFactory || configuredWorkerFactory)!();
         } else {
           const { createWorker } = await import("tesseract.js");
-          worker = await createWorker("eng");
+          worker = await createWorker(ocrLang);
         }
         return worker.recognize(imageBufferOrDataUrl);
       })(),
@@ -161,7 +188,7 @@ export async function runPageOCR(
         origin: "ocr", // Explicitly marked as OCR-derived!
         zIndex: zIndex++,
         editable: true,
-        limitations: ["OCR-derived text layer: please verify recognition accuracy"],
+        limitations: [`OCR-derived text layer (${ocrLang}): please verify recognition accuracy`],
         fontKey: "F1",
         fontFamily: "Helvetica",
         fontSize: Math.round(h),
@@ -181,6 +208,7 @@ export async function runPageOCR(
     return {
       success: true,
       confidence: Number(((ret.data.confidence || 85) / 100).toFixed(2)),
+      language: ocrLang,
       textElements,
       rawText: ret.data.text,
     };

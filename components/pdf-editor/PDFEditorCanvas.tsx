@@ -1815,7 +1815,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
               className="relative overflow-hidden rounded bg-white shadow-2xl ring-2 ring-cyan-500/40"
               style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
             >
-              <canvas ref={canvasRef} className="block h-full w-full" />
+              <canvas ref={canvasRef} data-pdf-rendered-canvas="true" className="block h-full w-full" />
               {renderInteractiveOverlay(activePage, false)}
             </div>
           </div>
@@ -1825,7 +1825,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
           className="relative overflow-hidden rounded bg-white shadow-2xl ring-1 ring-slate-800"
           style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
         >
-          <canvas ref={canvasRef} className="block h-full w-full" />
+          <canvas ref={canvasRef} data-pdf-rendered-canvas="true" className="block h-full w-full" />
           {viewMode === "edited" && renderInteractiveOverlay(activePage, false)}
           {isCanvasRendering && (
             <div className="pointer-events-none absolute right-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-[10px] font-medium text-cyan-400 backdrop-blur">

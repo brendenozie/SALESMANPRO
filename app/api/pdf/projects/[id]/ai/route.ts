@@ -29,7 +29,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const requestPayloadSchema = z.object({}).passthrough();
 export interface AIPreviewProposal {
   id: string;
-  type: "rewrite" | "grammar" | "heading" | "insert_section";
+  type: "rewrite" | "grammar" | "heading" | "insert_section" | "translate";
   pageId: string;
   elementId?: string;
   label: string;
@@ -101,7 +101,7 @@ export async function POST(
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const action: "summarize" | "extract" | "rewrite" | "suggest_edits" =
+    const action: "summarize" | "extract" | "rewrite" | "suggest_edits" | "translate" =
       body.action || body.task || "summarize";
     const pageIndex = typeof body.pageIndex === "number" ? body.pageIndex : undefined;
 
@@ -465,6 +465,76 @@ export async function POST(
         creditsConsumed,
         remainingCredits: balanceAfter,
         proposals: proposals.slice(0, 6),
+      });
+    }
+
+    // ── 5. IN-PLACE DOCUMENT / PAGE / ELEMENT TRANSLATION ────────────────────
+    if (action === "translate") {
+      const targetLanguage = String(body.targetLanguage || "English").trim();
+      const targetElementId = typeof body.elementId === "string" ? body.elementId : undefined;
+      const scopeItems = targetElementId
+        ? allTextElements.filter((x) => x.el.id === targetElementId)
+        : allTextElements.slice(0, 80);
+
+      const itemsPayload = scopeItems
+        .filter((x) => x.el.text.trim().length > 0 && x.el.editable)
+        .map((x) => ({ id: x.el.id, text: x.el.text }));
+
+      const proposals: AIPreviewProposal[] = [];
+      let creditsConsumed = 0;
+
+      if (itemsPayload.length > 0) {
+        try {
+          const aiRes = await aiService.generateText({
+            companyId,
+            userId,
+            feature: "pdf_editor_translate",
+            systemPrompt:
+              `You are a precise professional document translator. Translate each item's "text" into ${targetLanguage}. ` +
+              `Preserve proper nouns, passport/registration numbers, email addresses, URLs, and numeric amounts verbatim. ` +
+              `Keep translated length close to the original so it fits inside the PDF layout. ` +
+              `Return ONLY a JSON array of objects: [{"id":"...","translated":"..."}].`,
+            prompt: JSON.stringify(itemsPayload),
+          });
+          creditsConsumed = (aiRes as any)?.creditsConsumed || 0;
+          const rawOut = String((aiRes as any)?.text || (aiRes as any)?.content || "").trim();
+          const jsonMatch = rawOut.match(/\[[\s\S]*\]/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]) as Array<{ id: string; translated: string }>;
+            for (const entry of parsed) {
+              const found = scopeItems.find((x) => x.el.id === entry.id);
+              if (!found || !entry.translated || entry.translated.trim() === found.el.text.trim()) continue;
+              proposals.push({
+                id: `ai_tr_${found.el.id}`,
+                type: "translate",
+                pageId: found.pageId,
+                elementId: found.el.id,
+                label: `Translate to ${targetLanguage}`,
+                originalText: found.el.text,
+                proposedText: entry.translated.trim(),
+                reason: `Translated into ${targetLanguage} while preserving layout coordinates.`,
+              });
+            }
+          }
+        } catch (aiErr: any) {
+          if (aiErr instanceof AIPlatformError) {
+            return NextResponse.json(
+              { error: aiErr.message, code: aiErr.code },
+              { status: 402 }
+            );
+          }
+          console.warn("[PDF Translate] AI service fallback:", aiErr?.message);
+        }
+      }
+
+      const balanceAfter = await creditLedger.getBalance(companyId).catch(() => currentBalance);
+      return NextResponse.json({
+        success: true,
+        action: "translate",
+        targetLanguage,
+        creditsConsumed,
+        remainingCredits: balanceAfter,
+        proposals,
       });
     }
 
