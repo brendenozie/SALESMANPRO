@@ -53,6 +53,15 @@ export interface PDFPropertiesInspectorProps {
   onUpdateAnnotation?: (elementId: string, patch: Partial<PDFAnnotationElement>) => void;
   onUpdateFormField?: (elementId: string, patch: Partial<PDFFormFieldElement>) => void;
   onDeleteElement: (elementId: string) => void;
+  onSelectElement?: (elementId: string | null) => void;
+  onAlignElementToPage?: (
+    elementId: string,
+    align: "left" | "centerH" | "right" | "top" | "centerV" | "bottom"
+  ) => void;
+  onDuplicateElement?: (elementId: string) => void;
+  onReorderLayer?: (elementId: string, direction: "front" | "forward" | "backward" | "back") => void;
+  onToggleLockElement?: (elementId: string) => void;
+  onToggleVisibilityElement?: (elementId: string) => void;
   onApplyTheme: (themeId: string) => void;
   onAddTextElement: () => void;
   onAddShapeElement: (shapeType?: "rect" | "ellipse" | "line" | "arrow") => void;
@@ -108,6 +117,12 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
   onUpdateAnnotation,
   onUpdateFormField,
   onDeleteElement,
+  onSelectElement,
+  onAlignElementToPage,
+  onDuplicateElement,
+  onReorderLayer,
+  onToggleLockElement,
+  onToggleVisibilityElement,
   onApplyTheme,
   onAddTextElement,
   onAddShapeElement,
@@ -239,6 +254,7 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
       onUpdateImage(selectedElement.id, {
         imageData,
         mimeType: file.type.includes("png") ? "image/png" : "image/jpeg",
+        replaced: true,
       });
       toast.success("Image asset replaced successfully!");
     };
@@ -455,6 +471,204 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* 1.5 LAYER, LOCK, VISIBILITY & DUPLICATE BAR (ALL ELEMENTS) */}
+            {selectedElement && (
+              <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Layer &amp; Object (z:{selectedElement.zIndex ?? 0})
+                  </span>
+                  <span className="text-[10px] text-slate-500">Alt+Click cycles behind</span>
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {onReorderLayer && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onReorderLayer(selectedElement.id, "front")}
+                        className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+                        title="Bring to Front"
+                      >
+                        Front
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReorderLayer(selectedElement.id, "forward")}
+                        className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+                        title="Bring Forward"
+                      >
+                        Forward
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReorderLayer(selectedElement.id, "backward")}
+                        className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+                        title="Send Backward"
+                      >
+                        Back -1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReorderLayer(selectedElement.id, "back")}
+                        className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+                        title="Send to Back"
+                      >
+                        To Back
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {onToggleLockElement && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleLockElement(selectedElement.id)}
+                      className={`flex-1 rounded border px-2 py-1 text-[10px] font-semibold transition ${
+                        selectedElement.locked
+                          ? "border-amber-500/40 bg-amber-500/20 text-amber-300"
+                          : "border-slate-800 bg-slate-900 text-slate-300 hover:text-white"
+                      }`}
+                      title="Lock or unlock object against accidental edits"
+                    >
+                      {selectedElement.locked ? "Unlock" : "Lock"}
+                    </button>
+                  )}
+                  {onToggleVisibilityElement && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleVisibilityElement(selectedElement.id)}
+                      className={`flex-1 rounded border px-2 py-1 text-[10px] font-semibold transition ${
+                        selectedElement.visible === false
+                          ? "border-slate-600 bg-slate-800 text-slate-400"
+                          : "border-slate-800 bg-slate-900 text-slate-300 hover:text-white"
+                      }`}
+                      title="Hide or show element overlay"
+                    >
+                      {selectedElement.visible === false ? "Show" : "Hide"}
+                    </button>
+                  )}
+                  {onDuplicateElement && (
+                    <button
+                      type="button"
+                      onClick={() => onDuplicateElement(selectedElement.id)}
+                      className="flex-1 rounded border border-slate-800 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-cyan-300 hover:border-cyan-500/40"
+                      title="Duplicate selected element (Ctrl+D)"
+                    >
+                      Duplicate
+                    </button>
+                  )}
+                </div>
+                {onAlignElementToPage && (
+                  <div className="space-y-1 pt-1 border-t border-slate-800/80">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                      Align to Page (Arrow keys nudge 1pt / Shift 10pt)
+                    </span>
+                    <div className="grid grid-cols-6 gap-1">
+                      {(
+                        [
+                          { id: "left", label: "L", title: "Align Left" },
+                          { id: "centerH", label: "CH", title: "Center Horizontally" },
+                          { id: "right", label: "R", title: "Align Right" },
+                          { id: "top", label: "T", title: "Align Top" },
+                          { id: "centerV", label: "CV", title: "Center Vertically" },
+                          { id: "bottom", label: "B", title: "Align Bottom" },
+                        ] as const
+                      ).map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => onAlignElementToPage(selectedElement.id, a.id)}
+                          title={a.title}
+                          className="rounded border border-slate-800 bg-slate-900 py-1 text-[9px] font-bold text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+                        >
+                          {a.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 1.6 PAGE LAYERS / OBJECTS OUTLINE (RECOVER HIDDEN OR LOCKED OBJECTS ON ANY PDF) */}
+            {document && document.pages[activePageIndex ?? 0] && (
+              <details className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                  <span>
+                    Page Objects ({document.pages[activePageIndex ?? 0].elements.length})
+                  </span>
+                  <span className="text-[9px] font-normal text-slate-500">Click to expand</span>
+                </summary>
+                <div className="mt-2 max-h-48 space-y-1 overflow-y-auto pr-1">
+                  {[...document.pages[activePageIndex ?? 0].elements]
+                    .sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0))
+                    .map((el) => {
+                      const isSel = selectedElement?.id === el.id;
+                      const label =
+                        el.kind === "text"
+                          ? (el as PDFTextElement).text.slice(0, 26) || "Text"
+                          : el.kind === "image"
+                          ? `Image (${Math.round(el.bbox.width)}×${Math.round(el.bbox.height)})`
+                          : el.kind === "shape"
+                          ? `Shape (${(el as PDFShapeElement).shapeType})`
+                          : el.kind === "formField"
+                          ? `Field: ${(el as PDFFormFieldElement).fieldName}`
+                          : el.kind === "annotation"
+                          ? `Note (${(el as PDFAnnotationElement).annotationType})`
+                          : el.id;
+                      return (
+                        <div
+                          key={el.id}
+                          className={`flex items-center justify-between gap-1 rounded px-1.5 py-1 text-[10px] transition ${
+                            isSel
+                              ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40"
+                              : "bg-slate-900/70 text-slate-300 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSelectElement?.(el.id)}
+                            className="flex-1 truncate text-left"
+                            title={`${el.kind} (z:${el.zIndex ?? 0})`}
+                          >
+                            <span className="mr-1 rounded bg-slate-800 px-1 text-[8px] uppercase text-slate-400">
+                              {el.kind.slice(0, 3)}
+                            </span>
+                            {label}
+                          </button>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            {onToggleLockElement && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleLockElement(el.id)}
+                                className={`rounded px-1 py-0.5 text-[9px] ${
+                                  el.locked ? "bg-amber-500/25 text-amber-300" : "text-slate-500 hover:text-slate-200"
+                                }`}
+                                title={el.locked ? "Unlock" : "Lock"}
+                              >
+                                {el.locked ? "Locked" : "Lock"}
+                              </button>
+                            )}
+                            {onToggleVisibilityElement && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleVisibilityElement(el.id)}
+                                className={`rounded px-1 py-0.5 text-[9px] ${
+                                  el.visible === false ? "bg-rose-500/25 text-rose-300" : "text-slate-500 hover:text-slate-200"
+                                }`}
+                                title={el.visible === false ? "Show" : "Hide"}
+                              >
+                                {el.visible === false ? "Hidden" : "Eye"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </details>
             )}
 
             {/* 2. TEXT ELEMENT ATTRIBUTES */}

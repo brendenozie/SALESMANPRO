@@ -23,6 +23,7 @@ import {
   createTableInsertionOperation,
   createTrueRedactionOperation,
   createFindAndReplaceOperation,
+  createLayerOrderOperation,
   type EditorOperation,
   type HistoryState,
 } from "@/lib/pdf-editor/model/operations";
@@ -32,7 +33,7 @@ import type { PDFVersionSnapshot } from "@/lib/pdf-editor/storage/project-storag
 import toast from "react-hot-toast";
 import { PDFToolbar } from "@/components/pdf-editor/PDFToolbar";
 import { PDFThumbnailsSidebar } from "@/components/pdf-editor/PDFThumbnailsSidebar";
-import { PDFEditorCanvas } from "@/components/pdf-editor/PDFEditorCanvas";
+import { PDFEditorCanvas, type CanvasTool } from "@/components/pdf-editor/PDFEditorCanvas";
 import { PDFPropertiesInspector } from "@/components/pdf-editor/PDFPropertiesInspector";
 import { PDFDocumentManager } from "@/components/pdf-editor/PDFDocumentManager";
 
@@ -59,7 +60,7 @@ export default function PDFEditorClient({
   const [zoom, setZoom] = useState<number>(1.0);
   const [viewMode, setViewMode] = useState<"edited" | "compare" | "original">("edited");
   const [editingMode, setEditingMode] = useState<PDFEditingMode>("direct");
-  const [activeTool, setActiveTool] = useState<"select" | "freehand" | "redact">("select");
+  const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [replaceQuery, setReplaceQuery] = useState<string>("");
@@ -439,42 +440,220 @@ export default function PDFEditorClient({
     [history, activePageIndex, applyOp]
   );
 
-  // Insertions
-  const handleAddTextElement = useCallback(() => {
+  const handleDuplicateElement = useCallback(
+    (elementId: string) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const el = curPage?.elements.find((e) => e.id === elementId);
+      if (!el) return;
+      const cloned: any = JSON.parse(JSON.stringify(el));
+      const newId = `${el.kind}_dup_${Date.now()}`;
+      cloned.id = newId;
+      cloned.origin = "added";
+      cloned.locked = false;
+      cloned.source = undefined;
+      cloned.bbox = {
+        ...cloned.bbox,
+        x: Math.min(curPage.width - cloned.bbox.width, Math.round((cloned.bbox.x + 14) * 10) / 10),
+        y: Math.min(curPage.height - cloned.bbox.height, Math.round((cloned.bbox.y + 14) * 10) / 10),
+      };
+      cloned.zIndex = Math.max(...curPage.elements.map((e) => e.zIndex || 0), 10) + 1;
+      applyOp({ type: "addElement", pageId: curPage.id, element: cloned });
+      setSelectedElementId(newId);
+      toast.success("Element duplicated");
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleReorderLayer = useCallback(
+    (elementId: string, direction: "front" | "forward" | "backward" | "back") => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      if (!curPage) return;
+      const op = createLayerOrderOperation(history.doc, curPage.id, elementId, direction);
+      if (op) applyOp(op);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleToggleLockElement = useCallback(
+    (elementId: string) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const el = curPage?.elements.find((e) => e.id === elementId);
+      if (!el) return;
+      applyOp(makeUpdate(history.doc, elementId, { locked: !el.locked } as any, "move"));
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleToggleVisibilityElement = useCallback(
+    (elementId: string) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const el = curPage?.elements.find((e) => e.id === elementId);
+      if (!el) return;
+      const nextVisible = el.visible === false ? true : false;
+      applyOp(makeUpdate(history.doc, elementId, { visible: nextVisible } as any, "move"));
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleAlignElementToPage = useCallback(
+    (elementId: string, align: "left" | "centerH" | "right" | "top" | "centerV" | "bottom") => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const el = curPage?.elements.find((e) => e.id === elementId);
+      if (!el || el.locked) return;
+      const margin = 24;
+      let { x, y, width, height } = el.bbox;
+      if (align === "left") x = margin;
+      else if (align === "centerH") x = (curPage.width - width) / 2;
+      else if (align === "right") x = Math.max(margin, curPage.width - width - margin);
+      else if (align === "top") y = margin;
+      else if (align === "centerV") y = (curPage.height - height) / 2;
+      else if (align === "bottom") y = Math.max(margin, curPage.height - height - margin);
+      applyOp(
+        makeUpdate(
+          history.doc,
+          elementId,
+          { bbox: { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, width, height } } as any,
+          "move"
+        )
+      );
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleFitWidth = useCallback(() => {
     if (!history) return;
     const curPage = history.doc.pages[activePageIndex];
-    const newId = `txt_add_${Date.now()}`;
-    const newEl: PDFTextElement = {
-      id: newId,
-      pageId: curPage.id,
-      kind: "text",
-      text: "New Text Entry",
-      lines: [{ text: "New Text Entry", x: 50, baseline: 200, width: 150, runs: [] }],
-      bbox: { x: 50, y: 185, width: 150, height: 18 },
-      rotation: 0,
-      origin: "added",
-      zIndex: curPage.elements.length + 10,
-      editable: true,
-      limitations: [],
-      fontKey: "F1",
-      fontFamily: "Helvetica",
-      fontSize: 14,
-      fontWeight: "normal",
-      fontStyle: "normal",
-      color: { r: 15, g: 23, b: 42 },
-      alignment: "left",
-      lineHeight: 18,
-      charSpacing: 0,
-      wordSpacing: 0,
-      layout: "positioned",
-      confidence: 1.0,
-      renderMode: 0,
-      role: "body",
-    };
+    if (!curPage) return;
+    const isSwapped = curPage.rotation === 90 || curPage.rotation === 270;
+    const pw = isSwapped ? curPage.height : curPage.width;
+    const availW = Math.max(320, (typeof window !== "undefined" ? window.innerWidth : 1280) - 560);
+    setZoom(Math.round(Math.max(0.4, Math.min(2.2, availW / pw)) * 100) / 100);
+  }, [history, activePageIndex]);
 
-    applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
-    setSelectedElementId(newId);
-  }, [history, activePageIndex, applyOp]);
+  const handleFitPage = useCallback(() => {
+    if (!history) return;
+    const curPage = history.doc.pages[activePageIndex];
+    if (!curPage) return;
+    const isSwapped = curPage.rotation === 90 || curPage.rotation === 270;
+    const pw = isSwapped ? curPage.height : curPage.width;
+    const ph = isSwapped ? curPage.width : curPage.height;
+    const availW = Math.max(320, (typeof window !== "undefined" ? window.innerWidth : 1280) - 560);
+    const availH = Math.max(320, (typeof window !== "undefined" ? window.innerHeight : 800) - 180);
+    setZoom(Math.round(Math.max(0.4, Math.min(2.2, Math.min(availW / pw, availH / ph))) * 100) / 100);
+  }, [history, activePageIndex]);
+
+  // Keyboard shortcuts: Esc, Delete/Backspace, Arrow nudge (1pt / Shift 10pt), Ctrl+D, Ctrl+Z / Ctrl+Y
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInputFocused =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape") {
+        setActiveTool("select");
+        if (!isInputFocused) setSelectedElementId(null);
+        return;
+      }
+      if (isInputFocused) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "d" && selectedElementId) {
+        e.preventDefault();
+        handleDuplicateElement(selectedElementId);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedElementId) {
+        e.preventDefault();
+        handleDeleteElement(selectedElementId);
+      } else if (
+        selectedElementId &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown")
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        handleMoveElement(selectedElementId, dx, dy);
+      } else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedElementId, handleDuplicateElement, handleDeleteElement, handleMoveElement, handleUndo, handleRedo]);
+
+  // Insertions (click-aware or non-overlapping default)
+  const handleAddTextElement = useCallback(
+    (x?: number, y?: number) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `txt_add_${Date.now()}`;
+      const targetX = typeof x === "number" ? Math.round(x) : 50;
+      const targetY = typeof y === "number" ? Math.round(y) : 185;
+      const newEl: PDFTextElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "text",
+        text: "New Text Entry",
+        lines: [{ text: "New Text Entry", x: targetX, baseline: targetY + 14, width: 150, runs: [] }],
+        bbox: { x: targetX, y: targetY, width: 150, height: 18 },
+        rotation: 0,
+        origin: "added",
+        zIndex: Math.max(...curPage.elements.map((e) => e.zIndex || 0), 10) + 1,
+        editable: true,
+        limitations: [],
+        fontKey: "F1",
+        fontFamily: "Helvetica",
+        fontSize: 14,
+        fontWeight: "normal",
+        fontStyle: "normal",
+        color: { r: 15, g: 23, b: 42 },
+        alignment: "left",
+        lineHeight: 18,
+        charSpacing: 0,
+        wordSpacing: 0,
+        layout: "positioned",
+        confidence: 1.0,
+        renderMode: 0,
+        role: "body",
+      };
+
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleCanvasPlaceTool = useCallback(
+    (x: number, y: number, tool: CanvasTool) => {
+      if (tool === "text") {
+        handleAddTextElement(x, y);
+        setActiveTool("select");
+      } else if (tool === "redact" && history) {
+        const curPage = history.doc.pages[activePageIndex];
+        const op = createTrueRedactionOperation(
+          history.doc,
+          curPage.id,
+          { x, y, width: 140, height: 22 },
+          "Authorized User"
+        );
+        applyOp(op);
+        setActiveTool("select");
+      }
+    },
+    [handleAddTextElement, history, activePageIndex, applyOp]
+  );
 
   const handleAddShapeElement = useCallback(
     (shapeType: "rect" | "ellipse" | "line" | "arrow" = "rect") => {
@@ -638,6 +817,27 @@ export default function PDFEditorClient({
     (dataUrl: string, mimeType: "image/png" | "image/jpeg", isLogo = false) => {
       if (!history) return;
       const curPage = history.doc.pages[activePageIndex];
+      const selectedEl = selectedElementId
+        ? curPage.elements.find((e) => e.id === selectedElementId)
+        : undefined;
+
+      // If an existing image is selected (and not explicitly adding a header logo), REPLACE it in place
+      if (!isLogo && selectedEl && selectedEl.kind === "image") {
+        const op = makeUpdate(
+          history.doc,
+          selectedEl.id,
+          {
+            imageData: dataUrl,
+            mimeType,
+            replaced: true,
+          } as any,
+          "image"
+        );
+        applyOp(op);
+        toast.success("Replaced selected image in place");
+        return;
+      }
+
       const newId = `img_add_${Date.now()}`;
       const newEl: PDFImageElement = {
         id: newId,
@@ -648,16 +848,17 @@ export default function PDFEditorClient({
           : { x: 80, y: 200, width: 180, height: 120 },
         rotation: 0,
         origin: "added",
-        zIndex: curPage.elements.length + 15,
+        zIndex: Math.max(...curPage.elements.map((e) => e.zIndex || 0), 15) + 1,
         editable: true,
         limitations: [],
         resourceName: newId,
-        assetId: newId,
         imageData: dataUrl,
         naturalWidth: 360,
         naturalHeight: 240,
         mimeType,
         opacity: 1,
+        flipH: false,
+        flipV: false,
         flipHorizontal: false,
         flipVertical: false,
         aspectRatioLocked: true,
@@ -666,6 +867,77 @@ export default function PDFEditorClient({
       applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
       setSelectedElementId(newId);
       toast.success(isLogo ? "Organization logo placed on header" : "Image added to page");
+    },
+    [history, activePageIndex, selectedElementId, applyOp]
+  );
+
+  const handleDropImageOnCanvas = useCallback(
+    (payload: {
+      dataUrl: string;
+      mimeType: "image/png" | "image/jpeg";
+      x: number;
+      y: number;
+      naturalWidth: number;
+      naturalHeight: number;
+      targetImageId?: string;
+    }) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      if (!curPage) return;
+
+      if (payload.targetImageId) {
+        applyOp(
+          makeUpdate(
+            history.doc,
+            payload.targetImageId,
+            {
+              imageData: payload.dataUrl,
+              mimeType: payload.mimeType,
+              naturalWidth: payload.naturalWidth,
+              naturalHeight: payload.naturalHeight,
+              replaced: true,
+            } as any,
+            "image"
+          )
+        );
+        setSelectedElementId(payload.targetImageId);
+        toast.success("Replaced image in place");
+        return;
+      }
+
+      const maxW = Math.min(240, curPage.width * 0.45);
+      const ratio = payload.naturalHeight > 0 ? payload.naturalWidth / payload.naturalHeight : 1.5;
+      const width = Math.max(40, Math.round(maxW));
+      const height = Math.max(30, Math.round(width / ratio));
+      const x = Math.max(8, Math.min(curPage.width - width - 8, Math.round(payload.x - width / 2)));
+      const y = Math.max(8, Math.min(curPage.height - height - 8, Math.round(payload.y - height / 2)));
+
+      const newId = `img_drop_${Date.now()}`;
+      const newEl: PDFImageElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "image",
+        bbox: { x, y, width, height },
+        rotation: 0,
+        origin: "added",
+        zIndex: Math.max(...curPage.elements.map((e) => e.zIndex || 0), 15) + 1,
+        editable: true,
+        limitations: [],
+        resourceName: newId,
+        imageData: payload.dataUrl,
+        naturalWidth: payload.naturalWidth,
+        naturalHeight: payload.naturalHeight,
+        mimeType: payload.mimeType,
+        opacity: 1,
+        flipH: false,
+        flipV: false,
+        flipHorizontal: false,
+        flipVertical: false,
+        aspectRatioLocked: true,
+      };
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+      toast.success("Image placed at drop location");
     },
     [history, activePageIndex, applyOp]
   );
@@ -1130,6 +1402,8 @@ export default function PDFEditorClient({
         onRedo={handleRedo}
         zoom={zoom}
         onZoomChange={setZoom}
+        onFitWidth={handleFitWidth}
+        onFitPage={handleFitPage}
         onUploadFile={handleUploadFile}
         onExport={handleExport}
         isExporting={isExporting}
@@ -1137,6 +1411,8 @@ export default function PDFEditorClient({
         onViewModeChange={setViewMode}
         editingMode={editingMode}
         onEditingModeChange={setEditingMode}
+        activeTool={activeTool}
+        onActiveToolChange={setActiveTool}
         hasSourceFeature={Boolean(history?.doc?.sourceFeature)}
         sourceFeatureLabel={history?.doc?.sourceFeature?.featureName}
         saveStatus={saveStatus}
@@ -1248,6 +1524,13 @@ export default function PDFEditorClient({
           onUpdateFormField={(id, val) => handleUpdateFormField(id, { value: val })}
           onAddFreehandAnnotation={handleAddFreehandAnnotation}
           activeTool={activeTool}
+          onCanvasPlaceTool={handleCanvasPlaceTool}
+          onZoomChange={setZoom}
+          onQuickUpdateText={handleUpdateText}
+          onQuickDuplicate={handleDuplicateElement}
+          onQuickDelete={handleDeleteElement}
+          onQuickToggleLock={handleToggleLockElement}
+          onDropImageOnCanvas={handleDropImageOnCanvas}
           searchQuery={searchQuery}
           viewMode={viewMode}
           originalDocument={originalDocument}
@@ -1261,14 +1544,20 @@ export default function PDFEditorClient({
           selectedElement={selectedElement}
           selectedTable={selectedTable}
           editingMode={editingMode}
-          activeTool={activeTool}
-          onSetActiveTool={setActiveTool}
+          activeTool={activeTool === "freehand" || activeTool === "redact" ? activeTool : "select"}
+          onSetActiveTool={(t) => setActiveTool(t)}
           onUpdateText={handleUpdateText}
           onUpdateShape={handleUpdateShape}
           onUpdateImage={handleUpdateImage}
           onUpdateAnnotation={handleUpdateAnnotation}
           onUpdateFormField={handleUpdateFormField}
           onDeleteElement={handleDeleteElement}
+          onSelectElement={setSelectedElementId}
+          onAlignElementToPage={handleAlignElementToPage}
+          onDuplicateElement={handleDuplicateElement}
+          onReorderLayer={handleReorderLayer}
+          onToggleLockElement={handleToggleLockElement}
+          onToggleVisibilityElement={handleToggleVisibilityElement}
           onApplyTheme={handleApplyTheme}
           onAddTextElement={handleAddTextElement}
           onAddShapeElement={handleAddShapeElement}

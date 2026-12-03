@@ -697,6 +697,36 @@ export function createFindAndReplaceOperation(
   };
 }
 
+/**
+ * Computes a reversible operation that adjusts an element's stacking order (zIndex)
+ * within its page: "forward" | "backward" | "front" | "back".
+ */
+export function createLayerOrderOperation(
+  doc: PDFDocumentModel,
+  pageId: string,
+  elementId: string,
+  direction: "forward" | "backward" | "front" | "back"
+): EditorOperation | null {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return null;
+  const el = page.elements.find((e) => e.id === elementId);
+  if (!el) return null;
+
+  const zValues = page.elements.map((e) => e.zIndex ?? 0);
+  const maxZ = zValues.length > 0 ? Math.max(...zValues) : 10;
+  const minZ = zValues.length > 0 ? Math.min(...zValues) : 1;
+  const curZ = el.zIndex ?? 0;
+
+  let nextZ = curZ;
+  if (direction === "front") nextZ = maxZ + 1;
+  else if (direction === "back") nextZ = Math.max(1, minZ - 1);
+  else if (direction === "forward") nextZ = curZ + 1;
+  else if (direction === "backward") nextZ = Math.max(1, curZ - 1);
+
+  if (nextZ === curZ) return null;
+  return makeUpdate(doc, elementId, { zIndex: nextZ } as any, "move");
+}
+
 /** Linear undo/redo history operating on document operations (never snapshots). */
 export interface HistoryState {
   base: PDFDocumentModel;

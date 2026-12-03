@@ -32,7 +32,23 @@ import type {
   RGBColor,
   PageRotation,
 } from "../model/types";
-import { roundRect, clampByte } from "../model/geometry";
+import {
+  roundRect,
+  clampByte,
+  multiply,
+  transformRect,
+  matrixRotation,
+  applyToPoint,
+  boundsOfPoints,
+  IDENTITY,
+} from "../model/geometry";
+import {
+  pdfPointToPage,
+  pdfRectToPage,
+  normalizeRotation,
+  type PageBox,
+} from "../model/coordinates";
+import type { Matrix } from "../model/types";
 import {
   decompressContentStream,
   tokenizeContentStream,
@@ -141,10 +157,14 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
   const docId = `doc_${crypto.randomBytes(8).toString("hex")}`;
   const pages: PDFPageModel[] = [];
   const fonts: Record<string, PDFFontInfo> = {};
+  const pageFontMaps: Array<Record<string, PDFFontInfo>> = [];
   const imageHashCounts = new Map<string, number>();
+  let totalFormXObjects = 0;
 
-  // Pass 1: Global Font and Resource Analysis
+  // Pass 1: Per-page + Global Font and Resource Analysis
   for (let pageIdx = 0; pageIdx < pdfDoc.getPageCount(); pageIdx++) {
+    const localFonts: Record<string, PDFFontInfo> = {};
+    pageFontMaps.push(localFonts);
     const pageNode = pdfDoc.getPage(pageIdx).node;
     const resources = pageNode.Resources();
     if (!resources) continue;
@@ -152,39 +172,46 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     const fontRef = resources.get(PDFName.of("Font"));
     const fontDict = fontRef ? pdfDoc.context.lookup(fontRef) : undefined;
     if (fontDict instanceof PDFDict) {
-      for (const [keyName, fontRef] of fontDict.entries()) {
+      for (const [keyName, fRef] of fontDict.entries()) {
         const k = keyName.asString().replace(/^\//, "");
+        const fontObj = pdfDoc.context.lookup(fRef);
+        let baseFont = "Helvetica";
+        let subtype = "Type1";
+        let isEmbedded = false;
+        let hasToUnicode = false;
+        let encoding = "WinAnsiEncoding";
+
+        if (fontObj instanceof PDFDict) {
+          const bf = fontObj.get(PDFName.of("BaseFont"));
+          if (bf instanceof PDFName) baseFont = bf.asString().replace(/^\//, "");
+          const st = fontObj.get(PDFName.of("Subtype"));
+          if (st instanceof PDFName) subtype = st.asString().replace(/^\//, "");
+          isEmbedded = Boolean(fontObj.get(PDFName.of("FontDescriptor")));
+          hasToUnicode = Boolean(fontObj.get(PDFName.of("ToUnicode")));
+          const enc = fontObj.get(PDFName.of("Encoding"));
+          if (enc instanceof PDFName) encoding = enc.asString().replace(/^\//, "");
+        }
+
+        const cleanFamily = baseFont.replace(/^[A-Z]{6}\+/, "").split("-")[0] || "Helvetica";
+        const isBold = /bold/i.test(baseFont);
+        const isItalic = /italic|oblique/i.test(baseFont);
+
+        const info: PDFFontInfo = {
+          key: k,
+          baseFont,
+          family: cleanFamily,
+          subtype,
+          weight: isBold ? "bold" : "normal",
+          style: isItalic ? "italic" : "normal",
+          embedded: isEmbedded,
+          subset: /^[A-Z]{6}\+/.test(baseFont),
+          encoding,
+          hasToUnicode,
+          source: "original",
+        };
+        localFonts[k] = info;
         if (!fonts[k]) {
-          const fontObj = pdfDoc.context.lookup(fontRef);
-          let baseFont = "Helvetica";
-          let subtype = "Type1";
-          let isEmbedded = false;
-
-          if (fontObj instanceof PDFDict) {
-            const bf = fontObj.get(PDFName.of("BaseFont"));
-            if (bf instanceof PDFName) baseFont = bf.asString().replace(/^\//, "");
-            const st = fontObj.get(PDFName.of("Subtype"));
-            if (st instanceof PDFName) subtype = st.asString().replace(/^\//, "");
-            isEmbedded = Boolean(fontObj.get(PDFName.of("FontDescriptor")));
-          }
-
-          const cleanFamily = baseFont.replace(/^[A-Z]{6}\+/, "").split("-")[0] || "Helvetica";
-          const isBold = /bold/i.test(baseFont);
-          const isItalic = /italic|oblique/i.test(baseFont);
-
-          fonts[k] = {
-            key: k,
-            baseFont,
-            family: cleanFamily,
-            subtype,
-            weight: isBold ? "bold" : "normal",
-            style: isItalic ? "italic" : "normal",
-            embedded: isEmbedded,
-            subset: /^[A-Z]{6}\+/.test(baseFont),
-            encoding: "WinAnsiEncoding",
-            hasToUnicode: false,
-            source: "original",
-          };
+          fonts[k] = info;
         }
       }
     }
@@ -194,11 +221,16 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
   for (let pageIdx = 0; pageIdx < pdfJsDoc.numPages; pageIdx++) {
     const jsPage = await pdfJsDoc.getPage(pageIdx + 1);
     const libPage = pdfDoc.getPage(pageIdx);
-    const { width: pageWidth, height: pageHeight } = libPage.getSize();
-    const rotationRaw = libPage.getRotation().angle;
-    const rotation: PageRotation = ([0, 90, 180, 270].includes(rotationRaw)
-      ? rotationRaw
-      : 0) as PageRotation;
+    const mediaBox = libPage.getMediaBox();
+    const cropBoxRaw = typeof libPage.getCropBox === "function" ? libPage.getCropBox() : null;
+    const activeBox: PageBox =
+      cropBoxRaw && cropBoxRaw.width > 0 && cropBoxRaw.height > 0
+        ? { x: cropBoxRaw.x, y: cropBoxRaw.y, width: cropBoxRaw.width, height: cropBoxRaw.height }
+        : { x: mediaBox.x, y: mediaBox.y, width: mediaBox.width, height: mediaBox.height };
+    const pageWidth = activeBox.width;
+    const pageHeight = activeBox.height;
+    const rotation: PageRotation = normalizeRotation(libPage.getRotation().angle);
+    const localFonts = pageFontMaps[pageIdx] || fonts;
 
     const pageId = `page_${pageIdx + 1}_${crypto.randomBytes(4).toString("hex")}`;
     const pageElements: Array<PDFTextElement | PDFImageElement | PDFShapeElement> = [];
@@ -217,31 +249,27 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     }
 
     // 2.1 Content Stream Graphics & Text State Machine
-    let ctm = [1, 0, 0, 1, 0, 0];
-    const ctmStack: number[][] = [];
+    let ctm: Matrix = [...IDENTITY];
+    const ctmStack: Matrix[] = [];
     let curFont = "F1";
     let curFontSize = 12;
     let curColor: RGBColor = { r: 0, g: 0, b: 0 };
-    let textMatrix = [1, 0, 0, 1, 0, 0];
-    let lineMatrix = [1, 0, 0, 1, 0, 0];
+    let textMatrix: Matrix = [...IDENTITY];
+    let lineMatrix: Matrix = [...IDENTITY];
     let leading = 12;
+    let charSpacing = 0;
+    let wordSpacing = 0;
+    let renderMode = 0;
 
     for (let opIdx = 0; opIdx < rawOps.length; opIdx++) {
       const op = rawOps[opIdx];
       if (op.op === "q") {
-        ctmStack.push([...ctm]);
+        ctmStack.push([...ctm] as Matrix);
       } else if (op.op === "Q") {
         if (ctmStack.length > 0) ctm = ctmStack.pop()!;
       } else if (op.op === "cm" && op.operands.length === 6) {
-        const [a, b, c, d, e, f] = op.operands as number[];
-        ctm = [
-          ctm[0] * a + ctm[2] * b,
-          ctm[1] * a + ctm[3] * b,
-          ctm[0] * c + ctm[2] * d,
-          ctm[1] * c + ctm[3] * d,
-          ctm[0] * e + ctm[2] * f + ctm[4],
-          ctm[1] * e + ctm[3] * f + ctm[5],
-        ];
+        const m = op.operands.map(Number) as Matrix;
+        ctm = multiply(m, ctm);
       } else if (op.op === "rg" && op.operands.length === 3) {
         curColor = {
           r: clampByte((op.operands[0] as number) * 255),
@@ -259,8 +287,8 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           Number(op.operands[3])
         );
       } else if (op.op === "BT") {
-        textMatrix = [1, 0, 0, 1, 0, 0];
-        lineMatrix = [1, 0, 0, 1, 0, 0];
+        textMatrix = [...IDENTITY];
+        lineMatrix = [...IDENTITY];
       } else if (op.op === "Tf" && op.operands.length >= 2) {
         const fName =
           typeof op.operands[0] === "object" && op.operands[0] !== null && "name" in op.operands[0]
@@ -270,31 +298,53 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
         curFontSize = Number(op.operands[1]) || 12;
       } else if (op.op === "TL" && op.operands.length >= 1) {
         leading = Number(op.operands[0]) || 12;
+      } else if (op.op === "Tc" && op.operands.length >= 1) {
+        charSpacing = Number(op.operands[0]) || 0;
+      } else if (op.op === "Tw" && op.operands.length >= 1) {
+        wordSpacing = Number(op.operands[0]) || 0;
+      } else if (op.op === "Tr" && op.operands.length >= 1) {
+        renderMode = Number(op.operands[0]) || 0;
       } else if (op.op === "Tm" && op.operands.length === 6) {
-        textMatrix = op.operands as number[];
-        lineMatrix = [...textMatrix];
-      } else if (op.op === "Td" && op.operands.length === 2) {
+        textMatrix = op.operands.map(Number) as Matrix;
+        lineMatrix = [...textMatrix] as Matrix;
+      } else if ((op.op === "Td" || op.op === "TD") && op.operands.length === 2) {
         const tx = Number(op.operands[0]);
         const ty = Number(op.operands[1]);
-        textMatrix[4] = lineMatrix[4] + tx;
-        textMatrix[5] = lineMatrix[5] + ty;
-        lineMatrix = [...textMatrix];
+        if (op.op === "TD") leading = -ty;
+        lineMatrix = multiply([1, 0, 0, 1, tx, ty], lineMatrix);
+        textMatrix = [...lineMatrix] as Matrix;
       } else if (op.op === "T*") {
-        textMatrix[5] = lineMatrix[5] - leading;
-        lineMatrix = [...textMatrix];
-      } else if (op.op === "Tj" || op.op === "TJ") {
+        lineMatrix = multiply([1, 0, 0, 1, 0, -leading], lineMatrix);
+        textMatrix = [...lineMatrix] as Matrix;
+      } else if (op.op === "Tj" || op.op === "TJ" || op.op === "'" || op.op === "\"") {
+        if (op.op === "'") {
+          lineMatrix = multiply([1, 0, 0, 1, 0, -leading], lineMatrix);
+          textMatrix = [...lineMatrix] as Matrix;
+        } else if (op.op === "\"" && op.operands.length >= 3) {
+          wordSpacing = Number(op.operands[0]) || 0;
+          charSpacing = Number(op.operands[1]) || 0;
+          lineMatrix = multiply([1, 0, 0, 1, 0, -leading], lineMatrix);
+          textMatrix = [...lineMatrix] as Matrix;
+        }
+
+        const combined = multiply(textMatrix, ctm);
+        const effScaleY = Math.hypot(combined[2], combined[3]) || Math.hypot(combined[0], combined[1]) || 1;
+        const effFontSize = Math.max(1, Math.abs(curFontSize) * effScaleY);
+        const textRot = -matrixRotation(combined);
+
         let str = "";
-        let advanceX = 0;
-        if (op.op === "Tj" && typeof op.operands[0] === "string") {
-          str = op.operands[0];
-          advanceX = str.length * curFontSize * 0.52;
+        let advanceLocalX = 0;
+        const stringOperand = op.op === "\"" ? op.operands[2] : op.operands[0];
+        if ((op.op === "Tj" || op.op === "'" || op.op === "\"") && typeof stringOperand === "string") {
+          str = stringOperand;
+          advanceLocalX = str.length * Math.abs(curFontSize) * 0.52;
         } else if (op.op === "TJ" && Array.isArray(op.operands[0])) {
           for (const item of op.operands[0]) {
             if (typeof item === "string") {
               str += item;
-              advanceX += item.length * curFontSize * 0.52;
+              advanceLocalX += item.length * Math.abs(curFontSize) * 0.52;
             } else if (typeof item === "number") {
-              advanceX -= (item / 1000) * curFontSize;
+              advanceLocalX -= (item / 1000) * Math.abs(curFontSize);
             }
           }
         }
@@ -302,18 +352,26 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
         const cleanStr = sanitizeText(str);
 
         if (cleanStr.trim()) {
-          const pdfX = textMatrix[4] * ctm[0] + textMatrix[5] * ctm[2] + ctm[4];
-          const pdfY = textMatrix[4] * ctm[1] + textMatrix[5] * ctm[3] + ctm[5];
-          const topY = pageHeight - pdfY - curFontSize;
-          const w = Math.max(cleanStr.length * curFontSize * 0.52, 20);
+          const [pdfX, pdfY] = applyToPoint(combined, 0, 0);
+          const pagePt = pdfPointToPage(pdfX, pdfY, activeBox);
+          const ascent = effFontSize * 0.85;
+          const topY = pagePt.y - ascent;
+          const effScaleX = Math.hypot(combined[0], combined[1]) || effScaleY;
+          const w = Math.max(Math.abs(advanceLocalX * effScaleX), cleanStr.length * effFontSize * 0.45, 8);
 
-          const fontDef = fonts[curFont] || {
+          const fontDef = localFonts[curFont] || fonts[curFont] || {
             family: "Helvetica",
             weight: /f2|bold/i.test(curFont) ? "bold" : "normal",
             style: "normal",
+            embedded: false,
+            subset: false,
           };
 
-          const isHeading = curFontSize >= 15 || /title|heading|offer/i.test(cleanStr);
+          const isHeading = effFontSize >= 15 || /title|heading|offer/i.test(cleanStr);
+          const limitations: string[] = [];
+          if (fontDef.subset || fontDef.subtype === "Type0") {
+            limitations.push("Subset/CID font: direct edits may substitute standard font metrics");
+          }
 
           pageElements.push({
             id: `txt_${pageIdx + 1}_${pageElements.length + 1}`,
@@ -323,49 +381,51 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
             lines: [
               {
                 text: cleanStr,
-                x: pdfX,
-                baseline: topY + curFontSize * 0.8,
+                x: pagePt.x,
+                baseline: pagePt.y,
                 width: w,
                 runs: [
                   {
                     text: cleanStr,
                     fontKey: curFont,
-                    fontSize: curFontSize,
+                    fontSize: Math.round(effFontSize * 10) / 10,
                     color: { ...curColor },
                   },
                 ],
               },
             ],
             bbox: roundRect({
-              x: pdfX,
+              x: pagePt.x,
               y: topY,
               width: w,
-              height: curFontSize * 1.2,
+              height: effFontSize * 1.2,
             }),
-            rotation: 0,
+            rotation: Math.abs(textRot) < 0.5 ? 0 : textRot,
             origin: "native",
-            zIndex: 30 + pageElements.length,
+            zIndex: Math.max(2, opIdx + 1),
             editable: true,
-            limitations: [],
+            limitations,
             fontKey: curFont,
             fontFamily: fontDef.family,
-            fontSize: curFontSize,
+            fontSize: Math.round(effFontSize * 10) / 10,
             fontWeight: fontDef.weight as any,
             fontStyle: fontDef.style as any,
+            originalFont: fontDef.baseFont,
+            embeddedFont: fontDef.embedded,
             color: { ...curColor },
             alignment: "left",
-            lineHeight: curFontSize * 1.2,
-            charSpacing: 0,
-            wordSpacing: 0,
+            lineHeight: effFontSize * 1.2,
+            charSpacing,
+            wordSpacing,
             layout: "positioned",
             confidence: 1.0,
-            renderMode: 0,
+            renderMode,
             role: isHeading ? "heading" : "body",
-            source: { opIndices: [opIdx], initialX: pdfX, initialY: topY },
+            source: { opIndices: [opIdx], initialX: pagePt.x, initialY: topY },
           });
         }
 
-        textMatrix[4] += advanceX;
+        textMatrix = multiply([1, 0, 0, 1, advanceLocalX, 0], textMatrix);
       }
     }
 
@@ -377,6 +437,8 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     const shapeCtmStack: number[][] = [];
     let pathStart: [number, number] | null = null;
     let pathCurrent: [number, number] | null = null;
+    let pathPoints: Array<[number, number]> = [];
+    let pathStartOpIdx = 0;
 
     for (let opIdx = 0; opIdx < rawOps.length; opIdx++) {
       const op = rawOps[opIdx];
@@ -432,8 +494,11 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       } else if (op.op === "m" && op.operands.length === 2) {
         pathStart = [Number(op.operands[0]), Number(op.operands[1])];
         pathCurrent = [...pathStart];
+        pathPoints = [applyToPoint(shapeCtm as Matrix, pathStart[0], pathStart[1])];
+        pathStartOpIdx = opIdx;
       } else if (op.op === "l" && op.operands.length === 2 && pathCurrent) {
         const nextPt: [number, number] = [Number(op.operands[0]), Number(op.operands[1])];
+        pathPoints.push(applyToPoint(shapeCtm as Matrix, nextPt[0], nextPt[1]));
         // Check if next op is stroke (S or s)
         let strokeNext = false;
         let strokeOpIdx = opIdx + 1;
@@ -447,29 +512,34 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
         }
 
         if (strokeNext) {
-          const x1 = pathCurrent[0] * shapeCtm[0] + pathCurrent[1] * shapeCtm[2] + shapeCtm[4];
-          const y1 = pathCurrent[0] * shapeCtm[1] + pathCurrent[1] * shapeCtm[3] + shapeCtm[5];
-          const x2 = nextPt[0] * shapeCtm[0] + nextPt[1] * shapeCtm[2] + shapeCtm[4];
-          const y2 = nextPt[0] * shapeCtm[1] + nextPt[1] * shapeCtm[3] + shapeCtm[5];
+          const [x1Pdf, y1Pdf] = applyToPoint(shapeCtm as Matrix, pathCurrent[0], pathCurrent[1]);
+          const [x2Pdf, y2Pdf] = applyToPoint(shapeCtm as Matrix, nextPt[0], nextPt[1]);
+          const p1 = pdfPointToPage(x1Pdf, y1Pdf, activeBox);
+          const p2 = pdfPointToPage(x2Pdf, y2Pdf, activeBox);
 
-          const minX = Math.min(x1, x2);
-          const maxX = Math.max(x1, x2);
-          const minY = Math.min(y1, y2);
-          const maxY = Math.max(y1, y2);
+          const minX = Math.min(p1.x, p2.x);
+          const maxX = Math.max(p1.x, p2.x);
+          const minY = Math.min(p1.y, p2.y);
+          const maxY = Math.max(p1.y, p2.y);
 
           const w = Math.max(maxX - minX, curLineWidth);
           const h = Math.max(maxY - minY, curLineWidth);
-          const topY = pageHeight - maxY;
 
           pageElements.push({
             id: `line_${pageIdx + 1}_${pageElements.length + 1}`,
             pageId,
             kind: "shape",
             shapeType: "line",
-            bbox: roundRect({ x: minX, y: topY, width: w, height: h }),
+            bbox: roundRect({ x: minX, y: minY, width: w, height: h }),
+            lineEndpoints: {
+              x1: Math.round(p1.x * 100) / 100,
+              y1: Math.round(p1.y * 100) / 100,
+              x2: Math.round(p2.x * 100) / 100,
+              y2: Math.round(p2.y * 100) / 100,
+            },
             rotation: 0,
             origin: "native",
-            zIndex: 6,
+            zIndex: Math.max(2, opIdx + 1),
             editable: true,
             limitations: [],
             fill: null,
@@ -528,15 +598,17 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
         const rw = Number(op.operands[2]);
         const rh = Number(op.operands[3]);
 
-        const px = rx * shapeCtm[0] + ry * shapeCtm[2] + shapeCtm[4];
-        const py = rx * shapeCtm[1] + ry * shapeCtm[3] + shapeCtm[5];
-        const pw = rw * shapeCtm[0] + rh * shapeCtm[2];
-        const ph = rw * shapeCtm[1] + rh * shapeCtm[3];
-
-        const normW = Math.abs(pw);
-        const normH = Math.abs(ph);
-        const normX = pw < 0 ? px + pw : px;
-        const normY = ph < 0 ? pageHeight - py : pageHeight - py - normH;
+        const pdfRect = transformRect(shapeCtm as Matrix, {
+          x: rw < 0 ? rx + rw : rx,
+          y: rh < 0 ? ry + rh : ry,
+          width: Math.abs(rw),
+          height: Math.abs(rh),
+        });
+        const pageRect = pdfRectToPage(pdfRect, activeBox);
+        const normX = pageRect.x;
+        const normY = pageRect.y;
+        const normW = pageRect.width;
+        const normH = pageRect.height;
 
         if (normW <= 0.5 || normH <= 0.5) continue;
 
@@ -549,14 +621,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           role = "divider";
         }
 
-        let shapeZ = 5;
-        if (role === "background") {
-          shapeZ = 1;
-        } else if (role === "panel") {
-          shapeZ = 3;
-        } else if (role === "accent" || role === "divider") {
-          shapeZ = 6;
-        }
+        const shapeZ = role === "background" ? 1 : Math.max(2, opIdx + 1);
 
         pageElements.push({
           id: `shp_${pageIdx + 1}_${pageElements.length + 1}`,
@@ -577,6 +642,41 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           role,
           source: { opIndices: [opIdx, paintOpIdx] },
         });
+      } else if (
+        (op.op === "f" || op.op === "F" || op.op === "f*" || op.op === "B" || op.op === "B*" || op.op === "b" || op.op === "b*") &&
+        pathPoints.length >= 3
+      ) {
+        // Closed/filled multi-segment polygon or rectangle (e.g. pdf-lib drawRectangle, Figma, Illustrator)
+        const pdfBounds = boundsOfPoints(pathPoints);
+        const pageRect = pdfRectToPage(pdfBounds, activeBox);
+        if (pageRect.width > 1 && pageRect.height > 1) {
+          let role: PDFShapeElement["role"] = "panel";
+          if (pageRect.height <= 15 && pageRect.width >= pageWidth * 0.8) role = "accent";
+          else if (pageRect.height >= 200 && pageRect.width >= pageWidth * 0.8) role = "background";
+          const isStrokeToo = op.op === "B" || op.op === "B*" || op.op === "b" || op.op === "b*";
+          pageElements.push({
+            id: `shp_${pageIdx + 1}_${pageElements.length + 1}`,
+            pageId,
+            kind: "shape",
+            shapeType: "rect",
+            bbox: roundRect(pageRect),
+            rotation: 0,
+            origin: "native",
+            zIndex: role === "background" ? 1 : Math.max(2, pathStartOpIdx + 1),
+            editable: true,
+            limitations: [],
+            fill: { ...curFillColor },
+            stroke: isStrokeToo ? { ...curStrokeColor } : null,
+            lineWidth: curLineWidth,
+            paint: isStrokeToo ? "fillStroke" : "fill",
+            evenOdd: op.op.includes("*"),
+            role,
+            source: { opIndices: [pathStartOpIdx, opIdx] },
+          });
+        }
+        pathPoints = [];
+      } else if (op.op === "n" || op.op === "W" || op.op === "W*" || op.op === "S" || op.op === "s") {
+        pathPoints = [];
       }
     }
 
@@ -591,13 +691,17 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     const xObjectDict = xObjectRef ? pdfDoc.context.lookup(xObjectRef) : undefined;
 
     const xObjectImageMeta = new Map<string, { width: number; height: number; dataUrl?: string }>();
+    const xObjectFormNames = new Set<string>();
+    let pageFormXObjects = 0;
     if (xObjectDict instanceof PDFDict) {
       for (const [keyName, ref] of xObjectDict.entries()) {
         const name = keyName.asString().replace(/^\//, "");
         const xobj = pdfDoc.context.lookup(ref);
         if (xobj instanceof PDFRawStream || xobj instanceof PDFStream) {
           const subtype = xobj.dict?.get(PDFName.of("Subtype"));
-          if (subtype instanceof PDFName && subtype.asString() === "/Image") {
+          if (subtype instanceof PDFName && subtype.asString() === "/Form") {
+            xObjectFormNames.add(name);
+          } else if (subtype instanceof PDFName && subtype.asString() === "/Image") {
             const wNum = xobj.dict?.get(PDFName.of("Width"));
             const hNum = xobj.dict?.get(PDFName.of("Height"));
             const width = wNum instanceof PDFNumber ? wNum.asNumber() : 500;
@@ -628,27 +732,36 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       } else if (op.op === "Q") {
         if (matrixStack.length > 0) curMatrix = matrixStack.pop()!;
       } else if (op.op === "cm" && op.operands.length === 6) {
-        const [a, b, c, d, e, f] = op.operands as number[];
-        curMatrix = [
-          curMatrix[0] * a + curMatrix[2] * b,
-          curMatrix[1] * a + curMatrix[3] * b,
-          curMatrix[0] * c + curMatrix[2] * d,
-          curMatrix[1] * c + curMatrix[3] * d,
-          curMatrix[0] * e + curMatrix[2] * f + curMatrix[4],
-          curMatrix[1] * e + curMatrix[3] * f + curMatrix[5],
-        ];
+        const m = op.operands.map(Number) as Matrix;
+        curMatrix = multiply(m, curMatrix as Matrix);
       } else if (op.op === "Do" && op.operands.length >= 1) {
         const xobjName = typeof op.operands[0] === "object" && op.operands[0] !== null && "name" in op.operands[0]
           ? (op.operands[0] as { name: string }).name
           : String(op.operands[0]);
+        const cleanXobjName = xobjName.replace(/^\//, "");
 
-        const imgMeta = xObjectImageMeta.get(xobjName.replace(/^\//, "")) || xObjectImageMeta.get(xobjName);
-        const imgW = Math.abs(curMatrix[0]) || imgMeta?.width || 80;
-        const imgH = Math.abs(curMatrix[3]) || imgMeta?.height || 80;
-        const imgX = curMatrix[4];
-        const imgY = pageHeight - curMatrix[5] - imgH;
+        // Do not misclassify Form XObjects as raster images
+        if (xObjectFormNames.has(cleanXobjName)) {
+          totalFormXObjects++;
+          pageFormXObjects++;
+          continue;
+        }
 
-        const imgHash = crypto.createHash("sha256").update(xobjName).digest("hex").slice(0, 16);
+        const imgMeta = xObjectImageMeta.get(cleanXobjName) || xObjectImageMeta.get(xobjName);
+        if (!imgMeta && xObjectDict instanceof PDFDict) {
+          continue;
+        }
+
+        // Transform the unit square [0..1, 0..1] through CTM to handle flips (d<0) & rotations accurately
+        const unitPdfRect = transformRect(curMatrix as Matrix, { x: 0, y: 0, width: 1, height: 1 });
+        const imgPageRect = pdfRectToPage(unitPdfRect, activeBox);
+        const imgW = imgPageRect.width > 0.5 ? imgPageRect.width : imgMeta?.width || 80;
+        const imgH = imgPageRect.height > 0.5 ? imgPageRect.height : imgMeta?.height || 80;
+        const imgX = imgPageRect.x;
+        const imgY = imgPageRect.y;
+        const imgRot = -matrixRotation(curMatrix as Matrix);
+
+        const imgHash = crypto.createHash("sha256").update(cleanXobjName).digest("hex").slice(0, 16);
         imageHashCounts.set(imgHash, (imageHashCounts.get(imgHash) || 0) + 1);
 
         pageElements.push({
@@ -656,9 +769,9 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           pageId,
           kind: "image",
           bbox: roundRect({ x: imgX, y: imgY, width: imgW, height: imgH }),
-          rotation: 0,
+          rotation: Math.abs(imgRot) < 0.5 ? 0 : imgRot,
           origin: "native",
-          zIndex: 10 + Math.min(pageElements.length, 15),
+          zIndex: Math.max(2, opIdx + 1),
           editable: true,
           limitations: [],
           sourceType: "embedded",
@@ -744,14 +857,15 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           const cleanStr = sanitizeText(item.str);
           if (!cleanStr.trim()) continue;
 
-          const [, , , scaleY, tx, ty] = item.transform || [1, 0, 0, 1, 50, 50];
-          const fontSize = Math.abs(scaleY) || 12;
-          const w = item.width || Math.max(cleanStr.length * fontSize * 0.52, 6);
+          const [a, b, c, d, tx, ty] = item.transform || [1, 0, 0, 1, 50, 50];
+          const fontSize = Math.hypot(c, d) || Math.hypot(a, b) || 12;
+          const w = item.width > 0 ? item.width : Math.max(cleanStr.length * fontSize * 0.52, 6);
+          const pagePt = pdfPointToPage(tx, ty, activeBox);
 
           rawItems.push({
             str: cleanStr,
-            tx,
-            ty,
+            tx: pagePt.x,
+            ty: pagePt.y,
             width: w,
             fontSize,
             fontName: item.fontName || "F1",
@@ -760,7 +874,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
 
         rawItems.sort((a, b) => {
           if (Math.abs(a.ty - b.ty) > 2) {
-            return b.ty - a.ty;
+            return a.ty - b.ty;
           }
           return a.tx - b.tx;
         });
@@ -790,7 +904,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
           const cleanFamily = rawFamily.replace(/^[A-Z]{6}\+/, "").split(",")[0].trim() || "Helvetica";
           const isBold = /bold/i.test(line.fontName || "") || /bold/i.test(rawFamily);
           const isItalic = /italic|oblique/i.test(line.fontName || "") || /italic|oblique/i.test(rawFamily);
-          const topY = pageHeight - line.ty - line.fontSize;
+          const topY = line.ty - line.fontSize * 0.85;
 
           // Determine role
           let role: PDFTextElement["role"] = "body";
@@ -845,6 +959,109 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
         }
       } catch (err) {
         console.warn(`PDF.js textContent fallback warning on page ${pageIdx + 1}:`, err);
+      }
+    } else if (rawTextElements.length > 0) {
+      // Calibrate native text widths & baselines against PDF.js actual glyph metrics while preserving opIndices
+      try {
+        const textContent = await jsPage.getTextContent();
+        const jsItems = (textContent.items as any[])
+          .filter((it) => it && typeof it.str === "string" && it.str.trim())
+          .map((it) => {
+            const [a, b, c, d, tx, ty] = it.transform || [1, 0, 0, 1, 0, 0];
+            const pt = pdfPointToPage(tx, ty, activeBox);
+            const fs = Math.hypot(c, d) || Math.hypot(a, b) || 12;
+            const w = it.width > 0 ? (it.width as number) : Math.max(sanitizeText(it.str).trim().length * fs * 0.52, 6);
+            return {
+              str: sanitizeText(it.str).trim(),
+              x: pt.x,
+              y: pt.y,
+              width: w,
+              fontSize: fs,
+              fontName: it.fontName || "F1",
+            };
+          });
+
+        const matchedJsIndices = new Set<number>();
+        for (const el of rawTextElements) {
+          const elTrim = el.text.trim();
+          const baseY = el.lines?.[0]?.baseline ?? el.bbox.y + el.fontSize * 0.85;
+          const matchIdx = jsItems.findIndex(
+            (ji, idx) =>
+              !matchedJsIndices.has(idx) &&
+              ji.str === elTrim &&
+              Math.abs(ji.x - el.bbox.x) <= Math.max(4, el.fontSize * 0.6) &&
+              Math.abs(ji.y - baseY) <= Math.max(4, el.fontSize * 0.6)
+          );
+          if (matchIdx >= 0) {
+            matchedJsIndices.add(matchIdx);
+            const match = jsItems[matchIdx];
+            if (match.width > 0) {
+              el.bbox = roundRect({ ...el.bbox, width: match.width });
+              if (el.lines?.[0]) {
+                el.lines[0].width = match.width;
+              }
+            }
+          }
+        }
+
+        // On mixed pages containing Form XObjects (Canva, Figma, Illustrator, merged PDFs),
+        // merge any PDF.js text items extracted from inside Form XObjects not already in the direct stream.
+        if (pageFormXObjects > 0) {
+          let nextZ = Math.max(...pageElements.map((e) => e.zIndex || 0), 30) + 1;
+          for (let idx = 0; idx < jsItems.length; idx++) {
+            if (matchedJsIndices.has(idx)) continue;
+            const ji = jsItems[idx];
+            const topY = ji.y - ji.fontSize * 0.85;
+            const overlapsExisting = rawTextElements.some(
+              (el) =>
+                Math.abs(el.bbox.x - ji.x) < Math.max(6, ji.fontSize) &&
+                Math.abs(el.bbox.y - topY) < Math.max(6, ji.fontSize)
+            );
+            if (overlapsExisting) continue;
+
+            const style = ji.fontName ? textContent.styles[ji.fontName] : null;
+            const rawFamily = style?.fontFamily || "Helvetica";
+            const cleanFamily = rawFamily.replace(/^[A-Z]{6}\+/, "").split(",")[0].trim() || "Helvetica";
+            pageElements.push({
+              id: `txt_${pageIdx + 1}_fx_${pageElements.length + 1}`,
+              pageId,
+              kind: "text",
+              text: ji.str,
+              lines: [
+                {
+                  text: ji.str,
+                  x: ji.x,
+                  baseline: ji.y,
+                  width: ji.width,
+                  runs: [{ text: ji.str, fontKey: ji.fontName, fontSize: ji.fontSize, color: { r: 15, g: 23, b: 42 } }],
+                },
+              ],
+              bbox: roundRect({ x: ji.x, y: topY, width: ji.width, height: ji.fontSize * 1.2 }),
+              rotation: 0,
+              origin: "native",
+              zIndex: nextZ++,
+              editable: true,
+              limitations: ["Extracted from Form XObject: edits use backdrop-matched overlay reconstruction"],
+              fontKey: ji.fontName,
+              fontFamily: cleanFamily,
+              fontSize: Math.round(ji.fontSize * 10) / 10,
+              fontWeight: /bold/i.test(ji.fontName || rawFamily) ? "bold" : "normal",
+              fontStyle: /italic|oblique/i.test(ji.fontName || rawFamily) ? "italic" : "normal",
+              color: { r: 15, g: 23, b: 42 },
+              alignment: "left",
+              lineHeight: ji.fontSize * 1.2,
+              charSpacing: 0,
+              wordSpacing: 0,
+              layout: "positioned",
+              confidence: 1.0,
+              renderMode: 0,
+              role: ji.fontSize >= 15 ? "heading" : "body",
+              source: { opIndices: [] },
+            });
+          }
+        }
+      } catch {
+        // Non-fatal: keep content-stream estimated width
       }
     }
 
@@ -1095,7 +1312,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     report: {
       unidentified: [],
       warnings: globalWarnings,
-      formXObjects: 0,
+      formXObjects: totalFormXObjects,
       annotations: 0,
       hasAcroForm,
       hasDigitalSignature,

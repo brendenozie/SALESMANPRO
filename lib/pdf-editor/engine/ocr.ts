@@ -28,6 +28,44 @@ export function setOCRWorkerFactoryForTests(factory: (() => Promise<OCRWorker>) 
   configuredWorkerFactory = factory;
 }
 
+/** Reads actual raster dimensions from PNG (IHDR) or JPEG (SOF0/SOF2) bytes. */
+function detectRasterDimensions(input: Buffer | Uint8Array | string): { width: number; height: number } | null {
+  try {
+    let buf: Buffer;
+    if (typeof input === "string") {
+      const b64 = input.includes(",") ? input.split(",")[1] : input;
+      buf = Buffer.from(b64, "base64");
+    } else {
+      buf = Buffer.from(input);
+    }
+    if (buf.length < 24) return null;
+    // PNG signature: 89 50 4E 47 0D 0A 1A 0A -> IHDR width@16, height@20
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    // JPEG signature: FF D8
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 8 < buf.length) {
+        if (buf[offset] !== 0xff) {
+          offset++;
+          continue;
+        }
+        const marker = buf[offset + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) };
+        }
+        const segLen = buf.readUInt16BE(offset + 2);
+        if (segLen < 2) break;
+        offset += 2 + segLen;
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+  return null;
+}
+
 /**
  * Runs OCR on an image buffer or base64 image data URL.
  */
@@ -76,8 +114,9 @@ export async function runPageOCR(
     const textElements: PDFTextElement[] = [];
     const lines = ret.data.lines || [];
 
-    const imgWidth = (ret.data as any)?.width || (ret.data as any)?.image_width || 1240;
-    const imgHeight = (ret.data as any)?.height || (ret.data as any)?.image_height || 1754;
+    const detectedDims = detectRasterDimensions(imageBufferOrDataUrl);
+    const imgWidth = (ret.data as any)?.width || (ret.data as any)?.image_width || detectedDims?.width || 1240;
+    const imgHeight = (ret.data as any)?.height || (ret.data as any)?.image_height || detectedDims?.height || 1754;
     const scaleX = pageWidth / imgWidth;
     const scaleY = pageHeight / imgHeight;
 
@@ -87,11 +126,14 @@ export async function runPageOCR(
       if (!line.text.trim()) continue;
 
       const bbox = line.bbox;
-      // Convert pixel coordinates to PDF point coordinates assuming standard 150 DPI render
-      const x = (bbox?.x0 || 40) * scaleX;
-      const y = (bbox?.y0 || 40) * scaleY;
-      const w = Math.max(((bbox?.x1 || 200) - (bbox?.x0 || 40)) * scaleX, 20);
-      const h = Math.max(((bbox?.y1 || 60) - (bbox?.y0 || 40)) * scaleY, 12);
+      const x0 = bbox?.x0 ?? 40;
+      const y0 = bbox?.y0 ?? 40;
+      const x1 = bbox?.x1 ?? 200;
+      const y1 = bbox?.y1 ?? 60;
+      const x = x0 * scaleX;
+      const y = y0 * scaleY;
+      const w = Math.max((x1 - x0) * scaleX, 20);
+      const h = Math.max((y1 - y0) * scaleY, 12);
 
       textElements.push({
         id: `ocr_txt_${pageId}_${i + 1}`,

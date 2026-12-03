@@ -292,6 +292,33 @@ export function tokenizeContentStream(content: Uint8Array | string): ContentOp[]
     if (pos === startPos) pos++;
 
     if (typeof token === "string" && KNOWN_OPS.has(token)) {
+      if (token === "ID") {
+        // Inline image data: skip raw binary payload until whitespace + "EI" + delimiter/EOF
+        let dataStart = pos;
+        if (dataStart < len && (text[dataStart] === " " || text[dataStart] === "\n" || text[dataStart] === "\r")) {
+          dataStart++;
+        }
+        let eiPos = dataStart;
+        while (eiPos < len - 1) {
+          if (
+            text[eiPos] === "E" &&
+            text[eiPos + 1] === "I" &&
+            (eiPos === dataStart || isWhitespace(text[eiPos - 1])) &&
+            (eiPos + 2 >= len || isWhitespace(text[eiPos + 2]) || isDelimiter(text[eiPos + 2]))
+          ) {
+            break;
+          }
+          eiPos++;
+        }
+        const rawSlice = text.slice(dataStart, eiPos);
+        const rawBytes = new Uint8Array(rawSlice.length);
+        for (let i = 0; i < rawSlice.length; i++) rawBytes[i] = rawSlice.charCodeAt(i) & 0xff;
+        ops.push({ op: "ID", operands: [...currentOperands, { raw: rawBytes }] });
+        currentOperands = [];
+        pos = Math.min(len, eiPos + 2);
+        ops.push({ op: "EI", operands: [] });
+        continue;
+      }
       // It's an operator!
       ops.push({ op: token, operands: currentOperands });
       currentOperands = [];
@@ -348,7 +375,13 @@ function serializeOperand(operand: Operand): string {
     return `[${operand.map(serializeOperand).join(" ")}]`;
   }
   if (typeof operand === "object" && "name" in operand) {
+    if (operand.name === "<<" || operand.name === ">>") {
+      return operand.name;
+    }
     return `/${operand.name}`;
+  }
+  if (typeof operand === "object" && "raw" in operand) {
+    return new TextDecoder("latin1").decode(operand.raw);
   }
   return "";
 }

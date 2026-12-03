@@ -42,6 +42,8 @@ import {
   Operand,
 } from "./content-stream";
 import { resolveFontWithReport, embedFontInDoc, registerCustomFont } from "./font-registry";
+import { resolveElementBackdropColor } from "../model/hit-test";
+import type { Rect, RGBColor } from "../model/types";
 
 export interface ExportOptions {
   /** If false, validation is skipped during export. Default: true. */
@@ -155,34 +157,33 @@ export async function exportPDF(
       nativeTextElements.flatMap((element) => element.source?.opIndices || [])
     );
 
-    // Copied pages can retain content streams whose original resource names
-    // are not carried over by pdf-lib. Rebind every existing Tf operator to
-    // an explicit resource before applying edits.
-    for (const op of ops) {
-      if (op.op !== "Tf" || op.operands.length < 2) continue;
-      const fontKey = typeof op.operands[0] === "object" && op.operands[0] !== null && "name" in op.operands[0]
-        ? op.operands[0].name
-        : String(op.operands[0]);
-      const fontInfo = baselineModel.fonts[fontKey];
-      const fontDefinition = resolveExportFont(
-        fontInfo?.family || "Helvetica",
-        fontInfo?.weight || "normal",
-        fontInfo?.style || "normal"
-      );
-      const font = await embedFontInDoc(exportDoc, fontDefinition);
-      const resourceName = `SalesmanFont${fontDefinition.postScriptName.replace(/[^A-Za-z0-9]/g, "")}`;
-      const resources = targetPage.node.Resources() || exportDoc.context.obj({});
-      const fontDict = resources.get(PDFName.of("Font")) instanceof PDFDict
-        ? resources.get(PDFName.of("Font")) as PDFDict
-        : exportDoc.context.obj({});
-      fontDict.set(PDFName.of(resourceName), font.ref);
-      resources.set(PDFName.of("Font"), fontDict);
-      op.operands[0] = { name: resourceName };
-    }
-
-    // Track original op indices of native text elements that were modified or removed
+    // Surgical text mutation: ONLY touch native text elements that were actually modified.
+    // Unmodified text retains its original embedded fonts, CID encodings, and exact glyph metrics.
     for (const textEl of nativeTextElements) {
       if (!textEl.source?.opIndices || textEl.source.opIndices.length === 0) continue;
+
+      const baselineMatch = baselinePage?.elements.find(
+        (e) => e.id === textEl.id && e.kind === "text"
+      ) as PDFTextElement | undefined;
+
+      const initX = textEl.source?.initialX ?? baselineMatch?.bbox.x ?? textEl.bbox.x;
+      const initY = textEl.source?.initialY ?? baselineMatch?.bbox.y ?? textEl.bbox.y;
+      const dx = textEl.bbox.x - initX;
+      const dy = textEl.bbox.y - initY;
+      const wasMoved = Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05;
+      const textChanged = !baselineMatch || baselineMatch.text !== textEl.text;
+      const styleChanged = Boolean(
+        baselineMatch &&
+          (baselineMatch.fontSize !== textEl.fontSize ||
+            baselineMatch.fontFamily !== textEl.fontFamily ||
+            baselineMatch.fontWeight !== textEl.fontWeight ||
+            baselineMatch.fontStyle !== textEl.fontStyle ||
+            baselineMatch.color.r !== textEl.color.r ||
+            baselineMatch.color.g !== textEl.color.g ||
+            baselineMatch.color.b !== textEl.color.b)
+      );
+
+      if (!textChanged && !styleChanged && !wasMoved) continue;
 
       for (let idx = 0; idx < textEl.source.opIndices.length; idx++) {
         const opIdx = textEl.source.opIndices[idx];
@@ -190,87 +191,95 @@ export async function exportPDF(
           const targetOp = ops[opIdx];
           const textToInsert = idx === 0 ? textEl.text : "";
 
-          // 1.1 Replace text string in Tj / TJ
-          if (targetOp.op === "Tj") {
-            targetOp.operands = [textToInsert];
-          } else if (targetOp.op === "TJ") {
-            // Replace array of kerning pairs with the clean replacement string
-            targetOp.operands = textToInsert ? [[textToInsert]] : [[""]];
+          // 1.1 Replace text string in Tj / TJ only if text changed
+          if (textChanged) {
+            if (targetOp.op === "Tj") {
+              targetOp.operands = [textToInsert];
+            } else if (targetOp.op === "TJ") {
+              targetOp.operands = textToInsert ? [[textToInsert]] : [[""]];
+            }
           }
 
-          // 1.2 Update preceding font size & color if changed
-          // Scan backwards for Tf and rg
+          // 1.2 Update preceding font size, color & position only if changed
           for (let back = opIdx - 1; back >= Math.max(0, opIdx - 8); back--) {
-            if (ops[back].op === "Tf") {
-              // Update font size
+            if (ops[back].op === "Tf" && styleChanged) {
               if (ops[back].operands.length >= 2) {
                 ops[back].operands[1] = textEl.fontSize;
               }
-            } else if (ops[back].op === "rg" && ops[back].operands.length === 3) {
-              // Update text color
+            } else if (ops[back].op === "rg" && ops[back].operands.length === 3 && styleChanged) {
               ops[back].operands = [
                 Number((textEl.color.r / 255).toFixed(4)),
                 Number((textEl.color.g / 255).toFixed(4)),
                 Number((textEl.color.b / 255).toFixed(4)),
               ];
-            } else if (ops[back].op === "Tm" && ops[back].operands.length === 6) {
-              // Update position only if element was actually moved!
-              const initX = textEl.source?.initialX ?? textEl.lines?.[0]?.x ?? textEl.bbox.x;
-              const initY = textEl.source?.initialY ?? (textEl.lines?.[0] ? textEl.lines[0].baseline - textEl.fontSize * 0.8 : textEl.bbox.y);
-              const dx = textEl.bbox.x - initX;
-              const dy = textEl.bbox.y - initY;
-
-              if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
-                // Apply delta in local coordinate space (PDF Y is upward: -dy)
-                ops[back].operands[4] = Number(((ops[back].operands[4] as number) + dx).toFixed(3));
-                ops[back].operands[5] = Number(((ops[back].operands[5] as number) - dy).toFixed(3));
-              }
+            } else if (ops[back].op === "Tm" && ops[back].operands.length === 6 && wasMoved) {
+              ops[back].operands[4] = Number(((ops[back].operands[4] as number) + dx).toFixed(3));
+              ops[back].operands[5] = Number(((ops[back].operands[5] as number) - dy).toFixed(3));
+            } else if ((ops[back].op === "Td" || ops[back].op === "TD") && ops[back].operands.length === 2 && wasMoved) {
+              ops[back].operands[0] = Number(((ops[back].operands[0] as number) + dx).toFixed(3));
+              ops[back].operands[1] = Number(((ops[back].operands[1] as number) - dy).toFixed(3));
             }
           }
 
-          const fontDefinition = resolveExportFont(textEl.fontFamily, textEl.fontWeight, textEl.fontStyle);
-          const font = await embedFontInDoc(exportDoc, fontDefinition);
-          const resourceName = `SalesmanFont${fontDefinition.postScriptName.replace(/[^A-Za-z0-9]/g, "")}`;
-          const resources = targetPage.node.Resources() || exportDoc.context.obj({});
-          const fontDict = resources.get(PDFName.of("Font")) instanceof PDFDict
-            ? resources.get(PDFName.of("Font")) as PDFDict
-            : exportDoc.context.obj({});
-          fontDict.set(PDFName.of(resourceName), font.ref);
-          resources.set(PDFName.of("Font"), fontDict);
-          for (let back = opIdx - 1; back >= Math.max(0, opIdx - 8); back--) {
-            if (ops[back].op === "Tf") {
-              ops[back].operands[0] = { name: resourceName };
-              break;
+          if (textChanged || styleChanged) {
+            const fontDefinition = resolveExportFont(textEl.fontFamily, textEl.fontWeight, textEl.fontStyle);
+            const font = await embedFontInDoc(exportDoc, fontDefinition);
+            const resourceName = `SalesmanFont${fontDefinition.postScriptName.replace(/[^A-Za-z0-9]/g, "")}`;
+            const resources = targetPage.node.Resources() || exportDoc.context.obj({});
+            const existingFontEntry = resources.get(PDFName.of("Font"));
+            const lookedUpFontDict = existingFontEntry ? exportDoc.context.lookup(existingFontEntry) : undefined;
+            const fontDict = lookedUpFontDict instanceof PDFDict
+              ? lookedUpFontDict
+              : exportDoc.context.obj({});
+            fontDict.set(PDFName.of(resourceName), font.ref);
+            if (!(lookedUpFontDict instanceof PDFDict)) {
+              resources.set(PDFName.of("Font"), fontDict);
+            }
+            for (let back = opIdx - 1; back >= Math.max(0, opIdx - 8); back--) {
+              if (ops[back].op === "Tf") {
+                ops[back].operands[0] = { name: resourceName };
+                break;
+              }
             }
           }
         }
       }
     }
+
+    // Track backdrop-matched cover masks for unmapped/CID/OCR deleted or edited text
+    const unmappedBackdropMasks: Array<{ bbox: Rect; color: RGBColor }> = [];
 
     // Elements removed from the model must no longer paint their original text.
     if (baselinePage) {
       const currentIds = new Set(pageModel.elements.map((e) => e.id));
       for (const baselineText of baselinePage.elements.filter((e) => e.kind === "text") as PDFTextElement[]) {
         if (!currentIds.has(baselineText.id)) {
-          // Zero out via opIndices if available
+          let erasedInStream = false;
           for (const opIndex of baselineText.source?.opIndices || []) {
             if (ops[opIndex] && (ops[opIndex].op === "Tj" || ops[opIndex].op === "TJ")) {
               ops[opIndex].operands = ops[opIndex].op === "Tj" ? [""] : [[""]];
+              erasedInStream = true;
             }
           }
-          // Also zero out any Tj with exact or trimmed string match in case opIndices was unlinked
-          if (baselineText.text && baselineText.text.length >= 2) {
+          if (!erasedInStream && baselineText.text && baselineText.text.length >= 2) {
             for (const op of ops) {
               if (op.op === "Tj" && typeof op.operands[0] === "string" && op.operands[0].includes(baselineText.text)) {
                 op.operands[0] = "";
+                erasedInStream = true;
               }
             }
+          }
+          if (!erasedInStream) {
+            unmappedBackdropMasks.push({
+              bbox: baselineText.bbox,
+              color: resolveElementBackdropColor(baselinePage, baselineText.bbox, baselineText.zIndex, baselineText.id),
+            });
           }
         }
       }
     }
 
-    // Identify native text elements that were edited or moved but lack opIndices
+    // Identify native text elements that were edited or moved but lack opIndices (e.g. CID/Unicode/Form XObject text)
     const unmappedEditedText: PDFTextElement[] = [];
     if (baselinePage) {
       for (const textEl of nativeTextElements) {
@@ -283,14 +292,25 @@ export async function exportPDF(
             baselineMatch.text !== textEl.text ||
             Math.abs(baselineMatch.bbox.x - textEl.bbox.x) > 0.5 ||
             Math.abs(baselineMatch.bbox.y - textEl.bbox.y) > 0.5 ||
-            baselineMatch.fontSize !== textEl.fontSize
+            baselineMatch.fontSize !== textEl.fontSize ||
+            baselineMatch.color.r !== textEl.color.r ||
+            baselineMatch.color.g !== textEl.color.g ||
+            baselineMatch.color.b !== textEl.color.b
           ) {
+            let erasedInStream = false;
             if (baselineMatch?.text) {
               for (const op of ops) {
                 if (op.op === "Tj" && typeof op.operands[0] === "string" && op.operands[0].includes(baselineMatch.text)) {
                   op.operands[0] = "";
+                  erasedInStream = true;
                 }
               }
+            }
+            if (!erasedInStream && baselineMatch) {
+              unmappedBackdropMasks.push({
+                bbox: baselineMatch.bbox,
+                color: resolveElementBackdropColor(baselinePage, baselineMatch.bbox, baselineMatch.zIndex, baselineMatch.id),
+              });
             }
             unmappedEditedText.push(textEl);
           }
@@ -298,24 +318,49 @@ export async function exportPDF(
       }
     }
 
-    // ── 2. Process Vector Shape Modifications (Accent bars, Panels, Headers) ─
+    // ── 2. Process Vector Shape Modifications (ONLY when actually modified) ─
     const shapeElements = pageModel.elements.filter((e) => e.kind === "shape") as PDFShapeElement[];
     for (const shapeEl of shapeElements) {
       if (shapeEl.source?.opIndices && shapeEl.source.opIndices.length > 0) {
+        const baselineShape = baselinePage?.elements.find(
+          (e) => e.id === shapeEl.id && e.kind === "shape"
+        ) as PDFShapeElement | undefined;
+
+        const bboxChanged = Boolean(
+          baselineShape &&
+            (Math.abs(baselineShape.bbox.x - shapeEl.bbox.x) > 0.5 ||
+              Math.abs(baselineShape.bbox.y - shapeEl.bbox.y) > 0.5 ||
+              Math.abs(baselineShape.bbox.width - shapeEl.bbox.width) > 0.5 ||
+              Math.abs(baselineShape.bbox.height - shapeEl.bbox.height) > 0.5)
+        );
+        const fillChanged = Boolean(
+          baselineShape &&
+            (baselineShape.fill?.r !== shapeEl.fill?.r ||
+              baselineShape.fill?.g !== shapeEl.fill?.g ||
+              baselineShape.fill?.b !== shapeEl.fill?.b)
+        );
+        const strokeChanged = Boolean(
+          baselineShape &&
+            (baselineShape.stroke?.r !== shapeEl.stroke?.r ||
+              baselineShape.stroke?.g !== shapeEl.stroke?.g ||
+              baselineShape.stroke?.b !== shapeEl.stroke?.b)
+        );
+
+        if (!bboxChanged && !fillChanged && !strokeChanged) continue;
+
         const reOpIdx = shapeEl.source.opIndices[0];
         if (reOpIdx >= 0 && reOpIdx < ops.length && ops[reOpIdx].op === "re") {
-          // Update rectangle bounds if resized or moved
-          // PDF bottom-left space: ry = pageHeight - bbox.y - bbox.height
-          const ry = pageModel.height - shapeEl.bbox.y - shapeEl.bbox.height;
-          ops[reOpIdx].operands = [
-            Number(shapeEl.bbox.x.toFixed(3)),
-            Number(ry.toFixed(3)),
-            Number(shapeEl.bbox.width.toFixed(3)),
-            Number(shapeEl.bbox.height.toFixed(3)),
-          ];
+          if (bboxChanged) {
+            const ry = pageModel.height - shapeEl.bbox.y - shapeEl.bbox.height;
+            ops[reOpIdx].operands = [
+              Number(shapeEl.bbox.x.toFixed(3)),
+              Number(ry.toFixed(3)),
+              Number(shapeEl.bbox.width.toFixed(3)),
+              Number(shapeEl.bbox.height.toFixed(3)),
+            ];
+          }
 
-          // Update fill color (preceding rg or g operator)
-          if (shapeEl.fill) {
+          if (fillChanged && shapeEl.fill) {
             for (let back = reOpIdx - 1; back >= Math.max(0, reOpIdx - 5); back--) {
               if (ops[back].op === "rg") {
                 ops[back].operands = [
@@ -328,8 +373,7 @@ export async function exportPDF(
             }
           }
 
-          // Update stroke color (preceding RG or G operator)
-          if (shapeEl.stroke) {
+          if (strokeChanged && shapeEl.stroke) {
             for (let back = reOpIdx - 1; back >= Math.max(0, reOpIdx - 5); back--) {
               if (ops[back].op === "RG") {
                 ops[back].operands = [
@@ -345,37 +389,64 @@ export async function exportPDF(
       }
     }
 
-    // ── 3. Process Image Modifications & Replacements ──────────────────────
+    // ── 3. Process Image Modifications & Replacements (ONLY when modified) ─
     const imageElements = pageModel.elements.filter((e) => e.kind === "image") as PDFImageElement[];
     for (const imgEl of imageElements) {
-      // Check if this image was replaced with a new asset
-      if (imgEl.assetId && model.assets[imgEl.assetId]) {
-        const asset = model.assets[imgEl.assetId];
-        const assetBytes = readAssetBytes(asset.storageKey);
-        const embedded = asset.mimeType === "image/png"
-          ? await exportDoc.embedPng(assetBytes)
-          : await exportDoc.embedJpg(assetBytes);
+      if (imgEl.origin !== "native") continue;
+      const baselineImg = baselinePage?.elements.find(
+        (e) => e.id === imgEl.id && e.kind === "image"
+      ) as PDFImageElement | undefined;
+
+      // Replace native image XObject via assetId OR inline replaced imageData
+      const hasAssetReplacement = Boolean(imgEl.assetId && model.assets[imgEl.assetId]);
+      const hasInlineReplacement = Boolean(imgEl.replaced && imgEl.imageData);
+
+      if (hasAssetReplacement || hasInlineReplacement) {
+        const asset = imgEl.assetId ? model.assets[imgEl.assetId] : undefined;
+        const assetBytes = asset
+          ? readAssetBytes(asset.dataUrl || asset.storageKey)
+          : readAssetBytes(imgEl.imageData!);
+        const isPng = asset
+          ? asset.mimeType === "image/png"
+          : imgEl.imageData!.startsWith("data:image/png") || imgEl.mimeType === "image/png";
+        let embedded;
+        try {
+          embedded = isPng ? await exportDoc.embedPng(assetBytes) : await exportDoc.embedJpg(assetBytes);
+        } catch {
+          embedded = isPng ? await exportDoc.embedJpg(assetBytes) : await exportDoc.embedPng(assetBytes);
+        }
         const resources = targetPage.node.Resources() || exportDoc.context.obj({});
-        const xObjectDict = resources.get(PDFName.of("XObject")) instanceof PDFDict
-          ? resources.get(PDFName.of("XObject")) as PDFDict
+        const existingXObjEntry = resources.get(PDFName.of("XObject"));
+        const lookedUpXObjDict = existingXObjEntry ? exportDoc.context.lookup(existingXObjEntry) : undefined;
+        const xObjectDict = lookedUpXObjDict instanceof PDFDict
+          ? lookedUpXObjDict
           : exportDoc.context.obj({});
         const resourceName = `SalesmanImage${imgEl.id.replace(/[^A-Za-z0-9]/g, "")}`;
         xObjectDict.set(PDFName.of(resourceName), embedded.ref);
-        resources.set(PDFName.of("XObject"), xObjectDict);
+        if (!(lookedUpXObjDict instanceof PDFDict)) {
+          resources.set(PDFName.of("XObject"), xObjectDict);
+        }
         const doOpIdx = imgEl.source?.opIndices?.[0];
         if (doOpIdx !== undefined && ops[doOpIdx]?.op === "Do") {
           ops[doOpIdx].operands[0] = { name: resourceName };
         }
       }
 
-      // If moved or resized: update preceding cm matrix
-      if (imgEl.source?.opIndices && imgEl.source.opIndices.length > 0) {
+      const wasImageMovedOrResized = Boolean(
+        baselineImg &&
+          (Math.abs(baselineImg.bbox.x - imgEl.bbox.x) > 0.5 ||
+            Math.abs(baselineImg.bbox.y - imgEl.bbox.y) > 0.5 ||
+            Math.abs(baselineImg.bbox.width - imgEl.bbox.width) > 0.5 ||
+            Math.abs(baselineImg.bbox.height - imgEl.bbox.height) > 0.5 ||
+            (baselineImg.rotation || 0) !== (imgEl.rotation || 0))
+      );
+
+      // ONLY update preceding cm matrix if the image was actually moved, resized, or rotated
+      if (wasImageMovedOrResized && imgEl.source?.opIndices && imgEl.source.opIndices.length > 0) {
         const doOpIdx = imgEl.source.opIndices[0];
         if (doOpIdx >= 0 && doOpIdx < ops.length && ops[doOpIdx].op === "Do") {
-          // Look backward for `cm`
           for (let back = doOpIdx - 1; back >= Math.max(0, doOpIdx - 4); back--) {
             if (ops[back].op === "cm" && ops[back].operands.length === 6) {
-              const pdfY = pageModel.height - imgEl.bbox.y - imgEl.bbox.height;
               const radians = (imgEl.rotation * Math.PI) / 180;
               const cos = Math.cos(radians);
               const sin = Math.sin(radians);
@@ -407,16 +478,57 @@ export async function exportPDF(
         }
       }
 
-      if (baselinePage) {
-        const currentShapeOps = new Set(shapeElements.flatMap((element) => element.source?.opIndices || []));
-        for (const baselineShape of baselinePage.elements.filter((e) => e.kind === "shape")) {
-          for (const opIndex of baselineShape.source?.opIndices || []) {
-            if (!currentShapeOps.has(opIndex) && ops[opIndex]?.op === "re") {
-              ops[opIndex].operands = [0, 0, 0, 0];
-            }
+      const currentShapeIds = new Set(shapeElements.map((e) => e.id));
+      const PATH_PAINT_OPS = new Set(["S", "s", "f", "F", "f*", "B", "B*", "b", "b*"]);
+      for (const baselineShape of baselinePage.elements.filter((e) => e.kind === "shape")) {
+        if (currentShapeIds.has(baselineShape.id)) continue;
+        for (const opIndex of baselineShape.source?.opIndices || []) {
+          if (!ops[opIndex]) continue;
+          if (ops[opIndex].op === "re") {
+            ops[opIndex].operands = [0, 0, 0, 0];
+          } else if (PATH_PAINT_OPS.has(ops[opIndex].op)) {
+            // Convert stroke/fill paint op to PDF 'n' (end path without painting) to cleanly suppress deleted lines/polygons
+            ops[opIndex].op = "n";
+            ops[opIndex].operands = [];
           }
         }
       }
+    }
+
+    // Isolate all newly appended overlays inside q ... Q so leftover stream CTMs/clips cannot shift them
+    const hasAppendedContent =
+      unmappedBackdropMasks.length > 0 ||
+      shapeElements.some((e) => e.origin === "added") ||
+      addedTextElements.length > 0 ||
+      unmappedEditedText.length > 0 ||
+      pageModel.elements.some((e) => e.kind === "text" && e.origin === "ocr") ||
+      imageElements.some((e) => e.origin === "added" && (e.assetId || e.imageData));
+
+    if (hasAppendedContent) {
+      ops.push({ op: "q", operands: [] });
+    }
+
+    // Paint backdrop-matched cover rects for unmapped/CID/OCR deleted or edited text before drawing replacement text
+    for (const mask of unmappedBackdropMasks) {
+      const maskY = pageModel.height - mask.bbox.y - mask.bbox.height;
+      ops.push({
+        op: "rg",
+        operands: [
+          Number((mask.color.r / 255).toFixed(4)),
+          Number((mask.color.g / 255).toFixed(4)),
+          Number((mask.color.b / 255).toFixed(4)),
+        ],
+      });
+      ops.push({
+        op: "re",
+        operands: [
+          Number((mask.bbox.x - 1).toFixed(3)),
+          Number((maskY - 1).toFixed(3)),
+          Number((mask.bbox.width + 3).toFixed(3)),
+          Number((mask.bbox.height + 2).toFixed(3)),
+        ],
+      });
+      ops.push({ op: "f", operands: [] });
     }
 
     const addedShapeElements = shapeElements.filter((element) => element.origin === "added");
@@ -497,11 +609,15 @@ export async function exportPDF(
       const embeddedAddedFont = await embedFontInDoc(exportDoc, addedFont);
       const addedFontName = `SalesmanFont${addedFont.postScriptName.replace(/[^A-Za-z0-9]/g, "")}`;
       const addedResources = targetPage.node.Resources() || exportDoc.context.obj({});
-      const addedFontDict = addedResources.get(PDFName.of("Font")) instanceof PDFDict
-        ? addedResources.get(PDFName.of("Font")) as PDFDict
+      const existingAddedFont = addedResources.get(PDFName.of("Font"));
+      const lookedUpAddedFont = existingAddedFont ? exportDoc.context.lookup(existingAddedFont) : undefined;
+      const addedFontDict = lookedUpAddedFont instanceof PDFDict
+        ? lookedUpAddedFont
         : exportDoc.context.obj({});
       addedFontDict.set(PDFName.of(addedFontName), embeddedAddedFont.ref);
-      addedResources.set(PDFName.of("Font"), addedFontDict);
+      if (!(lookedUpAddedFont instanceof PDFDict)) {
+        addedResources.set(PDFName.of("Font"), addedFontDict);
+      }
 
       const rawLines = (addedText.text || "").split(/\r?\n/);
       const lineStep = addedText.lineHeight || addedText.fontSize * 1.2;
@@ -592,6 +708,10 @@ export async function exportPDF(
       ops.push({ op: "q", operands: [] });
       ops.push({ op: "cm", operands: [addedImage.bbox.width, 0, 0, addedImage.bbox.height, addedImage.bbox.x, pdfY] });
       ops.push({ op: "Do", operands: [{ name: resourceName }] });
+      ops.push({ op: "Q", operands: [] });
+    }
+
+    if (hasAppendedContent) {
       ops.push({ op: "Q", operands: [] });
     }
 

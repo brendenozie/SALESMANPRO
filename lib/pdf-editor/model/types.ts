@@ -59,6 +59,10 @@ export interface BaseElement {
   origin: ElementOrigin;
   /** Paint order within the page (ascending = drawn later = on top). */
   zIndex: number;
+  /** When true, prevents accidental selection/dragging/editing in the canvas. */
+  locked?: boolean;
+  /** When false, hides the element overlay in the canvas (defaults to true). */
+  visible?: boolean;
   /** False when the element cannot be safely structurally edited. */
   editable: boolean;
   /** Human-readable explanations of editing limitations. */
@@ -159,6 +163,8 @@ export interface PDFImageElement extends BaseElement {
   crop?: ImageCrop;
   aspectRatioLocked?: boolean;
   isLogo?: boolean;
+  /** True when a native image has been explicitly replaced with a new uploaded asset. */
+  replaced?: boolean;
   /** Preview or embedded data URL (used for newly uploaded images/logos or replaced previews). */
   imageData?: string;
 }
@@ -175,6 +181,8 @@ export interface PDFShapeElement extends BaseElement {
   paint: "fill" | "stroke" | "fillStroke" | "fill-stroke";
   evenOdd: boolean;
   role?: "background" | "panel" | "accent" | "table-cell" | "table-border" | "divider" | "decoration";
+  /** Exact endpoints in canonical page space for line/arrow shapes (preserves vertical & diagonal lines). */
+  lineEndpoints?: { x1: number; y1: number; x2: number; y2: number };
   /** Path in page space (top-left origin), only for added shapes. */
   pathData?: string;
 }

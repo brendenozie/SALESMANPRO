@@ -20,6 +20,7 @@ import {
   ClockIcon,
 } from "@heroicons/react/24/outline";
 import type { PDFEditingMode } from "@/lib/pdf-editor/model/types";
+import type { CanvasTool } from "./PDFEditorCanvas";
 
 export interface PDFToolbarProps {
   projectName: string;
@@ -30,6 +31,8 @@ export interface PDFToolbarProps {
   onRedo: () => void;
   zoom: number;
   onZoomChange: (newZoom: number) => void;
+  onFitWidth?: () => void;
+  onFitPage?: () => void;
   onUploadFile: (file: File) => void;
   onLoadAurumSample?: () => void;
   onExport: () => void;
@@ -42,6 +45,8 @@ export interface PDFToolbarProps {
   uploadedCount?: number;
   editingMode?: PDFEditingMode;
   onEditingModeChange?: (mode: PDFEditingMode) => void;
+  activeTool?: CanvasTool;
+  onActiveToolChange?: (tool: CanvasTool) => void;
   hasSourceFeature?: boolean;
   sourceFeatureLabel?: string;
   isSearchOpen?: boolean;
@@ -62,6 +67,8 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
   onRedo,
   zoom,
   onZoomChange,
+  onFitWidth,
+  onFitPage,
   onUploadFile,
   onExport,
   isExporting,
@@ -73,6 +80,8 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
   uploadedCount = 0,
   editingMode = "direct",
   onEditingModeChange,
+  activeTool = "select",
+  onActiveToolChange,
   hasSourceFeature = false,
   sourceFeatureLabel,
   isSearchOpen = false,
@@ -233,6 +242,40 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
           </div>
         )}
 
+        {/* Active Canvas Tool Switcher (Select / Text / Image / Draw / Redact) */}
+        {onActiveToolChange && (
+          <div
+            className="flex items-center rounded-lg border border-slate-800 bg-slate-950 p-0.5"
+            title="Active canvas tool (Esc returns to Select; Alt+Click cycles stacked objects)"
+          >
+            {(
+              [
+                { id: "select", label: "Select", hint: "Select, move & resize objects (Esc)" },
+                { id: "text", label: "Text", hint: "Click existing text to edit, or empty area to add text" },
+                { id: "image", label: "Image", hint: "Select existing image to replace, or place new image" },
+                { id: "freehand", label: "Draw", hint: "Freehand ink annotation" },
+                { id: "redact", label: "Redact", hint: "Permanently redact selected region" },
+              ] as Array<{ id: CanvasTool; label: string; hint: string }>
+            ).map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => onActiveToolChange(tool.id)}
+                title={tool.hint}
+                className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                  activeTool === tool.id
+                    ? tool.id === "redact"
+                      ? "bg-rose-500/25 text-rose-300 ring-1 ring-rose-500/40"
+                      : "bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {tool.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Undo & Redo */}
         <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950 p-0.5">
           <button
@@ -279,6 +322,24 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
           >
             100%
           </button>
+          {onFitWidth && (
+            <button
+              onClick={onFitWidth}
+              className="ml-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300"
+              title="Fit page width to viewport"
+            >
+              Fit W
+            </button>
+          )}
+          {onFitPage && (
+            <button
+              onClick={onFitPage}
+              className="ml-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300"
+              title="Fit entire page in viewport"
+            >
+              Fit P
+            </button>
+          )}
         </div>
 
         {/* Find & Replace Toggle */}

@@ -14,6 +14,19 @@ import type {
   RGBColor,
 } from "@/lib/pdf-editor/model/types";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+import {
+  getViewportSize,
+  pagePointToScreen,
+  pageRectToScreen,
+  screenDeltaToPageDelta,
+  screenPointToPage,
+  clampToPage,
+} from "@/lib/pdf-editor/model/coordinates";
+import {
+  detectTextOverflow,
+  pickElementAtPoint,
+  resolveElementBackdropColor,
+} from "@/lib/pdf-editor/model/hit-test";
 
 if (typeof window !== "undefined" && (pdfjs as any).GlobalWorkerOptions) {
   (pdfjs as any).GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
@@ -22,6 +35,7 @@ if (typeof window !== "undefined" && (pdfjs as any).GlobalWorkerOptions) {
 export type CanvasTool =
   | "select"
   | "text"
+  | "image"
   | "rect"
   | "circle"
   | "line"
@@ -52,6 +66,20 @@ export interface PDFEditorCanvasProps {
   pdfBytes?: Uint8Array | null;
   activeTool?: CanvasTool;
   onCanvasPlaceTool?: (x: number, y: number, tool: CanvasTool) => void;
+  onZoomChange?: (newZoom: number) => void;
+  onQuickUpdateText?: (id: string, patch: Partial<PDFTextElement>) => void;
+  onQuickDuplicate?: (id: string) => void;
+  onQuickDelete?: (id: string) => void;
+  onQuickToggleLock?: (id: string) => void;
+  onDropImageOnCanvas?: (payload: {
+    dataUrl: string;
+    mimeType: "image/png" | "image/jpeg";
+    x: number;
+    y: number;
+    naturalWidth: number;
+    naturalHeight: number;
+    targetImageId?: string;
+  }) => void;
   searchQuery?: string;
 }
 
@@ -79,6 +107,12 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
   pdfBytes: propPdfBytes,
   activeTool = "select",
   onCanvasPlaceTool,
+  onZoomChange,
+  onQuickUpdateText,
+  onQuickDuplicate,
+  onQuickDelete,
+  onQuickToggleLock,
+  onDropImageOnCanvas,
   searchQuery = "",
 }) => {
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -86,8 +120,8 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
     elementId: string;
     startX: number;
     startY: number;
-    origX: number;
-    origY: number;
+    origBbox: Rect;
+    moved: boolean;
   } | null>(null);
 
   const [resizeState, setResizeState] = useState<{
@@ -99,14 +133,32 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
     lockAspect?: boolean;
   } | null>(null);
 
+  // Local transient preview during drag/resize so we commit ONE undo operation on pointerup
+  const [liveBboxOverride, setLiveBboxOverride] = useState<{
+    elementId: string;
+    bbox: Rect;
+  } | null>(null);
+  const [snapGuides, setSnapGuides] = useState<{ x?: number; y?: number } | null>(null);
+
   const [freehandPoints, setFreehandPoints] = useState<Array<{ x: number; y: number }>>([]);
   const [isDrawingFreehand, setIsDrawingFreehand] = useState(false);
+  const [isSpaceHeld, setIsSpaceHeld] = useState(false);
+  const [isDragOverImage, setIsDragOverImage] = useState(false);
+  const [panState, setPanState] = useState<{
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
 
   const [rawPdfBytes, setRawPdfBytes] = useState<Uint8Array | null>(propPdfBytes || null);
+  const [pdfDocProxy, setPdfDocProxy] = useState<any>(null);
   const [isCanvasRendering, setIsCanvasRendering] = useState<boolean>(false);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const compareCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderTaskRef = useRef<any>(null);
+  const compareRenderTaskRef = useRef<any>(null);
 
   useEffect(() => {
     if (propPdfBytes) {
@@ -134,9 +186,51 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
     };
   }, [projectId, propPdfBytes]);
 
+  // Cache parsed PDF.js document proxy per rawPdfBytes (never re-parse on text/element edits)
   useEffect(() => {
-    if (!rawPdfBytes || !document || !document.pages[activePageIndex]) return;
-    const activePage = document.pages[activePageIndex];
+    if (!rawPdfBytes) {
+      setPdfDocProxy(null);
+      return;
+    }
+    let cancelled = false;
+    let loadedDoc: any = null;
+    const loadingTask = (pdfjs as any).getDocument({
+      data: rawPdfBytes.slice(),
+      useSystemFonts: true,
+      disableFontFace: false,
+    });
+    loadingTask.promise
+      .then((doc: any) => {
+        if (cancelled) {
+          doc?.destroy?.().catch?.(() => {});
+          return;
+        }
+        loadedDoc = doc;
+        setPdfDocProxy(doc);
+      })
+      .catch((err: any) => {
+        if (!cancelled) console.warn("PDF.js document load notice:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      try {
+        loadingTask.destroy?.();
+      } catch {}
+      if (loadedDoc) {
+        try {
+          loadedDoc.destroy?.();
+        } catch {}
+      }
+    };
+  }, [rawPdfBytes]);
+
+  const activePageMeta = document?.pages?.[activePageIndex];
+  const activeSourceIndex = activePageMeta?.sourceIndex ?? null;
+  const activePageRotation = activePageMeta?.rotation ?? 0;
+
+  useEffect(() => {
+    if (!pdfDocProxy || !activePageMeta) return;
 
     let isMounted = true;
     async function renderPage() {
@@ -147,24 +241,21 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
             renderTaskRef.current.cancel();
           } catch {}
         }
-
-        const loadingTask = (pdfjs as any).getDocument({
-          data: rawPdfBytes!.slice(),
-          useSystemFonts: true,
-          disableFontFace: false,
-        });
-        const pdfDoc = await loadingTask.promise;
-        if (!isMounted) return;
+        if (compareRenderTaskRef.current) {
+          try {
+            compareRenderTaskRef.current.cancel();
+          } catch {}
+        }
 
         const pNum = Math.min(
-          (activePage.sourceIndex !== null ? activePage.sourceIndex : activePageIndex) + 1,
-          pdfDoc.numPages
+          (activeSourceIndex !== null ? activeSourceIndex : activePageIndex) + 1,
+          pdfDocProxy.numPages
         );
-        const page = await pdfDoc.getPage(Math.max(1, pNum));
+        const page = await pdfDocProxy.getPage(Math.max(1, pNum));
         if (!isMounted) return;
 
         const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-        const viewport = page.getViewport({ scale: zoom, rotation: activePage.rotation });
+        const viewport = page.getViewport({ scale: zoom, rotation: activePageRotation });
 
         const canvas = canvasRef.current;
         if (canvas) {
@@ -177,7 +268,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
           if (ctx) {
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            if (activePage.sourceIndex !== null) {
+            if (activeSourceIndex !== null) {
               const renderContext = {
                 canvasContext: ctx,
                 viewport,
@@ -190,7 +281,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
           }
         }
 
-        if (viewMode === "compare" && compareCanvasRef.current) {
+        if (viewMode === "compare" && compareCanvasRef.current && activeSourceIndex !== null) {
           const compCanvas = compareCanvasRef.current;
           compCanvas.width = Math.floor(viewport.width * dpr);
           compCanvas.height = Math.floor(viewport.height * dpr);
@@ -200,11 +291,13 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
           if (compCtx) {
             compCtx.fillStyle = "#ffffff";
             compCtx.fillRect(0, 0, compCanvas.width, compCanvas.height);
-            await page.render({
+            const compTask = page.render({
               canvasContext: compCtx,
               viewport,
               transform: dpr > 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
-            }).promise;
+            });
+            compareRenderTaskRef.current = compTask;
+            await compTask.promise;
           }
         }
       } catch (err: any) {
@@ -224,8 +317,36 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
           renderTaskRef.current.cancel();
         } catch {}
       }
+      if (compareRenderTaskRef.current) {
+        try {
+          compareRenderTaskRef.current.cancel();
+        } catch {}
+      }
     };
-  }, [rawPdfBytes, activePageIndex, zoom, document, viewMode]);
+  }, [pdfDocProxy, activePageIndex, activeSourceIndex, activePageRotation, zoom, viewMode]);
+
+  // Spacebar hand-pan mode (ignoring when typing in inputs/textareas)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.preventDefault();
+      setIsSpaceHeld(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") {
+        setIsSpaceHeld(false);
+        setPanState(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   if (!document || !document.pages[activePageIndex]) {
     return (
@@ -241,12 +362,72 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
   }
 
   const activePage = document.pages[activePageIndex];
-  const isRotated90or270 = activePage.rotation === 90 || activePage.rotation === 270;
-  const viewportWidth = (isRotated90or270 ? activePage.height : activePage.width) * zoom;
-  const viewportHeight = (isRotated90or270 ? activePage.width : activePage.height) * zoom;
+  const { width: viewportWidth, height: viewportHeight } = getViewportSize(
+    activePage.width,
+    activePage.height,
+    activePage.rotation,
+    zoom
+  );
+
+  const toScreenRect = (rect: Rect, page: PDFPageModel = activePage) =>
+    pageRectToScreen(rect, page.width, page.height, page.rotation, zoom);
+
+  const getEffectiveBbox = (element: PDFElement): Rect =>
+    liveBboxOverride && liveBboxOverride.elementId === element.id
+      ? liveBboxOverride.bbox
+      : element.bbox;
+
+  /**
+   * Smart backdrop color sampling for ANY PDF design (colored banners, shaded tables,
+   * gradients, scanned pages). Samples the rendered PDF.js canvas perimeter pixels
+   * and falls back to enclosing filled shapes / page.background.
+   */
+  const sampleBackdropCss = (rect: Rect, page: PDFPageModel, zIndex?: number, excludeId?: string): string => {
+    const canvas = canvasRef.current;
+    if (canvas && canvas.width > 4 && canvas.height > 4) {
+      try {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          const dpr = canvas.width / Math.max(1, viewportWidth);
+          const sr = toScreenRect(rect, page);
+          const pts: Array<[number, number]> = [
+            [Math.max(1, Math.min(canvas.width - 2, Math.round((sr.x - 1) * dpr))), Math.max(1, Math.min(canvas.height - 2, Math.round((sr.y - 1) * dpr)))],
+            [Math.max(1, Math.min(canvas.width - 2, Math.round((sr.x + sr.width + 1) * dpr))), Math.max(1, Math.min(canvas.height - 2, Math.round((sr.y - 1) * dpr)))],
+            [Math.max(1, Math.min(canvas.width - 2, Math.round((sr.x - 1) * dpr))), Math.max(1, Math.min(canvas.height - 2, Math.round((sr.y + sr.height + 1) * dpr)))],
+            [Math.max(1, Math.min(canvas.width - 2, Math.round((sr.x + sr.width + 1) * dpr))), Math.max(1, Math.min(canvas.height - 2, Math.round((sr.y + sr.height + 1) * dpr)))],
+          ];
+          const rs: number[] = [];
+          const gs: number[] = [];
+          const bs: number[] = [];
+          for (const [px, py] of pts) {
+            const d = ctx.getImageData(px, py, 1, 1).data;
+            rs.push(d[0]);
+            gs.push(d[1]);
+            bs.push(d[2]);
+          }
+          rs.sort((a, b) => a - b);
+          gs.sort((a, b) => a - b);
+          bs.sort((a, b) => a - b);
+          return `rgb(${rs[1]}, ${gs[1]}, ${bs[1]})`;
+        }
+      } catch {
+        // Fallback to vector shape backdrop below
+      }
+    }
+    return rgbToCss(resolveElementBackdropColor(page, rect, zIndex, excludeId), "#ffffff");
+  };
 
   const handlePointerDown = (e: React.PointerEvent, element: PDFElement) => {
+    if (element.locked) return;
     e.stopPropagation();
+
+    // In Text Mode, clicking an existing text element selects & opens inline editing without arming drag
+    if (activeTool === "text" && element.kind === "text") {
+      onSelectElement(element.id);
+      setEditingTextId(element.id);
+      return;
+    }
+
     onSelectElement(element.id);
     if (editingTextId === element.id) return;
 
@@ -254,8 +435,8 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
       elementId: element.id,
       startX: e.clientX,
       startY: e.clientY,
-      origX: element.bbox.x,
-      origY: element.bbox.y,
+      origBbox: { ...element.bbox },
+      moved: false,
     });
   };
 
@@ -264,6 +445,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
     element: PDFElement,
     handle: ResizeHandleDir
   ) => {
+    if (element.locked) return;
     e.stopPropagation();
     setResizeState({
       elementId: element.id,
@@ -276,22 +458,40 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (panState && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollLeft = panState.scrollLeft - (e.clientX - panState.startX);
+      scrollContainerRef.current.scrollTop = panState.scrollTop - (e.clientY - panState.startY);
+      return;
+    }
+
     if (isDrawingFreehand) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      // Compute relative to active page container if possible
       const pageEl = e.currentTarget.querySelector("[data-pdf-page-overlay]") as HTMLElement | null;
       if (pageEl) {
         const pRect = pageEl.getBoundingClientRect();
-        const px = Math.max(0, Math.min(activePage.width, (e.clientX - pRect.left) / zoom));
-        const py = Math.max(0, Math.min(activePage.height, (e.clientY - pRect.top) / zoom));
-        setFreehandPoints((prev) => [...prev, { x: px, y: py }]);
+        const pt = clampToPage(
+          screenPointToPage(
+            e.clientX - pRect.left,
+            e.clientY - pRect.top,
+            activePage.width,
+            activePage.height,
+            activePage.rotation,
+            zoom
+          ),
+          activePage.width,
+          activePage.height
+        );
+        setFreehandPoints((prev) => [...prev, pt]);
       }
       return;
     }
 
     if (resizeState && onResizeElement) {
-      const dx = (e.clientX - resizeState.startX) / zoom;
-      const dy = (e.clientY - resizeState.startY) / zoom;
+      const { x: dx, y: dy } = screenDeltaToPageDelta(
+        e.clientX - resizeState.startX,
+        e.clientY - resizeState.startY,
+        activePage.rotation,
+        zoom
+      );
       let { x, y, width, height } = resizeState.origBbox;
       const h = resizeState.handle;
 
@@ -313,27 +513,71 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
         height = Math.max(10, width / ratio);
       }
 
-      onResizeElement(resizeState.elementId, {
-        x: Math.round(x * 10) / 10,
-        y: Math.round(y * 10) / 10,
-        width: Math.round(width * 10) / 10,
-        height: Math.round(height * 10) / 10,
+      setLiveBboxOverride({
+        elementId: resizeState.elementId,
+        bbox: {
+          x: Math.round(x * 10) / 10,
+          y: Math.round(y * 10) / 10,
+          width: Math.round(width * 10) / 10,
+          height: Math.round(height * 10) / 10,
+        },
       });
       return;
     }
 
     if (!dragState) return;
-    const dx = (e.clientX - dragState.startX) / zoom;
-    const dy = (e.clientY - dragState.startY) / zoom;
+    const rawDist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    if (!dragState.moved && rawDist < 3) return;
 
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-      onMoveElement(dragState.elementId, dx, dy);
-      setDragState({
-        ...dragState,
-        startX: e.clientX,
-        startY: e.clientY,
-      });
+    const { x: dx, y: dy } = screenDeltaToPageDelta(
+      e.clientX - dragState.startX,
+      e.clientY - dragState.startY,
+      activePage.rotation,
+      zoom
+    );
+
+    if (!dragState.moved) {
+      setDragState((prev) => (prev ? { ...prev, moved: true } : null));
     }
+
+    // Snap-to-alignment guides (4pt threshold against page center & sibling edges)
+    const SNAP_TOL = 4;
+    let nextX = dragState.origBbox.x + dx;
+    let nextY = dragState.origBbox.y + dy;
+    const w = dragState.origBbox.width;
+    const h = dragState.origBbox.height;
+    let guideX: number | undefined;
+    let guideY: number | undefined;
+
+    const targetXs = [activePage.width / 2];
+    const targetYs = [activePage.height / 2];
+    for (const sib of activePage.elements) {
+      if (sib.id === dragState.elementId || sib.visible === false) continue;
+      targetXs.push(sib.bbox.x, sib.bbox.x + sib.bbox.width / 2, sib.bbox.x + sib.bbox.width);
+      targetYs.push(sib.bbox.y, sib.bbox.y + sib.bbox.height / 2, sib.bbox.y + sib.bbox.height);
+    }
+
+    for (const tx of targetXs) {
+      if (Math.abs(nextX - tx) <= SNAP_TOL) { nextX = tx; guideX = tx; break; }
+      if (Math.abs(nextX + w / 2 - tx) <= SNAP_TOL) { nextX = tx - w / 2; guideX = tx; break; }
+      if (Math.abs(nextX + w - tx) <= SNAP_TOL) { nextX = tx - w; guideX = tx; break; }
+    }
+    for (const ty of targetYs) {
+      if (Math.abs(nextY - ty) <= SNAP_TOL) { nextY = ty; guideY = ty; break; }
+      if (Math.abs(nextY + h / 2 - ty) <= SNAP_TOL) { nextY = ty - h / 2; guideY = ty; break; }
+      if (Math.abs(nextY + h - ty) <= SNAP_TOL) { nextY = ty - h; guideY = ty; break; }
+    }
+
+    setSnapGuides(guideX !== undefined || guideY !== undefined ? { x: guideX, y: guideY } : null);
+
+    setLiveBboxOverride({
+      elementId: dragState.elementId,
+      bbox: {
+        ...dragState.origBbox,
+        x: Math.round(nextX * 10) / 10,
+        y: Math.round(nextY * 10) / 10,
+      },
+    });
   };
 
   const handlePointerUp = () => {
@@ -355,6 +599,21 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
       }
       setFreehandPoints([]);
     }
+
+    // Commit a single coalesced undo operation on drag/resize completion
+    if (resizeState && liveBboxOverride && liveBboxOverride.elementId === resizeState.elementId && onResizeElement) {
+      onResizeElement(resizeState.elementId, liveBboxOverride.bbox);
+    } else if (dragState && dragState.moved && liveBboxOverride && liveBboxOverride.elementId === dragState.elementId) {
+      const dx = liveBboxOverride.bbox.x - dragState.origBbox.x;
+      const dy = liveBboxOverride.bbox.y - dragState.origBbox.y;
+      if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+        onMoveElement(dragState.elementId, dx, dy);
+      }
+    }
+
+    setLiveBboxOverride(null);
+    setSnapGuides(null);
+    setPanState(null);
     setDragState(null);
     setResizeState(null);
   };
@@ -396,65 +655,172 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
         data-pdf-page-overlay="true"
         className={`absolute inset-0 select-none overflow-hidden ${
           !isReadOnly && activeTool !== "select" ? "cursor-crosshair" : ""
-        }`}
+        } ${isDragOverImage ? "ring-4 ring-inset ring-cyan-400/70 bg-cyan-500/10" : ""}`}
         style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
+        onDragOver={(e) => {
+          if (isReadOnly || !onDropImageOnCanvas) return;
+          if (Array.from(e.dataTransfer.types || []).includes("Files")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            if (!isDragOverImage) setIsDragOverImage(true);
+          }
+        }}
+        onDragLeave={() => {
+          if (isDragOverImage) setIsDragOverImage(false);
+        }}
+        onDrop={(e) => {
+          if (isReadOnly || !onDropImageOnCanvas) return;
+          setIsDragOverImage(false);
+          const file = Array.from(e.dataTransfer.files || []).find((f) =>
+            f.type === "image/png" || f.type === "image/jpeg" || /\.(png|jpe?g)$/i.test(f.name)
+          );
+          if (!file) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const pt = clampToPage(
+            screenPointToPage(
+              e.clientX - rect.left,
+              e.clientY - rect.top,
+              page.width,
+              page.height,
+              page.rotation,
+              zoom
+            ),
+            page.width,
+            page.height,
+            8
+          );
+          const hit = pickElementAtPoint(page, pt.x, pt.y, selectedElementId, { activeTool: "image" });
+          const targetImageId = hit && hit.kind === "image" ? hit.id : undefined;
+          const mimeType: "image/png" | "image/jpeg" =
+            file.type.includes("png") || /\.png$/i.test(file.name) ? "image/png" : "image/jpeg";
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || "");
+            if (!dataUrl) return;
+            const probe = new Image();
+            probe.onload = () => {
+              onDropImageOnCanvas({
+                dataUrl,
+                mimeType,
+                x: pt.x,
+                y: pt.y,
+                naturalWidth: probe.naturalWidth || 240,
+                naturalHeight: probe.naturalHeight || 160,
+                targetImageId,
+              });
+            };
+            probe.onerror = () => {
+              onDropImageOnCanvas({
+                dataUrl,
+                mimeType,
+                x: pt.x,
+                y: pt.y,
+                naturalWidth: 240,
+                naturalHeight: 160,
+                targetImageId,
+              });
+            };
+            probe.src = dataUrl;
+          };
+          reader.readAsDataURL(file);
+        }}
         onPointerDown={(e) => {
           if (isReadOnly) return;
           if (activeTool === "freehand") {
             const rect = e.currentTarget.getBoundingClientRect();
-            const px = (e.clientX - rect.left) / zoom;
-            const py = (e.clientY - rect.top) / zoom;
+            const pt = screenPointToPage(
+              e.clientX - rect.left,
+              e.clientY - rect.top,
+              page.width,
+              page.height,
+              page.rotation,
+              zoom
+            );
             setIsDrawingFreehand(true);
-            setFreehandPoints([{ x: px, y: py }]);
+            setFreehandPoints([pt]);
           }
         }}
         onClick={(e) => {
           if (isReadOnly) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const pt = screenPointToPage(
+            e.clientX - rect.left,
+            e.clientY - rect.top,
+            page.width,
+            page.height,
+            page.rotation,
+            zoom
+          );
+
+          // Geometric hit test before spawning any new element (prevents accidental overlapping text/image boxes)
+          const hit = pickElementAtPoint(page, pt.x, pt.y, selectedElementId, {
+            activeTool,
+            cycleBehind: e.altKey,
+          });
+
+          if (activeTool === "text") {
+            if (hit && hit.kind === "text") {
+              onSelectElement(hit.id);
+              setEditingTextId(hit.id);
+              return;
+            }
+            if (onCanvasPlaceTool) {
+              const clamped = clampToPage(pt, page.width, page.height, 12);
+              onCanvasPlaceTool(clamped.x, clamped.y, "text");
+              return;
+            }
+          }
+
           if (activeTool && activeTool !== "select" && activeTool !== "freehand" && onCanvasPlaceTool) {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const pdfX = Math.max(12, Math.min(page.width - 60, (e.clientX - rect.left) / zoom));
-            const pdfY = Math.max(12, Math.min(page.height - 30, (e.clientY - rect.top) / zoom));
-            onCanvasPlaceTool(pdfX, pdfY, activeTool);
+            if (activeTool === "image" && hit && hit.kind === "image") {
+              onSelectElement(hit.id);
+              return;
+            }
+            const clamped = clampToPage(pt, page.width, page.height, 12);
+            onCanvasPlaceTool(clamped.x, clamped.y, activeTool);
             return;
           }
-          onSelectElement(null);
+
+          onSelectElement(hit ? hit.id : null);
         }}
       >
-        {/* Cover deleted native text elements */}
+        {/* Cover deleted native elements (text, shapes, images) */}
         {originalDocument?.pages[activePageIndex]?.elements
-          .filter((orig) => orig.kind === "text" && !page.elements.some((e) => e.id === orig.id))
-          .map((deleted) => (
-            <div
-              key={`deleted_txt_${deleted.id}`}
-              className="absolute pointer-events-none"
-              style={{
-                left: `${deleted.bbox.x * zoom}px`,
-                top: `${deleted.bbox.y * zoom}px`,
-                width: `${(deleted.bbox.width + 4) * zoom}px`,
-                height: `${(deleted.bbox.height + 2) * zoom}px`,
-                backgroundColor: rgbToCss(page.background, "#ffffff"),
-                zIndex: 10,
-              }}
-            />
-          ))}
-
-        {/* Cover deleted native shape elements */}
-        {originalDocument?.pages[activePageIndex]?.elements
-          .filter((orig) => orig.kind === "shape" && !page.elements.some((e) => e.id === orig.id))
-          .map((deleted) => (
-            <div
-              key={`deleted_shp_${deleted.id}`}
-              className="absolute pointer-events-none"
-              style={{
-                left: `${deleted.bbox.x * zoom}px`,
-                top: `${deleted.bbox.y * zoom}px`,
-                width: `${deleted.bbox.width * zoom}px`,
-                height: `${deleted.bbox.height * zoom}px`,
-                backgroundColor: rgbToCss(page.background, "#ffffff"),
-                zIndex: 10,
-              }}
-            />
-          ))}
+          .filter(
+            (orig) =>
+              (orig.kind === "text" || orig.kind === "shape" || orig.kind === "image") &&
+              !page.elements.some((e) => e.id === orig.id)
+          )
+          .map((deleted) => {
+            const padW = deleted.kind === "text" ? 4 : 0;
+            const padH = deleted.kind === "text" ? 2 : 0;
+            const sr = toScreenRect(
+              {
+                x: deleted.bbox.x,
+                y: deleted.bbox.y,
+                width: deleted.bbox.width + padW,
+                height: deleted.bbox.height + padH,
+              },
+              page
+            );
+            return (
+              <div
+                key={`deleted_${deleted.kind}_${deleted.id}`}
+                className="absolute pointer-events-none"
+                style={{
+                  left: `${sr.x}px`,
+                  top: `${sr.y}px`,
+                  width: `${sr.width}px`,
+                  height: `${sr.height}px`,
+                  backgroundColor: sampleBackdropCss(deleted.bbox, page, deleted.zIndex, deleted.id),
+                  zIndex: 10,
+                }}
+              />
+            );
+          })}
 
         {/* Live Document Branding Preview (Border, Watermark, Header, Footer, Logo) */}
         {branding?.pageBorder?.enabled && (
@@ -549,46 +915,52 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
         {/* Render Tables Overlay */}
         {page.tables?.map((tbl) => {
+          const sr = toScreenRect(tbl.bbox, page);
           const isSelected = !isReadOnly && tbl.id === selectedElementId;
           return (
             <div
               key={tbl.id}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                if (!isReadOnly) onSelectElement(tbl.id);
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!isReadOnly) onSelectElement(tbl.id);
-              }}
-              className={`absolute transition-all ${
-                !isReadOnly ? "cursor-pointer" : ""
-              } ${
+              className={`pointer-events-none absolute transition-all ${
                 isSelected
-                  ? "border-2 border-emerald-400 bg-emerald-500/15 ring-2 ring-emerald-300 shadow-lg"
-                  : "border border-dashed border-emerald-500/30 hover:border-emerald-400 hover:bg-emerald-500/10"
+                  ? "border-2 border-emerald-400 bg-emerald-500/10 ring-2 ring-emerald-300 shadow-lg"
+                  : "border border-dashed border-emerald-500/30"
               }`}
               style={{
-                left: `${tbl.bbox.x * zoom}px`,
-                top: `${tbl.bbox.y * zoom}px`,
-                width: `${tbl.bbox.width * zoom}px`,
-                height: `${tbl.bbox.height * zoom}px`,
+                left: `${sr.x}px`,
+                top: `${sr.y}px`,
+                width: `${sr.width}px`,
+                height: `${sr.height}px`,
                 zIndex: isSelected ? 35 : 15,
               }}
               title={`Table: ${tbl.rowCount || tbl.rows.length} rows × ${tbl.colCount || tbl.columns.length} columns`}
             >
-              <div className="pointer-events-none absolute -top-5 left-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow">
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  if (!isReadOnly) onSelectElement(tbl.id);
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isReadOnly) onSelectElement(tbl.id);
+                }}
+                className={`pointer-events-auto absolute -top-5 left-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow hover:bg-emerald-500 ${
+                  !isReadOnly ? "cursor-pointer" : ""
+                }`}
+              >
                 Table ({tbl.rowCount || tbl.rows.length}×{tbl.colCount || tbl.columns.length})
-              </div>
+              </button>
             </div>
           );
         })}
 
         {/* Render Vector Shapes Overlay */}
         {page.elements
-          .filter((e) => e.kind === "shape")
+          .filter((e) => e.kind === "shape" && e.visible !== false)
           .map((el) => {
             const shape = el as PDFShapeElement;
+            const effBbox = getEffectiveBbox(shape);
+            const sr = toScreenRect(effBbox, page);
             const isSelected = !isReadOnly && shape.id === selectedElementId;
             const isAdded = shape.origin === "added";
 
@@ -604,52 +976,89 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                   origShape.stroke?.r !== shape.stroke?.r ||
                   origShape.stroke?.g !== shape.stroke?.g ||
                   origShape.stroke?.b !== shape.stroke?.b ||
-                  Math.abs(origShape.bbox.x - shape.bbox.x) > 0.5 ||
-                  Math.abs(origShape.bbox.y - shape.bbox.y) > 0.5 ||
-                  Math.abs(origShape.bbox.width - shape.bbox.width) > 0.5 ||
-                  Math.abs(origShape.bbox.height - shape.bbox.height) > 0.5)
+                  Math.abs(origShape.bbox.x - effBbox.x) > 0.5 ||
+                  Math.abs(origShape.bbox.y - effBbox.y) > 0.5 ||
+                  Math.abs(origShape.bbox.width - effBbox.width) > 0.5 ||
+                  Math.abs(origShape.bbox.height - effBbox.height) > 0.5)
             );
 
             const wasShapeMoved = Boolean(
               origShape &&
-                (Math.abs(origShape.bbox.x - shape.bbox.x) > 0.5 ||
-                  Math.abs(origShape.bbox.y - shape.bbox.y) > 0.5)
+                (Math.abs(origShape.bbox.x - effBbox.x) > 0.5 ||
+                  Math.abs(origShape.bbox.y - effBbox.y) > 0.5)
             );
+
+            const origSr = origShape ? toScreenRect(origShape.bbox, page) : null;
+            const shouldDrawLineSvg =
+              (shape.shapeType === "line" || shape.shapeType === "arrow") &&
+              (isAdded || isShapeModified);
+
+            // Compute exact SVG line endpoints inside the element's screen box
+            let lineCoords: { x1: number; y1: number; x2: number; y2: number } | null = null;
+            if (shouldDrawLineSvg) {
+              if (shape.lineEndpoints) {
+                const dx = effBbox.x - shape.bbox.x;
+                const dy = effBbox.y - shape.bbox.y;
+                const p1 = pagePointToScreen(
+                  shape.lineEndpoints.x1 + dx,
+                  shape.lineEndpoints.y1 + dy,
+                  page.width,
+                  page.height,
+                  page.rotation,
+                  zoom
+                );
+                const p2 = pagePointToScreen(
+                  shape.lineEndpoints.x2 + dx,
+                  shape.lineEndpoints.y2 + dy,
+                  page.width,
+                  page.height,
+                  page.rotation,
+                  zoom
+                );
+                lineCoords = { x1: p1.x - sr.x, y1: p1.y - sr.y, x2: p2.x - sr.x, y2: p2.y - sr.y };
+              } else if (sr.height > sr.width) {
+                lineCoords = { x1: sr.width / 2, y1: 0, x2: sr.width / 2, y2: sr.height };
+              } else {
+                lineCoords = { x1: 0, y1: sr.height / 2, x2: sr.width, y2: sr.height / 2 };
+              }
+            }
 
             return (
               <React.Fragment key={shape.id}>
-                {wasShapeMoved && origShape && (
+                {wasShapeMoved && origSr && origShape && (
                   <div
                     className="pointer-events-none absolute"
                     style={{
-                      left: `${origShape.bbox.x * zoom}px`,
-                      top: `${origShape.bbox.y * zoom}px`,
-                      width: `${origShape.bbox.width * zoom}px`,
-                      height: `${origShape.bbox.height * zoom}px`,
-                      backgroundColor: rgbToCss(page.background, "#ffffff"),
+                      left: `${origSr.x}px`,
+                      top: `${origSr.y}px`,
+                      width: `${origSr.width}px`,
+                      height: `${origSr.height}px`,
+                      backgroundColor: sampleBackdropCss(origShape.bbox, page, origShape.zIndex, origShape.id),
                       zIndex: 10,
                     }}
                   />
                 )}
                 <div
                   onPointerDown={(e) => {
+                    if (shape.locked) return;
                     e.stopPropagation();
                     if (!isReadOnly) handlePointerDown(e, shape);
                   }}
                   onClick={(e) => {
+                    if (shape.locked || e.altKey) return;
                     e.stopPropagation();
                     if (!isReadOnly) onSelectElement(shape.id);
                   }}
                   className={`absolute transition-shadow ${
-                    !isReadOnly ? "cursor-move" : ""
+                    !isReadOnly && !shape.locked ? "cursor-move" : ""
                   } ${isSelected ? "ring-2 ring-cyan-400 shadow-lg" : ""} ${
                     shape.shapeType === "ellipse" ? "rounded-full" : ""
                   }`}
                   style={{
-                    left: `${shape.bbox.x * zoom}px`,
-                    top: `${shape.bbox.y * zoom}px`,
-                    width: `${shape.bbox.width * zoom}px`,
-                    height: `${shape.bbox.height * zoom}px`,
+                    left: `${sr.x}px`,
+                    top: `${sr.y}px`,
+                    width: `${Math.max(4, sr.width)}px`,
+                    height: `${Math.max(4, sr.height)}px`,
                     backgroundColor:
                       shape.shapeType === "line" || shape.shapeType === "arrow"
                         ? "transparent"
@@ -672,26 +1081,25 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                         : `${(shape.lineWidth || 1) * zoom}px`,
                     borderStyle: isSelected ? "dashed" : shape.stroke ? "solid" : "none",
                     zIndex: isSelected ? 40 : shape.zIndex,
-                    pointerEvents: shape.role === "background" && !isSelected ? "none" : "auto",
+                    pointerEvents:
+                      (shape.role === "background" && !isSelected) || shape.locked
+                        ? "none"
+                        : "auto",
                   }}
                 >
-                  {(shape.shapeType === "line" || shape.shapeType === "arrow") && (
-                    <svg className="h-full w-full overflow-visible">
+                  {shouldDrawLineSvg && lineCoords && (
+                    <svg className="h-full w-full overflow-visible pointer-events-none">
                       <line
-                        x1={0}
-                        y1={(shape.bbox.height * zoom) / 2}
-                        x2={shape.bbox.width * zoom}
-                        y2={(shape.bbox.height * zoom) / 2}
+                        x1={lineCoords.x1}
+                        y1={lineCoords.y1}
+                        x2={lineCoords.x2}
+                        y2={lineCoords.y2}
                         stroke={rgbToCss(shape.stroke || shape.fill, "#0ea5e9")}
                         strokeWidth={(shape.lineWidth || 2) * zoom}
                       />
                       {shape.shapeType === "arrow" && (
                         <polyline
-                          points={`${shape.bbox.width * zoom - 8 * zoom},${
-                            (shape.bbox.height * zoom) / 2 - 5 * zoom
-                          } ${shape.bbox.width * zoom},${(shape.bbox.height * zoom) / 2} ${
-                            shape.bbox.width * zoom - 8 * zoom
-                          },${(shape.bbox.height * zoom) / 2 + 5 * zoom}`}
+                          points={`${lineCoords.x2 - 8 * zoom},${lineCoords.y2 - 5 * zoom} ${lineCoords.x2},${lineCoords.y2} ${lineCoords.x2 - 8 * zoom},${lineCoords.y2 + 5 * zoom}`}
                           fill="none"
                           stroke={rgbToCss(shape.stroke || shape.fill, "#0ea5e9")}
                           strokeWidth={(shape.lineWidth || 2) * zoom}
@@ -707,57 +1115,95 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
         {/* Render Images Overlay */}
         {page.elements
-          .filter((e) => e.kind === "image")
+          .filter((e) => e.kind === "image" && e.visible !== false)
           .map((el) => {
             const img = el as PDFImageElement;
+            const effBbox = getEffectiveBbox(img);
+            const sr = toScreenRect(effBbox, page);
             const isSelected = !isReadOnly && img.id === selectedElementId;
+            const origImg = originalDocument?.pages[activePageIndex]?.elements.find(
+              (e) => e.id === img.id && e.kind === "image"
+            ) as PDFImageElement | undefined;
+            const wasImageMovedOrResized = Boolean(
+              origImg &&
+                (Math.abs(origImg.bbox.x - effBbox.x) > 0.5 ||
+                  Math.abs(origImg.bbox.y - effBbox.y) > 0.5 ||
+                  Math.abs(origImg.bbox.width - effBbox.width) > 0.5 ||
+                  Math.abs(origImg.bbox.height - effBbox.height) > 0.5 ||
+                  (origImg.rotation || 0) !== (img.rotation || 0))
+            );
             const isReplacedOrAdded =
-              img.origin === "added" || Boolean(img.assetId) || Boolean(img.imageData);
+              img.origin === "added" || Boolean(img.replaced) || Boolean(img.assetId);
+            const shouldRenderImageOverlay =
+              Boolean(img.imageData) && (isReplacedOrAdded || wasImageMovedOrResized);
+            const origSr = origImg ? toScreenRect(origImg.bbox, page) : null;
+            const flipH = Boolean(img.flipH || img.flipHorizontal);
+            const flipV = Boolean(img.flipV || img.flipVertical);
 
             return (
-              <div
-                key={img.id}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  if (!isReadOnly) handlePointerDown(e, img);
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isReadOnly) onSelectElement(img.id);
-                }}
-                className={`absolute ${!isReadOnly ? "cursor-move" : ""} ${
-                  isSelected ? "ring-2 ring-cyan-400 shadow-lg" : ""
-                }`}
-                style={{
-                  left: `${img.bbox.x * zoom}px`,
-                  top: `${img.bbox.y * zoom}px`,
-                  width: `${img.bbox.width * zoom}px`,
-                  height: `${img.bbox.height * zoom}px`,
-                  transform: `rotate(${img.rotation || 0}deg) scaleX(${img.flipH ? -1 : 1}) scaleY(${
-                    img.flipV ? -1 : 1
-                  })`,
-                  zIndex: isSelected ? 42 : img.zIndex,
-                }}
-              >
-                {isReplacedOrAdded && img.imageData ? (
-                  <img
-                    src={img.imageData}
-                    alt="PDF Asset"
-                    className="h-full w-full object-contain pointer-events-none"
+              <React.Fragment key={img.id}>
+                {wasImageMovedOrResized && origSr && origImg && (
+                  <div
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: `${origSr.x}px`,
+                      top: `${origSr.y}px`,
+                      width: `${origSr.width}px`,
+                      height: `${origSr.height}px`,
+                      backgroundColor: sampleBackdropCss(origImg.bbox, page, origImg.zIndex, origImg.id),
+                      zIndex: 10,
+                    }}
                   />
-                ) : isSelected ? (
-                  <div className="h-full w-full border-2 border-dashed border-cyan-400 bg-cyan-500/10" />
-                ) : null}
-                {isSelected && renderResizeHandles(img)}
-              </div>
+                )}
+                <div
+                  onPointerDown={(e) => {
+                    if (img.locked) return;
+                    e.stopPropagation();
+                    if (!isReadOnly) handlePointerDown(e, img);
+                  }}
+                  onClick={(e) => {
+                    if (img.locked || e.altKey) return;
+                    e.stopPropagation();
+                    if (!isReadOnly) onSelectElement(img.id);
+                  }}
+                  className={`absolute ${!isReadOnly && !img.locked ? "cursor-move" : ""} ${
+                    isSelected ? "ring-2 ring-cyan-400 shadow-lg" : ""
+                  }`}
+                  style={{
+                    left: `${sr.x}px`,
+                    top: `${sr.y}px`,
+                    width: `${sr.width}px`,
+                    height: `${sr.height}px`,
+                    opacity: img.opacity ?? 1,
+                    transform: `rotate(${(img.rotation || 0) + page.rotation}deg) scaleX(${
+                      flipH ? -1 : 1
+                    }) scaleY(${flipV ? -1 : 1})`,
+                    zIndex: isSelected ? 42 : img.zIndex,
+                    pointerEvents: img.locked ? "none" : "auto",
+                  }}
+                >
+                  {shouldRenderImageOverlay ? (
+                    <img
+                      src={img.imageData}
+                      alt="PDF Asset"
+                      className="h-full w-full object-contain pointer-events-none"
+                    />
+                  ) : isSelected ? (
+                    <div className="h-full w-full border-2 border-dashed border-cyan-400 bg-cyan-500/10" />
+                  ) : null}
+                  {isSelected && renderResizeHandles(img)}
+                </div>
+              </React.Fragment>
             );
           })}
 
         {/* Render Text Elements Overlay */}
         {page.elements
-          .filter((e) => e.kind === "text")
+          .filter((e) => e.kind === "text" && e.visible !== false)
           .map((el) => {
             const txt = el as PDFTextElement;
+            const effBbox = getEffectiveBbox(txt);
+            const sr = toScreenRect(effBbox, page);
             const isSelected = !isReadOnly && txt.id === selectedElementId;
             const isEditing = !isReadOnly && txt.id === editingTextId;
             const isAddedOrOcr = txt.origin === "added" || txt.origin === "ocr";
@@ -770,8 +1216,8 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
             const wasMoved = Boolean(
               origText &&
-                (Math.abs(origText.bbox.x - txt.bbox.x) > 0.5 ||
-                  Math.abs(origText.bbox.y - txt.bbox.y) > 0.5)
+                (Math.abs(origText.bbox.x - effBbox.x) > 0.5 ||
+                  Math.abs(origText.bbox.y - effBbox.y) > 0.5)
             );
 
             const isTextModified = Boolean(
@@ -792,6 +1238,11 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
             );
 
             const shouldRenderTextVisually = isAddedOrOcr || isTextModified || isEditing;
+            const overflowInfo =
+              (isTextModified || isEditing) && origText
+                ? detectTextOverflow(txt, origText.bbox)
+                : null;
+            const origSr = origText ? toScreenRect(origText.bbox, page) : null;
 
             const displayLines = (txt.text || "").split("\n").map((line, idx) => {
               if (txt.listStyle === "bullet" && line.trim() && !line.trim().startsWith("•")) {
@@ -805,15 +1256,15 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
             return (
               <React.Fragment key={txt.id}>
-                {wasMoved && origText && (
+                {wasMoved && origSr && origText && (
                   <div
                     className="pointer-events-none absolute"
                     style={{
-                      left: `${origText.bbox.x * zoom}px`,
-                      top: `${origText.bbox.y * zoom}px`,
-                      width: `${(origText.bbox.width + 4) * zoom}px`,
-                      height: `${(origText.bbox.height + 2) * zoom}px`,
-                      backgroundColor: rgbToCss(page.background, "#ffffff"),
+                      left: `${origSr.x}px`,
+                      top: `${origSr.y}px`,
+                      width: `${origSr.width + 4 * zoom}px`,
+                      height: `${origSr.height + 2 * zoom}px`,
+                      backgroundColor: sampleBackdropCss(origText.bbox, page, origText.zIndex, origText.id),
                       zIndex: 10,
                     }}
                   />
@@ -821,19 +1272,22 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
                 <div
                   onPointerDown={(e) => {
+                    if (txt.locked) return;
                     e.stopPropagation();
                     if (!isReadOnly) handlePointerDown(e, txt);
                   }}
                   onClick={(e) => {
+                    if (txt.locked || e.altKey) return;
                     e.stopPropagation();
                     if (!isReadOnly) onSelectElement(txt.id);
                   }}
                   onDoubleClick={(e) => {
+                    if (txt.locked) return;
                     e.stopPropagation();
                     if (!isReadOnly) setEditingTextId(txt.id);
                   }}
                   className={`absolute flex items-start whitespace-pre transition-colors ${
-                    !isReadOnly ? "cursor-text" : ""
+                    !isReadOnly && !txt.locked ? "cursor-text" : ""
                   } ${
                     isSelected
                       ? "rounded border border-dashed border-cyan-400 bg-cyan-400/15 ring-1 ring-cyan-300"
@@ -842,10 +1296,10 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                       : "hover:bg-cyan-500/10"
                   }`}
                   style={{
-                    left: `${txt.bbox.x * zoom}px`,
-                    top: `${txt.bbox.y * zoom}px`,
-                    minWidth: `${Math.max(txt.bbox.width, 10) * zoom}px`,
-                    minHeight: `${txt.fontSize * 1.2 * zoom}px`,
+                    left: `${sr.x}px`,
+                    top: `${sr.y}px`,
+                    minWidth: `${Math.max(sr.width, 10 * zoom)}px`,
+                    minHeight: `${Math.max(sr.height, txt.fontSize * 1.2 * zoom)}px`,
                     fontFamily: txt.fontFamily || "Helvetica, sans-serif",
                     fontSize: `${txt.fontSize * zoom}px`,
                     fontWeight: txt.fontWeight === "bold" ? "bold" : "normal",
@@ -860,7 +1314,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                     backgroundColor: txt.highlightColor
                       ? rgbToCss(txt.highlightColor)
                       : isTextModified && !wasMoved
-                      ? rgbToCss(page.background, "#ffffff")
+                      ? sampleBackdropCss(origText ? origText.bbox : effBbox, page, txt.zIndex, txt.id)
                       : "transparent",
                     color: shouldRenderTextVisually
                       ? rgbToCss(txt.color, "#000000")
@@ -868,6 +1322,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                     textAlign: txt.alignment || "left",
                     lineHeight: txt.lineHeight ? `${txt.lineHeight * zoom}px` : 1.2,
                     zIndex: isSelected || isEditing ? 50 : txt.zIndex,
+                    pointerEvents: txt.locked ? "none" : "auto",
                   }}
                 >
                   {isEditing ? (
@@ -899,6 +1354,19 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                       {displayLines.join("\n")}
                     </span>
                   )}
+                  {overflowInfo?.overflows && isSelected && (
+                    <div
+                      className="pointer-events-none absolute -top-5 right-0 rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-slate-950 shadow whitespace-nowrap"
+                      title={`Text width (~${overflowInfo.estimatedWidth}pt) exceeds original bounds (${overflowInfo.availableWidth}pt)`}
+                    >
+                      Overflow ({Math.round(overflowInfo.ratio * 100)}%)
+                    </div>
+                  )}
+                  {txt.origin === "ocr" && isSelected && (
+                    <div className="pointer-events-none absolute -top-5 left-0 rounded bg-violet-600 px-1.5 py-0.5 text-[9px] font-bold text-white shadow whitespace-nowrap">
+                      OCR {Math.round((txt.confidence || 0) * 100)}%
+                    </div>
+                  )}
                   {isSelected && !isEditing && renderResizeHandles(txt)}
                 </div>
               </React.Fragment>
@@ -907,9 +1375,11 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
         {/* Render Overlay & Annotation Layer (Distinct from Native PDF Content) */}
         {page.elements
-          .filter((e) => e.kind === "annotation")
+          .filter((e) => e.kind === "annotation" && e.visible !== false)
           .map((el) => {
             const ann = el as PDFAnnotationElement;
+            const effBbox = getEffectiveBbox(ann);
+            const sr = toScreenRect(effBbox, page);
             const isSelected = !isReadOnly && ann.id === selectedElementId;
             const colorCss = rgbToCss(ann.color, "#f59e0b");
 
@@ -917,22 +1387,25 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
               <div
                 key={ann.id}
                 onPointerDown={(e) => {
+                  if (ann.locked) return;
                   e.stopPropagation();
                   if (!isReadOnly) handlePointerDown(e, ann);
                 }}
                 onClick={(e) => {
+                  if (ann.locked || e.altKey) return;
                   e.stopPropagation();
                   if (!isReadOnly) onSelectElement(ann.id);
                 }}
-                className={`absolute ${!isReadOnly ? "cursor-move" : ""} ${
+                className={`absolute ${!isReadOnly && !ann.locked ? "cursor-move" : ""} ${
                   isSelected ? "ring-2 ring-amber-400 shadow-lg" : ""
                 }`}
                 style={{
-                  left: `${ann.bbox.x * zoom}px`,
-                  top: `${ann.bbox.y * zoom}px`,
-                  width: `${ann.bbox.width * zoom}px`,
-                  height: `${ann.bbox.height * zoom}px`,
+                  left: `${sr.x}px`,
+                  top: `${sr.y}px`,
+                  width: `${sr.width}px`,
+                  height: `${sr.height}px`,
                   zIndex: isSelected ? 65 : ann.zIndex,
+                  pointerEvents: ann.locked ? "none" : "auto",
                 }}
                 title={`Annotation (${ann.annotationType})${
                   ann.authorName ? ` by ${ann.authorName}` : ""
@@ -1055,6 +1528,42 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
             );
           })}
 
+        {/* Active Snap-to-Alignment Guides */}
+        {snapGuides && !isReadOnly && (
+          <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 90 }}>
+            {snapGuides.x !== undefined && (() => {
+              const p1 = pagePointToScreen(snapGuides.x, 0, page.width, page.height, page.rotation, zoom);
+              const p2 = pagePointToScreen(snapGuides.x, page.height, page.width, page.height, page.rotation, zoom);
+              return (
+                <line
+                  x1={p1.x}
+                  y1={p1.y}
+                  x2={p2.x}
+                  y2={p2.y}
+                  stroke="#22d3ee"
+                  strokeWidth={1}
+                  strokeDasharray="4 3"
+                />
+              );
+            })()}
+            {snapGuides.y !== undefined && (() => {
+              const p1 = pagePointToScreen(0, snapGuides.y, page.width, page.height, page.rotation, zoom);
+              const p2 = pagePointToScreen(page.width, snapGuides.y, page.width, page.height, page.rotation, zoom);
+              return (
+                <line
+                  x1={p1.x}
+                  y1={p1.y}
+                  x2={p2.x}
+                  y2={p2.y}
+                  stroke="#22d3ee"
+                  strokeWidth={1}
+                  strokeDasharray="4 3"
+                />
+              );
+            })()}
+          </svg>
+        )}
+
         {/* Active Freehand Stroke Preview */}
         {isDrawingFreehand && freehandPoints.length >= 2 && (
           <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 80 }}>
@@ -1071,19 +1580,23 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
 
         {/* Render Interactive AcroForm Fields Layer */}
         {page.elements
-          .filter((e) => e.kind === "formField")
+          .filter((e) => e.kind === "formField" && e.visible !== false)
           .map((el) => {
             const fld = el as PDFFormFieldElement;
+            const effBbox = getEffectiveBbox(fld);
+            const sr = toScreenRect(effBbox, page);
             const isSelected = !isReadOnly && fld.id === selectedElementId;
 
             return (
               <div
                 key={fld.id}
                 onPointerDown={(e) => {
+                  if (fld.locked) return;
                   e.stopPropagation();
                   if (!isReadOnly) handlePointerDown(e, fld);
                 }}
                 onClick={(e) => {
+                  if (fld.locked || e.altKey) return;
                   e.stopPropagation();
                   if (!isReadOnly) onSelectElement(fld.id);
                 }}
@@ -1093,12 +1606,13 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                     : "border-indigo-400/70 bg-indigo-50/85 hover:border-violet-500"
                 }`}
                 style={{
-                  left: `${fld.bbox.x * zoom}px`,
-                  top: `${fld.bbox.y * zoom}px`,
-                  width: `${fld.bbox.width * zoom}px`,
-                  height: `${fld.bbox.height * zoom}px`,
+                  left: `${sr.x}px`,
+                  top: `${sr.y}px`,
+                  width: `${sr.width}px`,
+                  height: `${sr.height}px`,
                   fontSize: `${(fld.fontSize || 10) * zoom}px`,
                   zIndex: isSelected ? 70 : fld.zIndex,
+                  pointerEvents: fld.locked ? "none" : "auto",
                 }}
                 title={`Form Field: ${fld.label || fld.fieldName}${fld.required ? " (Required)" : ""}`}
               >
@@ -1146,13 +1660,136 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
               </div>
             );
           })}
+        {/* Context-Sensitive Floating Quick-Toolbar above selected element */}
+        {!isReadOnly && selectedElementId && !editingTextId && (() => {
+          const sel = page.elements.find((e) => e.id === selectedElementId && e.visible !== false);
+          if (!sel) return null;
+          const sr = toScreenRect(getEffectiveBbox(sel), page);
+          const barTop = Math.max(6, sr.y - 34);
+          const barLeft = Math.max(6, Math.min(viewportWidth - 220, sr.x));
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/95 px-1.5 py-1 text-[10px] font-semibold text-slate-200 shadow-2xl backdrop-blur"
+              style={{ left: `${barLeft}px`, top: `${barTop}px`, zIndex: 98 }}
+            >
+              {sel.kind === "text" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditingTextId(sel.id)}
+                    className="rounded px-1.5 py-0.5 text-cyan-300 hover:bg-slate-800"
+                    title="Edit text inline"
+                  >
+                    Edit
+                  </button>
+                  {onQuickUpdateText && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onQuickUpdateText(sel.id, {
+                            fontSize: Math.max(6, Math.round(((sel as PDFTextElement).fontSize || 12) - 1)),
+                          })
+                        }
+                        className="rounded px-1.5 py-0.5 hover:bg-slate-800"
+                        title="Decrease font size"
+                      >
+                        A-
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onQuickUpdateText(sel.id, {
+                            fontSize: Math.min(144, Math.round(((sel as PDFTextElement).fontSize || 12) + 1)),
+                          })
+                        }
+                        className="rounded px-1.5 py-0.5 hover:bg-slate-800"
+                        title="Increase font size"
+                      >
+                        A+
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onQuickUpdateText(sel.id, {
+                            fontWeight: (sel as PDFTextElement).fontWeight === "bold" ? "normal" : "bold",
+                          })
+                        }
+                        className={`rounded px-1.5 py-0.5 font-bold hover:bg-slate-800 ${
+                          (sel as PDFTextElement).fontWeight === "bold" ? "bg-cyan-500/25 text-cyan-300" : ""
+                        }`}
+                        title="Toggle Bold"
+                      >
+                        B
+                      </button>
+                    </>
+                  )}
+                  <span className="mx-0.5 h-3 w-px bg-slate-700" />
+                </>
+              )}
+              {onQuickDuplicate && (
+                <button
+                  type="button"
+                  onClick={() => onQuickDuplicate(sel.id)}
+                  className="rounded px-1.5 py-0.5 hover:bg-slate-800"
+                  title="Duplicate (Ctrl+D)"
+                >
+                  Dup
+                </button>
+              )}
+              {onQuickToggleLock && (
+                <button
+                  type="button"
+                  onClick={() => onQuickToggleLock(sel.id)}
+                  className="rounded px-1.5 py-0.5 hover:bg-slate-800"
+                  title="Lock element"
+                >
+                  {sel.locked ? "Unlock" : "Lock"}
+                </button>
+              )}
+              {onQuickDelete && (
+                <button
+                  type="button"
+                  onClick={() => onQuickDelete(sel.id)}
+                  className="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/20"
+                  title="Delete (Del)"
+                >
+                  Del
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   };
 
   return (
     <main
-      className="relative flex flex-1 items-center justify-center overflow-auto bg-slate-950 p-6"
+      ref={scrollContainerRef}
+      className={`relative flex flex-1 items-center justify-center overflow-auto bg-slate-950 p-6 ${
+        isSpaceHeld ? (panState ? "cursor-grabbing" : "cursor-grab") : ""
+      }`}
+      onPointerDown={(e) => {
+        if (isSpaceHeld && scrollContainerRef.current) {
+          e.preventDefault();
+          setPanState({
+            startX: e.clientX,
+            startY: e.clientY,
+            scrollLeft: scrollContainerRef.current.scrollLeft,
+            scrollTop: scrollContainerRef.current.scrollTop,
+          });
+        }
+      }}
+      onWheel={(e) => {
+        if ((e.ctrlKey || e.metaKey) && onZoomChange) {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.1 : -0.1;
+          onZoomChange(Math.round(Math.max(0.4, Math.min(2.5, zoom + delta)) * 100) / 100);
+        }
+      }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
