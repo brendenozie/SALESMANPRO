@@ -551,6 +551,15 @@ export const COMPANY_PORTFOLIO_SECTIONS: AuthenticSectionDefinition[] = [
     defaultContent: { title: "Our Mission & Vision" },
   },
   {
+    id: "team-section",
+    name: "Founders & Leadership Team",
+    component: "TeamSection",
+    type: "custom",
+    category: "content",
+    editableProps: ["founderName", "founderQuote"],
+    defaultContent: { title: "Meet the Founders" },
+  },
+  {
     id: "programs-causes",
     name: "Flagship Programs & Projects",
     component: "ProgramsCausesSection",

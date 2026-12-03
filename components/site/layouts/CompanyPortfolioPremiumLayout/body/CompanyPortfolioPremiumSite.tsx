@@ -140,9 +140,52 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
     </>
   );
 
+  // Ensure existing CompanyPortfolioPremium sites whose saved sections predate team-section
+  // still render TeamSection unless explicitly added/hidden in Website Builder.
+  const effectiveSections = React.useMemo(() => {
+    const sections = pageData?.sections;
+    if (!Array.isArray(sections) || sections.length === 0) return sections;
+
+    const hasTeamSection = sections.some((sec: any) => {
+      const id = String(sec?.id || '').toLowerCase();
+      const comp = String(sec?.component || '').toLowerCase();
+      return (
+        id === 'team-section' ||
+        id === 'company-portfolio-team-section' ||
+        comp === 'teamsection'
+      );
+    });
+
+    if (hasTeamSection) return sections;
+
+    const next = [...sections];
+    const aboutIdx = next.findIndex((sec: any) => {
+      const id = String(sec?.id || '').toLowerCase();
+      const comp = String(sec?.component || '').toLowerCase();
+      return (
+        id.includes('about-spotlight') ||
+        id.includes('about-us-spotlight') ||
+        comp === 'aboutusspotlight'
+      );
+    });
+
+    const teamEntry = {
+      id: 'team-section',
+      component: 'TeamSection',
+      visible: true,
+    };
+
+    if (aboutIdx !== -1) {
+      next.splice(aboutIdx + 1, 0, teamEntry);
+    } else {
+      next.push(teamEntry);
+    }
+    return next;
+  }, [pageData?.sections]);
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 font-sans selection:bg-amber-500 selection:text-black">
-      <ThemeSectionContainer sections={pageData?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
+      <ThemeSectionContainer sections={effectiveSections} sectionMap={sectionMap} staticFallback={staticFallback} />
     </div>
   );
 }
