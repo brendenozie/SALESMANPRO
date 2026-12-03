@@ -1356,6 +1356,145 @@ export default function PDFEditorClient({
     }
   };
 
+  // Batch OCR All Scanned Pages (or all pages if none flagged) with progress feedback
+  const handleRunOCRAllPages = async (language = "eng") => {
+    if (!history || !projectId || projectId === "default") return;
+    try {
+      setIsOcrRunning(true);
+      const scannedIndices = history.doc.pages
+        .map((p, idx) => (p.isScanned ? idx : -1))
+        .filter((idx) => idx >= 0);
+      const targetIndices =
+        scannedIndices.length > 0 ? scannedIndices : history.doc.pages.map((_, idx) => idx);
+
+      // Load original PDF once via pdfjs to render each page cleanly offscreen at 2x DPI
+      let pdfJsDoc: any = null;
+      try {
+        let bytes = uploadedPdfBytes;
+        if (!bytes) {
+          const binRes = await fetch(`/api/pdf/projects/${projectId}?binary=original`);
+          if (binRes.ok) bytes = new Uint8Array(await binRes.arrayBuffer());
+        }
+        if (bytes) {
+          const pdfjsLib: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+          pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice(), useSystemFonts: true }).promise;
+        }
+      } catch {
+        // Non-fatal: route falls back to stream extraction
+      }
+
+      let curRev = projectRevision;
+      let latestDoc = history.doc;
+      let totalLines = 0;
+
+      for (let i = 0; i < targetIndices.length; i++) {
+        const pIdx = targetIndices[i];
+        toast.loading(`Scanning page ${i + 1} of ${targetIndices.length}...`, { id: "ocr_batch" });
+        let imageBase64: string | undefined;
+        if (pdfJsDoc && pIdx < pdfJsDoc.numPages) {
+          try {
+            const jsPage = await pdfJsDoc.getPage(pIdx + 1);
+            const vp = jsPage.getViewport({ scale: 2.0, rotation: latestDoc.pages[pIdx]?.rotation || 0 });
+            const offCanvas = document.createElement("canvas");
+            offCanvas.width = Math.floor(vp.width);
+            offCanvas.height = Math.floor(vp.height);
+            const ctx = offCanvas.getContext("2d", { alpha: false });
+            if (ctx) {
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+              await jsPage.render({ canvasContext: ctx, viewport: vp }).promise;
+              imageBase64 = offCanvas.toDataURL("image/png");
+            }
+          } catch {
+            // fallback
+          }
+        }
+
+        const res = await fetch(`/api/pdf/projects/${projectId}/ocr`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pageIndex: pIdx,
+            baseRevision: curRev,
+            imageBase64,
+            language,
+          }),
+        });
+        if (!res.ok) continue;
+        const json = await res.json();
+        const payload = json.data || json;
+        if (payload?.document) {
+          latestDoc = payload.document;
+          curRev = payload.revision ?? curRev + 1;
+          totalLines += payload.textElements?.length || 0;
+        }
+      }
+
+      pdfJsDoc?.destroy?.().catch?.(() => {});
+      setHistory(createHistory(latestDoc));
+      setProjectRevision(curRev);
+      toast.success(`Batch OCR complete: ${totalLines} lines across ${targetIndices.length} page(s)`, {
+        id: "ocr_batch",
+      });
+    } catch (err: any) {
+      toast.error(`Batch OCR failed: ${err.message}`, { id: "ocr_batch" });
+    } finally {
+      setIsOcrRunning(false);
+    }
+  };
+
+  // Batch Translate Entire Document (all pages in a single undoable batch)
+  const handleTranslateDocument = async (targetLanguage: string) => {
+    if (!history || !projectId || projectId === "default") {
+      toast.error("Save or open a PDF project first.");
+      return;
+    }
+    try {
+      setIsOcrRunning(true);
+      const totalPages = history.doc.pages.length;
+      const allOps: EditorOperation[] = [];
+      for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+        toast.loading(`Translating page ${pIdx + 1} of ${totalPages}...`, { id: "tr_batch" });
+        const res = await fetch(`/api/pdf/projects/${projectId}/ai`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            task: "translate",
+            targetLanguage,
+            pageIndex: pIdx,
+          }),
+        });
+        if (!res.ok) continue;
+        const json = await res.json();
+        const proposals = (json.proposals || json.data?.proposals || []) as Array<{
+          elementId?: string;
+          proposedText: string;
+        }>;
+        for (const p of proposals) {
+          if (p.elementId && p.proposedText) {
+            allOps.push(makeUpdate(history.doc, p.elementId, { text: p.proposedText }, "text"));
+          }
+        }
+      }
+      if (allOps.length > 0) {
+        applyOp({
+          type: "batch",
+          label: `Translate Document to ${targetLanguage} (${allOps.length})`,
+          operations: allOps,
+        });
+        toast.success(`Translated ${allOps.length} block(s) across ${totalPages} page(s) (Ctrl+Z to undo)`, {
+          id: "tr_batch",
+        });
+      } else {
+        toast("No translatable text changes returned.", { id: "tr_batch" });
+      }
+    } catch (err: any) {
+      toast.error(`Document translation failed: ${err.message}`, { id: "tr_batch" });
+    } finally {
+      setIsOcrRunning(false);
+    }
+  };
+
   // Export PDF and download
   const handleExport = async () => {
     if (!history) return;
@@ -1671,8 +1810,10 @@ export default function PDFEditorClient({
           projectId={projectId}
           activePageIndex={activePageIndex}
           onRunOCR={handleRunOCR}
+          onRunOCRAllPages={handleRunOCRAllPages}
           onRescanLayout={handleRescanLayout}
           onTranslatePage={handleTranslatePage}
+          onTranslateDocument={handleTranslateDocument}
           isOcrRunning={isOcrRunning}
           onRegisterCustomFont={handleRegisterCustomFont}
         />

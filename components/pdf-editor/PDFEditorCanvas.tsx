@@ -1132,10 +1132,19 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                   Math.abs(origImg.bbox.height - effBbox.height) > 0.5 ||
                   (origImg.rotation || 0) !== (img.rotation || 0))
             );
+            const hasCrop = Boolean(
+              img.crop &&
+                (img.crop.top > 0 || img.crop.right > 0 || img.crop.bottom > 0 || img.crop.left > 0)
+            );
             const isReplacedOrAdded =
               img.origin === "added" || Boolean(img.replaced) || Boolean(img.assetId);
             const shouldRenderImageOverlay =
-              Boolean(img.imageData) && (isReplacedOrAdded || wasImageMovedOrResized);
+              Boolean(img.imageData) && (isReplacedOrAdded || wasImageMovedOrResized || hasCrop);
+            const cropClipPath = hasCrop && img.crop
+              ? `inset(${Math.round(img.crop.top * 100)}% ${Math.round(img.crop.right * 100)}% ${Math.round(
+                  img.crop.bottom * 100
+                )}% ${Math.round(img.crop.left * 100)}%)`
+              : undefined;
             const origSr = origImg ? toScreenRect(origImg.bbox, page) : null;
             const flipH = Boolean(img.flipH || img.flipHorizontal);
             const flipV = Boolean(img.flipV || img.flipVertical);
@@ -1187,6 +1196,7 @@ export const PDFEditorCanvas: React.FC<PDFEditorCanvasProps> = ({
                       src={img.imageData}
                       alt="PDF Asset"
                       className="h-full w-full object-contain pointer-events-none"
+                      style={{ clipPath: cropClipPath }}
                     />
                   ) : isSelected ? (
                     <div className="h-full w-full border-2 border-dashed border-cyan-400 bg-cyan-500/10" />

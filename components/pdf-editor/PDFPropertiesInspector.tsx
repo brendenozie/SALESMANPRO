@@ -38,6 +38,7 @@ import {
   type FontDefinition,
 } from "@/lib/pdf-editor/engine/font-registry";
 import type { PDFVersionSnapshot } from "@/lib/pdf-editor/storage/project-storage";
+import { SignaturePadWidget } from "./SignaturePadWidget";
 import toast from "react-hot-toast";
 
 export interface PDFPropertiesInspectorProps {
@@ -81,8 +82,10 @@ export interface PDFPropertiesInspectorProps {
   projectId?: string;
   activePageIndex?: number;
   onRunOCR: (language?: string) => void;
+  onRunOCRAllPages?: (language?: string) => void;
   onRescanLayout?: () => void;
   onTranslatePage?: (targetLanguage: string, elementId?: string) => void;
+  onTranslateDocument?: (targetLanguage: string) => void;
   isOcrRunning?: boolean;
   onRegisterCustomFont?: (font: FontDefinition) => void;
 }
@@ -141,8 +144,10 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
   projectId,
   activePageIndex = 0,
   onRunOCR,
+  onRunOCRAllPages,
   onRescanLayout,
   onTranslatePage,
+  onTranslateDocument,
   isOcrRunning = false,
   onRegisterCustomFont,
 }) => {
@@ -1131,6 +1136,53 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
                   <span>Maintain Aspect Ratio</span>
                 </label>
 
+                {/* Live Image Cropping (Top / Bottom / Left / Right %) */}
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Crop Image (%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateImage(selectedElement.id, {
+                          crop: { top: 0, right: 0, bottom: 0, left: 0 },
+                        })
+                      }
+                      className="text-[10px] text-cyan-400 hover:underline"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["top", "bottom", "left", "right"] as const).map((edge) => {
+                      const img = selectedElement as PDFImageElement;
+                      const curCrop = img.crop || { top: 0, right: 0, bottom: 0, left: 0 };
+                      const pct = Math.round((curCrop[edge] || 0) * 100);
+                      return (
+                        <label key={edge} className="block text-[10px] text-slate-400">
+                          <span className="capitalize">{edge}: {pct}%</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={45}
+                            value={pct}
+                            onChange={(e) =>
+                              onUpdateImage(selectedElement.id, {
+                                crop: {
+                                  ...curCrop,
+                                  [edge]: Number(e.target.value) / 100,
+                                },
+                              })
+                            }
+                            className="mt-0.5 w-full accent-cyan-400"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-3 gap-1.5 text-xs">
                   <button
                     type="button"
@@ -1699,14 +1751,27 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
                   <option value="eng+fra">English + French</option>
                   <option value="eng+swa">English + Swahili</option>
                 </select>
-                <button
-                  onClick={() => onRunOCR(ocrLanguage)}
-                  disabled={isOcrRunning}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 p-2 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
-                >
-                  <LanguageIcon className="h-4 w-4" />
-                  <span>{isOcrRunning ? "Scanning..." : "Scan / Rescan Page OCR"}</span>
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => onRunOCR(ocrLanguage)}
+                    disabled={isOcrRunning}
+                    className="flex items-center justify-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/10 p-2 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
+                  >
+                    <LanguageIcon className="h-3.5 w-3.5" />
+                    <span>{isOcrRunning ? "Scanning..." : "OCR Page"}</span>
+                  </button>
+                  {onRunOCRAllPages && (
+                    <button
+                      type="button"
+                      onClick={() => onRunOCRAllPages(ocrLanguage)}
+                      disabled={isOcrRunning}
+                      className="rounded-lg border border-indigo-500/40 bg-indigo-600/20 p-2 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
+                      title="Run OCR across all scanned pages in this document"
+                    >
+                      OCR All Pages
+                    </button>
+                  )}
+                </div>
                 {onRescanLayout && (
                   <button
                     type="button"
@@ -1739,28 +1804,63 @@ export const PDFPropertiesInspector: React.FC<PDFPropertiesInspectorProps> = ({
                     <option value="Portuguese">Portuguese</option>
                     <option value="Chinese">Chinese (Simplified)</option>
                   </select>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1">
                     <button
                       type="button"
                       disabled={isOcrRunning}
                       onClick={() => onTranslatePage(translateTargetLang)}
-                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1.5 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
                     >
-                      Translate Page
+                      This Page
                     </button>
+                    {onTranslateDocument && (
+                      <button
+                        type="button"
+                        disabled={isOcrRunning}
+                        onClick={() => onTranslateDocument(translateTargetLang)}
+                        className="rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-1.5 py-1.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-600/30 disabled:opacity-50"
+                      >
+                        All Pages
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={isOcrRunning || !selectedElement || selectedElement.kind !== "text"}
                       onClick={() =>
                         selectedElement && onTranslatePage(translateTargetLang, selectedElement.id)
                       }
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-1.5 py-1.5 text-[10px] font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
                     >
-                      Selection Only
+                      Selected
                     </button>
                   </div>
                 </div>
               )}
+
+              {/* Interactive Drawn Signature Pad */}
+              <div className="pt-2 border-t border-slate-800/80">
+                <SignaturePadWidget
+                  buttonLabel={
+                    selectedElement?.kind === "annotation" &&
+                    (selectedElement as PDFAnnotationElement).annotationType === "signature"
+                      ? "Update Selected Signature"
+                      : "Place Drawn Signature"
+                  }
+                  onApplySignature={(dataUrl) => {
+                    if (
+                      selectedElement?.kind === "annotation" &&
+                      (selectedElement as PDFAnnotationElement).annotationType === "signature" &&
+                      onUpdateAnnotation
+                    ) {
+                      onUpdateAnnotation(selectedElement.id, { signatureDataUrl: dataUrl });
+                      toast.success("Signature applied to selected block");
+                    } else if (onAddAnnotationElement) {
+                      onAddAnnotationElement("signature", { signatureDataUrl: dataUrl });
+                      toast.success("Drawn signature placed on page");
+                    }
+                  }}
+                />
+              </div>
             </div>
 
             {/* Document Themes */}

@@ -717,6 +717,21 @@ export async function exportPDF(
       resources.set(PDFName.of("XObject"), xObjectDict);
       const pdfY = pageModel.height - addedImage.bbox.y - addedImage.bbox.height;
       ops.push({ op: "q", operands: [] });
+      if (
+        addedImage.crop &&
+        (addedImage.crop.left > 0 ||
+          addedImage.crop.right > 0 ||
+          addedImage.crop.top > 0 ||
+          addedImage.crop.bottom > 0)
+      ) {
+        const cLeft = addedImage.bbox.x + addedImage.bbox.width * addedImage.crop.left;
+        const cBottom = pdfY + addedImage.bbox.height * addedImage.crop.bottom;
+        const cW = Math.max(1, addedImage.bbox.width * (1 - addedImage.crop.left - addedImage.crop.right));
+        const cH = Math.max(1, addedImage.bbox.height * (1 - addedImage.crop.top - addedImage.crop.bottom));
+        ops.push({ op: "re", operands: [cLeft, cBottom, cW, cH] });
+        ops.push({ op: "W", operands: [] });
+        ops.push({ op: "n", operands: [] });
+      }
       ops.push({ op: "cm", operands: [addedImage.bbox.width, 0, 0, addedImage.bbox.height, addedImage.bbox.x, pdfY] });
       ops.push({ op: "Do", operands: [{ name: resourceName }] });
       ops.push({ op: "Q", operands: [] });
