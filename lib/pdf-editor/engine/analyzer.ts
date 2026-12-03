@@ -833,17 +833,58 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       rawTextElements.length > 10 &&
       rawTextElements.filter((e) => e.text.length <= 1).length / rawTextElements.length > 0.35;
 
+    const inferFallbackTextColor = (
+      bbox: { x: number; y: number; width: number; height: number },
+      shapes: PDFShapeElement[]
+    ): RGBColor => {
+      // 1. Recover exact fill color from native stream text ops at the same coordinates (even when CID strings were unreadable)
+      const cx = bbox.x + bbox.width / 2;
+      const cy = bbox.y + bbox.height / 2;
+      let bestRawMatch: PDFTextElement | null = null;
+      let bestDist = Infinity;
+      for (const rt of rawTextElements) {
+        const yOverlap = Math.abs((rt.bbox.y + rt.bbox.height / 2) - cy) <= Math.max(8, bbox.height * 0.9);
+        const xOverlap =
+          rt.bbox.x <= bbox.x + bbox.width + 6 &&
+          rt.bbox.x + Math.max(rt.bbox.width, 4) >= bbox.x - 6;
+        if (yOverlap && xOverlap) {
+          const dist = Math.hypot(rt.bbox.x - bbox.x, rt.bbox.y - bbox.y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestRawMatch = rt;
+          }
+        }
+      }
+      if (bestRawMatch) {
+        return { ...bestRawMatch.color };
+      }
+
+      // 2. Fallback: inspect the topmost filled shape covering the text center (supports dark headers/banners/panels)
+      let topmostBg: PDFShapeElement | null = null;
+      for (const sh of shapes) {
+        if (!sh.fill || sh.bbox.width < 6 || sh.bbox.height < 6) continue;
+        if (
+          cx >= sh.bbox.x - 2 &&
+          cx <= sh.bbox.x + sh.bbox.width + 2 &&
+          cy >= sh.bbox.y - 2 &&
+          cy <= sh.bbox.y + sh.bbox.height + 2
+        ) {
+          if (!topmostBg || sh.zIndex >= topmostBg.zIndex) {
+            topmostBg = sh;
+          }
+        }
+      }
+      if (topmostBg?.fill) {
+        const lum = 0.299 * topmostBg.fill.r + 0.587 * topmostBg.fill.g + 0.114 * topmostBg.fill.b;
+        if (lum < 115) {
+          return { r: 255, g: 255, b: 255 };
+        }
+      }
+      return { r: 15, g: 23, b: 42 };
+    };
+
     if (hasUnreadableText || hasCollapsedBlobs || isFragmented) {
-      // Find default text color based on dark backgrounds
-      const hasDarkBackground = pageElements.some(
-        (e) =>
-          e.kind === "shape" &&
-          (e as PDFShapeElement).role === "background" &&
-          (e as PDFShapeElement).fill &&
-          (e as PDFShapeElement).fill!.r < 80 &&
-          (e as PDFShapeElement).fill!.g < 80 &&
-          (e as PDFShapeElement).fill!.b < 80
-      );
+      const pageShapesForColor = pageElements.filter((e): e is PDFShapeElement => e.kind === "shape");
 
       const nonTextElements = pageElements.filter((e) => e.kind !== "text");
       pageElements.length = 0;
@@ -929,9 +970,9 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
             role = "footer";
           }
 
-          // Check if text is over a dark background shape
-          const isOverDark = hasDarkBackground && topY < 350;
-          const assignedColor: RGBColor = isOverDark ? { r: 255, g: 255, b: 255 } : { r: 15, g: 23, b: 42 };
+          // Recover real PDF text color from native ops or underlying filled banner/panel
+          const lineBbox = roundRect({ x: line.tx, y: topY, width: line.width, height: line.fontSize * 1.2 });
+          const assignedColor: RGBColor = inferFallbackTextColor(lineBbox, pageShapesForColor);
 
           pageElements.push({
             id: `txt_${pageIdx + 1}_${pageElements.length + 1}`,
@@ -947,7 +988,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
                 runs: [{ text: line.str, fontKey: line.fontName, fontSize: line.fontSize, color: assignedColor }],
               },
             ],
-            bbox: roundRect({ x: line.tx, y: topY, width: line.width, height: line.fontSize * 1.2 }),
+            bbox: lineBbox,
             rotation: 0,
             origin: "native",
             zIndex: textZCounter++,
@@ -1036,6 +1077,9 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
             const style = ji.fontName ? textContent.styles[ji.fontName] : null;
             const rawFamily = style?.fontFamily || "Helvetica";
             const cleanFamily = rawFamily.replace(/^[A-Z]{6}\+/, "").split(",")[0].trim() || "Helvetica";
+            const fxBbox = roundRect({ x: ji.x, y: topY, width: ji.width, height: ji.fontSize * 1.2 });
+            const fxShapes = pageElements.filter((e): e is PDFShapeElement => e.kind === "shape");
+            const fxColor = inferFallbackTextColor(fxBbox, fxShapes);
             pageElements.push({
               id: `txt_${pageIdx + 1}_fx_${pageElements.length + 1}`,
               pageId,
@@ -1047,10 +1091,10 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
                   x: ji.x,
                   baseline: ji.y,
                   width: ji.width,
-                  runs: [{ text: ji.str, fontKey: ji.fontName, fontSize: ji.fontSize, color: { r: 15, g: 23, b: 42 } }],
+                  runs: [{ text: ji.str, fontKey: ji.fontName, fontSize: ji.fontSize, color: fxColor }],
                 },
               ],
-              bbox: roundRect({ x: ji.x, y: topY, width: ji.width, height: ji.fontSize * 1.2 }),
+              bbox: fxBbox,
               rotation: 0,
               origin: "native",
               zIndex: nextZ++,
@@ -1061,7 +1105,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
               fontSize: Math.round(ji.fontSize * 10) / 10,
               fontWeight: /bold/i.test(ji.fontName || rawFamily) ? "bold" : "normal",
               fontStyle: /italic|oblique/i.test(ji.fontName || rawFamily) ? "italic" : "normal",
-              color: { r: 15, g: 23, b: 42 },
+              color: fxColor,
               alignment: "left",
               lineHeight: ji.fontSize * 1.2,
               charSpacing: 0,

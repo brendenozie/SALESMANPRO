@@ -506,7 +506,10 @@ export async function exportPDF(
       });
     }
 
-    // Isolate all newly appended overlays inside q ... Q so leftover stream CTMs/clips cannot shift them
+    // Isolate all newly appended overlays from any leftover stream CTMs/clips/states
+    // (Chrome/Skia/Playwright/Canva streams often leave an active scale/flip `cm` at top level).
+    // Wrapping the ORIGINAL stream in `q ... Q` (closing any unclosed `q`s) resets the graphics
+    // state back to clean identity PDF page space [1 0 0 1 0 0] before our appended ops run.
     const hasAppendedContent =
       unmappedBackdropMasks.length > 0 ||
       shapeElements.some((e) => e.origin === "added") ||
@@ -516,6 +519,20 @@ export async function exportPDF(
       imageElements.some((e) => e.origin === "added" && (e.assetId || e.imageData));
 
     if (hasAppendedContent) {
+      let qDepth = 0;
+      for (const existingOp of ops) {
+        if (existingOp.op === "q") {
+          qDepth++;
+        } else if (existingOp.op === "Q" && qDepth > 0) {
+          qDepth--;
+        }
+      }
+      // Wrap original content stream in q ... Q so any top-level cm/clip/color is popped cleanly
+      ops.unshift({ op: "q", operands: [] });
+      for (let closeIdx = 0; closeIdx <= qDepth; closeIdx++) {
+        ops.push({ op: "Q", operands: [] });
+      }
+      // Start a fresh isolated graphics state in identity page coordinates for appended overlays
       ops.push({ op: "q", operands: [] });
     }
 
@@ -710,11 +727,15 @@ export async function exportPDF(
 
       const resourceName = `SalesmanImage${addedImage.id.replace(/[^A-Za-z0-9]/g, "")}`;
       const resources = targetPage.node.Resources() || exportDoc.context.obj({});
-      const xObjectDict = resources.get(PDFName.of("XObject")) instanceof PDFDict
-        ? resources.get(PDFName.of("XObject")) as PDFDict
+      const existingXObjEntry = resources.get(PDFName.of("XObject"));
+      const lookedUpXObjDict = existingXObjEntry ? exportDoc.context.lookup(existingXObjEntry) : undefined;
+      const xObjectDict = lookedUpXObjDict instanceof PDFDict
+        ? lookedUpXObjDict
         : exportDoc.context.obj({});
       xObjectDict.set(PDFName.of(resourceName), embedded.ref);
-      resources.set(PDFName.of("XObject"), xObjectDict);
+      if (!(lookedUpXObjDict instanceof PDFDict)) {
+        resources.set(PDFName.of("XObject"), xObjectDict);
+      }
       const pdfY = pageModel.height - addedImage.bbox.y - addedImage.bbox.height;
       ops.push({ op: "q", operands: [] });
       if (
