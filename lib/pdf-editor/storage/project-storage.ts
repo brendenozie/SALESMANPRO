@@ -286,8 +286,56 @@ export class PDFProjectStorage {
   async getOriginalPdf(projectId: string): Promise<Uint8Array | null> {
     const dir = this.getProjectDir(projectId);
     const filePath = path.join(dir, "original.pdf");
-    if (!fs.existsSync(filePath)) return null;
-    return new Uint8Array(fs.readFileSync(filePath));
+    if (fs.existsSync(filePath)) {
+      return new Uint8Array(fs.readFileSync(filePath));
+    }
+
+    // Self-healing fallback: recover original.pdf if it was saved in a previous release
+    // directory or alternate storage root referenced by project.json.
+    const candidates: string[] = [];
+    const metaPath = path.join(dir, "project.json");
+    if (fs.existsSync(metaPath)) {
+      try {
+        const meta = JSON.parse(fs.readFileSync(metaPath, "utf-8")) as Partial<PDFProjectRecord>;
+        if (meta.originalPdfKey && typeof meta.originalPdfKey === "string") {
+          candidates.push(meta.originalPdfKey);
+        }
+        if (meta.exportedPdfKey && typeof meta.exportedPdfKey === "string") {
+          candidates.push(meta.exportedPdfKey);
+        }
+      } catch {
+        // ignore malformed metadata
+      }
+    }
+
+    // Check local fallback paths (shared VPS storage, repo storage, or exported snapshot in same folder)
+    candidates.push(
+      path.join("/var/www/salesmanpro/shared/storage/pdf-editor", projectId, "original.pdf"),
+      path.join(process.cwd(), "storage", "pdf-editor", projectId, "original.pdf"),
+      path.join(dir, "exported.pdf")
+    );
+
+    for (const candidate of candidates) {
+      if (!candidate || candidate === filePath) continue;
+      try {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          const bytes = new Uint8Array(fs.readFileSync(candidate));
+          // Verify valid PDF header (%PDF) before healing
+          if (bytes.length > 8 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+            try {
+              fs.writeFileSync(filePath, bytes);
+            } catch {
+              // non-fatal if directory is read-only
+            }
+            return bytes;
+          }
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+
+    return null;
   }
 
   async saveProject(record: PDFProjectRecord): Promise<void> {

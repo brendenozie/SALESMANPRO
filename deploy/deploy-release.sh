@@ -32,7 +32,7 @@ echo "🚀 Initiating Atomic Release Deployment: ${RELEASE_ID}"
 echo "======================================================================"
 
 # 1. Ensure directory hierarchy exists
-mkdir -p "${RELEASES_DIR}" "${ARCHIVES_DIR}" "${SHARED_DIR}" "${SHARED_DIR}/uploads" "${SHARED_DIR}/download-desktop"
+mkdir -p "${RELEASES_DIR}" "${ARCHIVES_DIR}" "${SHARED_DIR}" "${SHARED_DIR}/uploads" "${SHARED_DIR}/download-desktop" "${SHARED_DIR}/storage/pdf-editor"
 
 # 2. Migrate legacy in-place configuration if shared/.env does not exist yet
 if [ ! -f "${SHARED_DIR}/.env" ]; then
@@ -70,6 +70,20 @@ mkdir -p "${TARGET_DIR}/public"
 ln -sfn "${SHARED_DIR}/uploads" "${TARGET_DIR}/public/uploads"
 rm -rf "${TARGET_DIR}/public/download-desktop"
 ln -sfn "${SHARED_DIR}/download-desktop" "${TARGET_DIR}/public/download-desktop"
+
+# Persist PDF editor projects across releases (seed bundled docs + rescue any PDFs from older releases)
+if [ -d "${TARGET_DIR}/storage/pdf-editor" ] && [ ! -L "${TARGET_DIR}/storage/pdf-editor" ]; then
+  cp -rn "${TARGET_DIR}/storage/pdf-editor/." "${SHARED_DIR}/storage/pdf-editor/" 2>/dev/null || true
+fi
+for old_pdf_dir in "${RELEASES_DIR}"/*/storage/pdf-editor; do
+  if [ -d "${old_pdf_dir}" ] && [ ! -L "${old_pdf_dir}" ] && [ "${old_pdf_dir}" != "${TARGET_DIR}/storage/pdf-editor" ]; then
+    cp -rn "${old_pdf_dir}/." "${SHARED_DIR}/storage/pdf-editor/" 2>/dev/null || true
+  fi
+done
+mkdir -p "${TARGET_DIR}/storage"
+rm -rf "${TARGET_DIR}/storage/pdf-editor"
+ln -sfn "${SHARED_DIR}/storage/pdf-editor" "${TARGET_DIR}/storage/pdf-editor"
+echo "✅ Linked ${SHARED_DIR}/storage/pdf-editor -> ${TARGET_DIR}/storage/pdf-editor"
 
 # 6. Capture previous release target for instant rollback capability
 PREVIOUS_RELEASE=""

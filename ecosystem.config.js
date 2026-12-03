@@ -54,6 +54,10 @@ const baseEnv = {
   ...sharedEnv,
   ...localEnv,
   NODE_ENV: 'production',
+  PDF_EDITOR_STORAGE_ROOT:
+    sharedEnv.PDF_EDITOR_STORAGE_ROOT ||
+    localEnv.PDF_EDITOR_STORAGE_ROOT ||
+    '/var/www/salesmanpro/shared/storage/pdf-editor',
 };
 
 module.exports = {
