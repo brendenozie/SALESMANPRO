@@ -1730,6 +1730,32 @@ export default function PDFEditorClient({
         </div>
       )}
 
+      {/* Encryption or Non-Selectable (Scanned / Outlined Vector) Page Guidance Banner */}
+      {history && history.doc.report?.encrypted && (
+        <div className="flex items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-950/60 px-4 py-2 text-xs text-amber-200">
+          <span>
+            This PDF is encrypted or password-protected. Unlock/decrypt it before structural editing, or run OCR on visible pages.
+          </span>
+        </div>
+      )}
+      {history &&
+        history.doc.pages[activePageIndex] &&
+        !history.doc.pages[activePageIndex].elements.some((e) => e.kind === "text") && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/30 bg-cyan-950/50 px-4 py-1.5 text-xs text-cyan-200">
+            <span>
+              No selectable text detected on this page (scanned image, outlined vector fonts, or XFA form).
+            </span>
+            <button
+              type="button"
+              disabled={isOcrRunning}
+              onClick={() => handleRunOCR("eng")}
+              className="rounded-md bg-cyan-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            >
+              {isOcrRunning ? "Scanning OCR..." : "Scan Page OCR to Make Editable"}
+            </button>
+          </div>
+        )}
+
       {/* Main Workspace: Left Sidebar + Center Canvas + Right Inspector */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Thumbnails Sidebar */}

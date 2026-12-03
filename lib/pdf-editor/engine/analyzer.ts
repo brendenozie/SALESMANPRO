@@ -146,13 +146,24 @@ export function extractStreams(
 
 export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel> {
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const isEncryptedPdf = Boolean((pdfDoc as any).isEncrypted);
   const pdfjsLib: any = pdfjs;
-  const loadingTask = pdfjsLib.getDocument({
-    data: pdfBytes.slice(),
-    useSystemFonts: true,
-    disableFontFace: true,
-  });
-  const pdfJsDoc = await loadingTask.promise;
+  let pdfJsDoc: any = null;
+  let passwordProtected = false;
+  try {
+    const loadingTask = pdfjsLib.getDocument({
+      data: pdfBytes.slice(),
+      useSystemFonts: true,
+      disableFontFace: true,
+    });
+    pdfJsDoc = await loadingTask.promise;
+  } catch (err: any) {
+    if (err?.name === "PasswordException" || /password/i.test(String(err?.message || ""))) {
+      passwordProtected = true;
+    } else {
+      throw err;
+    }
+  }
 
   const docId = `doc_${crypto.randomBytes(8).toString("hex")}`;
   const pages: PDFPageModel[] = [];
@@ -218,8 +229,9 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
   }
 
   // Pass 2: Per-page deep structural inspection
-  for (let pageIdx = 0; pageIdx < pdfJsDoc.numPages; pageIdx++) {
-    const jsPage = await pdfJsDoc.getPage(pageIdx + 1);
+  const totalPagesToInspect = pdfJsDoc ? pdfJsDoc.numPages : pdfDoc.getPageCount();
+  for (let pageIdx = 0; pageIdx < totalPagesToInspect; pageIdx++) {
+    const jsPage = pdfJsDoc ? await pdfJsDoc.getPage(pageIdx + 1) : null;
     const libPage = pdfDoc.getPage(pageIdx);
     const mediaBox = libPage.getMediaBox();
     const cropBoxRaw = typeof libPage.getCropBox === "function" ? libPage.getCropBox() : null;
@@ -838,6 +850,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       pageElements.push(...nonTextElements);
 
       try {
+        if (!jsPage) throw new Error("PDF.js page unavailable");
         const textContent = await jsPage.getTextContent();
         let textZCounter = 30;
 
@@ -960,9 +973,10 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       } catch (err) {
         console.warn(`PDF.js textContent fallback warning on page ${pageIdx + 1}:`, err);
       }
-    } else if (rawTextElements.length > 0) {
+    } else if (rawTextElements.length > 0 && jsPage) {
       // Calibrate native text widths & baselines against PDF.js actual glyph metrics while preserving opIndices
       try {
+        if (!jsPage) throw new Error("PDF.js page unavailable");
         const textContent = await jsPage.getTextContent();
         const jsItems = (textContent.items as any[])
           .filter((it) => it && typeof it.str === "string" && it.str.trim())
@@ -1193,6 +1207,13 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
   let hasAcroForm = false;
   let hasDigitalSignature = false;
   const globalWarnings: string[] = [];
+  if (isEncryptedPdf || passwordProtected) {
+    globalWarnings.push(
+      passwordProtected
+        ? "This PDF requires a password to open. Please unlock/decrypt the file before editing."
+        : "This PDF has encryption/permission flags enabled. Some protected streams may require OCR or unlocking."
+    );
+  }
 
   try {
     const rawStr = Buffer.from(pdfBytes.subarray(0, Math.min(pdfBytes.length, 65536))).toString("latin1");
@@ -1316,7 +1337,7 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
       annotations: 0,
       hasAcroForm,
       hasDigitalSignature,
-      encrypted: false,
+      encrypted: isEncryptedPdf || passwordProtected,
     },
   };
 }

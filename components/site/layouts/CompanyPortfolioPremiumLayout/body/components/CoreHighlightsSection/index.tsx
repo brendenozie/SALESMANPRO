@@ -4,6 +4,7 @@ import React from 'react';
 import { EditableElement } from '@/components/site/EditableElement';
 import { motion } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
+import { useRouter } from 'next/navigation';
 import {
   GlobeAltIcon,
   ShieldCheckIcon,
@@ -11,10 +12,9 @@ import {
   CircleStackIcon,
   CubeIcon,
   ChartBarIcon,
-  ArrowRightIcon
+  ArrowRightIcon,
 } from '@heroicons/react/24/outline';
 
-// --- TYPES ---
 export interface ICoreValue {
   id?: string;
   title: string;
@@ -27,11 +27,8 @@ interface Pillar {
   title: string;
   description: string;
   Icon: React.ElementType<React.SVGProps<SVGSVGElement>>;
-  accentClass: string;
-  bgGlowClass: string;
 }
 
-// Map string values from your database/CMS to the actual Heroicons
 const iconMap: Record<string, React.ElementType<React.SVGProps<SVGSVGElement>>> = {
   CircleStackIcon,
   CubeIcon,
@@ -41,69 +38,51 @@ const iconMap: Record<string, React.ElementType<React.SVGProps<SVGSVGElement>>> 
   GlobeAltIcon,
 };
 
-// Cycle styles sequentially if custom ones aren't provided by dynamic data
-const colorThemes = [
-  { accent: 'text-amber-500 border-amber-500/30 group-hover:border-amber-400', glow: 'from-amber-500/10 to-transparent' },
-  { accent: 'text-orange-500 border-orange-500/30 group-hover:border-orange-400', glow: 'from-orange-500/10 to-transparent' },
-  { accent: 'text-zinc-400 border-zinc-700 group-hover:border-zinc-500', glow: 'from-zinc-500/10 to-transparent' },
-  { accent: 'text-emerald-500 border-emerald-500/30 group-hover:border-emerald-400', glow: 'from-emerald-500/10 to-transparent' },
-  { accent: 'text-blue-500 border-blue-500/30 group-hover:border-blue-400', glow: 'from-blue-500/10 to-transparent' },
-  { accent: 'text-indigo-500 border-indigo-500/30 group-hover:border-indigo-400', glow: 'from-indigo-500/10 to-transparent' },
-];
-
-// --- STATIC PILLARS CONFIGURATION (FALLBACK) ---
 const corporatePillars: Pillar[] = [
   {
     id: 'pillar-1',
-    title: 'Gold Trading Made Simple',
-    description: 'We provide an easy, reliable way to buy gold. We source directly from trusted local mines and ensure every piece is verified for purity by top-tier testing labs.',
+    title: 'Outcome-Aligned Capital',
+    description:
+      'We structure partnerships around shared success and commercial alignment rather than rigid debt repayments or punitive interest schedules.',
     Icon: CircleStackIcon,
-    accentClass: colorThemes[0].accent,
-    bgGlowClass: colorThemes[0].glow,
   },
   {
     id: 'pillar-2',
-    title: 'Quality Copper Supply',
-    description: 'We supply high-grade copper to factories and manufacturers worldwide. Our systems are built to handle large orders, ensuring you get the materials you need to keep your production running smoothly.',
+    title: 'Transaction-Level Execution',
+    description:
+      'Capital is deployed directly into verified trade cycles, supply movements, and growth milestones with clear accountability at every stage.',
     Icon: CubeIcon,
-    accentClass: colorThemes[1].accent,
-    bgGlowClass: colorThemes[1].glow,
   },
   {
     id: 'pillar-3',
-    title: 'Secure & Reliable Shipping',
-    description: 'We manage the entire shipping process, from start to finish. Your goods are protected by our secure transport network, careful handling, and expert oversight to ensure everything arrives safely at your doorstep.',
-    Icon: TruckIcon,
-    accentClass: colorThemes[2].accent,
-    bgGlowClass: colorThemes[2].glow,
+    title: 'Cross-Border & Corridor Reach',
+    description:
+      'Operating out of Nairobi with deep regional insight across East and Southern Africa to connect local enterprises with broader commercial markets.',
+    Icon: GlobeAltIcon,
   },
   {
     id: 'pillar-4',
-    title: 'Trusted Compliance',
-    description: 'We do things the right way. We strictly follow all international trading and anti-money laundering laws, providing full transparency so you can do business with complete peace of mind.',
+    title: 'Disciplined Due Diligence',
+    description:
+      'Every opportunity is evaluated on cash-flow fundamentals, counterparty credibility, operational readiness, and clear value-creation pathways.',
     Icon: ShieldCheckIcon,
-    accentClass: colorThemes[3].accent,
-    bgGlowClass: colorThemes[3].glow,
   },
   {
     id: 'pillar-5',
-    title: 'Smart Risk Management',
-    description: 'The global market can be unpredictable, but we protect you. We use proven strategies to balance costs and manage market fluctuations, keeping your investment secure and your pricing stable.',
+    title: 'Structured Risk Governance',
+    description:
+      'Practical safeguards, milestone-based tranches, and structured oversight protect capital while giving partners room to execute.',
     Icon: ChartBarIcon,
-    accentClass: colorThemes[4].accent,
-    bgGlowClass: colorThemes[4].glow,
   },
   {
     id: 'pillar-6',
-    title: 'Connecting Global Markets',
-    description: 'We bridge the gap between local resources and the global market. By linking reliable regional suppliers directly to international buyers, we create a steady, efficient flow of goods that benefits everyone.',
-    Icon: GlobeAltIcon,
-    accentClass: colorThemes[5].accent,
-    bgGlowClass: colorThemes[5].glow,
+    title: 'End-to-End Logistics & Settlement',
+    description:
+      'Coordinated structuring across trade documentation, fulfillment milestones, and transparent settlement so deals move from commitment to completion.',
+    Icon: TruckIcon,
   },
 ];
 
-// --- FRAMER MOTION VARIANTS ---
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
@@ -113,7 +92,7 @@ const containerVariants = {
 };
 
 const cardVariants = {
-  hidden: { opacity: 0, y: 40 },
+  hidden: { opacity: 0, y: 20 },
   visible: {
     opacity: 1,
     y: 0,
@@ -121,9 +100,26 @@ const cardVariants = {
   },
 };
 
+function BottomZigzagBorder({ color }: { color: string }) {
+  return (
+    <div aria-hidden="true" className="w-full h-[7px] overflow-hidden opacity-75 select-none">
+      <svg className="w-full h-full block" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="pillars-zigzag-bottom" width="14" height="7" patternUnits="userSpaceOnUse">
+            <polyline points="0,7 7,1 14,7" fill="none" stroke={color} strokeWidth="1.25" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#pillars-zigzag-bottom)" />
+      </svg>
+    </div>
+  );
+}
+
 interface CorporatePillarsProps {
   pagedata?: {
     companyName?: string;
+    slug?: string;
+    themeSettings?: { primaryColor?: string };
     companyDescription?: string;
     companyTagline?: string;
     sectionSubtitle?: string | null | undefined;
@@ -134,135 +130,211 @@ interface CorporatePillarsProps {
 }
 
 export default function CorporatePillarsSection({ pagedata }: CorporatePillarsProps) {
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.15 });
+  const router = useRouter();
+  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
-  const companyName = pagedata?.sectionSubtitle || "Trading Limited &bull; Operational Architecture";
-  const companyDescription = pagedata?.sectionDescription || "We manage sophisticated trading channels for refined and industrial metals, combining regional sourcing access with institutional compliance, structural security, and cross-border execution precision.";
-  const companyTagline = pagedata?.sectionTitle || "At the intersection of global demand and trusted supply.";
+  const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
+  const storeSlug = pagedata?.slug || 'orchid-bridge';
 
-  // Transform runtime ICoreValue[] data into Pillar structures with fallback layouts
-  const featuresToRender: Pillar[] = pagedata?.CoreValues && pagedata.CoreValues.length > 0
-    ? pagedata.CoreValues.map((value, idx) => {
-        const theme = colorThemes[idx % colorThemes.length];
-        return {
-          id: value.id || `dynamic-pillar-${idx}`,
-          title: value.title,
-          description: value.description || '',
-          // Match string to component or fall back to default GlobeAltIcon
-          Icon: value.icon && iconMap[value.icon] ? iconMap[value.icon] : GlobeAltIcon, 
-          accentClass: theme.accent,
-          bgGlowClass: theme.glow,
-        };
-      })
-    : corporatePillars;
+  const sectionEyebrow =
+    pagedata?.sectionSubtitle || 'OPERATIONAL ARCHITECTURE';
+  const sectionHeadline =
+    pagedata?.sectionTitle || 'Built for $Disciplined$ Execution';
+  const sectionNarrative =
+    pagedata?.sectionDescription ||
+    'We combine structured capital, practical underwriting, and regional market insight to back credible businesses and high-value transactions across East and Southern Africa.';
+
+  const featuresToRender: Pillar[] =
+    pagedata?.CoreValues && pagedata.CoreValues.length > 0
+      ? pagedata.CoreValues.map((value, idx) => ({
+        id: value.id || `dynamic-pillar-${idx}`,
+        title: value.title,
+        description: value.description || '',
+        Icon: value.icon && iconMap[value.icon] ? iconMap[value.icon] : GlobeAltIcon,
+      }))
+      : corporatePillars;
+
+  const total = featuresToRender.length;
+
+  const renderFormattedTitle = (rawText: string) => {
+    return rawText.split('\n').map((line, i, arr) => {
+      if (!line.trim()) return null;
+      const segments = line.split('$');
+      return (
+        <React.Fragment key={i}>
+          {segments.map((segment, idx) =>
+            idx % 2 === 1 ? (
+              <span key={idx} className="italic font-normal" style={{ color: goldAccent }}>
+                {segment}
+              </span>
+            ) : (
+              <React.Fragment key={idx}>{segment}</React.Fragment>
+            )
+          )}
+          {i < arr.length - 1 && <br />}
+        </React.Fragment>
+      );
+    });
+  };
+
+  const handlePillarClick = () => {
+    const targetEl =
+      document.getElementById('services-portfolio') || document.getElementById('contact');
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    router.push(`/companyprofile/services?store=${storeSlug}`);
+  };
 
   return (
     <section
       id="operations"
-      className="py-24 md:py-36 bg-zinc-950 text-white relative overflow-hidden"
+      className="relative w-full bg-[#060504] text-white font-sans overflow-hidden"
     >
-      {/* Premium Ambient Background Pattern */}
-      <div className="absolute inset-0 z-0 opacity-30 pointer-events-none">
-        <div 
-          className="absolute inset-0" 
-          style={{ 
-            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0)', 
-            backgroundSize: '32px 32px' 
-          }} 
+      {/* Subtle Ambient Gold Radial Glow & Architectural Grid */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <div
+          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85vw] max-w-[920px] h-[460px] rounded-full opacity-[0.07] blur-[140px]"
+          style={{
+            background: `radial-gradient(circle, ${goldAccent} 0%, transparent 70%)`,
+          }}
         />
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-amber-500/5 blur-[140px] rounded-full mix-blend-screen" />
-        <div className="absolute bottom-1/4 left-1/4 w-[600px] h-[250px] bg-zinc-500/10 blur-[120px] rounded-full mix-blend-screen" />
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+            backgroundSize: '96px 96px',
+          }}
+        />
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
-        
-        {/* Institutional Header Section */}
-        <div className="max-w-4xl mb-20 md:mb-28">
-          <motion.p
-            initial={{ opacity: 0, x: -20 }}
-            animate={inView ? { opacity: 1, x: 0 } : {}}
-            transition={{ duration: 0.5 }}
-            className="text-xs uppercase tracking-[0.25em] text-amber-500 font-bold mb-4"
-          >
+      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-20 sm:py-24 lg:py-28 relative z-10">
+        {/* EDITORIAL SECTION HEADER */}
+        <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
+          {/* Gold Rule + Eyebrow */}
+          <div className="flex items-center gap-3">
+            <span className="w-5 h-[1.5px] shrink-0" style={{ backgroundColor: goldAccent }} />
             <EditableElement
               targetId="company-portfolio.home.coreHighlights.badge"
               componentKey="CoreHighlightsSection"
               elementKey="badge"
               label="Core Highlights Badge"
               type="text"
-              defaultValue={companyName}
+              defaultValue={sectionEyebrow}
               inline
             >
-              {(val) => <>{val}</>}
+              {(val) => (
+                <span
+                  className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.24em]"
+                  style={{ color: goldAccent }}
+                >
+                  {val}
+                </span>
+              )}
             </EditableElement>
-          </motion.p>
-          
-          <motion.h2 
-            initial={{ opacity: 0, y: 30 }}
-            animate={inView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.7, delay: 0.1 }}
-            className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-zinc-100 leading-[1.1]"
-          >
+          </div>
+
+          {/* Editorial Serif Title */}
+          <h2 className="font-serif font-normal text-[#F5F5F0] text-[clamp(2rem,4.2vw+0.65rem,3.45rem)] leading-[1.1] tracking-[-0.02em]">
             <EditableElement
               targetId="company-portfolio.home.coreHighlights.title"
               componentKey="CoreHighlightsSection"
               elementKey="title"
-              label="Core Highlights Title"
-              type="text"
-              defaultValue={companyTagline}
-              inline
-            >
-              {(val) => <>{val}</>}
-            </EditableElement>
-          </motion.h2>
-          
-          <motion.p 
-            initial={{ opacity: 0 }}
-            animate={inView ? { opacity: 1 } : {}}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="mt-6 text-lg sm:text-xl text-zinc-400 max-w-3xl font-light leading-relaxed"
-          >
-            <EditableElement
-              targetId="company-portfolio.home.coreHighlights.description"
-              componentKey="CoreHighlightsSection"
-              elementKey="description"
-              label="Core Highlights Description"
+              label="Core Highlights Title (wrap words in $...$ for gold italic)"
               type="textarea"
-              defaultValue={companyDescription}
+              defaultValue={sectionHeadline}
               inline
             >
-              {(val) => <>{val}</>}
+              {(val) => <>{renderFormattedTitle(val || sectionHeadline)}</>}
             </EditableElement>
-          </motion.p>
+          </h2>
+
+          {/* Narrative Copy */}
+          <EditableElement
+            targetId="company-portfolio.home.coreHighlights.description"
+            componentKey="CoreHighlightsSection"
+            elementKey="description"
+            label="Core Highlights Description"
+            type="textarea"
+            defaultValue={sectionNarrative}
+            inline
+          >
+            {(val) => (
+              <p className="text-zinc-400 text-sm sm:text-[15px] font-normal leading-[1.78] max-w-2xl">
+                {val}
+              </p>
+            )}
+          </EditableElement>
         </div>
 
-        {/* Pillars Grid */}
+        {/* UNIFIED ARCHITECTURAL BORDERED PILLARS GRID */}
         <motion.div
           ref={ref}
           variants={containerVariants}
           initial="hidden"
           animate={inView ? 'visible' : 'hidden'}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+          className="rounded-[6px] border border-amber-500/20 bg-[#090705] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
         >
           {featuresToRender.map((pillar, idx) => {
             const IconComponent = pillar.Icon;
+            const isLastOverall = idx === total - 1;
+            const isLastInLgRow = (idx + 1) % 3 === 0;
+            const isInLastLgRow = idx >= Math.floor((total - 1) / 3) * 3;
+            const isLastInMdRow = (idx + 1) % 2 === 0;
+            const isInLastMdRow = idx >= Math.floor((total - 1) / 2) * 2;
+
+            const borderClasses = [
+              !isLastOverall ? 'border-b border-amber-500/15' : '',
+              !isLastInMdRow ? 'md:border-b border-amber-500/15' : 'md:border-b-0',
+              !isLastInMdRow && !isLastInLgRow ? '' : '',
+              !isLastInMdRow ? 'md:border-r md:border-amber-500/15' : 'md:border-r-0',
+              !isLastInLgRow ? 'lg:border-r lg:border-amber-500/15' : 'lg:border-r-0',
+              isInLastLgRow ? 'lg:border-b-0' : 'lg:border-b lg:border-amber-500/15',
+            ]
+              .filter(Boolean)
+              .join(' ');
+
             return (
               <motion.div
                 key={pillar.id}
                 variants={cardVariants}
-                className="group relative bg-zinc-900/40 backdrop-blur-sm border p-8 rounded-2xl transition-all duration-500 hover:bg-zinc-900/80 hover:-translate-y-1 flex flex-col justify-between h-full"
-                style={{ borderColor: 'rgba(63, 63, 70, 0.4)' }} 
+                onClick={handlePillarClick}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handlePillarClick();
+                  }
+                }}
+                className={`group relative p-7 sm:p-9 lg:p-10 flex flex-col justify-between transition-colors duration-300 hover:bg-amber-500/[0.025] cursor-pointer ${borderClasses}`}
               >
-                {/* Dynamic Metallic Glow Backing */}
-                <div className={`absolute inset-0 bg-gradient-to-br ${pillar.bgGlowClass} opacity-0 group-hover:opacity-100 transition-opacity duration-700 rounded-2xl pointer-events-none`} />
+                {/* Top Hover Accent Bar */}
+                <span
+                  className="absolute top-0 left-0 w-0 group-hover:w-full h-[1.5px] transition-all duration-500"
+                  style={{ backgroundColor: goldAccent }}
+                />
 
                 <div>
-                  {/* Icon Frame */}
-                  <div className={`w-12 h-12 mb-8 flex items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 transition-all duration-300 ${pillar.accentClass}`}>
-                    <IconComponent className="w-6 h-6 transition-transform duration-500 group-hover:scale-110" />
+                  {/* Index & Gold Line Icon Row */}
+                  <div className="flex items-center justify-between mb-6">
+                    <div
+                      className="w-10 h-10 rounded-[6px] border border-amber-500/20 bg-amber-500/[0.06] flex items-center justify-center transition-transform duration-300 group-hover:scale-105"
+                      style={{ color: goldAccent }}
+                    >
+                      <IconComponent className="w-5 h-5 stroke-[1.5]" />
+                    </div>
+
+                    <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] text-zinc-500 select-none">
+                      <span style={{ color: goldAccent }}>0{idx + 1}</span>
+                      <span className="mx-1 text-zinc-700">/</span>
+                      <span>{String(total).padStart(2, '0')}</span>
+                    </span>
                   </div>
 
-                  {/* Title & Description */}
+                  {/* Serif Pillar Title */}
                   <EditableElement
                     targetId={`company-portfolio.home.coreHighlights.pillar${idx}.title`}
                     componentKey="CoreHighlightsSection"
@@ -273,11 +345,13 @@ export default function CorporatePillarsSection({ pagedata }: CorporatePillarsPr
                     inline
                   >
                     {(val) => (
-                      <h3 className="text-xl font-bold text-zinc-100 mb-3 tracking-tight group-hover:text-white transition-colors duration-300">
+                      <h3 className="font-serif text-xl sm:text-2xl font-normal text-[#F5F5F0] group-hover:text-white tracking-[-0.01em] leading-snug mb-3 transition-colors">
                         {val}
                       </h3>
                     )}
                   </EditableElement>
+
+                  {/* Pillar Description */}
                   <EditableElement
                     targetId={`company-portfolio.home.coreHighlights.pillar${idx}.description`}
                     componentKey="CoreHighlightsSection"
@@ -288,23 +362,29 @@ export default function CorporatePillarsSection({ pagedata }: CorporatePillarsPr
                     inline
                   >
                     {(val) => (
-                      <p className="text-zinc-400 text-sm leading-relaxed font-light group-hover:text-zinc-300 transition-colors duration-300">
+                      <p className="text-zinc-400 text-xs sm:text-[13.5px] leading-[1.78] font-normal group-hover:text-zinc-300 transition-colors">
                         {val}
                       </p>
                     )}
                   </EditableElement>
                 </div>
 
-                {/* Subtle Action Link Indicator */}
-                <div className="mt-8 pt-4 border-t border-zinc-800/60 flex items-center text-xs font-semibold text-zinc-500 group-hover:text-amber-500 transition-colors duration-300">
-                  <span className="tracking-wider uppercase">Review Controls</span>
-                  <ArrowRightIcon className="w-3 h-3 ml-2 transform group-hover:translate-x-1 transition-transform" />
+                {/* Bottom Action Cue */}
+                <div className="mt-8 pt-4 border-t border-amber-500/15 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-400 group-hover:text-white transition-colors">
+                  <span>Explore Pillar</span>
+                  <ArrowRightIcon
+                    className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
+                    style={{ color: goldAccent }}
+                  />
                 </div>
               </motion.div>
             );
           })}
         </motion.div>
       </div>
+
+      {/* BOTTOM GOLD ZIGZAG FILIGREE BORDER */}
+      <BottomZigzagBorder color={goldAccent} />
     </section>
   );
 }

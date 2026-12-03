@@ -14,6 +14,7 @@ import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
 import { analyzePDF } from "../lib/pdf-editor/engine/analyzer";
 import { exportPDF } from "../lib/pdf-editor/engine/exporter";
 import { runPageOCR, normalizeOCRLanguage } from "../lib/pdf-editor/engine/ocr";
+import { serializeContentStream } from "../lib/pdf-editor/engine/content-stream";
 import {
   getViewportSize,
   pagePointToScreen,
@@ -338,6 +339,17 @@ async function runBenchmark() {
   assert.equal(ocrRes.textElements[0].origin, "ocr");
   assert.equal(Math.round(ocrRes.textElements[0].bbox.width), 595, "OCR must calibrate width against real PNG header");
   console.log("[PASS] OCR actual raster dimension calibration + multi-language support");
+
+  // 6. WinAnsi 3-digit octal escaping for Unicode punctuation/symbols (en-dash, em-dash, bullet, euro, curly quote)
+  const serialized = new TextDecoder("latin1").decode(
+    serializeContentStream([{ op: "Tj", operands: ["Aurum – Gold • €100 ’26 — Done"] }])
+  );
+  assert.ok(serialized.includes("\\226"), "En-dash must encode to WinAnsi \\226");
+  assert.ok(serialized.includes("\\225"), "Bullet must encode to WinAnsi \\225");
+  assert.ok(serialized.includes("\\200"), "Euro must encode to WinAnsi \\200");
+  assert.ok(serialized.includes("\\222"), "Curly apostrophe must encode to WinAnsi \\222");
+  assert.ok(serialized.includes("\\227"), "Em-dash must encode to WinAnsi \\227");
+  console.log("[PASS] WinAnsi 3-digit octal escaping for Unicode punctuation & symbols");
 
   console.log("==================================================================");
   console.log("      ALL BENCHMARK SUITE CHECKS PASSED (15/15 DOCUMENTS)         ");

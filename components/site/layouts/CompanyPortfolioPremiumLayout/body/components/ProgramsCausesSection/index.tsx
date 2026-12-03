@@ -3,16 +3,13 @@
 import React from 'react';
 import { EditableElement } from '@/components/site/EditableElement';
 import { motion } from 'framer-motion';
-import { 
-  ArrowRightIcon, 
-  ChevronLeftIcon, 
-  ChevronRightIcon, 
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   PlusCircleIcon,
-  CircleStackIcon,
-  GlobeAltIcon
 } from '@heroicons/react/24/outline';
-
-// --- TYPES & INTERFACES ---
 
 export interface IProjectListing {
   id: string;
@@ -29,92 +26,156 @@ interface CorporateProjectsProps {
     sectionTitle?: string | null | undefined;
     projects?: IProjectListing[];
     slug?: string;
+    themeSettings?: { primaryColor?: string };
   };
 }
 
-// --- STATIC PROJECT LISTINGS FALLBACK (AURUM METALS THEMING) ---
 const mockMetalsProjects: IProjectListing[] = [
   {
     id: 'project-1',
     name: 'East African Sourcing Corridor',
-    description: 'Establishing primary secure aggregation hubs and verified supply lines routing responsibly sourced gold doré from localized mines directly to strategic shipping corridors.',
-    mediaUrls: ['https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=600&q=80'], // Gold / Refining theme
+    description:
+      'Establishing primary aggregation hubs and verified supply lines routing responsibly sourced commodities from regional producers to strategic trade corridors.',
+    mediaUrls: [
+      'https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=900&q=80',
+    ],
     order: 1,
   },
   {
     id: 'project-2',
-    name: 'Industrial Cathode Distribution',
-    description: 'High-volume international freight setup handling the distribution of commercial Grade-A copper cathodes across industrial manufacturing centers.',
-    mediaUrls: ['https://images.unsplash.com/photo-1535557142533-b5e1cc6e2a5d?auto=format&fit=crop&w=600&q=80'], // Copper / Industry theme
+    name: 'Regional Trade & Offtake Structuring',
+    description:
+      'Transaction-backed capital deployment supporting commercial procurement, agricultural aggregation, and cross-border supply fulfillment.',
+    mediaUrls: [
+      'https://images.unsplash.com/photo-1535557142533-b5e1cc6e2a5d?auto=format&fit=crop&w=900&q=80',
+    ],
     order: 2,
   },
   {
     id: 'project-3',
-    name: 'Tier-1 Assay & Liquidity Integration',
-    description: 'Partnering directly with global LBMA-accredited refinery facilities to provide seamless custody transfer, precise assaying, and rapid spot settlement.',
-    mediaUrls: ['https://images.unsplash.com/photo-1589758438368-0ad531db3366?auto=format&fit=crop&w=600&q=80'], // Laboratory / Corporate theme
+    name: 'Structured Credit & Instrument Facilities',
+    description:
+      'Sourcing and structuring guarantees, letters of credit, and credit-enhancement facilities to unlock high-value commercial mandates.',
+    mediaUrls: [
+      'https://images.unsplash.com/photo-1589758438368-0ad531db3366?auto=format&fit=crop&w=900&q=80',
+    ],
     order: 3,
   },
   {
     id: 'project-4',
-    name: 'Secure Transit & Vaulting Networks',
-    description: 'Hardened, multi-modal secure transportation deployment in coordination with leading global high-value logistics providers for bulletproof custody management.',
-    mediaUrls: ['https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=600&q=80'], // Logistics / Tech security theme
+    name: 'Venture & Growth Equity Partnerships',
+    description:
+      'Patient partnership capital and strategic guidance for high-potential enterprises scaling across East and Southern Africa without debt strain.',
+    mediaUrls: [
+      'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=900&q=80',
+    ],
     order: 4,
   },
 ];
 
-// --- UTILITY COMPONENTS ---
+function BottomZigzagBorder({ color }: { color: string }) {
+  return (
+    <div aria-hidden="true" className="w-full h-[7px] overflow-hidden opacity-75 select-none">
+      <svg className="w-full h-full block" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="projects-zigzag-bottom" width="14" height="7" patternUnits="userSpaceOnUse">
+            <polyline points="0,7 7,1 14,7" fill="none" stroke={color} strokeWidth="1.25" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#projects-zigzag-bottom)" />
+      </svg>
+    </div>
+  );
+}
 
 interface ProjectCardProps {
   project: IProjectListing;
+  total: number;
   organizationSlug: string;
-  mockRouterPush: (path: string) => void;
+  goldAccent: string;
   index: number;
 }
 
-const ProjectCard = ({ project, organizationSlug, mockRouterPush, index }: ProjectCardProps) => {
-  const projSlug = project.id;
-  const imageUrl = project.mediaUrls && Array.isArray(project.mediaUrls) ? project.mediaUrls[0] : (project.mediaUrls && typeof project.mediaUrls === "string" ? project.mediaUrls : 'https://placehold.co/600x400/18181b/a1a1aa?text=Aurum+Asset');
+const ProjectCard = ({
+  project,
+  total,
+  organizationSlug,
+  goldAccent,
+  index,
+}: ProjectCardProps) => {
+  const router = useRouter();
+  const projSlug = project.slug || project.id;
+  const imageUrl =
+    project.mediaUrls && Array.isArray(project.mediaUrls) && project.mediaUrls[0]
+      ? project.mediaUrls[0]
+      : typeof project.mediaUrls === 'string' && project.mediaUrls
+      ? project.mediaUrls
+      : 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=900&q=80';
+
+  const handleNavigate = () => {
+    router.push(`/companyprofile/project/${projSlug}?store=${organizationSlug}`);
+  };
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 50 }}
+      initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.6, delay: index * 0.1 }}
-      className="group flex-shrink-0 w-full sm:w-[calc(50%-1rem)] lg:w-[calc(25%-1.25rem)] snap-center bg-zinc-900/50 backdrop-blur-sm rounded-3xl overflow-hidden border border-zinc-800/80 shadow-2xl transition-all duration-500 transform hover:scale-[1.02] hover:bg-zinc-900/90 cursor-pointer flex flex-col h-[460px]"
-      // onClick={() => mockRouterPush(`/${organizationSlug}/project/${projSlug}`)}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.6, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] }}
+      onClick={handleNavigate}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleNavigate();
+        }
+      }}
+      className="group relative flex-shrink-0 w-[86vw] sm:w-[340px] lg:w-[360px] snap-start rounded-[6px] border border-amber-500/20 bg-[#090705] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.75)] hover:border-amber-400/55 transition-all duration-300 cursor-pointer flex flex-col justify-between"
     >
-      {/* Banner Image Frame */}
-      <div className="relative h-48 overflow-hidden border-b border-zinc-800/50">
-        <EditableElement
-          targetId={`company-portfolio.home.programs.card${index}.imageUrl`}
-          componentKey="ProgramsCausesSection"
-          elementKey="imageUrl"
-          label={`Project #${index + 1} Image`}
-          type="image"
-          defaultValue={imageUrl}
-        >
-          {(resolvedImg) => (
-            <img
-              src={resolvedImg || imageUrl}
-              alt={project.name}
-              className="object-cover w-full h-full group-hover:scale-110 transition-transform duration-700 ease-in-out brightness-75 group-hover:grayscale-0 group-hover:brightness-100"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = "https://placehold.co/600x400/27272a/71717a?text=Asset+In+Transit";
-              }}
-            />
-          )}
-        </EditableElement>
-        {/* Visual Overlay Grid Accent */}
-        {/* <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" /> */}
-      </div>
+      {/* Top Hover Accent Bar */}
+      <span
+        className="absolute top-0 left-0 w-0 group-hover:w-full h-[1.5px] transition-all duration-500 z-20"
+        style={{ backgroundColor: goldAccent }}
+      />
 
-      {/* Content Space */}
-      <div className="p-6 flex-1 flex flex-col justify-between relative z-10">
-        <div>
+      <div>
+        {/* Banner Image Window */}
+        <div className="relative h-48 w-full overflow-hidden bg-black border-b border-amber-500/15">
+          <EditableElement
+            targetId={`company-portfolio.home.programs.card${index}.imageUrl`}
+            componentKey="ProgramsCausesSection"
+            elementKey="imageUrl"
+            label={`Project #${index + 1} Image`}
+            type="image"
+            defaultValue={imageUrl}
+          >
+            {(resolvedImg) => (
+              <img
+                src={resolvedImg || imageUrl}
+                alt={project.name}
+                className="object-cover w-full h-full opacity-70 group-hover:opacity-90 group-hover:scale-105 transition-all duration-700 ease-out"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src =
+                    'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=900&q=80';
+                }}
+              />
+            )}
+          </EditableElement>
+
+          <div className="absolute inset-0 bg-gradient-to-t from-[#090705] via-transparent to-black/25 pointer-events-none" />
+
+          {/* Index Badge */}
+          <div className="absolute top-3.5 right-3.5 px-2.5 py-0.5 rounded-[3px] bg-[#090705]/90 border border-amber-500/20 font-mono text-[10px] tracking-[0.2em] text-zinc-400">
+            <span style={{ color: goldAccent }}>0{index + 1}</span>
+            <span className="mx-1 text-zinc-700">/</span>
+            <span>{String(total).padStart(2, '0')}</span>
+          </div>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-6 sm:p-7 space-y-3">
           <EditableElement
             targetId={`company-portfolio.home.programs.card${index}.name`}
             componentKey="ProgramsCausesSection"
@@ -125,11 +186,12 @@ const ProjectCard = ({ project, organizationSlug, mockRouterPush, index }: Proje
             inline
           >
             {(val) => (
-              <h3 className="text-xl font-bold text-zinc-100 mb-2.5 tracking-tight group-hover:text-white transition-colors">
+              <h3 className="font-serif text-xl font-normal text-[#F5F5F0] group-hover:text-white tracking-[-0.01em] leading-snug transition-colors">
                 {val}
               </h3>
             )}
           </EditableElement>
+
           <EditableElement
             targetId={`company-portfolio.home.programs.card${index}.description`}
             componentKey="ProgramsCausesSection"
@@ -140,134 +202,177 @@ const ProjectCard = ({ project, organizationSlug, mockRouterPush, index }: Proje
             inline
           >
             {(val) => (
-              <p className="text-zinc-400 text-sm font-light leading-relaxed line-clamp-4 group-hover:text-zinc-300 transition-colors">
+              <p className="text-zinc-400 text-xs sm:text-[13px] font-normal leading-[1.75] line-clamp-4 group-hover:text-zinc-300 transition-colors">
                 {val}
               </p>
             )}
           </EditableElement>
         </div>
+      </div>
 
-        {/* Action Link Indicator */}
-        {/* <a
-          href={`/${organizationSlug}/project/${projSlug}`}
-          className="mt-4 inline-flex items-center text-xs font-bold uppercase tracking-wider text-amber-500 transition-all group-hover:text-amber-400 group-hover:translate-x-1 duration-300"
-          onClick={(e) => { 
-            e.stopPropagation(); 
-            mockRouterPush(`/${organizationSlug}/project/${projSlug}`); 
-          }}
-        >
-          Explore Venture
-          <ArrowRightIcon className="ml-2 w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
-        </a> */}
+      {/* Footer Action Row */}
+      <div className="px-6 sm:px-7 pb-6 pt-2">
+        <div className="pt-4 border-t border-amber-500/15 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-300 group-hover:text-white transition-colors">
+          <span>View Mandate</span>
+          <ArrowRightIcon
+            className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
+            style={{ color: goldAccent }}
+          />
+        </div>
       </div>
     </motion.div>
   );
 };
 
-// --- MAIN SECTION COMPONENT ---
-
 export default function AurumProjectsSection({ pagedata }: CorporateProjectsProps) {
-  const companySubtitle = pagedata?.sectionSubtitle || "Aurum Metals Limited &bull; Enterprise Operations";
-  const companyTitle = pagedata?.sectionTitle || "Strategic Trade Deployments";
-  const organizationSlug = pagedata?.slug || 'aurum-metals';
+  const router = useRouter();
+  const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
+  const companySubtitle = pagedata?.sectionSubtitle || 'PORTFOLIO & MANDATES';
+  const companyTitle = pagedata?.sectionTitle || 'Selected Capital & $Trade$ Initiatives';
+  const organizationSlug = pagedata?.slug || 'orchid-bridge';
 
-  // Parse out the custom projects schema array from DB safely
-  const listingsToRender = pagedata?.projects && Array.isArray(pagedata.projects) && pagedata.projects.length > 0
-    ? [...pagedata.projects].sort((a, b) => (a.order || 0) - (b.order || 0))
-    : mockMetalsProjects;
-
-  const mockRouterPush = (path: string) => {
-    console.log(`Navigating to: ${path}`);
-  };
+  const listingsToRender: IProjectListing[] =
+    pagedata?.projects && Array.isArray(pagedata.projects) && pagedata.projects.length > 0
+      ? [...pagedata.projects].sort((a, b) => (a.order || 0) - (b.order || 0))
+      : mockMetalsProjects;
 
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
-      const scrollAmount = 340; 
-      if (direction === 'left') {
-        scrollRef.current.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
-      } else {
-        scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-      }
+      const scrollAmount = 380;
+      scrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth',
+      });
     }
   };
 
+  const renderFormattedTitle = (rawText: string) => {
+    return rawText.split('\n').map((line, i, arr) => {
+      if (!line.trim()) return null;
+      const segments = line.split('$');
+      return (
+        <React.Fragment key={i}>
+          {segments.map((segment, idx) =>
+            idx % 2 === 1 ? (
+              <span key={idx} className="italic font-normal" style={{ color: goldAccent }}>
+                {segment}
+              </span>
+            ) : (
+              <React.Fragment key={idx}>{segment}</React.Fragment>
+            )
+          )}
+          {i < arr.length - 1 && <br />}
+        </React.Fragment>
+      );
+    });
+  };
+
+  const handlePartnerInquiry = () => {
+    const contactEl = document.getElementById('contact') || document.getElementById('trade-desk');
+    if (contactEl) {
+      contactEl.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    router.push(`/companyprofile/contact?store=${organizationSlug}`);
+  };
+
   return (
-    <section id="projects" className="py-24 md:py-36 bg-zinc-950 text-white relative overflow-hidden font-sans">
-      
-      {/* Ambient Radial Mesh Grid */}
-      <div className="absolute inset-0 z-0 opacity-25 pointer-events-none">
-        <div 
-          className="absolute inset-0" 
-          style={{ 
-            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0)', 
-            backgroundSize: '32px 32px' 
-          }} 
+    <section
+      id="projects"
+      className="relative w-full bg-[#060504] text-white font-sans overflow-hidden"
+    >
+      {/* Subtle Ambient Gold Radial Glow & Fine Architectural Grid */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <div
+          className="absolute top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[80vw] max-w-[880px] h-[440px] rounded-full opacity-[0.07] blur-[140px]"
+          style={{
+            background: `radial-gradient(circle, ${goldAccent} 0%, transparent 70%)`,
+          }}
         />
-        <div className="absolute bottom-1/4 left-1/3 w-[700px] h-[300px] bg-amber-500/5 blur-[130px] rounded-full mix-blend-screen" />
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+            backgroundSize: '96px 96px',
+          }}
+        />
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
-        
-        {/* Header Block with Slider Interface controls */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-16 md:mb-24 gap-6">
-          <div className="max-w-xl">
-            <p className="text-xs uppercase tracking-[0.25em] text-amber-500 font-bold mb-4">
+      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-20 sm:py-24 lg:py-28 relative z-10">
+        {/* SECTION HEADER & CAROUSEL CONTROLS */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12 sm:mb-16">
+          <div className="max-w-2xl space-y-3.5">
+            <div className="flex items-center gap-3">
+              <span className="w-5 h-[1.5px] shrink-0" style={{ backgroundColor: goldAccent }} />
               <EditableElement
                 targetId="company-portfolio.home.programs.badge"
                 componentKey="ProgramsCausesSection"
                 elementKey="badge"
-                label="Programs Badge"
+                label="Programs Eyebrow"
                 type="text"
                 defaultValue={companySubtitle}
                 inline
               >
-                {(val) => <span dangerouslySetInnerHTML={{ __html: String(val) }} />}
+                {(val) => (
+                  <span
+                    className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.24em]"
+                    style={{ color: goldAccent }}
+                  >
+                    {val}
+                  </span>
+                )}
               </EditableElement>
-            </p>
-            <h2 className="text-4xl md:text-5xl font-extrabold text-zinc-100 tracking-tight leading-tight">
+            </div>
+
+            <h2 className="font-serif font-normal text-[#F5F5F0] text-[clamp(2rem,4vw+0.65rem,3.35rem)] leading-[1.1] tracking-[-0.02em]">
               <EditableElement
                 targetId="company-portfolio.home.programs.title"
                 componentKey="ProgramsCausesSection"
                 elementKey="title"
-                label="Programs Title"
-                type="text"
+                label="Programs Title (wrap words in $...$ for gold italic)"
+                type="textarea"
                 defaultValue={companyTitle}
                 inline
               >
-                {(val) => <>{val}</>}
+                {(val) => <>{renderFormattedTitle(val || companyTitle)}</>}
               </EditableElement>
             </h2>
           </div>
-          
-          {/* Scroll Slider Action Interfaces */}
-          <div className="flex space-x-3 self-end sm:self-auto">
-            <button 
-              onClick={() => scroll('left')} 
-              className="p-3 rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition duration-200 shadow-md"
+
+          {/* Square Architectural Carousel Buttons */}
+          <div className="flex items-center gap-2 self-start sm:self-end shrink-0">
+            <button
+              type="button"
+              onClick={() => scroll('left')}
+              aria-label="Scroll Projects Left"
+              className="w-10 h-10 rounded-[4px] border border-amber-500/20 bg-[#0D0906] hover:bg-amber-500/10 hover:border-amber-400/50 text-zinc-300 hover:text-white flex items-center justify-center transition-all"
             >
-              <ChevronLeftIcon className="w-5 h-5 text-zinc-400" />
+              <ChevronLeftIcon className="w-4 h-4" />
             </button>
-            <button 
-              onClick={() => scroll('right')} 
-              className="p-3 rounded-full border border-amber-600 bg-amber-500 hover:bg-amber-400 transition duration-200 shadow-md"
+            <button
+              type="button"
+              onClick={() => scroll('right')}
+              aria-label="Scroll Projects Right"
+              style={{ backgroundColor: goldAccent }}
+              className="w-10 h-10 rounded-[4px] text-[#0A0A0A] hover:brightness-110 flex items-center justify-center transition-all shadow-[0_6px_20px_rgba(234,179,8,0.16)]"
             >
-              <ChevronRightIcon className="w-5 h-5 text-zinc-950 font-bold" />
+              <ChevronRightIcon className="w-4 h-4 stroke-[2.5]" />
             </button>
           </div>
         </div>
 
-        {/* Horizontal Scrolling Project Flex Box */}
-        <div 
+        {/* HORIZONTAL SCROLLING PROJECT TRACK */}
+        <div
           ref={scrollRef}
-          className="flex flex-row gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-hide"
-          style={{ 
-            msOverflowStyle: 'none',  
-            scrollbarWidth: 'none',  
+          className="flex flex-row gap-5 sm:gap-6 overflow-x-auto pb-6 snap-x snap-mandatory scrollbar-hide"
+          style={{
+            msOverflowStyle: 'none',
+            scrollbarWidth: 'none',
           }}
         >
-          {/* Global Webkit Hide Engine */}
           <style jsx global>{`
             .scrollbar-hide::-webkit-scrollbar {
               display: none;
@@ -276,38 +381,66 @@ export default function AurumProjectsSection({ pagedata }: CorporateProjectsProp
 
           {listingsToRender.map((project, i) => (
             <ProjectCard
-              key={project.id}
+              key={project.id || i}
               project={project}
+              total={listingsToRender.length}
               organizationSlug={organizationSlug}
-              mockRouterPush={mockRouterPush}
+              goldAccent={goldAccent}
               index={i}
             />
           ))}
-          
-          {/* Custom Strategic Secondary Action Card */}
+
+          {/* CO-INVESTMENT / PARTNERSHIP END CARD */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.6, delay: listingsToRender.length * 0.1 }}
-            className="flex-shrink-0 w-full sm:w-[calc(50%-1rem)] lg:w-[calc(25%-1.25rem)] snap-center bg-zinc-950 rounded-3xl p-8 border-2 border-dashed flex flex-col items-center justify-center text-center transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl"
-            style={{ borderColor: 'rgba(245, 158, 11, 0.3)' }}
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{
+              duration: 0.6,
+              delay: listingsToRender.length * 0.08,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className="flex-shrink-0 w-[86vw] sm:w-[340px] lg:w-[360px] snap-start rounded-[6px] border border-amber-500/25 bg-gradient-to-b from-[#130C06] to-[#090705] p-7 sm:p-8 flex flex-col items-start justify-between shadow-[0_20px_50px_rgba(0,0,0,0.75)]"
           >
-            <PlusCircleIcon className="w-12 h-12 mb-4 text-amber-500/80" />
-            <h3 className="text-xl font-bold text-zinc-100 mb-2">Joint-Venture Options?</h3>
-            <p className="text-zinc-400 text-sm font-light mb-8 max-w-xs leading-relaxed">
-              Inquire regarding active physical supply pipeline co-allocations, infrastructure funding, and trade capital integrations.
-            </p>
-            {/* <a
-              href={`/${organizationSlug}/projects`}
-              className="inline-flex items-center font-bold text-xs py-3.5 px-6 rounded-full bg-amber-500 text-zinc-950 transition duration-300 hover:bg-amber-400 hover:scale-105"
-              onClick={() => mockRouterPush(`/${organizationSlug}/projects`)}
+            <div className="space-y-4">
+              <div
+                className="w-11 h-11 rounded-[6px] border border-amber-500/25 bg-amber-500/[0.08] flex items-center justify-center"
+                style={{ color: goldAccent }}
+              >
+                <PlusCircleIcon className="w-5 h-5 stroke-[1.6]" />
+              </div>
+
+              <span
+                className="block font-mono text-[10px] font-semibold uppercase tracking-[0.22em]"
+                style={{ color: goldAccent }}
+              >
+                CO-INVESTMENT &amp; DEAL DESK
+              </span>
+
+              <h3 className="font-serif text-2xl font-normal text-[#F5F5F0] leading-snug">
+                Have a Mandate or Transaction to Back?
+              </h3>
+
+              <p className="text-zinc-400 text-xs sm:text-[13.5px] font-normal leading-[1.75]">
+                Connect with our investment team to discuss structured trade transactions, growth partnerships, or institutional co-investment.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handlePartnerInquiry}
+              style={{ backgroundColor: goldAccent }}
+              className="mt-8 group inline-flex items-center gap-2.5 px-6 py-3.5 rounded-[4px] text-[#0A0A0A] font-mono font-bold text-[11px] uppercase tracking-[0.18em] hover:brightness-110 active:scale-[0.98] transition-all"
             >
-              View Full Initiatives Portfolio
-            </a> */}
+              <span>Partner With Us</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5] transition-transform duration-200 group-hover:translate-x-1" />
+            </button>
           </motion.div>
         </div>
       </div>
+
+      {/* BOTTOM GOLD ZIGZAG FILIGREE BORDER */}
+      <BottomZigzagBorder color={goldAccent} />
     </section>
   );
 }
