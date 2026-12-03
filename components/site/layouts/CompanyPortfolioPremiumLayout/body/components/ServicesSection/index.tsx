@@ -118,7 +118,7 @@ export default function GreyServicesSection({
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0);
 
-  const resolvedStore = storeSlug || 'orchid-bridge';
+  const resolvedStore = storeSlug || 'aurum';
   const allServicesHref = `/companyprofile/services?store=${resolvedStore}`;
 
   const handleSelectService = (svc: ServiceItem, idx: number) => {
@@ -211,7 +211,7 @@ export default function GreyServicesSection({
               elementKey="description"
               label="Section Description"
               type="textarea"
-              defaultValue="Orchid Bridge Limited commits capital directly into businesses, trade transactions, and startups — as a partner with a stake in the outcome. We do not extend credit. We take a position in what we back."
+              defaultValue="Aurum Limited commits capital directly into businesses, trade transactions, and startups — as a partner with a stake in the outcome. We do not extend credit. We take a position in what we back."
               inline
             >
               {(val) => (

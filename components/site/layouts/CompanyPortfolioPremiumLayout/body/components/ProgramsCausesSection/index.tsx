@@ -229,7 +229,7 @@ export default function AurumProjectsSection({ pagedata }: CorporateProjectsProp
   const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
   const companySubtitle = pagedata?.sectionSubtitle || 'PORTFOLIO & MANDATES';
   const companyTitle = pagedata?.sectionTitle || 'Selected Capital & $Trade$ Initiatives';
-  const organizationSlug = pagedata?.slug || 'orchid-bridge';
+  const organizationSlug = pagedata?.slug || 'Aurum';
 
   const listingsToRender: IProjectListing[] =
     pagedata?.projects && Array.isArray(pagedata.projects) && pagedata.projects.length > 0

@@ -159,7 +159,7 @@ export default function NewsSection({ pagedata }: { pagedata?: any }) {
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
   const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
-  const organizationSlug = pagedata?.slug || 'orchid-bridge';
+  const organizationSlug = pagedata?.slug || 'aurum';
 
   const intelToRender =
     pagedata?.blogs && Array.isArray(pagedata.blogs) && pagedata.blogs.length > 0

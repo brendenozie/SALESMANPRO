@@ -55,11 +55,11 @@ export default function CtaBoldSection({ pagedata }: { pagedata?: any }) {
     pagedata?.themeSettings?.primaryColor ||
     storeFormData?.themeSettings?.primaryColor ||
     '#EAB308';
-  const organizationSlug = pagedata?.slug || storeFormData?.slug || 'orchid-bridge';
+  const organizationSlug = pagedata?.slug || storeFormData?.slug || 'aurum';
   const companyId = storeFormData?.id || pagedata?.id;
-  const firmName = pagedata?.name || storeFormData?.name || 'Orchid Bridge Limited';
+  const firmName = pagedata?.name || storeFormData?.name || 'Aurum Bridge Limited';
   const contactEmail =
-    pagedata?.contactEmail || storeFormData?.contactEmail || 'partnerships@orchidbridge.co.ke';
+    pagedata?.contactEmail || storeFormData?.contactEmail || 'partnerships@aurum.co.ke';
   const officeLocation =
     pagedata?.location || storeFormData?.location || 'Riverside Drive, Nairobi, Kenya';
 

@@ -134,7 +134,7 @@ export default function CorporatePillarsSection({ pagedata }: CorporatePillarsPr
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
   const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
-  const storeSlug = pagedata?.slug || 'orchid-bridge';
+  const storeSlug = pagedata?.slug || 'aurum';
 
   const sectionEyebrow =
     pagedata?.sectionSubtitle || 'OPERATIONAL ARCHITECTURE';

@@ -230,7 +230,7 @@ export default function PerformanceMetricsDashboard({ pagedata }: ComponentProps
 
   const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
   const sectionTitle = 'Delivering Results at Scale';
-  const firmName = pagedata?.name || 'Orchid Bridge Limited';
+  const firmName = pagedata?.name || 'Aurum Limited';
 
   // --- 1. NORMALIZATION & AGGREGATION PIPELINE ---
   const normalizedMetrics = (pagedata?.metrics || []).map((m) => ({

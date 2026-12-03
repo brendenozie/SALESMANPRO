@@ -14,7 +14,7 @@ const mockVerifications = [
         id: 'ver-1',
         authorName: 'Marcus Vance',
         quote:
-            'Orchid Bridge structured a working-capital partnership that bridged our peak export season without saddling our balance sheet with rigid debt service. They operated as genuine partners in the outcome.',
+            'Aurum structured a working-capital partnership that bridged our peak export season without saddling our balance sheet with rigid debt service. They operated as genuine partners in the outcome.',
         avatarUrl:
             'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=150&auto=format&fit=crop',
         role: 'Managing Director, East Africa Agro-Exports',
@@ -200,7 +200,7 @@ export default function TestimonialsSection({ pagedata }: { pagedata?: any }) {
     const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
     const goldAccent = pagedata?.themeSettings?.primaryColor || defaultAccent;
-    const organizationSlug = pagedata?.slug || 'orchid-bridge';
+    const organizationSlug = pagedata?.slug || 'aurum';
 
     const allVerifications =
         pagedata?.testimonials && Array.isArray(pagedata.testimonials) && pagedata.testimonials.length > 0

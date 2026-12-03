@@ -151,7 +151,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
 
   const currentSlide = slides[current];
   const systemAccent = themeSettings?.primaryColor || '#EAB308';
-  const secondaryHref = `/companyprofile/contact?store=${pagedata?.slug || 'orchid-bridge'}`;
+  const secondaryHref = `/companyprofile/contact?store=${pagedata?.slug || 'aurum'}`;
   const mottoText = (pagedata as any)?.motto || 'BRIDGING TRUST, BUILDING FUTURES';
 
   // Fluid scale tailored for classic serif display typography

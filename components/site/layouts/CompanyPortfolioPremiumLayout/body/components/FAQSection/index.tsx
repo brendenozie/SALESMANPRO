@@ -183,7 +183,7 @@ function BottomZigzagBorder({ color }: { color: string }) {
 export default function FAQSection({ pagedata }: { pagedata?: any }) {
   const router = useRouter();
   const goldAccent = pagedata?.themeSettings?.primaryColor || '#EAB308';
-  const organizationSlug = pagedata?.slug || 'orchid-bridge';
+  const organizationSlug = pagedata?.slug || 'aurum';
 
   const faqsToRender: FAQ[] =
     pagedata?.faqs && Array.isArray(pagedata.faqs) && pagedata.faqs.length > 0
@@ -193,7 +193,7 @@ export default function FAQSection({ pagedata }: { pagedata?: any }) {
   const rawTitle = pagedata?.faqTitle || 'We Invest.\nWe Do Not $Lend$.';
   const rawDescription =
     pagedata?.faqDescription ||
-    'This distinction is the foundation of everything we do. When Orchid Bridge partners with a business, we commit capital as a co-owner of the outcome — aligning our incentives completely with the success of the venture, not with the certainty of repayment regardless of what happens.';
+    'This distinction is the foundation of everything we do. When Aurum Bridge partners with a business, we commit capital as a co-owner of the outcome — aligning our incentives completely with the success of the venture, not with the certainty of repayment regardless of what happens.';
 
   const renderFormattedTitle = (text: string) => {
     return text.split('\n').map((line, i, arr) => {
@@ -243,7 +243,7 @@ export default function FAQSection({ pagedata }: { pagedata?: any }) {
                 elementKey="badge"
                 label="Section Eyebrow"
                 type="text"
-                defaultValue="WHY ORCHID BRIDGE"
+                defaultValue="WHY Aurum BRIDGE"
                 inline
               >
                 {(val) => (

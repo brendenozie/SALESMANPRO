@@ -92,7 +92,7 @@ export default function Navbar() {
   }, []);
 
   const dynamicNavLinks = useMemo(() => {
-    const storeParam = slug || 'orchid-bridge';
+    const storeParam = slug || 'auruj';
     return navLinks.map((link) => ({
       id: link.name,
       label: link.name,
@@ -100,7 +100,7 @@ export default function Navbar() {
     }));
   }, [slug]);
 
-  const partnerHref = `/companyprofile/contact?store=${slug || 'orchid-bridge'}`;
+  const partnerHref = `/companyprofile/contact?store=${slug || 'aurum'}`;
 
   return (
     <header className="w-full font-sans sticky top-0 z-50 select-none">
@@ -115,7 +115,7 @@ export default function Navbar() {
 
           {/* BRAND LOGO & WORDMARK */}
           <Link
-            href={`/?store=${slug || 'orchid-bridge'}`}
+            href={`/?store=${slug || 'aurum'}`}
             className="flex items-center gap-3 group shrink-0 min-w-0"
           >
             {logoUrl ? (
@@ -123,7 +123,7 @@ export default function Navbar() {
                 <Image
                   decoding="async"
                   src={logoUrl}
-                  alt={name || 'Orchid Bridge'}
+                  alt={name || 'aurum'}
                   fill
                   priority
                   sizes="48px"
@@ -144,7 +144,7 @@ export default function Navbar() {
 
             <div className="flex flex-col justify-center min-w-0">
               <span className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-none group-hover:text-zinc-200 transition-colors truncate">
-                {name || 'orchid bridge'}
+                {name || 'aurum'}
               </span>
               {tagline && (
                 <span className="hidden sm:block text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-400 mt-1 truncate">
@@ -262,7 +262,7 @@ export default function Navbar() {
               <div>
                 <div className="px-6 h-20 flex justify-between items-center border-b border-zinc-900">
                   <span className="text-base font-extrabold tracking-tight text-white truncate">
-                    {name || 'orchid bridge'}
+                    {name || 'Aurum'}
                   </span>
                   <button
                     onClick={() => setIsMenuOpen(false)}
