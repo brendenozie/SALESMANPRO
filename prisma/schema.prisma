@@ -409,6 +409,7 @@ model Company {
   founderName  String?
   founderQuote String?
   founderImage String?
+  coFounders   Json? // Array of co-founder profiles: { name, role?, quote?, image? }
   partnerLogos Json? // Array of logo URLs for partner marquee sections
 
   // NEW PROPS FOR CUSTOMIZABLE TEXT

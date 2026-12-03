@@ -559,6 +559,7 @@ async function createCompany(req: Request, context: HandlerContext) {
         founderImage: data.founderImage,
         founderName: data.founderName,
         founderQuote: data.founderQuote,
+        coFounders: data.coFounders ?? [],
 
         sectionTitle: data.sectionTitle,
         sectionSubtitle: data.sectionSubtitle,

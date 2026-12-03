@@ -322,6 +322,17 @@ export const companySchema = z.object({
     .or(z.literal("")),
   founderQuote: z.string().max(500).nullable().optional().or(z.literal("")),
   founderImage: z.string().nullable().optional().or(z.literal("")),
+  coFounders: z
+    .array(
+      z.object({
+        name: z.string().max(100).optional().or(z.literal("")),
+        role: z.string().max(100).optional().or(z.literal("")),
+        quote: z.string().max(500).optional().or(z.literal("")),
+        image: z.string().optional().or(z.literal("")),
+      }),
+    )
+    .nullable()
+    .optional(),
   partnerLogos: z
     .array(
       z.object({

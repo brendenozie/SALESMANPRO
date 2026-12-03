@@ -292,6 +292,18 @@ export default async function EditStorePage({ params }: PageProps) {
     founderName: store.founderName || '',
     founderQuote: store.founderQuote || '',
     founderImage: store.founderImage || '',
+    coFounders: (() => {
+      const raw = (store as any).coFounders;
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter((item): item is Record<string, any> => Boolean(item && typeof item === "object"))
+        .map((item) => ({
+          name: typeof item.name === "string" ? item.name : "",
+          role: typeof item.role === "string" ? item.role : "",
+          quote: typeof item.quote === "string" ? item.quote : "",
+          image: typeof item.image === "string" ? item.image : "",
+        }));
+    })(),
 
     sectionTitle: store.sectionTitle || '',
     sectionSubtitle: store.sectionSubtitle || '',

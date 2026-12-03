@@ -346,6 +346,7 @@ export default function CreateStoreForm({
     founderName: "",
     founderQuote: "",
     founderImage: "",
+    coFounders: [],
 
     // --- Theme / Design Settings ---
     themeSettings: {
@@ -602,6 +603,7 @@ export default function CreateStoreForm({
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [founderImageFile, setFounderImageFile] = useState<File | null>(null);
+  const [coFounderImageFiles, setCoFounderImageFiles] = useState<Record<number, File | null>>({});
   const [productImageFiles, setProductImageFiles] = useState<(File | null)[]>(
     () => form.heroSlides.map(() => null)
   );
@@ -784,6 +786,33 @@ export default function CreateStoreForm({
       ...prev,
       [field]: "",
     }));
+  };
+
+  const handleCoFounderMediaUpload = (index: number, file: File) => {
+    setCoFounderImageFiles((prev) => ({ ...prev, [index]: file }));
+    const previewURL = URL.createObjectURL(file);
+    setForm((prev) => {
+      const updated = [...(prev.coFounders || [])];
+      if (updated[index]) {
+        updated[index] = { ...updated[index], image: previewURL };
+      }
+      return { ...prev, coFounders: updated };
+    });
+  };
+
+  const handleCoFounderMediaRemove = (index: number) => {
+    setCoFounderImageFiles((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+    setForm((prev) => {
+      const updated = [...(prev.coFounders || [])];
+      if (updated[index]) {
+        updated[index] = { ...updated[index], image: "" };
+      }
+      return { ...prev, coFounders: updated };
+    });
   };
 
   // ─────────────────────────────────────────────────────────────────────
@@ -1483,7 +1512,7 @@ export default function CreateStoreForm({
   // Adapters for StoreProfileInfo
   // ----------------------------
   const handleArrayChange = (
-    field: "partnerLogos",
+    field: "partnerLogos" | "coFounders",
     index: number,
     key: string,
     value: string | number
@@ -1497,16 +1526,36 @@ export default function CreateStoreForm({
           value
         );
         break;
+      case "coFounders":
+        onUpdateArray<{ name: string; role?: string; quote?: string; image?: string }>(
+          field,
+          index,
+          key as keyof { name: string; role?: string; quote?: string; image?: string },
+          value
+        );
+        break;
     }
   };
 
-  const addItem = (field: 'partnerLogos') => {
+  const addItem = (field: 'partnerLogos' | 'coFounders') => {
     let newItem: any = {};
     if (field === 'partnerLogos') newItem = { src: '', alt: '' };
+    if (field === 'coFounders') newItem = { name: '', role: '', quote: '', image: '' };
     onAddArray(field as keyof StoreForm, newItem);
   };
 
-  const removeItem = (field: 'partnerLogos', index: number) => {
+  const removeItem = (field: 'partnerLogos' | 'coFounders', index: number) => {
+    if (field === 'coFounders') {
+      setCoFounderImageFiles((prev) => {
+        const next: Record<number, File | null> = {};
+        Object.entries(prev).forEach(([k, v]) => {
+          const idx = Number(k);
+          if (idx < index) next[idx] = v;
+          else if (idx > index) next[idx - 1] = v;
+        });
+        return next;
+      });
+    }
     onRemoveArray(field as keyof StoreForm, index);
   };
 
@@ -1692,6 +1741,8 @@ export default function CreateStoreForm({
     // Media (logo/banner/video/founder image)
     handleMediaUpload,
     handleMediaRemove,
+    handleCoFounderMediaUpload,
+    handleCoFounderMediaRemove,
 
     onToggleLocation,
     onBulkToggleLocations,
@@ -1991,6 +2042,30 @@ export default function CreateStoreForm({
         })()
       );
     }
+
+    // --- Co-Founder Images Upload ---
+    Object.entries(coFounderImageFiles).forEach(([idxStr, file]) => {
+      const idx = Number(idxStr);
+      if (file) {
+        uploadPromises.push(
+          (async () => {
+            const [{ url }] = await uploadFile([file], "image");
+            if (!payload.coFounders) payload.coFounders = [...(form.coFounders || [])];
+            if (payload.coFounders[idx]) {
+              payload.coFounders[idx] = { ...payload.coFounders[idx], image: url };
+            }
+            setForm((prev) => {
+              const updated = [...(prev.coFounders || [])];
+              if (updated[idx]) {
+                updated[idx] = { ...updated[idx], image: url };
+              }
+              return { ...prev, coFounders: updated };
+            });
+            console.log(`✅ Co-founder #${idx + 1} image uploaded:`, url);
+          })()
+        );
+      }
+    });
 
     // --- Hero Slides ---
     heroSlideFiles.forEach((file, idx) => {

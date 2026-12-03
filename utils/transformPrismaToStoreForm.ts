@@ -504,6 +504,14 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     founderQuote: raw.founderQuote ?? null,
     founderName: raw.founderName ?? null,
     founderImage: raw.founderImage ?? null,
+    coFounders: Array.isArray(raw.coFounders)
+      ? raw.coFounders.map((cf: any) => ({
+          name: typeof cf?.name === "string" ? cf.name : "",
+          role: typeof cf?.role === "string" ? cf.role : "",
+          quote: typeof cf?.quote === "string" ? cf.quote : "",
+          image: typeof cf?.image === "string" ? cf.image : "",
+        }))
+      : [],
 
     sectionSubtitle: raw.sectionSubtitle ?? "Trusted Worldwide",
     sectionDescription:

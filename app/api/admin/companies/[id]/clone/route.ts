@@ -27,6 +27,7 @@ const CLONABLE_FIELDS = [
   "founderName",
   "founderQuote",
   "founderImage",
+  "coFounders",
   "partnerLogos",
   "sectionTitle",
   "sectionSubtitle",

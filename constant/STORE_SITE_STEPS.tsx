@@ -73,6 +73,7 @@ export const storeProfileSteps: StepConfig[] = [
       founderImage={f.founderImage}
       founderName={f.founderName}
       founderQuote={f.founderQuote}
+      coFounders={f.coFounders}
       sectionSubtitle={f.sectionSubtitle}
       sectionTitle={f.sectionTitle}
       sectionDescription={f.sectionDescription}
@@ -80,7 +81,9 @@ export const storeProfileSteps: StepConfig[] = [
       addItem={h.addItem} 
       removeItem={h.removeItem} 
       onUpload={h.handleMediaUpload} 
-      onRemove={h.handleMediaRemove}/>,
+      onRemove={h.handleMediaRemove}
+      onUploadCoFounderImage={h.handleCoFounderMediaUpload}
+      onRemoveCoFounderImage={h.handleCoFounderMediaRemove}/>,
   },
   {
     key: 'categories',

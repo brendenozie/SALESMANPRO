@@ -933,6 +933,7 @@ export interface StoreForm {
   founderName?: string | null | undefined;
   founderQuote?: string | null | undefined;
   founderImage?: string | null | undefined; // Optional field for founder photo
+  coFounders?: { name: string; role?: string; quote?: string; image?: string }[] | null | undefined;
 
   // subscriptionTier?: string | null | undefined; // e.g., "Basic", "Pro", "Enterprise"
 
@@ -1110,15 +1111,17 @@ export interface Handlers {
   handleMediaRemove: (
     field: "logoUrl" | "bannerUrl" | "videoUrl" | "founderImage",
   ) => void;
+  handleCoFounderMediaUpload?: (index: number, file: File) => void;
+  handleCoFounderMediaRemove?: (index: number) => void;
 
   handleArrayChange: (
-    field: "partnerLogos",
+    field: "partnerLogos" | "coFounders",
     index: number,
     key: string,
     value: string | number,
   ) => void;
-  addItem: (field: "partnerLogos") => void;
-  removeItem: (field: "partnerLogos", index: number) => void;
+  addItem: (field: "partnerLogos" | "coFounders") => void;
+  removeItem: (field: "partnerLogos" | "coFounders", index: number) => void;
 
   prev: () => void;
   next: (categoryOverride?: string) => void | Promise<void>;
