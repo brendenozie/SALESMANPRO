@@ -16,6 +16,7 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 // Below-the-fold components - statically imported
 import CoreHighlightsSection from './components/CoreHighlightsSection';
 import AboutUsSpotlight from './components/AboutUsSpotlight';
+import TeamSection from './components/TeamSection';
 import ProgramsCausesSection from './components/ProgramsCausesSection';
 import ImpactStatsSection from './components/ImpactStatsSection';
 import EventsUpdatesSection from './components/EventsUpdatesSection';
@@ -44,6 +45,7 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
   const coreHighlightsNode = <CoreHighlightsSection pagedata={pageData} />;
   const servicesNode = <GreyServicesSection services={pageData.marketplaceListings} storeSlug='' />;
   const aboutSpotlightNode = <AboutUsSpotlight pagedata={pageData} />;
+  const teamNode = <TeamSection storeFormData={pageData} />
   const programsNode = <ProgramsCausesSection pagedata={pageData} />;
   const impactStatsNode = <ImpactStatsSection pagedata={pageData} />;
   const newsNode = <NewsSection pagedata={pageData} />;
@@ -66,6 +68,8 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
     'services': servicesNode,
     'about-us-spotlight': aboutSpotlightNode,
     'about-spotlight': aboutSpotlightNode,
+    'team-section': teamNode,
+    'company-portfolio-team-section': teamNode,
     'company-portfolio-about-spotlight': aboutSpotlightNode,
     'programs-causes': programsNode,
     'company-portfolio-programs-causes': programsNode,
@@ -108,6 +112,9 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
       </div>
       <div id="section-about-us-spotlight" data-editor-section="about-us-spotlight" data-editor-component="AboutUsSpotlight">
         {aboutSpotlightNode}
+      </div>
+      <div id="section-team-section" data-editor-section="team-section" data-editor-component="TeamSection">
+        {teamNode}
       </div>
       <div id="section-programs-causes" data-editor-section="programs-causes" data-editor-component="ProgramsCausesSection">
         {programsNode}
