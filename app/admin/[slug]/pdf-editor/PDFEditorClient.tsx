@@ -328,6 +328,13 @@ export default function PDFEditorClient({
             setProjectRevision(payload.data?.revision ?? projectRevision + 1);
             setSaveStatus("saved");
           }
+        } else if (res.status === 409) {
+          const errPayload = await res.json().catch(() => null);
+          const serverRev = errPayload?.data?.currentRevision;
+          if (typeof serverRev === "number" && requestSequence === saveSequence.current) {
+            setProjectRevision(serverRev);
+          }
+          if (requestSequence === saveSequence.current) setSaveStatus("unsaved");
         } else {
           if (requestSequence === saveSequence.current) setSaveStatus("unsaved");
         }
@@ -1252,16 +1259,27 @@ export default function PDFEditorClient({
         // Fallback to server-side stream extraction
       }
 
-      const res = await fetch(`/api/pdf/projects/${projectId}/ocr`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pageIndex: activePageIndex,
-          baseRevision: projectRevision,
-          imageBase64,
-          language,
-        }),
-      });
+      const runOcrReq = (rev: number) =>
+        fetch(`/api/pdf/projects/${projectId}/ocr`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pageIndex: activePageIndex,
+            baseRevision: rev,
+            imageBase64,
+            language,
+          }),
+        });
+
+      let res = await runOcrReq(projectRevision);
+      if (res.status === 409) {
+        const conflictJson = await res.json().catch(() => null);
+        const serverRev = conflictJson?.data?.currentRevision;
+        if (typeof serverRev === "number") {
+          setProjectRevision(serverRev);
+          res = await runOcrReq(serverRev);
+        }
+      }
       if (!res.ok) throw new Error("OCR processing failed");
       const resJson = await res.json();
       const payload = resJson.data || resJson;
@@ -1282,14 +1300,25 @@ export default function PDFEditorClient({
     if (!history || !projectId || projectId === "default") return;
     try {
       setIsOcrRunning(true);
-      const res = await fetch(`/api/pdf/projects/${projectId}/ocr`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rescanLayout: true,
-          baseRevision: projectRevision,
-        }),
-      });
+      const runRescanReq = (rev: number) =>
+        fetch(`/api/pdf/projects/${projectId}/ocr`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rescanLayout: true,
+            baseRevision: rev,
+          }),
+        });
+
+      let res = await runRescanReq(projectRevision);
+      if (res.status === 409) {
+        const conflictJson = await res.json().catch(() => null);
+        const serverRev = conflictJson?.data?.currentRevision;
+        if (typeof serverRev === "number") {
+          setProjectRevision(serverRev);
+          res = await runRescanReq(serverRev);
+        }
+      }
       if (!res.ok) throw new Error("Layout rescan failed");
       const resJson = await res.json();
       const payload = resJson.data || resJson;
@@ -1495,27 +1524,46 @@ export default function PDFEditorClient({
     }
   };
 
-  // Export PDF and download
+  // Export PDF and download (auto-recovers from REVISION_CONFLICT caused by background autosave)
   const handleExport = async () => {
     if (!history) return;
     try {
       setIsExporting(true);
-      const res = await fetch(
-        `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            document: history.doc,
-            baseRevision: projectRevision,
-            validate: true,
-          }),
+      saveSequence.current += 1;
+
+      const runExportRequest = (rev: number) =>
+        fetch(
+          `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              document: history.doc,
+              baseRevision: rev,
+              validate: true,
+            }),
+          }
+        );
+
+      let res = await runExportRequest(projectRevision);
+
+      if (res.status === 409) {
+        const conflictJson = await res.json().catch(() => null);
+        const serverRev = conflictJson?.data?.currentRevision;
+        if (typeof serverRev === "number") {
+          setProjectRevision(serverRev);
+          res = await runExportRequest(serverRev);
         }
-      );
+      }
 
       if (!res.ok) {
-        const errText = await res.text().catch(() => "Unknown error");
-        throw new Error(errText || "Export failed");
+        const errJson = await res.json().catch(() => null);
+        const msg =
+          errJson?.message ||
+          errJson?.data?.message ||
+          errJson?.data?.code ||
+          `Export failed (HTTP ${res.status})`;
+        throw new Error(typeof msg === "string" ? msg : "Export failed");
       }
 
       const nextRevHeader = res.headers.get("X-PDF-Revision");
@@ -1558,18 +1606,30 @@ export default function PDFEditorClient({
       return;
     }
     try {
-      const res = await fetch(
-        `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            document: history.doc,
-            baseRevision: projectRevision,
-            validate: false,
-          }),
+      saveSequence.current += 1;
+      const runPrintRequest = (rev: number) =>
+        fetch(
+          `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              document: history.doc,
+              baseRevision: rev,
+              validate: false,
+            }),
+          }
+        );
+
+      let res = await runPrintRequest(projectRevision);
+      if (res.status === 409) {
+        const conflictJson = await res.json().catch(() => null);
+        const serverRev = conflictJson?.data?.currentRevision;
+        if (typeof serverRev === "number") {
+          setProjectRevision(serverRev);
+          res = await runPrintRequest(serverRev);
         }
-      );
+      }
       if (!res.ok) throw new Error("Failed to prepare PDF for printing");
       const nextRevHeader = res.headers.get("X-PDF-Revision");
       if (nextRevHeader && !Number.isNaN(Number(nextRevHeader))) {
