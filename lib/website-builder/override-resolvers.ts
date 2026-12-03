@@ -108,7 +108,8 @@ export function findHeroSlideOverride(
       `HeroSlider.slide-${idx}.${field}`,
       `ghuba.home.hero.slides.${idx}.${field}`,
       `company-portfolio.home.hero.slide${idx}.${field}`,
-      `company-portfolio-light.home.hero.slide${idx}.${field}`
+      `company-portfolio-light.home.hero.slide${idx}.${field}`,
+      `company-portfolio-premium.home.hero.slide${idx}.${field}`
     );
 
     if (idx === 0) {

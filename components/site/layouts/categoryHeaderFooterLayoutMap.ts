@@ -206,6 +206,12 @@ const CompanyPortfolioLightLayout = dynamic(
     ),
   );
 
+const CompanyPortfolioPremiumLayout = dynamic(
+    () => import(
+      "@/components/site/layouts/CompanyPortfolioPremiumLayout/CompanyPortfolioLayout"
+    ),
+  );
+
 const EcommerceAccessoriesLayout = dynamic(
   () =>
     import(
@@ -328,6 +334,7 @@ export const categoryHeaderFooterLayoutMap: Record<string, LayoutHeaderFooterCom
   drycleaning: DrycleaningBookingsLayout,
   "company portfolio": CompanyPortfolioLayout,
   "company portfolio light": CompanyPortfolioLightLayout,
+  "company portfolio premium": CompanyPortfolioPremiumLayout,
   "automotive store": EcommerceAccessoriesLayout,
 
   // Direct PascalCase shellLayout mappings for 100% deterministic resolution by template.shellLayout
@@ -360,6 +367,7 @@ export const categoryHeaderFooterLayoutMap: Record<string, LayoutHeaderFooterCom
   PropertyManagementLayout: PropertyManagementLayout,
   CompanyPortfolioLayout: CompanyPortfolioLayout,
   CompanyPortfolioLightLayout: CompanyPortfolioLightLayout,
+  CompanyPortfolioPremiumLayout: CompanyPortfolioPremiumLayout,
   BlogLayout: BlogLayout,
   CoursesLayout: CoursesLayout,
   CoursesLayout2: CoursesLayout2,

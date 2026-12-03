@@ -302,8 +302,11 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
 
   const isCompanyPortfolio =
     canonicalTemplate.shellLayout === "CompanyPortfolioLayout" ||
+    canonicalTemplate.shellLayout === "CompanyPortfolioPremiumLayout" ||
     canonicalTemplate.bodyComponent === "CompanyPortfolioSite" ||
+    canonicalTemplate.bodyComponent === "CompanyPortfolioPremiumSite" ||
     raw.website?.templateKey === "company-portfolio@v1" ||
+    raw.website?.templateKey === "company-portfolio-premium@v1" ||
     (raw.category?.toLowerCase() === "corporate" && raw.variant?.toLowerCase() === "dark") ||
     raw.category?.toLowerCase() === "companyportfolio" ||
     raw.variant?.toLowerCase() === "companyportfolio" ||

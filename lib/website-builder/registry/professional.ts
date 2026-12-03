@@ -792,4 +792,36 @@ export const PROFESSIONAL_TEMPLATES: Record<string, TemplateDefinition> = {
       { id: "nav-contact", label: "Contact", url: "/contact" },
     ]),
   },
+  // 48. COMPANY PORTFOLIO PREMIUM
+  "company-portfolio-premium@v1": {
+    id: "company-portfolio-premium@v1",
+    version: "1.0.0",
+    name: "Corporate Enterprise Portfolio (Premium)",
+    category: "corporate",
+    variant: "premium",
+    shellLayout: "CompanyPortfolioPremiumLayout",
+    bodyComponent: "CompanyPortfolioPremiumSite",
+    capabilities: ["services", "reviews"],
+    defaultTheme: {
+      primaryColor: "#09090B",
+      secondaryColor: "#F59E0B",
+      accentColor: "#F59E0B",
+      headingFont: "Montserrat, sans-serif",
+      bodyFont: "Inter, sans-serif",
+      buttonRadius: "none",
+      cardRadius: "md",
+    },
+    defaultPages: [
+      { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
+      { id: "p-about", slug: "about", title: "Company", pageType: "ABOUT", nativeSubpath: "companyprofile/about" },
+      { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: "companyprofile/contact" },
+    ],
+    authenticSections: COMPANY_PORTFOLIO_SECTIONS,
+    shell: makeShell("Header", "Footer", [
+      { id: "nav-about", label: "About", url: "/about" },
+      { id: "nav-programs", label: "Programs", url: "/programs" },
+      { id: "nav-impact", label: "Impact", url: "/impact" },
+      { id: "nav-contact", label: "Contact", url: "/contact" },
+    ]),
+  },
 };

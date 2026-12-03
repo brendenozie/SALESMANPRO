@@ -155,6 +155,7 @@ export const folderMap: Record<string, string> = {
   "general-purpose-site": "DefaultLayout",
   "company-portfolio": "CompanyPortfolioLayout",
   "company-portfolio-light": "CompanyPortfolioLightLayout",
+  "company-portfolio-premium": "CompanyPortfolioPremiumLayout",
   "automotive-store": "EcommerceAccessoriesLayout",
 };
 
@@ -215,6 +216,7 @@ export const siteComponentNameMap: Record<string, string> = {
   DefaultLayout: "DefaultSite",
   CompanyPortfolioLayout: "CompanyPortfolioSite",
   CompanyPortfolioLightLayout: "CompanyPortfolioLightSite",
+  CompanyPortfolioPremiumLayout: "CompanyPortfolioPremiumSite",
   EcommerceAccessoriesLayout: "EcommerceAccessoriesSite", 
 };
 

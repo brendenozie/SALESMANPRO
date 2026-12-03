@@ -231,6 +231,7 @@ export const ALIAS_TO_CANONICAL_ID: Record<string, string> = {
   "creative-cv": "portfolio@v1",
   "company-portfolio": "company-portfolio@v1",
   "company-portfolio-light": "company-portfolio-light@v1",
+  "company-portfolio-premium": "company-portfolio-premium@v1",
   "saas": "saas@v1",
   "saas-web-apps": "saas@v1",
   "app-landing-page": "saas@v1",

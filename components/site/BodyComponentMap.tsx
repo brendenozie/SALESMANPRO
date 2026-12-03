@@ -69,6 +69,7 @@ const PropertyManagementSite = dynamic(() => import('@/components/site/layouts/P
 const CompanyPortfolioSite = dynamic(() => import('@/components/site/layouts/CompanyPortfolioLayout/body/CompanyPortfolioSite'));
 const EcommerceAccessoriesSite = dynamic(() => import('@/components/site/layouts/EcommerceAccessoriesLayout/body/EcommerceAccessoriesSite'));
 const CompanyPortfolioLightSite = dynamic(() => import('@/components/site/layouts/CompanyPortfolioLightLayout/body/CompanyPortfolioLightSite'));
+const CompanyPortfolioPremiumSite = dynamic(() => import('@/components/site/layouts/CompanyPortfolioPremiumLayout/body/CompanyPortfolioPremiumSite'));
 
 // A single, clean map from component name to the component itself.4
 export const BodyComponentMap: Record<string, BodyComponentType> = {
@@ -101,6 +102,7 @@ export const BodyComponentMap: Record<string, BodyComponentType> = {
   'PropertyManagementSite': PropertyManagementSite,
   'CompanyPortfolioSite': CompanyPortfolioSite,
   'CompanyPortfolioLightSite': CompanyPortfolioLightSite,
+  'CompanyPortfolioPremiumSite': CompanyPortfolioPremiumSite,
   'BlogSite': BlogSite,
   'CoursesSite': CoursesSite,
   'CoursesSite2': CoursesSite2,

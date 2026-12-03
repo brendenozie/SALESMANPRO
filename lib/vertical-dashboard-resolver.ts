@@ -524,6 +524,7 @@ export function resolveVerticalTaxonomy(
     isCommoditiesDesk ||
     templateId === "company-portfolio@v1" ||
     templateId === "company-portfolio-light@v1" ||
+    templateId === "company-portfolio-premium@v1" ||
     categoryKey === "company portfolio" ||
     variantLower.includes("company portfolio")
   ) {
@@ -883,10 +884,12 @@ export function resolveVerticalTaxonomy(
   if (
     templateId === "company-portfolio@v1" ||
     templateId === "company-portfolio-light@v1" ||
+    templateId === "company-portfolio-premium@v1" ||
     categoryKey === "corporate" ||
     categoryKey === "company portfolio" ||
     effectiveSlug === "company-portfolio" ||
-    effectiveSlug === "company-portfolio-light"
+    effectiveSlug === "company-portfolio-light" ||
+    effectiveSlug === "company-portfolio-premium"
   ) {
     return {
       verticalKey: "company-portfolio",
