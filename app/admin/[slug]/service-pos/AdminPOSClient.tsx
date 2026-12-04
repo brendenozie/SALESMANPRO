@@ -300,9 +300,60 @@ const AdminServicePOSClient: React.FC<{
     // Calculations
     const taxRate = companyInfo?.taxRate ?? 0.00;
     const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.subtotal, 0), [cart]);
-    const totalDiscountAmount = useMemo(() => (subtotal * discountPercent) / 100, [subtotal, discountPercent]);
-    const totalTax = useMemo(() => (subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
-    const finalTotal = useMemo(() => subtotal - totalDiscountAmount + totalTax, [subtotal, totalDiscountAmount, totalTax]);
+    const [packageSearch, setPackageSearch] = useState('');
+    const [customerPackages, setCustomerPackages] = useState<any[]>([]);
+    const [loadingPackages, setLoadingPackages] = useState(false);
+    const [selectedPackageCredit, setSelectedPackageCredit] = useState<{
+        customerPackageId: string;
+        entitlementId: string;
+        voucherCode: string;
+        packageName: string;
+        entitlementTitle: string;
+        offsetAmount: number;
+    } | null>(null);
+
+    const totalDiscountAmount = useMemo(() => {
+        const pctDiscount = (subtotal * discountPercent) / 100;
+        const pkgOffset = selectedPackageCredit?.offsetAmount || 0;
+        return Math.min(subtotal, pctDiscount + pkgOffset);
+    }, [subtotal, discountPercent, selectedPackageCredit]);
+    const totalTax = useMemo(() => Math.max(0, subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
+    const finalTotal = useMemo(() => Math.max(0, subtotal - totalDiscountAmount + totalTax), [subtotal, totalDiscountAmount, totalTax]);
+
+    useEffect(() => {
+        if (!companyId) return;
+        const q = (packageSearch || currentCustomer?.phone || currentCustomer?.email || currentCustomer?.name || '').trim();
+        if (!q) {
+            setCustomerPackages([]);
+            return;
+        }
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            setLoadingPackages(true);
+            try {
+                const res = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}&search=${encodeURIComponent(q)}`);
+                const json = await res.json();
+                if (!cancelled && res.ok && Array.isArray(json?.data)) {
+                    const active = json.data
+                        .filter((cp: any) => ['ACTIVE', 'PARTIALLY_REDEEMED'].includes(cp.status) && (!cp.expiresAt || new Date(cp.expiresAt) > new Date()))
+                        .map((cp: any) => ({
+                            ...cp,
+                            entitlements: (cp.entitlements || []).filter((e: any) => e.status === 'ACTIVE' && e.remainingUnits > 0),
+                        }))
+                        .filter((cp: any) => cp.entitlements.length > 0);
+                    setCustomerPackages(active);
+                }
+            } catch {
+                if (!cancelled) setCustomerPackages([]);
+            } finally {
+                if (!cancelled) setLoadingPackages(false);
+            }
+        }, 250);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [companyId, packageSearch, currentCustomer]);
 
     // Held Orders State & Handlers with LocalStorage Persistence
     const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
@@ -797,7 +848,12 @@ const AdminServicePOSClient: React.FC<{
                     transactionReference: transactionRef || undefined,
                     totalPrice: finalTotal,
                     assignedStaffId: selectedStaffId || undefined,
-                    serviceNotes: serviceNotes,
+                    serviceNotes: [
+                        serviceNotes,
+                        selectedPackageCredit
+                            ? `[Package Credit: ${selectedPackageCredit.voucherCode} · ${selectedPackageCredit.entitlementTitle} (-${currencySymbol} ${selectedPackageCredit.offsetAmount.toLocaleString()})]`
+                            : '',
+                    ].filter(Boolean).join(' '),
                     appointment: {
                         date: appointmentDate,
                         timeSlot: timeSlot,
@@ -903,11 +959,29 @@ const AdminServicePOSClient: React.FC<{
                 }
             }
 
+            // Redeem applied customer package entitlement if selected
+            if (selectedPackageCredit) {
+                fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        companyId,
+                        customerPackageId: selectedPackageCredit.customerPackageId,
+                        entitlementId: selectedPackageCredit.entitlementId,
+                        unitsUsed: 1,
+                        notes: `Redeemed at Service POS (${result.data?.trackingNumber || 'POS'})`,
+                        idempotencyKey: `pos-redeem:${result.data?.id || result.data?.trackingNumber || Date.now()}:${selectedPackageCredit.entitlementId}`,
+                    }),
+                }).catch(e => console.error('[POS] Package redemption error:', e));
+            }
+
             // Reset items & checkout, preserve currentCustomer for reuse across session
             setCart([]);
             setServiceNotes('');
             setSelectedStaffId('');
             setDiscountPercent(0);
+            setSelectedPackageCredit(null);
+            setPackageSearch('');
             setShowPaymentModal(false);
             setIsCartOpen(false);
             setLastCompletedReceipt(receiptDetails);
@@ -917,7 +991,7 @@ const AdminServicePOSClient: React.FC<{
         } finally {
             setIsLoading(false);
         }
-    }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, apiBaseUrl, userId, currentAgent, operator, posSession, currentCustomer, clientDetails, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPaymentMethod, amountReceived, changeDue, transactionRef, selectedStaffId, serviceNotes, appointmentDate, timeSlot, bookingMode, activeStaffName, companyId]);
+    }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, apiBaseUrl, userId, currentAgent, operator, posSession, currentCustomer, clientDetails, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPaymentMethod, amountReceived, changeDue, transactionRef, selectedStaffId, serviceNotes, appointmentDate, timeSlot, bookingMode, activeStaffName, companyId, selectedPackageCredit]);
 
     // M-Pesa Polling Cleanup
     const cleanupMpesaPolling = useCallback(() => {
@@ -1318,6 +1392,94 @@ const AdminServicePOSClient: React.FC<{
                                             }}
                                             required={false}
                                         />
+
+                                        {/* Package Voucher / Prepaid Credit Lookup */}
+                                        <div className="pt-2 border-t border-gray-200/60 dark:border-gray-700/50 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">
+                                                    Prepaid Package / Voucher
+                                                </span>
+                                                {selectedPackageCredit && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedPackageCredit(null)}
+                                                        className="text-[11px] font-semibold text-rose-600 hover:underline"
+                                                    >
+                                                        Remove
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {selectedPackageCredit ? (
+                                                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <div className="font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                                                            {selectedPackageCredit.voucherCode} · {selectedPackageCredit.entitlementTitle}
+                                                        </div>
+                                                        <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                                                            {selectedPackageCredit.packageName}
+                                                        </div>
+                                                    </div>
+                                                    <span className="font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                                        -{currencySymbol} {selectedPackageCredit.offsetAmount.toLocaleString()}
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-1.5">
+                                                    <input
+                                                        type="text"
+                                                        value={packageSearch}
+                                                        onChange={(e) => setPackageSearch(e.target.value)}
+                                                        placeholder="Enter voucher (PKG-...) or search package..."
+                                                        className="w-full px-3 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 text-xs outline-none"
+                                                    />
+                                                    {loadingPackages && (
+                                                        <p className="text-[11px] text-gray-400">Checking customer packages...</p>
+                                                    )}
+                                                    {!loadingPackages && customerPackages.length > 0 && (
+                                                        <div className="max-h-28 overflow-y-auto space-y-1">
+                                                            {customerPackages.slice(0, 5).flatMap((cp: any) =>
+                                                                (cp.entitlements || []).map((ent: any) => {
+                                                                    const matchedItem = cart.find((c: any) => c.id === ent.targetId);
+                                                                    const defaultOffset = matchedItem
+                                                                        ? Number(matchedItem.finalPrice || matchedItem.price || subtotal)
+                                                                        : Number(ent.unitValue || 0) > 0
+                                                                            ? Math.min(subtotal, Number(ent.unitValue))
+                                                                            : subtotal;
+                                                                    return (
+                                                                        <button
+                                                                            key={`pos-pkg-${cp.id}-${ent.id}`}
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                setSelectedPackageCredit({
+                                                                                    customerPackageId: cp.id,
+                                                                                    entitlementId: ent.id,
+                                                                                    voucherCode: cp.voucherCode,
+                                                                                    packageName: cp.packageName,
+                                                                                    entitlementTitle: ent.title,
+                                                                                    offsetAmount: Math.max(0, defaultOffset),
+                                                                                })
+                                                                            }
+                                                                            className="w-full text-left px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 hover:border-purple-400 text-xs flex items-center justify-between gap-2"
+                                                                        >
+                                                                            <div className="min-w-0">
+                                                                                <span className="font-mono text-[10px] font-bold text-purple-600 mr-1.5">
+                                                                                    {cp.voucherCode}
+                                                                                </span>
+                                                                                <span className="font-semibold truncate">{ent.title}</span>
+                                                                                <span className="text-[10px] text-gray-500 ml-1">
+                                                                                    ({ent.remainingUnits}/{ent.totalUnits} left)
+                                                                                </span>
+                                                                            </div>
+                                                                            <span className="text-[11px] font-bold text-emerald-600 shrink-0">Apply</span>
+                                                                        </button>
+                                                                    );
+                                                                })
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
 
                                         <div className="pt-2 border-t border-gray-200/60 dark:border-gray-700/50 space-y-2.5">
                                             <div className="text-[11px] font-bold tracking-wider text-gray-400 dark:text-gray-500 uppercase">2. Service Setup</div>

@@ -61,8 +61,9 @@ export default function AdminJobCardsPage() {
     bookingsList: any[];
     serviceListings: {
       id: string;
-      source?: "MARKETPLACE" | "SERVICE";
+      source?: "MARKETPLACE" | "SERVICE" | "PRODUCT";
       marketplaceListingId?: string | null;
+      serviceId?: string | null;
       name: string;
       itemType?: string;
       finalPrice?: number;
@@ -89,6 +90,7 @@ export default function AdminJobCardsPage() {
   const [intakeItemSearch, setIntakeItemSearch] = useState("");
   const [intakeItemTypeFilter, setIntakeItemTypeFilter] = useState<"ALL" | "SERVICE" | "PRODUCT">("ALL");
   const [packageOffsetSearch, setPackageOffsetSearch] = useState("");
+  const [drawerPackageSearch, setDrawerPackageSearch] = useState("");
   const [selectedPackageOffset, setSelectedPackageOffset] = useState<{
     customerPackageId: string;
     entitlementId: string;
@@ -274,6 +276,9 @@ export default function AdminJobCardsPage() {
     e.preventDefault();
     setError("");
     try {
+      const chosenDeliverable = workspaceMeta.serviceListings.find(
+        (s) => s.id === form.marketplaceListingId
+      );
       const res = await fetch("/api/services/jobcards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -285,6 +290,8 @@ export default function AdminJobCardsPage() {
             form.marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(form.marketplaceListingId)
               ? form.marketplaceListingId
               : undefined,
+          selectedItemName: chosenDeliverable?.name || undefined,
+          selectedItemType: chosenDeliverable?.itemType || undefined,
           assignedStaffId: form.assignedStaffId || undefined,
           customerName: form.customerName,
           customerPhone: form.customerPhone,
@@ -525,27 +532,72 @@ export default function AdminJobCardsPage() {
       if (!cp || !activeEnt) {
         throw new Error("No remaining active package credits found for this booking.");
       }
-      const redeemRes = await fetch(`/api/admin/store-packages/entitlements?companyId=${encodeURIComponent(companyId)}`, {
-        method: "POST",
+      const redeemRes = await fetch(`/api/services/jobcards`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId,
+          id: jc.id,
+          action: "APPLY_PACKAGE_OFFSET",
           customerPackageId: cp.id,
           entitlementId: activeEnt.id,
+          voucherCode: cp.voucherCode,
+          entitlementTitle: activeEnt.title,
           unitsUsed: 1,
-          serviceBookingId: jc.bookingId || undefined,
-          notes: `Redeemed via Job Card #${jc.jobNumber}`,
+          offsetAmount: Number(jc.finalAmount || 0) > 0 ? Math.min(Number(jc.finalAmount || 0), Number(activeEnt.unitValue || jc.finalAmount || 0)) : Number(activeEnt.unitValue || 0),
           idempotencyKey: `jc-redeem:${jc.id}:${activeEnt.id}:${Date.now()}`,
         }),
       });
       const redeemJson = await redeemRes.json();
       if (!redeemRes.ok || !redeemJson.success) {
-        throw new Error(redeemJson.message || "Redemption failed");
+        throw new Error(redeemJson.error || redeemJson.message || "Redemption failed");
       }
+      await fetchJobCards();
       setQuoteSuccess(`Redeemed 1 unit of "${activeEnt.title}" from package ${cp.voucherCode} for #${jc.jobNumber}.`);
       setTimeout(() => setQuoteSuccess(""), 5000);
     } catch (err: any) {
       setError(err?.message || "Package redemption failed");
+    } finally {
+      setDrawerSaving(false);
+    }
+  };
+
+  const handleApplyDrawerPackageOffset = async (jc: any, cp: any, ent: any) => {
+    if (!jc?.id || !cp?.id || !ent?.id) return;
+    setDrawerSaving(true);
+    setError("");
+    try {
+      const currentTotal = Number(jc.finalAmount || 0);
+      const entVal = Number(ent.unitValue || 0);
+      const offsetAmount = currentTotal > 0 ? Math.min(currentTotal, entVal > 0 ? entVal : currentTotal) : entVal;
+      const res = await fetch(`/api/services/jobcards`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: companyId || undefined,
+          id: jc.id,
+          action: "APPLY_PACKAGE_OFFSET",
+          customerPackageId: cp.id,
+          entitlementId: ent.id,
+          voucherCode: cp.voucherCode,
+          entitlementTitle: ent.title,
+          unitsUsed: 1,
+          offsetAmount,
+          idempotencyKey: `jc-drawer-offset:${jc.id}:${ent.id}:${Date.now()}`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || json.message || "Failed to apply package credit");
+      }
+      await fetchJobCards();
+      setDrawerPackageSearch("");
+      setQuoteSuccess(
+        `Applied ${cp.voucherCode} (${ent.title}) credit (-KES ${offsetAmount.toLocaleString()}) to #${jc.jobNumber}.`
+      );
+      setTimeout(() => setQuoteSuccess(""), 5000);
+    } catch (err: any) {
+      setError(err?.message || "Failed to apply package credit");
     } finally {
       setDrawerSaving(false);
     }
@@ -909,7 +961,7 @@ export default function AdminJobCardsPage() {
                         : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
                     }`}
                   >
-                    {t === "ALL" ? "All" : t === "SERVICE" ? "Services" : "Marketplace Items"}
+                    {t === "ALL" ? "All" : t === "SERVICE" ? "Services" : "Products & Items"}
                   </button>
                 ))}
               </div>
@@ -959,12 +1011,13 @@ export default function AdminJobCardsPage() {
                   {workspaceMeta.serviceListings
                     .filter((item) => {
                       const normType = (item.itemType || "SERVICE").toUpperCase();
-                      if (intakeItemTypeFilter !== "ALL" && normType !== intakeItemTypeFilter) return false;
+                      if (intakeItemTypeFilter === "SERVICE" && normType !== "SERVICE") return false;
+                      if (intakeItemTypeFilter === "PRODUCT" && normType === "SERVICE") return false;
                       const q = intakeItemSearch.trim().toLowerCase();
                       if (!q) return true;
                       return `${item.name} ${item.category || ""} ${normType}`.toLowerCase().includes(q);
                     })
-                    .slice(0, 40)
+                    .slice(0, 80)
                     .map((item) => {
                       const normType = (item.itemType || "SERVICE").toUpperCase();
                       const badgeCls =
@@ -1093,6 +1146,8 @@ export default function AdminJobCardsPage() {
                         (cp.entitlements || []).map((ent: any) => {
                           const isExactMatch =
                             (form.marketplaceListingId && ent.targetId === form.marketplaceListingId) ||
+                            (chosenSvc?.productId && ent.targetId === chosenSvc.productId) ||
+                            (chosenSvc?.serviceId && ent.targetId === chosenSvc.serviceId) ||
                             (chosenName && ent.title?.toLowerCase().includes(chosenName));
                           const est = Number(form.estimatedAmount || 0);
                           const offsetVal = est > 0 ? est : Number(ent.unitValue || 0);
@@ -1443,6 +1498,77 @@ export default function AdminJobCardsPage() {
                     Redeem 1 Session
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* Apply Any Active Customer Package Credit (Walk-in or Booking) */}
+            {(workspaceMeta.activeCustomerPackages || []).length > 0 && (
+              <div className="p-3.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/70 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-purple-900 dark:text-purple-200">
+                    Apply Customer Package Credit
+                  </span>
+                  <span className="text-[10px] text-purple-600 dark:text-purple-300">
+                    Matches customer or voucher (PKG-...)
+                  </span>
+                </div>
+                <div className="relative">
+                  <MagnifyingGlassIcon className="w-3.5 h-3.5 text-purple-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={drawerPackageSearch}
+                    onChange={(e) => setDrawerPackageSearch(e.target.value)}
+                    placeholder="Search voucher (PKG-...), customer name, or phone..."
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 text-xs"
+                  />
+                </div>
+                <div className="max-h-28 overflow-y-auto space-y-1">
+                  {(() => {
+                    const q = drawerPackageSearch.trim().toLowerCase();
+                    const custPhone = String(selectedCard.customerPhone || "").trim().toLowerCase();
+                    const custName = String(selectedCard.customerName || "").trim().toLowerCase();
+                    const matches = (workspaceMeta.activeCustomerPackages || []).filter((cp: any) => {
+                      if (q) {
+                        return `${cp.voucherCode} ${cp.packageName} ${cp.customerName || ""} ${cp.customerPhone || ""}`
+                          .toLowerCase()
+                          .includes(q);
+                      }
+                      if (selectedCard.consumerId && cp.consumerId === selectedCard.consumerId) return true;
+                      if (custPhone && cp.customerPhone && cp.customerPhone.toLowerCase().includes(custPhone)) return true;
+                      if (custName && cp.customerName && cp.customerName.toLowerCase().includes(custName)) return true;
+                      return false;
+                    });
+                    if (matches.length === 0) {
+                      return (
+                        <p className="text-[11px] text-purple-700/70 dark:text-purple-300/70 text-center py-1.5">
+                          No matching active package for this customer. Search a voucher code above.
+                        </p>
+                      );
+                    }
+                    return matches.slice(0, 6).flatMap((cp: any) =>
+                      (cp.entitlements || []).map((ent: any) => (
+                        <button
+                          key={`drawer-${cp.id}-${ent.id}`}
+                          type="button"
+                          disabled={drawerSaving}
+                          onClick={() => handleApplyDrawerPackageOffset(selectedCard, cp, ent)}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-gray-900 hover:border-purple-400 text-xs flex items-center justify-between gap-2 disabled:opacity-50"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono text-[10px] font-bold text-purple-700 dark:text-purple-300 mr-1.5">
+                              {cp.voucherCode}
+                            </span>
+                            <span className="font-semibold text-gray-900 dark:text-white truncate">{ent.title}</span>
+                            <span className="text-[10px] text-gray-500 ml-1.5">
+                              ({ent.remainingUnits}/{ent.totalUnits} left)
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-bold text-emerald-600 shrink-0">Apply Credit</span>
+                        </button>
+                      ))
+                    );
+                  })()}
+                </div>
               </div>
             )}
 

@@ -45,8 +45,10 @@ export const GET = withApiHandler(
     const storeSlug = searchParams.get("slug")?.trim();
     let companyId = context.companyId;
     if (storeSlug) {
-      const storeBySlug = await prisma.company.findUnique({
-        where: { slug: storeSlug },
+      const storeBySlug = await prisma.company.findFirst({
+        where: /^[0-9a-fA-F]{24}$/.test(storeSlug)
+          ? { OR: [{ slug: storeSlug }, { id: storeSlug }] }
+          : { slug: storeSlug },
         select: { id: true },
       });
       if (storeBySlug) {
@@ -177,11 +179,10 @@ export const GET = withApiHandler(
             jobCards: { select: { id: true, jobNumber: true, stage: true } },
           },
         }),
-        // Match /admin/[slug]/services: load ALL store-specific non-package marketplaceListings regardless of null/PENDING status
+        // Match /admin/[slug]/services & /store-packages: load all store marketplaceListings and filter PACKAGE/REJECTED/SOLD in JS
         prisma.marketplaceListings.findMany({
           where: {
             companyId,
-            itemType: { not: "PACKAGE" },
           },
           select: {
             id: true,
@@ -195,7 +196,7 @@ export const GET = withApiHandler(
             status: true,
           },
           orderBy: { name: "asc" },
-          take: 300,
+          take: 500,
         }),
         prisma.service.findMany({
           where: { companyId },
@@ -206,13 +207,14 @@ export const GET = withApiHandler(
             duration: true,
           },
           orderBy: { name: "asc" },
-          take: 200,
+          take: 300,
         }),
         prisma.product.findMany({
-          where: { companyId, active: true },
+          where: { companyId },
           select: {
             id: true,
             name: true,
+            category: true,
             quantity: true,
             costPrice: true,
             sellingPrice: true,
@@ -220,11 +222,10 @@ export const GET = withApiHandler(
             inventoryItems: {
               where: { companyId },
               select: { quantity: true },
-              take: 1,
             },
           },
           orderBy: { name: "asc" },
-          take: 200,
+          take: 300,
         }),
         // Separate active CustomerPackages for cost-offset / entitlement redemption (never mixed with deliverables)
         prisma.customerPackage.findMany({
@@ -262,19 +263,40 @@ export const GET = withApiHandler(
         }),
       ]);
 
+      const linkedProductIds = new Set<string>();
+      const validListings = listings.filter((l) => {
+        const normType = String(l.itemType || "PRODUCT").toUpperCase();
+        if (normType === "PACKAGE" || l.status === "REJECTED" || l.status === "SOLD") return false;
+        if (l.productId) linkedProductIds.add(l.productId);
+        return true;
+      });
+
       const mergedDeliverables = [
-        ...listings
-          .filter((l) => l.status !== "REJECTED" && l.status !== "SOLD")
-          .map((l) => ({
-            id: l.id,
-            source: "MARKETPLACE" as const,
-            marketplaceListingId: l.id,
-            name: l.name,
-            itemType: String(l.itemType || "SERVICE").toUpperCase(),
-            finalPrice: l.finalPrice,
-            sellingPrice: l.sellingPrice,
-            category: l.category,
-            productId: l.productId,
+        ...validListings.map((l) => ({
+          id: l.id,
+          source: "MARKETPLACE" as const,
+          marketplaceListingId: l.id,
+          name: l.name,
+          itemType: String(l.itemType || "SERVICE").toUpperCase(),
+          finalPrice: l.finalPrice,
+          sellingPrice: l.sellingPrice,
+          category: l.category,
+          productId: l.productId,
+          serviceId: null,
+        })),
+        ...products
+          .filter((p) => !linkedProductIds.has(p.id))
+          .map((p) => ({
+            id: `prod:${p.id}`,
+            source: "PRODUCT" as const,
+            marketplaceListingId: null,
+            name: p.name,
+            itemType: "PRODUCT",
+            finalPrice: p.finalPrice || p.sellingPrice || 0,
+            sellingPrice: p.sellingPrice || p.finalPrice || 0,
+            category: p.category || "Product",
+            productId: p.id,
+            serviceId: null,
           })),
         ...standaloneServices.map((s) => ({
           id: `svc:${s.id}`,
@@ -286,6 +308,7 @@ export const GET = withApiHandler(
           sellingPrice: s.price,
           category: s.duration || "Service",
           productId: null,
+          serviceId: s.id,
         })),
       ];
 
@@ -298,13 +321,17 @@ export const GET = withApiHandler(
         bookingsList: recentBookings,
         serviceListings: mergedDeliverables,
         activeCustomerPackages: activeCustomerPackages.filter((cp) => cp.entitlements.length > 0),
-        inventoryProducts: products.map((p) => ({
-          id: p.id,
-          name: p.name,
-          costPrice: p.costPrice,
-          sellingPrice: p.finalPrice || p.sellingPrice || 0,
-          availableQuantity: p.inventoryItems?.[0]?.quantity ?? p.quantity ?? 0,
-        })),
+        inventoryProducts: products.map((p) => {
+          const invSum = (p.inventoryItems || []).reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+          const availableQuantity = invSum > 0 ? invSum : Number(p.quantity ?? 0);
+          return {
+            id: p.id,
+            name: p.name,
+            costPrice: p.costPrice,
+            sellingPrice: p.finalPrice || p.sellingPrice || 0,
+            availableQuantity,
+          };
+        }),
       };
     }
 
@@ -351,10 +378,13 @@ export const POST = withApiHandler(
       finalAmount,
       allowMultiple = false,
       applyPackageOffset,
+      selectedItemName,
+      selectedItemType,
     } = body;
 
     let packageOffsetNote = "";
     let packageOffsetAmount = 0;
+    let packageCreditLabel = "";
 
     if (
       applyPackageOffset &&
@@ -375,6 +405,7 @@ export const POST = withApiHandler(
       packageOffsetAmount = Math.max(0, Number(applyPackageOffset.offsetAmount || 0));
       const voucherLabel = applyPackageOffset.voucherCode || applyPackageOffset.customerPackageId.slice(-6);
       const entTitle = redeemResult.entitlement?.title || applyPackageOffset.entitlementTitle || "Package Credit";
+      packageCreditLabel = `Package Credit: ${voucherLabel} · ${entTitle}`;
       packageOffsetNote = `[Package Offset: ${voucherLabel} · ${entTitle} (-KES ${packageOffsetAmount.toLocaleString()})]`;
     }
 
@@ -507,13 +538,51 @@ export const POST = withApiHandler(
       },
     ];
 
+    const initialLineItems: Array<{
+      itemType: string;
+      productId: string | null;
+      description: string;
+      quantity: number;
+      unitCost: number;
+      totalCost: number;
+    }> = [];
+
+    if (rawFinal > 0) {
+      const desc =
+        String(selectedItemName || "").trim() ||
+        String(inspectionNotes || intakeNotes || "").trim() ||
+        `Initial ${vertical.replace(/_/g, " ")} Work Order`;
+      initialLineItems.push({
+        itemType: String(selectedItemType || "").toUpperCase() === "PRODUCT" ? "PART" : "LABOR",
+        productId: null,
+        description: desc,
+        quantity: 1,
+        unitCost: rawFinal,
+        totalCost: rawFinal,
+      });
+    }
+
+    if (packageOffsetAmount > 0 && packageCreditLabel) {
+      initialLineItems.push({
+        itemType: "FEE",
+        productId: null,
+        description: packageCreditLabel,
+        quantity: 1,
+        unitCost: -packageOffsetAmount,
+        totalCost: -packageOffsetAmount,
+      });
+    }
+
     const jobCard = await prisma.serviceJobCard.create({
       data: {
         companyId,
         bookingId: bookingId || null,
         orderId: orderId || null,
         consumerId: resolvedConsumerId,
-        marketplaceListingId: marketplaceListingId || null,
+        marketplaceListingId:
+          marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(marketplaceListingId)
+            ? marketplaceListingId
+            : null,
         assignedStaffId: assignedStaffId || null,
         jobNumber,
         vertical,
@@ -528,10 +597,12 @@ export const POST = withApiHandler(
         estimatedPartsCost: resolvedParts,
         finalAmount: resolvedFinal,
         auditHistory: initialAudit,
+        ...(initialLineItems.length > 0 ? { lineItems: { create: initialLineItems } } : {}),
       },
       include: {
         assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
         marketplaceListing: { select: { id: true, name: true } },
+        lineItems: true,
       },
     });
 
@@ -599,7 +670,7 @@ export const PATCH = withApiHandler(
         else if (it.itemType === "LABOR") labor += Number(it.totalCost || 0);
         else fees += Number(it.totalCost || 0);
       }
-      const total = Math.round((parts + labor + fees + Number.EPSILON) * 100) / 100;
+      const total = Math.max(0, Math.round((parts + labor + fees + Number.EPSILON) * 100) / 100);
       return await txClient.serviceJobCard.update({
         where: { id: jcId },
         data: {
@@ -742,6 +813,67 @@ export const PATCH = withApiHandler(
       );
 
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    }
+
+    if (action === "APPLY_PACKAGE_OFFSET") {
+      const customerPackageId = String(body.customerPackageId || "").trim();
+      const entitlementId = String(body.entitlementId || "").trim();
+      const unitsUsed = Math.max(1, Math.floor(Number(body.unitsUsed || 1)));
+      if (!customerPackageId || !entitlementId) {
+        return NextResponse.json(
+          { success: false, error: "customerPackageId and entitlementId are required" },
+          { status: 400 }
+        );
+      }
+
+      const { redeemPackageEntitlement } = await import("@/lib/packages/packageFulfilment");
+      const redeemResult = await redeemPackageEntitlement({
+        companyId,
+        customerPackageId,
+        entitlementId,
+        unitsUsed,
+        actorUserId: context.user?.id,
+        serviceBookingId: existing.bookingId || undefined,
+        notes: `Package credit applied on Job Card #${existing.jobNumber}`,
+        idempotencyKey:
+          body.idempotencyKey ||
+          `jc-drawer-offset:${existing.id}:${customerPackageId}:${entitlementId}:${Date.now()}`,
+      });
+
+      const redeemedEntitlement = "entitlement" in redeemResult ? redeemResult.entitlement : undefined;
+      const fallbackUnitVal = Number((redeemedEntitlement as any)?.unitValue || 0);
+      const requestedOffset = Number(body.offsetAmount || 0);
+      const offsetAmount = Math.max(0, requestedOffset > 0 ? requestedOffset : fallbackUnitVal * unitsUsed);
+      const voucherLabel = body.voucherCode || customerPackageId.slice(-6);
+      const entTitle = redeemedEntitlement?.title || body.entitlementTitle || "Package Credit";
+      const creditNote = `[Package Offset: ${voucherLabel} · ${entTitle} (-KES ${offsetAmount.toLocaleString()})]`;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (offsetAmount > 0) {
+          await tx.serviceJobCardLineItem.create({
+            data: {
+              jobCardId: existing.id,
+              itemType: "FEE",
+              productId: null,
+              description: `Package Credit: ${voucherLabel} · ${entTitle}`,
+              quantity: unitsUsed,
+              unitCost: -Math.round(((offsetAmount / unitsUsed) + Number.EPSILON) * 100) / 100,
+              totalCost: -Math.round((offsetAmount + Number.EPSILON) * 100) / 100,
+            },
+          });
+        }
+        const nextNotes = [existing.inspectionNotes || "", creditNote].filter(Boolean).join(" ").trim();
+        await tx.serviceJobCard.update({
+          where: { id: existing.id },
+          data: { inspectionNotes: nextNotes },
+        });
+        return await recalculateJobCardTotals(existing.id, tx);
+      });
+
+      return NextResponse.json(
+        { success: true, data: updated, redemption: redeemResult.redemption },
+        { status: 200 }
+      );
     }
 
     if (action === "CREATE_QUOTATION") {
