@@ -1,6 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams } from 'next/navigation';
+import { calculateTravelBookingPrice } from '@/lib/travel/travelPricing';
+import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { 
@@ -21,9 +24,96 @@ import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/comp
 
 const loader = ({ src }: { src: string }) => src;
 
-export default function TravelDestinationView({ destination, storeFormData }: any) {
+export default function TravelDestinationView({ destination, product, storeFormData }: any) {
+  const params = useParams();
+  const slug = (params?.slug as string) || '';
+  const item = product || destination || {};
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0ea5e9';
   const [activeTab, setActiveTab] = useState('Itinerary');
+  const [livePkg, setLivePkg] = useState<any>(item);
+  const [selectedDepartureId, setSelectedDepartureId] = useState<string>('');
+  const [adultsCount, setAdultsCount] = useState<number>(1);
+  const [childrenCount, setChildrenCount] = useState<number>(0);
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [contactName, setContactName] = useState<string>('');
+  const [contactEmail, setContactEmail] = useState<string>('');
+  const [contactPhone, setContactPhone] = useState<string>('');
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingResult, setBookingResult] = useState<{ bookingRef?: string } | null>(null);
+
+  useEffect(() => {
+    if (!slug || !item?.id) return;
+    let cancelled = false;
+    fetch(`/api/site/${encodeURIComponent(slug)}/travel/packages?trackViewId=${encodeURIComponent(item.id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.success || !Array.isArray(json?.data)) return;
+        const matched = json.data.find((p: any) => p.id === item.id);
+        if (matched) {
+          setLivePkg(matched);
+          if (Array.isArray(matched.departures) && matched.departures.length > 0) {
+            const firstOpen = matched.departures.find((d: any) => d.status === 'OPEN');
+            if (firstOpen) setSelectedDepartureId(firstOpen.id);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, item?.id]);
+
+  const departures: any[] = Array.isArray(livePkg?.departures) ? livePkg.departures : [];
+  const selectedDeparture = departures.find((d) => d.id === selectedDepartureId);
+  const currency = livePkg?.currency || 'KES';
+
+  const priceBreakdown = useMemo(() => {
+    return calculateTravelBookingPrice({
+      baseAdultPrice: Number(livePkg?.price ?? item?.finalPrice ?? item?.sellingPrice ?? 0),
+      baseChildPrice: livePkg?.childPrice ?? null,
+      departurePriceOverride: selectedDeparture?.priceOverride ?? null,
+      seasonalPricing: livePkg?.seasonalPricing,
+      groupDiscounts: livePkg?.groupDiscounts,
+      supplierCostPerTraveler: livePkg?.supplierCost ?? 0,
+      adultsCount,
+      childrenCount,
+      travelDate: selectedDeparture?.departureDate || customStartDate || new Date(),
+    });
+  }, [livePkg, item, selectedDeparture, adultsCount, childrenCount, customStartDate]);
+
+  const handleBookNow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slug || !livePkg?.id || bookingSubmitting) return;
+    setBookingSubmitting(true);
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(slug)}/travel/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tourPackageId: livePkg.id,
+          departureId: selectedDepartureId || null,
+          startDate: selectedDeparture?.departureDate || customStartDate || undefined,
+          adultsCount,
+          childrenCount,
+          contactName,
+          contactEmail,
+          contactPhone,
+          paymentOption: 'PAY_LATER',
+          paymentMethod: 'PAY_LATER',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || 'Booking request failed');
+      }
+      setBookingResult({ bookingRef: json.data?.bookingRef });
+      toast.success('Reservation submitted! Reference: ' + (json.data?.bookingRef || 'Confirmed'));
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not submit reservation');
+    } finally {
+      setBookingSubmitting(false);
+    }
+  };
 
   // Mock Travel Data
   const tripSpecs = [
@@ -166,20 +256,132 @@ export default function TravelDestinationView({ destination, storeFormData }: an
         {/* Right: Booking & Sustainability */}
         <aside className="lg:col-span-4">
           <div className="sticky top-32 space-y-8">
-            <div className="p-10 bg-white dark:bg-zinc-900 rounded-[3rem] border border-slate-100 dark:border-zinc-800 shadow-2xl">
-              <div className="flex justify-between items-start mb-8">
+            <div className="p-8 bg-white dark:bg-zinc-900 rounded-[2.5rem] border border-slate-100 dark:border-zinc-800 shadow-2xl">
+              <div className="flex justify-between items-start mb-6">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Price per person</p>
-                  <h3 className="text-4xl font-black dark:text-white">KSh {destination?.price?.toLocaleString() || '45,500'}</h3>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">
+                    {priceBreakdown.appliedSeasonLabel ? `${priceBreakdown.appliedSeasonLabel} Rate` : 'Price per adult'}
+                  </p>
+                  <h3 className="text-3xl font-black dark:text-white">
+                    {currency} {priceBreakdown.adultUnitPrice.toLocaleString()}
+                  </h3>
                 </div>
                 <div className="bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1 rounded-lg text-emerald-600 text-xs font-bold">
-                  All Inclusive
+                  {livePkg?.duration || 'All Inclusive'}
                 </div>
               </div>
 
-              <button className="w-full h-16 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:scale-[1.02] transition-all mb-4">
-                Confirm Reservation
-              </button>
+              {bookingResult ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 mb-4">
+                  <p className="font-bold">Reservation Received!</p>
+                  <p className="text-xs mt-1">Reference: <strong>{bookingResult.bookingRef || 'Pending'}</strong></p>
+                </div>
+              ) : (
+                <form onSubmit={handleBookNow} className="space-y-3 mb-4">
+                  {departures.length > 0 ? (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Departure Date</label>
+                      <select
+                        value={selectedDepartureId}
+                        onChange={(e) => setSelectedDepartureId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                      >
+                        {departures.map((d) => (
+                          <option key={d.id} value={d.id} disabled={d.status !== 'OPEN'}>
+                            {new Date(d.departureDate).toLocaleDateString()} ({d.remainingSeats ?? Math.max(0, d.totalCapacity - d.bookedSeats)} seats left)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Preferred Start Date</label>
+                      <input
+                        type="date"
+                        value={customStartDate}
+                        onChange={(e) => setCustomStartDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Adults</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={adultsCount}
+                        onChange={(e) => setAdultsCount(Math.max(1, parseInt(e.target.value || '1', 10)))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Children</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={childrenCount}
+                        onChange={(e) => setChildrenCount(Math.max(0, parseInt(e.target.value || '0', 10)))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    placeholder="Full Name *"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="email"
+                      required
+                      placeholder="Email *"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      placeholder="Phone *"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs dark:text-white"
+                    />
+                  </div>
+
+                  {/* Live Price Breakdown */}
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/70 dark:border-zinc-700 text-xs space-y-1">
+                    <div className="flex justify-between text-slate-600 dark:text-zinc-300">
+                      <span>Subtotal ({adultsCount + childrenCount} guests)</span>
+                      <span>{currency} {priceBreakdown.subtotal.toLocaleString()}</span>
+                    </div>
+                    {priceBreakdown.discountAmount > 0 && (
+                      <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span>Group Discount ({priceBreakdown.discountPercent}%)</span>
+                        <span>- {currency} {priceBreakdown.discountAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between font-black text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-zinc-700">
+                      <span>Total</span>
+                      <span>{currency} {priceBreakdown.totalPrice.toLocaleString()}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={bookingSubmitting}
+                    className="w-full h-12 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:scale-[1.01] transition-all disabled:opacity-50"
+                  >
+                    {bookingSubmitting ? 'Submitting...' : 'Confirm Reservation'}
+                  </button>
+                </form>
+              )}
               
               <div className="flex gap-4">
                 <button className="flex-1 py-4 rounded-xl border border-slate-100 dark:border-zinc-800 flex items-center justify-center gap-2 text-[10px] font-black uppercase text-slate-400">

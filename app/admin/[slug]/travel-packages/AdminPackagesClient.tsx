@@ -98,6 +98,9 @@ interface TourPackage {
   currency?: string;
   bookingMode?: string;
   depositPercent?: number;
+  supplierCost?: number | null;
+  seasonalPricing?: { id?: string; label?: string; startDate: string; endDate: string; priceMultiplier?: number | null; fixedAdultPrice?: number | null }[];
+  groupDiscounts?: { minTravelers: number; discountPercent: number }[];
   inclusions?: string[];
   exclusions?: string[];
   itinerary?: ItineraryDay[];
@@ -146,6 +149,9 @@ interface TourPackageFormData {
   currency: string;
   bookingMode: string;
   depositPercent: number;
+  supplierCost: string;
+  seasonalPricing: { label: string; startDate: string; endDate: string; priceMultiplier: string; fixedAdultPrice: string }[];
+  groupDiscounts: { minTravelers: number; discountPercent: number }[];
   inclusionsText: string;
   exclusionsText: string;
   cancellationPolicy: string;
@@ -290,6 +296,22 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
     currency: pkg?.currency || 'KES',
     bookingMode: pkg?.bookingMode || 'INSTANT',
     depositPercent: pkg?.depositPercent ?? 0,
+    supplierCost: pkg?.supplierCost !== undefined && pkg?.supplierCost !== null ? String(pkg.supplierCost) : '',
+    seasonalPricing: Array.isArray(pkg?.seasonalPricing)
+      ? pkg.seasonalPricing.map((r: any) => ({
+          label: r?.label || '',
+          startDate: r?.startDate ? String(r.startDate).slice(0, 10) : '',
+          endDate: r?.endDate ? String(r.endDate).slice(0, 10) : '',
+          priceMultiplier: r?.priceMultiplier != null ? String(r.priceMultiplier) : '',
+          fixedAdultPrice: r?.fixedAdultPrice != null ? String(r.fixedAdultPrice) : '',
+        }))
+      : [],
+    groupDiscounts: Array.isArray(pkg?.groupDiscounts)
+      ? pkg.groupDiscounts.map((g: any) => ({
+          minTravelers: Number(g?.minTravelers || 2),
+          discountPercent: Number(g?.discountPercent || 0),
+        }))
+      : [],
     inclusionsText: Array.isArray(pkg?.inclusions) ? pkg.inclusions.join(', ') : '',
     exclusionsText: Array.isArray(pkg?.exclusions) ? pkg.exclusions.join(', ') : '',
     cancellationPolicy: pkg?.cancellationPolicy || '',
@@ -475,6 +497,193 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Max Guests</label>
               <input type="number" min={1} name="maxParticipants" value={formData.maxParticipants} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+          </div>
+
+          {/* Pricing Rules & Supplier Margin */}
+          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  Pricing Rules &amp; Supplier Margin
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Configure supplier cost, seasonal date-range rates, and group discounts.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Supplier Cost/Guest:</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  name="supplierCost"
+                  value={formData.supplierCost}
+                  onChange={handleChange}
+                  placeholder="0"
+                  className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs dark:text-white"
+                />
+              </div>
+            </div>
+
+            {/* Seasonal Pricing */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Seasonal Pricing Rules
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData(prev => ({
+                      ...prev,
+                      seasonalPricing: [
+                        ...prev.seasonalPricing,
+                        { label: 'Peak Season', startDate: '', endDate: '', priceMultiplier: '1.2', fixedAdultPrice: '' },
+                      ],
+                    }))
+                  }
+                  className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  + Add Season
+                </button>
+              </div>
+              {formData.seasonalPricing.map((rule, idx) => (
+                <div key={idx} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                  <input
+                    type="text"
+                    placeholder="Label"
+                    value={rule.label}
+                    onChange={(e) => {
+                      const next = [...formData.seasonalPricing];
+                      next[idx] = { ...next[idx], label: e.target.value };
+                      setFormData(prev => ({ ...prev, seasonalPricing: next }));
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                  />
+                  <input
+                    type="date"
+                    value={rule.startDate}
+                    onChange={(e) => {
+                      const next = [...formData.seasonalPricing];
+                      next[idx] = { ...next[idx], startDate: e.target.value };
+                      setFormData(prev => ({ ...prev, seasonalPricing: next }));
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                  />
+                  <input
+                    type="date"
+                    value={rule.endDate}
+                    onChange={(e) => {
+                      const next = [...formData.seasonalPricing];
+                      next[idx] = { ...next[idx], endDate: e.target.value };
+                      setFormData(prev => ({ ...prev, seasonalPricing: next }));
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    step="0.05"
+                    placeholder="Multiplier (1.2)"
+                    value={rule.priceMultiplier}
+                    onChange={(e) => {
+                      const next = [...formData.seasonalPricing];
+                      next[idx] = { ...next[idx], priceMultiplier: e.target.value };
+                      setFormData(prev => ({ ...prev, seasonalPricing: next }));
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Or Fixed Price"
+                    value={rule.fixedAdultPrice}
+                    onChange={(e) => {
+                      const next = [...formData.seasonalPricing];
+                      next[idx] = { ...next[idx], fixedAdultPrice: e.target.value };
+                      setFormData(prev => ({ ...prev, seasonalPricing: next }));
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData(prev => ({
+                        ...prev,
+                        seasonalPricing: prev.seasonalPricing.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="text-xs font-semibold text-rose-500 hover:text-rose-700"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Group Discounts */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Group Discount Tiers
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData(prev => ({
+                      ...prev,
+                      groupDiscounts: [...prev.groupDiscounts, { minTravelers: 4, discountPercent: 10 }],
+                    }))
+                  }
+                  className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  + Add Tier
+                </button>
+              </div>
+              {formData.groupDiscounts.map((tier, idx) => (
+                <div key={idx} className="grid grid-cols-3 gap-2 items-center bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500">Min Guests:</span>
+                    <input
+                      type="number"
+                      min={2}
+                      value={tier.minTravelers}
+                      onChange={(e) => {
+                        const next = [...formData.groupDiscounts];
+                        next[idx] = { ...next[idx], minTravelers: Math.max(2, parseInt(e.target.value || '2', 10)) };
+                        setFormData(prev => ({ ...prev, groupDiscounts: next }));
+                      }}
+                      className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500">Discount %:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={tier.discountPercent}
+                      onChange={(e) => {
+                        const next = [...formData.groupDiscounts];
+                        next[idx] = { ...next[idx], discountPercent: Math.max(1, Math.min(90, parseFloat(e.target.value || '0'))) };
+                        setFormData(prev => ({ ...prev, groupDiscounts: next }));
+                      }}
+                      className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs dark:text-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData(prev => ({
+                        ...prev,
+                        groupDiscounts: prev.groupDiscounts.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="text-xs font-semibold text-rose-500 hover:text-rose-700 text-right pr-2"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -680,6 +889,17 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
         inclusions: formData.inclusionsText.split(',').map(s => s.trim()).filter(Boolean),
         exclusions: formData.exclusionsText.split(',').map(s => s.trim()).filter(Boolean),
         childPrice: formData.childPrice === '' ? null : Number(formData.childPrice),
+        supplierCost: formData.supplierCost === '' ? 0 : Number(formData.supplierCost),
+        seasonalPricing: formData.seasonalPricing
+          .filter((r) => r.startDate && r.endDate)
+          .map((r) => ({
+            label: r.label || 'Seasonal Rate',
+            startDate: r.startDate,
+            endDate: r.endDate,
+            priceMultiplier: r.priceMultiplier !== '' ? Number(r.priceMultiplier) : null,
+            fixedAdultPrice: r.fixedAdultPrice !== '' ? Number(r.fixedAdultPrice) : null,
+          })),
+        groupDiscounts: formData.groupDiscounts.filter((g) => g.minTravelers > 1 && g.discountPercent > 0),
         imageUrl: finalImageUrl,
       };
 

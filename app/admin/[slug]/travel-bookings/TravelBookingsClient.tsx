@@ -15,7 +15,9 @@ import {
   PencilIcon,
   CurrencyDollarIcon,
   MapPinIcon,
-  BriefcaseIcon
+  BriefcaseIcon,
+  PrinterIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 import { motion, AnimatePresence } from 'framer-motion';
 import ConfirmationModal from '@/components/ConfirmationModal';
@@ -66,12 +68,13 @@ const cardVariants = {
 };
 
 // --- REDESIGNED COMPACT SUB-CARD COMPONENT ---
-const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus, onFinancialAction }: {
+const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus, onFinancialAction, onViewVoucher }: {
   booking: TravelBookingData;
   onEdit: (booking: TravelBookingData) => void;
   onDelete: (booking: TravelBookingData) => void;
   onUpdateStatus: (id: string, newStatus: TravelBookingData['status']) => void;
   onFinancialAction: (booking: TravelBookingData, mode: 'payment' | 'refund') => void;
+  onViewVoucher: (booking: TravelBookingData) => void;
 }) => {
   const statusStyles = {
     CONFIRMED: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 ring-emerald-600/10 dark:ring-emerald-500/20',
@@ -207,6 +210,14 @@ const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus, onFinancialAct
           )}
 
           <button
+            onClick={() => onViewVoucher(booking)}
+            className="inline-flex items-center justify-center gap-1.5 py-2 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 rounded-xl font-bold text-xs transition-all active:scale-[0.98]"
+          >
+            <DocumentTextIcon className='w-3.5 h-3.5' />
+            Voucher
+          </button>
+
+          <button
             onClick={() => onDelete(booking)}
             className="col-span-1 inline-flex items-center justify-center gap-1.5 py-2 bg-white text-slate-400 dark:bg-slate-900 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 rounded-xl font-bold text-xs border border-transparent hover:border-red-100 dark:hover:border-red-950/50 transition-all active:scale-[0.98]"
           >
@@ -238,6 +249,7 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
   const [finMethod, setFinMethod] = useState('MPESA');
   const [finReference, setFinReference] = useState('');
   const [finSubmitting, setFinSubmitting] = useState(false);
+  const [voucherBooking, setVoucherBooking] = useState<TravelBookingData | null>(null);
 
   const fetchBookings = useCallback(async () => {
     if (!companyId) return;
@@ -449,6 +461,7 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
                       setFinAmount(mode === 'payment' ? String(b.balanceDue ?? b.totalPrice) : String(b.amountPaid ?? 0));
                       setFinReference('');
                     }}
+                    onViewVoucher={(b) => setVoucherBooking(b)}
                   />
                 ))}
               </motion.div>
@@ -581,6 +594,88 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE TRAVEL VOUCHER & RECEIPT MODAL */}
+      {voucherBooking && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl shadow-2xl max-w-xl w-full p-6 sm:p-8 text-slate-900 dark:text-zinc-100">
+            <div className="flex items-start justify-between border-b border-slate-200 dark:border-zinc-800 pb-4 mb-5">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-sky-600 dark:text-sky-400">
+                  Official Travel Voucher &amp; Receipt
+                </p>
+                <h3 className="text-xl font-black mt-1">{voucherBooking.title}</h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Ref: <strong>{voucherBooking.bookingRef || voucherBooking.id.slice(-8).toUpperCase()}</strong> · Status: <strong>{voucherBooking.status}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVoucherBooking(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 text-xs font-bold"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-xs mb-5">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60">
+                <p className="text-slate-400 uppercase font-semibold text-[10px]">Lead Traveler</p>
+                <p className="font-bold text-sm mt-0.5">{voucherBooking.customerName}</p>
+                <p className="text-slate-500 dark:text-zinc-400">{voucherBooking.customerEmail}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60">
+                <p className="text-slate-400 uppercase font-semibold text-[10px]">Travel Window</p>
+                <p className="font-bold text-sm mt-0.5">{voucherBooking.startDate} → {voucherBooking.endDate}</p>
+                <p className="text-slate-500 dark:text-zinc-400">
+                  {voucherBooking.destinationName !== 'N/A' ? voucherBooking.destinationName : voucherBooking.tourPackageName}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40 text-xs space-y-2 mb-6">
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-zinc-400">Package / Service</span>
+                <span className="font-semibold">{voucherBooking.tourPackageName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-zinc-400">Total Booking Value</span>
+                <span className="font-bold">{voucherBooking.currency || 'KES'} {Number(voucherBooking.totalPrice || 0).toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-zinc-400">Amount Paid</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  {voucherBooking.currency || 'KES'} {Number(voucherBooking.amountPaid || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-zinc-700">
+                <span className="font-bold">Balance Due</span>
+                <span className={`font-black ${(voucherBooking.balanceDue ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                  {voucherBooking.currency || 'KES'} {Number(voucherBooking.balanceDue || 0).toLocaleString()} ({voucherBooking.paymentStatus || 'UNPAID'})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
+              >
+                <PrinterIcon className="w-4 h-4" />
+                Print / Save PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoucherBooking(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
