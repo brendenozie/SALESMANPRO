@@ -99,8 +99,9 @@ export default function OffersClientPage({
         const errorData = await res.json();
         throw new Error(errorData.message || 'Failed to fetch offers.');
       }
-      const data = (await res.json()).results; 
-      setOffers(data.sort((a: OfferContract, b: OfferContract) => new Date(b.offerDate).getTime() - new Date(a.offerDate).getTime()));
+      const json = await res.json();
+      const data: OfferContract[] = json?.data?.results || json?.results || [];
+      setOffers([...data].sort((a: OfferContract, b: OfferContract) => new Date(b.offerDate).getTime() - new Date(a.offerDate).getTime()));
       if(showToast) toast.success("Offers refreshed!", { id: toastId });
     } catch (err: any) {
       console.error("Error fetching offers:", err);

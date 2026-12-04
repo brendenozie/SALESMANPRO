@@ -1,28 +1,36 @@
 "use client";
 
-import React, { useCallback, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useTheme } from "next-themes";
 import {
   BuildingOfficeIcon,
   UsersIcon,
-  HomeIcon,
+  HomeModernIcon,
   CurrencyDollarIcon,
   CalendarDaysIcon,
-  ClockIcon,
-  CheckCircleIcon,
+  ChatBubbleLeftRightIcon,
+  DocumentTextIcon,
   BriefcaseIcon,
+  ArrowRightIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  BellAlertIcon,
+  PlusCircleIcon,
+  ChartBarIcon,
+  EyeIcon,
+  MapPinIcon,
+  KeyIcon,
+  CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 
-// Dynamic import for ApexCharts to prevent SSR errors
 const Chart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
-  loading: () => <div className="h-[300px] w-full bg-gray-50 animate-pulse rounded-xl" />
+  loading: () => (
+    <div className="h-[260px] w-full bg-slate-100 dark:bg-slate-800/60 animate-pulse rounded-xl" />
+  ),
 });
-
-/* -------------------- TYPES -------------------- */
-interface Session {
-  user: { name: string; email: string; }
-}
 
 export interface Task {
   id: string;
@@ -35,26 +43,103 @@ export interface ChartData {
   value: number;
 }
 
+export interface TopPropertyItem {
+  id: string;
+  name: string;
+  views: number;
+  price: number;
+  status: string;
+  location: string;
+  type: string;
+}
+
+export interface UpcomingShowingItem {
+  id: string;
+  propertyName: string;
+  clientName: string;
+  agentName: string;
+  dateTime: string;
+}
+
+export interface RecentActivityItem {
+  id: string;
+  type: string;
+  description: string;
+  status?: string;
+  date: string;
+}
+
+export interface AlertItem {
+  id: string;
+  severity: "warning" | "info" | "urgent";
+  title: string;
+  detail: string;
+  href: string;
+}
+
 export interface RealEstateDashboardData {
+  currency?: string;
+  userName?: string;
   metrics: {
     totalProperties: number;
+    activeListings?: number;
+    draftListings?: number;
+    featuredListings?: number;
+    underOfferCount?: number;
+    saleListingsCount?: number;
+    rentalListingsCount?: number;
     totalAgents: number;
+    activeAgents?: number;
     totalClients: number;
-    revenueThisMonth: number;
+    totalInquiries?: number;
+    newInquiriesCount?: number;
+    inquiriesToday?: number;
+    scheduledShowingsCount?: number;
+    completedShowingsCount?: number;
     appointmentsToday: number;
+    pendingOffersCount?: number;
+    acceptedOffersCount?: number;
+    closedDealsCount?: number;
+    pendingOfferValue?: number;
+    closedSalesThisMonth?: number;
+    totalClosedSalesVolume?: number;
+    activeLeasesCount?: number;
+    monthlyExpectedRent?: number;
+    expiringLeasesCount?: number;
+    maintenanceOpenCount?: number;
+    revenueThisMonth: number;
   };
   tasks: Task[];
   salesData: ChartData[];
   acquisitionData: ChartData[];
+  categoryDistribution?: ChartData[];
+  locationDistribution?: ChartData[];
+  topProperties?: TopPropertyItem[];
+  upcomingShowings?: UpcomingShowingItem[];
+  recentActivities?: RecentActivityItem[];
+  alerts?: AlertItem[];
 }
 
 type Props = RealEstateDashboardData & {
   slug?: string;
+  companyId?: string;
+  companyName?: string;
 };
 
-/* -------------------- COMPONENT -------------------- */
+function formatCurrency(amount: number, currency = "KES") {
+  return `${currency} ${(amount || 0).toLocaleString()}`;
+}
+
+function formatCompactMoney(val: number, currency = "KES") {
+  if (val >= 1_000_000) return `${currency} ${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `${currency} ${(val / 1_000).toFixed(0)}k`;
+  return `${currency} ${val}`;
+}
 
 export default function RealEstateDashboardClient({
+  currency = "KES",
+  userName = "",
+  companyName,
   metrics = {
     totalProperties: 0,
     totalAgents: 0,
@@ -65,173 +150,689 @@ export default function RealEstateDashboardClient({
   tasks = [],
   salesData = [],
   acquisitionData = [],
-  slug: companyId,
+  categoryDistribution = [],
+  locationDistribution = [],
+  topProperties = [],
+  upcomingShowings = [],
+  recentActivities = [],
+  alerts = [],
+  slug,
 }: Props) {
+  const { resolvedTheme } = useTheme();
+  const [domDark, setDomDark] = useState(false);
 
-  const session: Session = { user: { name: "", email: "bl@agency.com" } };
+  // Sync with global AdminLayout dark class & next-themes without adding any local toggle
+  useEffect(() => {
+    const syncDomDark = () => {
+      if (typeof document !== "undefined") {
+        setDomDark(document.documentElement.classList.contains("dark"));
+      }
+    };
+    syncDomDark();
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(syncDomDark);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
-  // 1. Sales Pipeline Config (Area Chart)
-  const salesChartConfig = {
-    series: [{
-      name: "Revenue",
-      data: salesData.map(d => d.value)
-    }],
-    options: {
-      chart: { type: "area", toolbar: { show: false }, zoom: { enabled: false } },
-      colors: ["#0d9488"],
-      dataLabels: { enabled: false },
-      stroke: { curve: "smooth", width: 3 },
-      fill: {
-        type: "gradient",
-        gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05, stops: [20, 100] }
-      },
-      xaxis: {
-        categories: salesData.map(d => d.name),
-        axisBorder: { show: false },
-        axisTicks: { show: false }
-      },
-      yaxis: { labels: { formatter: (val: number) => `$${(val / 1000).toFixed(0)}k` } },
-      grid: { borderColor: "#f1f1f1" },
-      tooltip: { theme: "light" }
-    } as any
-  };
+  const isDark = resolvedTheme === "dark" || domDark;
+  const baseAdmin = slug ? `/admin/${slug}` : "/admin";
 
-  // 2. Acquisition Funnel Config (Bar Chart)
-  const funnelChartConfig = {
-    series: [{
-      name: "Total",
-      data: acquisitionData.map(d => d.value)
-    }],
-    options: {
-      chart: { type: "bar", toolbar: { show: false } },
-      plotOptions: {
-        bar: {
-          borderRadius: 6,
-          horizontal: true,
-          distributed: true, // Different colors per bar
-          barHeight: "60%",
-        }
-      },
-      colors: ["#0d9488", "#14b8a6", "#2dd4bf", "#99f6e4"],
-      dataLabels: { enabled: true, formatter: (val: any) => val.toLocaleString() },
-      xaxis: {
-        categories: acquisitionData.map(d => d.name),
-      },
-      legend: { show: false },
-      grid: { show: false }
-    } as any
-  };
+  const firstName = userName ? userName.split(" ")[0] : "Admin";
+  const axisLabelColor = isDark ? "#94a3b8" : "#64748b";
+  const gridBorderColor = isDark ? "#1e293b" : "#e2e8f0";
 
-  const safeMetrics = metrics;
+  // 1. 6-Month Closed Sales Volume (Area Chart)
+  const hasSalesTrend = salesData.some((d) => d.value > 0);
+  const salesChartConfig = useMemo(
+    () => ({
+      series: [
+        {
+          name: "Closed Sales Volume",
+          data: salesData.map((d) => d.value),
+        },
+      ],
+      options: {
+        chart: {
+          type: "area",
+          toolbar: { show: false },
+          zoom: { enabled: false },
+          background: "transparent",
+          foreColor: axisLabelColor,
+        },
+        theme: { mode: isDark ? "dark" : "light" },
+        colors: ["#0d9488"],
+        dataLabels: { enabled: false },
+        stroke: { curve: "smooth", width: 3 },
+        fill: {
+          type: "gradient",
+          gradient: {
+            shadeIntensity: 1,
+            opacityFrom: 0.4,
+            opacityTo: 0.05,
+            stops: [15, 100],
+          },
+        },
+        xaxis: {
+          categories: salesData.map((d) => d.name),
+          axisBorder: { show: false },
+          axisTicks: { show: false },
+          labels: { style: { colors: axisLabelColor } },
+        },
+        yaxis: {
+          labels: {
+            style: { colors: axisLabelColor },
+            formatter: (val: number) => formatCompactMoney(val, currency),
+          },
+        },
+        grid: { borderColor: gridBorderColor, strokeDashArray: 4 },
+        tooltip: {
+          theme: isDark ? "dark" : "light",
+          y: { formatter: (val: number) => formatCurrency(val, currency) },
+        },
+      } as any,
+    }),
+    [salesData, isDark, axisLabelColor, gridBorderColor, currency]
+  );
 
-  const cards = useMemo(() => [
-    { title: "Active Properties", value: safeMetrics.totalProperties, icon: BuildingOfficeIcon, accent: "teal", link: companyId ? `/admin/${companyId}/properties` : "/admin/properties" },
-    { title: "Active Agents", value: safeMetrics.totalAgents, icon: UsersIcon, accent: "blue", link: companyId ? `/admin/${companyId}/agents` : "/admin/agents" },
-    { title: "Total Clients", value: safeMetrics.totalClients, icon: HomeIcon, accent: "indigo", link: companyId ? `/admin/${companyId}/clients` : "/admin/clients" },
-  ], [safeMetrics, companyId]);
+  // 2. Lead-to-Close Conversion Funnel (Horizontal Bar)
+  const hasFunnelData = acquisitionData.some((d) => d.value > 0);
+  const funnelChartConfig = useMemo(
+    () => ({
+      series: [
+        {
+          name: "Count",
+          data: acquisitionData.map((d) => d.value),
+        },
+      ],
+      options: {
+        chart: {
+          type: "bar",
+          toolbar: { show: false },
+          background: "transparent",
+          foreColor: axisLabelColor,
+        },
+        theme: { mode: isDark ? "dark" : "light" },
+        plotOptions: {
+          bar: {
+            borderRadius: 6,
+            horizontal: true,
+            distributed: true,
+            barHeight: "58%",
+          },
+        },
+        colors: ["#0284c7", "#0d9488", "#f59e0b", "#10b981"],
+        dataLabels: {
+          enabled: true,
+          formatter: (val: number) => val.toLocaleString(),
+        },
+        xaxis: {
+          categories: acquisitionData.map((d) => d.name),
+          labels: { style: { colors: axisLabelColor } },
+        },
+        yaxis: {
+          labels: { style: { colors: axisLabelColor } },
+        },
+        legend: { show: false },
+        grid: { borderColor: gridBorderColor, strokeDashArray: 4 },
+        tooltip: { theme: isDark ? "dark" : "light" },
+      } as any,
+    }),
+    [acquisitionData, isDark, axisLabelColor, gridBorderColor]
+  );
+
+  // 3. Category Distribution Donut
+  const hasCategoryData = categoryDistribution.some((d) => d.value > 0);
+  const categoryChartConfig = useMemo(
+    () => ({
+      series: categoryDistribution.map((d) => d.value),
+      options: {
+        chart: {
+          type: "donut",
+          background: "transparent",
+          foreColor: axisLabelColor,
+        },
+        theme: { mode: isDark ? "dark" : "light" },
+        labels: categoryDistribution.map((d) => d.name),
+        colors: ["#0d9488", "#0284c7", "#6366f1", "#f59e0b", "#ec4899", "#64748b"],
+        legend: {
+          position: "bottom",
+          labels: { colors: axisLabelColor },
+        },
+        stroke: { colors: [isDark ? "#0f172a" : "#ffffff"] },
+        dataLabels: { enabled: true },
+        tooltip: { theme: isDark ? "dark" : "light" },
+      } as any,
+    }),
+    [categoryDistribution, isDark, axisLabelColor]
+  );
+
+  const kpiCards = [
+    {
+      title: "Active Listings",
+      value: metrics.activeListings ?? metrics.totalProperties,
+      subtitle: `${metrics.totalProperties} total (${metrics.draftListings ?? 0} unpublished)`,
+      icon: BuildingOfficeIcon,
+      iconClasses: "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400",
+      href: `${baseAdmin}/properties`,
+    },
+    {
+      title: "New Inquiries",
+      value: metrics.newInquiriesCount ?? 0,
+      subtitle: `${metrics.totalInquiries ?? 0} total • ${metrics.inquiriesToday ?? 0} today`,
+      icon: ChatBubbleLeftRightIcon,
+      iconClasses: "bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400",
+      href: `${baseAdmin}/properties-inquiries`,
+    },
+    {
+      title: "Scheduled Showings",
+      value: metrics.scheduledShowingsCount ?? metrics.appointmentsToday,
+      subtitle: `${metrics.appointmentsToday} today • ${metrics.completedShowingsCount ?? 0} completed`,
+      icon: CalendarDaysIcon,
+      iconClasses: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+      href: `${baseAdmin}/properties-showings`,
+    },
+    {
+      title: "Pending Offers",
+      value: metrics.pendingOffersCount ?? 0,
+      subtitle: `${metrics.underOfferCount ?? 0} properties under offer`,
+      icon: DocumentTextIcon,
+      iconClasses: "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400",
+      href: `${baseAdmin}/properties-offers`,
+    },
+    {
+      title: "Active Agents",
+      value: metrics.activeAgents ?? metrics.totalAgents,
+      subtitle: `${metrics.totalAgents} registered agents`,
+      icon: UsersIcon,
+      iconClasses: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+      href: `${baseAdmin}/properties-agents`,
+    },
+    {
+      title: "Clients & Leads",
+      value: metrics.totalClients,
+      subtitle: "Registered buyers & prospects",
+      icon: HomeModernIcon,
+      iconClasses: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
+      href: `${baseAdmin}/consumers`,
+    },
+  ];
+
+  const quickActions = [
+    { label: "Manage Properties", href: `${baseAdmin}/properties`, icon: PlusCircleIcon, primary: true },
+    { label: "View Inquiries", href: `${baseAdmin}/properties-inquiries`, icon: ChatBubbleLeftRightIcon, primary: false },
+    { label: "Schedule Showing", href: `${baseAdmin}/properties-showings`, icon: CalendarDaysIcon, primary: false },
+    { label: "Offers & Contracts", href: `${baseAdmin}/properties-offers`, icon: DocumentTextIcon, primary: false },
+    { label: "Agents", href: `${baseAdmin}/properties-agents`, icon: UsersIcon, primary: false },
+    { label: "Reports", href: `${baseAdmin}/properties-reports`, icon: ChartBarIcon, primary: false },
+  ];
+
+  const inquiryToShowingRate =
+    (metrics.totalInquiries ?? 0) > 0
+      ? Math.round(((metrics.scheduledShowingsCount ?? 0) + (metrics.completedShowingsCount ?? 0)) / (metrics.totalInquiries ?? 1) * 100)
+      : 0;
+
+  const showingToDealRate =
+    ((metrics.scheduledShowingsCount ?? 0) + (metrics.completedShowingsCount ?? 0)) > 0
+      ? Math.round(
+          ((metrics.closedDealsCount ?? 0) /
+            ((metrics.scheduledShowingsCount ?? 0) + (metrics.completedShowingsCount ?? 0))) *
+            100
+        )
+      : 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-
-        <header className="mb-10 p-6 sm:p-8 bg-white rounded-2xl shadow-xl border-l-8 border-teal-600">
-          <p className="text-base text-gray-500">Welcome back, {session.user.name.split(' ')[0]}</p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">Command <span className="text-teal-600">Center</span></h1>
-        </header>
-
-        <section className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-10">
-          <a href={companyId ? `/admin/${companyId}/reports` : "/admin/reports"} className="col-span-1 lg:col-span-2 p-6 rounded-2xl bg-teal-600 text-white shadow-2xl transition duration-300 hover:bg-teal-700 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-4"><CurrencyDollarIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Revenue This Month</span></div>
-            <h2 className="text-5xl sm:text-6xl font-black leading-tight">${(safeMetrics.revenueThisMonth ?? 0).toLocaleString()}</h2>
-            <p className="mt-2 text-sm opacity-80">Targeting Q4 closing goals. Click for full finance report.</p>
-          </a>
-          <a href={companyId ? `/admin/${companyId}/appointments` : "/admin/appointments"} className="col-span-1 p-6 rounded-2xl bg-orange-500 text-white shadow-xl transition duration-300 hover:bg-orange-600 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-4"><CalendarDaysIcon className="w-10 h-10 text-white opacity-90" /><span className="text-lg font-semibold uppercase opacity-90">Appointments Today</span></div>
-            <h2 className="text-5xl font-black leading-tight">{safeMetrics.appointmentsToday ?? 0}</h2>
-            <p className="mt-2 text-sm opacity-80">Number of showing and consultation bookings.</p>
-          </a>
-        </section>
-
-        {/* HEADER */}
-        {/* <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-              Broker <span className="text-teal-600">Command</span>
-            </h1>
-            <p className="text-gray-500">Overview for {companyId || "Primary Office"}</p>
-          </div>
-          <div className="flex gap-3">
-             <button className="px-4 py-2 bg-white border rounded-xl text-sm font-semibold shadow-sm hover:bg-gray-50">Export Report</button>
-             <button className="px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-semibold shadow-md hover:bg-teal-700">Add Property</button>
-          </div>
-        </div> */}
-
-        {/* TOP STATS */}
-        {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="md:col-span-2 bg-teal-600 rounded-3xl p-8 text-white flex justify-between items-center shadow-xl shadow-teal-900/10">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 transition-colors">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header & Quick Actions */}
+        <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div>
-              <p className="text-teal-100 text-sm font-medium uppercase tracking-wider">Monthly Revenue</p>
-              <h2 className="text-5xl font-black mt-1">${metrics.revenueThisMonth.toLocaleString()}</h2>
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+                {companyName || "Real Estate Operations"}
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">
+                Welcome back, {firstName}
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Portfolio inventory, buyer pipeline, scheduled showings, and separated sales vs rental financials.
+              </p>
             </div>
-            <CurrencyDollarIcon className="w-20 h-20 text-teal-500/50" />
-          </div>
-          <div className="bg-orange-500 rounded-3xl p-8 text-white shadow-xl shadow-orange-900/10">
-            <p className="text-orange-100 text-sm font-medium uppercase tracking-wider">Appointments</p>
-            <h2 className="text-5xl font-black mt-1">{metrics.appointmentsToday}</h2>
-            <p className="text-orange-100 text-sm mt-2 flex items-center gap-1"><ClockIcon className="w-4 h-4"/> Next: 2:00 PM</p>
-          </div>
-        </div> */}
 
-        {/* MAIN CONTENT GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-          {/* STAT CARDS & SALES CHART */}
-          <div className="lg:col-span-2 space-y-8">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {cards.map((card) => (
-                <div key={card.title} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-4 bg-${card.accent}-50 text-${card.accent}-600`}>
-                    <card.icon className="w-6 h-6" />
-                  </div>
-                  <p className="text-2xl font-bold text-gray-900">{card.value}</p>
-                  <p className="text-sm text-gray-500 font-medium">{card.title}</p>
-                </div>
+            <div className="flex flex-wrap gap-2">
+              {quickActions.map((action) => (
+                <Link
+                  key={action.label}
+                  href={action.href}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    action.primary
+                      ? "bg-teal-600 hover:bg-teal-700 text-white shadow-sm"
+                      : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  <action.icon className="w-4 h-4" />
+                  {action.label}
+                </Link>
               ))}
             </div>
+          </div>
+        </header>
 
-            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-              <h3 className="font-bold text-gray-800 mb-6">Revenue Growth</h3>
-              <Chart options={salesChartConfig.options} series={salesChartConfig.series} type="area" height={300} />
+        {/* Financial Overview (Separated Sales vs Recurring Rental vs Invoiced vs Pipeline) */}
+        <section aria-label="Financial Overview" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <Link
+            href={`${baseAdmin}/properties-offers`}
+            className="group p-5 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 text-white shadow-sm hover:shadow-md transition-all"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-teal-100">
+                Closed Sales (MTD)
+              </span>
+              <CurrencyDollarIcon className="w-5 h-5 text-teal-100" />
             </div>
+            <p className="text-2xl sm:text-3xl font-extrabold mt-2">
+              {formatCurrency(metrics.closedSalesThisMonth ?? 0, currency)}
+            </p>
+            <p className="text-xs text-teal-100 mt-2 flex items-center justify-between">
+              <span>{metrics.closedDealsCount ?? 0} closed contracts all-time</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </p>
+          </Link>
+
+          <Link
+            href={`${baseAdmin}/companyPaymentsDashboard`}
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-teal-500/50 transition-all"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Paid Invoices (MTD)
+              </span>
+              <CheckCircleIcon className="w-5 h-5 text-emerald-500" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
+              {formatCurrency(metrics.revenueThisMonth ?? 0, currency)}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-between">
+              <span>Settled payments this month</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </p>
+          </Link>
+
+          <Link
+            href={`${baseAdmin}/property-leases`}
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-sky-500/50 transition-all"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Monthly Rent Roll
+              </span>
+              <KeyIcon className="w-5 h-5 text-sky-500" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
+              {formatCurrency(metrics.monthlyExpectedRent ?? 0, currency)}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-between">
+              <span>{metrics.activeLeasesCount ?? 0} active leases (expected/mo)</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </p>
+          </Link>
+
+          <Link
+            href={`${baseAdmin}/properties-offers`}
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-amber-500/50 transition-all"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Pending Offer Pipeline
+              </span>
+              <DocumentTextIcon className="w-5 h-5 text-amber-500" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
+              {formatCurrency(metrics.pendingOfferValue ?? 0, currency)}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-between">
+              <span>{metrics.pendingOffersCount ?? 0} pending • {metrics.acceptedOffersCount ?? 0} accepted</span>
+              <ArrowRightIcon className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </p>
+          </Link>
+        </section>
+
+        {/* Operational KPI Grid */}
+        <section aria-label="Operational KPIs" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {kpiCards.map((card) => (
+            <Link
+              key={card.title}
+              href={card.href}
+              className="group bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-teal-500/50 transition-all flex items-start justify-between gap-4"
+            >
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {card.title}
+                </p>
+                <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1.5">
+                  {card.value.toLocaleString()}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">{card.subtitle}</p>
+              </div>
+              <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconClasses}`}>
+                <card.icon className="w-6 h-6" />
+              </div>
+            </Link>
+          ))}
+        </section>
+
+        {/* Actionable Alerts */}
+        {alerts.length > 0 && (
+          <section
+            aria-label="Actionable Alerts"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                <BellAlertIcon className="w-4 h-4 text-amber-500" /> Attention Required
+              </h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{alerts.length} items</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {alerts.map((alert) => {
+                const badgeStyle =
+                  alert.severity === "urgent"
+                    ? "border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30"
+                    : alert.severity === "warning"
+                      ? "border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30"
+                      : "border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30";
+                const IconComp =
+                  alert.severity === "info" ? InformationCircleIcon : ExclamationTriangleIcon;
+                const iconColor =
+                  alert.severity === "urgent"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : alert.severity === "warning"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-sky-600 dark:text-sky-400";
+
+                return (
+                  <Link
+                    key={alert.id}
+                    href={`${baseAdmin}${alert.href}`}
+                    className={`p-3.5 rounded-xl border ${badgeStyle} hover:opacity-90 transition-opacity flex items-start gap-3`}
+                  >
+                    <IconComp className={`w-5 h-5 shrink-0 mt-0.5 ${iconColor}`} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{alert.title}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">{alert.detail}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Charts & Pipeline */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white">Closed Sales Volume (6 Months)</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Monthly closed offer contracts ({formatCurrency(metrics.totalClosedSalesVolume ?? 0, currency)} total)
+                </p>
+              </div>
+              <Link
+                href={`${baseAdmin}/properties-reports`}
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                Full Report →
+              </Link>
+            </div>
+            {hasSalesTrend ? (
+              <Chart options={salesChartConfig.options} series={salesChartConfig.series} type="area" height={270} />
+            ) : (
+              <div className="h-[270px] flex flex-col items-center justify-center text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6">
+                <ChartBarIcon className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No closed sales recorded yet</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  Closed offers from Offers & Contracts will appear here automatically.
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* SIDEBAR: TASKS & FUNNEL */}
-          <div className="space-y-8">
-            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  <BriefcaseIcon className="w-5 h-5 text-orange-500" /> Focus Today
-                </h3>
-                <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded">
-                  {tasks.length} Left
-                </span>
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-bold text-slate-900 dark:text-white">Lead-to-Close Funnel</h3>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {inquiryToShowingRate}% → showing
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Showing to closed deal conversion: {showingToDealRate}%
+            </p>
+            {hasFunnelData ? (
+              <Chart options={funnelChartConfig.options} series={funnelChartConfig.series} type="bar" height={240} />
+            ) : (
+              <div className="h-[240px] flex flex-col items-center justify-center text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6">
+                <UsersIcon className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No pipeline activity yet</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  Inquiries, showings, and offers will populate your conversion funnel.
+                </p>
               </div>
+            )}
+          </div>
+        </div>
+
+        {/* Inventory Mix, Locations, & Top Viewed Properties */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Category & Sale vs Rent Breakdown */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white">Portfolio Mix</h3>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {metrics.saleListingsCount ?? 0} Sale • {metrics.rentalListingsCount ?? 0} Rental
+              </span>
+            </div>
+            {hasCategoryData ? (
+              <Chart options={categoryChartConfig.options} series={categoryChartConfig.series} type="donut" height={250} />
+            ) : (
+              <div className="h-[250px] flex flex-col items-center justify-center text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6">
+                <BuildingOfficeIcon className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No properties listed</p>
+                <Link
+                  href={`${baseAdmin}/properties`}
+                  className="mt-2 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                >
+                  Add your first property →
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Properties by Location */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <MapPinIcon className="w-4 h-4 text-teal-500" /> Top Locations
+              </h3>
+              <Link
+                href={`${baseAdmin}/locations`}
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                Manage
+              </Link>
+            </div>
+            {locationDistribution.length > 0 ? (
               <div className="space-y-3">
-                {tasks.map(task => (
-                  <div key={task.id} className="p-3 bg-gray-50 rounded-xl border-l-4 border-orange-400 flex justify-between items-center">
-                    <span className="text-sm font-semibold text-gray-700">{task.name}</span>
-                    <span className="text-[10px] text-gray-400 font-bold uppercase">{task.dueTime}</span>
+                {locationDistribution.map((loc) => {
+                  const pct =
+                    metrics.totalProperties > 0
+                      ? Math.round((loc.value / metrics.totalProperties) * 100)
+                      : 0;
+                  return (
+                    <div key={loc.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">{loc.name}</span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {loc.value} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-teal-500 rounded-full" style={{ width: `${Math.max(pct, 4)}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">
+                No location data available yet.
+              </p>
+            )}
+          </div>
+
+          {/* Most Viewed Properties */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <EyeIcon className="w-4 h-4 text-sky-500" /> Most Viewed Properties
+              </h3>
+              <Link
+                href={`${baseAdmin}/properties`}
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                View All
+              </Link>
+            </div>
+            {topProperties.length > 0 ? (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {topProperties.map((prop) => (
+                  <div key={prop.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{prop.name}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {prop.location} • {formatCurrency(prop.price, currency)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      {prop.views.toLocaleString()} views
+                    </span>
                   </div>
                 ))}
               </div>
-            </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">
+                No property views tracked yet.
+              </p>
+            )}
+          </div>
+        </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-              <h3 className="font-bold text-gray-800 mb-6">Lead Pipeline</h3>
-              <Chart options={funnelChartConfig.options} series={funnelChartConfig.series} type="bar" height={250} />
+        {/* Upcoming Showings, Recent Activity, & Today's Tasks */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Upcoming Showings */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <CalendarDaysIcon className="w-4 h-4 text-amber-500" /> Upcoming Showings
+              </h3>
+              <Link
+                href={`${baseAdmin}/properties-showings`}
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                Manage
+              </Link>
             </div>
+            {upcomingShowings.length > 0 ? (
+              <div className="space-y-3">
+                {upcomingShowings.map((showing) => (
+                  <div
+                    key={showing.id}
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+                  >
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {showing.propertyName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {showing.clientName} • Agent: {showing.agentName}
+                    </p>
+                    <p className="text-[11px] font-medium text-teal-600 dark:text-teal-400 mt-1">
+                      {new Date(showing.dateTime).toLocaleString()}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
+                No upcoming showings in the next 7 days.
+              </p>
+            )}
           </div>
 
+          {/* Recent Activity */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white">Recent Activity</h3>
+              <Link
+                href={`${baseAdmin}/properties-inquiries`}
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                Inquiries
+              </Link>
+            </div>
+            {recentActivities.length > 0 ? (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recentActivities.slice(0, 5).map((act) => (
+                  <div key={act.id} className="py-2.5 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-teal-600 dark:text-teal-400">{act.type}</p>
+                      <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{act.description}</p>
+                    </div>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                      {new Date(act.date).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
+                No recent activity recorded yet.
+              </p>
+            )}
+          </div>
+
+          {/* Focus Today (Tasks) */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <BriefcaseIcon className="w-4 h-4 text-orange-500" /> Focus Today
+              </h3>
+              <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-500/15 px-2.5 py-0.5 rounded-full">
+                {tasks.length} Pending
+              </span>
+            </div>
+            {tasks.length > 0 ? (
+              <div className="space-y-2.5">
+                {tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border-l-4 border-orange-400 flex justify-between items-center gap-2"
+                  >
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{task.name}</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-bold uppercase shrink-0">
+                      {task.dueTime}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
+                No pending tasks assigned for today.
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>

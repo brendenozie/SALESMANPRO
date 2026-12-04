@@ -203,7 +203,7 @@ export async function GET(
     const stats = {
       savedHomes: savedProperties.length,
       openInquiries: inquiries.filter((i) => i.status !== "Archived").length,
-      upcomingTours: showings.filter((s) => s.status === "Scheduled" || s.status === "Confirmed").length,
+      upcomingTours: showings.filter((s) => s.status === "Scheduled").length,
       activeOffers: offers.filter((o) => o.status === "Pending").length,
       activeBookings: bookings.filter((b) => b.status === "CONFIRMED" || b.status === "PENDING").length,
       activeTenancies: tenancies.filter((t) => t.status === "ACTIVE").length,

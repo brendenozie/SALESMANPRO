@@ -178,15 +178,13 @@ export async function getBlogDashboardData(companyId: string) {
     prisma.blog
       .findMany({
         where: { companyId, isDeleted: false, status: "PUBLISHED" },
-        take: 5,
-        orderBy: [{ views: "desc" }, { likes: "desc" }, { publishedAt: "desc" }],
+        take: 10,
+        orderBy: { publishedAt: "desc" },
         select: {
           id: true,
           title: true,
           slug: true,
           category: true,
-          views: true,
-          likes: true,
           publishedAt: true,
           readingTimeMinutes: true,
         },
@@ -288,6 +286,18 @@ export async function getBlogDashboardData(companyId: string) {
   const needsAttentionCount =
     pendingReviewPosts + overdueScheduledCount + missingCoverImageCount + missingSeoCount + pendingComments;
 
+  const topBlogIds = (topArticlesRaw as any[]).map((a) => a.id).filter(Boolean);
+  const blogMetricsRows =
+    topBlogIds.length > 0
+      ? await prisma.blogMetrics
+          .findMany({ where: { blogId: { in: topBlogIds } } })
+          .catch(() => [])
+      : [];
+  const blogMetricsMap = new Map<string, { views: number; likes: number }>();
+  for (const bm of blogMetricsRows) {
+    blogMetricsMap.set(bm.blogId, { views: bm.views || 0, likes: bm.likes || 0 });
+  }
+
   return {
     metrics: {
       totalPosts,
@@ -323,16 +333,22 @@ export async function getBlogDashboardData(companyId: string) {
       totalLikes,
       totalShares,
       totalComments,
-      topArticles: (topArticlesRaw as any[]).map((a) => ({
-        id: a.id,
-        title: a.title,
-        slug: a.slug,
-        category: a.category || null,
-        views: a.views || 0,
-        likes: a.likes || 0,
-        readingTimeMinutes: a.readingTimeMinutes || 1,
-        publishedAt: a.publishedAt ? new Date(a.publishedAt).toISOString() : null,
-      })),
+      topArticles: (topArticlesRaw as any[])
+        .map((a) => {
+          const m = blogMetricsMap.get(a.id);
+          return {
+            id: a.id,
+            title: a.title,
+            slug: a.slug,
+            category: a.category || null,
+            views: m?.views || 0,
+            likes: m?.likes || 0,
+            readingTimeMinutes: a.readingTimeMinutes || 1,
+            publishedAt: a.publishedAt ? new Date(a.publishedAt).toISOString() : null,
+          };
+        })
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 5),
       topCategories,
     },
     scheduledQueue: (scheduledQueueRaw as any[]).map((b) => ({
@@ -1701,25 +1717,123 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
 // 16. REAL ESTATE DATA
 // -------------------------------------------------------------
 export async function getRealEstateDashboardData(companyId: string, userId?: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
+  const monthStart = getMonthStart(now);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const next7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const next30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   const [
-    totalProperties,
+    company,
+    userRecord,
+    listingsRaw,
     totalAgents,
+    activeAgents,
     totalClients,
-    revenueAggregate,
-    appointmentsToday,
+    totalConsumers,
+    totalInquiries,
+    newInquiriesCount,
+    inquiriesToday,
+    recentInquiries,
+    totalShowings,
+    scheduledShowingsCount,
+    completedShowingsCount,
+    showingsToday,
+    upcomingShowingsRaw,
+    offersRaw,
+    paidInvoicesMonthAgg,
+    activeLeasesRaw,
+    expiringLeasesCount,
+    maintenanceOpenCount,
     tasksRaw,
   ] = await Promise.all([
-    prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
+    prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true, name: true },
+    }).catch(() => null),
+    userId
+      ? prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null)
+      : Promise.resolve(null),
+    prisma.marketplaceListings.findMany({
+      where: { companyId },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        isAvailable: true,
+        isFeatured: true,
+        type: true,
+        category: true,
+        subCategoryName: true,
+        locationName: true,
+        finalPrice: true,
+        sellingPrice: true,
+        createdAt: true,
+        ProductMetrics: {
+          where: { metricType: "VIEW_COUNT" },
+          select: { value: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+    }).catch(() => []),
     prisma.salesAgent.count({ where: { companyId } }).catch(() => 0),
+    prisma.salesAgent.count({ where: { companyId, isActive: true } }).catch(() => 0),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
+    prisma.consumer.count({ where: { companyId } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    prisma.inquiry.count({
+      where: { companyId, receivedAt: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => 0),
+    prisma.inquiry.findMany({
+      where: { companyId },
+      take: 5,
+      orderBy: { receivedAt: "desc" },
+      select: { id: true, clientName: true, propertyName: true, status: true, receivedAt: true },
+    }).catch(() => []),
+    prisma.showing.count({ where: { companyId } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, status: "Scheduled" } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, status: "Completed" } }).catch(() => 0),
+    prisma.showing.count({
+      where: { companyId, status: "Scheduled", dateTime: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => 0),
+    prisma.showing.findMany({
+      where: { companyId, status: "Scheduled", dateTime: { gte: todayStart, lte: next7Days } },
+      take: 5,
+      orderBy: { dateTime: "asc" },
+      select: { id: true, propertyName: true, clientName: true, agentName: true, dateTime: true },
+    }).catch(() => []),
+    prisma.offerContract.findMany({
+      where: { companyId },
+      select: {
+        id: true,
+        propertyId: true,
+        propertyName: true,
+        clientName: true,
+        offerAmount: true,
+        status: true,
+        offerDate: true,
+        closureDate: true,
+        createdAt: true,
+      },
+      orderBy: { offerDate: "desc" },
+      take: 500,
+    }).catch(() => []),
     prisma.invoice.aggregate({
       _sum: { amount: true },
-      where: { companyId, status: "PAID" },
+      where: { companyId, status: "PAID", createdAt: { gte: monthStart } },
     }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+    prisma.propertyLease.findMany({
+      where: { companyId, status: "ACTIVE" },
+      select: { id: true, rentAmount: true, endDate: true },
+    }).catch(() => []),
+    prisma.propertyLease.count({
+      where: { companyId, status: "ACTIVE", endDate: { gte: now, lte: next30Days } },
+    }).catch(() => 0),
+    prisma.hostelMaintenanceRequest.count({
+      where: { room: { block: { companyId } }, status: { in: ["PENDING", "IN_PROGRESS"] } },
     }).catch(() => 0),
     prisma.task.findMany({
       where: {
@@ -1733,21 +1847,235 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
     }).catch(() => []),
   ]);
 
+  const currency = company?.currency || "KES";
+  const totalProperties = listingsRaw.length;
+  const activeListings = listingsRaw.filter(
+    (l) => l.status === "ACTIVE" && l.isAvailable !== false
+  ).length;
+  const draftListings = listingsRaw.filter(
+    (l) => l.status === "DRAFT" || l.status === "PENDING" || !l.isAvailable
+  ).length;
+  const featuredListings = listingsRaw.filter((l) => l.isFeatured).length;
+
+  // Sale vs Rental breakdown
+  const isRentalType = (t?: string | null) =>
+    Boolean(t && /rent|lease|short|stay|let/i.test(t));
+  const rentalListingsCount = listingsRaw.filter((l) => isRentalType(l.type)).length;
+  const saleListingsCount = totalProperties - rentalListingsCount;
+
+  // Offers & Sales Pipeline
+  const pendingOffers = offersRaw.filter((o) => o.status === "Pending");
+  const acceptedOffers = offersRaw.filter((o) => o.status === "Accepted");
+  const closedOffers = offersRaw.filter((o) => o.status === "Closed");
+
+  const pendingOfferValue = pendingOffers.reduce((s, o) => s + (o.offerAmount || 0), 0);
+  const underOfferPropertyIds = new Set(
+    [...pendingOffers, ...acceptedOffers].map((o) => o.propertyId)
+  );
+
+  const closedSalesThisMonth = closedOffers
+    .filter((o) => {
+      const dt = o.closureDate || o.offerDate || o.createdAt;
+      return dt >= monthStart;
+    })
+    .reduce((s, o) => s + (o.offerAmount || 0), 0);
+
+  const totalClosedSalesVolume = closedOffers.reduce((s, o) => s + (o.offerAmount || 0), 0);
+
+  // Rental roll (monthly expected rent from active leases — kept separate from sales revenue)
+  const activeLeasesCount = activeLeasesRaw.length;
+  const monthlyExpectedRent = activeLeasesRaw.reduce((s, l) => s + (l.rentAmount || 0), 0);
+  const paidInvoicesThisMonth = paidInvoicesMonthAgg._sum?.amount || 0;
+
+  // Category & Location Distributions
+  const categoryMap = new Map<string, number>();
+  const locationMap = new Map<string, number>();
+  for (const item of listingsRaw) {
+    const cat = item.subCategoryName || item.category || "Uncategorized";
+    categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
+    const loc = item.locationName || "Unspecified";
+    locationMap.set(loc, (locationMap.get(loc) || 0) + 1);
+  }
+
+  const categoryDistribution = Array.from(categoryMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([name, value]) => ({ name, value }));
+
+  const locationDistribution = Array.from(locationMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([name, value]) => ({ name, value }));
+
+  // 6-Month Sales & Closed Volume Trend
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthBuckets: { key: string; name: string; value: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    monthBuckets.push({ key, name: monthNames[d.getMonth()], value: 0 });
+  }
+  for (const offer of closedOffers) {
+    const dt = new Date(offer.closureDate || offer.offerDate || offer.createdAt);
+    if (dt >= sixMonthsAgo) {
+      const key = `${dt.getFullYear()}-${dt.getMonth()}`;
+      const bucket = monthBuckets.find((b) => b.key === key);
+      if (bucket) bucket.value += offer.offerAmount || 0;
+    }
+  }
+  const salesData = monthBuckets.map(({ name, value }) => ({ name, value }));
+
+  // Lead-to-Close Conversion Funnel
+  const acquisitionData = [
+    { name: "Inquiries", value: totalInquiries },
+    { name: "Showings", value: totalShowings },
+    { name: "Offers", value: offersRaw.length },
+    { name: "Closed Deals", value: closedOffers.length },
+  ];
+
+  // Top Viewed Properties
+  const sumViews = (metrics?: { value: number }[]) =>
+    (metrics || []).reduce((acc, m) => acc + (m.value || 0), 0);
+
+  const topProperties = [...listingsRaw]
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      views: sumViews(p.ProductMetrics),
+      price: p.finalPrice || p.sellingPrice || 0,
+      status: p.status,
+      location: p.locationName || "Unspecified",
+      type: p.type || "Listing",
+    }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 5);
+
+  // Recent Activity Feed (Listings + Inquiries + Offers)
+  const recentActivities = [
+    ...listingsRaw.slice(0, 4).map((l) => ({
+      id: `lst_${l.id}`,
+      type: "Property Listed",
+      description: l.name,
+      status: l.status,
+      date: l.createdAt ? l.createdAt.toISOString() : now.toISOString(),
+    })),
+    ...recentInquiries.map((inq) => ({
+      id: `inq_${inq.id}`,
+      type: "Inquiry Received",
+      description: `${inq.clientName}${inq.propertyName ? ` — ${inq.propertyName}` : ""}`,
+      status: inq.status,
+      date: inq.receivedAt.toISOString(),
+    })),
+    ...offersRaw.slice(0, 3).map((o) => ({
+      id: `ofr_${o.id}`,
+      type: "Offer Submitted",
+      description: `${o.clientName} on ${o.propertyName} (${currency} ${(o.offerAmount || 0).toLocaleString()})`,
+      status: o.status,
+      date: o.offerDate.toISOString(),
+    })),
+  ]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 8);
+
+  // Actionable Alerts
+  const alerts: { id: string; severity: "warning" | "info" | "urgent"; title: string; detail: string; href: string }[] = [];
+  if (newInquiriesCount > 0) {
+    alerts.push({
+      id: "alert_inquiries",
+      severity: "urgent",
+      title: `${newInquiriesCount} Unread ${newInquiriesCount === 1 ? "Inquiry" : "Inquiries"}`,
+      detail: "Respond promptly to convert prospective buyers and tenants.",
+      href: "/properties-inquiries",
+    });
+  }
+  if (pendingOffers.length > 0) {
+    alerts.push({
+      id: "alert_offers",
+      severity: "warning",
+      title: `${pendingOffers.length} Pending ${pendingOffers.length === 1 ? "Offer" : "Offers"}`,
+      detail: `${currency} ${pendingOfferValue.toLocaleString()} awaiting review.`,
+      href: "/properties-offers",
+    });
+  }
+  if (showingsToday > 0) {
+    alerts.push({
+      id: "alert_showings",
+      severity: "info",
+      title: `${showingsToday} ${showingsToday === 1 ? "Showing" : "Showings"} Scheduled Today`,
+      detail: "Confirm agent readiness and client attendance.",
+      href: "/properties-showings",
+    });
+  }
+  if (expiringLeasesCount > 0) {
+    alerts.push({
+      id: "alert_leases",
+      severity: "warning",
+      title: `${expiringLeasesCount} ${expiringLeasesCount === 1 ? "Lease" : "Leases"} Expiring Within 30 Days`,
+      detail: "Initiate renewal or turnover workflows.",
+      href: "/property-leases",
+    });
+  }
+  if (draftListings > 0) {
+    alerts.push({
+      id: "alert_drafts",
+      severity: "info",
+      title: `${draftListings} Unpublished / Unavailable ${draftListings === 1 ? "Listing" : "Listings"}`,
+      detail: "Review and publish ready properties to your storefront.",
+      href: "/properties",
+    });
+  }
+
   return {
+    currency,
+    userName: userRecord?.name || "",
     metrics: {
       totalProperties,
+      activeListings,
+      draftListings,
+      featuredListings,
+      underOfferCount: underOfferPropertyIds.size,
+      saleListingsCount,
+      rentalListingsCount,
       totalAgents,
-      totalClients,
-      revenueThisMonth: revenueAggregate._sum?.amount || 0,
-      appointmentsToday,
+      activeAgents,
+      totalClients: Math.max(totalClients, totalConsumers),
+      totalInquiries,
+      newInquiriesCount,
+      inquiriesToday,
+      scheduledShowingsCount,
+      completedShowingsCount,
+      appointmentsToday: showingsToday,
+      pendingOffersCount: pendingOffers.length,
+      acceptedOffersCount: acceptedOffers.length,
+      closedDealsCount: closedOffers.length,
+      pendingOfferValue,
+      closedSalesThisMonth,
+      totalClosedSalesVolume,
+      activeLeasesCount,
+      monthlyExpectedRent,
+      expiringLeasesCount,
+      maintenanceOpenCount,
+      revenueThisMonth: paidInvoicesThisMonth,
     },
     tasks: tasksRaw.map((task: any) => ({
       id: task.id,
       name: task.taskName,
       dueTime: task.dueTime || "Any time",
     })),
-    salesData: [],
-    acquisitionData: [],
+    salesData,
+    acquisitionData,
+    categoryDistribution,
+    locationDistribution,
+    topProperties,
+    upcomingShowings: upcomingShowingsRaw.map((s) => ({
+      id: s.id,
+      propertyName: s.propertyName,
+      clientName: s.clientName,
+      agentName: s.agentName || "Unassigned",
+      dateTime: s.dateTime.toISOString(),
+    })),
+    recentActivities,
+    alerts,
   };
 }
 

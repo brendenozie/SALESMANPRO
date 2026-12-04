@@ -1,260 +1,84 @@
-// app/admin/[slug]/properties/page.tsx
-// NO 'use client' directive
-
-import { notFound } from 'next/navigation';
-import { BuildingOfficeIcon } from '@heroicons/react/24/outline';
-import { cookies } from 'next/headers';
-import PropertyClientPage from './PropertyClientPage';
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-import { ILocation, IStoreCategory, ListingMarketStatus, ListingSystemStatus, ListingTransactionType, MarketListingForm } from '@/types/typings';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;
-
-// --- Sample Data Generation (MOCKUPS FOR FALLBACK) ---
-const generateMockProperties = (): MarketListingForm[] => [
-    {
-        id: 'PROP001',
-        name: 'Luxury 4-Bedroom Villa',
-        category: 'property',
-        type: 'For Sale',
-        status: 'Available',
-        finalPrice: 55000000,
-        locationName: 'Karen, Nairobi',
-        contactName: 'Jane Smith',
-        images: ['/images/property/villa-1.jpg'],
-        bathrooms: 4.5,
-        area: "4500",
-        createdAt: new Date(),
-        duration: undefined,
-        productCategoryId: '',
-        subCategory: undefined,
-        tags: [],
-        option: [],
-        color: [],
-        size: [],
-        weight: [],
-        material: [],
-        quantity: 0,
-        buyingPrice: 0,
-        sellingPrice: 0,
-        pricingTiers: [],
-        isAvailable: false,
-        isOnOffer: false,
-        isFlashDeal: false,
-        isNewArrival: false,
-        isDiscounted: false,
-        isFeatured: false,
-        bedrooms: [],
-        studios: [],
-        features: [],
-        bookingSlots: undefined,
-        requiredClientInfo: undefined,
-        amenities: [],
-        delivery: false,
-        paymentOption: '',
-        location: null,
-        listingMarketStatus: ListingMarketStatus.AVAILABLE,
-        listingSystemStatus: ListingSystemStatus.DRAFT,
-        listingTransactionType: ListingTransactionType.SALE
-    },
-    {
-        id: 'VEH002',
-        name: 'Toyota Prado TXL 2020',
-        category: 'vehicle',
-        type: 'Used',
-        status: 'Under_Offer',
-        finalPrice: 8900000,
-        locationName: 'Westlands, Nairobi',
-        contactName: 'John Doe',
-        images: ['/images/vehicle/prado-2.jpg'],
-        make: 'Toyota',
-        model: 'Prado TXL',
-        mileage: "45000",
-        createdAt: new Date(),
-        duration: undefined,
-        productCategoryId: '',
-        subCategory: undefined,
-        tags: [],
-        option: [],
-        color: [],
-        size: [],
-        weight: [],
-        material: [],
-        quantity: 0,
-        buyingPrice: 0,
-        sellingPrice: 0,
-        pricingTiers: [],
-        isAvailable: false,
-        isOnOffer: false,
-        isFlashDeal: false,
-        isNewArrival: false,
-        isDiscounted: false,
-        isFeatured: false,
-        bedrooms: [],
-        studios: [],
-        features: [],
-        bookingSlots: undefined,
-        requiredClientInfo: undefined,
-        amenities: [],
-        delivery: false,
-        paymentOption: '',
-        location: null,
-        listingMarketStatus: ListingMarketStatus.AVAILABLE,
-        listingSystemStatus: ListingSystemStatus.DRAFT,
-        listingTransactionType: ListingTransactionType.SALE
-    },
-    {
-        id: 'BOOK003',
-        name: 'The Art of Frontend Design',
-        category: 'book',
-        type: 'New',
-        status: 'Available',
-        finalPrice: 1500,
-        locationName: 'Online Store',
-        contactName: 'Michael Otieno',
-        images: ['/images/book/design-book.jpg'],
-        author: 'A. I. Designer',
-        publisher: 'TechPress',
-        isbn: '978-1234567890',
-        createdAt: new Date(),
-        duration: undefined,
-        productCategoryId: '',
-        subCategory: undefined,
-        tags: [],
-        option: [],
-        color: [],
-        size: [],
-        weight: [],
-        material: [],
-        quantity: 0,
-        buyingPrice: 0,
-        sellingPrice: 0,
-        pricingTiers: [],
-        isAvailable: false,
-        isOnOffer: false,
-        isFlashDeal: false,
-        isNewArrival: false,
-        isDiscounted: false,
-        isFeatured: false,
-        bedrooms: [],
-        studios: [],
-        features: [],
-        bookingSlots: undefined,
-        requiredClientInfo: undefined,
-        amenities: [],
-        delivery: false,
-        paymentOption: '',
-        location: null,
-        listingMarketStatus: ListingMarketStatus.AVAILABLE,
-        listingSystemStatus: ListingSystemStatus.DRAFT,
-        listingTransactionType: ListingTransactionType.SALE
-    },
-];
-
-// --- Generalized Data Fetching Utility ---
-const fetchData = async <T,>(
-    endpoint: string,
-    companyId: string,
-    cookiesHeaders: string,
-    fallbackData: () => T,
-    queryParam = 'companyId'
-): Promise<{ data: T | null; error: string | null }> => {
-    const url = `${apiBaseUrl}/${endpoint}?${queryParam}=${encodeURIComponent(companyId)}`;
-    try {
-        const res = await fetch(url, { cache: 'no-store', headers: { cookie: cookiesHeaders } });
-
-        if (!res.ok) {
-            throw new Error(`Failed to fetch ${endpoint} (Status: ${res.status})`);
-        }
-
-        const dataRes = await res.json();
-        // Adjusting based on common API responses from the original file (results or data)
-        // console.log(`✅ Successfully fetched data for ${endpoint}:`, dataRes);
-        const data = dataRes?.results || dataRes?.data || dataRes?.data?.results || null;
-        // console.log(`Extracted data for ${endpoint}:`, data);
-        if (!data || (Array.isArray(data) && data.length === 0)) {
-            // console.warn(`No data received for ${endpoint}. Using fallback sample data.`);
-            return { data: fallbackData(), error: null };
-        }
-
-        return { data: data as T, error: null };
-
-    } catch (e: any) {
-        console.error(`Server-side fetch failed for ${endpoint}:`, e);
-        return { data: fallbackData(), error: e.message || `Failed to load ${endpoint}.` };
-    }
-};
-
+import { BuildingOfficeIcon } from "@heroicons/react/24/outline";
+import PropertyClientPage from "./PropertyClientPage";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
+import { ILocation, IStoreCategory, MarketListingForm } from "@/types/typings";
 
 interface PropertyPageProps {
-    params: Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-
 export default async function PropertyManagementPage({ params }: PropertyPageProps) {
-    const { slug } = await params;
-    const cookiesHeaders = (await cookies()).toString();
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-    const session = await getAuthSession();
+  if (!company) {
+    return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
+  }
 
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
+  const companyId = company.id;
 
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
+  let initialProperties: MarketListingForm[] = [];
+  let initialCategories: IStoreCategory[] = [];
+  let initialLocations: ILocation[] = [];
+  let serverLoadError: string | null = null;
 
-    if (!company) {
-        return <div>Company not found</div>;
-    }
+  try {
+    const [listings, categories, companyLocations] = await Promise.all([
+      prisma.marketplaceListings.findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: { productCategory: true },
+      }),
+      prisma.storeCategory.findMany({
+        where: { companyId },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.companyLocation.findMany({
+        where: { companyId },
+        include: { location: true },
+      }),
+    ]);
 
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-
-    // --- 1. Fetch Properties (Market Listings) ---
-    const propertiesResult = await fetchData<any>('admin/my-market-place', companyId, cookiesHeaders, () => ({ results: [] }));
-
-    // --- 2. Fetch Categories ---
-    // NOTE: The original component had a complicated fetch/mapping for categories. We simplify the fetch call here.
-    const categoriesResult = await fetchData<any>('admin/get-store-categories', companyId, cookiesHeaders, () => ({ results: [] }), 'companyId');
-
-    // --- 3. Fetch Locations ---
-    // NOTE: The original fetch was to `${apiBaseUrl}/admin/locations' without companyId. Assuming this is a global list.
-    const locationsResult = await fetchData<any>('admin/locationsv2', companyId, cookiesHeaders, () => ({ results: [] }), 'companyId');
-
-
-    // Consolidate data and error handling
-    const initialProperties: MarketListingForm[] = propertiesResult.data?.results || [];//generateMockProperties();
-    const initialCategories: IStoreCategory[] = categoriesResult.data?.results || [];
-    const initialLocations: ILocation[] = locationsResult.data?.data || [];
-
-    // Check if at least the main data (properties) failed initially
-    const serverLoadError: string | null = propertiesResult.error;
-
-    return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen font-sans text-gray-800">
-            {/* Static Header Section (Server Rendered) - Enhanced Visual Design */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8 bg-white p-6 rounded-2xl shadow-lg border-b-4 border-indigo-600">
-                <div className="flex flex-col">
-                    <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight flex items-center">
-                        <BuildingOfficeIcon className="h-10 w-10 text-indigo-600 mr-4 drop-shadow-md" />
-                        Property Listings Management
-                        <span className="ml-4 text-teal-600 text-2xl transform rotate-6 animate-pulse">🏠</span>
-                    </h1>
-                    <p className="text-lg text-gray-600 mt-3 max-w-2xl">
-                        Effortlessly manage your diverse property portfolio, add new listings, and update details with a beautifully designed, intuitive interface.
-                    </p>
-                </div>
-            </div>
-
-            {/* 2. Render the Client Component with initial data */}
-            <PropertyClientPage
-                companyId={companyId}
-                initialProperties={initialProperties}
-                initialCategories={initialCategories}
-                initialLocations={initialLocations}
-                serverLoadError={serverLoadError}
-            />
-        </div>
+    initialProperties = JSON.parse(JSON.stringify(listings));
+    initialCategories = JSON.parse(JSON.stringify(categories));
+    initialLocations = JSON.parse(
+      JSON.stringify(
+        companyLocations
+          .map((cl: any) => cl.location || cl)
+          .filter((loc: any) => loc && loc.id)
+      )
     );
+  } catch (e: any) {
+    console.error("[PropertyManagementPage] Failed to load properties:", e);
+    serverLoadError = e?.message || "Failed to load property listings.";
+  }
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans text-slate-900 dark:text-slate-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 border-b-4 border-b-teal-600">
+        <div className="flex flex-col">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight flex items-center">
+            <BuildingOfficeIcon className="h-9 w-9 text-teal-600 dark:text-teal-400 mr-3" />
+            Property Listings Management
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Manage your property portfolio, add new listings, and update pricing, availability, and media.
+          </p>
+        </div>
+      </div>
+
+      <PropertyClientPage
+        companyId={companyId}
+        initialProperties={initialProperties}
+        initialCategories={initialCategories}
+        initialLocations={initialLocations}
+        serverLoadError={serverLoadError}
+      />
+    </div>
+  );
 }

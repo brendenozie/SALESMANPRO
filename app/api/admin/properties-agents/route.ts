@@ -21,27 +21,53 @@ const portalPayloadSchema = z.object({}).passthrough();
         if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
       } catch (e) { }
 
-      const salesAgents = await prisma.salesAgent.findMany({
-        take: 200,
-        where: { companyId },
-        include: { user: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const [salesAgents, closedOffersByAgent, listings] = await Promise.all([
+        prisma.salesAgent.findMany({
+          take: 200,
+          where: { companyId },
+          include: { user: true },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.offerContract.groupBy({
+          by: ["agentId"],
+          where: { companyId, status: "Closed" },
+          _count: { _all: true },
+        }),
+        prisma.marketplaceListings.findMany({
+          where: { companyId },
+          select: { contactName: true, email: true },
+        }),
+      ]);
 
-      const agents: AgentProfile[] = salesAgents.map((sa) => ({
-        id: sa.id,
-        name: sa.user?.name || "",
-        email: sa.user?.email || "",
-        phone: sa.user?.phone || "",
-        bio: sa.user?.bio || "",
-        profileImageUrl: sa.user?.profilePicture || "",
-        isActive: sa.isActive,
-        specialties: sa.specialties,
-        regions: sa.regions,
-        totalListings: 0,
-        closedDeals: 0,
-        joinedAt: sa.createdAt?.toISOString() || new Date().toISOString(),
-      }));
+      const closedCountMap = new Map<string, number>();
+      for (const row of closedOffersByAgent) {
+        if (row.agentId) closedCountMap.set(row.agentId, row._count._all);
+      }
+
+      const agents: AgentProfile[] = salesAgents.map((sa) => {
+        const agentEmail = sa.user?.email?.toLowerCase();
+        const agentName = sa.user?.name?.toLowerCase();
+        const totalListings = listings.filter(
+          (l) =>
+            (agentEmail && l.email?.toLowerCase() === agentEmail) ||
+            (agentName && l.contactName?.toLowerCase() === agentName)
+        ).length;
+
+        return {
+          id: sa.id,
+          name: sa.user?.name || "",
+          email: sa.user?.email || "",
+          phone: sa.user?.phone || "",
+          bio: sa.user?.bio || "",
+          profileImageUrl: sa.user?.profilePicture || "",
+          isActive: sa.isActive,
+          specialties: sa.specialties,
+          regions: sa.regions,
+          totalListings,
+          closedDeals: sa.userId ? closedCountMap.get(sa.userId) || 0 : 0,
+          joinedAt: sa.createdAt?.toISOString() || new Date().toISOString(),
+        };
+      });
 
       try {
         await cacheSet(cacheKey, agents, 60);

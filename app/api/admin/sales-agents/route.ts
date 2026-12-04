@@ -19,25 +19,14 @@ enum ROLE {
   SALES_AGENT = "AGENT",
 }
 
-// --- Authorization helper ---
-const authorizeAdmin = async (req: Request) => {
-  // TODO: Implement real RBAC logic here
-  return { authorized: true, status: 200, message: "Authorized" };
-};
-
 // --- GET: Fetch all agents ---
-async function getAgents(req: Request) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+async function getAgents(_req: Request, context: any) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Tenant context is required", 403);
+  }
 
-  const authResult = await authorizeAdmin(req);
-  if (!authResult.authorized)
-    return formatResponse(false, null, authResult.message, authResult.status);
-
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
-  
-  const cacheKey = `admin:sales-agents:${companyId || 'global'}:*`;
+  const cacheKey = buildTenantCacheKey(companyId, "sales-agents", {});
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -45,29 +34,57 @@ async function getAgents(req: Request) {
   } catch (e) {}
 
   try {
-    const salesAgents = await prisma.salesAgent.findMany({
-      where: { companyId },
-      take: 200,
-      include: { user: {
-        select: { id:true, name:true, email:true, phone:true, bio:true, profilePicture:true }
-      } },
-      orderBy: { createdAt: "desc" },
-    });
+    const [salesAgents, closedOffersByAgent, listings] = await Promise.all([
+      prisma.salesAgent.findMany({
+        where: { companyId },
+        take: 200,
+        include: {
+          user: {
+            select: { id: true, name: true, email: true, phone: true, bio: true, profilePicture: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.offerContract.groupBy({
+        by: ["agentId"],
+        where: { companyId, status: "Closed" },
+        _count: { _all: true },
+      }),
+      prisma.marketplaceListings.findMany({
+        where: { companyId },
+        select: { contactName: true, email: true },
+      }),
+    ]);
 
-    const agents: AgentProfile[] = salesAgents.map((sa) => ({
-      id: sa.id,
-      name: sa.user?.name || "",
-      email: sa.user?.email || "",
-      phone: sa.user?.phone || "",
-      bio: sa.user?.bio || "",
-      profileImageUrl: sa.user?.profilePicture || "",
-      isActive: sa.isActive,
-      specialties: sa.specialties,
-      regions: sa.regions,
-      totalListings: 0,
-      closedDeals: 0,
-      joinedAt: sa.createdAt?.toISOString() || new Date().toISOString(),
-    }));
+    const closedCountMap = new Map<string, number>();
+    for (const row of closedOffersByAgent) {
+      if (row.agentId) closedCountMap.set(row.agentId, row._count._all);
+    }
+
+    const agents: AgentProfile[] = salesAgents.map((sa) => {
+      const agentEmail = sa.user?.email?.toLowerCase();
+      const agentName = sa.user?.name?.toLowerCase();
+      const totalListings = listings.filter(
+        (l) =>
+          (agentEmail && l.email?.toLowerCase() === agentEmail) ||
+          (agentName && l.contactName?.toLowerCase() === agentName)
+      ).length;
+
+      return {
+        id: sa.id,
+        name: sa.user?.name || "",
+        email: sa.user?.email || "",
+        phone: sa.user?.phone || "",
+        bio: sa.user?.bio || "",
+        profileImageUrl: sa.user?.profilePicture || "",
+        isActive: sa.isActive,
+        specialties: sa.specialties,
+        regions: sa.regions,
+        totalListings,
+        closedDeals: sa.userId ? closedCountMap.get(sa.userId) || 0 : 0,
+        joinedAt: sa.createdAt?.toISOString() || new Date().toISOString(),
+      };
+    });
 
     try {
       await cacheSet(cacheKey, agents, 60);
@@ -179,5 +196,5 @@ async function createAgent(req: Request, context: any) {
 }
 
 // ✅ Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getAgents);
-export const POST = withApiHandler(createAgent);
+export const GET = withApiHandler(getAgents, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(createAgent, { requireAuth: true, requireTenant: true });

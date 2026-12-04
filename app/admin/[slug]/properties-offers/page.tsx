@@ -1,211 +1,133 @@
-// app/admin/[slug]/offers/page.tsx
-// NO 'use client' directive
+import { notFound } from "next/navigation";
+import { DocumentTextIcon } from "@heroicons/react/24/outline";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
+import OffersClientPage, { OfferContract, SelectOption } from "./OffersClientPage";
 
-import { notFound } from 'next/navigation';
-import { DocumentTextIcon } from '@heroicons/react/24/outline';
-import { cookies } from 'next/headers';
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-// Import Types and the Client Component
-import OffersClientPage, { OfferContract, SelectOption } from './OffersClientPage';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;
-
-// --- Interface for Server Component Props ---
 interface OffersPageProps {
-    params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-// --- Sample Data Generation (MOCKUPS FOR FALLBACK) ---
-
-const generateSampleOffers = (): OfferContract[] => [
-    {
-        id: 'ofr_001',
-        propertyId: 'PROP001',
-        propertyName: 'Modern Apartment in Kilimani',
-        clientId: 'CLNT001',
-        clientName: 'Alice Wonderland',
-        agentId: 'AGT001',
-        agentName: 'John Doe',
-        offerAmount: 15500000,
-        status: 'Pending',
-        offerDate: new Date('2025-09-01T10:00:00Z').toISOString(),
-        notes: 'Offer slightly below asking, client can close quickly.',
-        createdAt: new Date('2025-09-01T09:00:00Z').toISOString(),
-        updatedAt: new Date('2025-09-01T09:00:00Z').toISOString(),
-    },
-    {
-        id: 'ofr_002',
-        propertyId: 'PROP002',
-        propertyName: 'Spacious Family House, Karen',
-        clientId: 'CLNT003',
-        clientName: 'Grace Wanjiru',
-        agentId: 'AGT002',
-        agentName: 'Jane Smith',
-        offerAmount: 32000000,
-        status: 'Accepted',
-        offerDate: new Date('2025-08-25T14:00:00Z').toISOString(),
-        closureDate: new Date('2025-08-28T09:00:00Z').toISOString(),
-        contractUrl: 'https://example.com/contract-002',
-        notes: 'Full asking price offer, pending final contract signing.',
-        createdAt: new Date('2025-08-24T09:00:00Z').toISOString(),
-        updatedAt: new Date('2025-08-28T09:00:00Z').toISOString(),
-    },
-    {
-        id: 'ofr_003',
-        propertyId: 'PROP003',
-        propertyName: 'Commercial Office Space, CBD',
-        clientId: 'CLNT002',
-        clientName: 'Bob The Builder',
-        agentId: 'AGT001',
-        agentName: 'John Doe',
-        offerAmount: 45000000,
-        status: 'Rejected',
-        offerDate: new Date('2025-08-15T10:30:00Z').toISOString(),
-        notes: 'Lowball offer, counter-offer sent.',
-        createdAt: new Date('2025-08-14T16:00:00Z').toISOString(),
-        updatedAt: new Date('2025-08-15T11:00:00Z').toISOString(),
-    },
-];
-
-const generateSampleProperties = (): SelectOption[] => [
-    { id: 'PROP001', name: 'Modern Apartment in Kilimani' },
-    { id: 'PROP002', name: 'Spacious Family House, Karen' },
-    { id: 'PROP003', name: 'Commercial Office Space, CBD' },
-    { id: 'PROP004', name: 'Studio Apartment, Westlands' },
-];
-const generateSampleClients = (): SelectOption[] => [
-    { id: 'CLNT001', name: 'Alice Wonderland' },
-    { id: 'CLNT002', name: 'Bob The Builder' },
-    { id: 'CLNT003', name: 'Grace Wanjiru' },
-];
-const generateSampleAgents = (): SelectOption[] => [
-    { id: 'AGT001', name: 'John Doe' },
-    { id: 'AGT002', name: 'Jane Smith' },
-    { id: 'AGT003', name: 'Michael Otiende' },
-];
-
-// --- Generalized Data Fetching Utility ---
-const fetchData = async <T,>(
-    endpoint: string,
-    slug: string,
-    cookiesHeaders: string,
-    fallbackData: () => T
-): Promise<{ data: T | null; error: string | null }> => {
-    const url = `${apiBaseUrl}/${endpoint}?companyId=${slug}`;
-    try {
-        const res = await fetch(url, { cache: 'no-store', headers: { cookie: cookiesHeaders } });
-
-        if (!res.ok) {
-            throw new Error(`Failed to fetch ${endpoint} (Status: ${res.status}`);
-        }
-
-        const dataRes = await res.json();
-        const data = dataRes?.results || dataRes?.data; // Use 'results' for offers, 'data' for lists
-
-        if (!data || data.length === 0) {
-            console.warn(`No data received for ${endpoint}. Using fallback sample data.`);
-            return { data: fallbackData(), error: null };
-        }
-
-        if (endpoint.includes('offers')) {
-             return { data: data as T, error: null };
-        } else if (Array.isArray(data)) {
-            // Map the results to the SelectOption structure (id, name)
-            const mappedData: SelectOption[] = data.map((item: any) => ({
-                id: item.id || item._id, 
-                name: item.name || item.title || item.clientName || item.agentName || 'Unknown Name',
-            })).filter(item => item.id) as SelectOption[];
-            return { data: mappedData as T, error: null };
-        }
-
-        return { data: data as T, error: null };
-
-    } catch (e: any) {
-        console.error(`Server-side fetch failed for ${endpoint}:`, e);
-        // Use fallback data on API failure
-        return { data: fallbackData(), error: e.message || `Failed to load ${endpoint}.` };
-    }
-};
-
-
 export default async function OffersPage({ params }: OffersPageProps) {
-    const { slug } = await params;
-    const cookiesHeaders = (await cookies()).toString();
+  const { slug } = await params;
+  if (!slug) notFound();
 
-    if (!slug) {
-        notFound();
-    }
-    
-      const session = await getAuthSession();
-    
-      // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-      const identifier = slug || session?.user?.id || '';
-    
-      // 2. Retrieve the memoized company data (no extra DB cost)
-      const company = await findCompanyCached(identifier, "page");
-    
-      if (!company) {
-        return <div>Company not found</div>;
-      }
-    
-      // Use the actual database ID for your API calls, ensuring consistency
-      const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-    // --- 1. Fetch Offers, Properties, Clients, and Agents in parallel ---
-    const [
-        offersResult,
-        propertiesResult,
-        clientsResult,
-        agentsResult,
-    ] = await Promise.all([
-        fetchData<OfferContract[]>('admin/offers', companyId, cookiesHeaders, () => []),
-        fetchData<SelectOption[]>('admin/my-market-place', companyId, cookiesHeaders, () => []),
-        fetchData<SelectOption[]>('admin/clients', companyId, cookiesHeaders, () => []),
-        fetchData<SelectOption[]>('admin/sales-agents', companyId, cookiesHeaders, () => []),
+  if (!company) {
+    return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
+  }
+
+  const companyId = company.id;
+
+  let initialOffers: OfferContract[] = [];
+  let allProperties: SelectOption[] = [];
+  let allClients: SelectOption[] = [];
+  let allAgents: SelectOption[] = [];
+  let initialLoadSuccessful = true;
+  let serverLoadError: string | null = null;
+
+  try {
+    const [offersRaw, listingsRaw, clientsRaw, consumersRaw, agentsRaw] = await Promise.all([
+      prisma.offerContract.findMany({
+        where: { companyId },
+        orderBy: { offerDate: "desc" },
+        take: 200,
+        include: {
+          property: { select: { name: true, id: true } },
+          client: { select: { name: true, id: true } },
+          agent: { select: { name: true, id: true } },
+        },
+      }),
+      prisma.marketplaceListings.findMany({
+        where: { companyId },
+        select: { id: true, name: true },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+      prisma.client.findMany({
+        where: { companyId },
+        select: { id: true, userId: true, user: { select: { name: true, email: true } } },
+        take: 200,
+      }),
+      prisma.consumer.findMany({
+        where: { companyId },
+        select: { id: true, userId: true, user: { select: { name: true, email: true } } },
+        take: 200,
+      }),
+      prisma.salesAgent.findMany({
+        where: { companyId },
+        include: { user: { select: { id: true, name: true, email: true } } },
+        take: 200,
+      }),
     ]);
 
-    // Consolidate data and error handling
-    let initialOffers: OfferContract[] = offersResult.data || [];
-    if (initialOffers.length > 0) {
-         initialOffers = initialOffers.sort((a, b) => new Date(b.offerDate).getTime() - new Date(a.offerDate).getTime());
+    initialOffers = offersRaw.map((offer) => ({
+      id: offer.id,
+      propertyId: offer.propertyId,
+      propertyName: offer.property?.name || offer.propertyName,
+      clientId: offer.clientId,
+      clientName: offer.client?.name || offer.clientName,
+      agentId: offer.agentId,
+      agentName: offer.agent?.name || offer.agentName,
+      offerAmount: offer.offerAmount,
+      status: offer.status as OfferContract["status"],
+      offerDate: offer.offerDate.toISOString(),
+      closureDate: offer.closureDate?.toISOString() || undefined,
+      notes: offer.notes || undefined,
+      contractUrl: offer.contractUrl || undefined,
+      createdAt: offer.createdAt.toISOString(),
+      updatedAt: offer.updatedAt.toISOString(),
+    }));
+
+    allProperties = listingsRaw.map((p) => ({ id: p.id, name: p.name }));
+
+    const clientMap = new Map<string, SelectOption>();
+    for (const c of [...clientsRaw, ...consumersRaw]) {
+      const targetId = c.userId || c.id;
+      const label = c.user?.name || c.user?.email || "Client";
+      if (!clientMap.has(targetId)) {
+        clientMap.set(targetId, { id: targetId, name: label });
+      }
     }
+    allClients = Array.from(clientMap.values());
 
-    const allProperties: SelectOption[] = propertiesResult.data || [];
-    const allClients: SelectOption[] = clientsResult.data || [];
-    const allAgents: SelectOption[] = agentsResult.data || [];
+    allAgents = agentsRaw.map((a) => ({
+      id: a.userId || a.id,
+      name: a.user?.name || a.user?.email || "Agent",
+    }));
+  } catch (e: any) {
+    console.error("[OffersPage] Failed to load offers:", e);
+    initialLoadSuccessful = false;
+    serverLoadError = e?.message || "Failed to load offers.";
+  }
 
-    const isInitialLoadSuccessful = !offersResult.error && !propertiesResult.error && !clientsResult.error && !agentsResult.error;
-    const serverLoadError: string | null = offersResult.error || propertiesResult.error || clientsResult.error || agentsResult.error;
-
-
-    return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans text-gray-800">
-            {/* Static Header Section (Server Rendered) */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
-                <div className="flex flex-col">
-                    <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight flex items-center">
-                        <DocumentTextIcon className="h-10 w-10 text-green-600 mr-4 drop-shadow-md" />
-                        Offers & Contracts
-                        <span className="ml-4 text-purple-600 text-xl sm:text-2xl transform rotate-6 animate-bounce-slight">📄</span>
-                    </h1>
-                    <p className="text-lg text-gray-600 mt-3 max-w-2xl">
-                        Track and manage all property offers and sales contracts.
-                    </p>
-                </div>
-            </div>
-
-            {/* 2. Render the Client Component with initial data */}
-            <OffersClientPage
-                adminSlug={slug}
-                initialOffers={initialOffers}
-                isInitialLoadSuccessful={isInitialLoadSuccessful}
-                serverLoadError={serverLoadError}
-                allProperties={allProperties}
-                allClients={allClients}
-                allAgents={allAgents}
-            />
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans text-slate-900 dark:text-slate-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
+        <div className="flex flex-col">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight flex items-center">
+            <DocumentTextIcon className="h-9 w-9 text-teal-600 dark:text-teal-400 mr-3" />
+            Offers &amp; Contracts
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Manage property offers, track negotiations, and close real estate sales contracts.
+          </p>
         </div>
-    );
+      </div>
+
+      <OffersClientPage
+        adminSlug={companyId}
+        initialOffers={initialOffers}
+        isInitialLoadSuccessful={initialLoadSuccessful}
+        serverLoadError={serverLoadError}
+        allProperties={allProperties}
+        allClients={allClients}
+        allAgents={allAgents}
+      />
+    </div>
+  );
 }
