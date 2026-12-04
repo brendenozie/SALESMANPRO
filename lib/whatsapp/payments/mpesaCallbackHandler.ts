@@ -18,6 +18,7 @@ import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityServi
 import { MetaWhatsAppClient } from "../metaClient";
 import { decrypt } from "@/lib/crypto";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
 
 export interface MpesaStkCallbackPayload {
   Body?: {
@@ -255,6 +256,32 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
         orderId: order.id,
       };
     }
+  }
+
+  // =========================================================================
+  // 1B. MATCH EVENT TICKET PURCHASE
+  // =========================================================================
+  const eventReconcile = await reconcileEventTicketPayment({
+    references: [CheckoutRequestID, MerchantRequestID],
+    transactionId: mpesaReceipt,
+    paymentMethod: "mpesa",
+    status: isSuccess ? "PAID" : ResultCode === 1032 ? "CANCELLED" : "FAILED",
+    paidAmount: isSuccess ? amountPaid : undefined,
+  });
+
+  if (eventReconcile.matched) {
+    if (eventReconcile.underpaid) {
+      return {
+        success: false,
+        message: `Underpayment detected for event ticket purchase: received KES ${amountPaid}`,
+      };
+    }
+    return {
+      success: isSuccess,
+      message: isSuccess
+        ? `Event ticket payment confirmed (${mpesaReceipt})`
+        : `M-Pesa event ticket payment ${ResultCode === 1032 ? "cancelled" : "failed"}`,
+    };
   }
 
   // =========================================================================

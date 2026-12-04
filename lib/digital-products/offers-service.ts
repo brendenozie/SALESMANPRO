@@ -11,7 +11,7 @@
 
 import prisma from "@/server/db/prismadb";
 
-export type OfferTargetType = "ALL" | "DIGITAL" | "COURSE" | "FITNESS" | "PRODUCT";
+export type OfferTargetType = "ALL" | "DIGITAL" | "COURSE" | "FITNESS" | "PRODUCT" | "EVENT";
 
 export interface PromoRecordLike {
   id: string;

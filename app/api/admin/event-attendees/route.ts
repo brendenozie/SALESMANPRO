@@ -10,18 +10,20 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-async function getAttendees(request: Request) {
+async function getAttendees(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || searchParams.get("companyId");
   const eventId = searchParams.get("eventId");
   const search = searchParams.get("search");
   const status = searchParams.get("status");
 
-  const whereClause: any = {};
-
-  if (companyId) {
-    whereClause.event = { companyId };
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
+
+  const whereClause: any = {
+    event: { companyId },
+  };
 
   if (eventId) {
     whereClause.eventId = eventId;
@@ -102,13 +104,27 @@ async function updateAttendeeStatus(request: Request, context: any) {
     );
   }
 
+  const existing = await prisma.eventTicketAttendee.findFirst({
+    where: {
+      id: targetId,
+      ...(companyId ? { event: { companyId } } : {}),
+    },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    return formatResponse(false, null, "Attendee not found in your store", 404);
+  }
+
   const isCheckedIn = checkInStatus === "CHECKED_IN";
+  const operator = context.user?.name || context.user?.email || "Staff";
 
   const updated = await prisma.eventTicketAttendee.update({
     where: { id: targetId },
     data: {
       checkInStatus: checkInStatus || (isCheckedIn ? "CHECKED_IN" : "PENDING"),
       checkedInAt: isCheckedIn ? new Date() : null,
+      checkedInBy: isCheckedIn ? operator : null,
     },
     include: {
       event: true,
@@ -119,6 +135,21 @@ async function updateAttendeeStatus(request: Request, context: any) {
   return formatResponse(true, updated, "Attendee check-in status updated", 200);
 }
 
-export const GET = withApiHandler(getAttendees, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getAttendees, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage", "customers.view"],
+});
+export const PATCH = withApiHandler(updateAttendeeStatus, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage"],
+});
+export const PUT = withApiHandler(updateAttendeeStatus, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage"],
+});

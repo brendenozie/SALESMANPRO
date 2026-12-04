@@ -13,6 +13,8 @@ import {
   ExclamationCircleIcon,
   CheckCircleIcon, // For success messages
   XCircleIcon, // For general errors/warnings
+  DocumentDuplicateIcon,
+  GlobeAltIcon,
 } from '@heroicons/react/24/outline';
 import { debounce } from 'lodash'; // For debouncing search input
 import EventForm from './EventForm'; // Import the EventForm component
@@ -68,7 +70,9 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
 
   const [events, setEvents] = useState<IEvent[]>(allEvents || []);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingEvent, setViewingEvent] = useState<IEvent | null>(null);
   const [currentEvent, setCurrentEvent] = useState<IEvent | null>(null); // For edit/add
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +106,9 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
       });
       if (searchTerm.trim()) {
         params.append("search", searchTerm.trim());
+      }
+      if (statusFilter) {
+        params.append("eventStatus", statusFilter);
       }
 
       const response = await fetch(`${apiBaseUrl}/admin/events?${params.toString()}`);
@@ -219,81 +226,128 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
     }
   };
 
+  const handleTogglePublish = async (event: IEvent) => {
+    const nextStatus = event.eventStatus === 'DRAFT' ? 'SCHEDULED' : 'DRAFT';
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/events/${event.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventStatus: nextStatus, companyId: slug }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+      }
+      setSuccessMessage(`Event ${nextStatus === 'SCHEDULED' ? 'published' : 'moved to draft'} successfully!`);
+      await fetchEvents();
+    } catch (err: any) {
+      setError(err.message || "Failed to update event status.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDuplicate = (event: IEvent) => {
+    const { id, createdAt, updatedAt, tickets, ticketsSold, ticketsCount, ...rest } = event as any;
+    setCurrentEvent({
+      ...rest,
+      title: `${event.title} (Copy)`,
+      eventStatus: 'DRAFT' as any,
+    });
+    setIsModalOpen(true);
+  };
+
+  const filteredEvents = events.filter((ev) => {
+    const matchesStatus = !statusFilter || ev.eventStatus === statusFilter;
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      ev.title?.toLowerCase().includes(q) ||
+      ev.location?.toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
+
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-200 p-6 sm:p-10 font-sans relative overflow-hidden">
-      {/* Decorative Background Elements */}
-      <div className="absolute top-1/4 left-0 w-96 h-96 bg-indigo-600/10 rounded-full filter blur-3xl opacity-50 animate-blob"></div>
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-600/10 rounded-full filter blur-3xl opacity-50 animate-blob animation-delay-2000"></div>
-      <div className="absolute top-1/2 right-1/4 w-80 h-80 bg-cyan-600/10 rounded-full filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
-
-
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-8 lg:p-10 font-sans relative overflow-hidden">
       <div className="max-w-7xl mx-auto relative z-10">
         <motion.h1
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white mb-4"
+          transition={{ duration: 0.4 }}
+          className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2"
         >
-          Event <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500">Hub</span>
+          Event <span className="text-indigo-600 dark:text-indigo-400">Hub</span>
         </motion.h1>
         <motion.p
-          initial={{ opacity: 0, y: -20 }}
+          initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-          className="text-lg text-gray-300 mb-10"
+          transition={{ delay: 0.1, duration: 0.4 }}
+          className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mb-8"
         >
-          Your command center for all events. Effortlessly create, modify, and monitor.
+          Create, publish, duplicate, and monitor your events.
         </motion.p>
 
         <motion.div
-          className="bg-gray-800 p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-700"
+          className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800"
           initial="hidden"
           animate="visible"
           variants={containerVariants}
         >
-          <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+          <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-3">
             <div className="relative w-full sm:w-auto flex-grow">
               <input
                 type="text"
                 placeholder="Search events by title or location..."
-                className="w-full pl-10 pr-4 py-3 rounded-lg bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-indigo-500 placeholder-gray-500"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 placeholder-slate-400 text-sm"
                 onChange={handleSearchInputChange}
                 aria-label="Search events"
               />
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             </div>
-            <motion.button
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.3 }}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full sm:w-44 py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500"
+              aria-label="Filter by status"
+            >
+              <option value="">All Statuses</option>
+              <option value="SCHEDULED">Published / Scheduled</option>
+              <option value="DRAFT">Draft</option>
+              <option value="POSTPONED">Postponed</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+            <button
               onClick={() => handleAddEdit()}
-              className="inline-flex items-center px-6 py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-colors duration-300 shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-900 w-full sm:w-auto justify-center"
+              className="inline-flex items-center px-5 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm w-full sm:w-auto justify-center"
             >
               <PlusCircleIcon className="w-5 h-5 mr-2" /> Add New Event
-            </motion.button>
+            </button>
           </div>
 
           <AnimatePresence>
-            {error && !isModalOpen && ( // Only show global error if modal isn't open
+            {error && !isModalOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -20 }}
+                initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="bg-red-900/50 text-red-300 border border-red-700 p-4 rounded-lg mb-6 flex items-center gap-3"
+                exit={{ opacity: 0, y: -10 }}
+                className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 p-4 rounded-xl mb-6 flex items-center gap-3 text-sm"
               >
-                <ExclamationCircleIcon className="w-6 h-6" />
+                <ExclamationCircleIcon className="w-5 h-5 flex-shrink-0" />
                 <p><strong>Error:</strong> {error}</p>
               </motion.div>
             )}
 
             {successMessage && (
               <motion.div
-                initial={{ opacity: 0, y: -20 }}
+                initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="bg-green-900/50 text-green-300 border border-green-700 p-4 rounded-lg mb-6 flex items-center gap-3"
+                exit={{ opacity: 0, y: -10 }}
+                className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 p-4 rounded-xl mb-6 flex items-center gap-3 text-sm"
               >
-                <CheckCircleIcon className="w-6 h-6" />
+                <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
                 <p><strong>Success:</strong> {successMessage}</p>
               </motion.div>
             )}
@@ -301,104 +355,172 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
 
           {isLoading ? (
             <div className="text-center py-10">
-              <ArrowPathIcon className="w-16 h-16 animate-spin text-indigo-500 mx-auto" />
-              <p className="mt-4 text-xl text-gray-400">Fetching your events, please wait...</p>
+              <ArrowPathIcon className="w-12 h-12 animate-spin text-indigo-500 mx-auto" />
+              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">Fetching your events, please wait...</p>
             </div>
           ) : (
-            <div className="overflow-x-auto custom-scrollbar"> {/* Added custom-scrollbar class */}
-              <motion.table
-                className="min-w-full divide-y divide-gray-700"
-                initial="hidden"
-                animate="visible"
-                variants={containerVariants}
-              >
-                <thead className="bg-gray-700 sticky top-0 z-10"> {/* Sticky header */}
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 sticky top-0 z-10">
                   <tr>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider rounded-tl-lg">Event Name</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Date</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Location</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Tickets Sold</th>
-                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-300 uppercase tracking-wider rounded-tr-lg">Actions</th>
+                    <th scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Event Name</th>
+                    <th scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Date</th>
+                    <th scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Location</th>
+                    <th scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
+                    <th scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tickets Sold</th>
+                    <th scope="col" className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="bg-gray-800 divide-y divide-gray-700">
-                  {!events || events.length === 0 ? (
+                <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredEvents.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-6 py-8 whitespace-nowrap text-center text-gray-400 italic">
+                      <td colSpan={6} className="px-6 py-10 whitespace-nowrap text-center text-slate-500 dark:text-slate-400">
                         <div className="flex flex-col items-center justify-center">
-                          <ExclamationCircleIcon className="w-14 h-14 mb-4 text-gray-600" />
-                          <p className="text-xl font-medium">No events found.</p>
-                          <p className="text-sm mt-2">Try adjusting your search filters or click "Add New Event" to create one.</p>
+                          <ExclamationCircleIcon className="w-10 h-10 mb-3 opacity-40" />
+                          <p className="text-base font-medium">No events found.</p>
+                          <p className="text-xs mt-1">Try adjusting your search filters or click &quot;Add New Event&quot; to create one.</p>
                         </div>
                       </td>
                     </tr>
                   ) : (
-                    events.map((event, index) => (
-                      <motion.tr
+                    filteredEvents.map((event) => (
+                      <tr
                         key={event.id}
-                        variants={itemVariants}
-                        className="hover:bg-gray-700/50 transition-colors duration-200"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">{event.title}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                          <CalendarIcon className="inline-block w-4 h-4 mr-1 text-gray-400" />
+                        <td className="px-5 py-4 whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-white">{event.title}</td>
+                        <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                          <CalendarIcon className="inline-block w-4 h-4 mr-1 text-slate-400" />
                           {new Date(event.startDateTime).toLocaleDateString()}
                           {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleDateString()}`}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{event.location}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                            event.eventStatus === 'SCHEDULED' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' :
-                            event.eventStatus === 'DRAFT' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' :
-                            event.eventStatus === 'COMPLETED' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' :
-                            event.eventStatus === 'CANCELLED' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' :
-                            'bg-gray-100 text-gray-800 dark:bg-gray-700/30 dark:text-gray-400'
+                        <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">{event.location || 'Online / TBA'}</td>
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <span className={`px-2.5 py-0.5 inline-flex text-xs font-semibold rounded-full ${
+                            event.eventStatus === 'SCHEDULED' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                            event.eventStatus === 'DRAFT' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
+                            event.eventStatus === 'COMPLETED' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' :
+                            event.eventStatus === 'CANCELLED' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' :
+                            'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300'
                           }`}>
-                            {event.eventStatus}
+                            {event.eventStatus === 'SCHEDULED' ? 'PUBLISHED' : event.eventStatus}
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">
-                          {event.isRegistrationRequired ? (
-                            <span>{event.ticketsSold?.toLocaleString() || '0'}<span className="text-gray-500">/{event.maxCapacity || '∞'}</span></span>
-                          ) : 'N/A'}
+                        <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300 font-mono">
+                          <span>{(event as any).ticketsSold?.toLocaleString() || '0'}<span className="text-slate-400">/{(event as any).totalCapacity || event.maxCapacity || '∞'}</span></span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <div className="flex justify-end space-x-2">
+                        <td className="px-5 py-4 whitespace-nowrap text-right text-xs font-medium">
+                          <div className="flex justify-end items-center space-x-1">
+                            {(event.eventStatus === 'DRAFT' || event.eventStatus === 'SCHEDULED') && (
+                              <button
+                                onClick={() => handleTogglePublish(event)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                title={event.eventStatus === 'DRAFT' ? 'Publish Event' : 'Move to Draft'}
+                              >
+                                {event.eventStatus === 'DRAFT' ? 'Publish' : 'Unpublish'}
+                              </button>
+                            )}
                             <button
-                              onClick={() => alert(`Viewing details for ${event.title}\n\nDescription: ${event.description || 'N/A'}\nSummary: ${event.summary || 'N/A'}\nImage: ${event.imageUrl || 'N/A'}\nType: ${event.eventType}\nRegistration Required: ${event.isRegistrationRequired ? 'Yes' : 'No'}\nMax Capacity: ${event.maxCapacity || 'N/A'}\nPaid: ${event.isPaid ? 'Yes' : 'No'}\nPrice: ${event.price !== null ? `$${event.price}` : 'N/A'}\nContact Person: ${event.contactPerson || 'N/A'}\nContact Email: ${event.contactEmail || 'N/A'}\nContact Phone: ${event.contactPhone || 'N/A'}\nAudience: ${event.audience || 'N/A'}`)}
-                              className="text-indigo-400 hover:text-indigo-300 p-2 rounded-full hover:bg-gray-700/50 transition duration-150 ease-in-out"
+                              onClick={() => setViewingEvent(event)}
+                              className="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 p-2 rounded-lg transition"
                               title="View Details"
                               aria-label={`View details for ${event.title}`}
                             >
-                              <EyeIcon className="w-5 h-5" />
+                              <EyeIcon className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleAddEdit(event)}
-                              className="text-purple-400 hover:text-purple-300 p-2 rounded-full hover:bg-gray-700/50 transition duration-150 ease-in-out"
+                              className="text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/50 p-2 rounded-lg transition"
                               title="Edit Event"
                               aria-label={`Edit ${event.title}`}
                             >
-                              <PencilSquareIcon className="w-5 h-5" />
+                              <PencilSquareIcon className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDuplicate(event)}
+                              className="text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-950/50 p-2 rounded-lg transition"
+                              title="Duplicate Event"
+                              aria-label={`Duplicate ${event.title}`}
+                            >
+                              <DocumentDuplicateIcon className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleDelete(event.id)}
-                              className="text-red-400 hover:text-red-300 p-2 rounded-full hover:bg-gray-700/50 transition duration-150 ease-in-out"
+                              className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 p-2 rounded-lg transition"
                               title="Delete Event"
                               aria-label={`Delete ${event.title}`}
                             >
-                              <TrashIcon className="w-5 h-5" />
+                              <TrashIcon className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
-                      </motion.tr>
+                      </tr>
                     ))
                   )}
                 </tbody>
-              </motion.table>
+              </table>
             </div>
           )}
         </motion.div>
+
+        {/* Event Details Modal */}
+        {viewingEvent && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">{viewingEvent.title}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {new Date(viewingEvent.startDateTime).toLocaleString()} · {viewingEvent.location || "Online / TBA"}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setViewingEvent(null)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <XCircleIcon className="w-6 h-6" />
+                </button>
+              </div>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                {viewingEvent.description || viewingEvent.summary || "No description provided."}
+              </p>
+              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div><span className="text-slate-400">Status:</span> <strong>{viewingEvent.eventStatus}</strong></div>
+                <div><span className="text-slate-400">Type:</span> <strong>{viewingEvent.eventType}</strong></div>
+                <div><span className="text-slate-400">Capacity:</span> <strong>{(viewingEvent as any).totalCapacity || viewingEvent.maxCapacity || "Unlimited"}</strong></div>
+                <div><span className="text-slate-400">Tickets Sold:</span> <strong>{(viewingEvent as any).ticketsSold || 0}</strong></div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <a
+                  href={`/admin/${slug}/manage-tickets`}
+                  className="px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  Manage Tickets
+                </a>
+                <a
+                  href={`/admin/${slug}/manage-attendees`}
+                  className="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  View Attendees
+                </a>
+                <a
+                  href={`/admin/${slug}/manage-check-in`}
+                  className="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Gate Check-In
+                </a>
+                <a
+                  href={`/site/${slug}/events/products/${viewingEvent.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <GlobeAltIcon className="w-4 h-4" /> Storefront
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Add/Edit Event Modal */}
         <AnimatePresence>

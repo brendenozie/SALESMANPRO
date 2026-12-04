@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
@@ -179,6 +180,14 @@ export async function POST(req: Request) {
         console.log(
           `[PAYPAL_WEBHOOK_SUCCESS] Order #${order.trackingNumber ?? order.id} marked as PAID via PAYMENT.CAPTURE.COMPLETED. Reference: ${reference}`,
         );
+      } else {
+        await reconcileEventTicketPayment({
+          references: [reference, customId],
+          transactionId: reference,
+          paymentMethod: "paypal",
+          status: "PAID",
+          paidAmount: amount,
+        });
       }
     }
 

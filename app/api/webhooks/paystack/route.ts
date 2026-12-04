@@ -7,6 +7,7 @@ import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -502,6 +503,22 @@ export async function POST(req: Request) {
                 return NextResponse.json({ ok: true, type: "ORDER" });
               }
 
+              // Reconcile EventTicketPurchase if no CustomerOrder matched
+              const eventReconcile = await reconcileEventTicketPayment({
+                references: [reference, data.metadata?.orderId, data.metadata?.trackingNumber],
+                transactionId: String(data.id || reference),
+                paymentMethod: "paystack",
+                status: "PAID",
+                paidAmount: amountInUnits,
+              });
+              if (eventReconcile.matched) {
+                return NextResponse.json({
+                  ok: !eventReconcile.underpaid,
+                  type: "EVENT_TICKET",
+                  updatedCount: eventReconcile.updatedCount,
+                });
+              }
+
               console.warn(`⚠️ [PAYSTACK_WEBHOOK] No match found for Paystack reference: ${reference}`);
             } else if (event.event === "charge.failed") {
               const data = event.data;
@@ -542,6 +559,13 @@ export async function POST(req: Request) {
                   },
                 });
                 console.log(`⚠️ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as FAILED (Paystack charge failed).`);
+              } else if (!order) {
+                await reconcileEventTicketPayment({
+                  references: [reference, data?.metadata?.orderId, data?.metadata?.trackingNumber],
+                  transactionId: String(data?.id || reference),
+                  paymentMethod: "paystack",
+                  status: "FAILED",
+                });
               }
               return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
             } else if (event.event === "refund.processed") {

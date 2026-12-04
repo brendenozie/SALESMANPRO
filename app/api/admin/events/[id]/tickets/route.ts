@@ -102,23 +102,25 @@ function transformTicket(ticket: any) {
 // GET /api/admin/events/[id]/tickets
 // =========================================================
 
-async function getTickets(request: Request, { params }: Params) {
-  const { id: eventId } = await params;
-    if (!isValidObjectId(eventId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function getTickets(request: Request, context: any) {
+  const { id: eventId } = await context.params;
+  if (!isValidObjectId(eventId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
-  const { searchParams } = new URL(request.url);
-
-  let resolvedCompanyId = companyId;
-  if (!resolvedCompanyId) {
-    const parentEvent = await prisma.event.findUnique({
-      where: { id: eventId },
-      select: { companyId: true },
-    });
-    if (parentEvent?.companyId) {
-      resolvedCompanyId = parentEvent.companyId;
-    }
+  let resolvedCompanyId = context.companyId;
+  const parentEvent = await prisma.event.findFirst({
+    where: {
+      id: eventId,
+      ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+    },
+    select: { companyId: true },
+  });
+  if (!parentEvent) {
+    return formatResponse(false, null, "Event not found", 404);
+  }
+  if (!resolvedCompanyId && parentEvent.companyId) {
+    resolvedCompanyId = parentEvent.companyId;
   }
 
   const cacheKey = `admin:event:tickets:${eventId}`;
@@ -374,6 +376,16 @@ async function createTicket(request: Request, context: any) {
 // EXPORTS
 // =========================================================
 
-export const GET = withApiHandler(getTickets);
+export const GET = withApiHandler(getTickets, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage"],
+});
 
-export const POST = withApiHandler(createTicket);
+export const POST = withApiHandler(createTicket, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});

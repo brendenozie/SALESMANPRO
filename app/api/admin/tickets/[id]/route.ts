@@ -32,14 +32,18 @@ const VALID_TICKET_TYPES = [
 // GET SINGLE TICKET
 // =========================================================
 
-async function getTicket(request: Request, { params }: Params) {
-  const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function getTicket(request: Request, context: any) {
+  const { id } = await context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
-  const ticket = await prisma.eventTicket.findUnique({
-    where: { id },
+  const companyId = context.companyId;
+  const ticket = await prisma.eventTicket.findFirst({
+    where: {
+      id,
+      ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
+    },
     include: {
       event: true,
     },
@@ -56,17 +60,21 @@ async function getTicket(request: Request, { params }: Params) {
 // UPDATE TICKET
 // =========================================================
 
-async function updateTicket(request: Request, { params }: Params) {
-  const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function updateTicket(request: Request, context: any) {
+  const { id } = await context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
 
-  const existingTicket = await prisma.eventTicket.findUnique({
-    where: { id },
+  const companyId = context.companyId;
+  const existingTicket = await prisma.eventTicket.findFirst({
+    where: {
+      id,
+      ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
+    },
   });
 
   if (!existingTicket) {
@@ -145,14 +153,18 @@ async function updateTicket(request: Request, { params }: Params) {
 // DELETE TICKET
 // =========================================================
 
-async function deleteTicket(request: Request, { params }: Params) {
-  const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function deleteTicket(request: Request, context: any) {
+  const { id } = await context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
-  const existingTicket = await prisma.eventTicket.findUnique({
-    where: { id },
+  const companyId = context.companyId;
+  const existingTicket = await prisma.eventTicket.findFirst({
+    where: {
+      id,
+      ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
+    },
   });
 
   if (!existingTicket) {
@@ -192,7 +204,27 @@ async function deleteTicket(request: Request, { params }: Params) {
   );
 }
 
-export const GET = withApiHandler(getTicket);
-export const PATCH = withApiHandler(updateTicket);
-export const PUT = withApiHandler(updateTicket);
-export const DELETE = withApiHandler(deleteTicket);
+export const GET = withApiHandler(getTicket, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage"],
+});
+export const PATCH = withApiHandler(updateTicket, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});
+export const PUT = withApiHandler(updateTicket, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});
+export const DELETE = withApiHandler(deleteTicket, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});

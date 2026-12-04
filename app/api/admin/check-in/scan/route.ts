@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -41,13 +42,15 @@ export const POST = withApiHandler(
       }
     } catch (e) {}
 
-    // Look up attendee by ticketCode or attendee id
+    // Look up attendee by ticketCode or attendee id (only query id if valid ObjectId)
+    const lookupOr: any[] = [{ ticketCode: parsedTicketCode }];
+    if (isValidObjectId(parsedTicketCode)) {
+      lookupOr.push({ id: parsedTicketCode });
+    }
+
     const attendee = await prisma.eventTicketAttendee.findFirst({
       where: {
-        OR: [
-          { ticketCode: parsedTicketCode },
-          { id: parsedTicketCode },
-        ],
+        OR: lookupOr,
       },
       include: {
         event: {
@@ -102,8 +105,8 @@ export const POST = withApiHandler(
       );
     }
 
-    // Validate Tenant match if companyId is provided
-    const targetCompanyId = companyId || context.companyId;
+    // Validate Tenant match strictly against authorized context.companyId
+    const targetCompanyId = context.companyId;
     if (targetCompanyId && attendee.event?.companyId !== targetCompanyId) {
       return formatResponse(
         false,
@@ -113,7 +116,7 @@ export const POST = withApiHandler(
       );
     }
 
-    // Check cancellation
+    // Check cancellation / refund
     if ((attendee.checkInStatus as string) === "CANCELLED" || attendee.purchase?.paymentStatus === "CANCELLED" || attendee.purchase?.paymentStatus === "REFUNDED") {
       return formatResponse(
         false,
@@ -129,6 +132,26 @@ export const POST = withApiHandler(
         },
         "This ticket has been cancelled or refunded and is not valid for entry.",
         400
+      );
+    }
+
+    // Reject unpaid / failed tickets
+    if (attendee.purchase?.paymentStatus === "PENDING" || attendee.purchase?.paymentStatus === "FAILED") {
+      return formatResponse(
+        false,
+        {
+          code: parsedTicketCode,
+          status: "UNPAID",
+          paymentStatus: attendee.purchase.paymentStatus,
+          attendee: {
+            id: attendee.id,
+            name: attendee.fullName,
+            email: attendee.email,
+            ticketType: attendee.ticket?.name,
+          },
+        },
+        `Ticket payment is ${attendee.purchase.paymentStatus}. Payment must be confirmed before check-in.`,
+        402
       );
     }
 
@@ -160,16 +183,27 @@ export const POST = withApiHandler(
     const operator = body.operatorName || context.user?.name || context.user?.email || "Check-in Scanner";
 
     if (autoCheckIn) {
-      const updated = await prisma.eventTicketAttendee.update({
-        where: { id: attendee.id },
+      const checkInTime = new Date();
+      const claim = await prisma.eventTicketAttendee.updateMany({
+        where: { id: attendee.id, checkInStatus: "PENDING" },
         data: {
           checkInStatus: "CHECKED_IN",
-          checkedInAt: new Date(),
+          checkedInAt: checkInTime,
           checkedInBy: operator,
         } as any,
       });
-      finalStatus = updated.checkInStatus;
-      checkedInAt = updated.checkedInAt;
+
+      if (claim.count === 0) {
+        return formatResponse(
+          false,
+          { code: parsedTicketCode, status: "ALREADY_CHECKED_IN" },
+          "ALREADY CHECKED IN: Concurrent scan detected for this ticket.",
+          409
+        );
+      }
+
+      finalStatus = "CHECKED_IN";
+      checkedInAt = checkInTime;
     }
 
     return formatResponse(
@@ -197,5 +231,10 @@ export const POST = withApiHandler(
       200
     );
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+    requiredPermissions: ["services.view", "services.manage"],
+  }
 );

@@ -141,4 +141,5 @@ export const GET = withApiHandler(getEventOrders, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
+  requiredPermissions: ["orders.view", "finance.view", "services.manage"],
 });

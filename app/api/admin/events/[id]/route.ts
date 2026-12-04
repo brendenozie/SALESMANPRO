@@ -86,26 +86,27 @@ function transformEventResponse(event: any) {
 // GET /api/admin/events/[id]
 // Fetches a single Event by its ID.
 // =======================================================================
-async function getEvent(request: Request, context: Params) {
+async function getEvent(request: Request, context: any) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
   }
 
-  const cacheKey = buildTenantCacheKey(id, "events", {});
+  const companyId = context.companyId;
+  const cacheKey = buildTenantCacheKey(companyId || id, "event-detail", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const event = await prisma.event.findUnique({
-    where: { id },
+  const event = await prisma.event.findFirst({
+    where: { id, ...(companyId ? { companyId } : {}) },
     include: {
       organizer: { select: { id: true, name: true, email: true } },
       company: { select: { id: true, name: true } },
@@ -177,8 +178,8 @@ async function updateEvent(request: Request, context: any) {
     contactPhone,
   } = body;
 
-  const existingEvent = await prisma.event.findUnique({
-    where: { id },
+  const existingEvent = await prisma.event.findFirst({
+    where: { id, ...(companyId ? { companyId } : {}) },
   });
 
   if (!existingEvent) {
@@ -403,19 +404,20 @@ async function updateEvent(request: Request, context: any) {
 // DELETE /api/admin/events/[id]
 // Safely deletes or archives an Event by ID.
 // =======================================================================
-async function deleteEvent(request: Request, context: Params) {
+async function deleteEvent(request: Request, context: any) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
   }
 
-  const existingEvent = await prisma.event.findUnique({
-    where: { id },
+  const companyId = context.companyId;
+  const existingEvent = await prisma.event.findFirst({
+    where: { id, ...(companyId ? { companyId } : {}) },
   });
 
   if (!existingEvent) {
@@ -482,7 +484,27 @@ async function deleteEvent(request: Request, context: Params) {
   }
 }
 
-export const GET = withApiHandler(getEvent);
-export const PATCH = withApiHandler(updateEvent);
-export const PUT = withApiHandler(updateEvent);
-export const DELETE = withApiHandler(deleteEvent);
+export const GET = withApiHandler(getEvent, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.view", "services.manage"],
+});
+export const PATCH = withApiHandler(updateEvent, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});
+export const PUT = withApiHandler(updateEvent, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});
+export const DELETE = withApiHandler(deleteEvent, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["services.manage"],
+});

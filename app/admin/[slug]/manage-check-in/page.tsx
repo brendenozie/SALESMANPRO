@@ -64,13 +64,10 @@ export default async function AdminCheckinPage({ params }: Props) {
   
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-950 text-rose-400 flex flex-col items-center justify-center p-6 text-center font-sans">
-        <div className="max-w-md p-6 bg-white/[0.02] backdrop-blur-xl border border-rose-500/20 rounded-2xl shadow-2xl">
-          <h1 className="text-2xl font-black mb-2 text-white">Synchronization Error 🚨</h1>
-          <p className="text-slate-400 text-sm mb-4">{error}</p>
-          <div className="text-xs text-slate-500 bg-black/40 py-2 px-3 rounded-lg font-mono">
-            {/* Org Identifier: {adminSlug} */}
-          </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-rose-600 dark:text-rose-400 flex flex-col items-center justify-center p-6 text-center font-sans">
+        <div className="max-w-md p-6 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/20 rounded-2xl shadow-lg">
+          <h1 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">Synchronization Error</h1>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">{error}</p>
         </div>
       </div>
     );

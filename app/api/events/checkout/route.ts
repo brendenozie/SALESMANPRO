@@ -13,6 +13,10 @@ import { initiatePaystackPayment } from "@/lib/paymentsv2/paystack";
 import { initiatePaystackPayment as initiateGhubaPayment } from "@/lib/payments/paystack";
 import { initiateStripePaymentIntent } from "@/lib/paymentsv2/stripe";
 import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
+import {
+  validateAndPricePromoCode,
+  recordPromoCodeRedemption,
+} from "@/lib/digital-products/offers-service";
 
 const eventCheckoutSchema = z.object({
   eventId: z.string().min(1, "eventId is required"),
@@ -42,6 +46,7 @@ const eventCheckoutSchema = z.object({
     .min(1, "At least one ticket must be selected"),
   paymentMethod: z.string().min(1, "paymentMethod is required"),
   paymentData: z.record(z.any()).optional(),
+  promoCode: z.string().optional().nullable(),
   posSessionId: z.string().optional().nullable(),
   operatorId: z.string().optional().nullable(),
   cashierName: z.string().optional().nullable(),
@@ -58,16 +63,24 @@ async function handlePost(req: Request, context: any) {
     return formatResponse(false, null, parsed.error.errors, 400);
   }
 
-  const { eventId, buyer, tickets, paymentMethod, companyId: rawCompanyId, paymentData, posSessionId, operatorId, cashierName } =
+  const { eventId, buyer, tickets, paymentMethod, companyId: rawCompanyId, paymentData, promoCode: rawPromoCode, posSessionId, operatorId, cashierName } =
     parsed.data;
 
   // 0. Authoritative Event & Tenant Resolution
   const dbEvent = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, companyId: true },
+    select: { id: true, companyId: true, eventStatus: true, title: true },
   });
   if (!dbEvent) {
     return formatResponse(false, null, "Event not found", 404);
+  }
+  if (dbEvent.eventStatus === "DRAFT" || dbEvent.eventStatus === "CANCELLED" || dbEvent.eventStatus === "COMPLETED") {
+    return formatResponse(
+      false,
+      null,
+      `Ticket sales are closed for this event (status: ${dbEvent.eventStatus}).`,
+      400,
+    );
   }
   const companyId = dbEvent.companyId || context.companyId || context.user?.companyId || rawCompanyId;
 
@@ -114,6 +127,7 @@ async function handlePost(req: Request, context: any) {
   let calculatedTotalAmount = 0;
 
   // 2. Structural Pre-Validation Pass
+  const now = new Date();
   for (const requestedTicket of tickets) {
     const dbTicket = ticketMap.get(requestedTicket.ticketId);
 
@@ -123,6 +137,51 @@ async function handlePost(req: Request, context: any) {
         null,
         `Ticket configuration not found for ID: ${requestedTicket.ticketId}`,
         404,
+      );
+    }
+
+    if (!dbTicket.isActive) {
+      return formatResponse(
+        false,
+        null,
+        `Ticket tier "${dbTicket.name}" is currently inactive.`,
+        400,
+      );
+    }
+
+    if (dbTicket.salesStartDate && now < new Date(dbTicket.salesStartDate)) {
+      return formatResponse(
+        false,
+        null,
+        `Ticket sales for "${dbTicket.name}" have not started yet.`,
+        400,
+      );
+    }
+
+    if (dbTicket.salesEndDate && now > new Date(dbTicket.salesEndDate)) {
+      return formatResponse(
+        false,
+        null,
+        `Ticket sales for "${dbTicket.name}" have ended.`,
+        400,
+      );
+    }
+
+    if (dbTicket.minPerOrder && requestedTicket.quantity < dbTicket.minPerOrder) {
+      return formatResponse(
+        false,
+        null,
+        `Minimum ${dbTicket.minPerOrder} tickets required for "${dbTicket.name}".`,
+        400,
+      );
+    }
+
+    if (dbTicket.maxPerOrder && requestedTicket.quantity > dbTicket.maxPerOrder) {
+      return formatResponse(
+        false,
+        null,
+        `Maximum ${dbTicket.maxPerOrder} tickets allowed per order for "${dbTicket.name}".`,
+        400,
       );
     }
 
@@ -141,6 +200,33 @@ async function handlePost(req: Request, context: any) {
     calculatedTotalAmount += dbTicket.price * requestedTicket.quantity;
   }
 
+  // 2b. Promo / Discount Code Validation (if provided)
+  const cleanPromoCode = String(rawPromoCode || paymentData?.promoCode || "").trim();
+  let promoIdToRecord: string | null = null;
+  let discountRatio = 1;
+  const subtotalBeforeDiscount = calculatedTotalAmount;
+
+  if (cleanPromoCode && companyId && subtotalBeforeDiscount > 0) {
+    const promoEval = await validateAndPricePromoCode({
+      companyId,
+      code: cleanPromoCode,
+      subtotal: subtotalBeforeDiscount,
+      customerEmail: buyer.email,
+      customerUserId: buyer.id,
+      targetType: "EVENT",
+      targetId: eventId,
+    });
+    if (!promoEval.valid) {
+      return formatResponse(false, null, promoEval.message || "Invalid promo code", 400);
+    }
+    promoIdToRecord = promoEval.promoId;
+    calculatedTotalAmount = promoEval.finalAmount;
+    discountRatio = subtotalBeforeDiscount > 0 ? calculatedTotalAmount / subtotalBeforeDiscount : 1;
+  }
+
+  const checkoutReference = `EVT-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+  const orderCurrency = dbTickets[0]?.currency || "KES";
+
   // 3. Concurrency-Safe Transaction under Distributed Event Lock
   const lockResource = `checkout:event:${eventId}`;
 
@@ -154,7 +240,8 @@ async function handlePost(req: Request, context: any) {
 
             for (const requestedTicket of tickets) {
               const dbTicket = ticketMap.get(requestedTicket.ticketId)!;
-              const lineItemTotal = dbTicket.price * requestedTicket.quantity;
+              const rawLineTotal = dbTicket.price * requestedTicket.quantity;
+              const lineItemTotal = Math.round(rawLineTotal * discountRatio * 100) / 100;
 
               // Atomic ticket allocation guard: Ensure quantitySold does not exceed quantityTotal under race conditions
               const updatedTicket = await tx.eventTicket.updateMany({
@@ -188,7 +275,9 @@ async function handlePost(req: Request, context: any) {
                   quantity: requestedTicket.quantity,
                   unitPrice: dbTicket.price,
                   totalAmount: lineItemTotal,
+                  currency: dbTicket.currency || orderCurrency,
                   paymentMethod,
+                  checkoutReference,
                   posSessionId: posSessionId || null,
                   operatorId: operatorId || null,
                   cashierName: cashierName || null,
@@ -196,6 +285,14 @@ async function handlePost(req: Request, context: any) {
               });
 
               // Map attendees with unique ticket codes and generated scannable QR data URLs
+              const providedAttendees = Array.isArray(requestedTicket.attendees)
+                ? requestedTicket.attendees
+                : [];
+              const rawAttendees = Array.from(
+                { length: requestedTicket.quantity },
+                (_, idx) => providedAttendees[idx] || {},
+              );
+
               const attendeesData = await Promise.all(
                 rawAttendees.map(async (attendee) => {
                   const code = crypto.randomUUID();
@@ -228,7 +325,7 @@ async function handlePost(req: Request, context: any) {
               createdPurchases.push(purchase);
             }
 
-            if (posSessionId) {
+            if (posSessionId && isImmediatePosMethod && calculatedTotalAmount > 0) {
               await tx.posSession.update({
                 where: { id: posSessionId },
                 data: {
@@ -249,7 +346,14 @@ async function handlePost(req: Request, context: any) {
 
     // 4. Dynamic Payment Integration Switch Pipeline
     let paymentResponse: any = null;
-    const primaryOrderContext = purchases[0];
+    const primaryOrderContext = {
+      ...purchases[0],
+      trackingNumber: checkoutReference,
+      currency: orderCurrency,
+      totalAmount: calculatedTotalAmount,
+      totalPrice: calculatedTotalAmount,
+      totalFinalPrice: calculatedTotalAmount,
+    };
     const cfg = companyId ? await getCompanyPaymentConfig(companyId) : null;
 
     if (calculatedTotalAmount > 0) {
@@ -269,34 +373,64 @@ async function handlePost(req: Request, context: any) {
             phoneNumber,
             cfg?.credentials,
           );
+          const mpesaCheckoutId = paymentResponse?.CheckoutRequestID || paymentResponse?.MerchantRequestID;
+          if (mpesaCheckoutId) {
+            await prisma.eventTicketPurchase.updateMany({
+              where: { id: { in: purchases.map((p) => p.id) } },
+              data: { transactionId: String(mpesaCheckoutId) },
+            });
+          }
           break;
         }
-        case "paystack":
+        case "paystack": {
           paymentResponse = await initiatePaystackPayment(
             primaryOrderContext,
             buyer.email,
             cfg?.credentials,
             "",
           );
+          const paystackRef = paymentResponse?.data?.reference || paymentResponse?.reference;
+          if (paystackRef) {
+            await prisma.eventTicketPurchase.updateMany({
+              where: { id: { in: purchases.map((p) => p.id) } },
+              data: { transactionId: String(paystackRef) },
+            });
+          }
           break;
+        }
         case "ghuba":
           paymentResponse = await initiateGhubaPayment(
             primaryOrderContext,
             buyer.email,
           );
           break;
-        case "stripe":
+        case "stripe": {
           paymentResponse = await initiateStripePaymentIntent(
             primaryOrderContext,
             cfg?.credentials,
           );
+          const stripeRef = paymentResponse?.payment_intent || paymentResponse?.id;
+          if (stripeRef) {
+            await prisma.eventTicketPurchase.updateMany({
+              where: { id: { in: purchases.map((p) => p.id) } },
+              data: { transactionId: String(stripeRef) },
+            });
+          }
           break;
-        case "paypal":
+        }
+        case "paypal": {
           paymentResponse = await createPaypalOrder(
             primaryOrderContext,
             cfg?.credentials,
           );
+          if (paymentResponse?.id) {
+            await prisma.eventTicketPurchase.updateMany({
+              where: { id: { in: purchases.map((p) => p.id) } },
+              data: { transactionId: String(paymentResponse.id) },
+            });
+          }
           break;
+        }
         case "cash":
         case "card":
         case "pos":
@@ -335,9 +469,23 @@ async function handlePost(req: Request, context: any) {
       });
     }
 
+    if (promoIdToRecord) {
+      await recordPromoCodeRedemption({
+        promoId: promoIdToRecord,
+        customerEmail: buyer.email,
+        customerUserId: buyer.id,
+        orderId: purchases[0]?.id,
+        targetType: "EVENT",
+        targetId: eventId,
+      }).catch((e) => console.warn("[EVENT_CHECKOUT] Failed to record promo redemption:", e));
+    }
+
     return formatResponse(
       true,
       {
+        checkoutReference,
+        subtotal: subtotalBeforeDiscount,
+        discountAmount: Math.max(0, subtotalBeforeDiscount - calculatedTotalAmount),
         totalAmount: calculatedTotalAmount,
         purchases,
         ...(paymentResponse && typeof paymentResponse === "object"

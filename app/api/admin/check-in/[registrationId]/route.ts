@@ -41,7 +41,25 @@ export const PUT = withApiHandler(
 
     const isCheckedIn = status === "ATTENDED" || status === "CHECKED_IN";
 
-    if (attendee.checkInStatus === "CANCELLED") {
+    const attendee = await prisma.eventTicketAttendee.findFirst({
+      where: {
+        id: registrationId,
+        event: { companyId },
+      },
+      include: {
+        purchase: { select: { paymentStatus: true } },
+      },
+    });
+
+    if (!attendee) {
+      return formatResponse(false, null, "Attendee record not found in your store.", 404);
+    }
+
+    if (
+      attendee.checkInStatus === "CANCELLED" ||
+      attendee.purchase?.paymentStatus === "CANCELLED" ||
+      attendee.purchase?.paymentStatus === "REFUNDED"
+    ) {
       return formatResponse(
         false,
         null,
@@ -50,12 +68,28 @@ export const PUT = withApiHandler(
       );
     }
 
+    if (
+      isCheckedIn &&
+      (attendee.purchase?.paymentStatus === "PENDING" ||
+        attendee.purchase?.paymentStatus === "FAILED")
+    ) {
+      return formatResponse(
+        false,
+        null,
+        `Ticket payment is ${attendee.purchase.paymentStatus}. Confirm payment before check-in.`,
+        400
+      );
+    }
+
+    const operator = context.user?.name || context.user?.email || "Staff";
+
     // Update attendee check-in state
     const updatedRecord = await prisma.eventTicketAttendee.update({
       where: { id: registrationId },
       data: {
         checkInStatus: isCheckedIn ? "CHECKED_IN" : "PENDING",
         checkedInAt: isCheckedIn ? new Date() : null,
+        checkedInBy: isCheckedIn ? operator : null,
       },
     });
 
@@ -76,7 +110,11 @@ export const PUT = withApiHandler(
       },
     });
   },
-  { requireAuth: true, requireTenant: true },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requiredPermissions: ["services.view", "services.manage"],
+  },
 );
 
 export const PATCH = PUT;

@@ -412,7 +412,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
     step?: string
   ) => (
     <div className="mb-4">
-      <label htmlFor={id as string} className="block text-gray-300 text-sm font-bold mb-2">
+      <label htmlFor={id as string} className="block text-slate-700 dark:text-slate-300 text-sm font-bold mb-2">
         {icon && <span className="inline-block mr-2 text-indigo-400">{icon}</span>}{label}
         {required && <span className="text-red-500">*</span>}
       </label>
@@ -423,7 +423,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           value={formData[id as keyof Partial<IEvent>] as string || ''}
           onChange={handleChange}
           rows={3}
-          className={`w-full px-4 py-3 rounded-lg bg-gray-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-gray-700'} text-white focus:outline-none focus:border-indigo-500 transition-colors duration-200`}
+          className={`w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-slate-200 dark:border-slate-800'} text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 transition-colors duration-200`}
           required={required}
           placeholder={placeholder}
         ></textarea>
@@ -434,7 +434,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           name={id as string}
           value={(formData[id as keyof Partial<IEvent>] ?? '') as string | number}
           onChange={type === 'number' ? handleNumericChange : handleChange}
-          className={`w-full px-4 py-3 rounded-lg bg-gray-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-gray-700'} text-white focus:outline-none focus:border-indigo-500 transition-colors duration-200`}
+          className={`w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-slate-200 dark:border-slate-800'} text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 transition-colors duration-200`}
           required={required}
           placeholder={placeholder}
           min={min}
@@ -457,7 +457,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
     icon: React.ReactNode = null
   ) => (
     <div className="mb-4">
-      <label htmlFor={id as string} className="block text-gray-300 text-sm font-bold mb-2">
+      <label htmlFor={id as string} className="block text-slate-700 dark:text-slate-300 text-sm font-bold mb-2">
         {icon && <span className="inline-block mr-2 text-indigo-400">{icon}</span>}{label}
         {required && <span className="text-red-500">*</span>}
       </label>
@@ -466,7 +466,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
         name={id as string}
         value={formData[id as keyof Partial<IEvent>] as string || ''}
         onChange={handleChange}
-        className={`w-full px-4 py-3 rounded-lg bg-gray-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-gray-700'} text-white focus:outline-none focus:border-indigo-500 appearance-none pr-8 transition-colors duration-200`}
+        className={`w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-slate-200 dark:border-slate-800'} text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 appearance-none pr-8 transition-colors duration-200`}
         required={required}
       >
         {Object.entries(options).map(([value, text]) => (
@@ -491,10 +491,10 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
       variants={modalVariants}
     >
       <motion.div
-        className="bg-gray-800 p-8 rounded-2xl shadow-xl border border-gray-700 w-full max-w-2xl overflow-y-auto max-h-[90vh] relative"
+        className="bg-white dark:bg-slate-900 p-8 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl overflow-y-auto max-h-[90vh] relative"
         variants={modalVariants} // Use modalVariants for the content too for consistent animation
       >
-        <h3 className="text-3xl font-extrabold text-white mb-6 text-center">{event ? 'Edit Event' : 'Create New Event'}</h3>
+        <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-6 text-center">{event ? 'Edit Event' : 'Create New Event'}</h3>
         {apiError && (
           <div className="bg-red-900/50 text-red-300 border border-red-700 p-3 rounded-lg mb-4 flex items-center gap-2 text-sm animate-fade-in-down">
             <ExclamationCircleIcon className="w-5 h-5" />
@@ -503,8 +503,8 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
         )}
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Section: Event Details */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <InformationCircleIcon className="w-6 h-6 mr-2 text-indigo-400" /> Event Details
             </h4>
             {renderInputField('title', 'Event Title', 'text', true, 'e.g., Annual Sports Day')}
@@ -520,8 +520,8 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           </div>
 
           {/* Section: Date, Time & Location */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <CalendarDaysIcon className="w-6 h-6 mr-2 text-indigo-400" /> Date, Time & Location
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -538,8 +538,8 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           </div>
 
           {/* Section: Classification & Status */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <TagIcon className="w-6 h-6 mr-2 text-indigo-400" /> Classification & Status
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -549,16 +549,16 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           </div>
 
           {/* Section: Organizers */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <UserGroupIcon className="w-6 h-6 mr-2 text-indigo-400" /> Organizers
             </h4>
             {renderOrganizers()}
           </div>
 
           {/* Section: Audience & Targeting */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <UserGroupIcon className="w-6 h-6 mr-2 text-indigo-400" /> Target Audience
             </h4>
             {renderSelectField('audience', 'Who is this event for?', EVENT_AUDIENCE_LABELS, true, <UsersIcon />)}
@@ -569,11 +569,11 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
                   animate="visible"
                   exit="exit"
                   variants={sectionVariants}
-                  className="mt-4 pt-4 border-t border-gray-700"
+                  className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800"
                 >
                   {renderTargetAudienceFields()}
                   {/* You'd fetch and populate these MultiSelects based on companyId and specific data */}
-                  <p className="text-gray-400 text-sm mt-2">
+                  <p className="text-slate-500 dark:text-slate-400 text-sm mt-2">
                     Select specific groups within the chosen audience type.
                   </p>
                 </motion.div>
@@ -583,8 +583,8 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
 
 
           {/* Section: Registration & Pricing */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <CurrencyDollarIcon className="w-6 h-6 mr-2 text-indigo-400" /> Registration & Pricing
             </h4>
 
@@ -595,9 +595,9 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
                 name="isRegistrationRequired"
                 checked={formData.isRegistrationRequired || false}
                 onChange={handleChange}
-                className="mr-2 h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-gray-600 rounded-md bg-gray-900 cursor-pointer"
+                className="mr-2 h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 cursor-pointer"
               />
-              <label htmlFor="isRegistrationRequired" className="text-gray-300 text-base font-medium select-none">Registration Required</label>
+              <label htmlFor="isRegistrationRequired" className="text-slate-700 dark:text-slate-300 text-base font-medium select-none">Registration Required</label>
             </div>
 
             <AnimatePresence>
@@ -607,7 +607,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
                   animate="visible"
                   exit="exit"
                   variants={sectionVariants}
-                  className="mt-4 pt-4 border-t border-gray-700"
+                  className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800"
                 >
                   {renderInputField('maxCapacity', 'Max Capacity', 'number', true, 'e.g., 100', <UsersIcon />, "1")}
                 </motion.div>
@@ -621,9 +621,9 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
                 name="isPaid"
                 checked={formData.isPaid || false}
                 onChange={handleChange}
-                className="mr-2 h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-gray-600 rounded-md bg-gray-900 cursor-pointer"
+                className="mr-2 h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 cursor-pointer"
               />
-              <label htmlFor="isPaid" className="text-gray-300 text-base font-medium select-none">Paid Event</label>
+              <label htmlFor="isPaid" className="text-slate-700 dark:text-slate-300 text-base font-medium select-none">Paid Event</label>
             </div>
 
             <AnimatePresence>
@@ -633,7 +633,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
                   animate="visible"
                   exit="exit"
                   variants={sectionVariants}
-                  className="mt-4 pt-4 border-t border-gray-700"
+                  className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800"
                 >
                   {renderInputField('price', 'Price', 'number', true, 'e.g., 25.00', <CurrencyDollarIcon />, "0", "0.01")}
                 </motion.div>
@@ -642,8 +642,8 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           </div>
 
           {/* Section: Contact Information */}
-          <div className="border border-gray-700 p-6 rounded-lg bg-gray-850">
-            <h4 className="text-xl font-semibold text-white mb-4 flex items-center">
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
               <InformationCircleIcon className="w-6 h-6 mr-2 text-indigo-400" /> Contact Information
             </h4>
             {renderInputField('contactPerson', 'Contact Person', 'text', false, 'e.g., Jane Doe')}
@@ -651,7 +651,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             {renderInputField('contactPhone', 'Contact Phone', 'tel', false, 'e.g., +1234567890', <PhoneIcon />)}
           </div>
 
-          <div className="flex justify-end space-x-4 pt-6 border-t border-gray-700">
+          <div className="flex justify-end space-x-4 pt-6 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
@@ -705,15 +705,15 @@ const MultiSelect: React.FC<MultiSelectProps> = ({ label, options, selectedIds, 
 
   return (
     <div className="relative mb-4">
-      <label className="block text-gray-300 text-sm font-bold mb-2">{label}</label>
+      <label className="block text-slate-700 dark:text-slate-300 text-sm font-bold mb-2">{label}</label>
       <div
-        className="w-full px-4 py-3 rounded-lg bg-gray-900 border border-gray-700 text-white cursor-pointer flex justify-between items-center"
+        className="w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-white cursor-pointer flex justify-between items-center"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span>
           {selectedNames.length > 0
             ? selectedNames.join(', ')
-            : <span className="text-gray-500">{placeholder || 'Select items...'}</span>
+            : <span className="text-slate-500 dark:text-slate-400">{placeholder || 'Select items...'}</span>
           }
         </span>
         <svg
@@ -733,9 +733,9 @@ const MultiSelect: React.FC<MultiSelectProps> = ({ label, options, selectedIds, 
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="absolute z-10 w-full bg-gray-700 border border-gray-600 rounded-lg mt-1 max-h-48 overflow-y-auto shadow-lg"
+            className="absolute z-10 w-full bg-gray-700 border border-slate-300 dark:border-slate-700 rounded-lg mt-1 max-h-48 overflow-y-auto shadow-lg"
           >
-            {options.length === 0 && <p className="p-3 text-gray-400">No options available.</p>}
+            {options.length === 0 && <p className="p-3 text-slate-500 dark:text-slate-400">No options available.</p>}
             {options.map(option => (
               <div
                 key={option.id}

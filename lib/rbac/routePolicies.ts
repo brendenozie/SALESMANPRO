@@ -112,6 +112,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "appointments", anyOf: ["services.view", "services.manage"], label: "Appointments" },
   { prefix: "job-cards", anyOf: ["services.view", "services.manage"], label: "Job Cards" },
   { prefix: "schedule", anyOf: ["services.view", "services.manage", "staff.view"], label: "Schedule" },
+  { prefix: "manage-event-orders", anyOf: ["orders.view", "finance.view", "services.manage"], label: "Event Orders" },
   { prefix: "manage-", anyOf: ["services.view", "services.manage"], label: "Events & Ticketing" },
   { prefix: "menu", anyOf: ["restaurant.view", "restaurant.manage"], label: "Restaurant Menu" },
   { prefix: "recipes", anyOf: ["restaurant.view", "restaurant.manage"], label: "Recipes" },

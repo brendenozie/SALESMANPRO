@@ -15,18 +15,23 @@ interface Params {
   params: Promise<{ id: string }>;
 }
 
-async function updateOrderStatus(request: Request, { params }: Params) {
-  const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+async function updateOrderStatus(request: Request, context: any) {
+  const { id } = await context.params;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized company context required", 403);
+  }
+
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { status } = body;
+  const rawStatus = String(body?.status || "").toUpperCase();
 
   const validStatuses = ["COMPLETED", "PAID", "PENDING", "REFUNDED", "CANCELLED"];
-  if (!status || !validStatuses.includes(status)) {
+  if (!rawStatus || !validStatuses.includes(rawStatus)) {
     return formatResponse(
       false,
       null,
@@ -35,19 +40,25 @@ async function updateOrderStatus(request: Request, { params }: Params) {
     );
   }
 
-  const purchase = await prisma.eventTicketPurchase.findUnique({
-    where: { id },
+  // Map UI alias COMPLETED -> Prisma TicketPaymentStatus.PAID
+  const prismaStatus = rawStatus === "COMPLETED" ? "PAID" : rawStatus;
+
+  const purchase = await prisma.eventTicketPurchase.findFirst({
+    where: {
+      id,
+      OR: [{ companyId }, { event: { companyId } }],
+    },
     include: {
       ticket: true,
     },
   });
 
   if (!purchase) {
-    return formatResponse(false, null, "Order not found", 404);
+    return formatResponse(false, null, "Order not found in your store", 404);
   }
 
   const isTransitioningToCancelled =
-    (status === "REFUNDED" || status === "CANCELLED") &&
+    (prismaStatus === "REFUNDED" || prismaStatus === "CANCELLED") &&
     purchase.paymentStatus !== "REFUNDED" &&
     purchase.paymentStatus !== "CANCELLED";
 
@@ -56,7 +67,7 @@ async function updateOrderStatus(request: Request, { params }: Params) {
     const updated = await tx.eventTicketPurchase.update({
       where: { id },
       data: {
-        paymentStatus: status,
+        paymentStatus: prismaStatus as any,
       },
     });
 
@@ -86,12 +97,22 @@ async function updateOrderStatus(request: Request, { params }: Params) {
     true,
     {
       order: updatedPurchase,
-      newStatus: status,
+      newStatus: prismaStatus,
     },
-    `Order status successfully updated to ${status}`,
+    `Order status successfully updated to ${prismaStatus}`,
     200
   );
 }
 
-export const PUT = withApiHandler(updateOrderStatus);
-export const PATCH = withApiHandler(updateOrderStatus);
+export const PUT = withApiHandler(updateOrderStatus, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"],
+});
+export const PATCH = withApiHandler(updateOrderStatus, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"],
+});

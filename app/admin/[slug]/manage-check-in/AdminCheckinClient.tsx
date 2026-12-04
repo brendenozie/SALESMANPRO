@@ -229,7 +229,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans relative overflow-hidden flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans relative overflow-hidden flex flex-col">
       {/* POS SESSION OPERATOR HEADER */}
       <POSSessionHeader
         operator={operator}
@@ -242,45 +242,37 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         }}
       />
 
-      <div className="p-6 sm:p-12 relative overflow-hidden flex-1">
-      {/* Dynamic Aesthetic Blur Backdrops */}
-      <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-purple-600/10 rounded-full blur-[140px] pointer-events-none animate-pulse"></div>
-      <div className="absolute bottom-[-15%] right-[-5%] w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none"></div>
-
-      <div className="max-w-7xl mx-auto relative z-10 space-y-8">
+      <div className="p-4 sm:p-8 lg:p-10 relative overflow-hidden flex-1">
+      <div className="max-w-7xl mx-auto relative z-10 space-y-6">
         
         {/* Dynamic Title Structure */}
         <div>
-          <motion.h1
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl"
-          >
-            Entrance <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-indigo-400 to-pink-500">Gate Check-in</span>
-          </motion.h1>
-          <p className="mt-2 text-slate-400 text-sm sm:text-base">
-            Live pass matching, digital badge scanning reconciliation, and entry log operations workspace.
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+            Entrance <span className="text-indigo-600 dark:text-indigo-400">Gate Check-In</span>
+          </h1>
+          <p className="mt-1 text-slate-500 dark:text-slate-400 text-sm">
+            Live pass matching, QR ticket scanning, and entry log verification.
           </p>
         </div>
 
         {/* Instant QR / Ticket Barcode Scanner */}
-        <div className="bg-gradient-to-r from-indigo-900/40 via-purple-900/30 to-slate-900/50 backdrop-blur-xl border border-indigo-500/30 p-5 rounded-2xl shadow-xl">
+        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-500/30 p-4 sm:p-5 rounded-2xl shadow-sm">
           <form onSubmit={handleScanSubmit} className="flex flex-col sm:flex-row gap-3 items-center">
             <div className="relative flex-grow w-full">
               <input
                 type="text"
                 value={scanCode}
                 onChange={(e) => setScanCode(e.target.value)}
-                placeholder="Scan QR Code or Type Ticket Pass Code (e.g. 8f24a1...)..."
-                className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-950 border border-indigo-500/40 text-white font-mono text-sm focus:outline-none focus:border-indigo-400 placeholder:text-slate-500 transition"
+                placeholder="Scan QR Code or Type Ticket Pass Code..."
+                className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-indigo-500/40 text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:border-indigo-500 placeholder:text-slate-400 transition"
                 autoFocus
               />
-              <QrCodeIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-400 animate-pulse" />
+              <QrCodeIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-600 dark:text-indigo-400" />
             </div>
             <button
               type="submit"
               disabled={isScanning || !scanCode.trim()}
-              className="w-full sm:w-auto px-6 py-3.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold rounded-xl transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold rounded-xl transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap text-sm"
             >
               {isScanning ? (
                 <>
@@ -290,7 +282,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
               ) : (
                 <>
                   <CheckCircleIcon className="w-5 h-5" />
-                  Scan & Check In
+                  Scan &amp; Check In
                 </>
               )}
             </button>
@@ -298,32 +290,25 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         </div>
 
         {/* Global Dynamic Message/Alert Bar */}
-        <div className="h-14 relative w-full overflow-hidden">
-          <AnimatePresence mode="wait">
-            {message && (
-              <motion.div
-                initial={{ opacity: 0, y: -15, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 15, scale: 0.98 }}
-                className={`w-full p-4 rounded-xl flex items-center gap-3 border text-sm font-medium backdrop-blur-xl ${
-                  message.type === "success"
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-lg shadow-emerald-500/5"
-                    : "bg-rose-500/10 text-rose-400 border-rose-500/20 shadow-lg shadow-rose-500/5"
-                }`}
-              >
-                {message.type === "success" ? (
-                  <CheckCircleIcon className="w-5 h-5 flex-shrink-0 animate-bounce" />
-                ) : (
-                  <XCircleIcon className="w-5 h-5 flex-shrink-0" />
-                )}
-                <p>{message.text}</p>
-              </motion.div>
+        {message && (
+          <div
+            className={`w-full p-4 rounded-xl flex items-center gap-3 border text-sm font-medium ${
+              message.type === "success"
+                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+            }`}
+          >
+            {message.type === "success" ? (
+              <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
+            ) : (
+              <XCircleIcon className="w-5 h-5 flex-shrink-0" />
             )}
-          </AnimatePresence>
-        </div>
+            <p>{message.text}</p>
+          </div>
+        )}
 
         {/* Interactive Filtering Strategy Deck */}
-        <div className="bg-white/[0.02] backdrop-blur-xl border border-white/[0.06] p-5 rounded-2xl shadow-2xl grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
           <div className="relative">
             <select
               value={selectedEventId}
@@ -331,10 +316,10 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
                 setSelectedEventId(e.target.value);
                 setSearchTerm("");
               }}
-              className="w-full bg-slate-900 border border-white/[0.08] text-slate-200 py-3.5 px-4 pr-10 rounded-xl focus:outline-none focus:border-indigo-500 text-sm appearance-none cursor-pointer hover:bg-slate-900/80 transition"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200 py-3 px-4 pr-10 rounded-xl focus:outline-none focus:border-indigo-500 text-sm appearance-none cursor-pointer"
             >
               <option value="">
-                {events.length > 0 ? "—— Select Targeted Production Event ——" : "No Scheduled Contexts Discovered"}
+                {events.length > 0 ? "-- Select Event --" : "No Events Found"}
               </option>
               {events.map((event) => (
                 <option key={event.id} value={event.id}>
@@ -348,8 +333,8 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
           <div className="relative">
             <input
               type="text"
-              placeholder="Query ticket holder name or verified profile email..."
-              className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-900 border border-white/[0.08] text-white focus:outline-none focus:border-indigo-500 text-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+              placeholder="Search attendee name, email, or ticket code..."
+              className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               disabled={!selectedEventId || isLoadingAttendees}
@@ -359,128 +344,106 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         </div>
 
         {/* Live Counter Display Sub-Bar */}
-        <AnimatePresence>
-          {selectedEventId && !isLoadingAttendees && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="grid grid-cols-3 gap-4"
-            >
-              {[
-                { label: "Roster Sync", val: activeStats.total, color: "text-indigo-400", bg: "bg-indigo-500/5" },
-                { label: "Inside Gate", val: activeStats.checkedIn, color: "text-emerald-400", bg: "bg-emerald-500/5" },
-                { label: "Awaiting", val: activeStats.missing, color: "text-amber-400", bg: "bg-amber-500/5" },
-              ].map((c) => (
-                <div key={c.label} className={`p-4 rounded-xl border border-white/[0.04] ${c.bg} flex flex-col justify-center items-center text-center`}>
-                  <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400">{c.label}</span>
-                  <span className={`text-2xl font-black mt-1 ${c.color}`}>{c.val}</span>
-                </div>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {selectedEventId && !isLoadingAttendees && (
+          <div className="grid grid-cols-3 gap-4">
+            {[
+              { label: "Registered", val: activeStats.total, color: "text-indigo-600 dark:text-indigo-400", bg: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" },
+              { label: "Checked In", val: activeStats.checkedIn, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" },
+              { label: "Awaiting", val: activeStats.missing, color: "text-amber-600 dark:text-amber-400", bg: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" },
+            ].map((c) => (
+              <div key={c.label} className={`p-4 rounded-xl border ${c.bg} flex flex-col justify-center items-center text-center shadow-sm`}>
+                <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">{c.label}</span>
+                <span className={`text-2xl font-bold mt-1 ${c.color}`}>{c.val}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Workspace Display Grid Core Logic */}
         <div className="min-h-[300px] relative">
           {error && (
-            <div className="bg-rose-500/10 text-rose-400 border border-rose-500/20 p-4 rounded-xl flex items-center gap-3">
+            <div className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 p-4 rounded-xl flex items-center gap-3 mb-4">
               <ExclamationCircleIcon className="w-5 h-5 flex-shrink-0" />
               <p className="text-sm font-medium">{error}</p>
             </div>
           )}
 
           {!selectedEventId ? (
-            <div className="text-center py-20 text-slate-500 bg-white/[0.01] border border-dashed border-white/[0.06] rounded-2xl flex flex-col items-center justify-center">
-              <QrCodeIcon className="w-12 h-12 mb-3 text-slate-600 animate-pulse" />
-              <p className="text-sm font-medium">Workspace Standby Mode</p>
-              <p className="text-xs text-slate-600 mt-1">Select an active production session sequence layout to open terminal channels.</p>
+            <div className="text-center py-16 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center">
+              <QrCodeIcon className="w-12 h-12 mb-3 opacity-40" />
+              <p className="text-sm font-medium">Select an event to view attendees or scan a ticket code above.</p>
             </div>
           ) : isLoadingAttendees ? (
-            <div className="text-center py-20 bg-white/[0.01] border border-white/[0.04] rounded-2xl flex flex-col items-center justify-center">
+            <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center">
               <ArrowPathIcon className="w-10 h-10 animate-spin text-indigo-500" />
-              <p className="mt-3 text-sm font-semibold text-slate-400">Reconciling internal manifest streams...</p>
+              <p className="mt-3 text-sm font-medium text-slate-500 dark:text-slate-400">Loading attendee roster...</p>
             </div>
           ) : (
-            <motion.div
-              layout
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
-            >
-              <AnimatePresence mode="popLayout">
-                {attendees.length === 0 ? (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="col-span-full text-center py-16 text-slate-500 bg-slate-900/40 rounded-2xl border border-white/[0.04] flex flex-col items-center justify-center"
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {attendees.length === 0 ? (
+                <div className="col-span-full text-center py-16 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                  <UsersIcon className="w-10 h-10 opacity-40 mb-2" />
+                  <p className="text-sm font-medium">No Attendees Found</p>
+                  <p className="text-xs mt-0.5">No registrations match your active filters.</p>
+                </div>
+              ) : (
+                attendees.map((attendee) => (
+                  <div
+                    key={attendee.id}
+                    className={`p-5 rounded-2xl border flex flex-col justify-between transition shadow-sm ${
+                      attendee.checkedIn
+                        ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                    }`}
                   >
-                    <UsersIcon className="w-10 h-10 text-slate-600 mb-2" />
-                    <p className="text-sm font-medium">No Registrations Discovered</p>
-                    <p className="text-xs text-slate-600 mt-0.5">No names match active criteria filters.</p>
-                  </motion.div>
-                ) : (
-                  attendees.map((attendee, idx) => (
-                    <motion.div
-                      key={attendee.id}
-                      layoutId={attendee.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2) }}
-                      className={`p-5 rounded-2xl border flex flex-col justify-between transition-all duration-300 shadow-xl ${
-                        attendee.checkedIn
-                          ? "bg-emerald-500/[0.02] border-emerald-500/20 shadow-emerald-950/20"
-                          : "bg-white/[0.02] border-white/[0.06] shadow-black/40 hover:border-white/[0.12]"
-                      }`}
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-bold text-white tracking-tight truncate max-w-[80%]">
-                            {attendee.name}
-                          </h3>
-                          <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider uppercase flex-shrink-0 ${
-                            attendee.ticketType.includes("VIP")
-                              ? "bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20"
-                              : "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
-                          }`}>
-                            {attendee.ticketType}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400 truncate font-medium">{attendee.email}</p>
-                      </div>
-
-                      <div className="flex items-center justify-between mt-6 pt-4 border-t border-white/[0.04]">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                          attendee.checkedIn
-                            ? "bg-emerald-500/10 text-emerald-400"
-                            : "bg-amber-500/10 text-amber-400"
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight truncate max-w-[75%]">
+                          {attendee.name}
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase flex-shrink-0 ${
+                          attendee.ticketType.includes("VIP")
+                            ? "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300"
+                            : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
                         }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${attendee.checkedIn ? "bg-emerald-400" : "bg-amber-400"}`} />
-                          {attendee.checkedIn ? "Passed Gate" : "Awaiting Clearence"}
+                          {attendee.ticketType}
                         </span>
-
-                        <button
-                          onClick={() => handleToggleCheckIn(attendee.id, attendee.checkedIn)}
-                          disabled={updatingId === attendee.id}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold tracking-tight border inline-flex items-center gap-1.5 transition disabled:opacity-40 select-none ${
-                            attendee.checkedIn
-                              ? "bg-slate-900/80 border-white/[0.08] text-slate-300 hover:bg-rose-950/30 hover:text-rose-400 hover:border-rose-500/30"
-                              : "bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-indigo-600/10"
-                          }`}
-                        >
-                          {updatingId === attendee.id ? (
-                            <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
-                          ) : attendee.checkedIn ? (
-                            <span>Check Out</span>
-                          ) : (
-                            <span>Check In</span>
-                          )}
-                        </button>
                       </div>
-                    </motion.div>
-                  ))
-                )}
-              </AnimatePresence>
-            </motion.div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{attendee.email}</p>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        attendee.checkedIn
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${attendee.checkedIn ? "bg-emerald-500" : "bg-amber-500"}`} />
+                        {attendee.checkedIn ? "Checked In" : "Awaiting"}
+                      </span>
+
+                      <button
+                        onClick={() => handleToggleCheckIn(attendee.id, attendee.checkedIn)}
+                        disabled={updatingId === attendee.id}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition disabled:opacity-40 ${
+                          attendee.checkedIn
+                            ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400"
+                            : "bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700"
+                        }`}
+                      >
+                        {updatingId === attendee.id ? (
+                          <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
+                        ) : attendee.checkedIn ? (
+                          <span>Check Out</span>
+                        ) : (
+                          <span>Check In</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
         

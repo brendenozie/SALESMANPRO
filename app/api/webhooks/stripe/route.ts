@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +96,14 @@ export async function POST(req: Request) {
             metadata: paymentIntent as any,
             paidAt: new Date(),
           });
+        } else {
+          await reconcileEventTicketPayment({
+            references: [reference, targetOrderId],
+            transactionId: reference,
+            paymentMethod: "stripe",
+            status: "PAID",
+            paidAmount: amountInUnits,
+          });
         }
         break;
       }
@@ -163,6 +172,13 @@ export async function POST(req: Request) {
               console.warn("[stripeWebhook] Payment failed notification error:", notifErr?.message || notifErr);
             });
           }
+        } else if (!order) {
+          await reconcileEventTicketPayment({
+            references: [reference, targetId],
+            transactionId: reference,
+            paymentMethod: "stripe",
+            status: "FAILED",
+          });
         }
         break;
       }
@@ -209,7 +225,15 @@ export async function POST(req: Request) {
               metadata: session as any,
               paidAt: new Date(),
             });
-          }
+          } else {
+          await reconcileEventTicketPayment({
+            references: [session.id, reference, targetOrderId],
+            transactionId: reference,
+            paymentMethod: "stripe",
+            status: "PAID",
+            paidAmount: amountInUnits,
+          });
+        }
         break;
       }
 

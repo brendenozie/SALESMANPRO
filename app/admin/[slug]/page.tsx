@@ -8,6 +8,7 @@ import {
   isEcommerceRetailCategory,
 } from '@/lib/admin-dashboard-service';
 import { getSchoolDashboardStats, getPrincipalDashboardData } from '@/lib/school/schoolService';
+import { getEventDashboardData } from '@/lib/events/dashboardData';
 
 import EcomDashboardClient from '@/components/admin/EcomDashboardClient';
 import RealEstateDashboardClient from '@/components/admin/RealEstateDashboardClient';
@@ -794,74 +795,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         ],
         [
           EventDashboardClient,
-          async () => {
-            const now = new Date();
-            const [totalEvents, upcomingEventsCount, paidEvents, freeRegs, recentRegs, recentCreated, upcomingList] =
-              await Promise.all([
-                prisma.event.count({ where: { companyId } }).catch(() => 0),
-                prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
-                prisma.event.findMany({
-                  where: { companyId, isPaid: true, price: { not: null } },
-                  include: { _count: { select: { EventRegistration: true } } },
-                }).catch(() => []),
-                prisma.eventRegistration.count({ where: { event: { companyId, isPaid: false } } }).catch(() => 0),
-                prisma.eventRegistration.findMany({
-                  where: { event: { companyId } },
-                  orderBy: { registeredAt: 'desc' },
-                  take: 3,
-                  select: { id: true, registeredAt: true, event: { select: { title: true } } },
-                }).catch(() => []),
-                prisma.event.findMany({
-                  where: { companyId },
-                  orderBy: { createdAt: 'desc' },
-                  take: 3,
-                  select: { id: true, createdAt: true, title: true },
-                }).catch(() => []),
-                prisma.event.findMany({
-                  where: { companyId, startDateTime: { gte: now } },
-                  orderBy: { startDateTime: 'asc' },
-                  take: 5,
-                  include: { _count: { select: { EventRegistration: true } } },
-                }).catch(() => []),
-              ]);
-
-            let totalRevenue = 0;
-            let totalTicketsSold = freeRegs;
-            for (const ev of paidEvents as any[]) {
-              const count = ev._count?.EventRegistration || 0;
-              totalTicketsSold += count;
-              totalRevenue += count * Number(ev.price || 0);
-            }
-
-            const recentActivities = [
-              ...(recentRegs as any[]).map((r) => ({
-                id: `reg-${r.id}`,
-                type: 'SALE',
-                description: `New ticket sold for "${r.event?.title || 'Event'}"`,
-                time: r.registeredAt ? new Date(r.registeredAt).toLocaleDateString() : 'Recent',
-              })),
-              ...(recentCreated as any[]).map((e) => ({
-                id: `evt-${e.id}`,
-                type: 'CREATE',
-                description: `Event "${e.title}" was created.`,
-                time: e.createdAt ? new Date(e.createdAt).toLocaleDateString() : 'Recent',
-              })),
-            ].slice(0, 5);
-
-            return {
-              totalEvents,
-              upcomingEvents: upcomingEventsCount,
-              totalTicketsSold,
-              totalRevenue,
-              recentActivities,
-              upcomingEventsList: (upcomingList as any[]).map((e) => ({
-                id: e.id,
-                name: e.title,
-                date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString() : 'TBA',
-                ticketsSold: e._count?.EventRegistration || 0,
-              })),
-            };
-          },
+          () => getEventDashboardData(companyId, "30d"),
         ],
         [
           SaaSDashboardClient,

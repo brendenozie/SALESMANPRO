@@ -318,7 +318,7 @@ export default function AdminTicketsClient({
   // =========================================================
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6 sm:p-10">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 sm:p-10">
       <div className="max-w-7xl mx-auto">
 
         {/* ================================================= */}
@@ -332,7 +332,7 @@ export default function AdminTicketsClient({
               Event Tickets
             </h1>
 
-            <p className="text-gray-400 mt-2">
+            <p className="text-slate-500 dark:text-slate-400 mt-2">
               Create and manage
               event ticket inventory
             </p>
@@ -359,20 +359,20 @@ export default function AdminTicketsClient({
         {/* FILTERS */}
         {/* ================================================= */}
 
-        <div className="bg-gray-900 border border-gray-800 rounded-3xl p-5 mb-8">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 mb-8">
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
             {/* EVENT SELECT */}
 
             <div>
-              <label className="block mb-2 text-sm text-gray-400">
+              <label className="block mb-2 text-sm text-slate-500 dark:text-slate-400">
                 Select Event
               </label>
 
               <div className="relative">
 
-                <CalendarDaysIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                <CalendarDaysIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
 
                 <select
                   value={
@@ -383,7 +383,7 @@ export default function AdminTicketsClient({
                       e.target.value,
                     )
                   }
-                  className="w-full bg-gray-950 border border-gray-800 rounded-2xl py-3 pl-12 pr-4 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 pl-12 pr-4 focus:outline-none focus:border-indigo-500"
                 >
                   {events.map(
                     (event) => (
@@ -408,13 +408,13 @@ export default function AdminTicketsClient({
             {/* SEARCH */}
 
             <div>
-              <label className="block mb-2 text-sm text-gray-400">
+              <label className="block mb-2 text-sm text-slate-500 dark:text-slate-400">
                 Search Tickets
               </label>
 
               <div className="relative">
 
-                <MagnifyingGlassIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                <MagnifyingGlassIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
 
                 <input
                   value={searchTerm}
@@ -424,7 +424,7 @@ export default function AdminTicketsClient({
                     )
                   }
                   placeholder="Search by ticket name or type..."
-                  className="w-full bg-gray-950 border border-gray-800 rounded-2xl py-3 pl-12 pr-4 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 pl-12 pr-4 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -462,7 +462,7 @@ export default function AdminTicketsClient({
         {/* TABLE */}
         {/* ================================================= */}
 
-        <div className="bg-gray-900 border border-gray-800 rounded-3xl overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden">
 
           {loading ? (
             <div className="h-96 flex items-center justify-center">
@@ -480,7 +480,7 @@ export default function AdminTicketsClient({
                 No Tickets Found
               </h3>
 
-              <p className="text-gray-500 max-w-md">
+              <p className="text-slate-500 dark:text-slate-400 max-w-md">
                 This event does not
                 have tickets yet.
               </p>
@@ -490,35 +490,35 @@ export default function AdminTicketsClient({
 
               <table className="min-w-full">
 
-                <thead className="bg-gray-950 border-b border-gray-800">
+                <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
 
                   <tr>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Ticket
                     </th>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Type
                     </th>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Price
                     </th>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Inventory
                     </th>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Sold
                     </th>
 
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Remaining
                     </th>
 
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-400">
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Actions
                     </th>
                   </tr>
@@ -530,7 +530,7 @@ export default function AdminTicketsClient({
                     (ticket) => (
                       <tr
                         key={ticket.id}
-                        className="border-b border-gray-800 hover:bg-gray-800/40 transition"
+                        className="border-b border-slate-200 dark:border-slate-800 hover:bg-white dark:bg-slate-900/40 transition"
                       >
 
                         <td className="px-6 py-5">
@@ -542,7 +542,7 @@ export default function AdminTicketsClient({
                               }
                             </h4>
 
-                            <p className="text-sm text-gray-500 mt-1">
+                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                               {
                                 ticket.description
                               }
@@ -793,7 +793,7 @@ function TicketFormModal({
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
           >
 
-            <div className="bg-gray-900 border border-gray-800 rounded-3xl w-full max-w-2xl p-8 overflow-y-auto max-h-[90vh]">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-2xl p-8 overflow-y-auto max-h-[90vh]">
 
               <h2 className="text-3xl font-black mb-8">
                 {ticket
@@ -805,7 +805,7 @@ function TicketFormModal({
 
                 <div className="md:col-span-2">
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Ticket Name
                   </label>
 
@@ -817,13 +817,13 @@ function TicketFormModal({
                         e.target.value,
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div className="md:col-span-2">
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Description
                   </label>
 
@@ -838,13 +838,13 @@ function TicketFormModal({
                       )
                     }
                     rows={4}
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Ticket Type
                   </label>
 
@@ -858,7 +858,7 @@ function TicketFormModal({
                         e.target.value,
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   >
                     <option value="REGULAR">
                       REGULAR
@@ -896,7 +896,7 @@ function TicketFormModal({
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Price
                   </label>
 
@@ -913,13 +913,13 @@ function TicketFormModal({
                         ),
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Quantity
                   </label>
 
@@ -936,13 +936,13 @@ function TicketFormModal({
                         ),
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Currency
                   </label>
 
@@ -956,13 +956,13 @@ function TicketFormModal({
                         e.target.value,
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Min Per Order
                   </label>
 
@@ -979,13 +979,13 @@ function TicketFormModal({
                         ),
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
 
                 <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">
+                  <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                     Max Per Order
                   </label>
 
@@ -1002,7 +1002,7 @@ function TicketFormModal({
                         ),
                       )
                     }
-                    className="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3"
                   />
                 </div>
               </div>
@@ -1011,7 +1011,7 @@ function TicketFormModal({
 
                 <button
                   onClick={onClose}
-                  className="px-5 py-3 rounded-2xl bg-gray-800 hover:bg-gray-700 transition"
+                  className="px-5 py-3 rounded-2xl bg-white dark:bg-slate-900 hover:bg-gray-700 transition"
                 >
                   Cancel
                 </button>
