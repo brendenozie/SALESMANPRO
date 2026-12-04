@@ -63,7 +63,55 @@ export async function GET(
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ success: true, data: packages });
+    // Attach any pending auto-renewal CustomerOrder so the customer can pay directly
+    const pkgIds = packages.map((p) => p.id);
+    const renewalOrderByPkgId = new Map<string, { id: string; totalFinalPrice: number; createdAt: Date }>();
+    if (pkgIds.length > 0) {
+      const renewalLogs = await prisma.packageAuditLog.findMany({
+        where: {
+          companyId: company.id,
+          customerPackageId: { in: pkgIds },
+          action: "SUBSCRIPTION_RENEWAL_QUEUED",
+        },
+        orderBy: { createdAt: "desc" },
+        select: { customerPackageId: true, metadata: true },
+      });
+
+      const candidateOrderIds: string[] = [];
+      const orderIdToPkgId = new Map<string, string>();
+      for (const log of renewalLogs) {
+        const orderId = (log.metadata as any)?.renewalOrderId;
+        if (log.customerPackageId && typeof orderId === "string" && !orderIdToPkgId.has(orderId)) {
+          candidateOrderIds.push(orderId);
+          orderIdToPkgId.set(orderId, log.customerPackageId);
+        }
+      }
+
+      if (candidateOrderIds.length > 0) {
+        const pendingOrders = await prisma.customerOrder.findMany({
+          where: {
+            id: { in: candidateOrderIds },
+            companyId: company.id,
+            paymentStatus: "PENDING",
+            status: { not: "CANCELLED" },
+          },
+          select: { id: true, totalFinalPrice: true, createdAt: true },
+        });
+        for (const ord of pendingOrders) {
+          const pkgId = orderIdToPkgId.get(ord.id);
+          if (pkgId && !renewalOrderByPkgId.has(pkgId)) {
+            renewalOrderByPkgId.set(pkgId, ord);
+          }
+        }
+      }
+    }
+
+    const enrichedPackages = packages.map((p) => ({
+      ...p,
+      pendingRenewalOrder: renewalOrderByPkgId.get(p.id) || null,
+    }));
+
+    return NextResponse.json({ success: true, data: enrichedPackages });
   } catch (error: any) {
     console.error("[CUSTOMER_PACKAGES_GET_ERROR]", error);
     return NextResponse.json({ success: false, message: "Failed to load purchased packages" }, { status: 500 });

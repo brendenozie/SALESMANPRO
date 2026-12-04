@@ -7,6 +7,8 @@ export interface RenewalRunOptions {
 }
 
 export interface RenewalRunSummary {
+  ranAt: string;
+  durationMs: number;
   expiredPackages: number;
   expiryRemindersSent: number;
   dueSubscriptions: number;
@@ -46,9 +48,13 @@ function advanceRenewalDate(from: Date, interval?: string | null): Date {
 export async function processDuePackageRenewals(
   options: RenewalRunOptions = {},
 ): Promise<RenewalRunSummary> {
+  const startedAt = Date.now();
   const now = new Date();
-  const limit = Math.min(Math.max(1, options.limit ?? 100), 500);
+  const batchSize = Math.min(Math.max(1, options.limit ?? 100), 500);
+  const maxRecordsPerPhase = options.limit ? batchSize : 2000;
   const summary: RenewalRunSummary = {
+    ranAt: now.toISOString(),
+    durationMs: 0,
     expiredPackages: 0,
     expiryRemindersSent: 0,
     dueSubscriptions: 0,
@@ -57,50 +63,62 @@ export async function processDuePackageRenewals(
     errors: [],
   };
 
-  // 1. Expire elapsed packages
-  const expiredCandidates = await prisma.customerPackage.findMany({
-    where: {
-      ...(options.companyId ? { companyId: options.companyId } : {}),
-      status: { in: ["ACTIVE", "PARTIALLY_REDEEMED"] },
-      expiresAt: { lte: now },
-    },
-    select: { id: true, companyId: true, storePackageId: true, status: true },
-    take: limit,
-  });
-
-  if (!options.dryRun) {
-    for (const cp of expiredCandidates) {
-      try {
-        await prisma.$transaction(async (tx) => {
-          await tx.customerPackage.update({
-            where: { id: cp.id },
-            data: { status: "EXPIRED" },
-          });
-          await tx.packageEntitlement.updateMany({
-            where: { customerPackageId: cp.id, status: "ACTIVE" },
-            data: { status: "EXPIRED" },
-          });
-          await tx.packageAuditLog.create({
-            data: {
-              companyId: cp.companyId,
-              storePackageId: cp.storePackageId,
-              customerPackageId: cp.id,
-              action: "EXPIRED",
-              beforeState: { status: cp.status },
-              afterState: { status: "EXPIRED" },
-            },
-          });
-        });
-        summary.expiredPackages++;
-      } catch (err: any) {
-        summary.errors.push({ customerPackageId: cp.id, error: err?.message || String(err) });
-      }
-    }
+  // 1. Expire elapsed packages (batched)
+  if (options.dryRun) {
+    summary.expiredPackages = await prisma.customerPackage.count({
+      where: {
+        ...(options.companyId ? { companyId: options.companyId } : {}),
+        status: { in: ["ACTIVE", "PARTIALLY_REDEEMED"] },
+        expiresAt: { lte: now },
+      },
+    });
   } else {
-    summary.expiredPackages = expiredCandidates.length;
+    let processedExpired = 0;
+    while (processedExpired < maxRecordsPerPhase) {
+      const expiredCandidates = await prisma.customerPackage.findMany({
+        where: {
+          ...(options.companyId ? { companyId: options.companyId } : {}),
+          status: { in: ["ACTIVE", "PARTIALLY_REDEEMED"] },
+          expiresAt: { lte: now },
+        },
+        select: { id: true, companyId: true, storePackageId: true, status: true },
+        take: Math.min(batchSize, maxRecordsPerPhase - processedExpired),
+      });
+      if (expiredCandidates.length === 0) break;
+
+      for (const cp of expiredCandidates) {
+        try {
+          await prisma.$transaction(async (tx) => {
+            await tx.customerPackage.update({
+              where: { id: cp.id },
+              data: { status: "EXPIRED" },
+            });
+            await tx.packageEntitlement.updateMany({
+              where: { customerPackageId: cp.id, status: "ACTIVE" },
+              data: { status: "EXPIRED" },
+            });
+            await tx.packageAuditLog.create({
+              data: {
+                companyId: cp.companyId,
+                storePackageId: cp.storePackageId,
+                customerPackageId: cp.id,
+                action: "EXPIRED",
+                beforeState: { status: cp.status },
+                afterState: { status: "EXPIRED" },
+              },
+            });
+          });
+          summary.expiredPackages++;
+        } catch (err: any) {
+          summary.errors.push({ customerPackageId: cp.id, error: err?.message || String(err) });
+        }
+      }
+      processedExpired += expiredCandidates.length;
+      if (expiredCandidates.length < batchSize) break;
+    }
   }
 
-  // 2. Process due recurring SUBSCRIPTION packages
+  // 2. Process due recurring SUBSCRIPTION packages (prefetch audit logs to avoid N+1)
   const dueSubs = await prisma.customerPackage.findMany({
     where: {
       ...(options.companyId ? { companyId: options.companyId } : {}),
@@ -122,25 +140,36 @@ export async function processDuePackageRenewals(
         },
       },
     },
-    take: limit,
+    take: maxRecordsPerPhase,
   });
 
   summary.dueSubscriptions = dueSubs.length;
+
+  const dueSubIds = dueSubs.map((d) => d.id);
+  const existingRenewalLogs = dueSubIds.length > 0
+    ? await prisma.packageAuditLog.findMany({
+        where: {
+          customerPackageId: { in: dueSubIds },
+          action: "SUBSCRIPTION_RENEWAL_QUEUED",
+        },
+        select: { customerPackageId: true, metadata: true },
+      })
+    : [];
+
+  const processedRenewalKeys = new Set<string>();
+  for (const log of existingRenewalLogs) {
+    const key = (log.metadata as any)?.idempotencyKey;
+    if (log.customerPackageId && typeof key === "string") {
+      processedRenewalKeys.add(`${log.customerPackageId}:${key}`);
+    }
+  }
 
   for (const cp of dueSubs) {
     try {
       const cycleKey = cp.nextRenewalAt ? cp.nextRenewalAt.toISOString().slice(0, 10) : now.toISOString().slice(0, 10);
       const idempotencyKey = `pkg-renewal:${cp.id}:${cycleKey}`;
 
-      const existingAudit = await prisma.packageAuditLog.findFirst({
-        where: {
-          companyId: cp.companyId,
-          customerPackageId: cp.id,
-          action: "SUBSCRIPTION_RENEWAL_QUEUED",
-          metadata: { equals: { idempotencyKey } } as any,
-        },
-      });
-      if (existingAudit) {
+      if (processedRenewalKeys.has(`${cp.id}:${idempotencyKey}`)) {
         summary.skippedAlreadyProcessed++;
         continue;
       }
@@ -156,9 +185,10 @@ export async function processDuePackageRenewals(
         "MONTHLY";
       const nextCycleDate = advanceRenewalDate(cp.nextRenewalAt || now, interval);
       const renewalPrice = cp.totalPaid > 0 ? cp.totalPaid : (cp.storePackage?.basePrice ?? 0);
+      const currency = cp.storePackage?.currency || "KES";
 
-      await prisma.$transaction(async (tx) => {
-        const renewalOrder = await tx.customerOrder.create({
+      const renewalOrder = await prisma.$transaction(async (tx) => {
+        const createdOrder = await tx.customerOrder.create({
           data: {
             companyId: cp.companyId,
             consumerId: cp.consumerId ?? undefined,
@@ -169,8 +199,6 @@ export async function processDuePackageRenewals(
             totalFinalPrice: renewalPrice,
             status: "PENDING",
             paymentStatus: "PENDING",
-            orderType: "PACKAGE",
-            source: "WEBSITE",
             channel: "WEBSITE",
             notes: `Auto-renewal invoice for ${cp.packageName} (${cp.voucherCode}) — cycle ${cycleKey}`,
             items: {
@@ -204,13 +232,41 @@ export async function processDuePackageRenewals(
             action: "SUBSCRIPTION_RENEWAL_QUEUED",
             metadata: {
               idempotencyKey,
-              renewalOrderId: renewalOrder.id,
+              renewalOrderId: createdOrder.id,
               renewalAmount: renewalPrice,
               nextRenewalAt: nextCycleDate.toISOString(),
             },
           },
         });
+
+        return createdOrder;
       });
+
+      // Notify customer that their subscription renewal invoice is ready
+      try {
+        const { NotificationService } = await import("@/lib/notifications/notificationService");
+        await (NotificationService as any)
+          .send({
+            companyId: cp.companyId,
+            recipientId: cp.userId || cp.consumerId || undefined,
+            recipientEmail: cp.customerEmail || undefined,
+            recipientPhone: cp.customerPhone || undefined,
+            type: "GENERAL",
+            title: `Renewal Ready: "${cp.packageName}"`,
+            message: `Your ${interval.toLowerCase()} renewal invoice for ${cp.packageName} (${cp.voucherCode}) is ready for ${currency} ${renewalPrice.toLocaleString()}. Complete payment to keep your benefits uninterrupted.`,
+            channels: ["IN_APP", "EMAIL", "WHATSAPP"],
+            metadata: {
+              customerPackageId: cp.id,
+              voucherCode: cp.voucherCode,
+              renewalOrderId: renewalOrder.id,
+              renewalAmount: renewalPrice,
+              nextRenewalAt: nextCycleDate.toISOString(),
+            },
+          })
+          .catch(() => {});
+      } catch {
+        // Notification delivery failure should not roll back a queued renewal
+      }
 
       summary.renewalsProcessed++;
     } catch (err: any) {
@@ -218,7 +274,7 @@ export async function processDuePackageRenewals(
     }
   }
 
-  // 3. Send 7-day expiry reminders for active packages with unused sessions/credits
+  // 3. Send 7-day expiry reminders for active packages with unused sessions/credits (prefetch audit logs)
   const sevenDaysAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const expiringSoon = await prisma.customerPackage.findMany({
     where: {
@@ -229,19 +285,26 @@ export async function processDuePackageRenewals(
     include: {
       entitlements: { where: { status: "ACTIVE", remainingUnits: { gt: 0 } } },
     },
-    take: limit,
+    take: maxRecordsPerPhase,
   });
+
+  const expiringIds = expiringSoon.map((c) => c.id);
+  const existingReminderLogs = expiringIds.length > 0
+    ? await prisma.packageAuditLog.findMany({
+        where: {
+          customerPackageId: { in: expiringIds },
+          action: "EXPIRY_REMINDER_SENT",
+        },
+        select: { customerPackageId: true },
+      })
+    : [];
+  const remindedPackageIds = new Set(
+    existingReminderLogs.map((l) => l.customerPackageId).filter(Boolean) as string[],
+  );
 
   for (const cp of expiringSoon) {
     if (!cp.entitlements || cp.entitlements.length === 0) continue;
-    const alreadyReminded = await prisma.packageAuditLog.findFirst({
-      where: {
-        companyId: cp.companyId,
-        customerPackageId: cp.id,
-        action: "EXPIRY_REMINDER_SENT",
-      },
-    });
-    if (alreadyReminded) continue;
+    if (remindedPackageIds.has(cp.id)) continue;
 
     if (!options.dryRun) {
       try {
@@ -280,5 +343,6 @@ export async function processDuePackageRenewals(
     summary.expiryRemindersSent++;
   }
 
+  summary.durationMs = Date.now() - startedAt;
   return summary;
 }

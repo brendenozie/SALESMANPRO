@@ -59,6 +59,9 @@ export default function PackagesManagerClient({
   const [componentSearchMap, setComponentSearchMap] = useState<Record<number, string>>({});
   const [componentFilterMap, setComponentFilterMap] = useState<Record<number, "ALL" | "SERVICE" | "PRODUCT" | "MARKETPLACE">>({});
   const [analytics, setAnalytics] = useState<any>(null);
+  const [renewalPulse, setRenewalPulse] = useState<any>(null);
+  const [renewalRunning, setRenewalRunning] = useState(false);
+  const [lastRenewalRun, setLastRenewalRun] = useState<any>(null);
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -127,6 +130,45 @@ export default function PackagesManagerClient({
     }
   }, [companyId, search]);
 
+  const loadRenewalPulse = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/store-packages/renewals?companyId=${encodeURIComponent(companyId)}`);
+      const json = await res.json();
+      if (json.success && json.data) {
+        setRenewalPulse(json.data);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [companyId]);
+
+  const handleRunRenewals = async (dryRun: boolean) => {
+    setRenewalRunning(true);
+    try {
+      const res = await fetch(`/api/admin/store-packages/renewals?companyId=${encodeURIComponent(companyId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dryRun }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Renewal run failed");
+      setLastRenewalRun({ ...json.data, dryRun });
+      showToast(
+        "success",
+        dryRun
+          ? `Dry run: ${json.data.renewalsProcessed} renewal(s), ${json.data.expiredPackages} expiry(s), ${json.data.expiryRemindersSent} reminder(s).`
+          : `Processed ${json.data.renewalsProcessed} renewal(s), ${json.data.expiredPackages} expired, ${json.data.expiryRemindersSent} reminder(s) sent.`,
+      );
+      if (!dryRun) {
+        await Promise.all([loadRenewalPulse(), loadCatalog()]);
+      }
+    } catch (err: any) {
+      showToast("error", err?.message || "Failed to run package renewals");
+    } finally {
+      setRenewalRunning(false);
+    }
+  };
+
   const loadEntitlements = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ companyId, search: entSearch });
@@ -144,7 +186,8 @@ export default function PackagesManagerClient({
 
   useEffect(() => {
     if (activeTab === "entitlements") loadEntitlements();
-  }, [activeTab, loadEntitlements]);
+    if (activeTab === "analytics") loadRenewalPulse();
+  }, [activeTab, loadEntitlements, loadRenewalPulse]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -763,25 +806,117 @@ export default function PackagesManagerClient({
 
         {/* TAB 3: ANALYTICS */}
         {activeTab === "analytics" && analytics && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { label: "Total Packages Sold", value: analytics.totalSold, icon: PackageIcon },
-              { label: "Net Package Revenue", value: `KES ${Number(analytics.netRevenue || 0).toLocaleString()}`, icon: Sparkles },
-              { label: "Active Customer Entitlements", value: analytics.activeEntitlements, icon: ShieldCheck },
-              { label: "Redemption Utilization", value: `${analytics.utilizationRate}% (${analytics.totalRedemptions} uses)`, icon: CheckCircle2 },
-            ].map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <div
-                  key={stat.label}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5"
-                >
-                  <Icon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2" />
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
-                  <p className="text-2xl font-bold mt-1">{stat.value}</p>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { label: "Total Packages Sold", value: analytics.totalSold, icon: PackageIcon },
+                { label: "Net Package Revenue", value: `${defaultCurrency} ${Number(analytics.netRevenue || 0).toLocaleString()}`, icon: Sparkles },
+                { label: "Active Customer Entitlements", value: analytics.activeEntitlements, icon: ShieldCheck },
+                { label: "Redemption Utilization", value: `${analytics.utilizationRate}% (${analytics.totalRedemptions} uses)`, icon: CheckCircle2 },
+              ].map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div
+                    key={stat.label}
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5"
+                  >
+                    <Icon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2" />
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
+                    <p className="text-2xl font-bold mt-1">{stat.value}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Automated Renewals & Expiry Pulse */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold flex items-center gap-2">
+                    <RefreshCw className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    Automated Renewals &amp; Expiry Pulse
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Self-hosted daily worker runs automatically at 02:00 UTC via PM2 core-workers. Preview or trigger a sweep anytime.
+                  </p>
                 </div>
-              );
-            })}
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={renewalRunning}
+                    onClick={() => handleRunRenewals(true)}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition"
+                  >
+                    {renewalRunning ? "Running..." : "Preview Dry Run"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={renewalRunning}
+                    onClick={() => handleRunRenewals(false)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50 transition"
+                  >
+                    {renewalRunning ? "Processing..." : "Run Renewals Now"}
+                  </button>
+                </div>
+              </div>
+
+              {renewalPulse && (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {[
+                    { label: "Due Subscriptions Now", value: renewalPulse.dueSubscriptionsCount, tone: "text-indigo-600 dark:text-indigo-400" },
+                    { label: "Upcoming Renewals (7d)", value: renewalPulse.upcomingRenewals7dCount, tone: "text-sky-600 dark:text-sky-400" },
+                    { label: "Expiring Soon (7d)", value: renewalPulse.expiringSoon7dCount, tone: "text-amber-600 dark:text-amber-400" },
+                    { label: "Pending Renewal Invoices", value: renewalPulse.pendingRenewalOrdersCount, tone: "text-emerald-600 dark:text-emerald-400" },
+                    { label: "Elapsed Needing Sweep", value: renewalPulse.expiredNeedingSweepCount, tone: "text-rose-600 dark:text-rose-400" },
+                  ].map((m) => (
+                    <div key={m.label} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 border border-slate-100 dark:border-slate-800">
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{m.label}</p>
+                      <p className={`text-xl font-bold mt-1 ${m.tone}`}>{m.value}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {lastRenewalRun && (
+                <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 p-4 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-medium text-indigo-900 dark:text-indigo-200">
+                    <span className="font-bold uppercase mr-2">
+                      {lastRenewalRun.dryRun ? "Dry-Run Preview:" : "Completed Run:"}
+                    </span>
+                    {lastRenewalRun.renewalsProcessed} renewal(s) queued · {lastRenewalRun.expiredPackages} package(s) expired ·{" "}
+                    {lastRenewalRun.expiryRemindersSent} reminder(s) · {lastRenewalRun.skippedAlreadyProcessed} skipped
+                  </div>
+                  <span className="text-indigo-600 dark:text-indigo-400 font-mono">
+                    {lastRenewalRun.durationMs}ms
+                  </span>
+                </div>
+              )}
+
+              {renewalPulse?.recentLogs?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                    Recent Renewal &amp; Expiry Activity
+                  </p>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
+                    {renewalPulse.recentLogs.map((log: any) => (
+                      <div key={log.id} className="px-4 py-2.5 flex items-center justify-between text-xs bg-slate-50/40 dark:bg-slate-900">
+                        <div className="flex items-center gap-2.5">
+                          <span className="px-2 py-0.5 rounded-md font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {log.action.replace(/_/g, " ")}
+                          </span>
+                          <span className="text-slate-500 font-mono truncate max-w-[180px]">
+                            {log.customerPackageId}
+                          </span>
+                        </div>
+                        <span className="text-slate-400">
+                          {new Date(log.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

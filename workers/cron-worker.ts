@@ -24,7 +24,9 @@ import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weekl
 import { dispatchExpiringMembershipReminders } from "../server/services/fitnessService";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
+import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
 import prisma from "../server/db/prismadb";
+import redisConnection, { isRedisAvailable } from "../lib/redis";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
 
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
@@ -36,6 +38,10 @@ const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const AUTOMOTIVE_RETENTION_INTERVAL_MS = 24 * 60 * 60_000; // Daily 90-day service reminder sweep
+const PACKAGE_RENEWAL_CRON_HOUR_UTC = Math.max(
+  0,
+  Math.min(23, parseInt(process.env.PACKAGE_RENEWAL_CRON_HOUR_UTC || "2", 10) || 2)
+);
 
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
   1,
@@ -51,6 +57,7 @@ let lastTravelReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
+let lastPackageRenewalDateKey = "";
 
 async function runWithLock(
   lockKey: string,
@@ -231,13 +238,57 @@ async function runTick(): Promise<void> {
       }
     );
   }
+
+  if (!isRunning) return;
+
+  const nowDate = new Date(now);
+  const todayUtcKey = nowDate.toISOString().slice(0, 10);
+  if (
+    nowDate.getUTCHours() >= PACKAGE_RENEWAL_CRON_HOUR_UTC &&
+    lastPackageRenewalDateKey !== todayUtcKey
+  ) {
+    lastPackageRenewalDateKey = todayUtcKey;
+    const dailyDoneKey = `cron:package_renewals:done:${todayUtcKey}`;
+    let alreadyDoneToday = false;
+    if (isRedisAvailable()) {
+      try {
+        alreadyDoneToday = Boolean(await redisConnection.get(dailyDoneKey));
+      } catch {
+        // Proceed with distributed lock + DB-level idempotency if Redis read fails
+      }
+    }
+
+    if (!alreadyDoneToday) {
+      await runWithLock(
+        `cron:package_renewals:${todayUtcKey}`,
+        1800,
+        "PackageRenewals",
+        async () => {
+          const summary = await processDuePackageRenewals();
+          if (isRedisAvailable()) {
+            await redisConnection.set(dailyDoneKey, new Date().toISOString(), "EX", 90_000).catch(() => {});
+          }
+          if (
+            summary.expiredPackages > 0 ||
+            summary.renewalsProcessed > 0 ||
+            summary.expiryRemindersSent > 0 ||
+            summary.errors.length > 0
+          ) {
+            console.log(
+              `[CronWorker] PackageRenewals (${todayUtcKey}): expired=${summary.expiredPackages}, dueSubs=${summary.dueSubscriptions}, renewed=${summary.renewalsProcessed}, skipped=${summary.skippedAlreadyProcessed}, reminders=${summary.expiryRemindersSent}, errors=${summary.errors.length}`
+            );
+          }
+        }
+      );
+    }
+  }
 }
 
 export async function startCronLoop(): Promise<void> {
   isRunning = true;
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-    `   Schedules: BlogPublish=5m | BenefitExpiry=5m | EventPendingExpiry=15m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | TravelReminders=30m | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h | AutomotiveServiceReminders=24h`
+    `   Schedules: BlogPublish=5m | BenefitExpiry=5m | EventPendingExpiry=15m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | TravelReminders=30m | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h | AutomotiveServiceReminders=24h | PackageRenewals=daily@${String(PACKAGE_RENEWAL_CRON_HOUR_UTC).padStart(2, "0")}:00UTC`
   );
 
   await runTick();

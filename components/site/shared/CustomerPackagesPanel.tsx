@@ -129,15 +129,30 @@ export default function CustomerPackagesPanel({ slug }: { slug: string }) {
             const totalUnits = (cp.entitlements || []).reduce((s: number, e: any) => s + e.totalUnits, 0);
             const remainingUnits = (cp.entitlements || []).reduce((s: number, e: any) => s + e.remainingUnits, 0);
             const pct = totalUnits > 0 ? Math.round((remainingUnits / totalUnits) * 100) : 0;
+            const daysUntilExpiry = cp.expiresAt
+              ? Math.ceil((new Date(cp.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+              : null;
+            const isExpiringSoon =
+              daysUntilExpiry !== null &&
+              daysUntilExpiry > 0 &&
+              daysUntilExpiry <= 7 &&
+              remainingUnits > 0 &&
+              ["ACTIVE", "PARTIALLY_REDEEMED"].includes(cp.status);
 
             return (
               <div
                 key={cp.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5 shadow-sm"
+                className={`bg-white dark:bg-slate-900 rounded-2xl border p-6 space-y-5 shadow-sm ${
+                  cp.pendingRenewalOrder
+                    ? "border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-500/20"
+                    : isExpiringSoon
+                      ? "border-amber-300 dark:border-amber-700"
+                      : "border-slate-200 dark:border-slate-800"
+                }`}
               >
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center flex-wrap gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           cp.status === "ACTIVE" || cp.status === "PARTIALLY_REDEEMED"
@@ -150,6 +165,16 @@ export default function CustomerPackagesPanel({ slug }: { slug: string }) {
                       <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
                         {cp.voucherCode}
                       </span>
+                      {isExpiringSoon && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
+                          Expires in {daysUntilExpiry} day{daysUntilExpiry === 1 ? "" : "s"}
+                        </span>
+                      )}
+                      {cp.packageType === "SUBSCRIPTION" && cp.nextRenewalAt && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300">
+                          Renews {new Date(cp.nextRenewalAt).toLocaleDateString()}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-xl font-bold mt-2">
                       {cp.packageName} {cp.tierName ? `— ${cp.tierName}` : ""}
@@ -172,6 +197,26 @@ export default function CustomerPackagesPanel({ slug }: { slug: string }) {
                     Voucher / Receipt
                   </button>
                 </div>
+
+                {/* Pending Subscription Renewal Banner */}
+                {cp.pendingRenewalOrder && (
+                  <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200">
+                        Subscription Renewal Invoice Ready
+                      </p>
+                      <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
+                        Amount due: {cp.currency || "KES"} {Number(cp.pendingRenewalOrder.totalFinalPrice || 0).toLocaleString()} — Complete payment to keep your package active.
+                      </p>
+                    </div>
+                    <a
+                      href={`/site/${slug}/pay?orderId=${encodeURIComponent(cp.pendingRenewalOrder.id)}`}
+                      className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shrink-0 transition"
+                    >
+                      Complete Renewal Payment
+                    </a>
+                  </div>
+                )}
 
                 {/* Progress Bar */}
                 <div className="space-y-1.5">
