@@ -56,8 +56,8 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({
-      success: true,
       ...result,
+      success: true,
     });
   } catch (err: any) {
     console.error("[MEDIA_ASSETS_GET_ERROR]", err);
@@ -107,8 +107,8 @@ export async function DELETE(req: NextRequest) {
     const result = await deleteMediaAsset(mediaId, companyId, { force });
 
     return NextResponse.json({
-      success: true,
       ...result,
+      success: true,
     });
   } catch (err: any) {
     console.error("[MEDIA_ASSETS_DELETE_ERROR]", err);

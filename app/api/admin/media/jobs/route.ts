@@ -112,7 +112,7 @@ import prisma from "@/server/db/prismadb";
       const resolvedTenantId = role === "SUPER_ADMIN" && tenantId ? tenantId : companyId;
 
       const mediaAsset = await prisma.mediaAsset.findFirst({
-          where: { id: mediaId, tenantId: resolvedTenantId },
+          where: { id: mediaId, companyId: resolvedTenantId },
           select: { id: true },
         });
 

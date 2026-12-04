@@ -135,14 +135,13 @@ export async function GET(
         ? prisma.podcast.findMany({
             where: {
               companyId,
-              status: "PUBLISHED",
               ...(search ? { title: { contains: search, mode: "insensitive" } } : {}),
             },
             select: {
               id: true,
               title: true,
               description: true,
-              coverImage: true,
+              coverImageUrl: true,
               duration: true,
               isPremium: true,
               price: true,
@@ -213,7 +212,7 @@ export async function GET(
         contentType: "PODCAST",
         title: p.title,
         description: p.description || "",
-        thumbnailUrl: p.coverImage || "",
+        thumbnailUrl: p.coverImageUrl || "",
         duration: p.duration || null,
         isFeatured: false,
         isPremium: Boolean(p.isPremium),
@@ -221,7 +220,7 @@ export async function GET(
         currency: p.currency || company.currency || "KES",
         createdAt: p.createdAt,
       })),
-    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
     return NextResponse.json({
       success: true,

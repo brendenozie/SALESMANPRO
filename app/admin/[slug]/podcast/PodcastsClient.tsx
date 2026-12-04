@@ -199,7 +199,7 @@ export default function PodcastsClient({
                         // Safe normalization handling array loops
                         const normalizedCategories = podcast.categories?.split(",") || [];
                         return normalizedCategories.map((catId) => {
-                          const category = categoriesData.find((c) => (c._id || c.id) === catId.trim());
+                          const category = categoriesData.find((c) => ((c as any)._id || c.id) === catId.trim());
                           return category ? (
                             <span
                               key={catId}

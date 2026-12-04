@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
     } else if (contentType === "PODCAST") {
       const podcast = await prisma.podcast.findUnique({
         where: { id: contentId },
-        select: { audioUrl: true, companyId: true, isPremium: true, price: true, status: true },
+        select: { audioUrl: true, companyId: true, isPremium: true, price: true },
       });
       if (!podcast) {
         return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
       mediaUrl = podcast.audioUrl || null;
       companyId = podcast.companyId;
       isPremium = Boolean(podcast.isPremium && (podcast.price || 0) > 0);
-      isPubliclyPublished = podcast.status === "PUBLISHED";
+      isPubliclyPublished = true;
     } else if (contentType === "CONTENT") {
       const content = await prisma.content.findUnique({
         where: { id: contentId },

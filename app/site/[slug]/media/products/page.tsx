@@ -117,14 +117,13 @@ export default async function MediaCatalogPage({ params, searchParams }: PagePro
       ? prisma.podcast.findMany({
         where: {
           companyId,
-          status: "PUBLISHED",
           ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" } } : {}),
         },
         select: {
           id: true,
           title: true,
           description: true,
-          coverImage: true,
+          coverImageUrl: true,
           isPremium: true,
           price: true,
           currency: true,
@@ -190,7 +189,7 @@ export default async function MediaCatalogPage({ params, searchParams }: PagePro
       price: b.price || 0,
       currency: b.currency || currency,
       isPremium: Boolean(b.isPremium && (b.price || 0) > 0),
-      createdAt: b.createdAt,
+      createdAt: b.createdAt || new Date(0),
     })),
     ...photoAlbums.map((a) => ({
       id: a.id,
@@ -207,7 +206,7 @@ export default async function MediaCatalogPage({ params, searchParams }: PagePro
       id: p.id,
       title: p.title,
       description: p.description || "",
-      imageUrl: p.coverImage || "/images/default-media.jpg",
+      imageUrl: p.coverImageUrl || "/images/default-media.jpg",
       contentType: "PODCAST" as const,
       price: p.price || 0,
       currency: p.currency || currency,

@@ -129,7 +129,7 @@ async function resolveMediaEntity(slug: string, rawId: string) {
 
   // 4. Check Podcast
   const podcast = await prisma.podcast.findFirst({
-    where: { id: rawId, companyId, status: "PUBLISHED" },
+    where: { id: rawId, companyId },
   });
   if (podcast) {
     return {
@@ -143,9 +143,9 @@ async function resolveMediaEntity(slug: string, rawId: string) {
         currency: podcast.currency || currency,
         price: podcast.isPremium ? podcast.price || 0 : 0,
         isPremium: Boolean(podcast.isPremium && (podcast.price || 0) > 0),
-        images: podcast.coverImage ? [podcast.coverImage] : [],
+        images: podcast.coverImageUrl ? [podcast.coverImageUrl] : [],
         duration: podcast.duration || null,
-        tags: podcast.tags || [],
+        tags: [],
       },
       related: [],
     };

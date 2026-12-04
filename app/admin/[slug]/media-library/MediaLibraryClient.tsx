@@ -373,13 +373,13 @@ export default function MediaLibraryClient({
         // Append new asset to items list
         setItems((prev) => [
           {
-            id: result.mediaId,
+            id: result.id,
             url: result.cdnUrl || result.url,
-            originalName: result.originalName,
-            type: (result.type || "IMAGE") as any,
-            size: result.size,
+            originalName: file.name,
+            type: category.toUpperCase() as any,
+            size: result.fileSize || file.size,
             variants: result.variants,
-            thumbnailUrl: result.thumbnailUrl,
+            thumbnailUrl: result.variants?.thumbnail || result.variants?.poster || result.cdnUrl || result.url,
             status: "READY",
             createdAt: new Date().toISOString(),
           },
