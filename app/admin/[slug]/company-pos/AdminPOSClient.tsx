@@ -19,6 +19,10 @@ import POSOperatorModal from '@/components/pos/POSOperatorModal';
 import POSShiftModal from '@/components/pos/POSShiftModal';
 import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSCustomerSelector from '@/components/pos/POSCustomerSelector';
+import POSPackageCreditPanel, {
+  redeemPOSPackageCredit,
+  type POSPackageCreditSelection,
+} from '@/components/pos/POSPackageCreditPanel';
 import { executeUnifiedPrint } from '@/lib/printing/unifiedPrintClient';
 import { useBarcodeScannerWedge, scanAudio } from '@/lib/pos/useBarcodeScannerWedge';
 import { standardReceipt } from '@/lib/receipts/standardReceipt';
@@ -74,6 +78,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
 
   // POS Customer State
   const [currentCustomer, setCurrentCustomer] = useState<POSCustomerRecord | null>(null);
+  const [selectedPackageCredit, setSelectedPackageCredit] = useState<POSPackageCreditSelection | null>(null);
 
   // Instant WhatsApp E-Receipt State
   const [whatsappPhone, setWhatsappPhone] = useState('');
@@ -241,13 +246,13 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
   useBarcodeScannerWedge({
     onBarcodeScanned: (barcode) => {
       const clean = barcode.trim().toLowerCase();
-      const match = ticketProducts.find(
-        (t) =>
+      const match = availableTickets.find(
+        (t: any) =>
           t.id.toLowerCase() === clean ||
-          t.name.toLowerCase().includes(clean)
+          String(t.name || t.type || '').toLowerCase().includes(clean)
       );
       if (match) {
-        handleAddTicket(match.id, match.price, match.availableQuantity);
+        handleAddTicket(match.id, match.price, Number((match as any).availableQuantity ?? (match as any).quantityAvailable ?? 99));
         scanAudio.playSuccess();
       } else {
         scanAudio.playError();
@@ -287,11 +292,16 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
     setTransactionStatus('idle');
   };
 
-  const calculateTotal = () => {
+  const calculateSubtotal = () => {
     return cart.reduce((total, item) => {
       const ticket = availableTickets.find((t) => t.id === item.ticketProductId);
       return total + (ticket ? ticket.price * item.quantity : 0);
     }, 0);
+  };
+
+  const calculateTotal = () => {
+    const sub = calculateSubtotal();
+    return Math.max(0, sub - (selectedPackageCredit?.offsetAmount || 0));
   };
 
   const handleProcessSale = async () => {
@@ -344,7 +354,20 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
       }
 
       const result = await response.json();
-      const totalAmt = result.data?.totalAmount ?? result.totalAmount ?? calculateTotal();
+      const totalAmt = Math.max(
+        0,
+        (result.data?.totalAmount ?? result.totalAmount ?? calculateSubtotal()) -
+          (selectedPackageCredit?.offsetAmount || 0)
+      );
+
+      if (selectedPackageCredit) {
+        redeemPOSPackageCredit(
+          companyId,
+          selectedPackageCredit,
+          result.data?.orderNumber || result.orderId
+        ).catch((e) => console.error('[POS] Package redemption error:', e));
+        setSelectedPackageCredit(null);
+      }
 
       // Build and dispatch ticket receipt
       const eventObj = events.find((e) => e.id === selectedEventId);
@@ -592,7 +615,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
                 <h3 className="text-xl font-bold text-white mb-4 flex items-center">
                   <UsersIcon className="w-6 h-6 text-pink-400 mr-2" /> Customer Details
                 </h3>
-                <div className="mb-6">
+                <div className="mb-6 space-y-2">
                   <POSCustomerSelector
                     companyId={companyId}
                     selectedCustomer={currentCustomer}
@@ -607,6 +630,18 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
                       }
                     }}
                     required={false}
+                  />
+                  <POSPackageCreditPanel
+                    companyId={companyId}
+                    customer={currentCustomer}
+                    cart={cart.map((c) => {
+                      const t = availableTickets.find((tk) => tk.id === c.ticketProductId);
+                      return { id: c.ticketProductId, price: t?.price ?? 0 };
+                    })}
+                    subtotal={calculateSubtotal()}
+                    currencySymbol="$"
+                    selectedCredit={selectedPackageCredit}
+                    onSelectCredit={setSelectedPackageCredit}
                   />
                 </div>
               </motion.div>
