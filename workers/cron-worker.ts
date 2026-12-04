@@ -19,6 +19,7 @@ import "./resolve-alias";
 import { executeScheduledPublications } from "../lib/blog/lifecycle";
 import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
+import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
 import { dispatchExpiringMembershipReminders } from "../server/services/fitnessService";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
@@ -34,6 +35,7 @@ const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
+const AUTOMOTIVE_RETENTION_INTERVAL_MS = 24 * 60 * 60_000; // Daily 90-day service reminder sweep
 
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
   1,
@@ -48,6 +50,7 @@ let lastBookingReminderAt = 0;
 let lastTravelReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
+let lastAutomotiveRetentionAt = 0;
 
 async function runWithLock(
   lockKey: string,
@@ -209,13 +212,32 @@ async function runTick(): Promise<void> {
       }
     );
   }
+
+  if (!isRunning) return;
+
+  if (now - lastAutomotiveRetentionAt >= AUTOMOTIVE_RETENTION_INTERVAL_MS) {
+    lastAutomotiveRetentionAt = now;
+    await runWithLock(
+      "cron:automotive_service_reminders",
+      300,
+      "AutomotiveServiceReminders",
+      async () => {
+        const res = await scanAndSendDueServiceReminders(100);
+        if (res.scanned > 0) {
+          console.log(
+            `[CronWorker] AutomotiveServiceReminders: scanned=${res.scanned}, sent=${res.sent}, completedWithoutPhone=${res.completedWithoutPhone}, failed=${res.failed}`
+          );
+        }
+      }
+    );
+  }
 }
 
 export async function startCronLoop(): Promise<void> {
   isRunning = true;
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-    `   Schedules: BlogPublish=5m | BenefitExpiry=5m | EventPendingExpiry=15m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | TravelReminders=30m | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
+    `   Schedules: BlogPublish=5m | BenefitExpiry=5m | EventPendingExpiry=15m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | TravelReminders=30m | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h | AutomotiveServiceReminders=24h`
   );
 
   await runTick();

@@ -505,6 +505,18 @@ export default function AgentsClient({ companyId }: AgentsClientProps) {
   const [editingAgent, setEditingAgent] = useState<AgentProfile | null>(null);
   const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
   const [agentToDelete, setAgentToDelete] = useState<AgentProfile | null>(null);
+  const [leaderboard, setLeaderboard] = useState<
+    {
+      id: string;
+      name: string;
+      testDrives: number;
+      completedTestDrives: number;
+      closedDeals: number;
+      dealVolume: number;
+      commissionTotal: number;
+      conversionRate: number;
+    }[]
+  >([]);
 
   const fetchAgents = useCallback(async () => {
     setIsLoading(true);
@@ -534,6 +546,14 @@ export default function AgentsClient({ companyId }: AgentsClientProps) {
 
   useEffect(() => {
     fetchAgents();
+    fetch('/api/admin/automotive/leaderboard', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (Array.isArray(j?.data?.results)) {
+          setLeaderboard(j.data.results);
+        }
+      })
+      .catch(() => {});
   }, [fetchAgents]);
 
   const handleAddAgent = () => {
@@ -659,16 +679,16 @@ export default function AgentsClient({ companyId }: AgentsClientProps) {
   const totalClosedDealsOverall = agents.reduce((sum, agent) => sum + agent.closedDeals, 0);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans transition-colors duration-300">
       <Toaster position="top-right" reverseOrder={false} />
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-            Manage Agents <span className="ml-2 text-purple-600 text-base sm:text-xl">🏠🔑</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Sales Agents &amp; Performance
           </h1>
-          <p className="text-md text-gray-600 mt-1">
-            Oversee your team of professionals, track performance, and manage profiles.
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-1">
+            Oversee your sales team, track test-drive-to-sale conversions, and review commissions.
           </p>
         </div>
         <button
@@ -686,6 +706,58 @@ export default function AgentsClient({ companyId }: AgentsClientProps) {
         <AgentSummaryCard title="Total Listings" value={totalListingsOverall} icon={HomeModernIcon} colorClass="bg-gradient-to-br from-purple-500 to-purple-700" />
         <AgentSummaryCard title="Closed Deals" value={totalClosedDealsOverall} icon={CurrencyDollarIcon} colorClass="bg-gradient-to-br from-yellow-500 to-yellow-700" />
       </div>
+
+      {/* Salesperson Conversion Leaderboard */}
+      {leaderboard.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Salesperson Conversion Leaderboard
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Test-drive-to-sale conversion rate, closed deal volume, and earned commissions.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <thead className="bg-slate-50 dark:bg-slate-800/60">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Rank</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Salesperson</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Test Drives</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Closed Deals</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Conversion</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Deal Volume</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Commissions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {leaderboard.map((row, idx) => (
+                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3 font-extrabold text-indigo-600 dark:text-indigo-400">#{idx + 1}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{row.name}</td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      {row.testDrives} ({row.completedTestDrives} done)
+                    </td>
+                    <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">{row.closedDeals}</td>
+                    <td className="px-4 py-3">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        {row.conversionRate}%
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-semibold">{row.dealVolume.toLocaleString()}</td>
+                    <td className="px-4 py-3 font-bold text-amber-600 dark:text-amber-400">
+                      {row.commissionTotal.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center py-8 text-blue-700 font-medium text-lg">

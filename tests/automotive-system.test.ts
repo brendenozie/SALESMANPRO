@@ -265,6 +265,42 @@ function run() {
     "AddToProductMarketModal must support VIN/Plate auto-fill"
   );
 
+  // 11. Service Retention Cron, Apply-to-Deal, and Salesperson Leaderboard
+  const retentionNotifier = read("lib/automotive/serviceRetentionNotifier.ts");
+  assert(
+    retentionNotifier.includes("scanAndSendDueServiceReminders") && retentionNotifier.includes('status: "COMPLETED"'),
+    "serviceRetentionNotifier must mark due reminders COMPLETED idempotently"
+  );
+
+  const retentionCronApi = read("app/api/cron/automotive/service-reminders/route.ts");
+  assert(
+    retentionCronApi.includes("scanAndSendDueServiceReminders") && retentionCronApi.includes("CRON_SECRET"),
+    "cron/automotive/service-reminders must be protected by CRON_SECRET and invoke notifier"
+  );
+
+  const cronWorker = read("workers/cron-worker.ts");
+  assert(
+    cronWorker.includes("cron:automotive_service_reminders") && cronWorker.includes("scanAndSendDueServiceReminders"),
+    "cron-worker must run daily automotive service reminder sweep under distributed lock"
+  );
+
+  assert(
+    offersClient.includes("Apply to Deal"),
+    "OffersClient must support Apply to Deal on approved trade-ins and financing"
+  );
+
+  const leaderboardApi = read("app/api/admin/automotive/leaderboard/route.ts");
+  assert(
+    leaderboardApi.includes("withApiHandler") && leaderboardApi.includes("requireTenant: true") && leaderboardApi.includes("conversionRate"),
+    "automotive/leaderboard must be tenant-scoped and compute conversionRate"
+  );
+
+  const agentsClient = read("app/admin/[slug]/sales-agents/AgentsClient.tsx");
+  assert(
+    agentsClient.includes("Salesperson Conversion Leaderboard") && agentsClient.includes("/api/admin/automotive/leaderboard"),
+    "AgentsClient must display Salesperson Conversion Leaderboard"
+  );
+
   console.log("✅ All automotive system audit & repair checks passed.");
 }
 

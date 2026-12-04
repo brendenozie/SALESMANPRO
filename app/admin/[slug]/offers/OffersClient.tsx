@@ -550,6 +550,7 @@ export default function OffersClient({ adminSlug }: Props) {
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Trade-In Vehicle</th>
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Appraised Value</th>
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold uppercase text-slate-500">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -579,6 +580,38 @@ export default function OffersClient({ adminSlug }: Props) {
                           <option value="APPLIED">APPLIED</option>
                           <option value="DECLINED">DECLINED</option>
                         </select>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {t.status === 'APPROVED' && (
+                          <button
+                            onClick={() => {
+                              setOfferToEdit({
+                                id: '',
+                                propertyId: '',
+                                propertyName: '',
+                                clientId: '',
+                                clientName: t.clientName || '',
+                                agentId: '',
+                                agentName: '',
+                                offerAmount: 0,
+                                depositAmount: 0,
+                                tradeInValue: Number(t.appraisedValue || 0),
+                                tradeInSummary: `${t.vehicleMake} ${t.vehicleModel} ${t.vehicleYear || ''}${t.registrationNo ? ` • ${t.registrationNo}` : ''}`.trim(),
+                                financingStatus: 'CASH',
+                                logbookStatus: 'PENDING',
+                                status: 'Pending',
+                                offerDate: new Date().toISOString(),
+                                createdAt: '',
+                                updatedAt: '',
+                              });
+                              setActiveDeskTab('DEALS');
+                              setShowCreateEditModal(true);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                          >
+                            Apply to Deal
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -667,6 +700,7 @@ export default function OffersClient({ adminSlug }: Props) {
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Lender</th>
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Requested / Tenure</th>
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold uppercase text-slate-500">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -696,6 +730,39 @@ export default function OffersClient({ adminSlug }: Props) {
                           <option value="APPROVED">APPROVED</option>
                           <option value="DECLINED">DECLINED</option>
                         </select>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {f.status === 'APPROVED' && (
+                          <button
+                            onClick={() => {
+                              const total = Number(f.requestedAmount || 0) + Number(f.depositAmount || 0);
+                              setOfferToEdit({
+                                id: '',
+                                propertyId: f.listingId || '',
+                                propertyName: '',
+                                clientId: '',
+                                clientName: f.applicantName || '',
+                                agentId: '',
+                                agentName: '',
+                                offerAmount: total,
+                                depositAmount: Number(f.depositAmount || 0),
+                                tradeInValue: 0,
+                                financingStatus: 'APPROVED',
+                                lenderName: f.lenderName || '',
+                                logbookStatus: 'PENDING',
+                                status: 'Pending',
+                                offerDate: new Date().toISOString(),
+                                createdAt: '',
+                                updatedAt: '',
+                              });
+                              setActiveDeskTab('DEALS');
+                              setShowCreateEditModal(true);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                          >
+                            Apply to Deal
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
