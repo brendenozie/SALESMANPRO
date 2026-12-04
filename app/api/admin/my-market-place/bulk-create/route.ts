@@ -87,7 +87,7 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   );
 }
 
-export const GET = withApiHandler(handleGetListings);
+export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true });
 
 
 
@@ -247,4 +247,4 @@ async function handleBulkCreatev1(req: Request) {
   }
 }
 
-export const POST = withApiHandler(handleBulkCreate);
+export const POST = withApiHandler(handleBulkCreate, { requireAuth: true, requireTenant: true });

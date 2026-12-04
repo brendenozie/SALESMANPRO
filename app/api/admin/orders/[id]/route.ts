@@ -5,6 +5,7 @@ import { OrderStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
+import { restoreRecipeInventoryForOrder } from "@/lib/pos/restaurantInventoryService";
 
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 type RouteParams = { params: Promise<{ id: string }> };
@@ -70,6 +71,9 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
       String(status).toUpperCase() === "CANCELLED"
     ) {
       await restoreOrderInventoryOnCancellation(orderId, companyId, "admin");
+      await restoreRecipeInventoryForOrder(companyId, orderId, "admin").catch((err) =>
+        console.warn("[ADMIN_ORDER_CANCEL_RECIPE_WARNING]", err)
+      );
       try {
         const {
           restorePackageInventoryForOrder,

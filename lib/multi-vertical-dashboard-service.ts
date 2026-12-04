@@ -1152,16 +1152,42 @@ export async function getHealthcareDashboardData(companyId: string) {
 // 13. RESTAURANT & FOOD DELIVERY DATA
 // -------------------------------------------------------------
 export async function getRestaurantDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
   const last7Days = getLast7DaysRange();
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const monthStart = new Date(todayStart);
+  monthStart.setDate(monthStart.getDate() - 29);
+  const expiryCutoff = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const delayedCutoff = new Date(now.getTime() - 25 * 60 * 1000);
 
   const [
     companyInfo,
     todayOrdersRaw,
+    allOrdersCount,
+    pendingOrdersCount,
+    completedOrdersCount,
+    cancelledOrdersCount,
+    awaitingConfirmationCount,
+    kitchenSentCount,
+    kitchenPreparingCount,
+    kitchenReadyCount,
+    delayedOrdersCount,
     activeDeliveries,
-    menuItemsCount,
-    revenueAggregate,
-    openTasksRaw,
+    activeProductsCount,
+    inactiveProductsCount,
+    incompletePricingCount,
+    publishedMarketplaceCount,
+    revenueAllTimeAgg,
+    revenueTodayAgg,
+    revenueWeekAgg,
+    revenueMonthAgg,
+    ingredientsRaw,
+    recipesRaw,
+    tablesRaw,
+    recentOrdersRaw,
+    recentOrderItemsRaw,
     last7DaysRevenue,
   ] = await Promise.all([
     prisma.company.findUnique({
@@ -1172,21 +1198,109 @@ export async function getRestaurantDashboardData(companyId: string) {
       where: { companyId, createdAt: { gte: todayStart, lte: todayEnd } },
       select: { createdAt: true },
     }).catch(() => []),
+    prisma.customerOrder.count({ where: { companyId } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, status: { in: ["COMPLETED", "DELIVERED"] as any } } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, status: "CANCELLED" } }).catch(() => 0),
+    prisma.customerOrder.count({
+      where: { companyId, status: "PENDING", storeConfirmationStatus: "PENDING" },
+    }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, kitchenStatus: "SENT" } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, kitchenStatus: "PREPARING" } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, kitchenStatus: "READY" } }).catch(() => 0),
+    prisma.customerOrder.count({
+      where: {
+        companyId,
+        kitchenStatus: { in: ["SENT", "PREPARING"] },
+        createdAt: { lt: delayedCutoff },
+      },
+    }).catch(() => 0),
     prisma.delivery.count({
       where: {
         companyId,
         status: { notIn: ["DELIVERED", "CANCELLED", "FAILED", "RETURNED"] as any },
       },
     }).catch(() => 0),
-    prisma.product.count({ where: { companyId, active: true } }).catch(() => 0),
+    prisma.product.count({ where: { companyId, active: true, isAvailable: true } }).catch(() => 0),
+    prisma.product.count({
+      where: { companyId, OR: [{ active: false }, { isAvailable: false }] },
+    }).catch(() => 0),
+    prisma.product.count({
+      where: { companyId, active: true, finalPrice: { lte: 0 }, sellingPrice: { lte: 0 } },
+    }).catch(() => 0),
+    prisma.marketplaceListings.count({ where: { companyId, isAvailable: true } }).catch(() => 0),
+    prisma.customerOrder.aggregate({
+      _sum: { totalFinalPrice: true },
+      _count: { id: true },
+      where: { companyId, paymentStatus: "COMPLETED" },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 }, _count: { id: 0 } })),
     prisma.customerOrder.aggregate({
       _sum: { totalFinalPrice: true },
       where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
     }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
-      take: 4,
-      select: { id: true, taskName: true, dueTime: true },
+    prisma.customerOrder.aggregate({
+      _sum: { totalFinalPrice: true },
+      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: weekStart, lte: todayEnd } },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+    prisma.customerOrder.aggregate({
+      _sum: { totalFinalPrice: true },
+      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart, lte: todayEnd } },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+    prisma.restaurantIngredient.findMany({
+      where: { companyId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        currentStock: true,
+        minStock: true,
+        costPerUnit: true,
+        expiryDate: true,
+      },
+    }).catch(() => []),
+    prisma.recipeItem.findMany({
+      where: { companyId },
+      select: {
+        productId: true,
+        marketplaceListingId: true,
+        ingredientId: true,
+      },
+    }).catch(() => []),
+    prisma.restaurantTable.findMany({
+      where: { companyId, isActive: true },
+      select: { status: true },
+    }).catch(() => []),
+    prisma.customerOrder.findMany({
+      where: { companyId },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        trackingNumber: true,
+        name: true,
+        tableNumber: true,
+        serviceMode: true,
+        status: true,
+        kitchenStatus: true,
+        totalFinalPrice: true,
+        createdAt: true,
+      },
+    }).catch(() => []),
+    prisma.orderItem.findMany({
+      where: {
+        order: { companyId, status: { not: "CANCELLED" } },
+        createdAt: { gte: monthStart },
+      },
+      select: {
+        productId: true,
+        marketplaceListingId: true,
+        quantity: true,
+        totalPrice: true,
+        price: true,
+        product: { select: { id: true, name: true } },
+        marketplaceListing: { select: { id: true, name: true } },
+      },
+      take: 500,
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
@@ -1214,20 +1328,174 @@ export async function getRestaurantDashboardData(companyId: string) {
     }).length,
   }));
 
+  // Inventory alerts & valuation
+  const outOfStockIds = new Set<string>();
+  const lowStockItems: Array<{
+    id: string;
+    name: string;
+    unit: string;
+    currentStock: number;
+    minStock: number;
+    expiryDate: string | null;
+    status: "OUT_OF_STOCK" | "LOW_STOCK" | "EXPIRING";
+  }> = [];
+  let outOfStockCount = 0;
+  let lowStockCount = 0;
+  let expiringSoonCount = 0;
+  let inventoryValuation = 0;
+
+  for (const ing of ingredientsRaw) {
+    inventoryValuation += (ing.currentStock || 0) * (ing.costPerUnit || 0);
+    const isOut = ing.currentStock <= 0;
+    const isLow = !isOut && ing.minStock > 0 && ing.currentStock <= ing.minStock;
+    const isExpiring = Boolean(ing.expiryDate && new Date(ing.expiryDate) <= expiryCutoff);
+    if (isOut) {
+      outOfStockCount++;
+      outOfStockIds.add(ing.id);
+    } else if (isLow) {
+      lowStockCount++;
+    }
+    if (isExpiring) expiringSoonCount++;
+
+    if (isOut || isLow || isExpiring) {
+      lowStockItems.push({
+        id: ing.id,
+        name: ing.name,
+        unit: ing.unit,
+        currentStock: ing.currentStock,
+        minStock: ing.minStock,
+        expiryDate: ing.expiryDate ? new Date(ing.expiryDate).toISOString() : null,
+        status: isOut ? "OUT_OF_STOCK" : isLow ? "LOW_STOCK" : "EXPIRING",
+      });
+    }
+  }
+
+  const impactedDishKeys = new Set<string>();
+  for (const rec of recipesRaw) {
+    if (outOfStockIds.has(rec.ingredientId)) {
+      const key = rec.productId || rec.marketplaceListingId;
+      if (key) impactedDishKeys.add(key);
+    }
+  }
+
+  // Best sellers aggregation (last 30 days)
+  const sellerMap = new Map<string, { id: string; name: string; quantity: number; revenue: number }>();
+  for (const item of recentOrderItemsRaw) {
+    const key = item.productId || item.marketplaceListingId;
+    if (!key) continue;
+    const name = item.product?.name || item.marketplaceListing?.name || "Menu Item";
+    const qty = Number(item.quantity) || 1;
+    const rev = Number(item.totalPrice ?? (item.price || 0) * qty) || 0;
+    const prev = sellerMap.get(key) || { id: key, name, quantity: 0, revenue: 0 };
+    prev.quantity += qty;
+    prev.revenue += rev;
+    sellerMap.set(key, prev);
+  }
+  const bestSellers = Array.from(sellerMap.values())
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 5);
+
+  const totalSales = revenueAllTimeAgg._sum?.totalFinalPrice || 0;
+  const paidOrderCount = revenueAllTimeAgg._count?.id || 0;
+  const averageOrderValue = paidOrderCount > 0 ? totalSales / paidOrderCount : 0;
+
+  // Operational Rush Tasks derived from live restaurant state
+  const operationalTasks: Array<{ id: string; name: string; dueDate: string; dueTime: string; severity: string }> = [];
+  if (delayedOrdersCount > 0) {
+    operationalTasks.push({
+      id: "delayed-orders",
+      name: `${delayedOrdersCount} delayed kitchen order${delayedOrdersCount > 1 ? "s" : ""} (>25m)`,
+      dueDate: "Now",
+      dueTime: "Immediate Attention",
+      severity: "high",
+    });
+  }
+  if (awaitingConfirmationCount > 0) {
+    operationalTasks.push({
+      id: "awaiting-confirm",
+      name: `${awaitingConfirmationCount} order${awaitingConfirmationCount > 1 ? "s" : ""} awaiting confirmation`,
+      dueDate: "Today",
+      dueTime: "Confirm Order",
+      severity: "high",
+    });
+  }
+  if (outOfStockCount > 0 || lowStockCount > 0) {
+    operationalTasks.push({
+      id: "stock-alert",
+      name: `${outOfStockCount} out-of-stock, ${lowStockCount} low-stock ingredient${lowStockCount === 1 ? "" : "s"}`,
+      dueDate: "Today",
+      dueTime: "Replenish Kitchen",
+      severity: outOfStockCount > 0 ? "high" : "medium",
+    });
+  }
+  if (expiringSoonCount > 0) {
+    operationalTasks.push({
+      id: "expiry-alert",
+      name: `${expiringSoonCount} ingredient${expiringSoonCount > 1 ? "s" : ""} expiring within 7 days`,
+      dueDate: "7 Days",
+      dueTime: "Check Cold Store",
+      severity: "medium",
+    });
+  }
+
   return {
     currency: companyInfo?.currency || "KES",
     metrics: {
-      totalOrders: totalOrdersToday,
+      totalOrders: allOrdersCount,
+      ordersToday: totalOrdersToday,
       activeDeliveries,
-      menuItems: menuItemsCount,
-      revenueToday: revenueAggregate._sum?.totalFinalPrice || 0,
+      menuItems: activeProductsCount,
+      revenueToday: revenueTodayAgg._sum?.totalFinalPrice || 0,
     },
-    tasks: openTasksRaw.map((t) => ({
-      id: t.id,
-      name: t.taskName,
-      dueDate: "Today",
-      dueTime: t.dueTime || "Active Rush",
+    business: {
+      totalSales,
+      revenueToday: revenueTodayAgg._sum?.totalFinalPrice || 0,
+      revenueWeek: revenueWeekAgg._sum?.totalFinalPrice || 0,
+      revenueMonth: revenueMonthAgg._sum?.totalFinalPrice || 0,
+      totalOrders: allOrdersCount,
+      ordersToday: totalOrdersToday,
+      pendingOrders: pendingOrdersCount,
+      completedOrders: completedOrdersCount,
+      cancelledOrders: cancelledOrdersCount,
+      averageOrderValue,
+    },
+    operations: {
+      awaitingConfirmation: awaitingConfirmationCount,
+      kitchenQueued: kitchenSentCount,
+      kitchenPreparing: kitchenPreparingCount,
+      kitchenReady: kitchenReadyCount,
+      activeDeliveries,
+      delayedOrders: delayedOrdersCount,
+      occupiedTables: tablesRaw.filter((t) => t.status === "OCCUPIED").length,
+      totalTables: tablesRaw.length,
+    },
+    inventoryAlerts: {
+      totalIngredients: ingredientsRaw.length,
+      lowStockCount,
+      outOfStockCount,
+      expiringSoonCount,
+      inventoryValuation,
+      unavailableDishesCount: impactedDishKeys.size,
+      lowStockItems: lowStockItems.slice(0, 6),
+    },
+    menuPerformance: {
+      activeProducts: activeProductsCount,
+      inactiveProducts: inactiveProductsCount,
+      publishedToMarketplace: publishedMarketplaceCount,
+      incompletePricingCount,
+      bestSellers,
+    },
+    recentOrders: recentOrdersRaw.map((o) => ({
+      id: o.id,
+      trackingNumber: o.trackingNumber || o.id.slice(-6).toUpperCase(),
+      customerName: o.name || (o.tableNumber ? `Table ${o.tableNumber}` : "Walk-in"),
+      serviceMode: o.serviceMode || "DINE_IN",
+      status: o.status,
+      kitchenStatus: o.kitchenStatus || "NOT_SENT",
+      totalFinalPrice: o.totalFinalPrice || 0,
+      createdAt: o.createdAt ? new Date(o.createdAt).toISOString() : "",
     })),
+    tasks: operationalTasks,
     charts: {
       dailyOrdersVolume,
       revenueTrends: last7DaysRevenue,

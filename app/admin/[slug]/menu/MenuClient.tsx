@@ -1,41 +1,83 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { Bar } from "react-chartjs-2";
-import Image from "next/image";
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import toast, { Toaster } from "react-hot-toast";
 import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-import toast, { Toaster } from 'react-hot-toast';
-import {
-  MagnifyingGlassCircleIcon, PlusIcon, PencilIcon, TrashIcon, CheckCircleIcon, TagIcon, ListBulletIcon, CurrencyDollarIcon, InformationCircleIcon,
-  PercentBadgeIcon,
-  CircleStackIcon,
-  AdjustmentsVerticalIcon
-} from '@heroicons/react/24/outline';
-import { CheckIcon } from "@heroicons/react/20/solid";
-import { ArchiveBoxIcon } from "@heroicons/react/24/solid";
-import { MarketListingForm, IStoreCategory } from "@/types/typings";
-import AddToProductMarketModal from "@/components/AddToProductMarketModal";
+  MagnifyingGlassIcon,
+  PlusIcon,
+  PencilIcon,
+  TrashIcon,
+  CheckCircleIcon,
+  TagIcon,
+  CurrencyDollarIcon,
+  GlobeAltIcon,
+  BeakerIcon,
+  ExclamationTriangleIcon,
+  SparklesIcon,
+  XMarkIcon,
+  Squares2X2Icon,
+} from "@heroicons/react/24/outline";
+import { IStoreCategory } from "@/types/typings";
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+interface MenuOption {
+  category: string;
+  name: string;
+  extraPrice: number;
+}
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export interface MenuProductItem {
+  id: string;
+  name: string;
+  description: string;
+  images: any[];
+  productCategoryId: string;
+  categoryName: string;
+  costPrice: number;
+  sellingPrice: number;
+  finalPrice: number;
+  discount: number;
+  isAvailable: boolean;
+  isOnOffer: boolean;
+  isFeatured: boolean;
+  ingredients: string;
+  option: MenuOption[];
+  marketplaceListingId: string | null;
+  isPublishedToMarketplace: boolean;
+  recipeCount: number;
+  hasOutOfStockIngredient: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
 
-// Simple image component fallback wrapper — uses <img> for robust external fallbacks
-const SafeImage: React.FC<{ src: string; alt: string; className?: string }> = ({ src, alt, className }) => {
+interface MenuClientProps {
+  productsData: MenuProductItem[];
+  categoriesData: IStoreCategory[];
+  companyId: string;
+  slug: string;
+  currency?: string;
+}
+
+const SafeImage: React.FC<{ src: string; alt: string; className?: string }> = ({
+  src,
+  alt,
+  className,
+}) => {
   const [failed, setFailed] = useState(false);
-  const fallback = 'https://placehold.co/400x200/333/eee?text=No+Image';
+  if (failed || !src) {
+    return (
+      <div
+        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-semibold ${className || ""}`}
+      >
+        No Image
+      </div>
+    );
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={failed || !src ? fallback : src}
+      src={src}
       alt={alt}
       className={className}
       onError={() => setFailed(true)}
@@ -44,440 +86,805 @@ const SafeImage: React.FC<{ src: string; alt: string; className?: string }> = ({
   );
 };
 
-// --- API Service ---
-const menuApiService = {
-  fetchProducts: async (companyId: string, page = 1) => {
-    const res = await fetch(`${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}&page=${page}`, { cache: 'no-store', credentials: 'include' });
-    if (!res.ok) throw new Error(`Failed to fetch products: ${res.status}`);
-    return res.json();
-  },
+export default function MenuClient({
+  productsData,
+  categoriesData,
+  companyId,
+  slug,
+  currency = "KES",
+}: MenuClientProps) {
+  const router = useRouter();
+  const [products, setProducts] = useState<MenuProductItem[]>(productsData || []);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState("All");
+  const [availabilityFilter, setAvailabilityFilter] = useState<"ALL" | "AVAILABLE" | "UNAVAILABLE" | "PUBLISHED">("ALL");
+  const [sortBy, setSortBy] = useState("name-asc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
-  fetchCategories: async (companyId: string) => {
-    const res = await fetch(`${apiBaseUrl}/admin/get-store-categories?companyId=${encodeURIComponent(companyId)}`, { cache: 'no-store', credentials: 'include' });
-    if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`);
-    return res.json();
-  },
+  // Create / Edit Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<MenuProductItem | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formDescription, setFormDescription] = useState("");
+  const [formCategoryId, setFormCategoryId] = useState("");
+  const [formCostPrice, setFormCostPrice] = useState("0");
+  const [formSellingPrice, setFormSellingPrice] = useState("0");
+  const [formDiscount, setFormDiscount] = useState("0");
+  const [formImageUrl, setFormImageUrl] = useState("");
+  const [formIsAvailable, setFormIsAvailable] = useState(true);
+  const [formIsOnOffer, setFormIsOnOffer] = useState(false);
+  const [formPublishToMarketplace, setFormPublishToMarketplace] = useState(false);
+  const [formOptions, setFormOptions] = useState<MenuOption[]>([]);
 
-  createProduct: async (companyId: string, payload: any) => {
-    const res = await fetch(`${apiBaseUrl}/admin/my-market-place/create`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ ...payload, companyId })
+  const itemsPerPage = 12;
+
+  const categoryOptions = useMemo(() => {
+    return (categoriesData || []).map((c: any) => ({
+      id: c.categoryId || c.id,
+      name: c.displayName || c.category?.name || c.name || "Category",
+    }));
+  }, [categoriesData]);
+
+  const filteredProducts = useMemo(() => {
+    let list = [...products];
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.categoryName.toLowerCase().includes(q)
+      );
+    }
+    if (activeCategoryFilter !== "All") {
+      list = list.filter((p) => p.productCategoryId === activeCategoryFilter);
+    }
+    if (availabilityFilter === "AVAILABLE") {
+      list = list.filter((p) => p.isAvailable);
+    } else if (availabilityFilter === "UNAVAILABLE") {
+      list = list.filter((p) => !p.isAvailable);
+    } else if (availabilityFilter === "PUBLISHED") {
+      list = list.filter((p) => p.isPublishedToMarketplace);
+    }
+
+    list.sort((a, b) => {
+      if (sortBy === "name-asc") return a.name.localeCompare(b.name);
+      if (sortBy === "name-desc") return b.name.localeCompare(a.name);
+      if (sortBy === "price-asc") return a.finalPrice - b.finalPrice;
+      if (sortBy === "price-desc") return b.finalPrice - a.finalPrice;
+      return (b.createdAt || "").localeCompare(a.createdAt || "");
     });
-    if (!res.ok) throw new Error('Failed to create product');
-    return res.json();
-  },
+    return list;
+  }, [products, searchTerm, activeCategoryFilter, availabilityFilter, sortBy]);
 
-  updateProduct: async (productId: string, payload: any) => {
-    const res = await fetch(`${apiBaseUrl}/admin/my-market-place/update/${productId}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('Failed to update product');
-    return res.json();
-  },
-
-  deleteProduct: async (productId: string) => {
-    const res = await fetch(`${apiBaseUrl}/admin/my-market-place/delete/${productId}`, { method: 'DELETE', credentials: 'include' });
-    if (!res.ok) throw new Error('Failed to delete product');
-    return res.json();
-  }
-};
-
-const Modal: React.FC<any> = ({ isOpen, onClose, title, children }) => {
-  if (!isOpen) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70 backdrop-blur-sm p-4">
-      <div className="bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-white">
-          <CircleStackIcon className="w-6 h-6" />
-        </button>
-        <h2 className="text-3xl font-bold text-rose-400 mb-6 text-center">{title}</h2>
-        {children}
-      </div>
-    </div>
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage));
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
   );
-};
 
-const ConfirmModal: React.FC<any> = ({ isOpen, onClose, onConfirm, title, message, confirmText = 'Confirm', cancelText = 'Cancel', isLoading = false }) => {
-  if (!isOpen) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70 backdrop-blur-sm p-4">
-      <div className="bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm p-6 relative">
-        <h2 className="text-2xl font-bold text-rose-400 mb-4 text-center">{title}</h2>
-        <p className="text-gray-300 text-center mb-6">{message}</p>
-        <div className="flex justify-center space-x-4">
-          <button onClick={onClose} className="px-5 py-2 bg-gray-600 text-white rounded-lg" disabled={isLoading}>{cancelText}</button>
-          <button onClick={onConfirm} className="px-5 py-2 bg-red-600 text-white rounded-lg" disabled={isLoading}>{isLoading ? 'Processing...' : confirmText}</button>
-        </div>
-      </div>
-    </div>
-  );
-};
+  const openCreateModal = () => {
+    setEditingItem(null);
+    setFormName("");
+    setFormDescription("");
+    setFormCategoryId(categoryOptions[0]?.id || "");
+    setFormCostPrice("0");
+    setFormSellingPrice("0");
+    setFormDiscount("0");
+    setFormImageUrl("");
+    setFormIsAvailable(true);
+    setFormIsOnOffer(false);
+    setFormPublishToMarketplace(false);
+    setFormOptions([]);
+    setIsModalOpen(true);
+  };
 
-const SummaryCard: React.FC<any> = ({ title, value, bgColor, icon }) => (
-  <div className={`${bgColor} text-white p-6 rounded-xl shadow-lg flex items-center justify-between`}>
-    <div>
-      <h2 className="text-lg font-semibold mb-1">{title}</h2>
-      <p className="text-4xl font-extrabold">{value}</p>
-    </div>
-    <div className="text-white opacity-70">{icon}</div>
-  </div>
-);
+  const openEditModal = (item: MenuProductItem) => {
+    setEditingItem(item);
+    setFormName(item.name);
+    setFormDescription(item.description || "");
+    setFormCategoryId(item.productCategoryId || categoryOptions[0]?.id || "");
+    setFormCostPrice(String(item.costPrice || 0));
+    setFormSellingPrice(String(item.sellingPrice || 0));
+    setFormDiscount(String(item.discount || 0));
+    const firstImg =
+      item.images?.[0]?.url ?? (typeof item.images?.[0] === "string" ? item.images[0] : "");
+    setFormImageUrl(firstImg || "");
+    setFormIsAvailable(item.isAvailable);
+    setFormIsOnOffer(item.isOnOffer);
+    setFormPublishToMarketplace(item.isPublishedToMarketplace);
+    setFormOptions(Array.isArray(item.option) ? item.option : []);
+    setIsModalOpen(true);
+  };
 
-const ProductCard: React.FC<any> = ({ product, onEdit, onDelete, onToggleAvailability, onToggleOffer }) => {
-  const imageUrl = (product.images && product.images.length > 0) ? (product.images[0].url ?? product.images[0]) : '';
+  const addOptionRow = () => {
+    setFormOptions((prev) => [...prev, { category: "Add-on", name: "", extraPrice: 0 }]);
+  };
 
-  return (
-    <div className="bg-gray-800 text-gray-200 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 relative flex flex-col">
-      <div className="relative h-48 w-full mb-4 rounded-lg overflow-hidden border border-gray-700">
-        <SafeImage src={imageUrl} alt={product.name || 'Dish image'} className="w-full h-full object-cover" />
-        {product.isOnOffer && (
-          <span className="absolute top-3 right-3 bg-yellow-500 text-gray-900 text-xs font-bold px-3 py-1 rounded-full shadow-md">
-            <PercentBadgeIcon className="w-6 h-6 inline-block mr-1" /> On Offer!
-          </span>
-        )}
-        {!product.isAvailable && (
-          <span className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
-            <CircleStackIcon className="w-6 h-6 inline-block mr-1" /> Unavailable
-          </span>
-        )}
-      </div>
+  const updateOptionRow = (idx: number, field: keyof MenuOption, value: string | number) => {
+    setFormOptions((prev) =>
+      prev.map((opt, i) => (i === idx ? { ...opt, [field]: value } : opt))
+    );
+  };
 
-      <div className="flex-grow">
-        <h3 className="text-2xl font-bold text-rose-400 mb-2">{product.name}</h3>
-        <p className="text-sm text-gray-400 mb-1 flex items-center">
-          <TagIcon className="w-5 h-5 mr-2 text-gray-500" /> Category: <span className="text-gray-300 ml-1">{product.category?.displayName || product.category?.name || 'N/A'}</span>
-        </p>
-        <p className="text-sm text-gray-400 mb-1 line-clamp-2 flex items-start">
-          <InformationCircleIcon className="w-5 h-5 inline-block mr-2 text-gray-500" /> <span className="text-gray-300">{product.description || 'No description provided.'}</span>
-        </p>
-        <p className="text-sm text-gray-400 mb-4 flex items-center">
-          <CurrencyDollarIcon className="w-5 h-5 mr-2 text-gray-500" />
-          <span className="text-green-400 font-medium text-lg">${(Number(product.finalPrice) || 0).toFixed(2)}</span>
-          {product.discount && product.discount > 0 && (
-            <span className="ml-2 text-xs text-gray-500 line-through">${(Number(product.sellingPrice) || 0).toFixed(2)}</span>
-          )}
-        </p>
-      </div>
+  const removeOptionRow = (idx: number) => {
+    setFormOptions((prev) => prev.filter((_, i) => i !== idx));
+  };
 
-      <div className="flex flex-col space-y-3 pt-4 border-t border-gray-700 mt-4">
-        <div className="flex justify-between items-center">
-          <span className="text-sm font-medium text-gray-300">Available:</span>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={!!product.isAvailable} onChange={() => onToggleAvailability(product.id || product._id, !product.isAvailable)} />
-            <div className="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:bg-green-500" />
-          </label>
-        </div>
+  const handleSaveDish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formName.trim()) return toast.error("Dish name is required");
+    if (!formCategoryId) return toast.error("Please select a category");
 
-        <div className="flex justify-between items-center">
-          <span className="text-sm font-medium text-gray-300">On Offer:</span>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={!!product.isOnOffer} onChange={() => onToggleOffer(product.id || product._id, !product.isOnOffer)} />
-            <div className="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:bg-yellow-500" />
-          </label>
-        </div>
+    setIsActionLoading(true);
+    const cleanOptions = formOptions
+      .filter((o) => o.category.trim() && o.name.trim())
+      .map((o) => ({
+        category: o.category.trim(),
+        name: o.name.trim(),
+        extraPrice: Number(o.extraPrice) || 0,
+      }));
 
-        <div className="flex justify-end space-x-3 mt-4">
-          <button className="px-4 py-2 bg-blue-600 text-white rounded-lg" onClick={() => onEdit(product)}>
-            <PencilIcon className="w-5 h-5 mr-2 inline" /> Edit
-          </button>
-          <button className="px-4 py-2 bg-red-600 text-white rounded-lg" onClick={() => onDelete(product.id || product._id)}>
-            <TrashIcon className="w-5 h-5 mr-2 inline" /> Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
+    const payload = {
+      name: formName.trim(),
+      description: formDescription.trim(),
+      productCategoryId: formCategoryId,
+      costPrice: Number(formCostPrice) || 0,
+      sellingPrice: Number(formSellingPrice) || 0,
+      discount: Number(formDiscount) || 0,
+      images: formImageUrl.trim() ? [formImageUrl.trim()] : [],
+      isAvailable: formIsAvailable,
+      isOnOffer: formIsOnOffer,
+      option: cleanOptions,
+      publishToMarketplace: formPublishToMarketplace,
+    };
 
-const MenuClient: React.FC<any> = ({ companyId, categoriesData = [], productsData = [] }) => {
-  const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>("All");
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(1);
-
-  const [showAddToMarketModal, setShowAddToMarketModal] = useState(false);
-  const [isEditProductModalOpen, setIsEditProductModalOpen] = useState<boolean>(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
-  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
-  const [itemToDelete, setItemToDelete] = useState<any>(null);
-  const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
-  const [sortBy, setSortBy] = useState<string>('name-asc');
-
-  const itemsPerPage = 8;
-
-  // fetch products with pagination
-  const loadProducts = useCallback(async (page = 1) => {
-    setLoading(true);
-    setError(null);
     try {
-      const res = await menuApiService.fetchProducts(companyId, page);
-      // Expecting API structure: { data: { results: [], meta: { totalPages, currentPage, totalItems } } }
-      const results = res?.data?.results || res?.results || [];
-      const meta = res?.data?.meta || res?.meta || { totalPages: 1 };
-
-      setProducts(results.map((p: any) => ({ ...p })));
-      setTotalPages(meta.totalPages || 1);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load products');
-      // console.error('loadProducts error', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [companyId]);
-
-  const loadCategories = useCallback(async () => {
-    try {
-      const res = await menuApiService.fetchCategories(companyId);
-      const results = res?.data?.results || res?.results || [];
-      setCategories(results);
-    } catch (err: any) {
-      // console.error('loadCategories error', err);
-    }
-  }, [companyId]);
-
-  useEffect(() => {
-    setProducts(Array.isArray(productsData) ? productsData : []);
-    setCategories(Array.isArray(categoriesData) ? categoriesData : []);
-    // If parent supplied data, set pagination to 1 initially
-    setLoading(false);
-  }, [productsData, categoriesData]);
-
-  useEffect(() => {
-    // load from API when companyId or page changes
-    loadProducts(currentPage);
-    loadCategories();
-  }, [companyId, currentPage, loadProducts, loadCategories]);
-
-  // Filter & Sort
-  const filteredAndSortedProducts = useMemo(() => {
-    let filtered = products.slice();
-    if (activeCategoryFilter !== 'All') {
-      filtered = filtered.filter(p => (p.productCategoryId || p.productCategory || '') === activeCategoryFilter);
-    }
-    if (searchTerm) {
-      filtered = filtered.filter(p => {
-        const name = (p.name || '').toString().toLowerCase();
-        const desc = (p.description || '').toString().toLowerCase();
-        const ingredients = (p.ingredients || '').toString().toLowerCase();
-        const term = searchTerm.toLowerCase();
-        return name.includes(term) || desc.includes(term) || ingredients.includes(term);
+      const url = editingItem
+        ? `/api/admin/products/${editingItem.id}?companyId=${encodeURIComponent(companyId)}`
+        : `/api/admin/products?companyId=${encodeURIComponent(companyId)}`;
+      const res = await fetch(url, {
+        method: editingItem ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
-    }
-
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'name-asc':
-          return (a.name || '').toString().localeCompare((b.name || '').toString());
-        case 'name-desc':
-          return (b.name || '').toString().localeCompare((a.name || '').toString());
-        case 'price-asc':
-          return (Number(a.finalPrice) || 0) - (Number(b.finalPrice) || 0);
-        case 'price-desc':
-          return (Number(b.finalPrice) || 0) - (Number(a.finalPrice) || 0);
-        case 'date-desc':
-          return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-        default:
-          return 0;
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to save dish");
       }
-    });
+      toast.success(editingItem ? "Dish updated" : "Dish created");
+      setIsModalOpen(false);
+      router.refresh();
+      // Optimistically update local state
+      const saved = json.data;
+      const catName =
+        categoryOptions.find((c) => c.id === formCategoryId)?.name || "Uncategorized";
+      const mapped: MenuProductItem = {
+        id: saved.id,
+        name: saved.name,
+        description: saved.description || "",
+        images: Array.isArray(saved.images) ? saved.images : payload.images,
+        productCategoryId: saved.productCategoryId || formCategoryId,
+        categoryName: catName,
+        costPrice: Number(saved.costPrice) || 0,
+        sellingPrice: Number(saved.sellingPrice) || 0,
+        finalPrice: Number(saved.finalPrice ?? saved.sellingPrice) || 0,
+        discount: Number(saved.discount) || 0,
+        isAvailable: Boolean(saved.isAvailable),
+        isOnOffer: Boolean(saved.isOnOffer),
+        isFeatured: Boolean(saved.isFeatured),
+        ingredients: saved.ingredients || "",
+        option: Array.isArray(saved.option) ? saved.option : cleanOptions,
+        marketplaceListingId: editingItem?.marketplaceListingId || null,
+        isPublishedToMarketplace:
+          formPublishToMarketplace || Boolean(editingItem?.isPublishedToMarketplace),
+        recipeCount: editingItem?.recipeCount || 0,
+        hasOutOfStockIngredient: editingItem?.hasOutOfStockIngredient || false,
+        createdAt: saved.createdAt || new Date().toISOString(),
+        updatedAt: saved.updatedAt || new Date().toISOString(),
+      };
+      setProducts((prev) =>
+        editingItem ? prev.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...prev]
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Save failed");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
-    return filtered;
-  }, [products, activeCategoryFilter, searchTerm, sortBy]);
+  const handleToggleField = async (
+    item: MenuProductItem,
+    field: "isAvailable" | "isOnOffer"
+  ) => {
+    setIsActionLoading(true);
+    try {
+      const nextVal = !item[field];
+      const res = await fetch(
+        `/api/admin/products/${item.id}?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [field]: nextVal }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Update failed");
+      setProducts((prev) =>
+        prev.map((p) => (p.id === item.id ? { ...p, [field]: nextVal } : p))
+      );
+      toast.success(
+        field === "isAvailable"
+          ? nextVal
+            ? "Marked available"
+            : "Marked unavailable"
+          : nextVal
+            ? "Offer enabled"
+            : "Offer removed"
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  const handlePublishToMarketplace = async (item: MenuProductItem) => {
+    setIsActionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/products/${item.id}?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ publishToMarketplace: true }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Publish failed");
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === item.id ? { ...p, isPublishedToMarketplace: true } : p
+        )
+      );
+      toast.success(`"${item.name}" published to Marketplace`);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err.message || "Publish failed");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
+
+  const handleDeleteDish = async (item: MenuProductItem) => {
+    if (!window.confirm(`Delete "${item.name}" from your catalog and menu?`)) return;
+    setIsActionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/products/${item.id}?companyId=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Delete failed");
+      setProducts((prev) => prev.filter((p) => p.id !== item.id));
+      toast.success("Dish deleted");
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete");
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
   const totalDishes = products.length;
-  const availableDishes = products.filter(p => !!p.isAvailable).length;
-  const dishesOnOffer = products.filter(p => !!p.isOnOffer).length;
-
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const paginatedProducts = filteredAndSortedProducts.slice(indexOfFirstItem, indexOfLastItem);
-
-  const availabilityCounts = { available: availableDishes, unavailable: totalDishes - availableDishes };
-  const productAvailabilityChartData = {
-    labels: ['Available', 'Unavailable'],
-    datasets: [
-      {
-        data: [availabilityCounts.available, availabilityCounts.unavailable],
-      },
-    ],
-  };
-
-  // CRUD handlers
-  const handleCreateProduct = async (formData: any) => {
-    setIsActionLoading(true);
-    try {
-      await menuApiService.createProduct(companyId, formData);
-      toast.success('Product created');
-      // reload first page to show new item
-      setCurrentPage(1);
-      await loadProducts(1);
-      setShowAddToMarketModal(false);
-    } catch (err: any) {
-      // console.error('create error', err);
-      toast.error(err?.message || 'Failed to create product');
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleUpdateProduct = async (productId: string, formData: any) => {
-    setIsActionLoading(true);
-    try {
-      await menuApiService.updateProduct(productId, formData);
-      toast.success('Product updated');
-      await loadProducts(currentPage);
-      setIsEditProductModalOpen(false);
-      setEditingProduct(null);
-    } catch (err: any) {
-      // console.error('update error', err);
-      toast.error(err?.message || 'Failed to update product');
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleDeleteProduct = (productId: string) => {
-    setItemToDelete({ id: productId, type: 'product' });
-    setIsConfirmModalOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!itemToDelete) return;
-    setIsActionLoading(true);
-    try {
-      await menuApiService.deleteProduct(itemToDelete.id);
-      toast.success('Deleted');
-      // refresh current page
-      await loadProducts(currentPage);
-      setIsConfirmModalOpen(false);
-      setItemToDelete(null);
-    } catch (err: any) {
-      // console.error('delete error', err);
-      toast.error(err?.message || 'Failed to delete');
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleToggleAvailability = async (productId: string, isAvailable: boolean) => {
-    setIsActionLoading(true);
-    try {
-      await menuApiService.updateProduct(productId, { isAvailable });
-      await loadProducts(currentPage);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update availability');
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleToggleOffer = async (productId: string, isOnOffer: boolean) => {
-    setIsActionLoading(true);
-    try {
-      await menuApiService.updateProduct(productId, { isOnOffer });
-      await loadProducts(currentPage);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update offer flag');
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
+  const availableDishes = products.filter((p) => p.isAvailable).length;
+  const publishedDishes = products.filter((p) => p.isPublishedToMarketplace).length;
+  const dishesWithRecipes = products.filter((p) => p.recipeCount > 0).length;
 
   return (
-    <main className="flex-grow container mx-auto px-4 md:px-6 py-8 bg-gray-900 text-gray-100 min-h-screen font-inter">
-      <Toaster position="top-right" reverseOrder={false} />
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-5xl md:text-6xl font-extrabold text-center mb-10 bg-gradient-to-r from-rose-400 to-pink-600 text-transparent bg-clip-text">Menu Management</h1>
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-6 transition-colors">
+      <Toaster position="top-right" />
+      <div className="max-w-7xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black flex items-center gap-2.5">
+              <Squares2X2Icon className="w-8 h-8 text-rose-500" />
+              Restaurant Menu &amp; Dish Catalog
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Manage dishes, variants &amp; add-ons, availability, and Marketplace publication from a single product catalog
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href={`/admin/${slug}/recipes`}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <BeakerIcon className="w-4 h-4 text-emerald-500" />
+              Recipes &amp; Ingredients
+            </Link>
+            <button
+              onClick={openCreateModal}
+              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm"
+            >
+              <PlusIcon className="w-4 h-4" />
+              Add Menu Dish
+            </button>
+          </div>
+        </div>
 
-        <div className="flex flex-col lg:flex-row justify-between items-center mb-8 gap-4 p-4 bg-gray-800 rounded-xl shadow-xl">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <p className="text-xs font-bold uppercase text-slate-400">Total Menu Items</p>
+            <p className="text-3xl font-black mt-1">{totalDishes}</p>
+          </div>
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <p className="text-xs font-bold uppercase text-slate-400">Available to Order</p>
+            <p className="text-3xl font-black mt-1 text-emerald-600 dark:text-emerald-400">
+              {availableDishes}
+            </p>
+          </div>
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <p className="text-xs font-bold uppercase text-slate-400">Published on Marketplace</p>
+            <p className="text-3xl font-black mt-1 text-indigo-600 dark:text-indigo-400">
+              {publishedDishes}
+            </p>
+          </div>
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <p className="text-xs font-bold uppercase text-slate-400">Linked to Recipes</p>
+            <p className="text-3xl font-black mt-1 text-amber-600 dark:text-amber-400">
+              {dishesWithRecipes}
+            </p>
+          </div>
+        </div>
+
+        {/* Search & Filters */}
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row gap-3 items-center justify-between">
           <div className="relative w-full lg:max-w-md">
-            <MagnifyingGlassCircleIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-6 h-6" />
-            <input type="text" placeholder="Search dishes by name or ingredients..." value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }} className="w-full pl-12 pr-4 py-3 rounded-lg bg-gray-700 text-gray-200" />
-            {searchTerm && (<button onClick={() => { setSearchTerm(''); setCurrentPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400"> <CheckCircleIcon className="w-6 h-6" /> </button>)}
+            <MagnifyingGlassIcon className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search dishes, categories, or descriptions..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+            />
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="p-3 rounded-lg bg-gray-700 text-gray-200">
-              <option value="name-asc">Sort by Name (A-Z)</option>
-              <option value="name-desc">Sort by Name (Z-A)</option>
-              <option value="price-asc">Sort by Price (Low to High)</option>
-              <option value="price-desc">Sort by Price (High to Low)</option>
-              <option value="date-desc">Sort by Date Added (Newest)</option>
+          <div className="flex flex-wrap gap-2.5 w-full lg:w-auto">
+            <select
+              value={availabilityFilter}
+              onChange={(e) => {
+                setAvailabilityFilter(e.target.value as any);
+                setCurrentPage(1);
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="AVAILABLE">Available Only</option>
+              <option value="UNAVAILABLE">Unavailable Only</option>
+              <option value="PUBLISHED">Marketplace Published</option>
             </select>
-            <button onClick={() => setShowAddToMarketModal(true)} className="px-6 py-3 bg-rose-500 text-white rounded-lg flex items-center"> <PlusIcon className="w-6 h-6 mr-2" /> Add New Dish</button>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"
+            >
+              <option value="name-asc">Name (A-Z)</option>
+              <option value="name-desc">Name (Z-A)</option>
+              <option value="price-asc">Price (Low to High)</option>
+              <option value="price-desc">Price (High to Low)</option>
+              <option value="date-desc">Newest First</option>
+            </select>
           </div>
         </div>
 
-        {loading && <p className="text-center text-blue-400 mb-4">Loading menu data...</p>}
-        {error && <p className="text-center text-red-500 mb-4">Error: {error}</p>}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          <SummaryCard title="Total Dishes" value={totalDishes} bgColor="bg-rose-600" icon={<CheckIcon className="w-6 h-6" />} />
-          <SummaryCard title="Available Dishes" value={availableDishes} bgColor="bg-green-600" icon={<CheckCircleIcon className="w-6 h-6" />} />
-          <SummaryCard title="Dishes on Offer" value={dishesOnOffer} bgColor="bg-yellow-600" icon={<TagIcon className="w-6 h-6" />} />
-          <SummaryCard title="Total Categories" value={categories.length} bgColor="bg-indigo-600" icon={<ListBulletIcon className="w-6 h-6" />} />
-        </div>
-
-        <div className="bg-gray-800 p-6 rounded-xl shadow-xl flex flex-col mb-10 border border-gray-700">
-          <h2 className="text-2xl font-bold text-gray-100 mb-4 flex items-center"> <ArchiveBoxIcon className="mr-3 w-6 h-6 text-rose-400" /> Dish Availability Overview</h2>
-          <div style={{ height: 300 }}>
-            <Bar data={productAvailabilityChartData} options={{ responsive: true, maintainAspectRatio: false }} />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-3 p-3 bg-gray-800 rounded-full shadow-inner mb-8 border border-gray-700">
-          <button onClick={() => { setActiveCategoryFilter('All'); setCurrentPage(1); }} className={`${activeCategoryFilter === 'All' ? 'bg-rose-500 text-white' : 'bg-transparent text-gray-300'} px-6 py-2 rounded-full`}> <AdjustmentsVerticalIcon className="w-6 h-6 inline-block mr-2" /> All Dishes</button>
-          {categories.map((category: any) => (
-            <button key={category.id || category.categoryId} onClick={() => { setActiveCategoryFilter(category.categoryId || category.id || ''); setCurrentPage(1); }} className={`${activeCategoryFilter === (category.categoryId || category.id) ? 'bg-rose-500 text-white' : 'bg-transparent text-gray-300'} px-6 py-2 rounded-full`}>
-              <TagIcon className="w-6 h-6 inline-block mr-2" /> {category.displayName || category.name}
+        {/* Category Pills */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => {
+              setActiveCategoryFilter("All");
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-full text-xs font-bold transition ${
+              activeCategoryFilter === "All"
+                ? "bg-rose-600 text-white"
+                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            All Categories
+          </button>
+          {categoryOptions.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => {
+                setActiveCategoryFilter(cat.id);
+                setCurrentPage(1);
+              }}
+              className={`px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
+                activeCategoryFilter === cat.id
+                  ? "bg-rose-600 text-white"
+                  : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <TagIcon className="w-3.5 h-3.5" />
+              {cat.name}
             </button>
           ))}
         </div>
 
-        <section>
-          {paginatedProducts.length === 0 && !loading && !error ? (
-            <div className="text-center py-16 bg-gray-800 rounded-xl shadow-xl border border-gray-700">
-              <img src={'https://placehold.co/150x150/555/eee?text=No+Dishes'} alt="No dishes" className="mx-auto mb-6 opacity-70" />
-              <p className="text-xl text-gray-400 font-medium">No dishes match your current filters or search.</p>
-              <p className="text-md text-gray-500 mt-2">Try adjusting your search, clearing filters, or adding a new dish!</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {paginatedProducts.map((product) => (
-                <ProductCard key={(product.id || product._id) ?? Math.random()} product={product} onEdit={(p:any) => { setEditingProduct(p); setIsEditProductModalOpen(true); }} onDelete={handleDeleteProduct} onToggleAvailability={(id:any, v:boolean) => handleToggleAvailability(id, v)} onToggleOffer={(id:any, v:boolean) => handleToggleOffer(id, v)} />
-              ))}
-            </div>
-          )}
-        </section>
+        {/* Product Grid */}
+        {paginatedProducts.length === 0 ? (
+          <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p className="text-base font-bold text-slate-500 dark:text-slate-400">
+              No menu items match your filters.
+            </p>
+            <button
+              onClick={openCreateModal}
+              className="mt-4 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold"
+            >
+              + Add Your First Dish
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {paginatedProducts.map((product) => {
+              const imgUrl =
+                product.images?.[0]?.url ??
+                (typeof product.images?.[0] === "string" ? product.images[0] : "");
+              return (
+                <div
+                  key={product.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm flex flex-col"
+                >
+                  <div className="relative h-44 w-full bg-slate-100 dark:bg-slate-800">
+                    <SafeImage
+                      src={imgUrl}
+                      alt={product.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                      {!product.isAvailable && (
+                        <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                          Unavailable
+                        </span>
+                      )}
+                      {product.hasOutOfStockIngredient && (
+                        <span className="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold flex items-center gap-1">
+                          <ExclamationTriangleIcon className="w-3 h-3" /> Missing Ingredient
+                        </span>
+                      )}
+                    </div>
+                    {product.isOnOffer && (
+                      <span className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">
+                        On Offer
+                      </span>
+                    )}
+                  </div>
 
-        {/* Pagination Controls (uses server-side totalPages where available) */}
-        {totalPages > 1 && (
-          <div className="flex justify-center space-x-4 mt-10">
-            <button disabled={currentPage === 1 || loading || isActionLoading} onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))} className="px-6 py-3 bg-gray-700 rounded-lg text-white">Previous</button>
-            <span className="px-6 py-3 bg-gray-800 text-white rounded-lg">{`Page ${currentPage} of ${totalPages}`}</span>
-            <button disabled={currentPage === totalPages || loading || isActionLoading} onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))} className="px-6 py-3 bg-gray-700 rounded-lg text-white">Next</button>
+                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-black text-base leading-snug">{product.name}</h3>
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                          {currency} {product.finalPrice.toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {product.categoryName}
+                      </p>
+                      {product.description && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2">
+                          {product.description}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 mt-2.5">
+                        {product.option.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">
+                            {product.option.length} Modifier{product.option.length > 1 ? "s" : ""}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">
+                          {product.recipeCount > 0
+                            ? `${product.recipeCount} Recipe Ing.`
+                            : "No Recipe"}
+                        </span>
+                        {product.isPublishedToMarketplace && (
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                            Marketplace Live
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                      <button
+                        disabled={isActionLoading}
+                        onClick={() => handleToggleField(product, "isAvailable")}
+                        className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold ${
+                          product.isAvailable
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        {product.isAvailable ? "Available" : "Enable"}
+                      </button>
+                      {!product.isPublishedToMarketplace && (
+                        <button
+                          disabled={isActionLoading}
+                          onClick={() => handlePublishToMarketplace(product)}
+                          className="py-1.5 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center gap-1"
+                          title="Publish to Marketplace"
+                        >
+                          <GlobeAltIcon className="w-3.5 h-3.5" /> Publish
+                        </button>
+                      )}
+                      <button
+                        disabled={isActionLoading}
+                        onClick={() => openEditModal(product)}
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        title="Edit Dish"
+                      >
+                        <PencilIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        disabled={isActionLoading}
+                        onClick={() => handleDeleteDish(product)}
+                        className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400"
+                        title="Delete Dish"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex justify-center items-center gap-3 pt-4">
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="text-xs font-bold text-slate-500">
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
 
-      <Modal isOpen={showAddToMarketModal} onClose={() => setShowAddToMarketModal(false)} title="Create New Dish">
-        <AddToProductMarketModal showRequestProductModal={showAddToMarketModal} setShowRequestProductModal={setShowAddToMarketModal} product={null} marketListItem={null} categories={categories} companyId={companyId} locations={[]} />
-      </Modal>
+      {/* Create / Edit Dish Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h2 className="text-xl font-black">
+                {editingItem ? `Edit Dish: ${editingItem.name}` : "Create New Menu Dish"}
+              </h2>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
 
-      <Modal isOpen={isEditProductModalOpen} onClose={() => { setIsEditProductModalOpen(false); setEditingProduct(null); }} title="Edit Dish Details">
-        {isEditProductModalOpen && (
-          <AddToProductMarketModal showRequestProductModal={isEditProductModalOpen} setShowRequestProductModal={setIsEditProductModalOpen} product={null} marketListItem={editingProduct} categories={categories} companyId={companyId} locations={[]} />
-        )}
-      </Modal>
+            <form onSubmit={handleSaveDish} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500">Dish Name *</label>
+                  <input
+                    required
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    placeholder="e.g. Chicken Burger"
+                    className="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500">Menu Category *</label>
+                  <select
+                    required
+                    value={formCategoryId}
+                    onChange={(e) => setFormCategoryId(e.target.value)}
+                    className="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                  >
+                    <option value="">Select category...</option>
+                    {categoryOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-      <ConfirmModal isOpen={isConfirmModalOpen} onClose={() => { setIsConfirmModalOpen(false); setItemToDelete(null); }} onConfirm={confirmDelete} title={`Confirm Deletion of ${itemToDelete?.type === 'product' ? 'Dish' : 'Category'}`} message={`Are you sure you want to delete this ${itemToDelete?.type === 'product' ? 'dish' : 'category'}? This action cannot be undone.`} confirmText="Delete" isLoading={isActionLoading} />
+              <div>
+                <label className="text-xs font-bold text-slate-500">Description</label>
+                <textarea
+                  rows={2}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Short description for customers..."
+                  className="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-500">
+                    Selling Price ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    value={formSellingPrice}
+                    onChange={(e) => setFormSellingPrice(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500">
+                    Est. Cost ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formCostPrice}
+                    onChange={(e) => setFormCostPrice(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500">Discount (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={formDiscount}
+                    onChange={(e) => setFormDiscount(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-500">Image URL</label>
+                <input
+                  value={formImageUrl}
+                  onChange={(e) => setFormImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
+                />
+              </div>
+
+              {/* Variants & Modifiers */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-black">Variants &amp; Add-on Modifiers</p>
+                    <p className="text-[11px] text-slate-500">
+                      e.g. Portion: Large (+100), Add-on: Extra Cheese (+50)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addOptionRow}
+                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold"
+                  >
+                    + Add Option
+                  </button>
+                </div>
+                {formOptions.map((opt, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      placeholder="Group (e.g. Add-on)"
+                      value={opt.category}
+                      onChange={(e) => updateOptionRow(idx, "category", e.target.value)}
+                      className="col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <input
+                      placeholder="Option (e.g. Extra Cheese)"
+                      value={opt.name}
+                      onChange={(e) => updateOptionRow(idx, "name", e.target.value)}
+                      className="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="+Price"
+                      value={opt.extraPrice}
+                      onChange={(e) =>
+                        updateOptionRow(idx, "extraPrice", Number(e.target.value) || 0)
+                      }
+                      className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeOptionRow(idx)}
+                      className="col-span-1 text-rose-500 flex justify-center"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Flags */}
+              <div className="flex flex-wrap gap-5 pt-1 text-xs font-bold">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formIsAvailable}
+                    onChange={(e) => setFormIsAvailable(e.target.checked)}
+                    className="rounded text-rose-600"
+                  />
+                  Available for Ordering
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formIsOnOffer}
+                    onChange={(e) => setFormIsOnOffer(e.target.checked)}
+                    className="rounded text-rose-600"
+                  />
+                  Mark as On Offer
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formPublishToMarketplace}
+                    onChange={(e) => setFormPublishToMarketplace(e.target.checked)}
+                    className="rounded text-indigo-600"
+                  />
+                  Publish / Sync to Marketplace
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isActionLoading}
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {isActionLoading ? "Saving..." : editingItem ? "Save Changes" : "Create Dish"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
-};
-
-export default MenuClient;
+}

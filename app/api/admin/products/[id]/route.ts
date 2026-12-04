@@ -2,7 +2,7 @@ import { cacheDel, buildTenantCacheKey } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { syncApprovedSharedFields } from "@/lib/marketplace/publicationService";
+import { publishProductToMarketplace, syncApprovedSharedFields } from "@/lib/marketplace/publicationService";
 import { z } from "zod";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -21,6 +21,12 @@ const updateProductSchema = z.object({
   isDiscounted: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   ingredients: z.string().optional().nullable(),
+  option: z.array(z.object({
+    category: z.string().min(1),
+    name: z.string().min(1),
+    extraPrice: z.coerce.number().min(0).default(0),
+  })).optional(),
+  publishToMarketplace: z.boolean().optional(),
 });
 
 // GET /api/admin/products/:id
@@ -152,9 +158,16 @@ export const PUT = withApiHandler(
         isDiscounted: data.isDiscounted ?? newDiscount > 0,
         isFeatured: data.isFeatured,
         ingredients: data.ingredients || undefined,
+        option: data.option !== undefined ? data.option : undefined,
         updatedAt: new Date(),
       },
     });
+
+    if (data.publishToMarketplace) {
+      await publishProductToMarketplace(id, companyId, { syncFields: true }).catch((err) =>
+        console.warn("[PRODUCT_PUBLISH_WARN]", err),
+      );
+    }
 
     // Synchronize approved shared technical specs and derived availability
     await syncApprovedSharedFields(id, Object.keys(data));

@@ -1,9 +1,66 @@
 import prisma from "@/server/db/prismadb";
 
+const MASS_TO_G: Record<string, number> = {
+  mg: 0.001,
+  g: 1,
+  kg: 1000,
+};
+
+const VOL_TO_ML: Record<string, number> = {
+  ml: 1,
+  l: 1000,
+  tsp: 5,
+  tbsp: 15,
+  cup: 240,
+};
+
+/**
+ * Converts a quantity from `fromUnit` to `toUnit` when both belong to the
+ * same physical dimension (mass or volume). Falls back to `qty` if units match
+ * or are incompatible (e.g. `pcs` vs `g`).
+ */
+export function convertIngredientQuantity(
+  qty: number,
+  fromUnit?: string | null,
+  toUnit?: string | null
+): number {
+  const amount = Number(qty) || 0;
+  if (!fromUnit || !toUnit) return amount;
+  const f = fromUnit.trim().toLowerCase();
+  const t = toUnit.trim().toLowerCase();
+  if (f === t) return amount;
+
+  if (f in MASS_TO_G && t in MASS_TO_G) {
+    return (amount * MASS_TO_G[f]) / MASS_TO_G[t];
+  }
+  if (f in VOL_TO_ML && t in VOL_TO_ML) {
+    return (amount * VOL_TO_ML[f]) / VOL_TO_ML[t];
+  }
+  return amount;
+}
+
 export async function listIngredients(companyId: string, branchId?: string) {
   return prisma.restaurantIngredient.findMany({
     where: { companyId, isActive: true, ...(branchId ? { branchId } : {}) },
     orderBy: { name: "asc" },
+  });
+}
+
+export async function listIngredientStockLogs(
+  companyId: string,
+  ingredientId?: string,
+  limit = 100
+) {
+  return prisma.ingredientStockLog.findMany({
+    where: {
+      companyId,
+      ...(ingredientId ? { ingredientId } : {}),
+    },
+    include: {
+      ingredient: { select: { id: true, name: true, unit: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: Math.min(Math.max(1, limit), 300),
   });
 }
 
@@ -20,9 +77,11 @@ export async function createIngredient(
     costPerUnit?: number;
     supplierName?: string;
     storageLocation?: string;
+    expiryDate?: string | Date | null;
   }
 ) {
   const initialStock = Math.max(0, Number(input.currentStock) || 0);
+  const parsedExpiry = input.expiryDate ? new Date(input.expiryDate) : null;
   const created = await prisma.restaurantIngredient.create({
     data: {
       companyId,
@@ -36,6 +95,7 @@ export async function createIngredient(
       costPerUnit: Math.max(0, Number(input.costPerUnit) || 0),
       supplierName: input.supplierName?.trim() || null,
       storageLocation: input.storageLocation?.trim() || null,
+      expiryDate: parsedExpiry && !isNaN(parsedExpiry.getTime()) ? parsedExpiry : null,
       isActive: true,
     },
   });
@@ -55,6 +115,50 @@ export async function createIngredient(
   }
 
   return created;
+}
+
+export async function updateIngredient(
+  companyId: string,
+  ingredientId: string,
+  input: {
+    name?: string;
+    category?: string;
+    unit?: string;
+    minStock?: number;
+    costPerUnit?: number;
+    supplierName?: string | null;
+    storageLocation?: string | null;
+    expiryDate?: string | Date | null;
+  }
+) {
+  const existing = await prisma.restaurantIngredient.findFirst({
+    where: { id: ingredientId, companyId },
+  });
+  if (!existing) {
+    throw new Error("Ingredient not found for this restaurant");
+  }
+  const parsedExpiry =
+    input.expiryDate === null
+      ? null
+      : input.expiryDate
+        ? new Date(input.expiryDate)
+        : undefined;
+
+  return prisma.restaurantIngredient.update({
+    where: { id: existing.id },
+    data: {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.category !== undefined ? { category: input.category.trim() || "General" } : {}),
+      ...(input.unit !== undefined ? { unit: input.unit.trim() || existing.unit } : {}),
+      ...(input.minStock !== undefined ? { minStock: Math.max(0, Number(input.minStock) || 0) } : {}),
+      ...(input.costPerUnit !== undefined ? { costPerUnit: Math.max(0, Number(input.costPerUnit) || 0) } : {}),
+      ...(input.supplierName !== undefined ? { supplierName: input.supplierName?.trim() || null } : {}),
+      ...(input.storageLocation !== undefined ? { storageLocation: input.storageLocation?.trim() || null } : {}),
+      ...(parsedExpiry !== undefined
+        ? { expiryDate: parsedExpiry && !isNaN(parsedExpiry.getTime()) ? parsedExpiry : null }
+        : {}),
+    },
+  });
 }
 
 export async function adjustIngredientStock(
@@ -97,11 +201,12 @@ export async function adjustIngredientStock(
   return updated;
 }
 
-export async function listRecipes(companyId: string, marketplaceListingId?: string) {
+export async function listRecipes(companyId: string, marketplaceListingId?: string, productId?: string) {
   return prisma.recipeItem.findMany({
     where: {
       companyId,
       ...(marketplaceListingId ? { marketplaceListingId } : {}),
+      ...(productId ? { productId } : {}),
     },
     include: {
       ingredient: true,
@@ -113,7 +218,7 @@ export async function listRecipes(companyId: string, marketplaceListingId?: stri
 export async function upsertRecipeItem(
   companyId: string,
   input: {
-    marketplaceListingId: string;
+    marketplaceListingId?: string | null;
     productId?: string | null;
     ingredientId: string;
     quantityRequired: number;
@@ -121,6 +226,10 @@ export async function upsertRecipeItem(
     notes?: string;
   }
 ) {
+  if (!input.marketplaceListingId && !input.productId) {
+    throw new Error("Either productId or marketplaceListingId is required");
+  }
+
   const ingredient = await prisma.restaurantIngredient.findFirst({
     where: { id: input.ingredientId, companyId },
   });
@@ -136,8 +245,11 @@ export async function upsertRecipeItem(
   const existing = await prisma.recipeItem.findFirst({
     where: {
       companyId,
-      marketplaceListingId: input.marketplaceListingId,
       ingredientId: input.ingredientId,
+      OR: [
+        ...(input.productId ? [{ productId: input.productId }] : []),
+        ...(input.marketplaceListingId ? [{ marketplaceListingId: input.marketplaceListingId }] : []),
+      ],
     },
   });
 
@@ -148,6 +260,10 @@ export async function upsertRecipeItem(
         quantityRequired: qty,
         unit: input.unit || ingredient.unit,
         notes: input.notes ?? existing.notes,
+        ...(input.productId && !existing.productId ? { productId: input.productId } : {}),
+        ...(input.marketplaceListingId && !existing.marketplaceListingId
+          ? { marketplaceListingId: input.marketplaceListingId }
+          : {}),
       },
       include: { ingredient: true },
     });
@@ -156,7 +272,7 @@ export async function upsertRecipeItem(
   return prisma.recipeItem.create({
     data: {
       companyId,
-      marketplaceListingId: input.marketplaceListingId,
+      marketplaceListingId: input.marketplaceListingId || null,
       productId: input.productId || null,
       ingredientId: input.ingredientId,
       quantityRequired: qty,
@@ -179,25 +295,46 @@ export async function deleteRecipeItem(companyId: string, recipeItemId: string) 
 }
 
 /**
- * Computes total ingredient deductions needed for an order's items.
+ * Computes total ingredient deductions needed for an order's items,
+ * converting recipe units to ingredient stock units when compatible.
  * Pure helper exported for unit testing as well as transactional execution.
  */
 export function computeRecipeDeductions(
   orderItems: Array<{ marketplaceListingId?: string | null; productId?: string | null; quantity: number }>,
-  recipes: Array<{ marketplaceListingId?: string | null; productId?: string | null; ingredientId: string; quantityRequired: number }>
+  recipes: Array<{
+    id?: string;
+    marketplaceListingId?: string | null;
+    productId?: string | null;
+    ingredientId: string;
+    quantityRequired: number;
+    unit?: string | null;
+    ingredient?: { unit?: string | null } | null;
+  }>
 ): Map<string, number> {
   const totals = new Map<string, number>();
 
   for (const item of orderItems) {
     const qty = Math.max(1, Number(item.quantity) || 1);
+    const seenIngredientsForItem = new Set<string>();
+
     const matchingRecipes = recipes.filter(
       (r) =>
-        (item.marketplaceListingId && r.marketplaceListingId === item.marketplaceListingId) ||
-        (item.productId && r.productId === item.productId)
+        (item.productId && r.productId === item.productId) ||
+        (item.marketplaceListingId && r.marketplaceListingId === item.marketplaceListingId)
     );
+
     for (const rec of matchingRecipes) {
+      // Prevent double-deduction if duplicate recipe rows exist for the same dish & ingredient
+      if (seenIngredientsForItem.has(rec.ingredientId)) continue;
+      seenIngredientsForItem.add(rec.ingredientId);
+
+      const convertedQty = convertIngredientQuantity(
+        rec.quantityRequired,
+        rec.unit,
+        rec.ingredient?.unit
+      );
       const prev = totals.get(rec.ingredientId) || 0;
-      totals.set(rec.ingredientId, prev + rec.quantityRequired * qty);
+      totals.set(rec.ingredientId, prev + convertedQty * qty);
     }
   }
 
@@ -244,6 +381,9 @@ export async function deductRecipeInventoryForOrder(
         ...(listingIds.length > 0 ? [{ marketplaceListingId: { in: listingIds } }] : []),
         ...(productIds.length > 0 ? [{ productId: { in: productIds } }] : []),
       ],
+    },
+    include: {
+      ingredient: { select: { unit: true } },
     },
   });
 
@@ -293,4 +433,76 @@ export async function deductRecipeInventoryForOrder(
   });
 
   return { deducted: true, ingredientsUpdated: deductions.size };
+}
+
+/**
+ * Idempotently restores ingredient stock when a previously deducted restaurant
+ * order is cancelled or voided.
+ */
+export async function restoreRecipeInventoryForOrder(
+  companyId: string,
+  orderId: string,
+  staffName?: string
+): Promise<{ restored: boolean; ingredientsUpdated: number }> {
+  const order = await prisma.customerOrder.findFirst({
+    where: { id: orderId, companyId },
+    select: { id: true, trackingNumber: true, inventoryDeducted: true },
+  });
+
+  if (!order || !order.inventoryDeducted) {
+    return { restored: false, ingredientsUpdated: 0 };
+  }
+
+  const saleLogs = await prisma.ingredientStockLog.findMany({
+    where: { companyId, orderId, changeType: "SALE_DEDUCTION" },
+  });
+
+  if (saleLogs.length === 0) {
+    return { restored: false, ingredientsUpdated: 0 };
+  }
+
+  let updatedCount = 0;
+
+  await prisma.$transaction(async (tx) => {
+    const claim = await tx.customerOrder.updateMany({
+      where: { id: orderId, companyId, inventoryDeducted: true },
+      data: { inventoryDeducted: false },
+    });
+    if (claim.count === 0) return;
+
+    for (const log of saleLogs) {
+      const restoreQty = Math.abs(Number(log.quantityDelta) || 0);
+      if (restoreQty <= 0) continue;
+
+      const ing = await tx.restaurantIngredient.findUnique({
+        where: { id: log.ingredientId },
+        select: { id: true, currentStock: true },
+      });
+      if (!ing) continue;
+
+      const stockBefore = ing.currentStock;
+      const stockAfter = stockBefore + restoreQty;
+
+      await tx.restaurantIngredient.update({
+        where: { id: ing.id },
+        data: { currentStock: stockAfter },
+      });
+      await tx.ingredientStockLog.create({
+        data: {
+          companyId,
+          ingredientId: ing.id,
+          orderId,
+          changeType: "ORDER_RESTORE",
+          quantityDelta: restoreQty,
+          stockBefore,
+          stockAfter,
+          reason: `Cancelled Order ${order.trackingNumber || order.id.slice(-6)}`,
+          staffName: staffName || "System",
+        },
+      });
+      updatedCount++;
+    }
+  });
+
+  return { restored: updatedCount > 0, ingredientsUpdated: updatedCount };
 }

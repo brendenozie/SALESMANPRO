@@ -16,21 +16,57 @@ export default async function RecipesPage({
   const company = await findCompanyCached(slug, "page");
   const companyId = company?.id || slug;
 
-  const listings = await prisma.marketplaceListings
-    .findMany({
-      where: { companyId },
-      select: { id: true, name: true, finalPrice: true, productId: true },
-      orderBy: { name: "asc" },
-      take: 250,
-    })
-    .catch(() => []);
+  const [products, standaloneListings] = await Promise.all([
+    prisma.product
+      .findMany({
+        where: { companyId },
+        select: {
+          id: true,
+          name: true,
+          finalPrice: true,
+          sellingPrice: true,
+          marketplaceListings: {
+            select: { id: true },
+            take: 1,
+          },
+        },
+        orderBy: { name: "asc" },
+        take: 250,
+      })
+      .catch(() => []),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId, productId: null },
+        select: { id: true, name: true, finalPrice: true, productId: true },
+        orderBy: { name: "asc" },
+        take: 100,
+      })
+      .catch(() => []),
+  ]);
+
+  const menuItems = [
+    ...products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      finalPrice: Number(p.finalPrice ?? p.sellingPrice) || 0,
+      productId: p.id,
+      marketplaceListingId: p.marketplaceListings?.[0]?.id || null,
+    })),
+    ...standaloneListings.map((l) => ({
+      id: l.id,
+      name: l.name,
+      finalPrice: Number(l.finalPrice) || 0,
+      productId: null,
+      marketplaceListingId: l.id,
+    })),
+  ];
 
   return (
     <RecipesInventoryClient
       companyId={companyId}
       companyName={company?.name || "Restaurant"}
       currency={company?.currency || "KES"}
-      menuItems={listings}
+      menuItems={menuItems}
     />
   );
 }

@@ -29,6 +29,11 @@ const createProductSchema = z.object({
   isDiscounted: z.boolean().optional(),
   isFeatured: z.boolean().default(false),
   ingredients: z.string().optional().nullable(),
+  option: z.array(z.object({
+    category: z.string().min(1),
+    name: z.string().min(1),
+    extraPrice: z.coerce.number().min(0).default(0),
+  })).optional(),
   publishToMarketplace: z.boolean().default(false),
 });
 
@@ -163,6 +168,7 @@ export const POST = withApiHandler(
       isDiscounted,
       isFeatured,
       ingredients,
+      option,
       publishToMarketplace,
     } = parsed.data;
 
@@ -208,6 +214,7 @@ export const POST = withApiHandler(
         isFlashDeal,
         isNewArrival,
         isDiscounted: isDiscounted ?? discount > 0,
+        option: option || [],
         isFeatured,
         ingredients: ingredients || null,
         model: null,

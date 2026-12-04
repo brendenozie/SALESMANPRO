@@ -74,6 +74,6 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   );
 }
 
-export const GET = withApiHandler(handleGetListings);
+export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true });
 
 

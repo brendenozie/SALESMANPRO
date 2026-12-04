@@ -34,6 +34,9 @@ async function handleGetListing(req: Request, context: HandlerContext) {
   if (!listing) {
     return formatResponse(false, null, "Listing not found", 404);
   }
+  if (listing.companyId && context.companyId && listing.companyId !== context.companyId) {
+    return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
+  }
 
   return formatResponse(true, listing, "Listing fetched successfully", 200);
 }
@@ -49,6 +52,9 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
   const existing = await prisma.marketplaceListings.findUnique({ where: { id } });
   if (!existing) {
     return formatResponse(false, null, "Listing not found", 404);
+  }
+  if (existing.companyId && companyId && existing.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
@@ -117,6 +123,9 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
   if (!existing) {
     return formatResponse(false, null, "Listing not found", 404);
   }
+  if (existing.companyId && context.companyId && existing.companyId !== context.companyId) {
+    return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
+  }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
   if (existing.companyId) {
@@ -179,7 +188,7 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
   return formatResponse(true, null, "Listing permanently removed", 200);
 }
 
-export const GET = withApiHandler(handleGetListing);
-export const PATCH = withApiHandler(handleUpdateListing);
-export const PUT = withApiHandler(handleUpdateListing);
-export const DELETE = withApiHandler(handleDeleteListing);
+export const GET = withApiHandler(handleGetListing, { requireAuth: true, requireTenant: true });
+export const PATCH = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDeleteListing, { requireAuth: true, requireTenant: true });

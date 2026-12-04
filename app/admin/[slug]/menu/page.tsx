@@ -1,131 +1,120 @@
-// app/admin/[slug]/menu/page.tsx
 import React from "react";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { getStoreCategoriesByCompanyId } from "@/lib/store-category-service";
 import MenuClient from "./MenuClient";
-import { MarketListingForm, IStoreCategory } from "@/types/typings";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-// Define types based on your Prisma schema
-// export type ProductCategory = {
-//   id: string;
-//   name: string;
-//   slug: string;
-//   description: string;
-//   image: string | null;
-//   sortOrder: number;
-//   visible: boolean;
-//   companyId: string | null;
-// };
-
-// export type Product = {
-//   id: string;
-//   name: string;
-//   description: string | null;
-//   images: { url: string }[]; // Assuming images are stored as JSON array of objects with a 'url' key
-//   video: string | null;
-//   tags: string[];
-//   productCategoryId: string | null;
-//   category: { name: string } | null; // Include category name for display
-//   costPrice: number;
-//   salesPrice: number;
-//   finalPrice: number;
-//   discount: number | null;
-//   isAvailable: boolean;
-//   isOnOffer: boolean;
-//   isFlashDeal: boolean;
-//   isNewArrival: boolean;
-//   isDiscounted: boolean;
-//   isFeatured: boolean;
-//   ingredients: string | null;
-//   createdAt: string;
-//   updatedAt: string;
-// };
+export const dynamic = "force-dynamic";
 
 interface PageProps {
-  params:Promise<{ slug: string }>
-}
-
-interface PaginatedListings {
-  meta: {
-    companyId:     string;
-    totalItems:    number;
-    totalPages:    number;
-    currentPage:   number;
-    perPage:       number;
-  };
-  results: MarketListingForm[];
+  params: Promise<{ slug: string }>;
 }
 
 /**
- * Server Component: Fetches menu categories and products for a specific restaurant.
+ * Server Component: Fetches menu categories, products (authoritative catalog),
+ * marketplace publication status, and recipe availability for a restaurant.
  */
 export default async function MenuPage({ params }: PageProps) {
-    const { slug }  = await params;
-    const cookieHeader = (await cookies()).toString();
-  
-    let productsData: MarketListingForm[] = [];
-    let categoriesData: IStoreCategory[] = [];
-    
-      const session = await getAuthSession();
-    
-      // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-      const identifier = slug || session?.user?.id || '';
-    
-      // 2. Retrieve the memoized company data (no extra DB cost)
-      const company = await findCompanyCached(identifier, "page");
-    
-      if (!company) {
-        return <div>Company not found</div>;
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || (session?.user as any)?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return (
+      <div className="p-8 text-center text-slate-500 dark:text-slate-400">
+        Company not found
+      </div>
+    );
+  }
+
+  const companyId = company.id;
+
+  const [productsRaw, categoriesData, recipesRaw, outIngredientsRaw] = await Promise.all([
+    prisma.product
+      .findMany({
+        where: { companyId },
+        include: {
+          productCategory: { select: { id: true, name: true } },
+          marketplaceListings: {
+            select: { id: true, isAvailable: true, finalPrice: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 300,
+      })
+      .catch(() => []),
+    getStoreCategoriesByCompanyId(companyId).catch(() => []),
+    prisma.recipeItem
+      .findMany({
+        where: { companyId },
+        select: { productId: true, marketplaceListingId: true, ingredientId: true },
+      })
+      .catch(() => []),
+    prisma.restaurantIngredient
+      .findMany({
+        where: { companyId, isActive: true, currentStock: { lte: 0 } },
+        select: { id: true },
+      })
+      .catch(() => []),
+  ]);
+
+  const outIngSet = new Set(outIngredientsRaw.map((i) => i.id));
+  const recipeCountMap: Record<string, number> = {};
+  const missingStockSet = new Set<string>();
+
+  for (const r of recipesRaw) {
+    const keys = [r.productId, r.marketplaceListingId].filter(Boolean) as string[];
+    for (const k of keys) {
+      recipeCountMap[k] = (recipeCountMap[k] || 0) + 1;
+      if (outIngSet.has(r.ingredientId)) {
+        missingStockSet.add(k);
       }
-    
-      // Use the actual database ID for your API calls, ensuring consistency
-      const companyId = company.id;
-  
-    try {
-      const res = await fetch(
-        `${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}`,
-        { next: { revalidate: 60 }, headers: { cookie: cookieHeader } }
-      );
-  
-      if (res.ok) {
-        
-        let menuRes = await res.json();   
-        // console.log("Fetched marketplace products data:", menuRes);
-        productsData = menuRes.data.results.map((product: any) => ({
-          ...product,
-          createdAt: product.createdAt ? new Date(product.createdAt).toISOString() : null,
-          updatedAt: product.updatedAt ? new Date(product.updatedAt).toISOString() : null,
-        })) as MarketListingForm[];
-        
-      } else {
-        // console.error(
-        //   "[ClientInventoryPage] Failed to fetch marketplace products:",
-        //   res.status,
-        //   res.statusText
-        // );
-      }
-  
-      
-      // Fetch all categories for this company
-      const categoriesRes = await fetch(
-        `${apiBaseUrl}/admin/get-store-categories?companyId=${encodeURIComponent(
-          companyId
-        )}`,
-        { next: { revalidate: 60 }, headers: { cookie: cookieHeader } }
-      );
-      if (categoriesRes.ok) {
-          let catRes = await categoriesRes.json();
-          // console.log("Fetched categories data:", catRes);
-          const categoriesJson: { InfoResponse: any; results: IStoreCategory[] } = catRes.data;
-          categoriesData = categoriesJson.results;
-        };
-        
-    } catch (err: any) {
-      // console.error("[ClientInventoryPage] Error fetching marketplace products:", err.message);
     }
-  
-  return <MenuClient categoriesData={categoriesData} productsData={productsData} companyId={companyId} />;
+  }
+
+  const productsData = productsRaw.map((p: any) => {
+    const listing = p.marketplaceListings?.[0] || null;
+    const recipeCount =
+      (recipeCountMap[p.id] || 0) + (listing ? recipeCountMap[listing.id] || 0 : 0);
+    const hasOutOfStockIngredient =
+      missingStockSet.has(p.id) || (listing ? missingStockSet.has(listing.id) : false);
+
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description || "",
+      images: Array.isArray(p.images) ? p.images : [],
+      productCategoryId: p.productCategoryId || "",
+      categoryName: p.productCategory?.name || p.category || "Uncategorized",
+      costPrice: Number(p.costPrice) || 0,
+      sellingPrice: Number(p.sellingPrice) || 0,
+      finalPrice: Number(p.finalPrice ?? p.sellingPrice) || 0,
+      discount: Number(p.discount) || 0,
+      isAvailable: Boolean(p.isAvailable),
+      isOnOffer: Boolean(p.isOnOffer),
+      isFeatured: Boolean(p.isFeatured),
+      ingredients: p.ingredients || "",
+      option: Array.isArray(p.option) ? p.option : [],
+      marketplaceListingId: listing?.id || null,
+      isPublishedToMarketplace: Boolean(listing),
+      recipeCount,
+      hasOutOfStockIngredient,
+      createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
+      updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : null,
+    };
+  });
+
+  const serializedCategories = JSON.parse(JSON.stringify(categoriesData));
+
+  return (
+    <MenuClient
+      categoriesData={serializedCategories}
+      productsData={productsData}
+      companyId={companyId}
+      slug={company.slug || slug}
+      currency={company.currency || "KES"}
+    />
+  );
 }

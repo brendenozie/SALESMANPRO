@@ -13,7 +13,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { unifiedOrderSchema } from "../lib/orders/orderSchemas";
 import { hasTimeOverlap } from "../lib/pos/restaurantReservationService";
-import { computeRecipeDeductions } from "../lib/pos/restaurantInventoryService";
+import {
+  computeRecipeDeductions,
+  convertIngredientQuantity,
+} from "../lib/pos/restaurantInventoryService";
 
 function check(name: string, fn: () => void) {
   try {
@@ -84,6 +87,9 @@ const protectedRoutes = [
   "app/api/pos/restaurant/reservations/route.ts",
   "app/api/pos/restaurant/ingredients/route.ts",
   "app/api/pos/restaurant/recipes/route.ts",
+  "app/api/admin/my-market-place/route.ts",
+  "app/api/admin/my-market-place/[id]/route.ts",
+  "app/api/admin/my-market-place/bulk-create/route.ts",
 ];
 
 for (const relPath of protectedRoutes) {
@@ -207,6 +213,65 @@ check("RestaurantDishDetail and restaurent/products do not render hardcoded snea
     "utf8"
   );
   assert.ok(!productsPage.includes("mockProducts"), "Still falls back to Nike mockProducts");
+});
+
+console.log("\n▶ 6. Unit Conversion, Deduplication & Global Theme Checks:");
+check("convertIngredientQuantity converts g<->kg and ml<->L accurately", () => {
+  assert.equal(convertIngredientQuantity(250, "g", "kg"), 0.25);
+  assert.equal(convertIngredientQuantity(1.5, "L", "ml"), 1500);
+  assert.equal(convertIngredientQuantity(2, "pcs", "pcs"), 2);
+});
+
+check("computeRecipeDeductions converts units and avoids double deduction", () => {
+  const deductions = computeRecipeDeductions(
+    [{ productId: "prod_1", marketplaceListingId: "list_1", quantity: 2 }],
+    [
+      {
+        productId: "prod_1",
+        marketplaceListingId: "list_1",
+        ingredientId: "ing_chicken",
+        quantityRequired: 150,
+        unit: "g",
+        ingredient: { unit: "kg" },
+      },
+      // Duplicate row for same dish + ingredient should not double-deduct
+      {
+        productId: "prod_1",
+        ingredientId: "ing_chicken",
+        quantityRequired: 150,
+        unit: "g",
+        ingredient: { unit: "kg" },
+      },
+    ]
+  );
+  assert.equal(deductions.get("ing_chicken"), 0.3);
+});
+
+check("Restaurant admin pages follow global light/dark theme without local toggles", () => {
+  const dashboard = fs.readFileSync(
+    path.join(ROOT, "components/admin/RestaurantDashboardClient.tsx"),
+    "utf8"
+  );
+  assert.ok(dashboard.includes("dark:bg-slate-950"), "Dashboard missing dark mode classes");
+  assert.ok(dashboard.includes("useTheme"), "Dashboard missing global useTheme");
+
+  const menuClient = fs.readFileSync(
+    path.join(ROOT, "app/admin/[slug]/menu/MenuClient.tsx"),
+    "utf8"
+  );
+  assert.ok(menuClient.includes("dark:bg-slate-950"), "MenuClient missing dark mode classes");
+
+  const labelStudio = fs.readFileSync(
+    path.join(ROOT, "app/admin/[slug]/inventory/labels/BarcodeLabelStudioClient.tsx"),
+    "utf8"
+  );
+  assert.ok(!labelStudio.includes("setDarkMode"), "BarcodeLabelStudioClient still has local theme toggle");
+
+  const stockTransfer = fs.readFileSync(
+    path.join(ROOT, "app/admin/[slug]/inventory/stock-transfer/StockTransferClient.tsx"),
+    "utf8"
+  );
+  assert.ok(!stockTransfer.includes("setDarkMode"), "StockTransferClient still has local theme toggle");
 });
 
 console.log("\n==================================================================");

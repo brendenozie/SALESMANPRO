@@ -19,8 +19,9 @@ async function handleGetRecipes(req: Request, context: HandlerContext) {
   }
   const { searchParams } = new URL(req.url);
   const marketplaceListingId = searchParams.get("marketplaceListingId") || undefined;
+  const productId = searchParams.get("productId") || undefined;
 
-  const recipes = await listRecipes(companyId, marketplaceListingId);
+  const recipes = await listRecipes(companyId, marketplaceListingId, productId);
   return formatResponse(true, recipes, "Recipes retrieved", 200);
 }
 
@@ -34,11 +35,11 @@ async function handlePostRecipe(req: Request, context: HandlerContext) {
   const body = parsedBody.data as any;
   const { marketplaceListingId, productId, ingredientId, quantityRequired, unit, notes } = body;
 
-  if (!marketplaceListingId || !ingredientId || !quantityRequired) {
+  if ((!marketplaceListingId && !productId) || !ingredientId || !quantityRequired) {
     return formatResponse(
       false,
       null,
-      "marketplaceListingId, ingredientId, and quantityRequired are required",
+      "productId or marketplaceListingId, ingredientId, and quantityRequired are required",
       400
     );
   }

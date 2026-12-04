@@ -501,6 +501,7 @@ async function handleDelete(
 
   try {
     let listing: any = {};
+    let archivedInsteadOfDeleted = false;
     await prisma.$transaction(async (tx) => {
       const existing = await tx.marketplaceListings.findFirst({
         where: { id: String(id), companyId },
@@ -508,6 +509,20 @@ async function handleDelete(
 
       if (!existing) {
         throw new Error("Marketplace listing not found or unauthorized");
+      }
+
+      const orderItemCount = await tx.orderItem.count({
+        where: { marketplaceListingId: String(id) },
+      });
+
+      if (orderItemCount > 0) {
+        archivedInsteadOfDeleted = true;
+        listing = await tx.marketplaceListings.update({
+          where: { id: String(id) },
+          data: { isAvailable: false, status: "INACTIVE" },
+          select: { company: true },
+        });
+        return;
       }
 
       listing = await tx.marketplaceListings.delete({
@@ -535,8 +550,10 @@ async function handleDelete(
 
     return formatResponse(
       true,
-      null,
-      "Marketplace listing deleted successfully.",
+      { archived: archivedInsteadOfDeleted },
+      archivedInsteadOfDeleted
+        ? "Listing has historical orders and was unpublished (marked unavailable) to preserve order history."
+        : "Marketplace listing deleted successfully.",
       200,
     );
   } catch (err: any) {

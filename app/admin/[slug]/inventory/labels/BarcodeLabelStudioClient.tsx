@@ -152,7 +152,6 @@ export default function BarcodeLabelStudioClient({
   const [isPrinting, setIsPrinting] = useState(false);
   const [printSuccess, setPrintSuccess] = useState(false);
   const [qrCodeDataUrls, setQrCodeDataUrls] = useState<Record<string, string>>({});
-  const [darkMode, setDarkMode] = useState(true);
 
   // Fetch core Inventory Products connected with physical inventory & Ghuba marketplace status
   useEffect(() => {
@@ -574,7 +573,7 @@ export default function BarcodeLabelStudioClient({
   const previewQrUrl = previewItem ? qrCodeDataUrls[previewItem.id] : "";
 
   return (
-    <div className={`${darkMode ? "dark" : ""} min-h-screen font-sans select-none transition-colors duration-200`}>
+    <div className="min-h-screen font-sans select-none transition-colors duration-200">
       <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 p-4 md:p-6 space-y-6">
         
         {/* Top Header */}
@@ -601,15 +600,6 @@ export default function BarcodeLabelStudioClient({
                 <CheckCircleIcon className="w-4 h-4" /> Dispatched to Printer!
               </div>
             )}
-
-            {/* Theme Toggle */}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition shadow-sm"
-              title="Toggle Theme"
-            >
-              {darkMode ? <SunIcon className="w-4 h-4 text-amber-400" /> : <MoonIcon className="w-4 h-4 text-indigo-600" />}
-            </button>
 
             <button
               onClick={handlePrintLabels}
