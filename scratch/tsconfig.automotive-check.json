@@ -3,10 +3,12 @@
   "include": [
     "../lib/multi-vertical-dashboard-service.ts",
     "../lib/rbac/routePolicies.ts",
+    "../lib/whatsapp/outbound.ts",
     "../components/admin/AutomotiveDashboardClient.tsx",
     "../components/admin/Automotive2DashboardClient.tsx",
     "../components/admin/AutomotiveStoreDashboardClient.tsx",
     "../components/dashboard/DirectPayLinkModal.tsx",
+    "../components/AddToProductMarketModal.tsx",
     "../app/admin/[slug]/vehicles/VehicleManagementClient.tsx",
     "../app/admin/[slug]/showings/ShowingsClient.tsx",
     "../app/admin/[slug]/showings/ShowingFormModal.tsx",
@@ -22,6 +24,10 @@
     "../app/api/admin/automotive/margins/route.ts",
     "../app/api/admin/automotive/recon/route.ts",
     "../app/api/admin/automotive/service-reminder/route.ts",
+    "../app/api/admin/automotive/trade-ins/route.ts",
+    "../app/api/admin/automotive/financing/route.ts",
+    "../app/api/admin/automotive/vin-decode/route.ts",
+    "../app/api/admin/showings/route.ts",
     "../app/api/admin/offers/route.ts",
     "../app/api/admin/offers/[offerId]/route.ts",
     "../tests/automotive-system.test.ts"

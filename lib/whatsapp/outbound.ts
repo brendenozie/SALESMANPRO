@@ -140,3 +140,49 @@ export async function sendOutboundProspectWhatsApp(params: {
   }
 }
 
+/**
+ * Best-effort, non-blocking tenant WhatsApp notification helper for Automotive
+ * test-drive confirmations and service retention reminders.
+ */
+export async function sendTenantWhatsAppNotification(params: {
+  companyId: string;
+  to?: string | null;
+  text: string;
+}): Promise<{ sent: boolean; reason?: string; messageId?: string }> {
+  try {
+    if (!params.to) return { sent: false, reason: "no_phone" };
+    const { normalizePhoneNumber } = await import("@/lib/whatsapp/normalizePhone");
+    const normalizedPhone = normalizePhoneNumber(params.to);
+    if (!normalizedPhone) return { sent: false, reason: "invalid_phone" };
+
+    const account = await prisma.whatsAppAccount.findFirst({
+      where: { companyId: params.companyId, isActive: true },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!account || !account.phoneNumberId) {
+      return { sent: false, reason: "whatsapp_not_connected" };
+    }
+
+    const accessToken = decryptWhatsAppAccessToken(account);
+    if (!accessToken) {
+      return { sent: false, reason: "missing_access_token" };
+    }
+
+    const client = new MetaWhatsAppClient({
+      accessToken,
+      phoneNumberId: account.phoneNumberId,
+    });
+
+    const res = await client.sendTextMessage({
+      to: normalizedPhone,
+      body: params.text,
+    });
+
+    return { sent: true, messageId: res?.messages?.[0]?.id };
+  } catch (err: any) {
+    console.warn("[TENANT_WHATSAPP_NOTIFY_SKIPPED]", err?.message || err);
+    return { sent: false, reason: "dispatch_failed" };
+  }
+}
+
+

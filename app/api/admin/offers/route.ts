@@ -11,7 +11,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
 
-async function resolvePublicCompany(idOrSlug: string): Promise<{ id: string; userId: string } | null> {
+async function resolvePublicCompany(idOrSlug: string): Promise<{ id: string; userId: string | null } | null> {
   if (isValidObjectId(idOrSlug)) {
     return prisma.company.findUnique({ where: { id: idOrSlug }, select: { id: true, userId: true } });
   }
@@ -107,8 +107,8 @@ async function handlePostOffer(request: Request) {
     handoverChecklist,
   } = body;
 
-  const clientId = rawClientId || (session?.user as any)?.id || undefined;
-  const clientName = rawClientName || session?.user?.name || undefined;
+  let clientId = rawClientId || (session?.user as any)?.id || undefined;
+  let clientName = rawClientName || session?.user?.name || undefined;
   const clientEmail = rawClientEmail || session?.user?.email || undefined;
 
   if (!rawCompanyId || !propertyId || offerAmount === undefined) {
@@ -175,7 +175,7 @@ async function handlePostOffer(request: Request) {
       agentId = property.sellerId;
     } else {
       const companyUser = await prisma.user.findFirst({
-        where: { companyId, role: { in: ["ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"] } },
+        where: { companyId, role: { in: ["ADMIN", "STAFF", "AGENT"] } },
         select: { id: true, name: true },
       });
       agentId = companyUser?.id || company.userId;

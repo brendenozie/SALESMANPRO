@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
+import { sendTenantWhatsAppNotification } from "@/lib/whatsapp/outbound";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -62,6 +63,7 @@ async function createShowing(req: Request) {
       propertyName,
       clientId: rawClientId,
       clientName: rawClientName,
+      clientPhone: rawClientPhone,
       agentId,
       agentName,
       dateTime,
@@ -163,6 +165,14 @@ async function createShowing(req: Request) {
       await cacheDel(`tenant:${companyId}:showings:*`);
       await cacheDel(`admin:showings:*`);
     } catch (e) { }
+
+    if (rawClientPhone && safeStatus === ShowingStatus.Scheduled) {
+      void sendTenantWhatsAppNotification({
+        companyId,
+        to: String(rawClientPhone),
+        text: `Hello ${clientName}, your test drive / viewing for ${propertyName} is confirmed for ${requestedTime.toLocaleString()}.`,
+      }).catch(() => {});
+    }
 
     return formatResponse(true, newShowing, "Showing created successfully", 201);
   } catch (error: any) {

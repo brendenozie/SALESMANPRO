@@ -3,6 +3,7 @@ import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { sendTenantWhatsAppNotification } from "@/lib/whatsapp/outbound";
 
 const reminderSchema = z.object({
   listingId: objectIdSchema,
@@ -67,7 +68,7 @@ export const POST = withApiHandler(
           data: {
             userId: context.user!.id,
             action: "SERVICE_RETENTION_REMINDER",
-            metadata: {
+            details: JSON.stringify({
               companyId,
               entityType: "marketplaceListings",
               entityId: listing.id,
@@ -76,15 +77,21 @@ export const POST = withApiHandler(
               customerPhone: targetPhone,
               dueDate: dueDate.toISOString(),
               taskId: task?.id || null,
-            },
+            }),
           },
         })
         .catch(() => null);
 
+      const whatsappResult = await sendTenantWhatsAppNotification({
+        companyId,
+        to: targetPhone,
+        text: `Hello ${targetCustomer}, your ${label} for ${listing.name} is scheduled for ${dueDate.toLocaleDateString()}. Reply to confirm or reschedule your service bay slot.`,
+      });
+
       return NextResponse.json({
         success: true,
-        message: `Service retention reminder scheduled for ${dueDate.toLocaleDateString()}.`,
-        data: { listing: updatedListing, task },
+        message: `Service retention reminder scheduled for ${dueDate.toLocaleDateString()}${whatsappResult.sent ? " (WhatsApp sent)" : ""}.`,
+        data: { listing: updatedListing, task, whatsapp: whatsappResult },
       });
     } catch (error: any) {
       console.error("[AUTOMOTIVE_SERVICE_REMINDER_POST_ERROR]", error);

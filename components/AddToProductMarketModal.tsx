@@ -696,6 +696,8 @@ export default function ProductMarketModal({
   const [ebooks, setBooks] = useState<UnifiedMediaItem[]>([]);
   const [step, setStep] = useState<number>(1);
   const [loading, setLoading] = useState(false);
+  const [vinLookupBusy, setVinLookupBusy] = useState(false);
+  const [vinLookupMessage, setVinLookupMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Sync unified media state when formData changes
@@ -1226,6 +1228,73 @@ export default function ProductMarketModal({
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm resize-none"
               />
             </div>
+
+            {(() => {
+              const catLabel = String(
+                (formData.category as any)?.displayName || (formData.category as any)?.name || formData.subCategoryName || "",
+              ).toLowerCase();
+              const isAuto =
+                catLabel.includes("vehicle") ||
+                catLabel.includes("car") ||
+                catLabel.includes("auto") ||
+                catLabel.includes("motor") ||
+                catLabel.includes("truck") ||
+                Boolean(formData.make || formData.vin);
+              if (!isAuto) return null;
+              return (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input
+                      type="text"
+                      value={formData.vin || ""}
+                      onChange={(e) => updateField("vin", e.target.value.toUpperCase())}
+                      placeholder="Enter 17-char VIN or Registration Plate to auto-fill..."
+                      className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={vinLookupBusy || !formData.vin || formData.vin.trim().length < 4}
+                      onClick={async () => {
+                        setVinLookupBusy(true);
+                        setVinLookupMessage(null);
+                        try {
+                          const res = await fetch(
+                            `/api/admin/automotive/vin-decode?vin=${encodeURIComponent(formData.vin || "")}`,
+                            { credentials: "include" },
+                          );
+                          const json = await res.json().catch(() => ({}));
+                          const specs = json?.data?.specs;
+                          if (res.ok && json?.data?.found && specs) {
+                            if (specs.make) updateField("make", specs.make);
+                            if (specs.model) updateField("model", specs.model);
+                            if (specs.year) updateField("year", specs.year);
+                            if (specs.fuelType) updateField("fuelType" as any, specs.fuelType);
+                            if (specs.transmission) updateField("transmission", specs.transmission);
+                            if (specs.drivetrain) updateField("drivetrain" as any, specs.drivetrain);
+                            if (specs.engineSize) updateField("engineSize", specs.engineSize);
+                            if (specs.type) updateField("type", specs.type);
+                            if (specs.trim) updateField("trim" as any, specs.trim);
+                            setVinLookupMessage(`Auto-filled from ${json.data.source === "NHTSA_VPIC" ? "NHTSA VIN Registry" : "Dealership History"}.`);
+                          } else {
+                            setVinLookupMessage("No automatic match found; enter specs manually below.");
+                          }
+                        } catch {
+                          setVinLookupMessage("Lookup unavailable; enter specs manually below.");
+                        } finally {
+                          setVinLookupBusy(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {vinLookupBusy ? "Decoding..." : "Auto-Fill Specs"}
+                    </button>
+                  </div>
+                  {vinLookupMessage && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">{vinLookupMessage}</p>
+                  )}
+                </div>
+              );
+            })()}
 
             <DynamicCategoryAttributesForm
               category={(formData.category as any)?.displayName || (formData.category as any)?.name || ""}

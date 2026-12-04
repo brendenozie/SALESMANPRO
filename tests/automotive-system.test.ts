@@ -230,6 +230,41 @@ function run() {
     "InquiriesClient must support one-click test drive and offer conversions"
   );
 
+  // 10. Next-Level Enhancements: Trade-Ins, Financing, WhatsApp Reminders & VIN Auto-Fill
+  const tradeInApi = read("app/api/admin/automotive/trade-ins/route.ts");
+  assert(
+    tradeInApi.includes("withApiHandler") && tradeInApi.includes("requireTenant: true") && tradeInApi.includes("tradeInAppraisal"),
+    "automotive/trade-ins must be tenant-scoped and use tradeInAppraisal"
+  );
+
+  const financingApi = read("app/api/admin/automotive/financing/route.ts");
+  assert(
+    financingApi.includes("withApiHandler") && financingApi.includes("requireTenant: true") && financingApi.includes("financingApplication"),
+    "automotive/financing must be tenant-scoped and use financingApplication"
+  );
+
+  const vinApi = read("app/api/admin/automotive/vin-decode/route.ts");
+  assert(
+    vinApi.includes("withApiHandler") && vinApi.includes("requireTenant: true") && vinApi.includes("vpic.nhtsa.dot.gov"),
+    "automotive/vin-decode must be tenant-scoped and support NHTSA vPIC decoding"
+  );
+
+  assert(
+    offersClient.includes("Trade-In Appraisals") && offersClient.includes("Financing Queue"),
+    "OffersClient must expose dedicated Trade-In and Financing Deal Desk tabs"
+  );
+
+  assert(
+    reminderApi.includes("sendTenantWhatsAppNotification"),
+    "automotive/service-reminder must dispatch non-blocking WhatsApp retention notifications"
+  );
+
+  const addModal = read("components/AddToProductMarketModal.tsx");
+  assert(
+    addModal.includes("/api/admin/automotive/vin-decode") && addModal.includes("Auto-Fill Specs"),
+    "AddToProductMarketModal must support VIN/Plate auto-fill"
+  );
+
   console.log("✅ All automotive system audit & repair checks passed.");
 }
 

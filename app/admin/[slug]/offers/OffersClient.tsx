@@ -87,6 +87,32 @@ export default function OffersClient({ adminSlug }: Props) {
   });
   const [handoverSubmitting, setHandoverSubmitting] = useState(false);
 
+  // Deal Desk Sub-queues: Trade-In Appraisals & Financing Applications
+  const [activeDeskTab, setActiveDeskTab] = useState<'DEALS' | 'TRADE_INS' | 'FINANCING'>('DEALS');
+  const [tradeIns, setTradeIns] = useState<any[]>([]);
+  const [financingApps, setFinancingApps] = useState<any[]>([]);
+  const [showTradeInForm, setShowTradeInForm] = useState(false);
+  const [showFinancingForm, setShowFinancingForm] = useState(false);
+  const [tradeInDraft, setTradeInDraft] = useState({
+    clientName: '',
+    clientPhone: '',
+    vehicleMake: '',
+    vehicleModel: '',
+    vehicleYear: new Date().getFullYear(),
+    registrationNo: '',
+    mileageKm: 0,
+    condition: 'Good',
+    appraisedValue: 0,
+  });
+  const [financingDraft, setFinancingDraft] = useState({
+    applicantName: '',
+    applicantPhone: '',
+    lenderName: '',
+    requestedAmount: 0,
+    depositAmount: 0,
+    tenureMonths: 36,
+  });
+
   const fetchOffers = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -108,9 +134,27 @@ export default function OffersClient({ adminSlug }: Props) {
     }
   }, [adminSlug, apiBaseUrl]);
 
+  const fetchQueues = useCallback(async () => {
+    try {
+      const [tRes, fRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/admin/automotive/trade-ins`, { credentials: 'include' }),
+        fetch(`${apiBaseUrl}/admin/automotive/financing`, { credentials: 'include' }),
+      ]);
+      if (tRes.ok) {
+        const tJson = await tRes.json().catch(() => ({}));
+        setTradeIns(tJson?.data?.results || []);
+      }
+      if (fRes.ok) {
+        const fJson = await fRes.json().catch(() => ({}));
+        setFinancingApps(fJson?.data?.results || []);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     fetchOffers();
-  }, [fetchOffers]);
+    fetchQueues();
+  }, [fetchOffers, fetchQueues]);
 
   useEffect(() => {
     if (searchParams?.get('new') === '1') {
@@ -343,23 +387,64 @@ export default function OffersClient({ adminSlug }: Props) {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-4">
         <div className="flex flex-col">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight flex items-center">
             <DocumentTextIcon className="h-9 w-9 text-emerald-600 dark:text-emerald-400 mr-3" />
-            Offers &amp; Contracts
+            Deal Desk &amp; Contracts
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
-            Track and manage all vehicle/listing offers, reservations, and sales contracts.
+            Manage vehicle offers, trade-in appraisals, financing approvals, and delivery handovers.
           </p>
         </div>
-        <button
-          onClick={handleCreateNewOffer} // Use button to open modal
-          className="inline-flex items-center px-5 py-2.5 border border-transparent text-sm font-semibold rounded-xl shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
-        >
-          <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
-          Create New Offer
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {activeDeskTab === 'TRADE_INS' ? (
+            <button
+              onClick={() => setShowTradeInForm((v) => !v)}
+              className="inline-flex items-center px-5 py-2.5 text-sm font-semibold rounded-xl shadow-sm text-white bg-amber-600 hover:bg-amber-700 transition-colors"
+            >
+              <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" />
+              New Trade-In Appraisal
+            </button>
+          ) : activeDeskTab === 'FINANCING' ? (
+            <button
+              onClick={() => setShowFinancingForm((v) => !v)}
+              className="inline-flex items-center px-5 py-2.5 text-sm font-semibold rounded-xl shadow-sm text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+            >
+              <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" />
+              New Financing Application
+            </button>
+          ) : (
+            <button
+              onClick={handleCreateNewOffer}
+              className="inline-flex items-center px-5 py-2.5 border border-transparent text-sm font-semibold rounded-xl shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
+            >
+              <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
+              Create New Offer
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Deal Desk Queue Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        {[
+          { key: 'DEALS' as const, label: `Deals & Contracts (${offers.length})` },
+          { key: 'TRADE_INS' as const, label: `Trade-In Appraisals (${tradeIns.length})` },
+          { key: 'FINANCING' as const, label: `Financing Queue (${financingApps.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveDeskTab(tab.key)}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeDeskTab === tab.key
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Loading and Error Indicators */}
@@ -387,8 +472,242 @@ export default function OffersClient({ adminSlug }: Props) {
         </div>
       )}
 
+      {/* Trade-In Appraisals Queue */}
+      {activeDeskTab === 'TRADE_INS' && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          {showTradeInForm && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await fetch(`${apiBaseUrl}/admin/automotive/trade-ins`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify(tradeInDraft),
+                });
+                if (res.ok) {
+                  setShowTradeInForm(false);
+                  await fetchQueues();
+                } else {
+                  const err = await res.json().catch(() => ({}));
+                  setError(err.message || 'Failed to save trade-in appraisal.');
+                }
+              }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Client Name *"
+                value={tradeInDraft.clientName}
+                onChange={(e) => setTradeInDraft({ ...tradeInDraft, clientName: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Vehicle Make *"
+                value={tradeInDraft.vehicleMake}
+                onChange={(e) => setTradeInDraft({ ...tradeInDraft, vehicleMake: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Vehicle Model *"
+                value={tradeInDraft.vehicleModel}
+                onChange={(e) => setTradeInDraft({ ...tradeInDraft, vehicleModel: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Registration Plate"
+                value={tradeInDraft.registrationNo}
+                onChange={(e) => setTradeInDraft({ ...tradeInDraft, registrationNo: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Appraised Value"
+                value={tradeInDraft.appraisedValue}
+                onChange={(e) => setTradeInDraft({ ...tradeInDraft, appraisedValue: parseFloat(e.target.value) || 0 })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <button type="submit" className="rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm px-4 py-2">
+                Save Appraisal
+              </button>
+            </form>
+          )}
+          {tradeIns.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400 py-10 text-center">No trade-in appraisals recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/60">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Client</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Trade-In Vehicle</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Appraised Value</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {tradeIns.map((t) => (
+                    <tr key={t.id}>
+                      <td className="px-4 py-3 font-semibold">{t.clientName}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {t.vehicleMake} {t.vehicleModel} {t.vehicleYear || ''} {t.registrationNo ? `• ${t.registrationNo}` : ''}
+                      </td>
+                      <td className="px-4 py-3 font-bold">{formatPrice(t.appraisedValue || 0)}</td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={t.status}
+                          onChange={async (e) => {
+                            await fetch(`${apiBaseUrl}/admin/automotive/trade-ins`, {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ id: t.id, status: e.target.value }),
+                            });
+                            await fetchQueues();
+                          }}
+                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs font-bold"
+                        >
+                          <option value="PENDING">PENDING</option>
+                          <option value="APPROVED">APPROVED</option>
+                          <option value="APPLIED">APPLIED</option>
+                          <option value="DECLINED">DECLINED</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Financing Applications Queue */}
+      {activeDeskTab === 'FINANCING' && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          {showFinancingForm && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await fetch(`${apiBaseUrl}/admin/automotive/financing`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify(financingDraft),
+                });
+                if (res.ok) {
+                  setShowFinancingForm(false);
+                  await fetchQueues();
+                } else {
+                  const err = await res.json().catch(() => ({}));
+                  setError(err.message || 'Failed to save financing application.');
+                }
+              }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Applicant Name *"
+                value={financingDraft.applicantName}
+                onChange={(e) => setFinancingDraft({ ...financingDraft, applicantName: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Lender / Bank"
+                value={financingDraft.lenderName}
+                onChange={(e) => setFinancingDraft({ ...financingDraft, lenderName: e.target.value })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Requested Loan Amount"
+                value={financingDraft.requestedAmount}
+                onChange={(e) => setFinancingDraft({ ...financingDraft, requestedAmount: parseFloat(e.target.value) || 0 })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Deposit Amount"
+                value={financingDraft.depositAmount}
+                onChange={(e) => setFinancingDraft({ ...financingDraft, depositAmount: parseFloat(e.target.value) || 0 })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                min="1"
+                placeholder="Tenure (Months)"
+                value={financingDraft.tenureMonths}
+                onChange={(e) => setFinancingDraft({ ...financingDraft, tenureMonths: parseInt(e.target.value, 10) || 36 })}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+              />
+              <button type="submit" className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2">
+                Submit Application
+              </button>
+            </form>
+          )}
+          {financingApps.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400 py-10 text-center">No financing applications recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/60">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Applicant</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Lender</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Requested / Tenure</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-500">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {financingApps.map((f) => (
+                    <tr key={f.id}>
+                      <td className="px-4 py-3 font-semibold">{f.applicantName}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{f.lenderName || 'Unassigned'}</td>
+                      <td className="px-4 py-3 font-bold">
+                        {formatPrice(f.requestedAmount || 0)} <span className="text-xs font-normal text-slate-500">({f.tenureMonths || 36}m)</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={f.status}
+                          onChange={async (e) => {
+                            await fetch(`${apiBaseUrl}/admin/automotive/financing`, {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ id: f.id, status: e.target.value }),
+                            });
+                            await fetchQueues();
+                          }}
+                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs font-bold"
+                        >
+                          <option value="SUBMITTED">SUBMITTED</option>
+                          <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                          <option value="APPROVED">APPROVED</option>
+                          <option value="DECLINED">DECLINED</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Search and Filters */}
-      {!isLoading && !error && (
+      {activeDeskTab === 'DEALS' && !isLoading && !error && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
             <div className="relative col-span-full md:col-span-2">

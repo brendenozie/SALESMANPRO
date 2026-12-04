@@ -88,7 +88,7 @@ export const POST = withApiHandler(
           data: {
             userId: context.user!.id,
             action: "VEHICLE_RECON_UPDATED",
-            metadata: {
+            details: JSON.stringify({
               companyId,
               entityType: "marketplaceListings",
               entityId: existing.id,
@@ -96,7 +96,7 @@ export const POST = withApiHandler(
               inspectionVerified: updated.inspectionVerified,
               publishNow: Boolean(publishNow),
               jobCardId: jobCard?.id || null,
-            },
+            }),
           },
         })
         .catch(() => null);
