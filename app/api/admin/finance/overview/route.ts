@@ -62,5 +62,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load financial overview", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.reports"] }
 );

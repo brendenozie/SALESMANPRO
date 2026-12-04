@@ -214,12 +214,12 @@ export default function CasesClient({ companyId }: CasesClientProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans"
+      className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100 font-sans"
     >
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">Case Management</h1>
-          <p className="text-gray-400">View, manage, and add new legal cases.</p>
+          <p className="text-slate-500 dark:text-gray-400">View, manage, and add new legal cases.</p>
         </div>
         <button
           onClick={handleAddClick}
@@ -233,7 +233,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
         <input
           type="text"
           placeholder="Search cases by title, client, or assignee..."
-          className="w-full bg-gray-800 border border-gray-700 rounded-full py-3 pl-12 pr-4 text-gray-200 placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
+          className="w-full bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-full py-3 pl-12 pr-4 text-slate-800 dark:text-gray-200 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -241,35 +241,35 @@ export default function CasesClient({ companyId }: CasesClientProps) {
       </div>
 
       {loading ? (
-        <div className="text-center text-gray-400 py-10">Loading cases...</div>
+        <div className="text-center text-slate-500 dark:text-gray-400 py-10">Loading cases...</div>
       ) : (
-        <div className="bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-700">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-gray-700">
           {/* Table View for Desktop */}
           <div className="hidden md:block">
-            <table className="min-w-full divide-y divide-gray-700">
-              <thead className="bg-gray-700">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+              <thead className="bg-slate-100 dark:bg-gray-700">
                 <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Case ID
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Title
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Client
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Assigned To
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Status
                   </th>
-                  <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-gray-700">
                 <AnimatePresence>
                   {filteredCases.map((caseItem) => (
                     <motion.tr
@@ -278,18 +278,18 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20 }}
                       transition={{ duration: 0.3 }}
-                      className="hover:bg-gray-700/50 transition-colors"
+                      className="hover:bg-slate-100 dark:hover:bg-gray-700/50 transition-colors"
                     >
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white">
                         {caseItem.id}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {caseItem.title}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {caseItem.client?.user?.name ?? 'N/A'}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {caseItem.assignedTo?.name ?? 'N/A'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -299,7 +299,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                               ? 'bg-green-500/20 text-green-400'
                               : caseItem.status === 'ON_HOLD'
                               ? 'bg-yellow-500/20 text-yellow-400'
-                              : 'bg-gray-500/20 text-gray-400'
+                              : 'bg-gray-500/20 text-slate-500 dark:text-gray-400'
                           }`}
                         >
                           {caseItem.status}
@@ -342,15 +342,15 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
                   transition={{ duration: 0.3 }}
-                  className="bg-gray-700 rounded-lg p-4 shadow-md"
+                  className="bg-slate-100 dark:bg-gray-700 rounded-lg p-4 shadow-md"
                 >
                   <div className="flex justify-between items-start mb-2">
                     <div>
-                      <h4 className="text-lg font-bold text-white">{caseItem.title}</h4>
-                      <p className="text-gray-400 text-sm">
+                      <h4 className="text-lg font-bold text-slate-900 dark:text-white">{caseItem.title}</h4>
+                      <p className="text-slate-500 dark:text-gray-400 text-sm">
                         Client: {caseItem.client?.user?.name ?? 'N/A'}
                       </p>
-                      <p className="text-gray-400 text-sm">
+                      <p className="text-slate-500 dark:text-gray-400 text-sm">
                         Assigned: {caseItem.assignedTo?.name ?? 'N/A'}
                       </p>
                     </div>
@@ -360,13 +360,13 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                           ? 'bg-green-500/20 text-green-400'
                           : caseItem.status === 'ON_HOLD'
                           ? 'bg-yellow-500/20 text-yellow-400'
-                          : 'bg-gray-500/20 text-gray-400'
+                          : 'bg-gray-500/20 text-slate-500 dark:text-gray-400'
                       }`}
                     >
                       {caseItem.status}
                     </span>
                   </div>
-                  <div className="flex justify-end space-x-2 border-t border-gray-600 pt-3">
+                  <div className="flex justify-end space-x-2 border-t border-slate-300 dark:border-gray-600 pt-3">
                     <motion.button
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.95 }}
@@ -404,7 +404,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-gray-800 rounded-lg shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+              className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 max-w-lg w-full text-slate-900 dark:text-gray-100 border border-slate-200 dark:border-gray-700"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-blue-400">
@@ -412,14 +412,14 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
-                  className="p-1 rounded-full hover:bg-gray-700 transition-colors"
+                  className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                 >
-                  <XMarkIcon className="h-6 w-6 text-gray-400 hover:text-white" />
+                  <XMarkIcon className="h-6 w-6 text-slate-500 dark:text-gray-400 hover:text-white" />
                 </button>
               </div>
               <form onSubmit={handleCreateOrUpdate} className="space-y-4">
                 <div>
-                  <label htmlFor="title" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="title" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Case Title
                   </label>
                   <input
@@ -427,12 +427,12 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                     id="title"
                     value={formState.title}
                     onChange={(e) => setFormState({ ...formState, title: e.target.value })}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="description" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Description
                   </label>
                   <textarea
@@ -440,18 +440,18 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                     rows={3}
                     value={formState.description}
                     onChange={(e) => setFormState({ ...formState, description: e.target.value })}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="clientId" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="clientId" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Client
                   </label>
                   <select
                     id="clientId"
                     value={formState.clientId}
                     onChange={(e) => setFormState({ ...formState, clientId: e.target.value })}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     required
                   >
                     <option value="">Select a client</option>
@@ -463,14 +463,14 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="assignedToUserId" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="assignedToUserId" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Assigned To
                   </label>
                   <select
                     id="assignedToUserId"
                     value={formState.assignedToUserId}
                     onChange={(e) => setFormState({ ...formState, assignedToUserId: e.target.value })}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     required
                   >
                     <option value="">Select a user</option>
@@ -482,7 +482,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="status" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="status" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Status
                   </label>
                   <select
@@ -494,7 +494,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                         status: e.target.value as CaseStatus,
                       })
                     }
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   >
                     <option value="ACTIVE">Active</option>
                     <option value="ON_HOLD">On Hold</option>
@@ -505,7 +505,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
+                    className="px-4 py-2 text-sm font-medium rounded-md text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                   >
                     Cancel
                   </button>

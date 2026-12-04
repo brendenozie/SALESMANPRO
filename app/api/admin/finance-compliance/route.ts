@@ -51,7 +51,7 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Failed to load compliance register", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
     export const POST = withApiHandler(
@@ -112,7 +112,7 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Failed to create compliance obligation", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
     export const PATCH = withApiHandler(
@@ -167,5 +167,5 @@ const portalPayloadSchema = z.object({}).passthrough();
             return formatResponse(false, null, "Failed to update compliance obligation", 500);
           }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );

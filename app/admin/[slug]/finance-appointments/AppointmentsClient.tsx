@@ -81,11 +81,11 @@ const AppointmentStatusBadge: React.FC<AppointmentStatusBadgeProps> = ({ status 
       Icon = XCircleIcon;
       break;
     case 'COMPLETED':
-      colorClass = 'bg-gray-600 text-gray-100';
+      colorClass = 'bg-gray-600 text-slate-900 dark:text-gray-100';
       Icon = CheckCircleIcon;
       break;
     default:
-      colorClass = 'bg-gray-600 text-gray-100';
+      colorClass = 'bg-gray-600 text-slate-900 dark:text-gray-100';
       Icon = ExclamationCircleIcon;
       break;
   }
@@ -252,14 +252,14 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans"
+      className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100 font-sans"
     >
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">
             Appointment Schedule
           </h1>
-          <p className="text-gray-400">Manage all client and expert appointments here.</p>
+          <p className="text-slate-500 dark:text-gray-400">Manage all client and expert appointments here.</p>
         </div>
         <button
           onClick={() => handleOpenModal()}
@@ -270,38 +270,38 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-10 text-gray-400">
+        <div className="flex items-center justify-center p-10 text-slate-500 dark:text-gray-400">
           <ArrowPathIcon className="h-8 w-8 animate-spin mr-3" />
           Loading appointments...
         </div>
       ) : (
-        <div className="bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-700">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-gray-700">
           {/* Table View for Desktop */}
           <div className="hidden md:block">
-            <table className="min-w-full divide-y divide-gray-700">
-              <thead className="bg-gray-700">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+              <thead className="bg-slate-100 dark:bg-gray-700">
                 <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Client
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Expert
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Date
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Time
                   </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Status
                   </th>
-                  <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-gray-700">
                 <AnimatePresence>
                   {appointments.map((appointment) => (
                     <motion.tr
@@ -310,18 +310,18 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20 }}
                       transition={{ duration: 0.3 }}
-                      className="hover:bg-gray-700/50 transition-colors"
+                      className="hover:bg-slate-100 dark:hover:bg-gray-700/50 transition-colors"
                     >
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white">
                         {appointment.client?.user?.name ?? 'N/A'}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {appointment.expert?.name ?? 'N/A'}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {new Date(appointment.date).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                         {new Date(appointment.date).toLocaleTimeString('en-US', {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -367,18 +367,18 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
                   transition={{ duration: 0.3 }}
-                  className="bg-gray-700 rounded-lg p-4 shadow-md space-y-2"
+                  className="bg-slate-100 dark:bg-gray-700 rounded-lg p-4 shadow-md space-y-2"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center">
-                      <UserIcon className="h-5 w-5 text-gray-400 mr-2" />
-                      <h4 className="text-lg font-bold text-white truncate">
+                      <UserIcon className="h-5 w-5 text-slate-500 dark:text-gray-400 mr-2" />
+                      <h4 className="text-lg font-bold text-slate-900 dark:text-white truncate">
                         {appointment.client?.user?.name ?? 'N/A'}
                       </h4>
                     </div>
                     <AppointmentStatusBadge status={appointment.status} />
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-sm text-gray-300">
+                  <div className="grid grid-cols-2 gap-2 text-sm text-slate-700 dark:text-gray-300">
                     <div className="flex items-center">
                       <ClockIcon className="h-4 w-4 mr-2" />
                       <span>
@@ -435,7 +435,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+              className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-slate-900 dark:text-gray-100 border border-slate-200 dark:border-gray-700"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-blue-400">
@@ -443,15 +443,15 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
-                  className="p-1 rounded-full hover:bg-gray-700 transition-colors"
+                  className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                 >
-                  <XMarkIcon className="h-6 w-6 text-gray-400 hover:text-white" />
+                  <XMarkIcon className="h-6 w-6 text-slate-500 dark:text-gray-400 hover:text-white" />
                 </button>
               </div>
               <form onSubmit={handleFormSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="clientId" className="block text-sm font-medium text-gray-400">
+                    <label htmlFor="clientId" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                       Client
                     </label>
                     <select
@@ -460,7 +460,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       value={formState.clientId}
                       onChange={handleFormChange}
                       required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     >
                       <option value="">Select a client...</option>
                       {clients.map((client) => (
@@ -471,7 +471,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="expertId" className="block text-sm font-medium text-gray-400">
+                    <label htmlFor="expertId" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                       Expert
                     </label>
                     <select
@@ -480,7 +480,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       value={formState.expertId}
                       onChange={handleFormChange}
                       required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     >
                       <option value="">Select an expert...</option>
                       {users.map((expert) => (
@@ -491,7 +491,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="date" className="block text-sm font-medium text-gray-400">
+                    <label htmlFor="date" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                       Date
                     </label>
                     <input
@@ -501,11 +501,11 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       value={formState.date}
                       onChange={handleFormChange}
                       required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     />
                   </div>
                   <div>
-                    <label htmlFor="time" className="block text-sm font-medium text-gray-400">
+                    <label htmlFor="time" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                       Time
                     </label>
                     <input
@@ -515,13 +515,13 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       value={formState.time}
                       onChange={handleFormChange}
                       required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     />
                   </div>
                 </div>
                 {isEditing && (
                   <div>
-                    <label htmlFor="status" className="block text-sm font-medium text-gray-400">
+                    <label htmlFor="status" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                       Status
                     </label>
                     <select
@@ -529,7 +529,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                       name="status"
                       value={formState.status}
                       onChange={handleFormChange}
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     >
                       <option value="SCHEDULED">Scheduled</option>
                       <option value="CONFIRMED">Confirmed</option>
@@ -539,7 +539,7 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                   </div>
                 )}
                 <div>
-                  <label htmlFor="notes" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="notes" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Notes (Optional)
                   </label>
                   <textarea
@@ -548,14 +548,14 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
                     rows={3}
                     value={formState.notes}
                     onChange={handleFormChange}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   ></textarea>
                 </div>
                 <div className="flex justify-end space-x-3 pt-4">
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
+                    className="px-4 py-2 text-sm font-medium rounded-md text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                   >
                     Cancel
                   </button>

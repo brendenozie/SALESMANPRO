@@ -6414,11 +6414,6 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
-      {
-        label: "Financial Hub",
-        href: `/admin/${adminSlug}/finance`,
-        icon: CurrencyDollarIcon,
-      },
     ]),
 
     Automotive: filterTiers([
@@ -7315,11 +7310,6 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
-      {
-        label: "Financial Hub",
-        href: `/admin/${adminSlug}/finance`,
-        icon: CurrencyDollarIcon,
-      },
     ]),
 
     "Property Management": filterTiers([
@@ -7600,11 +7590,6 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
-      },
-      {
-        label: "Financial Hub",
-        href: `/admin/${adminSlug}/finance`,
-        icon: CurrencyDollarIcon,
       },
     ]),
 
@@ -7903,11 +7888,6 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
-      },
-      {
-        label: "Financial Hub",
-        href: `/admin/${adminSlug}/finance`,
-        icon: CurrencyDollarIcon,
       },
     ]),
 

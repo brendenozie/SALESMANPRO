@@ -50,7 +50,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to retrieve invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
 export const PATCH = withApiHandler(
@@ -115,7 +115,7 @@ export const PATCH = withApiHandler(
           try {
             await autoPostToLedger({
               companyId: existing.companyId,
-              userId: authUser?.user?.id,
+              userId: context.user?.id,
               amount: paymentAmount,
               description: `Invoice payment received: ${existing.invoiceNumber}`,
               reference: existing.invoiceNumber,
@@ -216,7 +216,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
 export const DELETE = withApiHandler(
@@ -244,5 +244,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );

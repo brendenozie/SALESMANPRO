@@ -136,6 +136,45 @@ export async function getIncomeStatement(
     }
   }
 
+  // 1b. Include standalone service/legal Invoices (not linked to a CustomerOrder) & BillingTransactions
+  const [standaloneInvoices, billingTxs] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        companyId,
+        orderId: null,
+        issueDate: dateClause,
+        status: { notIn: ["CANCELLED", "DRAFT"] },
+      },
+      select: {
+        subtotal: true,
+        taxAmount: true,
+        discountAmount: true,
+        amount: true,
+        amountPaid: true,
+        status: true,
+      },
+    }),
+    prisma.billingTransaction.findMany({
+      where: {
+        companyId,
+        status: "COMPLETED",
+        transactionDate: dateClause,
+      },
+      select: { amount: true },
+    }),
+  ]);
+
+  for (const inv of standaloneInvoices) {
+    // Recognize billed invoice revenue (subtotal + tax - discount, or amount)
+    grossSales += Number(inv.amount || 0);
+    totalDiscounts += Number(inv.discountAmount || 0);
+    totalOrderTax += Number(inv.taxAmount || 0);
+  }
+
+  for (const tx of billingTxs) {
+    grossSales += Number(tx.amount || 0);
+  }
+
   // 2. Fetch Returns & Refunds
   const returns = await prisma.return.findMany({
     where: {
@@ -307,11 +346,64 @@ export async function getCashFlowStatement(
     });
   }
 
-  // 2. Money Out: Expenses paid
+  // 1b. Money In: Standalone Invoice collections & BillingTransactions
+  const [paidInvoices, completedBillingTxs] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        companyId,
+        orderId: null,
+        amountPaid: { gt: 0 },
+        status: { not: "CANCELLED" },
+        updatedAt: dateClause,
+      },
+      select: { id: true, invoiceNumber: true, customerName: true, amountPaid: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.billingTransaction.findMany({
+      where: {
+        companyId,
+        status: "COMPLETED",
+        transactionDate: dateClause,
+      },
+      select: { id: true, amount: true, paymentMethod: true, transactionId: true, transactionDate: true },
+      orderBy: { transactionDate: "desc" },
+    }),
+  ]);
+
+  for (const inv of paidInvoices) {
+    const amt = Number(inv.amountPaid || 0);
+    totalCashIn += amt;
+    cashInByMethod["INVOICE"] = (cashInByMethod["INVOICE"] || 0) + amt;
+    movements.push({
+      source: `Invoice Collection #${inv.invoiceNumber}${inv.customerName ? ` (${inv.customerName})` : ""}`,
+      amount: round2(amt),
+      type: "IN",
+      category: "Invoice Collection",
+      reference: inv.invoiceNumber,
+      date: inv.updatedAt.toISOString(),
+    });
+  }
+
+  for (const tx of completedBillingTxs) {
+    const amt = Number(tx.amount || 0);
+    totalCashIn += amt;
+    const method = String(tx.paymentMethod || "BILLING").toUpperCase();
+    cashInByMethod[method] = (cashInByMethod[method] || 0) + amt;
+    movements.push({
+      source: `Billing Transaction (${method})`,
+      amount: round2(amt),
+      type: "IN",
+      category: "Client Billing",
+      reference: tx.transactionId || tx.id,
+      date: tx.transactionDate.toISOString(),
+    });
+  }
+
+  // 2. Money Out: Expenses actually paid/reconciled
   const expenses = await prisma.expense.findMany({
     where: {
       companyId,
-      status: { in: ["Paid", "COMPLETED", "Approved"] },
+      status: { in: ["Paid", "COMPLETED", "Reconciled"] },
       date: dateClause,
     },
     orderBy: { date: "desc" },

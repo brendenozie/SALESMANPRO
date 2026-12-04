@@ -65,7 +65,7 @@ export async function GET(
 
     // Attach any pending auto-renewal CustomerOrder so the customer can pay directly
     const pkgIds = packages.map((p) => p.id);
-    const renewalOrderByPkgId = new Map<string, { id: string; totalFinalPrice: number; createdAt: Date }>();
+    const renewalOrderByPkgId = new Map<string, { id: string; totalFinalPrice: number | null; createdAt: Date }>();
     if (pkgIds.length > 0) {
       const renewalLogs = await prisma.packageAuditLog.findMany({
         where: {

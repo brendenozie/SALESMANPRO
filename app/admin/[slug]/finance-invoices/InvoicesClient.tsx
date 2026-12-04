@@ -55,7 +55,7 @@ interface InvoicesClientProps {
 }
 
 const InvoiceStatusBadge = ({ status }: { status: string }) => {
-  let colorClass = "bg-gray-600 text-gray-100";
+  let colorClass = "bg-gray-600 text-slate-900 dark:text-gray-100";
   let Icon = ClockIcon;
 
   switch (status) {
@@ -227,7 +227,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
   }, 0);
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-6 md:p-10">
+    <div className="min-h-screen bg-slate-50 dark:bg-gray-900 text-slate-900 dark:text-white p-6 md:p-10">
       <div className="max-w-screen-xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -235,7 +235,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
               <ClipboardDocumentListIcon className="w-8 h-8 text-amber-400" />
               Billing &amp; Invoices
             </h1>
-            <p className="text-gray-400 text-sm mt-1">
+            <p className="text-slate-500 dark:text-gray-400 text-sm mt-1">
               Itemized invoicing, tax calculations, partial payments, and collections tracking.
             </p>
           </div>
@@ -250,16 +250,16 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
 
         {/* Summary Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
-            <div className="text-xs text-gray-400 uppercase">Total Billed</div>
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-slate-200 dark:border-gray-700">
+            <div className="text-xs text-slate-500 dark:text-gray-400 uppercase">Total Billed</div>
             <div className="text-2xl font-extrabold mt-1">{metrics.totalBilled.toLocaleString()}</div>
           </div>
-          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
-            <div className="text-xs text-gray-400 uppercase">Total Collected</div>
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-slate-200 dark:border-gray-700">
+            <div className="text-xs text-slate-500 dark:text-gray-400 uppercase">Total Collected</div>
             <div className="text-2xl font-extrabold text-emerald-400 mt-1">{metrics.totalPaid.toLocaleString()}</div>
           </div>
-          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
-            <div className="text-xs text-gray-400 uppercase">Outstanding Receivables</div>
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-slate-200 dark:border-gray-700">
+            <div className="text-xs text-slate-500 dark:text-gray-400 uppercase">Outstanding Receivables</div>
             <div className="text-2xl font-extrabold text-amber-400 mt-1">{metrics.totalDue.toLocaleString()}</div>
           </div>
         </div>
@@ -278,7 +278,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  statusFilter === st ? "bg-amber-500 text-gray-900" : "bg-gray-800 text-gray-400 hover:text-white"
+                  statusFilter === st ? "bg-amber-500 text-gray-900" : "bg-white dark:bg-gray-800 text-slate-500 dark:text-gray-400 hover:text-white"
                 }`}
               >
                 {st.replace("_", " ")}
@@ -289,15 +289,15 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
             placeholder="Search invoice # or client..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm w-64"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-sm w-64"
           />
         </div>
 
         {/* Table */}
-        <div className="bg-gray-800 rounded-2xl border border-gray-700 overflow-x-auto">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700 text-gray-400 text-xs uppercase">
+              <tr className="border-b border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 text-xs uppercase">
                 <th className="p-4 text-left">Invoice #</th>
                 <th className="p-4 text-left">Client</th>
                 <th className="p-4 text-right">Total</th>
@@ -310,11 +310,11 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-gray-400">Loading invoices...</td>
+                  <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-gray-400">Loading invoices...</td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-gray-400">No invoices found.</td>
+                  <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-gray-400">No invoices found.</td>
                 </tr>
               ) : (
                 invoices.map((inv) => (
@@ -322,7 +322,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                     <td className="p-4 font-mono font-bold text-amber-300">{inv.invoiceNumber}</td>
                     <td className="p-4">
                       <div className="font-semibold">{inv.customerName}</div>
-                      {inv.customerEmail && <div className="text-xs text-gray-400">{inv.customerEmail}</div>}
+                      {inv.customerEmail && <div className="text-xs text-slate-500 dark:text-gray-400">{inv.customerEmail}</div>}
                     </td>
                     <td className="p-4 text-right font-mono">
                       {inv.currency} {Number(inv.amount || 0).toLocaleString()}
@@ -331,7 +331,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       <div className="text-emerald-400">Paid: {Number(inv.amountPaid || 0).toLocaleString()}</div>
                       <div className="text-amber-300">Due: {Number(inv.amountDue || 0).toLocaleString()}</div>
                     </td>
-                    <td className="p-4 text-xs text-gray-300">
+                    <td className="p-4 text-xs text-slate-700 dark:text-gray-300">
                       {new Date(inv.dueDate).toLocaleDateString()}
                     </td>
                     <td className="p-4">
@@ -351,7 +351,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       )}
                       <button
                         onClick={() => window.print()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-xs"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-700 hover:bg-gray-600 text-xs"
                         title="Print / Save PDF"
                       >
                         <PrinterIcon className="w-4 h-4" />
@@ -370,12 +370,12 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateInvoice}
-            className="bg-gray-800 border border-gray-700 rounded-2xl max-w-2xl w-full p-6 space-y-4"
+            className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-2xl max-w-2xl w-full p-6 space-y-4"
           >
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold">Create Itemized Invoice</h2>
               <button type="button" onClick={() => setShowCreateModal(false)}>
-                <XMarkIcon className="w-6 h-6 text-gray-400" />
+                <XMarkIcon className="w-6 h-6 text-slate-500 dark:text-gray-400" />
               </button>
             </div>
 
@@ -384,7 +384,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                 value={selectedClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 required
-                className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
               >
                 <option value="">Select Client...</option>
                 {clients.map((c) => (
@@ -398,12 +398,12 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 required
-                className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
               />
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-bold uppercase text-gray-400">Line Items</div>
+              <div className="text-xs font-bold uppercase text-slate-500 dark:text-gray-400">Line Items</div>
               {items.map((it, idx) => (
                 <div key={idx} className="grid grid-cols-1 md:grid-cols-5 gap-2">
                   <input
@@ -415,7 +415,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       next[idx].description = e.target.value;
                       setItems(next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs md:col-span-2"
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-xs md:col-span-2"
                   />
                   <input
                     type="number"
@@ -427,7 +427,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       next[idx].quantity = Number(e.target.value);
                       setItems(next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-xs"
                   />
                   <input
                     type="number"
@@ -439,7 +439,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       next[idx].unitPrice = Number(e.target.value);
                       setItems(next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-xs"
                   />
                   <input
                     type="number"
@@ -451,7 +451,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                       next[idx].taxRate = Number(e.target.value);
                       setItems(next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-xs"
                   />
                 </div>
               ))}
@@ -471,10 +471,10 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
             />
 
-            <div className="flex justify-between items-center pt-2 border-t border-gray-700">
+            <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-gray-700">
               <div className="text-sm font-bold">
                 Estimated Total: <span className="text-amber-400 font-mono">{draftTotal.toLocaleString()}</span>
               </div>
@@ -482,7 +482,7 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-xl bg-gray-700 text-sm"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-gray-700 text-sm"
                 >
                   Cancel
                 </button>
@@ -503,12 +503,12 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
           <form
             onSubmit={handleRecordPayment}
-            className="bg-gray-800 border border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4"
+            className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4"
           >
             <div className="flex justify-between items-center">
               <h2 className="text-lg font-bold">Record Payment ({paymentInvoice.invoiceNumber})</h2>
               <button type="button" onClick={() => setPaymentInvoice(null)}>
-                <XMarkIcon className="w-6 h-6 text-gray-400" />
+                <XMarkIcon className="w-6 h-6 text-slate-500 dark:text-gray-400" />
               </button>
             </div>
             <input
@@ -518,12 +518,12 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
               placeholder="Amount Paid"
               value={paymentAmount}
               onChange={(e) => setPaymentAmount(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
             />
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
             >
               <option value="MPESA">M-Pesa</option>
               <option value="BANK">Bank Transfer</option>
@@ -534,13 +534,13 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
               placeholder="Transaction Reference (optional)"
               value={paymentRef}
               onChange={(e) => setPaymentRef(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPaymentInvoice(null)}
-                className="px-4 py-2 rounded-xl bg-gray-700 text-sm"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-gray-700 text-sm"
               >
                 Cancel
               </button>

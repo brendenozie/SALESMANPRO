@@ -77,7 +77,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load Chart of Accounts", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
 export const POST = withApiHandler(
@@ -124,7 +124,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create account", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
 export const PATCH = withApiHandler(
@@ -163,5 +163,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update account", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );

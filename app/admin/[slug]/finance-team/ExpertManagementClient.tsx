@@ -107,14 +107,14 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans"
+      className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100 font-sans"
     >
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">
             Expert Management
           </h1>
-          <p className="text-gray-400">
+          <p className="text-slate-500 dark:text-gray-400">
             View, create, and manage expert profiles for your platform.
           </p>
         </div>
@@ -127,31 +127,31 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-10 text-gray-400">
+        <div className="flex items-center justify-center p-10 text-slate-500 dark:text-gray-400">
           <ArrowPathIcon className="h-8 w-8 animate-spin mr-3" />
           Loading experts...
         </div>
       ) : (
-        <div className="bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-700">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-gray-700">
           <div className="hidden md:block">
-            <table className="min-w-full divide-y divide-gray-700">
-              <thead className="bg-gray-700">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+              <thead className="bg-slate-100 dark:bg-gray-700">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Expert
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Title
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Expertise
                   </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-right text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-gray-700">
                 <AnimatePresence>
                   {experts.length > 0 &&
                     experts.map((expert) => (
@@ -161,7 +161,7 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: 20 }}
                         transition={{ duration: 0.3 }}
-                        className="hover:bg-gray-700/50 transition-colors"
+                        className="hover:bg-slate-100 dark:hover:bg-gray-700/50 transition-colors"
                       >
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
@@ -176,19 +176,19 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
                               alt={expert.name ?? "Expert"}
                             />
                             <div>
-                              <div className="text-sm font-medium text-white">
+                              <div className="text-sm font-medium text-slate-900 dark:text-white">
                                 {expert.name}
                               </div>
-                              <div className="text-sm text-gray-400">
+                              <div className="text-sm text-slate-500 dark:text-gray-400">
                                 {expert.email}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                           {expert.specialty}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                           <div className="flex flex-wrap gap-2">
                             {expert.expertise?.map((tag) => (
                               <span

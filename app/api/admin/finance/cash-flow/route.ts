@@ -22,5 +22,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to generate Cash Flow statement", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.reports"] }
 );

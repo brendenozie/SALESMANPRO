@@ -98,7 +98,7 @@ interface Testimonial {
 
 const ExpertCard = ({ expert }: { expert: Expert }) => (
   <motion.div
-    className="bg-gray-800 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 transform border border-gray-700"
+    className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 transform border border-slate-200 dark:border-gray-700"
     whileHover={{ scale: 1.05 }}
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
@@ -107,9 +107,9 @@ const ExpertCard = ({ expert }: { expert: Expert }) => (
     <div className="w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-blue-500">
       <img src={expert.image} alt={expert.name} className="w-full h-full object-cover" />
     </div>
-    <h3 className="text-xl font-bold text-white mb-1">{expert.name}</h3>
+    <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{expert.name}</h3>
     <p className="text-sm text-blue-400 font-semibold mb-2">{expert.title}</p>
-    <p className="text-sm text-gray-400 mb-4 h-12 overflow-hidden">{expert.bio}</p>
+    <p className="text-sm text-slate-500 dark:text-gray-400 mb-4 h-12 overflow-hidden">{expert.bio}</p>
     <div className="flex flex-wrap justify-center gap-2">
       {expert.expertise.map((tag) => (
         <span key={tag} className="bg-blue-900/50 text-blue-300 text-xs px-3 py-1 rounded-full">
@@ -129,7 +129,7 @@ const ExpertCard = ({ expert }: { expert: Expert }) => (
 
 const TestimonialCard = ({ testimonial }: { testimonial: Testimonial }) => (
   <motion.div
-    className="bg-gray-800 rounded-2xl p-6 shadow-md border border-gray-700"
+    className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-md border border-slate-200 dark:border-gray-700"
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.5 }}
@@ -142,8 +142,8 @@ const TestimonialCard = ({ testimonial }: { testimonial: Testimonial }) => (
         />
       ))}
     </div>
-    <p className="text-gray-300 italic mb-4">"{testimonial.text}"</p>
-    <p className="text-white font-semibold">- {testimonial.author}</p>
+    <p className="text-slate-700 dark:text-gray-300 italic mb-4">"{testimonial.text}"</p>
+    <p className="text-slate-900 dark:text-white font-semibold">- {testimonial.author}</p>
   </motion.div>
 );
 
@@ -166,7 +166,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
   });
 
   return (
-    <div className="min-h-screen bg-gray-900 text-gray-100 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-gray-900 text-slate-900 dark:text-gray-100 font-sans">
       {/* Hero Section */}
       <motion.section
         className="relative bg-gradient-to-r from-blue-900 to-indigo-900 text-center py-20 px-4 overflow-hidden"
@@ -181,10 +181,10 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.3, duration: 0.8 }}
         >
-          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 text-white drop-shadow-md">
+          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 text-slate-900 dark:text-white drop-shadow-md">
             Meet Our Experts
           </h1>
-          <p className="text-lg md:text-xl text-gray-200 max-w-2xl mx-auto mb-8">
+          <p className="text-lg md:text-xl text-slate-800 dark:text-gray-200 max-w-2xl mx-auto mb-8">
             Connect with top professionals who can help you achieve your goals. Our team of seasoned experts is ready to provide tailored advice and solutions.
           </p>
           <motion.button
@@ -203,19 +203,19 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
           {/* Sidebar for Filters */}
           <aside className="md:col-span-1">
             <motion.div
-              className="bg-gray-800 rounded-2xl p-6 shadow-xl border border-gray-700 sticky top-10"
+              className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-xl border border-slate-200 dark:border-gray-700 sticky top-10"
               initial={{ x: -20, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               transition={{ delay: 0.5, duration: 0.5 }}
             >
-              <h3 className="text-2xl font-bold text-white mb-4 flex items-center">
+              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-4 flex items-center">
                 <MagnifyingGlassIcon className="h-6 w-6 mr-2 text-blue-400" />
                 Find an Expert
               </h3>
 
               {/* Search Input */}
               <div className="mb-6">
-                <label htmlFor="search" className="block text-sm font-medium text-gray-400 mb-2">
+                <label htmlFor="search" className="block text-sm font-medium text-slate-500 dark:text-gray-400 mb-2">
                   Search by Name or Title
                 </label>
                 <div className="relative">
@@ -225,7 +225,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
                     id="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full pl-10 pr-4 py-2 rounded-lg bg-slate-100 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="e.g., Emily Carter"
                   />
                 </div>
@@ -233,7 +233,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
 
               {/* Expertise Filter */}
               <div>
-                <h4 className="text-sm font-medium text-gray-400 mb-3">Filter by Expertise</h4>
+                <h4 className="text-sm font-medium text-slate-500 dark:text-gray-400 mb-3">Filter by Expertise</h4>
                 <div className="flex flex-wrap gap-2">
                   {expertiseCategories.map((category) => (
                     <motion.button
@@ -242,7 +242,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
                       className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-200 ${
                         selectedCategory === category
                           ? 'bg-blue-600 text-white shadow-lg'
-                          : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                          : 'bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-gray-300 hover:bg-gray-600'
                       }`}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
@@ -257,7 +257,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
 
           {/* Expert Cards Grid */}
           <section className="md:col-span-3">
-            <h2 className="text-3xl font-bold text-white mb-6">Our Team</h2>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-6">Our Team</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
               <AnimatePresence>
                 {filteredExperts.length > 0 ? (
@@ -266,7 +266,7 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="col-span-full text-center p-10 bg-gray-800 rounded-xl text-gray-400"
+                    className="col-span-full text-center p-10 bg-white dark:bg-gray-800 rounded-xl text-slate-500 dark:text-gray-400"
                   >
                     No experts found matching your criteria.
                   </motion.div>
@@ -279,17 +279,17 @@ export default function ExpertClient({ companyId }: ExpertClientProps) {
 
       {/* Testimonials Section */}
       <motion.section
-        className="bg-gray-800 py-16 px-4"
+        className="bg-white dark:bg-gray-800 py-16 px-4"
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true, amount: 0.3 }}
         transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold text-center text-white mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-center text-slate-900 dark:text-white mb-4">
             What Our Clients Say
           </h2>
-          <p className="text-center text-gray-400 mb-12">
+          <p className="text-center text-slate-500 dark:text-gray-400 mb-12">
             Hear from those who have already benefited from our expertise.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

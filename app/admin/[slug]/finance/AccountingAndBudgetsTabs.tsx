@@ -59,11 +59,9 @@ interface BudgetItem {
 export function AccountingTab({
   companyId,
   currency,
-  isDarkMode,
 }: {
   companyId: string;
   currency: string;
-  isDarkMode: boolean;
 }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [journals, setJournals] = useState<JournalEntry[]>([]);
@@ -94,13 +92,9 @@ export function AccountingTab({
     { accountId: "", description: "", debit: "", credit: "" },
   ]);
 
-  const cardBg = isDarkMode
-    ? "bg-slate-900 border-slate-800 text-slate-100"
-    : "bg-white border-slate-200 text-slate-900";
-  const inputBg = isDarkMode
-    ? "bg-slate-800 border-slate-700 text-white"
-    : "bg-slate-50 border-slate-300 text-slate-900";
-  const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
+  const cardBg = "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100";
+  const inputBg = "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white";
+  const muted = "text-slate-500 dark:text-slate-400";
 
   const loadData = useCallback(async (seedDefaults = false) => {
     setLoading(true);
@@ -286,7 +280,7 @@ export function AccountingTab({
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
+              <tr className={`border-b border-slate-200 dark:border-slate-800 ${muted}`}>
                 <th className="py-2 text-left">Code</th>
                 <th className="py-2 text-left">Account</th>
                 <th className="py-2 text-left">Type</th>
@@ -300,7 +294,7 @@ export function AccountingTab({
                 </tr>
               ) : (
                 accounts.map((a) => (
-                  <tr key={a.id} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
+                  <tr key={a.id} className={`border-b border-slate-100 dark:border-slate-800/60`}>
                     <td className="py-2 font-mono font-bold">{a.code}</td>
                     <td className="py-2 font-medium">{a.name}</td>
                     <td className="py-2">{a.type}</td>
@@ -458,8 +452,7 @@ export function AccountingTab({
             {journals.slice(0, 10).map((j) => (
               <div
                 key={j.id}
-                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
-                  }`}
+                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40`}
               >
                 <div>
                   <span className="font-mono font-bold">{j.entryNumber}</span> — {j.description}
@@ -512,7 +505,7 @@ export function AccountingTab({
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
+                  <tr className={`border-b border-slate-200 dark:border-slate-800 ${muted}`}>
                     <th className="py-2 text-left">Code</th>
                     <th className="py-2 text-left">Account</th>
                     <th className="py-2 text-right">Debit ({currency})</th>
@@ -521,7 +514,7 @@ export function AccountingTab({
                 </thead>
                 <tbody>
                   {trialBalance.rows.map((r) => (
-                    <tr key={r.accountId} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
+                    <tr key={r.accountId} className={`border-b border-slate-100 dark:border-slate-800/60`}>
                       <td className="py-2 font-mono">{r.code}</td>
                       <td className="py-2">{r.name}</td>
                       <td className="py-2 text-right font-mono">{r.debitBalance > 0 ? r.debitBalance.toLocaleString() : "—"}</td>
@@ -542,14 +535,12 @@ export function AccountingTab({
       );
 }
 
-      export function BudgetsTab({
-        companyId,
-        currency,
-        isDarkMode,
+export function BudgetsTab({
+  companyId,
+  currency,
 }: {
-        companyId: string;
-      currency: string;
-      isDarkMode: boolean;
+  companyId: string;
+  currency: string;
 }) {
   const [budgets, setBudgets] = useState<BudgetItem[]>([]);
       const [loading, setLoading] = useState(true);
@@ -564,13 +555,9 @@ export function AccountingTab({
       alertThresholdPct: "80",
   });
 
-      const cardBg = isDarkMode
-      ? "bg-slate-900 border-slate-800 text-slate-100"
-      : "bg-white border-slate-200 text-slate-900";
-      const inputBg = isDarkMode
-      ? "bg-slate-800 border-slate-700 text-white"
-      : "bg-slate-50 border-slate-300 text-slate-900";
-      const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
+      const cardBg = "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100";
+      const inputBg = "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white";
+      const muted = "text-slate-500 dark:text-slate-400";
 
   const loadBudgets = useCallback(async () => {
         setLoading(true);
@@ -667,8 +654,7 @@ export function AccountingTab({
               return (
                 <div
                   key={b.id}
-                  className={`p-4 rounded-xl border ${isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
-                    }`}
+                  className={`p-4 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div>

@@ -194,20 +194,20 @@ const TestimonialsPage = async ({ params }: PageProps) => {
       case "PENDING":
         return "bg-yellow-500/20 text-yellow-300 border border-yellow-500";
       case "HIDDEN":
-        return "bg-gray-500/20 text-gray-300 border border-gray-500";
+        return "bg-gray-500/20 text-slate-700 dark:text-gray-300 border border-gray-500";
       default:
-        return "bg-gray-500/20 text-gray-300 border border-gray-500";
+        return "bg-gray-500/20 text-slate-700 dark:text-gray-300 border border-gray-500";
     }
   };
 
   // ---- Render ----
   return (
-    <div className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans">
+    <div className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100 font-sans">
       {/* header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">Client Testimonials</h1>
-          <p className="text-gray-400">Review, approve, and manage client feedback and testimonials.</p>
+          <p className="text-slate-500 dark:text-gray-400">Review, approve, and manage client feedback and testimonials.</p>
         </div>
         <button
           onClick={() => handleOpenModal()}
@@ -219,7 +219,7 @@ const TestimonialsPage = async ({ params }: PageProps) => {
 
       {/* content */}
       {loading ? (
-        <div className="flex items-center justify-center p-10 text-gray-400">
+        <div className="flex items-center justify-center p-10 text-slate-500 dark:text-gray-400">
           <ArrowPathIcon className="h-8 w-8 animate-spin mr-3" />
           Loading testimonials...
         </div>
@@ -238,14 +238,14 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                   ${testimonial.status === "APPROVED" ? "border-green-500" : ""}`}
               >
                 <div>
-                  <p className="text-xl italic text-gray-200 mb-4">&ldquo;{testimonial.quote}&rdquo;</p>
-                  <p className="text-lg font-semibold text-white">- {testimonial.authorName}</p>
+                  <p className="text-xl italic text-slate-800 dark:text-gray-200 mb-4">&ldquo;{testimonial.quote}&rdquo;</p>
+                  <p className="text-lg font-semibold text-slate-900 dark:text-white">- {testimonial.authorName}</p>
                   {testimonial.authorTitle && (
-                    <p className="text-sm text-gray-400">{testimonial.authorTitle}</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400">{testimonial.authorTitle}</p>
                   )}
                 </div>
 
-                <div className="flex justify-between items-center mt-6 pt-6 border-t border-gray-700">
+                <div className="flex justify-between items-center mt-6 pt-6 border-t border-slate-200 dark:border-gray-700">
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold uppercase ${getStatusClasses(
                       testimonial.status
@@ -292,7 +292,7 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.95 }}
                       title="Edit"
-                      className="text-gray-400 hover:text-gray-300 transition-colors"
+                      className="text-slate-500 dark:text-gray-400 hover:text-gray-300 transition-colors"
                     >
                       <PencilIcon className="h-6 w-6" />
                     </motion.button>
@@ -326,19 +326,19 @@ const TestimonialsPage = async ({ params }: PageProps) => {
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+              className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-slate-900 dark:text-gray-100 border border-slate-200 dark:border-gray-700"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-blue-400">
                   {isEditing ? "Edit Testimonial" : "Create New Testimonial"}
                 </h2>
-                <button onClick={() => setShowModal(false)} className="p-1 rounded-full hover:bg-gray-700">
-                  <XMarkIcon className="h-6 w-6 text-gray-400 hover:text-white" />
+                <button onClick={() => setShowModal(false)} className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-gray-700">
+                  <XMarkIcon className="h-6 w-6 text-slate-500 dark:text-gray-400 hover:text-white" />
                 </button>
               </div>
               <form onSubmit={handleFormSubmit} className="space-y-6">
                 <div>
-                  <label htmlFor="authorName" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="authorName" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Author Name
                   </label>
                   <input
@@ -348,11 +348,11 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                     value={formState.authorName}
                     onChange={handleFormChange}
                     required
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="authorTitle" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="authorTitle" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Author Title (Optional)
                   </label>
                   <input
@@ -361,12 +361,12 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                     name="authorTitle"
                     value={formState.authorTitle}
                     onChange={handleFormChange}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                     placeholder="e.g., Founder & CEO"
                   />
                 </div>
                 <div>
-                  <label htmlFor="quote" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="quote" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Testimonial Quote
                   </label>
                   <textarea
@@ -376,11 +376,11 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                     value={formState.quote}
                     onChange={handleFormChange}
                     required
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="status" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="status" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Status
                   </label>
                   <select
@@ -388,7 +388,7 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                     name="status"
                     value={formState.status}
                     onChange={handleFormChange}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   >
                     <option value="PENDING">Pending</option>
                     <option value="APPROVED">Approved</option>
@@ -399,7 +399,7 @@ const TestimonialsPage = async ({ params }: PageProps) => {
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
+                    className="px-4 py-2 text-sm font-medium rounded-md text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                   >
                     Cancel
                   </button>

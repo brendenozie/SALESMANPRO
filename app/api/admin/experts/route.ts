@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { withApiHandler } from '@/lib/hooks/withApiHandler'; // New import
 import { formatResponse } from '@/lib/formatResponse'; // New import
 import { verifyAuth } from '@/lib/verifyAuth';
+import { authorizeFinanceTenant } from '@/lib/finance/tenantAuth';
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -60,7 +61,9 @@ function formatExpertData(expert: Expert) {
 async function getExperts(request: Request) {
   
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const auth = await authorizeFinanceTenant(request, searchParams.get('companyId'));
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
   // Check if companyId exists
   if (!companyId) {
@@ -116,7 +119,9 @@ async function getExperts(request: Request) {
 // =======================================================================
 async function createExpert(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context?.user?.companyId || searchParams.get('companyId');
+  const auth = await authorizeFinanceTenant(request, context?.companyId || searchParams.get('companyId'));
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -211,5 +216,13 @@ async function createExpert(request: Request, context: any) {
 }
 
 // Export the refactored handlers wrapped in withApiHandler
-export const GET = withApiHandler(getExperts);
-export const POST = withApiHandler(createExpert);
+export const GET = withApiHandler(getExperts, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});
+export const POST = withApiHandler(createExpert, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

@@ -2841,13 +2841,18 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
   const { start: todayStart, end: todayEnd } = getDayBounds(now);
   const monthStart = getMonthStart(now);
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   const [
     company,
     totalClients,
     activeContracts,
+    contractsAwaitingApproval,
+    contractsExpiringSoon,
     pendingInvoices,
+    overdueInvoicesAgg,
     outstandingReceivablesAgg,
+    outstandingPayablesAgg,
     revenueData,
     paidInvoicesMonthAgg,
     expensesMonthAgg,
@@ -2855,31 +2860,62 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
     scheduledMeetings,
     activeCases,
     totalDocuments,
+    overdueCompliance,
+    pendingCompliance,
     tasks,
     caseDistribution,
     historicalBilling,
     historicalPaidInvoices,
+    historicalExpenses,
+    recentInvoices,
   ] = await Promise.all([
     prisma.company.findUnique({
       where: { id: companyId },
       select: { currency: true, name: true },
     }).catch(() => null),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
-    prisma.offerContract.count({ where: { companyId, status: { in: ["Pending", "Accepted"] } } }).catch(() => 0),
+    prisma.legalContract.count({
+      where: { companyId, status: { in: ["ACTIVE", "SIGNED", "RENEWAL_PENDING"] } },
+    }).catch(() => 0),
+    prisma.legalContract.count({
+      where: { companyId, status: { in: ["INTERNAL_REVIEW", "LEGAL_REVIEW"] } },
+    }).catch(() => 0),
+    prisma.legalContract.count({
+      where: {
+        companyId,
+        endDate: { gte: now, lte: in30Days },
+        status: { notIn: ["EXPIRED", "TERMINATED", "ARCHIVED"] },
+      },
+    }).catch(() => 0),
     prisma.invoice.count({
       where: { companyId, status: { in: ["PENDING", "OVERDUE", "PARTIALLY_PAID"] } },
     }).catch(() => 0),
     prisma.invoice.aggregate({
+      _count: { _all: true },
       _sum: { amountDue: true },
-      where: { companyId, status: { in: ["PENDING", "OVERDUE", "PARTIALLY_PAID"] } },
+      where: {
+        companyId,
+        status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] },
+        dueDate: { lt: now },
+        amountDue: { gt: 0 },
+      },
+    }).catch(() => ({ _count: { _all: 0 }, _sum: { amountDue: 0 } })),
+    prisma.invoice.aggregate({
+      _sum: { amountDue: true },
+      where: { companyId, status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] } },
     }).catch(() => ({ _sum: { amountDue: 0 } })),
+    prisma.supplierBill.aggregate({
+      _count: { _all: true },
+      _sum: { amountDue: true },
+      where: { companyId, status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] }, amountDue: { gt: 0 } },
+    }).catch(() => ({ _count: { _all: 0 }, _sum: { amountDue: 0 } })),
     prisma.billingTransaction.aggregate({
       _sum: { amount: true },
       where: { companyId, status: "COMPLETED", transactionDate: { gte: monthStart } },
     }).catch(() => ({ _sum: { amount: 0 } })),
     prisma.invoice.aggregate({
       _sum: { amountPaid: true },
-      where: { companyId, issueDate: { gte: monthStart }, amountPaid: { gt: 0 } },
+      where: { companyId, updatedAt: { gte: monthStart }, amountPaid: { gt: 0 }, status: { not: "CANCELLED" } },
     }).catch(() => ({ _sum: { amountPaid: 0 } })),
     prisma.expense.aggregate({
       _sum: { amount: true },
@@ -2893,6 +2929,12 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
     }).catch(() => 0),
     prisma.case.count({ where: { companyId, status: { in: ["PENDING", "ACTIVE"] } } }).catch(() => 0),
     prisma.document.count({ where: { companyId } }).catch(() => 0),
+    prisma.complianceObligation.count({
+      where: { companyId, dueDate: { lt: now }, status: { not: "COMPLIANT" } },
+    }).catch(() => 0),
+    prisma.complianceObligation.count({
+      where: { companyId, status: { not: "COMPLIANT" } },
+    }).catch(() => 0),
     prisma.task.findMany({
       where: {
         companyId,
@@ -2914,17 +2956,36 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
       select: { amount: true, transactionDate: true },
     }).catch(() => []),
     prisma.invoice.findMany({
-      where: { companyId, issueDate: { gte: sixMonthsAgo }, amountPaid: { gt: 0 } },
-      select: { amountPaid: true, issueDate: true },
+      where: { companyId, updatedAt: { gte: sixMonthsAgo }, amountPaid: { gt: 0 }, status: { not: "CANCELLED" } },
+      select: { amountPaid: true, updatedAt: true },
+    }).catch(() => []),
+    prisma.expense.findMany({
+      where: { companyId, date: { gte: sixMonthsAgo }, status: { in: ["Approved", "Paid", "Reconciled"] } },
+      select: { amount: true, date: true },
+    }).catch(() => []),
+    prisma.invoice.findMany({
+      where: { companyId },
+      take: 5,
+      orderBy: { issueDate: "desc" },
+      select: {
+        id: true,
+        invoiceNumber: true,
+        customerName: true,
+        amount: true,
+        amountDue: true,
+        currency: true,
+        dueDate: true,
+        status: true,
+      },
     }).catch(() => []),
   ]);
 
-  const monthBuckets: { key: string; label: string; total: number }[] = [];
+  const monthBuckets: { key: string; label: string; total: number; expenses: number }[] = [];
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const label = d.toLocaleDateString("en-US", { month: "short" });
-    monthBuckets.push({ key, label, total: 0 });
+    monthBuckets.push({ key, label, total: 0, expenses: 0 });
   }
 
   for (const tx of historicalBilling) {
@@ -2935,14 +2996,22 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
   }
 
   for (const inv of historicalPaidInvoices) {
-    const d = new Date(inv.issueDate);
+    const d = new Date(inv.updatedAt);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const bucket = monthBuckets.find((b) => b.key === key);
     if (bucket) bucket.total += Number(inv.amountPaid || 0);
   }
 
+  for (const exp of historicalExpenses) {
+    const d = new Date(exp.date);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((b) => b.key === key);
+    if (bucket) bucket.expenses += Number(exp.amount || 0);
+  }
+
   const revenueThisMonth =
     Number(revenueData._sum?.amount || 0) + Number(paidInvoicesMonthAgg._sum?.amountPaid || 0);
+  const expensesThisMonth = Number(expensesMonthAgg._sum?.amount || 0);
 
   return {
     currency: company?.currency || "KES",
@@ -2950,15 +3019,34 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
     metrics: {
       totalClients,
       activeContracts,
+      contractsAwaitingApproval,
+      contractsExpiringSoon,
       pendingInvoices,
+      overdueInvoices: (overdueInvoicesAgg._count as any)?._all ?? 0,
+      overdueInvoicesAmount: Number(overdueInvoicesAgg._sum?.amountDue || 0),
       revenueThisMonth,
       scheduledMeetings,
       outstandingReceivables: Number(outstandingReceivablesAgg._sum?.amountDue || 0),
-      expensesThisMonth: Number(expensesMonthAgg._sum?.amount || 0),
+      outstandingPayables: Number(outstandingPayablesAgg._sum?.amountDue || 0),
+      unpaidBillsCount: (outstandingPayablesAgg._count as any)?._all ?? 0,
+      expensesThisMonth,
+      netCashPositionThisMonth: Math.round((revenueThisMonth - expensesThisMonth) * 100) / 100,
       pendingExpenses: pendingExpensesCount,
       activeCases,
       totalDocuments,
+      overdueCompliance,
+      pendingCompliance,
     },
+    recentInvoices: recentInvoices.map((inv) => ({
+      id: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      customerName: inv.customerName || "Client",
+      amount: Number(inv.amount || 0),
+      amountDue: Number(inv.amountDue || 0),
+      currency: inv.currency || company?.currency || "KES",
+      dueDate: inv.dueDate?.toISOString() || "",
+      status: inv.status,
+    })),
     tasks: tasks
       .filter((t) => !t.assignedToId || !userId || t.assignedToId === userId)
       .map((task) => ({
@@ -2973,6 +3061,7 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
         count: (item._count as any)?._all ?? 0,
       })),
       revenueGrowth: monthBuckets.map((b) => Math.round(b.total * 100) / 100),
+      expensesGrowth: monthBuckets.map((b) => Math.round(b.expenses * 100) / 100),
       revenueMonthLabels: monthBuckets.map((b) => b.label),
     },
   };

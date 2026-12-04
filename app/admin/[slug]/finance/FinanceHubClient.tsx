@@ -21,8 +21,6 @@ import {
   CubeIcon,
   InformationCircleIcon,
   XMarkIcon,
-  SunIcon,
-  MoonIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
   FunnelIcon,
@@ -47,9 +45,6 @@ export default function FinanceHubClient({
   currency,
   initialTab = "overview",
 }: FinanceHubProps) {
-  // Theme state
-  const [isDarkMode, setIsDarkMode] = useState(false);
-
   // Tab & Data states
   const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
@@ -297,28 +292,23 @@ export default function FinanceHubClient({
     );
   }, [cashFlow?.movements, searchTerm]);
 
-  // Theme Helpers
-  const bgClass = isDarkMode
-    ? "bg-slate-950 text-slate-100"
-    : "bg-slate-50 text-slate-900";
+  // Theme Helpers (synchronized with global html.dark class)
+  const bgClass = "bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100";
 
-  const cardBg = isDarkMode
-    ? "bg-slate-900/70 border-slate-800/80 hover:border-slate-700/80 shadow-xl"
-    : "bg-white border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-md";
+  const cardBg =
+    "bg-white dark:bg-slate-900/70 border-slate-200/90 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700/80 shadow-sm hover:shadow-md dark:shadow-xl";
 
-  const borderClass = isDarkMode ? "border-slate-800/80" : "border-slate-200";
+  const borderClass = "border-slate-200 dark:border-slate-800/80";
 
-  const textMuted = isDarkMode ? "text-slate-400" : "text-slate-500";
-  const textSubtle = isDarkMode ? "text-slate-300" : "text-slate-700";
-  const textTitle = isDarkMode ? "text-white" : "text-slate-900";
+  const textMuted = "text-slate-500 dark:text-slate-400";
+  const textSubtle = "text-slate-700 dark:text-slate-300";
+  const textTitle = "text-slate-900 dark:text-white";
 
-  const inputBg = isDarkMode
-    ? "bg-slate-900 border-slate-800 text-white focus:border-emerald-500 placeholder-slate-500"
-    : "bg-white border-slate-300 text-slate-900 focus:border-emerald-500 placeholder-slate-400";
+  const inputBg =
+    "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white focus:border-emerald-500 placeholder-slate-400 dark:placeholder-slate-500";
 
-  const modalBg = isDarkMode
-    ? "bg-slate-900 border-slate-800 text-white"
-    : "bg-white border-slate-200 text-slate-900";
+  const modalBg =
+    "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white";
 
   return (
     <div className={`min-h-screen transition-colors duration-300 p-4 sm:p-6 lg:p-8 font-sans ${bgClass}`}>
@@ -346,29 +336,12 @@ export default function FinanceHubClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Theme Switcher */}
-            <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              className={`p-2.5 rounded-xl border transition-all ${
-                isDarkMode
-                  ? "bg-slate-900 border-slate-800 text-amber-400 hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100 shadow-sm"
-              }`}
-              title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {isDarkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            </button>
-
             {/* Date Preset Selector */}
             <div className="relative">
               <select
                 value={dateRangePreset}
                 onChange={(e) => setDateRangePreset(e.target.value)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer ${
-                  isDarkMode
-                    ? "bg-slate-900 border border-slate-800 text-slate-200"
-                    : "bg-white border border-slate-300 text-slate-800 shadow-sm"
-                }`}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer bg-white border border-slate-300 text-slate-800 shadow-sm dark:bg-slate-900 dark:border dark:border-slate-800 dark:text-slate-200`}
               >
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
@@ -380,11 +353,7 @@ export default function FinanceHubClient({
             {/* Refresh Button */}
             <button
               onClick={fetchOverview}
-              className={`p-2.5 rounded-xl border transition-all ${
-                isDarkMode
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 shadow-sm"
-              }`}
+              className={`p-2.5 rounded-xl border transition-all bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800`}
               title="Refresh Ledger Data"
             >
               <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin text-emerald-500" : ""}`} />
@@ -413,11 +382,7 @@ export default function FinanceHubClient({
 
         {/* ATTENTION ITEMS BANNER */}
         {attentionItems.length > 0 && (
-          <div className={`border rounded-2xl p-5 sm:p-6 backdrop-blur-md transition-all ${
-            isDarkMode
-              ? "bg-amber-950/20 border-amber-500/30 text-amber-200"
-              : "bg-amber-50/80 border-amber-200 text-amber-900 shadow-sm"
-          }`}>
+          <div className={`border rounded-2xl p-5 sm:p-6 backdrop-blur-md transition-all bg-amber-50/80 border-amber-200 text-amber-900 shadow-sm dark:bg-amber-950/20 dark:border-amber-500/30 dark:text-amber-200`}>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400">
                 <ExclamationTriangleIcon className="h-5 w-5 text-amber-500 animate-bounce" />
@@ -428,12 +393,15 @@ export default function FinanceHubClient({
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {attentionItems.map((item: any) => (
-                <div
+              {attentionItems.map((item: any) => {
+                const resolvedHref = typeof item.actionHref === "string"
+                  ? item.actionHref.replace("{slug}", companySlug).replace("/invoices", "/finance-invoices")
+                  : `/admin/${companySlug}/finance`;
+                return (
+                <a
                   key={item.id}
-                  className={`p-3.5 rounded-xl border flex flex-col justify-between transition-all ${
-                    isDarkMode ? "bg-slate-900/90 border-slate-800 hover:border-amber-500/50" : "bg-white border-slate-200 hover:border-amber-300 shadow-sm"
-                  }`}
+                  href={resolvedHref}
+                  className="p-3.5 rounded-xl border flex flex-col justify-between transition-all bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-500/50 shadow-sm"
                 >
                   <div>
                     <div className="flex items-center justify-between text-xs font-bold mb-1">
@@ -446,8 +414,9 @@ export default function FinanceHubClient({
                     </div>
                     <p className={`text-[11px] line-clamp-2 ${textMuted}`}>{item.description}</p>
                   </div>
-                </div>
-              ))}
+                </a>
+                );
+              })}
             </div>
           </div>
         )}
@@ -643,9 +612,7 @@ export default function FinanceHubClient({
                 className={`px-4 py-2 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${
                   activeTab === tab.id
                     ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
-                    : isDarkMode
-                    ? "text-slate-400 hover:text-white hover:bg-slate-900"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-900"
                 }`}
               >
                 {tab.label}
@@ -709,9 +676,7 @@ export default function FinanceHubClient({
                   <span>Less Operating Expenses</span>
                   <span>- {currency} {(pnl?.profitability?.totalOperatingExpenses || 0).toLocaleString()}</span>
                 </div>
-                <div className={`flex justify-between py-4 font-black text-xl rounded-xl px-4 mt-2 ${
-                  isDarkMode ? "bg-slate-800/50" : "bg-slate-100"
-                }`}>
+                <div className={`flex justify-between py-4 font-black text-xl rounded-xl px-4 mt-2 bg-slate-100 dark:bg-slate-800/50`}>
                   <span className={textTitle}>Net Operating Profit</span>
                   <span className={(pnl?.profitability?.netProfit || 0) >= 0 ? "text-emerald-500" : "text-rose-500"}>
                     {currency} {(pnl?.profitability?.netProfit || 0).toLocaleString()}
@@ -736,7 +701,7 @@ export default function FinanceHubClient({
                           <span className={textSubtle}>{item.category}</span>
                           <span className={textTitle}>{currency} {item.amount.toLocaleString()} ({item.percentage}%)</span>
                         </div>
-                        <div className={`h-2 w-full rounded-full overflow-hidden ${isDarkMode ? "bg-slate-800" : "bg-slate-100"}`}>
+                        <div className={`h-2 w-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800`}>
                           <div
                             className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
                             style={{ width: `${Math.min(100, item.percentage)}%` }}
@@ -750,11 +715,7 @@ export default function FinanceHubClient({
 
               <button
                 onClick={() => setIsExpenseModalOpen(true)}
-                className={`w-full mt-6 py-3 rounded-xl text-xs font-bold transition-all border ${
-                  isDarkMode
-                    ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300 shadow-sm"
-                }`}
+                className={`w-full mt-6 py-3 rounded-xl text-xs font-bold transition-all border bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300 shadow-sm dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-700`}
               >
                 + Record New Expense
               </button>
@@ -773,11 +734,7 @@ export default function FinanceHubClient({
               </div>
               <button
                 onClick={() => window.print()}
-                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
-                  isDarkMode
-                    ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"
-                }`}
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-700`}
               >
                 <DocumentArrowDownIcon className="h-4 w-4 text-emerald-500" /> Print / Export
               </button>
@@ -837,9 +794,7 @@ export default function FinanceHubClient({
               </div>
 
               <div className="py-6">
-                <div className={`flex justify-between font-black text-xl sm:text-2xl p-5 rounded-2xl border ${
-                  isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-slate-100 border-slate-200"
-                }`}>
+                <div className={`flex justify-between font-black text-xl sm:text-2xl p-5 rounded-2xl border bg-slate-100 border-slate-200 dark:bg-slate-800/60 dark:border-slate-700`}>
                   <span className={textTitle}>Net Profit</span>
                   <span className={(pnl?.profitability?.netProfit || 0) >= 0 ? "text-emerald-500" : "text-rose-500"}>
                     {currency} {(pnl?.profitability?.netProfit || 0).toLocaleString()}
@@ -860,19 +815,19 @@ export default function FinanceHubClient({
 
             {/* In vs Out Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className={`p-4 sm:p-5 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-emerald-50/60 border-emerald-100"}`}>
+              <div className={`p-4 sm:p-5 rounded-xl border bg-emerald-50/60 border-emerald-100 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-xs font-extrabold uppercase text-emerald-600 dark:text-emerald-400">Total Cash In</div>
                 <div className="text-2xl font-black text-emerald-500 mt-1">
                   +{currency} {(cashFlow?.summary?.totalCashIn || 0).toLocaleString()}
                 </div>
               </div>
-              <div className={`p-4 sm:p-5 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-50/60 border-rose-100"}`}>
+              <div className={`p-4 sm:p-5 rounded-xl border bg-rose-50/60 border-rose-100 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-xs font-extrabold uppercase text-rose-600 dark:text-rose-400">Total Cash Out</div>
                 <div className="text-2xl font-black text-rose-500 mt-1">
                   -{currency} {(cashFlow?.summary?.totalCashOut || 0).toLocaleString()}
                 </div>
               </div>
-              <div className={`p-4 sm:p-5 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
+              <div className={`p-4 sm:p-5 rounded-xl border bg-slate-100 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className={`text-xs font-extrabold uppercase ${textMuted}`}>Net Cash Movement</div>
                 <div className={`text-2xl font-black mt-1 ${textTitle}`}>
                   {currency} {(cashFlow?.summary?.netCashMovement || 0).toLocaleString()}
@@ -885,9 +840,7 @@ export default function FinanceHubClient({
               <h3 className={`text-base font-bold mb-3 ${textTitle}`}>Recent Cash Activity</h3>
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="w-full text-left text-xs">
-                  <thead className={`uppercase font-bold border-b ${
-                    isDarkMode ? "bg-slate-900/90 text-slate-400 border-slate-800" : "bg-slate-100 text-slate-600 border-slate-200"
-                  }`}>
+                  <thead className={`uppercase font-bold border-b bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800`}>
                     <tr>
                       <th className="py-3.5 px-4">Date</th>
                       <th className="py-3.5 px-4">Description</th>
@@ -905,7 +858,7 @@ export default function FinanceHubClient({
                       </tr>
                     ) : (
                       filteredCashMovements.map((m: any, idx: number) => (
-                        <tr key={idx} className={`transition-colors ${isDarkMode ? "hover:bg-slate-800/40" : "hover:bg-slate-50"}`}>
+                        <tr key={idx} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40`}>
                           <td className={`py-3.5 px-4 whitespace-nowrap font-medium ${textSubtle}`}>{new Date(m.date).toLocaleDateString()}</td>
                           <td className={`py-3.5 px-4 font-bold ${textTitle}`}>{m.source}</td>
                           <td className={`py-3.5 px-4 ${textMuted}`}>{m.category}</td>
@@ -950,9 +903,7 @@ export default function FinanceHubClient({
             {/* Category Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {pnl?.expenseBreakdown?.map((cat: any) => (
-                <div key={cat.category} className={`p-4 rounded-xl border ${
-                  isDarkMode ? "bg-slate-900 border-slate-800" : "bg-slate-50 border-slate-200"
-                }`}>
+                <div key={cat.category} className={`p-4 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                   <div className={`text-[10px] font-extrabold uppercase truncate ${textMuted}`}>{cat.category}</div>
                   <div className={`text-base font-black mt-1 ${textTitle}`}>{currency} {cat.amount.toLocaleString()}</div>
                   <div className={`text-[9px] mt-0.5 ${textMuted}`}>{cat.count} records</div>
@@ -972,23 +923,23 @@ export default function FinanceHubClient({
 
             {/* Aging Buckets */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+              <div className={`p-4 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className={`text-[10px] uppercase font-bold ${textMuted}`}>Current</div>
                 <div className={`text-lg font-black mt-1 ${textTitle}`}>{currency} {(receivables?.aging?.current || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-amber-50 border-amber-200"}`}>
+              <div className={`p-4 rounded-xl border bg-amber-50 border-amber-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-amber-600 dark:text-amber-400 uppercase font-bold">1 - 30 Days</div>
                 <div className="text-lg font-black text-amber-500 mt-1">{currency} {(receivables?.aging?.days1to30 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-amber-100/50 border-amber-300"}`}>
+              <div className={`p-4 rounded-xl border bg-amber-100/50 border-amber-300 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-amber-700 dark:text-amber-400 uppercase font-bold">31 - 60 Days</div>
                 <div className="text-lg font-black text-amber-600 mt-1">{currency} {(receivables?.aging?.days31to60 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-50 border-rose-200"}`}>
+              <div className={`p-4 rounded-xl border bg-rose-50 border-rose-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-rose-600 dark:text-rose-400 uppercase font-bold">61 - 90 Days</div>
                 <div className="text-lg font-black text-rose-500 mt-1">{currency} {(receivables?.aging?.days61to90 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-100/50 border-rose-300"}`}>
+              <div className={`p-4 rounded-xl border bg-rose-100/50 border-rose-300 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-rose-700 dark:text-rose-500 uppercase font-bold">90+ Days</div>
                 <div className="text-lg font-black text-rose-600 mt-1">{currency} {(receivables?.aging?.daysOver90 || 0).toLocaleString()}</div>
               </div>
@@ -999,9 +950,7 @@ export default function FinanceHubClient({
               <h3 className={`text-base font-bold mb-3 ${textTitle}`}>Outstanding Customer Invoices</h3>
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="w-full text-left text-xs">
-                  <thead className={`uppercase font-bold border-b ${
-                    isDarkMode ? "bg-slate-900/90 text-slate-400 border-slate-800" : "bg-slate-100 text-slate-600 border-slate-200"
-                  }`}>
+                  <thead className={`uppercase font-bold border-b bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800`}>
                     <tr>
                       <th className="py-3.5 px-4">Invoice #</th>
                       <th className="py-3.5 px-4">Customer</th>
@@ -1020,7 +969,7 @@ export default function FinanceHubClient({
                       </tr>
                     ) : (
                       filteredInvoices.map((inv: any) => (
-                        <tr key={inv.id} className={`transition-colors ${isDarkMode ? "hover:bg-slate-800/40" : "hover:bg-slate-50"}`}>
+                        <tr key={inv.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40`}>
                           <td className={`py-3.5 px-4 font-bold ${textTitle}`}>{inv.invoiceNumber}</td>
                           <td className="py-3.5 px-4">
                             <div className={`font-bold ${textSubtle}`}>{inv.customerName}</div>
@@ -1076,23 +1025,23 @@ export default function FinanceHubClient({
 
             {/* Aging Buckets */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+              <div className={`p-4 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className={`text-[10px] uppercase font-bold ${textMuted}`}>Current</div>
                 <div className={`text-lg font-black mt-1 ${textTitle}`}>{currency} {(payables?.aging?.current || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-purple-50 border-purple-200"}`}>
+              <div className={`p-4 rounded-xl border bg-purple-50 border-purple-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-purple-600 dark:text-purple-400 uppercase font-bold">1 - 30 Days</div>
                 <div className="text-lg font-black text-purple-500 mt-1">{currency} {(payables?.aging?.days1to30 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-purple-100/50 border-purple-300"}`}>
+              <div className={`p-4 rounded-xl border bg-purple-100/50 border-purple-300 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-purple-700 dark:text-purple-400 uppercase font-bold">31 - 60 Days</div>
                 <div className="text-lg font-black text-purple-600 mt-1">{currency} {(payables?.aging?.days31to60 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-50 border-rose-200"}`}>
+              <div className={`p-4 rounded-xl border bg-rose-50 border-rose-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-rose-600 dark:text-rose-400 uppercase font-bold">61 - 90 Days</div>
                 <div className="text-lg font-black text-rose-500 mt-1">{currency} {(payables?.aging?.days61to90 || 0).toLocaleString()}</div>
               </div>
-              <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-100/50 border-rose-300"}`}>
+              <div className={`p-4 rounded-xl border bg-rose-100/50 border-rose-300 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-[10px] text-rose-700 dark:text-rose-500 uppercase font-bold">90+ Days</div>
                 <div className="text-lg font-black text-rose-600 mt-1">{currency} {(payables?.aging?.daysOver90 || 0).toLocaleString()}</div>
               </div>
@@ -1103,9 +1052,7 @@ export default function FinanceHubClient({
               <h3 className={`text-base font-bold mb-3 ${textTitle}`}>Outstanding Supplier Bills</h3>
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="w-full text-left text-xs">
-                  <thead className={`uppercase font-bold border-b ${
-                    isDarkMode ? "bg-slate-900/90 text-slate-400 border-slate-800" : "bg-slate-100 text-slate-600 border-slate-200"
-                  }`}>
+                  <thead className={`uppercase font-bold border-b bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800`}>
                     <tr>
                       <th className="py-3.5 px-4">Bill #</th>
                       <th className="py-3.5 px-4">Supplier</th>
@@ -1124,7 +1071,7 @@ export default function FinanceHubClient({
                       </tr>
                     ) : (
                       filteredBills.map((b: any) => (
-                        <tr key={b.id} className={`transition-colors ${isDarkMode ? "hover:bg-slate-800/40" : "hover:bg-slate-50"}`}>
+                        <tr key={b.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40`}>
                           <td className={`py-3.5 px-4 font-bold ${textTitle}`}>{b.billNumber}</td>
                           <td className={`py-3.5 px-4 font-semibold ${textSubtle}`}>{b.supplierName}</td>
                           <td className="py-3.5 px-4">
@@ -1177,7 +1124,7 @@ export default function FinanceHubClient({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className={`p-6 rounded-2xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-emerald-50/50 border-emerald-100"}`}>
+              <div className={`p-6 rounded-2xl border bg-emerald-50/50 border-emerald-100 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400">Output Tax (Collected on Sales)</div>
                 <div className="text-3xl font-black text-emerald-500 mt-2">
                   {currency} {(tax?.taxCollectedOnSales || 0).toLocaleString()}
@@ -1185,7 +1132,7 @@ export default function FinanceHubClient({
                 <p className={`text-[11px] mt-2 ${textMuted}`}>From completed customer orders & invoices</p>
               </div>
 
-              <div className={`p-6 rounded-2xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-rose-50/50 border-rose-100"}`}>
+              <div className={`p-6 rounded-2xl border bg-rose-50/50 border-rose-100 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className="text-xs font-bold uppercase text-rose-600 dark:text-rose-400">Input Tax (Paid on Expenses & POs)</div>
                 <div className="text-3xl font-black text-rose-500 mt-2">
                   {currency} {((tax?.taxPaidOnExpenses || 0) + (tax?.taxPaidOnProcurement || 0)).toLocaleString()}
@@ -1193,7 +1140,7 @@ export default function FinanceHubClient({
                 <p className={`text-[11px] mt-2 ${textMuted}`}>Claimable input VAT on business purchases</p>
               </div>
 
-              <div className={`p-6 rounded-2xl border ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
+              <div className={`p-6 rounded-2xl border bg-slate-100 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                 <div className={`text-xs font-bold uppercase ${textMuted}`}>Net VAT / Tax Payable</div>
                 <div className={`text-3xl font-black mt-2 ${(tax?.netTaxPayable || 0) >= 0 ? "text-amber-500" : "text-emerald-500"}`}>
                   {currency} {(tax?.netTaxPayable || 0).toLocaleString()}
@@ -1206,12 +1153,12 @@ export default function FinanceHubClient({
 
         {/* TAB 8: DOUBLE-ENTRY ACCOUNTING & GENERAL LEDGER */}
         {activeTab === "accounting" && (
-          <AccountingTab companyId={companyId} currency={currency} isDarkMode={isDarkMode} />
+          <AccountingTab companyId={companyId} currency={currency} />
         )}
 
         {/* TAB 9: BUDGETS & EXPENDITURE CONTROLS */}
         {activeTab === "budgets" && (
-          <BudgetsTab companyId={companyId} currency={currency} isDarkMode={isDarkMode} />
+          <BudgetsTab companyId={companyId} currency={currency} />
         )}
 
       </div>
@@ -1327,9 +1274,7 @@ export default function FinanceHubClient({
                 <button
                   type="button"
                   onClick={() => setIsExpenseModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700`}
                 >
                   Cancel
                 </button>
@@ -1356,9 +1301,7 @@ export default function FinanceHubClient({
                 <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
-            <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border ${
-              isDarkMode ? "bg-slate-800/40 border-slate-700/60" : "bg-slate-50 border-slate-200"
-            }`}>
+            <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60`}>
               <div><span className={`font-bold ${textSubtle}`}>Invoice:</span> <span className={textTitle}>{selectedInvoice.invoiceNumber}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Customer:</span> <span className={textTitle}>{selectedInvoice.customerName}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-emerald-500">{currency} {selectedInvoice.amountDue.toLocaleString()}</span></div>
@@ -1402,9 +1345,7 @@ export default function FinanceHubClient({
                 <button
                   type="button"
                   onClick={() => setIsPaymentModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700`}
                 >
                   Cancel
                 </button>
@@ -1431,9 +1372,7 @@ export default function FinanceHubClient({
                 <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
-            <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border ${
-              isDarkMode ? "bg-slate-800/40 border-slate-700/60" : "bg-slate-50 border-slate-200"
-            }`}>
+            <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60`}>
               <div><span className={`font-bold ${textSubtle}`}>Bill #:</span> <span className={textTitle}>{selectedBill.billNumber}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Supplier:</span> <span className={textTitle}>{selectedBill.supplierName}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-purple-500">{currency} {selectedBill.amountDue.toLocaleString()}</span></div>
@@ -1477,9 +1416,7 @@ export default function FinanceHubClient({
                 <button
                   type="button"
                   onClick={() => setIsBillPaymentModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700`}
                 >
                   Cancel
                 </button>

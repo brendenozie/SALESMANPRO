@@ -21,7 +21,7 @@ export default async function SettingsPage({ params }: PageProps) {
 
   if (!company) {
     return (
-      <div className="p-8 text-center text-gray-400 font-semibold bg-gray-900 min-h-screen">
+      <div className="p-8 text-center text-slate-500 dark:text-gray-400 font-semibold bg-slate-50 dark:bg-gray-900 min-h-screen">
         Company not found
       </div>
     );

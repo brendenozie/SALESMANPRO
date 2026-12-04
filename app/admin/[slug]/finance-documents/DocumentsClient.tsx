@@ -164,14 +164,14 @@ return (
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.5 }}
-    className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100"
+    className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100"
   >
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
       <div>
         <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">
           Document Library
         </h1>
-        <p className="text-gray-400">Manage and access all your company's documents.</p>
+        <p className="text-slate-500 dark:text-gray-400">Manage and access all your company's documents.</p>
       </div>
       <button
         onClick={() => setShowModal(true)}
@@ -185,7 +185,7 @@ return (
       <input
         type="text"
         placeholder="Search documents by name..."
-        className="w-full bg-gray-800 border border-gray-700 rounded-full py-3 pl-12 pr-4 text-gray-200 placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
+        className="w-full bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-full py-3 pl-12 pr-4 text-slate-800 dark:text-gray-200 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
       />
@@ -193,35 +193,35 @@ return (
     </div>
 
     {loading ? (
-      <div className="text-center text-gray-400 py-10">Loading documents...</div>
+      <div className="text-center text-slate-500 dark:text-gray-400 py-10">Loading documents...</div>
     ) : (
-      <div className="bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-700">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-gray-700">
         {/* Table View for larger screens */}
         <div className="hidden md:block">
-          <table className="min-w-full divide-y divide-gray-700">
-            <thead className="bg-gray-700">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+            <thead className="bg-slate-100 dark:bg-gray-700">
               <tr>
-                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Name
                 </th>
-                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Type
                 </th>
-                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Size
                 </th>
-                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Upload Date
                 </th>
-                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Uploader
                 </th>
-                <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-700">
+            <tbody className="divide-y divide-slate-200 dark:divide-gray-700">
               <AnimatePresence>
                 {filteredDocuments.map((doc) => (
                   <motion.tr
@@ -230,21 +230,21 @@ return (
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}
                     transition={{ duration: 0.3 }}
-                    className="hover:bg-gray-700/50 transition-colors"
+                    className="hover:bg-slate-100 dark:hover:bg-gray-700/50 transition-colors"
                   >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white">
                       {doc.name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                       {doc.mimeType}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                       {formatFileSize(doc.fileSize)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                       {new Date(doc.createdAt).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                       {doc.uploader?.name || 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -295,20 +295,20 @@ return (
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.3 }}
-                className="bg-gray-700 rounded-lg p-4 shadow-md flex justify-between items-center"
+                className="bg-slate-100 dark:bg-gray-700 rounded-lg p-4 shadow-md flex justify-between items-center"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center mb-1">
-                    <DocumentIcon className="h-5 w-5 text-gray-400 mr-2 flex-shrink-0" />
-                    <h4 className="text-lg font-bold text-white truncate">{doc.name}</h4>
+                    <DocumentIcon className="h-5 w-5 text-slate-500 dark:text-gray-400 mr-2 flex-shrink-0" />
+                    <h4 className="text-lg font-bold text-slate-900 dark:text-white truncate">{doc.name}</h4>
                   </div>
-                  <p className="text-gray-400 text-sm truncate">
+                  <p className="text-slate-500 dark:text-gray-400 text-sm truncate">
                     Size: {formatFileSize(doc.fileSize)}
                   </p>
-                  <p className="text-gray-400 text-xs">
+                  <p className="text-slate-500 dark:text-gray-400 text-xs">
                     Uploaded: {new Date(doc.createdAt).toLocaleDateString()}
                   </p>
-                  <p className="text-gray-400 text-xs">
+                  <p className="text-slate-500 dark:text-gray-400 text-xs">
                     Uploader: {doc.uploader?.name || 'N/A'}
                   </p>
                 </div>
@@ -361,20 +361,20 @@ return (
             initial={{ scale: 0.9, y: 20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.9, y: 20 }}
-            className="bg-gray-800 rounded-lg shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+            className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 max-w-lg w-full text-slate-900 dark:text-gray-100 border border-slate-200 dark:border-gray-700"
           >
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-blue-400">Upload New Document</h2>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1 rounded-full hover:bg-gray-700 transition-colors"
+                className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
               >
-                <XMarkIcon className="h-6 w-6 text-gray-400 hover:text-white" />
+                <XMarkIcon className="h-6 w-6 text-slate-500 dark:text-gray-400 hover:text-white" />
               </button>
             </div>
             <form onSubmit={handleUpload} className="space-y-4">
               <div>
-                <label htmlFor="file" className="block text-sm font-medium text-gray-400">
+                <label htmlFor="file" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                   Choose File
                 </label>
                 <input
@@ -384,13 +384,13 @@ return (
                     const file = e.target.files?.[0] ?? null;
                     setFileToUpload(file);
                   }}
-                  className="mt-1 block w-full text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  className="mt-1 block w-full text-sm text-slate-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                   required
                 />
               </div>
               {fileToUpload && (
                 <div>
-                  <label htmlFor="fileName" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="fileName" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Document Name (Optional)
                   </label>
                   <input
@@ -399,7 +399,7 @@ return (
                     value={fileName}
                     onChange={(e) => setFileName(e.target.value)}
                     placeholder={fileToUpload.name}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   />
                 </div>
               )}
@@ -407,7 +407,7 @@ return (
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
+                  className="px-4 py-2 text-sm font-medium rounded-md text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                 >
                   Cancel
                 </button>

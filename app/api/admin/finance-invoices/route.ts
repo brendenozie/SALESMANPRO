@@ -41,15 +41,19 @@ const getInvoicesLogic = async (req: Request) => {
   return formatResponse(true, invoices, "Invoices retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getInvoicesLogic);
+export const GET = withApiHandler(getInvoicesLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
 
-const postInvoiceLogic = async (req: Request) => {
+const postInvoiceLogic = async (req: Request, context: { companyId?: string }) => {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = context.companyId || auth.companyId;
+  const companyId = context?.companyId || auth.companyId;
 
   const { clientId, invoiceNumber, amount, issueDate, dueDate, status, notes, currency, items } = body;
 
@@ -137,4 +141,8 @@ const postInvoiceLogic = async (req: Request) => {
   return formatResponse(true, newInvoice, "Invoice created successfully", 201);
 };
 
-export const POST = withApiHandler(postInvoiceLogic);
+export const POST = withApiHandler(postInvoiceLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["finance.transactions"],
+});

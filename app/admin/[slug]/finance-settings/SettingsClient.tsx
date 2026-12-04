@@ -267,13 +267,13 @@ export default function SettingsClient({
             className="space-y-6"
           >
             {generalLoading ? (
-              <div className="flex justify-center items-center h-48 text-gray-400">
+              <div className="flex justify-center items-center h-48 text-slate-500 dark:text-gray-400">
                 <ArrowsUpDownIcon className="w-8 h-8 animate-spin mr-3" /> Loading...
               </div>
             ) : (
               <form onSubmit={handleGeneralSubmit} className="space-y-6">
                 <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-300 mb-1">
+                  <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
                     Firm Name
                   </label>
                   <input
@@ -282,12 +282,12 @@ export default function SettingsClient({
                     name="name"
                     value={generalSettings.name}
                     onChange={handleGeneralChange}
-                    className="w-full p-3 rounded-xl bg-gray-800 text-white border border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     placeholder="e.g., CapitalEdge"
                   />
                 </div>
                 <div>
-                  <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-300 mb-1">
+                  <label htmlFor="contactEmail" className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
                     Contact Email
                   </label>
                   <input
@@ -296,12 +296,12 @@ export default function SettingsClient({
                     name="contactEmail"
                     value={generalSettings.contactEmail}
                     onChange={handleGeneralChange}
-                    className="w-full p-3 rounded-xl bg-gray-800 text-white border border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     placeholder="e.g., info@firm.com"
                   />
                 </div>
                 <div>
-                  <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-300 mb-1">
+                  <label htmlFor="contactPhone" className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
                     Contact Phone
                   </label>
                   <input
@@ -310,12 +310,12 @@ export default function SettingsClient({
                     name="contactPhone"
                     value={generalSettings.contactPhone}
                     onChange={handleGeneralChange}
-                    className="w-full p-3 rounded-xl bg-gray-800 text-white border border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     placeholder="e.g., +1 (123) 456-7890"
                   />
                 </div>
                 <div>
-                  <label htmlFor="address" className="block text-sm font-medium text-gray-300 mb-1">
+                  <label htmlFor="address" className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
                     Address
                   </label>
                   <input
@@ -324,7 +324,7 @@ export default function SettingsClient({
                     name="address"
                     value={generalSettings.address}
                     onChange={handleGeneralChange}
-                    className="w-full p-3 rounded-xl bg-gray-800 text-white border border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     placeholder="e.g., 123 Main Street, Suite 400"
                   />
                 </div>
@@ -365,32 +365,32 @@ export default function SettingsClient({
             </motion.button>
 
             {usersLoading ? (
-              <div className="flex justify-center items-center h-48 text-gray-400">
+              <div className="flex justify-center items-center h-48 text-slate-500 dark:text-gray-400">
                 <ArrowsUpDownIcon className="w-8 h-8 animate-spin mr-3" /> Loading users...
               </div>
             ) : (
-              <div className="overflow-x-auto bg-gray-800 rounded-xl shadow-xl border border-gray-700">
-                <table className="min-w-full divide-y divide-gray-700">
-                  <thead className="bg-gray-700">
+              <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-slate-200 dark:border-gray-700">
+                <table className="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+                  <thead className="bg-slate-100 dark:bg-gray-700">
                     <tr>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                         Name
                       </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                         Email
                       </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                         Role
                       </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                         Status
                       </th>
-                      <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-gray-800 divide-y divide-gray-700">
+                  <tbody className="bg-white dark:bg-gray-800 divide-y divide-slate-200 dark:divide-gray-700">
                     {users.map((user) => (
                       <motion.tr
                         key={user.id}
@@ -398,13 +398,13 @@ export default function SettingsClient({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.2 }}
                       >
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white">
                           {user.name}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                           {user.email}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-gray-300">
                           {user.role}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">
@@ -459,34 +459,34 @@ export default function SettingsClient({
             className="space-y-6"
           >
             {notificationsLoading ? (
-              <div className="flex justify-center items-center h-48 text-gray-400">
+              <div className="flex justify-center items-center h-48 text-slate-500 dark:text-gray-400">
                 <ArrowsUpDownIcon className="w-8 h-8 animate-spin mr-3" /> Loading...
               </div>
             ) : (
               <form onSubmit={handleNotificationsSubmit} className="space-y-6">
-                <div className="flex items-center p-4 bg-gray-800 rounded-xl border border-gray-700">
+                <div className="flex items-center p-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700">
                   <input
                     id="newClientNotify"
                     name="newClientNotify"
                     type="checkbox"
                     checked={notifications.newClientNotify}
                     onChange={handleNotificationsChange}
-                    className="h-5 w-5 rounded text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500"
+                    className="h-5 w-5 rounded text-blue-600 bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 focus:ring-blue-500"
                   />
-                  <label htmlFor="newClientNotify" className="ml-3 text-sm text-gray-300">
+                  <label htmlFor="newClientNotify" className="ml-3 text-sm text-slate-700 dark:text-gray-300">
                     Email me on new client sign-ups
                   </label>
                 </div>
-                <div className="flex items-center p-4 bg-gray-800 rounded-xl border border-gray-700">
+                <div className="flex items-center p-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700">
                   <input
                     id="invoicePaidNotify"
                     name="invoicePaidNotify"
                     type="checkbox"
                     checked={notifications.invoicePaidNotify}
                     onChange={handleNotificationsChange}
-                    className="h-5 w-5 rounded text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500"
+                    className="h-5 w-5 rounded text-blue-600 bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 focus:ring-blue-500"
                   />
-                  <label htmlFor="invoicePaidNotify" className="ml-3 text-sm text-gray-300">
+                  <label htmlFor="invoicePaidNotify" className="ml-3 text-sm text-slate-700 dark:text-gray-300">
                     Email me when an invoice is paid
                   </label>
                 </div>
@@ -513,18 +513,18 @@ export default function SettingsClient({
   };
 
   return (
-    <div className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans">
+    <div className="p-6 md:p-10 bg-slate-50 dark:bg-gray-900 min-h-screen text-slate-900 dark:text-gray-100 font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">Admin Settings</h1>
-          <p className="text-gray-400">
+          <p className="text-slate-500 dark:text-gray-400">
             Manage your firm's core settings, user access, and notification preferences.
           </p>
         </div>
       </div>
 
-      <div className="bg-gray-800 rounded-2xl shadow-xl border border-gray-700 p-6 md:p-8">
-        <div className="border-b border-gray-700 mb-6">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-slate-200 dark:border-gray-700 p-6 md:p-8">
+        <div className="border-b border-slate-200 dark:border-gray-700 mb-6">
           <nav className="-mb-px flex space-x-8">
             {TABS.map((tab) => (
               <motion.button
@@ -533,7 +533,7 @@ export default function SettingsClient({
                 className={`py-4 px-1 inline-flex items-center font-medium text-sm transition-colors ${
                   activeTab === tab.id
                     ? "text-blue-400 border-b-2 border-blue-400"
-                    : "text-gray-400 hover:text-gray-200 hover:border-gray-500 border-b-2 border-transparent"
+                    : "text-slate-500 dark:text-gray-400 hover:text-gray-200 hover:border-gray-500 border-b-2 border-transparent"
                 }`}
               >
                 <tab.icon className="w-5 h-5 mr-2" />
@@ -558,7 +558,7 @@ export default function SettingsClient({
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+              className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-slate-900 dark:text-gray-100 border border-slate-200 dark:border-gray-700"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-blue-400">
@@ -566,14 +566,14 @@ export default function SettingsClient({
                 </h2>
                 <button
                   onClick={() => setUserModalOpen(false)}
-                  className="p-1 rounded-full hover:bg-gray-700"
+                  className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-gray-700"
                 >
-                  <XCircleIcon className="h-6 w-6 text-gray-400 hover:text-white" />
+                  <XCircleIcon className="h-6 w-6 text-slate-500 dark:text-gray-400 hover:text-white" />
                 </button>
               </div>
               <form onSubmit={handleUserFormSubmit} className="space-y-6">
                 <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="name" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Name
                   </label>
                   <input
@@ -583,11 +583,11 @@ export default function SettingsClient({
                     value={userForm.name}
                     onChange={handleUserFormChange}
                     required
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
                   />
                 </div>
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="email" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Email
                   </label>
                   <input
@@ -597,11 +597,11 @@ export default function SettingsClient({
                     value={userForm.email}
                     onChange={handleUserFormChange}
                     required
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
                   />
                 </div>
                 <div>
-                  <label htmlFor="role" className="block text-sm font-medium text-gray-400">
+                  <label htmlFor="role" className="block text-sm font-medium text-slate-500 dark:text-gray-400">
                     Role
                   </label>
                   <select
@@ -609,7 +609,7 @@ export default function SettingsClient({
                     name="role"
                     value={userForm.role}
                     onChange={handleUserFormChange}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
+                    className="mt-1 block w-full rounded-md bg-slate-100 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
                   >
                     <option value="ADMIN">Admin</option>
                     <option value="STAFF">Staff</option>
@@ -621,7 +621,7 @@ export default function SettingsClient({
                   <button
                     type="button"
                     onClick={() => setUserModalOpen(false)}
-                    className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
+                    className="px-4 py-2 text-sm font-medium rounded-md text-slate-700 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                   >
                     Cancel
                   </button>
