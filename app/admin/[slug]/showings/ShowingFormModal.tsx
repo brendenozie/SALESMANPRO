@@ -41,6 +41,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   const [propertyName, setPropertyName] = useState(showing?.propertyName || '');
   const [clientId, setClientId] = useState(showing?.clientId || '');
   const [clientName, setClientName] = useState(showing?.clientName || '');
+  const [clientPhone, setClientPhone] = useState(showing?.clientPhone || '');
   const [agentId, setAgentId] = useState(showing?.agentId || '');
   const [agentName, setAgentName] = useState(showing?.agentName || '');
   const [dateTime, setDateTime] = useState(
@@ -79,6 +80,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
       setPropertyName(showing?.propertyName || '');
       setClientId(showing?.clientId || '');
       setClientName(showing?.clientName || '');
+      setClientPhone(showing?.clientPhone || '');
       setAgentId(showing?.agentId || '');
       setAgentName(showing?.agentName || '');
       setDateTime(
@@ -105,6 +107,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
       propertyName,
       clientId,
       clientName,
+      ...(clientPhone.trim() ? { clientPhone: clientPhone.trim() } : {}),
       agentId,
       agentName,
       dateTime: new Date(dateTime).toISOString(), // Ensure ISO string for backend
@@ -225,6 +228,20 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
                 required
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="clientPhone" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Client WhatsApp / Phone (Optional — sends test-drive confirmation)
+            </label>
+            <input
+              type="tel"
+              id="clientPhone"
+              value={clientPhone}
+              onChange={(e) => setClientPhone(e.target.value)}
+              placeholder="e.g. +254712345678"
+              className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+            />
           </div>
 
           {/* Agent Details */}

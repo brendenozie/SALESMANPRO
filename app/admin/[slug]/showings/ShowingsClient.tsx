@@ -35,6 +35,7 @@ export type Showing = {
   propertyName: string;
   clientId: string;
   clientName: string;
+  clientPhone?: string;
   agentId: string;
   agentName: string;
   dateTime: string;
