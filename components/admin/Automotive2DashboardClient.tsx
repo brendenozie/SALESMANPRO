@@ -19,10 +19,12 @@ export interface Automotive2DashboardProps {
   slug: string;
   companyId?: string;
   companyName?: string;
+  currency?: string;
   metrics?: {
     totalVehiclesListed: number;
     availableInShowroom: number;
     virtualTestDrivesToday: number;
+    overdueTestDrives?: number;
     financingApplicationsPending: number;
     unitsSoldMonth: number;
     qualifiedBuyerLeads: number;
@@ -48,14 +50,16 @@ export interface Automotive2DashboardProps {
 export default function Automotive2DashboardClient({
   slug,
   companyName,
+  currency = "KES",
   metrics = {
-    totalVehiclesListed: 48,
-    availableInShowroom: 42,
-    virtualTestDrivesToday: 5,
-    financingApplicationsPending: 8,
-    unitsSoldMonth: 14,
-    qualifiedBuyerLeads: 29,
-    averageShowroomTurnoverDays: 16,
+    totalVehiclesListed: 0,
+    availableInShowroom: 0,
+    virtualTestDrivesToday: 0,
+    overdueTestDrives: 0,
+    financingApplicationsPending: 0,
+    unitsSoldMonth: 0,
+    qualifiedBuyerLeads: 0,
+    averageShowroomTurnoverDays: 0,
   },
   inventorySpotlight = [],
   recentInquiries = [],
@@ -77,7 +81,7 @@ export default function Automotive2DashboardClient({
       subtitle: "Completed dealership deliveries",
       icon: CheckCircleIcon,
       accent: "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30",
-      href: `/admin/${effectiveSlug}/vehicle-dashboard`,
+      href: `/admin/${effectiveSlug}/sales`,
     },
     {
       title: "Test-Drive Appointments",
@@ -85,7 +89,7 @@ export default function Automotive2DashboardClient({
       subtitle: "Scheduled physical & VIP drives today",
       icon: CalendarDaysIcon,
       accent: "text-amber-500 bg-amber-50 dark:bg-amber-900/30",
-      href: `/admin/${effectiveSlug}/appointments`,
+      href: `/admin/${effectiveSlug}/showings`,
     },
     {
       title: "Financing & Buyer Inquiries",
@@ -99,10 +103,10 @@ export default function Automotive2DashboardClient({
 
   const quickActions = [
     { label: "List New Vehicle", href: `/admin/${effectiveSlug}/vehicles`, icon: PlusCircleIcon, color: "bg-blue-600 hover:bg-blue-700 text-white" },
-    { label: "Book Test-Drive Slot", href: `/admin/${effectiveSlug}/appointments`, icon: CalendarDaysIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white" },
+    { label: "Book Test-Drive Slot", href: `/admin/${effectiveSlug}/showings`, icon: CalendarDaysIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white" },
     { label: "Buyer Financing Pipeline", href: `/admin/${effectiveSlug}/inquiries`, icon: CurrencyDollarIcon, color: "bg-amber-600 hover:bg-amber-700 text-white" },
-    { label: "Vehicle Inspection Reports", href: `/admin/${effectiveSlug}/vehicle-manage`, icon: TruckIcon, color: "bg-purple-600 hover:bg-purple-700 text-white" },
-    { label: "Dealership Sales CRM", href: `/admin/${effectiveSlug}/clients`, icon: UserGroupIcon, color: "bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700" },
+    { label: "Vehicle Inventory", href: `/admin/${effectiveSlug}/vehicles`, icon: TruckIcon, color: "bg-purple-600 hover:bg-purple-700 text-white" },
+    { label: "Dealership Sales CRM", href: `/admin/${effectiveSlug}/consumers`, icon: UserGroupIcon, color: "bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700" },
   ];
 
   return (

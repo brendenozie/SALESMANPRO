@@ -50,6 +50,27 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   );
   const [status, setStatus] = useState<Showing['status']>(showing?.status || 'Scheduled');
   const [notes, setNotes] = useState(showing?.notes || '');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [listings, setListings] = useState<{ id: string; name: string }[]>([]);
+  const [agents, setAgents] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || !adminSlug) return;
+    fetch(`/api/admin/my-market-place?companyId=${encodeURIComponent(adminSlug)}&limit=50`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const items = j?.data?.results || [];
+        if (Array.isArray(items)) setListings(items.map((x: any) => ({ id: x.id, name: x.name })));
+      })
+      .catch(() => {});
+    fetch(`/api/admin/sales-agents?companyId=${encodeURIComponent(adminSlug)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const items = j?.data?.results || j?.data || [];
+        if (Array.isArray(items)) setAgents(items.map((x: any) => ({ id: x.id, name: x.name || x.user?.name || 'Agent' })));
+      })
+      .catch(() => {});
+  }, [isOpen, adminSlug]);
 
   // Reset form fields when modal opens or 'showing' prop changes
   useEffect(() => {
@@ -72,10 +93,10 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationError(null);
 
-    // Basic client-side validation
-    if (!propertyId || !propertyName || !clientId || !clientName || !agentId || !agentName || !dateTime) {
-      alert('Please fill in all required fields: Property, Client, Agent, and Date/Time.');
+    if (!propertyId || !propertyName || !clientName || !dateTime) {
+      setValidationError('Please fill in all required fields: Listing/Vehicle, Client Name, and Date/Time.');
       return;
     }
 
@@ -99,26 +120,49 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-            <CalendarDaysIcon className="h-7 w-7 text-indigo-600 mr-3" />
-            {modalTitle}
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center">
+            <CalendarDaysIcon className="h-6 w-6 text-indigo-600 dark:text-indigo-400 mr-2.5" />
+            {isEditMode ? 'Edit Appointment' : 'Schedule Test Drive / Viewing'}
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
-            <strong className="font-bold">Error:</strong>
-            <span className="block sm:inline ml-2">{error}</span>
+        {(error || validationError) && (
+          <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-200 px-4 py-3 rounded-xl mb-4 text-sm" role="alert">
+            <strong className="font-bold">Error:</strong> {validationError || error}
+          </div>
+        )}
+
+        {listings.length > 0 && (
+          <div className="mb-4">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Quick-Select Vehicle / Listing
+            </label>
+            <select
+              value={propertyId}
+              onChange={(e) => {
+                const chosen = listings.find((l) => l.id === e.target.value);
+                if (chosen) {
+                  setPropertyId(chosen.id);
+                  setPropertyName(chosen.name);
+                }
+              }}
+              className="block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">— Select from your listings —</option>
+              {listings.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </select>
           </div>
         )}
 
@@ -126,28 +170,28 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
           {/* Property Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="propertyId" className="block text-sm font-medium text-gray-700 mb-1">
-                <HomeIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Property ID <span className="text-red-500">*</span>
+              <label htmlFor="propertyId" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <HomeIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Listing / Vehicle ID <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 id="propertyId"
                 value={propertyId}
                 onChange={(e) => setPropertyId(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
               />
             </div>
             <div>
-              <label htmlFor="propertyName" className="block text-sm font-medium text-gray-700 mb-1">
-                <HomeIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Property Name <span className="text-red-500">*</span>
+              <label htmlFor="propertyName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <HomeIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Vehicle / Listing Name <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 id="propertyName"
                 value={propertyName}
                 onChange={(e) => setPropertyName(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
               />
             </div>
@@ -156,59 +200,80 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
           {/* Client Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="clientId" className="block text-sm font-medium text-gray-700 mb-1">
-                <UserIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Client ID <span className="text-red-500">*</span>
+              <label htmlFor="clientId" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <UserIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Client ID
               </label>
               <input
                 type="text"
                 id="clientId"
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                required
+                placeholder="Optional or ObjectId"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               />
             </div>
             <div>
-              <label htmlFor="clientName" className="block text-sm font-medium text-gray-700 mb-1">
-                <UserIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Client Name <span className="text-red-500">*</span>
+              <label htmlFor="clientName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <UserIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Client Name <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 id="clientName"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
               />
             </div>
           </div>
 
           {/* Agent Details */}
+          {agents.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Quick-Select Sales Agent
+              </label>
+              <select
+                value={agentId}
+                onChange={(e) => {
+                  const chosen = agents.find((a) => a.id === e.target.value);
+                  if (chosen) {
+                    setAgentId(chosen.id);
+                    setAgentName(chosen.name);
+                  }
+                }}
+                className="block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">— Select agent (optional) —</option>
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="agentId" className="block text-sm font-medium text-gray-700 mb-1">
-                <BriefcaseIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Agent ID <span className="text-red-500">*</span>
+              <label htmlFor="agentId" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <BriefcaseIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Agent ID
               </label>
               <input
                 type="text"
                 id="agentId"
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                required
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               />
             </div>
             <div>
-              <label htmlFor="agentName" className="block text-sm font-medium text-gray-700 mb-1">
-                <BriefcaseIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Agent Name <span className="text-red-500">*</span>
+              <label htmlFor="agentName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <BriefcaseIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Agent Name
               </label>
               <input
                 type="text"
                 id="agentName"
                 value={agentName}
                 onChange={(e) => setAgentName(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                required
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               />
             </div>
           </div>
@@ -216,27 +281,27 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
           {/* Date, Time & Status */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700 mb-1">
-                <ClockIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Date & Time <span className="text-red-500">*</span>
+              <label htmlFor="dateTime" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <ClockIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Date & Time <span className="text-rose-500">*</span>
               </label>
               <input
                 type="datetime-local"
                 id="dateTime"
                 value={dateTime}
                 onChange={(e) => setDateTime(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
               />
             </div>
             <div>
-              <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Status
+              <label htmlFor="status" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Status
               </label>
               <select
                 id="status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as Showing['status'])}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               >
                 <option value="Scheduled">Scheduled</option>
                 <option value="Completed">Completed</option>
@@ -247,15 +312,15 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-1">
-              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Notes
+            <label htmlFor="notes" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-slate-500 dark:text-slate-400" /> Notes
             </label>
             <textarea
               id="notes"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
             ></textarea>
           </div>
 

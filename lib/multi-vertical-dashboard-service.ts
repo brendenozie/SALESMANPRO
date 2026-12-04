@@ -827,72 +827,114 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
 // 8. AUTOMOTIVE-2 (MULTI-BRAND DEALERSHIP & MARKETPLACE) DATA
 // -------------------------------------------------------------
 export async function getAutomotive2DashboardData(companyId: string) {
-  const monthStart = getMonthStart();
-  const { start: todayStart, end: todayEnd } = getDayBounds();
+  const now = new Date();
+  const monthStart = getMonthStart(now);
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
 
   const [
-    totalVehicles,
-    availableShowroom,
+    company,
+    allListings,
     virtualTestDrivesToday,
-    financingApplicationsPending,
+    overdueTestDrives,
+    pendingOffersCount,
     unitsSoldMonth,
     leadsCount,
-    featuredInventoryRaw,
+    inquiriesCount,
     recentInquiriesRaw,
   ] = await Promise.all([
-    prisma.product.count({ where: { companyId } }).catch(() => 0),
-    prisma.product.count({ where: { companyId, quantity: { gt: 0 } } }).catch(() => 0),
-    prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.showing.count({ where: { companyId, status: "Scheduled" } }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, createdAt: { gte: monthStart }, status: { in: ["COMPLETED", "SHIPPED"] } },
-    }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
-    prisma.product.findMany({
-      where: { companyId },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        sellingPrice: true,
-        quantity: true,
-        category: true,
-        images: true,
-      },
-    }).catch(() => []),
-    prisma.inquiry.findMany({
-      where: { companyId },
-      take: 4,
-      orderBy: { receivedAt: "desc" },
-      select: {
-        id: true,
-        clientName: true,
-        clientPhone: true,
-        message: true,
-        receivedAt: true,
-      },
-    }).catch(() => []),
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).catch(() => null),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 250,
+        select: {
+          id: true,
+          name: true,
+          sellingPrice: true,
+          finalPrice: true,
+          quantity: true,
+          category: true,
+          images: true,
+          status: true,
+          fulfillmentStatus: true,
+          isAvailable: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
+    prisma.showing
+      .count({ where: { companyId, status: "Scheduled", dateTime: { gte: todayStart, lte: todayEnd } } })
+      .catch(() => 0),
+    prisma.showing
+      .count({ where: { companyId, status: "Scheduled", dateTime: { lt: todayStart } } })
+      .catch(() => 0),
+    prisma.offerContract.count({ where: { companyId, status: "Pending" } }).catch(() => 0),
+    prisma.customerOrder
+      .count({
+        where: { companyId, createdAt: { gte: monthStart }, status: { in: ["COMPLETED", "SHIPPED"] } },
+      })
+      .catch(() => 0),
+    prisma.lead.count({ where: { companyId } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, status: { in: ["New", "Read"] } } }).catch(() => 0),
+    prisma.inquiry
+      .findMany({
+        where: { companyId },
+        take: 5,
+        orderBy: { receivedAt: "desc" },
+        select: {
+          id: true,
+          clientName: true,
+          clientPhone: true,
+          message: true,
+          propertyName: true,
+          status: true,
+          receivedAt: true,
+        },
+      })
+      .catch(() => []),
   ]);
 
+  const activeAvailable = allListings.filter(
+    (v) =>
+      v.status === "ACTIVE" &&
+      v.isAvailable !== false &&
+      !["SOLD", "RESERVED"].includes(String(v.fulfillmentStatus || "").toUpperCase()),
+  );
+
+  const avgDaysInStock =
+    activeAvailable.length > 0
+      ? Math.round(
+          activeAvailable.reduce((acc, v) => {
+            const created = v.createdAt ? new Date(v.createdAt).getTime() : now.getTime();
+            return acc + Math.max(0, (now.getTime() - created) / (1000 * 60 * 60 * 24));
+          }, 0) / activeAvailable.length,
+        )
+      : 0;
+
   return {
+    currency: company?.currency || "KES",
     metrics: {
-      totalVehiclesListed: totalVehicles,
-      availableInShowroom: availableShowroom,
+      totalVehiclesListed: allListings.length,
+      availableInShowroom: activeAvailable.length,
       virtualTestDrivesToday,
-      financingApplicationsPending,
+      overdueTestDrives,
+      financingApplicationsPending: pendingOffersCount,
       unitsSoldMonth,
-      qualifiedBuyerLeads: leadsCount,
-      averageShowroomTurnoverDays: 0,
+      qualifiedBuyerLeads: leadsCount + inquiriesCount,
+      averageShowroomTurnoverDays: avgDaysInStock,
     },
-    inventorySpotlight: featuredInventoryRaw.map((v: any) => {
-      const firstImg = Array.isArray(v.images) && v.images[0]
-        ? (typeof v.images[0] === "string" ? v.images[0] : v.images[0]?.url || null)
-        : null;
+    inventorySpotlight: activeAvailable.slice(0, 5).map((v: any) => {
+      const firstImg =
+        Array.isArray(v.images) && v.images[0]
+          ? typeof v.images[0] === "string"
+            ? v.images[0]
+            : v.images[0]?.url || null
+          : null;
       return {
         id: v.id,
         title: v.name,
-        price: v.sellingPrice || 0,
+        price: Number(v.finalPrice || v.sellingPrice || 0),
         stock: v.quantity || 1,
         category: v.category || "Vehicle",
         image: firstImg,
@@ -901,8 +943,10 @@ export async function getAutomotive2DashboardData(companyId: string) {
     recentInquiries: recentInquiriesRaw.map((inq: any) => ({
       id: inq.id,
       buyer: inq.clientName || "Prospective Buyer",
-      phone: inq.clientPhone || "Available",
-      interest: inq.message || "Requested vehicle spec sheet & test drive",
+      phone: inq.clientPhone || "N/A",
+      interest: inq.propertyName
+        ? `${inq.propertyName}: ${inq.message || ""}`.trim()
+        : inq.message || "Vehicle inquiry",
       time: inq.receivedAt ? new Date(inq.receivedAt).toLocaleDateString() : "Recent",
     })),
   };
@@ -916,6 +960,7 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
   const monthStart = getMonthStart();
 
   const [
+    company,
     totalPartsCount,
     lowStockPartsCount,
     partsSoldToday,
@@ -923,6 +968,7 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
     supplierOrdersPending,
     topPartsRaw,
   ] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).catch(() => null),
     prisma.product.count({ where: { companyId } }).catch(() => 0),
     prisma.product.count({ where: { companyId, quantity: { lte: 5 } } }).catch(() => 0),
     prisma.customerOrder.count({
@@ -950,6 +996,7 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
   ]);
 
   return {
+    currency: company?.currency || "KES",
     metrics: {
       totalCatalogParts: totalPartsCount,
       lowStockAlerts: lowStockPartsCount,
@@ -2372,60 +2419,403 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
 // 17. AUTOMOTIVE DEALERSHIP DATA
 // -------------------------------------------------------------
 export async function getAutomotiveDashboardData(companyId: string, userId?: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
+  const monthStart = getMonthStart(now);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
   const [
-    totalVehicles,
-    vehiclesSold,
-    activeListings,
-    revenueData,
+    company,
+    listings,
+    ordersSixMonths,
+    inquiriesRaw,
+    leadsCount,
+    showingsRaw,
     serviceBookingsToday,
+    activeJobCards,
+    offersRaw,
     tasks,
-    inventoryBreakdown,
   ] = await Promise.all([
-    prisma.product.count({ where: { companyId } }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, createdAt: { gte: monthStart }, status: { in: ["COMPLETED", "SHIPPED"] } },
-    }).catch(() => 0),
-    prisma.marketplaceListings.count({
-      where: { companyId, status: "ACTIVE" },
-    }).catch(() => 0),
-    prisma.customerOrder.aggregate({
-      _sum: { totalFinalPrice: true },
-      where: { companyId, createdAt: { gte: monthStart }, paymentStatus: "COMPLETED" },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, service: { not: null } },
-    }).catch(() => 0),
-    prisma.task.findMany({
-      where: {
-        ...(userId ? { assignedToId: userId } : {}),
-        companyId,
-        status: "PENDING",
-        dueDate: { gte: todayStart, lte: todayEnd },
-      },
-      take: 3,
-      orderBy: { dueTime: "asc" },
-      select: { id: true, taskName: true, dueDate: true, dueTime: true },
-    }).catch(() => []),
-    prisma.product.groupBy({
-      by: ["type"],
-      where: { companyId, type: { not: null } },
-      _count: { _all: true },
-      orderBy: { _count: { id: "desc" } },
-      take: 4,
-    }).catch(() => []),
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true, name: true } }).catch(() => null),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 300,
+        select: {
+          id: true,
+          name: true,
+          make: true,
+          model: true,
+          year: true,
+          type: true,
+          category: true,
+          condition: true,
+          status: true,
+          fulfillmentStatus: true,
+          isAvailable: true,
+          buyingPrice: true,
+          sellingPrice: true,
+          finalPrice: true,
+          images: true,
+          showOnGhuba: true,
+          ghubaStatus: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
+    prisma.customerOrder
+      .findMany({
+        where: { companyId, createdAt: { gte: sixMonthsAgo } },
+        orderBy: { createdAt: "desc" },
+        take: 300,
+        select: {
+          id: true,
+          customerName: true,
+          status: true,
+          paymentStatus: true,
+          totalFinalPrice: true,
+          totalPrice: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
+    prisma.inquiry
+      .findMany({
+        where: { companyId },
+        orderBy: { receivedAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          clientName: true,
+          clientPhone: true,
+          clientEmail: true,
+          propertyId: true,
+          propertyName: true,
+          message: true,
+          status: true,
+          receivedAt: true,
+          assignedToAgentName: true,
+        },
+      })
+      .catch(() => []),
+    prisma.lead.count({ where: { companyId } }).catch(() => 0),
+    prisma.showing
+      .findMany({
+        where: { companyId },
+        orderBy: { dateTime: "asc" },
+        take: 100,
+        select: {
+          id: true,
+          propertyName: true,
+          clientName: true,
+          agentName: true,
+          dateTime: true,
+          status: true,
+        },
+      })
+      .catch(() => []),
+    prisma.appointment
+      .count({
+        where: { companyId, date: { gte: todayStart, lte: todayEnd }, service: { not: null } },
+      })
+      .catch(() => 0),
+    prisma.serviceJobCard
+      .count({
+        where: { companyId, status: { notIn: ["COMPLETED", "CANCELLED"] } },
+      })
+      .catch(() => 0),
+    prisma.offerContract
+      .findMany({
+        where: { companyId },
+        orderBy: { offerDate: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          propertyName: true,
+          clientName: true,
+          offerAmount: true,
+          status: true,
+          offerDate: true,
+        },
+      })
+      .catch(() => []),
+    prisma.task
+      .findMany({
+        where: {
+          ...(userId ? { assignedToId: userId } : {}),
+          companyId,
+          status: "PENDING",
+          dueDate: { gte: todayStart, lte: todayEnd },
+        },
+        take: 5,
+        orderBy: { dueTime: "asc" },
+        select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      })
+      .catch(() => []),
   ]);
 
+  // --- Inventory Intelligence ---
+  const totalVehicles = listings.length;
+  const reservedVehiclesList = listings.filter(
+    (v) => String(v.fulfillmentStatus || "").toUpperCase() === "RESERVED",
+  );
+  const soldVehiclesList = listings.filter(
+    (v) => String(v.fulfillmentStatus || "").toUpperCase() === "SOLD",
+  );
+  const inspectionVehiclesList = listings.filter(
+    (v) => String(v.fulfillmentStatus || "").toUpperCase() === "UNDER_INSPECTION",
+  );
+  const unpublishedVehiclesList = listings.filter(
+    (v) => v.status !== "ACTIVE" || v.showOnGhuba === false,
+  );
+  const availableVehiclesList = listings.filter(
+    (v) =>
+      v.status === "ACTIVE" &&
+      v.isAvailable !== false &&
+      !["SOLD", "RESERVED", "UNDER_INSPECTION"].includes(String(v.fulfillmentStatus || "").toUpperCase()),
+  );
+
+  const thirtyDaysAgoMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+  const ageingVehiclesList = availableVehiclesList.filter(
+    (v) => v.createdAt && new Date(v.createdAt).getTime() < thirtyDaysAgoMs,
+  );
+  const incompleteVehiclesList = listings.filter((v) => {
+    const hasImg = Array.isArray(v.images) && v.images.length > 0;
+    const hasPrice = Number(v.finalPrice || v.sellingPrice || 0) > 0;
+    const hasMakeModel = Boolean(v.make && v.model);
+    return !hasImg || !hasPrice || !hasMakeModel;
+  });
+
+  const inventoryRetailValue = availableVehiclesList.reduce(
+    (sum, v) => sum + Number(v.finalPrice || v.sellingPrice || 0),
+    0,
+  );
+
+  // Breakdowns
+  const typeMap = new Map<string, number>();
+  const makeMap = new Map<string, number>();
+  const conditionMap = new Map<string, number>();
+  for (const v of listings) {
+    const t = v.type || v.category || "Unspecified";
+    typeMap.set(t, (typeMap.get(t) || 0) + 1);
+    const m = v.make || "Unspecified";
+    makeMap.set(m, (makeMap.get(m) || 0) + 1);
+    const c = v.condition || "Unspecified";
+    conditionMap.set(c, (conditionMap.get(c) || 0) + 1);
+  }
+
+  const inventoryBreakdown = Array.from(typeMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([type, count]) => ({ type, count }));
+
+  const topMakes = Array.from(makeMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([make, count]) => ({ make, count }));
+
+  const conditionBreakdown = Array.from(conditionMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([condition, count]) => ({ condition, count }));
+
+  // --- Sales & Revenue Performance ---
+  const monthBuckets: { key: string; label: string; units: number; revenue: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthBuckets.push({
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-US", { month: "short" }),
+      units: 0,
+      revenue: 0,
+    });
+  }
+
+  let vehiclesSoldMonth = 0;
+  let revenueThisMonth = 0;
+  let pendingPaymentsCount = 0;
+  let pendingPaymentsAmount = 0;
+  let cancelledSalesMonth = 0;
+
+  for (const ord of ordersSixMonths) {
+    const created = new Date(ord.createdAt);
+    const amt = Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0);
+    const status = String(ord.status || "").toUpperCase();
+    const payStatus = String(ord.paymentStatus || "").toUpperCase();
+
+    if (status === "CANCELLED") {
+      if (created >= monthStart) cancelledSalesMonth++;
+      continue;
+    }
+
+    if (payStatus === "PENDING" || payStatus === "PARTIALLY_PAID") {
+      pendingPaymentsCount++;
+      pendingPaymentsAmount += amt;
+    }
+
+    if (payStatus === "COMPLETED" || status === "COMPLETED" || status === "SHIPPED") {
+      const key = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`;
+      const bucket = monthBuckets.find((b) => b.key === key);
+      if (bucket) {
+        bucket.units += 1;
+        if (payStatus === "COMPLETED") bucket.revenue += amt;
+      }
+      if (created >= monthStart) {
+        if (status === "COMPLETED" || status === "SHIPPED") vehiclesSoldMonth++;
+        if (payStatus === "COMPLETED") revenueThisMonth += amt;
+      }
+    }
+  }
+
+  // --- Enquiries & Pipeline ---
+  const newEnquiries = inquiriesRaw.filter((i) => i.status === "New").length;
+  const readEnquiries = inquiriesRaw.filter((i) => i.status === "Read").length;
+  const respondedEnquiries = inquiriesRaw.filter((i) => i.status === "Responded").length;
+  const activeEnquiries = newEnquiries + readEnquiries;
+
+  const scheduledShowings = showingsRaw.filter((s) => s.status === "Scheduled");
+  const completedShowingsCount = showingsRaw.filter((s) => s.status === "Completed").length;
+  const overdueTestDrives = scheduledShowings.filter((s) => new Date(s.dateTime) < now);
+  const upcomingTestDrives = scheduledShowings.filter((s) => new Date(s.dateTime) >= now);
+
+  const pendingOffers = offersRaw.filter((o) => o.status === "Pending");
+  const acceptedOffers = offersRaw.filter((o) => o.status === "Accepted" || o.status === "Closed");
+
+  const totalPipelineTop = Math.max(1, inquiriesRaw.length + leadsCount);
+  const totalClosedDeals = ordersSixMonths.filter(
+    (o) => String(o.status || "").toUpperCase() === "COMPLETED",
+  ).length;
+  const conversionRate =
+    inquiriesRaw.length + leadsCount > 0
+      ? Number(((totalClosedDeals / totalPipelineTop) * 100).toFixed(1))
+      : 0;
+
+  // --- Recent Activity Feed (Real DB records only) ---
+  const activityEvents: { id: string; type: string; title: string; subtitle: string; timestamp: string }[] = [];
+  for (const v of listings.slice(0, 3)) {
+    if (v.createdAt) {
+      activityEvents.push({
+        id: `veh-${v.id}`,
+        type: "VEHICLE",
+        title: `Vehicle listed: ${v.name}`,
+        subtitle: `${v.make || ""} ${v.model || ""} • ${v.fulfillmentStatus || v.status}`.trim(),
+        timestamp: new Date(v.createdAt).toISOString(),
+      });
+    }
+  }
+  for (const inq of inquiriesRaw.slice(0, 3)) {
+    if (inq.receivedAt) {
+      activityEvents.push({
+        id: `inq-${inq.id}`,
+        type: "INQUIRY",
+        title: `Enquiry from ${inq.clientName}`,
+        subtitle: inq.propertyName ? `Re: ${inq.propertyName} (${inq.status})` : `Status: ${inq.status}`,
+        timestamp: new Date(inq.receivedAt).toISOString(),
+      });
+    }
+  }
+  for (const sh of showingsRaw.slice(-3)) {
+    activityEvents.push({
+      id: `show-${sh.id}`,
+      type: "TEST_DRIVE",
+      title: `Test drive (${sh.status}): ${sh.propertyName}`,
+      subtitle: `Client: ${sh.clientName}${sh.agentName ? ` • Agent: ${sh.agentName}` : ""}`,
+      timestamp: new Date(sh.dateTime).toISOString(),
+    });
+  }
+  for (const ord of ordersSixMonths.slice(0, 3)) {
+    activityEvents.push({
+      id: `ord-${ord.id}`,
+      type: "SALE",
+      title: `Order (${ord.status}) — ${ord.customerName || "Customer"}`,
+      subtitle: `Payment: ${ord.paymentStatus} • ${(Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0)).toLocaleString()}`,
+      timestamp: new Date(ord.createdAt).toISOString(),
+    });
+  }
+  activityEvents.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
   return {
+    currency: company?.currency || "KES",
     metrics: {
       totalVehicles,
-      vehiclesSold,
-      activeListings,
-      revenueThisMonth: revenueData._sum?.totalFinalPrice || 0,
+      availableVehicles: availableVehiclesList.length,
+      reservedVehicles: reservedVehiclesList.length,
+      soldVehicles: soldVehiclesList.length,
+      underInspectionVehicles: inspectionVehiclesList.length,
+      unpublishedVehicles: unpublishedVehiclesList.length,
+      activeListings: listings.filter((v) => v.status === "ACTIVE").length,
+      vehiclesSold: vehiclesSoldMonth,
+      revenueThisMonth,
+      pendingPaymentsCount,
+      pendingPaymentsAmount,
+      cancelledSalesMonth,
+      conversionRate,
+      inventoryRetailValue,
+      activeEnquiries,
+      newEnquiries,
+      pendingFollowUps: readEnquiries,
+      leadsCount,
+      scheduledTestDrives: upcomingTestDrives.length,
+      overdueTestDrives: overdueTestDrives.length,
+      completedTestDrives: completedShowingsCount,
+      pendingOffers: pendingOffers.length,
+      acceptedOffers: acceptedOffers.length,
       serviceBookingsToday,
+      activeJobCards,
+      ageingInventoryCount: ageingVehiclesList.length,
+      incompleteListingsCount: incompleteVehiclesList.length,
     },
+    inventoryIntelligence: {
+      topMakes,
+      conditionBreakdown,
+      ageingVehicles: ageingVehiclesList.slice(0, 5).map((v) => ({
+        id: v.id,
+        name: v.name,
+        daysInStock: Math.floor((now.getTime() - new Date(v.createdAt!).getTime()) / (1000 * 60 * 60 * 24)),
+        price: Number(v.finalPrice || v.sellingPrice || 0),
+      })),
+      incompleteVehicles: incompleteVehiclesList.slice(0, 5).map((v) => ({
+        id: v.id,
+        name: v.name,
+        missingImages: !Array.isArray(v.images) || v.images.length === 0,
+        missingPrice: Number(v.finalPrice || v.sellingPrice || 0) <= 0,
+        missingSpecs: !v.make || !v.model,
+      })),
+    },
+    pipeline: {
+      newEnquiries,
+      contactedProspects: readEnquiries + respondedEnquiries,
+      testDrivesScheduled: scheduledShowings.length,
+      testDrivesCompleted: completedShowingsCount,
+      offersPending: pendingOffers.length,
+      offersAccepted: acceptedOffers.length,
+      closedSalesSixMonths: totalClosedDeals,
+    },
+    recentEnquiries: inquiriesRaw.slice(0, 5).map((i) => ({
+      id: i.id,
+      clientName: i.clientName,
+      vehicleName: i.propertyName || "General Enquiry",
+      status: i.status,
+      agentName: i.assignedToAgentName || "Unassigned",
+      ageDays: Math.max(0, Math.floor((now.getTime() - new Date(i.receivedAt).getTime()) / (1000 * 60 * 60 * 24))),
+    })),
+    upcomingAppointments: [...overdueTestDrives, ...upcomingTestDrives].slice(0, 5).map((s) => ({
+      id: s.id,
+      vehicleName: s.propertyName,
+      clientName: s.clientName,
+      agentName: s.agentName || "Unassigned",
+      dateTime: new Date(s.dateTime).toISOString(),
+      isOverdue: new Date(s.dateTime) < now,
+    })),
+    recentTransactions: ordersSixMonths.slice(0, 5).map((o) => ({
+      id: o.id,
+      customerName: o.customerName || "Customer",
+      amount: Number(o.totalFinalPrice ?? o.totalPrice ?? 0),
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      createdAt: new Date(o.createdAt).toISOString(),
+    })),
+    recentActivity: activityEvents.slice(0, 8),
     tasks: tasks.map((task) => ({
       id: task.id,
       name: task.taskName,
@@ -2433,16 +2823,12 @@ export async function getAutomotiveDashboardData(companyId: string, userId?: str
       dueTime: task.dueTime || "Any time",
     })),
     charts: {
-      inventoryBreakdown: inventoryBreakdown.map((item) => {
-        const count =
-          typeof item._count === "object" && item._count !== null
-            ? item._count._all ?? 0
-            : typeof item._count === "number"
-              ? item._count
-              : 0;
-        return { type: item.type ?? "Other", count };
-      }),
-      salesTrend: [0, 0, 0, 0, vehiclesSold],
+      inventoryBreakdown,
+      salesTrend: monthBuckets.map((b) => ({
+        month: b.label,
+        units: b.units,
+        revenue: b.revenue,
+      })),
     },
   };
 }

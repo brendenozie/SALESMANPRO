@@ -247,78 +247,75 @@ export default function OffersClient({ adminSlug }: Props) {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans text-gray-800">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
         <div className="flex flex-col">
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight flex items-center">
-            <DocumentTextIcon className="h-10 w-10 text-green-600 mr-4 drop-shadow-md" />
-            Offers & Contracts
-            <span className="ml-4 text-purple-600 text-xl sm:text-2xl transform rotate-6 animate-bounce-slight">📄</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight flex items-center">
+            <DocumentTextIcon className="h-9 w-9 text-emerald-600 dark:text-emerald-400 mr-3" />
+            Offers &amp; Contracts
           </h1>
-          <p className="text-lg text-gray-600 mt-3 max-w-2xl">
-            Track and manage all property offers and sales contracts.
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Track and manage all vehicle/listing offers, reservations, and sales contracts.
           </p>
         </div>
         <button
           onClick={handleCreateNewOffer} // Use button to open modal
-          className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl shadow-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-300 transform hover:scale-105"
+          className="inline-flex items-center px-5 py-2.5 border border-transparent text-sm font-semibold rounded-xl shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
         >
-          <PlusCircleIcon className="-ml-1 mr-3 h-5 w-5" aria-hidden="true" />
+          <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
           Create New Offer
         </button>
       </div>
 
       {/* Loading and Error Indicators */}
       {isLoading && (
-        <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl shadow-xl border border-blue-200 animate-fade-in-up">
-          <svg className="animate-spin h-10 w-10 text-blue-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <div className="flex flex-col items-center justify-center py-12 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
+          <svg className="animate-spin h-10 w-10 text-indigo-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <p className="text-xl font-medium text-blue-700">Loading your property offers...</p>
-          <p className="text-md text-gray-500 mt-2">Getting your contracts ready!</p>
+          <p className="text-lg font-medium text-indigo-600 dark:text-indigo-400">Loading offers...</p>
         </div>
       )}
       {error && (
-        <div className="bg-red-50 border border-red-400 text-red-800 px-8 py-5 rounded-2xl relative shadow-lg flex items-center justify-between animate-fade-in-down">
+        <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 px-6 py-4 rounded-2xl relative shadow-sm flex items-center justify-between">
           <div className="flex items-center">
-            <XMarkIcon className="h-7 w-7 text-red-600 mr-3" />
+            <XMarkIcon className="h-6 w-6 text-rose-600 dark:text-rose-400 mr-3" />
             <div>
-              <strong className="font-bold text-lg">Oops! Error!</strong>
-              <span className="block sm:inline ml-2 text-md">{error}</span>
+              <strong className="font-bold">Error:</strong>
+              <span className="block sm:inline ml-2 text-sm">{error}</span>
             </div>
           </div>
-          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-900 focus:outline-none p-2 rounded-full hover:bg-red-100 transition-colors duration-200">
-            <XMarkIcon className="h-6 w-6" />
+          <button onClick={() => setError(null)} className="text-rose-600 dark:text-rose-400 hover:text-rose-900 focus:outline-none p-2 rounded-full hover:bg-rose-100 dark:hover:bg-rose-500/20">
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
       )}
 
       {/* Search and Filters */}
       {!isLoading && !error && (
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-7 animate-slide-in-up">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-7">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
             <div className="relative col-span-full md:col-span-2">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+                <MagnifyingGlassIcon className="h-5 w-5 text-slate-400" />
               </div>
               <input
                 type="text"
-                placeholder="Search by property, client, agent, or notes..."
+                placeholder="Search by listing, client, agent, or notes..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl leading-6 bg-gray-50 placeholder-gray-500
-                           focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base shadow-sm transition-all duration-200"
+                className="block w-full pl-11 pr-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl leading-6 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm transition-all duration-200"
               />
             </div>
             <div>
-              <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 mb-2">Filter by Status</label>
+              <label htmlFor="filterStatus" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Filter by Status</label>
               <select
                 id="filterStatus"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="block w-full py-3 px-4 border border-gray-300 bg-white rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base transition-all duration-200"
+                className="block w-full py-2.5 px-3 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm transition-all duration-200"
               >
                 <option value="All">All Statuses</option>
                 {uniqueStatuses.map(status => (
@@ -326,23 +323,21 @@ export default function OffersClient({ adminSlug }: Props) {
                 ))}
               </select>
             </div>
-            {/* You could add more filters here, e.g., by date range, agent */}
           </div>
 
           {/* Offers Table */}
-          <div className="overflow-x-auto rounded-xl shadow-inner border border-gray-100 bg-gray-50 p-1">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
             {filteredOffers.length === 0 ? (
-              <div className="text-center text-gray-500 py-20 bg-white rounded-xl shadow-md border border-gray-200">
-                <DocumentTextIcon className="mx-auto h-16 w-16 text-gray-300 mb-4 animate-bounce-slight" />
-                <h3 className="mt-3 text-2xl font-semibold text-gray-900">No offers found</h3>
-                <p className="mt-2 text-md text-gray-600">
+              <div className="text-center text-slate-500 dark:text-slate-400 py-16 bg-white dark:bg-slate-900">
+                <DocumentTextIcon className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600 mb-3" />
+                <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">No offers found</h3>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Adjust your search filters or create a new offer.
                 </p>
-                <SparklesIcon className="mx-auto h-12 w-12 text-yellow-400 mt-6 animate-pulse" />
               </div>
             ) : (
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+                <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr>
                     <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">
                       Property

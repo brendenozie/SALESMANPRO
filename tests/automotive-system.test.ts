@@ -15,8 +15,9 @@ function run() {
 
   const adminVehiclesApi = read("app/api/admin/vehicles/route.ts");
   assert(
-    adminVehiclesApi.includes("resolveAuthorizedCompany(auth.user, requestedCompanyId)"),
-    "admin vehicles API must enforce resolveAuthorizedCompany"
+    adminVehiclesApi.includes("resolveAuthorizedCompany(auth.user, requestedCompanyId)") ||
+      (adminVehiclesApi.includes("withApiHandler") && adminVehiclesApi.includes("requireTenant: true")),
+    "admin vehicles API must enforce tenant isolation via resolveAuthorizedCompany or withApiHandler"
   );
 
   const productsPage = read("app/site/[slug]/automotive/products/page.tsx");
@@ -132,13 +133,17 @@ function run() {
 
   const marginsApi = read("app/api/admin/automotive/margins/route.ts");
   assert(
-    marginsApi.includes("resolveAuthorizedCompany") && marginsApi.includes("grossProfit"),
+    (marginsApi.includes("resolveAuthorizedCompany") ||
+      (marginsApi.includes("withApiHandler") && marginsApi.includes("requireTenant: true"))) &&
+      marginsApi.includes("grossProfit"),
     "automotive/margins must be tenant-scoped and compute grossProfit"
   );
 
   const statusApi = read("app/api/admin/automotive/status/route.ts");
   assert(
-    statusApi.includes("resolveAuthorizedCompany") && statusApi.includes("VEHICLE_STATUS_CHANGE"),
+    (statusApi.includes("resolveAuthorizedCompany") ||
+      (statusApi.includes("withApiHandler") && statusApi.includes("requireTenant: true"))) &&
+      statusApi.includes("VEHICLE_STATUS_CHANGE"),
     "automotive/status must be tenant-scoped and audit status/handover changes"
   );
 
@@ -146,6 +151,53 @@ function run() {
     !multiVertical.includes('94% OEM & Aftermarket'),
     "multi-vertical-dashboard-service must not hardcode 94% OEM & Aftermarket"
   );
+
+  // 8. Automotive Admin Dashboard & Route Audit invariants
+  const autoDashClient = read("components/admin/AutomotiveDashboardClient.tsx");
+  assert(
+    !autoDashClient.includes('["Feb", "Mar", "Apr", "May", "Jun"]') &&
+      !autoDashClient.includes("trend: 2.5") &&
+      autoDashClient.includes("dark:bg-slate-950"),
+    "AutomotiveDashboardClient must use real trend data and global dark mode"
+  );
+
+  const auto2Client = read("components/admin/Automotive2DashboardClient.tsx");
+  assert(
+    !auto2Client.includes("totalVehiclesListed: 48") && !auto2Client.includes("/vehicle-manage"),
+    "Automotive2DashboardClient must not have hardcoded fallback metrics or legacy dummy links"
+  );
+
+  const autoStoreClient = read("components/admin/AutomotiveStoreDashboardClient.tsx");
+  assert(
+    !autoStoreClient.includes("totalCatalogParts: 1420"),
+    "AutomotiveStoreDashboardClient must not have hardcoded fallback metrics"
+  );
+
+  assert(
+    vehicleMgmt.includes("/api/admin/automotive/status".replace("/api", "")) &&
+      vehicleMgmt.includes("limit=20") &&
+      vehicleMgmt.includes("dark:bg-slate-950"),
+    "VehicleManagementClient must support pagination, status transitions, and global dark mode"
+  );
+
+  for (const legacy of [
+    "app/admin/[slug]/vehicle-manage/page.tsx",
+    "app/admin/[slug]/vehicle-requests/page.tsx",
+    "app/admin/[slug]/vehicle-clients/page.tsx",
+  ]) {
+    const content = read(legacy);
+    assert(content.includes("redirect("), `${legacy} must redirect to real admin route`);
+  }
+
+  for (const themed of [
+    "app/admin/[slug]/showings/ShowingsClient.tsx",
+    "app/admin/[slug]/inquiries/InquiriesClient.tsx",
+    "app/admin/[slug]/offers/OffersClient.tsx",
+    "app/admin/[slug]/listings/ListingsClient.tsx",
+  ]) {
+    const content = read(themed);
+    assert(content.includes("dark:bg-slate-950"), `${themed} must support global dark mode`);
+  }
 
   console.log("✅ All automotive system audit & repair checks passed.");
 }

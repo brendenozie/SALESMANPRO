@@ -1,24 +1,24 @@
-// app/admin/[adminSlug]/vehicles/VehicleManagementClient.tsx
-'use client';
+"use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  BuildingOfficeIcon,
+  TruckIcon,
   PlusCircleIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
   TrashIcon,
   MapPinIcon,
-  TagIcon,
   PhotoIcon,
   XMarkIcon,
-  HomeModernIcon,
-  TruckIcon,
-  BookOpenIcon,
-} from '@heroicons/react/24/outline';
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExclamationTriangleIcon,
+  GlobeAltIcon,
+} from "@heroicons/react/24/outline";
 
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
-import { IStoreCategory, ILocation, MarketListingForm } from '@/types/typings';
+import { IStoreCategory, ILocation, MarketListingForm } from "@/types/typings";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -26,40 +26,57 @@ interface VehicleManagementClientProps {
   companyId: string;
 }
 
+type VehicleListing = MarketListingForm & {
+  year?: number | null;
+  mileage?: string | null;
+  fuelType?: string | null;
+  transmission?: string | null;
+  fulfillmentStatus?: string | null;
+  isAvailable?: boolean;
+  showOnGhuba?: boolean;
+  ghubaStatus?: string | null;
+  createdAt?: string | null;
+};
+
+const STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "Available (Active)" },
+  { value: "RESERVED", label: "Reserved" },
+  { value: "UNDER_INSPECTION", label: "Under Inspection" },
+  { value: "SOLD", label: "Sold" },
+  { value: "ARCHIVED", label: "Archived" },
+];
+
 export default function VehicleManagementClient({ companyId }: VehicleManagementClientProps) {
-  const [vehicles, setVehicles] = useState<MarketListingForm[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('All');
-  const [filterType, setFilterType] = useState('All');
+  const searchParams = useSearchParams();
+  const initialSpecialFilter = searchParams?.get("filter") || "all";
+
+  const [vehicles, setVehicles] = useState<VehicleListing[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterStatus, setFilterStatus] = useState("All");
+  const [filterType, setFilterType] = useState("All");
+  const [specialFilter, setSpecialFilter] = useState(initialSpecialFilter);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [categories, setCategories] = useState<IStoreCategory[] | undefined>();
   const [locations, setLocations] = useState<ILocation[] | undefined>();
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [selectedVehicle, setSelectedVehicle] = useState<MarketListingForm | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleListing | null>(null);
   const [showAddToMarketProductModal, setShowAddToMarketProductModal] = useState(false);
 
-  // --- Data Fetching for Categories ---
   const fetchCategories = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/get-store-categories?companyId=${companyId}`, 
-        { headers: { 'Content-Type': 'application/json', 'Credentials': 'include' } });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Failed to fetch categories.");
-      }
+      const res = await fetch(`${apiBaseUrl}/admin/get-store-categories?companyId=${companyId}`, {
+        credentials: "include",
+      });
+      if (!res.ok) return;
       const resJson = await res.json();
-      const data = resJson.results || resJson.data.results;
-
-      if (!data) {
-        throw new Error('Invalid response structure for categories');
-      }
-
+      const data = resJson.results || resJson.data?.results || [];
       const storeCategories = data.map((sc: any) => ({
         id: sc.id,
         companyId: sc.companyId,
@@ -70,408 +87,515 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
         visible: sc.visible,
         items: Array.isArray(sc.items)
           ? sc.items.map((sub: any) => ({
-              id: sub.id, name: sub.name, slug: sub.slug, sortOrder: sub.sortOrder, visible: sub.visible,
+              id: sub.id,
+              name: sub.name,
+              slug: sub.slug,
+              sortOrder: sub.sortOrder,
+              visible: sub.visible,
             }))
           : Array.isArray(sc.category?.subcategories)
             ? sc.category.subcategories.map((sub: any) => ({
-                id: sub._id?.$oid || sub.id, name: sub.name, slug: sub.slug, sortOrder: sub.sortOrder, visible: sub.visible,
+                id: sub._id?.$oid || sub.id,
+                name: sub.name,
+                slug: sub.slug,
+                sortOrder: sub.sortOrder,
+                visible: sub.visible,
               }))
             : [],
         allBrands: sc.allBrands || [],
-        category: {
-          id: sc.category?.id, name: sc.category?.name, slug: sc.category?.slug,
-          description: sc.category?.description, longDescription: sc.category?.longDescription,
-          seoTitle: sc.category?.seoTitle, seoDescription: sc.category?.seoDescription,
-          metaKeywords: sc.category?.metaKeywords, sortOrder: sc.category?.sortOrder,
-          visible: sc.category?.visible, isFeatured: sc.category?.isFeatured,
-          showInHomepage: sc.category?.showInHomepage, attributes: sc.category?.attributes,
-          subcategories: Array.isArray(sc.category?.subcategories)
-            ? sc.category.subcategories.map((sub: any) => ({
-                id: sub._id?.$oid || sub.id, name: sub.name, slug: sub.slug, sortOrder: sub.sortOrder, visible: sub.visible,
-              }))
-            : [],
-          icon: sc.category?.icon, image: sc.category?.image,
-        },
+        category: sc.category || {},
       }));
       setCategories(storeCategories);
-    } catch (err: any) {
-      setError(err.message || "Network error fetching categories.");
-    } finally {
-      setIsLoading(false);
+    } catch {
+      // Non-blocking
     }
   }, [companyId]);
 
-  useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories]);
-
-  // --- Data Fetching for Locations ---
   const fetchLocations = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/locations`, { headers: { 'Content-Type': 'application/json', 'Credentials': 'include' } });
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! Status: ${response.status}`);
-      }
+      const response = await fetch(`${apiBaseUrl}/admin/locations`, { credentials: "include" });
+      if (!response.ok) return;
       const data = await response.json();
-      setLocations(data.data.data || []);
-    } catch (err: any) {
-      // Handle location error quietly if needed
+      setLocations(data.data?.data || data.data || []);
+    } catch {
+      // Non-blocking
     }
   }, []);
 
-  useEffect(() => {
-    fetchLocations();
-  }, [fetchLocations]);
-
-  // --- Data Fetching for Vehicles (Market Listings) ---
   const fetchVehicles = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/my-market-place?companyId=${companyId}`, { headers: { 'Content-Type': 'application/json', 'Credentials': 'include' } });
+      const response = await fetch(
+        `${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=20`,
+        { credentials: "include" },
+      );
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! Status: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.error || `HTTP ${response.status}`);
       }
       const json = await response.json();
-      const marketListings = json.data.results as MarketListingForm[];
+      const marketListings = (json.data?.results || []) as VehicleListing[];
+      const meta = json.data?.meta;
       setVehicles(marketListings);
+      setTotalPages(meta?.totalPages || 1);
+      setTotalCount(meta?.total ?? marketListings.length);
     } catch (err: any) {
       setError(err.message || "Failed to load vehicles.");
     } finally {
       setIsLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, page]);
+
+  useEffect(() => {
+    fetchCategories();
+    fetchLocations();
+  }, [fetchCategories, fetchLocations]);
 
   useEffect(() => {
     fetchVehicles();
   }, [fetchVehicles]);
 
-  const refreshData = useCallback(() => {
-    fetchVehicles();
-  }, [fetchVehicles]);
+  const handleStatusChange = async (vehicleId: string, targetStatus: string) => {
+    setStatusUpdatingId(vehicleId);
+    setError(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/automotive/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ listingId: vehicleId, targetStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.message || "Failed to update vehicle status.");
+      }
+      await fetchVehicles();
+    } catch (err: any) {
+      setError(err.message || "Error updating vehicle status.");
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  };
 
-  // --- CRUD Operations ---
   const handleDeleteVehicle = useCallback(async (vehicleId: string) => {
     try {
       const res = await fetch(`${apiBaseUrl}/admin/my-market-place/delete/${vehicleId}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || errData.error || 'Failed to delete vehicle.');
+        throw new Error(errData.message || errData.error || "Failed to delete vehicle.");
       }
-      setVehicles(prevVehicles => prevVehicles.filter(p => p.id !== vehicleId));
+      setVehicles((prev) => prev.filter((p) => p.id !== vehicleId));
       setIsDeleteModalOpen(false);
       setSelectedVehicle(null);
     } catch (err: any) {
-      setError(err.message || 'Error deleting vehicle.');
+      setError(err.message || "Error deleting vehicle.");
     }
   }, []);
 
-  // --- Modal Handlers ---
-  const handleAddClick = () => {
-    setSelectedVehicle(null);
-    setShowAddToMarketProductModal(true);
+  const getEffectiveStatus = (v: VehicleListing): string => {
+    if (v.status === "ARCHIVED") return "ARCHIVED";
+    if (v.fulfillmentStatus) return String(v.fulfillmentStatus).toUpperCase();
+    return String(v.status || "ACTIVE").toUpperCase();
   };
 
-  const handleEditClick = (vehicle: MarketListingForm) => {
-    setSelectedVehicle(vehicle);
-    setShowAddToMarketProductModal(true);
+  const getDaysInStock = (v: VehicleListing): number => {
+    if (!v.createdAt) return 0;
+    return Math.max(0, Math.floor((Date.now() - new Date(v.createdAt).getTime()) / (1000 * 60 * 60 * 24)));
   };
 
-  const handleDeleteConfirmClick = (vehicle: MarketListingForm) => {
-    setSelectedVehicle(vehicle);
-    setIsDeleteModalOpen(true);
+  const isListingIncomplete = (v: VehicleListing): boolean => {
+    const hasImg = Array.isArray(v.images) && v.images.length > 0;
+    const hasPrice = Number(v.finalPrice || v.sellingPrice || 0) > 0;
+    const hasMakeModel = Boolean(v.make && v.model);
+    return !hasImg || !hasPrice || !hasMakeModel;
   };
 
-  const handleCloseModals = () => {
-    setShowAddToMarketProductModal(false);
-    setIsDeleteModalOpen(false);
-    setSelectedVehicle(null);
-    setError(null);
-  };
-
-  // --- Filtering and Memoization ---
   const filteredVehicles = useMemo(() => {
-    return vehicles.filter(prop => {
-      const matchesSearch = prop.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (prop.locationName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
-        (prop.contactName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
-        (prop.category?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+    return vehicles.filter((v) => {
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        !q ||
+        v.name.toLowerCase().includes(q) ||
+        (v.make?.toLowerCase().includes(q) ?? false) ||
+        (v.model?.toLowerCase().includes(q) ?? false) ||
+        (v.locationName?.toLowerCase().includes(q) ?? false) ||
+        (v.category?.toLowerCase().includes(q) ?? false);
 
-      const matchesStatus = filterStatus === 'All' || prop.status === filterStatus;
-      const matchesType = filterType === 'All' || prop.type === filterType;
+      const effStatus = getEffectiveStatus(v);
+      const matchesStatus = filterStatus === "All" || effStatus === filterStatus;
+      const matchesType = filterType === "All" || v.type === filterType;
 
-      return matchesSearch && matchesStatus && matchesType;
+      const matchesSpecial =
+        specialFilter === "all" ||
+        (specialFilter === "ageing" && effStatus === "ACTIVE" && getDaysInStock(v) > 30) ||
+        (specialFilter === "incomplete" && isListingIncomplete(v));
+
+      return matchesSearch && matchesStatus && matchesType && matchesSpecial;
     });
-  }, [vehicles, searchTerm, filterStatus, filterType]);
+  }, [vehicles, searchTerm, filterStatus, filterType, specialFilter]);
 
-  const uniqueStatuses = useMemo(() => Array.from(new Set(vehicles.map(p => p.status))).filter(Boolean) as string[], [vehicles]);
-  const uniqueTypes = useMemo(() => Array.from(new Set(vehicles.map(p => p.type))).filter(Boolean) as string[], [vehicles]);
+  const uniqueTypes = useMemo(
+    () => Array.from(new Set(vehicles.map((p) => p.type))).filter(Boolean) as string[],
+    [vehicles],
+  );
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(price);
-  };
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat("en-KE", {
+      style: "currency",
+      currency: "KES",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price || 0);
 
-  const getStatusBadgeClass = (status: MarketListingForm['status']) => {
+  const getStatusBadgeClass = (status: string) => {
     switch (status) {
-      case 'Available': return 'bg-green-100 text-green-800 ring-green-600/20';
-      case 'Under_Offer': return 'bg-yellow-100 text-yellow-800 ring-yellow-600/20';
-      case 'Sold': return 'bg-red-100 text-red-800 ring-red-600/20';
-      case 'Draft': return 'bg-gray-100 text-gray-800 ring-gray-600/20';
-      default: return 'bg-gray-100 text-gray-800 ring-gray-600/20';
-    }
-  };
-
-  const getProductTypeIcon = (productTypeId: MarketListingForm['category']) => {
-    switch (productTypeId) {
-      case 'vehicle': return <TruckIcon className="h-4 w-4 mr-1 text-emerald-500" />;
-      case 'book': return <BookOpenIcon className="h-4 w-4 mr-1 text-rose-500" />;
-      default: return <TagIcon className="h-4 w-4 mr-1 text-gray-400" />;
+      case "ACTIVE":
+        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300";
+      case "RESERVED":
+        return "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
+      case "UNDER_INSPECTION":
+        return "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300";
+      case "SOLD":
+        return "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300";
+      case "ARCHIVED":
+        return "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+      default:
+        return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
     }
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen font-sans text-gray-800">
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
-        <div className="flex flex-col">
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-950 tracking-tight leading-tight flex items-center">
-            <BuildingOfficeIcon className="h-10 w-10 text-indigo-600 mr-4 drop-shadow-md" />
-            Vehicle Listings
-            <span className="ml-4 text-teal-600 text-xl sm:text-2xl transform rotate-6 animate-pulse-slight">🏠</span>
-          </h1>
-          <p className="text-lg text-gray-600 mt-3 max-w-2xl">
-            Effortlessly manage your diverse vehicle portfolio, add new listings, and update details.
-          </p>
-        </div>
-        <button
-          onClick={handleAddClick}
-          className="inline-flex items-center px-7 py-3.5 border border-transparent text-lg font-semibold rounded-full shadow-lg text-white bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800 focus:outline-none focus:ring-3 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-300 ease-in-out transform hover:-translate-y-1 hover:scale-105 group"
-        >
-          <PlusCircleIcon className="-ml-1 mr-3 h-7 w-7 group-hover:rotate-90 transition-transform duration-300" aria-hidden="true" />
-          Add New Listing
-        </button>
-      </div>
-
-      {/* Loading and Error Indicators */}
-      {isLoading && (
-        <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl shadow-xl border border-blue-200">
-          <svg className="animate-spin h-10 w-10 text-blue-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <p className="text-xl font-medium text-blue-700">Loading your marketplace listings...</p>
-        </div>
-      )}
-      {error && (
-        <div className="bg-red-50 border border-red-400 text-red-800 px-8 py-5 rounded-2xl relative shadow-lg flex items-center justify-between">
-          <div className="flex items-center">
-            <XMarkIcon className="h-7 w-7 text-red-600 mr-3" />
-            <div>
-              <strong className="font-bold text-lg">Oops! Error!</strong>
-              <span className="block sm:inline ml-2 text-md">{error}</span>
-            </div>
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-orange-100 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                <TruckIcon className="h-7 w-7" />
+              </span>
+              Vehicle Inventory & Listings
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Manage dealership stock ({totalCount} total), availability status, specs, and Ghuba Marketplace visibility.
+            </p>
           </div>
-          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-900 focus:outline-none p-2 rounded-full hover:bg-red-100 transition-colors duration-200">
-            <XMarkIcon className="h-6 w-6" />
+          <button
+            onClick={() => {
+              setSelectedVehicle(null);
+              setShowAddToMarketProductModal(true);
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 shadow-sm transition-colors"
+          >
+            <PlusCircleIcon className="h-5 w-5" />
+            Add Vehicle Listing
           </button>
         </div>
-      )}
 
-      {/* Search and Filters Section */}
-      {!isLoading && !error && (
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-7">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-7">
-            <div className="relative col-span-full lg:col-span-2">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-              </div>
+        {/* Error */}
+        {error && (
+          <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 px-5 py-4 rounded-2xl flex items-center justify-between">
+            <span className="text-sm font-medium">{error}</span>
+            <button onClick={() => setError(null)} className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-500/20">
+              <XMarkIcon className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
+        {/* Filters */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="relative lg:col-span-2">
+              <MagnifyingGlassIcon className="h-5 w-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search by name, location, agent, or category..."
+                placeholder="Search title, make, model, or location..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl leading-6 bg-gray-50 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base shadow-sm transition-all duration-200"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
-            <div>
-              <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 mb-2">Filter by Status</label>
-              <select
-                id="filterStatus"
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="block w-full py-3 px-4 border border-gray-300 bg-white rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base transition-all duration-200"
-              >
-                <option value="All">All Statuses</option>
-                {uniqueStatuses.map(status => (
-                  <option key={status} value={status}>{status}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="filterType" className="block text-sm font-medium text-gray-700 mb-2">Filter by Type</label>
-              <select
-                id="filterType"
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="block w-full py-3 px-4 border border-gray-300 bg-white rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base transition-all duration-200"
-              >
-                <option value="All">All Types</option>
-                {uniqueTypes.map(type => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </div>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+            >
+              <option value="All">All Statuses</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+            >
+              <option value="All">All Body Types</option>
+              {uniqueTypes.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={specialFilter}
+              onChange={(e) => setSpecialFilter(e.target.value)}
+              className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+            >
+              <option value="all">All Stock</option>
+              <option value="ageing">Ageing (&gt;30 days)</option>
+              <option value="incomplete">Incomplete Listings</option>
+            </select>
           </div>
 
-          {/* Vehicles List/Table */}
-          <div className="overflow-x-auto rounded-xl shadow-inner border border-gray-100 bg-gray-50 p-1">
-            {filteredVehicles.length === 0 ? (
-              <div className="text-center text-gray-500 py-20 bg-white rounded-xl shadow-md border border-gray-200">
-                <BuildingOfficeIcon className="mx-auto h-16 w-16 text-gray-300 mb-4" />
-                <h3 className="mt-3 text-2xl font-semibold text-gray-900">No listings found</h3>
-                <p className="mt-2 text-md text-gray-600">
-                  It looks a bit empty here! Try adjusting your search filters or click "Add New Listing" to get started.
-                </p>
-                <button
-                  onClick={handleAddClick}
-                  className="mt-6 inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-full shadow-md text-white bg-indigo-500 hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-400 transition-transform transform hover:scale-105"
-                >
-                  <PlusCircleIcon className="-ml-1 mr-2 h-5 w-5" />
-                  Add First Listing
-                </button>
-              </div>
-            ) : (
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
+          {/* Loading */}
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-16">
+              <div className="animate-spin h-9 w-9 rounded-full border-4 border-orange-200 border-t-orange-600 mb-3" />
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Loading vehicle inventory...</p>
+            </div>
+          ) : filteredVehicles.length === 0 ? (
+            <div className="text-center py-16 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+              <TruckIcon className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600 mb-3" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">No vehicles found</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Try adjusting your filters or add a new vehicle listing.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr>
-                    <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Listing</th>
-                    <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Details</th>
-                    <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Price</th>
-                    <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Status</th>
-                    <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Agent</th>
-                    <th scope="col" className="relative px-6 py-4"><span className="sr-only">Actions</span></th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Vehicle
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Specs
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Price
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Availability
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Ghuba Sync
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredVehicles.map((vehicle) => (
-                    <tr key={vehicle.id} className="hover:bg-blue-50 transition-colors duration-200 ease-in-out">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        <div className="flex items-center">
-                          {vehicle.images && vehicle.images.length > 0 ? (
-                            <div className="flex-shrink-0 h-16 w-16 mr-4 rounded-lg overflow-hidden shadow-md border border-gray-200">
-                              <img className="h-full w-full object-cover" src={vehicle.images[0]} alt={vehicle.name} />
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredVehicles.map((vehicle) => {
+                    const effStatus = getEffectiveStatus(vehicle);
+                    const days = getDaysInStock(vehicle);
+                    const incomplete = isListingIncomplete(vehicle);
+                    const firstImg =
+                      Array.isArray(vehicle.images) && vehicle.images[0]
+                        ? typeof vehicle.images[0] === "string"
+                          ? vehicle.images[0]
+                          : (vehicle.images[0] as any)?.url
+                        : null;
+
+                    return (
+                      <tr key={vehicle.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-3">
+                            {firstImg ? (
+                              <img
+                                className="h-14 w-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0"
+                                src={firstImg}
+                                alt={vehicle.name}
+                              />
+                            ) : (
+                              <div className="h-14 w-14 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 flex-shrink-0">
+                                <PhotoIcon className="h-6 w-6" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+                                {vehicle.name}
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                                {vehicle.locationName && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPinIcon className="h-3.5 w-3.5" /> {vehicle.locationName}
+                                  </span>
+                                )}
+                                {days > 0 && <span>• {days}d in stock</span>}
+                              </div>
+                              {incomplete && (
+                                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                  <ExclamationTriangleIcon className="h-3 w-3" /> Incomplete specs/media
+                                </span>
+                              )}
                             </div>
-                          ) : (
-                            <div className="flex-shrink-0 h-16 w-16 mr-4 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 shadow-inner">
-                              <PhotoIcon className="h-8 w-8" />
-                            </div>
-                          )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">
+                            {vehicle.make || "—"} {vehicle.model || ""} {vehicle.year ? `(${vehicle.year})` : ""}
+                          </div>
                           <div>
-                            <div className="text-lg font-semibold text-gray-800 leading-snug">{vehicle.name}</div>
-                            <div className="text-xs text-gray-500 flex items-center mt-1">
-                              <MapPinIcon className="h-3.5 w-3.5 mr-1.5 text-gray-400" /> {vehicle.locationName}
+                            {vehicle.type || vehicle.category || "Vehicle"}
+                            {vehicle.mileage ? ` • ${vehicle.mileage} km` : ""}
+                          </div>
+                          {(vehicle.fuelType || vehicle.transmission) && (
+                            <div className="text-slate-400 dark:text-slate-500">
+                              {[vehicle.fuelType, vehicle.transmission].filter(Boolean).join(" • ")}
                             </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                        <div className="space-y-1">
-                          <div className="flex items-center text-gray-700 font-medium">
-                            {getProductTypeIcon(vehicle.category)} {vehicle.type}
-                          </div>
-                          {vehicle.category === 'vehicle' && (
-                            <>
-                              <div className="flex items-center text-gray-500">
-                                <TruckIcon className="h-4 w-4 mr-1 text-gray-400" /> Make: {vehicle.make ?? 'N/A'}
-                              </div>
-                              <div className="flex items-center text-gray-500">
-                                <TruckIcon className="h-4 w-4 mr-1 text-gray-400" /> Model: {vehicle.model ?? 'N/A'}
-                              </div>
-                            </>
                           )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-xl font-extrabold text-teal-700">
-                        {formatPrice(vehicle.finalPrice ?? 0)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-3.5 py-1.5 inline-flex text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(vehicle.status)}`}>
-                          {vehicle.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                        {vehicle.contactName}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end space-x-2">
-                          <button
-                            onClick={() => handleEditClick(vehicle)}
-                            className="text-blue-600 hover:text-blue-800 p-2.5 rounded-full hover:bg-blue-50 transition-all duration-200 transform hover:scale-110"
-                            title="Edit"
+                        </td>
+                        <td className="px-4 py-3.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+                          {formatPrice(Number(vehicle.finalPrice || vehicle.sellingPrice || 0))}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <select
+                            aria-label={`Status for ${vehicle.name}`}
+                            value={effStatus}
+                            disabled={statusUpdatingId === vehicle.id}
+                            onChange={(e) => handleStatusChange(vehicle.id, e.target.value)}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border border-transparent focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer ${getStatusBadgeClass(effStatus)}`}
                           >
-                            <PencilSquareIcon className="h-5 w-5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteConfirmClick(vehicle)}
-                            className="text-red-600 hover:text-red-800 p-2.5 rounded-full hover:bg-red-50 transition-all duration-200 transform hover:scale-110"
-                            title="Delete"
-                          >
-                            <TrashIcon className="h-5 w-5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {STATUS_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          {vehicle.showOnGhuba !== false ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                              <GlobeAltIcon className="h-3.5 w-3.5" />
+                              {vehicle.ghubaStatus || "LIVE"}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                              Hidden
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                setSelectedVehicle(vehicle);
+                                setShowAddToMarketProductModal(true);
+                              }}
+                              className="p-2 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
+                              title="Edit vehicle"
+                            >
+                              <PencilSquareIcon className="h-5 w-5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedVehicle(vehicle);
+                                setIsDeleteModalOpen(true);
+                              }}
+                              className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                              title="Delete vehicle"
+                            >
+                              <TrashIcon className="h-5 w-5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            )}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Add To Market Product Modal */}
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                Page {page} of {totalPages} ({totalCount} vehicles)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <ChevronLeftIcon className="h-4 w-4" /> Prev
+                </button>
+                <button
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Next <ChevronRightIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Add/Edit Modal */}
       {showAddToMarketProductModal && (
         <AddToProductMarketModal
           showRequestProductModal={showAddToMarketProductModal}
           setShowRequestProductModal={setShowAddToMarketProductModal}
           categories={categories ?? []}
-          companyId={companyId?.toString() || ''}
+          companyId={companyId?.toString() || ""}
           locations={locations ?? []}
-          marketListItem={selectedVehicle} 
-          refreshInventory={refreshData}        
+          marketListItem={selectedVehicle}
+          refreshInventory={fetchVehicles}
         />
       )}
 
-      {/* Vehicle Delete Confirmation Modal */}
+      {/* Delete Confirmation Modal */}
       {isDeleteModalOpen && selectedVehicle && (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-70 overflow-y-auto h-full w-full z-50 flex justify-center items-center p-4">
-          <div className="bg-white p-8 rounded-xl shadow-2xl max-w-md mx-auto transform transition-all duration-300 ease-out">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-2xl font-bold text-gray-900">Confirm Deletion</h3>
-              <button onClick={handleCloseModals} className="text-gray-400 hover:text-gray-600 transition-colors">
-                <XMarkIcon className="h-7 w-7" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-2xl max-w-md w-full">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Confirm Deletion</h3>
+              <button
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setSelectedVehicle(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <XMarkIcon className="h-6 w-6" />
               </button>
             </div>
-            <p className="text-lg text-gray-700 mb-8 leading-relaxed">
-              Are you absolutely sure you want to permanently delete <span className="font-semibold text-red-600">"{selectedVehicle.name}"</span>? This action cannot be undone.
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">
+              Are you sure you want to permanently delete{" "}
+              <span className="font-bold text-rose-600 dark:text-rose-400">"{selectedVehicle.name}"</span>? This action
+              cannot be undone.
             </p>
-            <div className="flex justify-end space-x-4">
+            <div className="flex justify-end gap-3">
               <button
-                onClick={handleCloseModals}
-                className="px-6 py-3 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-200"
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setSelectedVehicle(null);
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDeleteVehicle(selectedVehicle.id)}
-                className="px-6 py-3 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all duration-200"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold"
               >
-                Delete Anyway
+                Delete Vehicle
               </button>
             </div>
           </div>

@@ -122,7 +122,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "properties", anyOf: ["property.view", "property.manage"], label: "Real Estate" },
   { prefix: "property-", anyOf: ["property.view", "property.manage"], label: "Property Management" },
   { prefix: "hostel-", anyOf: ["property.view", "property.manage"], label: "Hostel Management" },
-  { prefix: "showings", anyOf: ["property.view", "property.manage"], label: "Property Showings" },
+  { prefix: "showings", anyOf: ["property.view", "property.manage", "products.view", "services.view", "customers.view"], label: "Test Drives & Viewings" },
   { prefix: "deliveries", anyOf: ["logistics.view", "logistics.manage"], label: "Deliveries" },
   { prefix: "delivery", anyOf: ["logistics.view", "logistics.manage"], label: "Delivery" },
   { prefix: "riders", anyOf: ["logistics.view", "logistics.manage"], label: "Riders" },

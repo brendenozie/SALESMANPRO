@@ -28,15 +28,15 @@ export default function ListingsClient({ companyId, categoriesData, productsData
   const [selectedProduct, setSelectedProduct] = useState<MarketListingForm | undefined | null>();
 
   return (    
-        <div className="container mx-auto p-10">
-          <h1 className="text-5xl font-extrabold text-center text-gray-900 mb-14 tracking-tight">
+        <div className="container mx-auto p-6 sm:p-10 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-center text-slate-900 dark:text-white mb-10 tracking-tight">
             My Market Place
           </h1>
 
-          <div className="bg-white border border-gray-200 rounded-2xl shadow-xl p-10">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8">
             
             <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
-              <h2 className="text-2xl font-semibold">Products</h2>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Listings</h2>
               <div className="flex items-center space-x-3">
                 <Link
                   href="pay-links"
@@ -57,20 +57,20 @@ export default function ListingsClient({ companyId, categoriesData, productsData
               {productsData && productsData.map((product,index) => (
                 <div
                   key={index}//{product._id}
-                  className="bg-gray-100 border border-gray-200 rounded-xl p-6 transition transform hover:scale-105 shadow-md hover:shadow-xl duration-300"
+                  className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-6 transition hover:shadow-md duration-200"
                 >
-                  <h3 className="text-2xl font-bold text-gray-800 mb-3 hover:text-blue-600 transition-colors">
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                     {product.name}
                   </h3>
-                  <p className="text-sm text-gray-600 mb-1">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">
                     Description: {product.description}
                   </p>
-                  <p className="text-sm text-gray-600 mb-1">Quantity: {product.quantity}</p>
-                  <p className="text-sm text-gray-600 mb-1">
-                    Buying Price: ${product.buyingPrice}
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">Quantity: {product.quantity}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">
+                    Buying Price: {product.buyingPrice}
                   </p>
-                  <p className="text-sm text-gray-600 mb-4">
-                    Selling Price: ${product.sellingPrice}
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mb-4 font-semibold">
+                    Selling Price: {product.sellingPrice}
                   </p>
 
                   <div className="flex flex-wrap justify-end mt-2 gap-2">

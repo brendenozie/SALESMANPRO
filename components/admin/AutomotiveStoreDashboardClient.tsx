@@ -20,6 +20,7 @@ export interface AutomotiveStoreDashboardProps {
   slug: string;
   companyId?: string;
   companyName?: string;
+  currency?: string;
   metrics?: {
     totalCatalogParts: number;
     lowStockAlerts: number;
@@ -41,13 +42,14 @@ export interface AutomotiveStoreDashboardProps {
 export default function AutomotiveStoreDashboardClient({
   slug,
   companyName,
+  currency = "KES",
   metrics = {
-    totalCatalogParts: 1420,
-    lowStockAlerts: 14,
-    counterSalesToday: 32,
-    partsRevenueThisMonth: 1240000,
-    pendingSupplierShipments: 3,
-    partsCompatibilityCoverage: "94% OEM & Aftermarket",
+    totalCatalogParts: 0,
+    lowStockAlerts: 0,
+    counterSalesToday: 0,
+    partsRevenueThisMonth: 0,
+    pendingSupplierShipments: 0,
+    partsCompatibilityCoverage: "0% Categorized",
   },
   criticalStockItems = [],
 }: AutomotiveStoreDashboardProps) {
@@ -80,7 +82,7 @@ export default function AutomotiveStoreDashboardClient({
     },
     {
       title: "Monthly Parts Revenue",
-      value: `KES ${metrics.partsRevenueThisMonth.toLocaleString()}`,
+      value: `${currency} ${metrics.partsRevenueThisMonth.toLocaleString()}`,
       subtitle: "Replacement components & fluids",
       icon: CurrencyDollarIcon,
       accent: "text-blue-500 bg-blue-50 dark:bg-blue-900/30",
