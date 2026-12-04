@@ -71,7 +71,7 @@ const NextImageWithFallback: React.FC<
    Layout & Reusable UI
    --------------------------- */
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-gray-950 text-gray-100 p-8 font-['Inter']">
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-8 font-['Inter']">
     <div className="max-w-7xl mx-auto">{children}</div>
   </div>
 );
@@ -98,11 +98,11 @@ const Modal: React.FC<{
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className={`relative bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl w-full ${sizeMap[size]} p-8`}
+        className={`relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full ${sizeMap[size]} p-8`}
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-700 mb-6">
-          <h3 className="text-3xl font-extrabold text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white p-2 rounded-full">
+        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-700 mb-6">
+          <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white p-2 rounded-full">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -157,31 +157,31 @@ const PhotoAlbumForm: React.FC<{
   return (
     <form onSubmit={submit} className="space-y-6">
       <div>
-        <label htmlFor="title" className="block text-sm font-medium text-gray-300 mb-1">Album Title</label>
+        <label htmlFor="title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Album Title</label>
         <input
           id="title"
           name="title"
           value={form.title}
           onChange={handleChange}
           required
-          className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3"
+          className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3"
         />
       </div>
       <div>
-        <label htmlFor="description" className="block text-sm font-medium text-gray-300 mb-1">Description</label>
+        <label htmlFor="description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
         <textarea
           id="description"
           name="description"
           value={form.description}
           onChange={handleChange}
           rows={3}
-          className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3"
+          className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3"
         />
       </div>
 
       {!isEditing && (
         <div>
-          <label htmlFor="files" className="block text-sm font-medium text-gray-300 mb-1">Photos (one or more)</label>
+          <label htmlFor="files" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Photos (one or more)</label>
           <input
             id="files"
             name="files"
@@ -189,17 +189,17 @@ const PhotoAlbumForm: React.FC<{
             onChange={handleFileChange}
             multiple
             required
-            className="mt-1 block w-full text-sm text-gray-400"
+            className="mt-1 block w-full text-sm text-slate-500 dark:text-slate-400"
           />
         </div>
       )}
 
       <div className="flex justify-end space-x-4">
-        <button type="button" onClick={onCancel} className="px-6 py-3 rounded-full bg-gray-700 text-white">Cancel</button>
+        <button type="button" onClick={onCancel} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white">Cancel</button>
         <button
           type="submit"
           disabled={isSubmitting || (!isEditing && files.length === 0)}
-          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-purple-800 text-gray-400" : "bg-purple-600 text-white"}`}
+          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-purple-800 text-slate-500 dark:text-slate-400" : "bg-purple-600 text-white"}`}
         >
           {isSubmitting ? "Saving..." : "Save"}
         </button>
@@ -222,16 +222,16 @@ const DeleteConfirmationModal: React.FC<{
   if (!isOpen) return null;
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Confirm Deletion">
-      <p className="text-gray-300 mb-6">
+      <p className="text-slate-700 dark:text-slate-300 mb-6">
         Are you sure you want to delete this {isAlbum ? "album" : "photo"}{isAlbum ? " and its contents" : ""}? This action cannot be undone.
       </p>
-      <p className="text-white font-semibold mb-6">"{itemTitle ?? "Selected item"}"</p>
+      <p className="text-slate-900 dark:text-white font-semibold mb-6">"{itemTitle ?? "Selected item"}"</p>
       <div className="flex justify-end space-x-4">
-        <button onClick={onClose} className="px-6 py-3 rounded-full bg-gray-700 text-white">Cancel</button>
+        <button onClick={onClose} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white">Cancel</button>
         <button
           onClick={onConfirm}
           disabled={isSubmitting}
-          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-red-800 text-gray-400" : "bg-red-600 text-white"}`}
+          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-red-800 text-slate-500 dark:text-slate-400" : "bg-red-600 text-white"}`}
         >
           {isSubmitting ? "Deleting..." : "Delete"}
         </button>
@@ -252,24 +252,24 @@ const PhotoAlbumCard: React.FC<{
   const cover = album.photos?.[0]?.imageUrl ?? "https://placehold.co/800x600/1e293b/d1d5db?text=No+Photos";
   return (
     <motion.div layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-      className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl overflow-hidden relative group">
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
       <div className="relative w-full h-56 cursor-pointer" onClick={() => onView(album)}>
         <NextImageWithFallback src={cover} alt={album.title} fill className="object-cover" />
         <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="text-white text-lg font-bold">View Album ({album.photos.length})</span>
+          <span className="text-slate-900 dark:text-white text-lg font-bold">View Album ({album.photos.length})</span>
         </div>
         <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-          <motion.button onClick={(e:any) => { e.stopPropagation(); onEdit(album); }} className="p-2 rounded-full bg-gray-900/70 text-indigo-400">
+          <motion.button onClick={(e:any) => { e.stopPropagation(); onEdit(album); }} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-indigo-400">
             <PencilIcon className="h-5 w-5" />
           </motion.button>
-          <motion.button onClick={(e:any) => { e.stopPropagation(); onDelete(album); }} className="p-2 rounded-full bg-gray-900/70 text-red-400">
+          <motion.button onClick={(e:any) => { e.stopPropagation(); onDelete(album); }} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400">
             <TrashIcon className="h-5 w-5" />
           </motion.button>
         </div>
       </div>
       <div className="p-6">
-        <h3 className="text-xl font-bold text-white mb-2">{album.title}</h3>
-        <p className="text-sm text-gray-400 line-clamp-2">{album.description}</p>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{album.title}</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{album.description}</p>
       </div>
     </motion.div>
   );
@@ -289,10 +289,10 @@ const ViewAlbumModal: React.FC<{
     <Modal isOpen={isOpen} onClose={onClose} title={album.title} size="lg">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {album.photos.map((photo) => (
-          <div key={photo.id} className="relative group overflow-hidden rounded-xl border border-gray-800">
+          <div key={photo.id} className="relative group overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
             <NextImageWithFallback src={photo.imageUrl} alt={photo.title ?? "Photo"} width={300} height={300} className="object-cover w-full h-full" />
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-              <motion.button onClick={() => onPhotoDelete(photo)} className="p-2 rounded-full bg-gray-900/70 text-red-400">
+              <motion.button onClick={() => onPhotoDelete(photo)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400">
                 <TrashIcon className="h-4 w-4" />
               </motion.button>
             </div>
@@ -467,11 +467,11 @@ export default function GalleryClient({ companyId }: GalleryClientProps) {
   return (
     <AdminLayout>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-white mb-4 sm:mb-0">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white mb-4 sm:mb-0">
           Photo <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-indigo-600">Gallery</span>
         </h1>
         <div className="flex space-x-4">
-          <motion.button onClick={fetchAlbums} className="inline-flex items-center px-6 py-3 bg-gray-800 text-gray-300 rounded-full" whileHover={{ scale: 1.05 }}>
+          <motion.button onClick={fetchAlbums} className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-full" whileHover={{ scale: 1.05 }}>
             <ArrowPathIcon className="h-5 w-5 mr-2" /> Refresh
           </motion.button>
           <motion.button onClick={() => setIsUploadOpen(true)} className="inline-flex items-center px-8 py-3 bg-purple-600 text-white rounded-full" whileHover={{ scale: 1.05 }}>
@@ -480,15 +480,15 @@ export default function GalleryClient({ companyId }: GalleryClientProps) {
         </div>
       </div>
 
-      <div className="bg-gray-900 rounded-3xl shadow-2xl p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6">
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[...Array(8)].map((_, i) => <div key={i} className="bg-gray-800 rounded-3xl animate-pulse h-64" />)}
+            {[...Array(8)].map((_, i) => <div key={i} className="bg-slate-100 dark:bg-slate-800 rounded-3xl animate-pulse h-64" />)}
           </div>
         ) : albums.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <PhotoIcon className="h-24 w-24 text-gray-700 mb-4" />
-            <h2 className="text-2xl text-gray-400 font-semibold mb-2">Your gallery is empty.</h2>
+            <h2 className="text-2xl text-slate-500 dark:text-slate-400 font-semibold mb-2">Your gallery is empty.</h2>
             <p className="text-gray-500">Upload your first album to get started!</p>
           </div>
         ) : (

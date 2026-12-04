@@ -68,7 +68,7 @@ interface ViewAlbumModalProps {
 }
 
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-gray-950 text-gray-100 p-8 font-['Inter']">
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-8 font-['Inter']">
     <div className="max-w-7xl mx-auto">
       {children}
     </div>
@@ -93,11 +93,11 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        className={`relative bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
+        className={`relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-700 mb-6">
-          <h3 className="text-3xl font-extrabold text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors p-2 rounded-full hover:bg-gray-800">
+        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-700 mb-6">
+          <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-100 dark:bg-slate-800">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -135,7 +135,7 @@ const VideoAlbumForm: React.FC<VideoAlbumFormProps> = ({ album, onSubmit, onCanc
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label htmlFor="title" className="block text-sm font-medium text-gray-300 mb-1">Album Title</label>
+        <label htmlFor="title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Album Title</label>
         <input
           type="text"
           id="title"
@@ -143,23 +143,23 @@ const VideoAlbumForm: React.FC<VideoAlbumFormProps> = ({ album, onSubmit, onCanc
           value={form.title}
           onChange={handleChange}
           required
-          className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-teal-500 focus:ring-teal-500 p-3 transition-colors"
+          className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-teal-500 focus:ring-teal-500 p-3 transition-colors"
         />
       </div>
       <div>
-        <label htmlFor="description" className="block text-sm font-medium text-gray-300 mb-1">Description</label>
+        <label htmlFor="description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
         <textarea
           id="description"
           name="description"
           value={form.description}
           onChange={handleChange}
           rows={3}
-          className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-teal-500 focus:ring-teal-500 p-3 transition-colors"
+          className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-teal-500 focus:ring-teal-500 p-3 transition-colors"
         />
       </div>
       {!isEditing && (
         <div>
-          <label htmlFor="files" className="block text-sm font-medium text-gray-300 mb-1">Videos (Select one or more)</label>
+          <label htmlFor="files" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Videos (Select one or more)</label>
           <input
             type="file"
             id="files"
@@ -167,7 +167,7 @@ const VideoAlbumForm: React.FC<VideoAlbumFormProps> = ({ album, onSubmit, onCanc
             onChange={handleFileChange}
             multiple
             required
-            className="mt-1 block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 transition-colors"
+            className="mt-1 block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 transition-colors"
           />
         </div>
       )}
@@ -175,7 +175,7 @@ const VideoAlbumForm: React.FC<VideoAlbumFormProps> = ({ album, onSubmit, onCanc
         <button
           type="button"
           onClick={onCancel}
-          className="px-6 py-3 rounded-full bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -183,7 +183,7 @@ const VideoAlbumForm: React.FC<VideoAlbumFormProps> = ({ album, onSubmit, onCanc
           type="submit"
           disabled={isSubmitting || (!isEditing && files.length === 0)}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-teal-800 text-gray-400 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 text-white'
+            isSubmitting ? 'bg-teal-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 text-white'
           }`}
         >
           {isSubmitting ? 'Saving...' : 'Save'}
@@ -198,7 +198,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Confirm Deletion">
-      <p className="text-gray-300 mb-6 text-lg">
+      <p className="text-slate-700 dark:text-slate-300 mb-6 text-lg">
         Are you sure you want to delete this {isAlbum ? 'album' : 'video'}{isAlbum ? ' and all its contents' : ''}? This action cannot be undone.
         <br />
         <strong className="text-white mt-2 block">"{item && 'title' in item ? item.title : 'Selected video'}"</strong>
@@ -206,7 +206,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
       <div className="flex justify-end space-x-4">
         <button
           onClick={onClose}
-          className="px-6 py-3 rounded-full bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -214,7 +214,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
           onClick={onConfirm}
           disabled={isSubmitting}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-red-800 text-gray-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
+            isSubmitting ? 'bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
           }`}
         >
           {isSubmitting ? 'Deleting...' : 'Delete'}
@@ -234,7 +234,7 @@ const VideoAlbumCard: React.FC<VideoAlbumCardProps> = ({ album, onEdit, onDelete
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3 }}
-      className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl overflow-hidden relative group transform hover:scale-105 transition-transform duration-300 ease-in-out"
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group transform hover:scale-105 transition-transform duration-300 ease-in-out"
     >
       <div className="relative w-full h-56 cursor-pointer" onClick={() => onViewAlbum(album)}>
         <Image 
@@ -245,12 +245,12 @@ const VideoAlbumCard: React.FC<VideoAlbumCardProps> = ({ album, onEdit, onDelete
           loader={loader}
         />
         <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <span className="text-white text-lg font-bold">View Album ({album.videos?.length || 0})</span>
+          <span className="text-slate-900 dark:text-white text-lg font-bold">View Album ({album.videos?.length || 0})</span>
         </div>
         <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
           <motion.button
             onClick={(e: React.MouseEvent) => { e.stopPropagation(); onEdit(album); }}
-            className="p-2 rounded-full bg-gray-900/70 backdrop-blur-sm text-indigo-400 hover:bg-indigo-900/50 transition-colors"
+            className="p-2 rounded-full bg-white dark:bg-slate-900/70 backdrop-blur-sm text-indigo-400 hover:bg-indigo-900/50 transition-colors"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             aria-label={`Edit ${album.title}`}
@@ -259,7 +259,7 @@ const VideoAlbumCard: React.FC<VideoAlbumCardProps> = ({ album, onEdit, onDelete
           </motion.button>
           <motion.button
             onClick={(e: React.MouseEvent) => { e.stopPropagation(); onDelete(album); }}
-            className="p-2 rounded-full bg-gray-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
+            className="p-2 rounded-full bg-white dark:bg-slate-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             aria-label={`Delete ${album.title}`}
@@ -269,8 +269,8 @@ const VideoAlbumCard: React.FC<VideoAlbumCardProps> = ({ album, onEdit, onDelete
         </div>
       </div>
       <div className="p-6">
-        <h3 className="text-xl font-bold text-white mb-2">{album.title}</h3>
-        <p className="text-sm text-gray-400 line-clamp-2">{album.description}</p>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{album.title}</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{album.description}</p>
       </div>
     </motion.div>
   );
@@ -283,7 +283,7 @@ const ViewAlbumModal: React.FC<ViewAlbumModalProps> = ({ isOpen, onClose, album,
     <Modal isOpen={isOpen} onClose={onClose} title={album.title} size="lg">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {album.videos?.map(video => (
-          <div key={video.id} className="relative group overflow-hidden rounded-xl border border-gray-800">
+          <div key={video.id} className="relative group overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
             <video
               src={video.url}
               controls
@@ -293,7 +293,7 @@ const ViewAlbumModal: React.FC<ViewAlbumModalProps> = ({ isOpen, onClose, album,
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               <motion.button
                 onClick={() => onVideoDelete(video)}
-                className="p-2 rounded-full bg-gray-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
+                className="p-2 rounded-full bg-white dark:bg-slate-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 aria-label="Delete Video"
@@ -489,13 +489,13 @@ export default function VideoGalleryClient({ companyId }: VideoGalleryClientProp
   return (
     <AdminLayout>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4 sm:mb-0">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Video <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-cyan-600">Gallery</span>
         </h1>
         <div className="flex space-x-4">
           <motion.button
             onClick={fetchVideoAlbums}
-            className="inline-flex items-center px-6 py-3 bg-gray-800 text-gray-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-gray-700"
+            className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-slate-200 dark:bg-slate-700"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -512,17 +512,17 @@ export default function VideoGalleryClient({ companyId }: VideoGalleryClientProp
         </div>
       </div>
 
-      <div className="bg-gray-900 rounded-3xl shadow-2xl p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6">
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[...Array(8)].map((_, index) => (
-              <div key={index} className="bg-gray-800 rounded-3xl animate-pulse h-64"></div>
+              <div key={index} className="bg-slate-100 dark:bg-slate-800 rounded-3xl animate-pulse h-64"></div>
             ))}
           </div>
         ) : videoAlbums.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <FilmIcon className="h-24 w-24 text-gray-700 mb-4" />
-            <h2 className="text-2xl text-gray-400 font-semibold mb-2">Your video gallery is empty.</h2>
+            <h2 className="text-2xl text-slate-500 dark:text-slate-400 font-semibold mb-2">Your video gallery is empty.</h2>
             <p className="text-gray-500">Upload your first album to get started!</p>
           </div>
         ) : (

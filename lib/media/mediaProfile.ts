@@ -136,6 +136,7 @@ export function resolveMediaProfile(themeSettings: any): MediaProfileConfig {
 const MEDIA_MENU_MODULE_MAP: Array<{ match: string; module: MediaModuleKey }> = [
   { match: "/media-gallery", module: "galleries" },
   { match: "/media-videos", module: "videos" },
+  { match: "/podcast", module: "podcasts" },
   { match: "/blogs", module: "articles" },
   { match: "/media-sponsors", module: "sponsors" },
   { match: "/media-subscriptions", module: "subscriptions" },

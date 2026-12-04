@@ -1,27 +1,30 @@
-// app/admin/[adminSlug]/analytics/page.tsx
 import React from "react";
+import { notFound } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import AnalyticsClient from "./AnalyticsClient";
 
 interface PageProps {
-  params: Promise<{ adminSlug: string }>;
+  params: Promise<{ slug?: string; adminSlug?: string }>;
 }
 
 export default async function AnalyticsPage({ params }: PageProps) {
-  const { adminSlug } = await params;
-
+  const resolvedParams = await params;
+  const slug = resolvedParams.slug || resolvedParams.adminSlug || "";
   const session = await getAuthSession();
 
-  // Safely resolve the exact same identifier used in AdminStoreLayout
-  const identifier = adminSlug || session?.user?.id || "";
-
-  // Retrieve the memoized company data
+  const identifier = slug || session?.user?.id || "";
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
-    return <div>Company not found</div>;
+    notFound();
   }
 
-  return <AnalyticsClient companyId={company.id} />;
+  return (
+    <AnalyticsClient
+      companyId={company.id}
+      currency={company.currency || "KES"}
+      slug={company.slug || slug}
+    />
+  );
 }

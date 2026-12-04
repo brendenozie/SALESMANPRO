@@ -1,4 +1,4 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -23,25 +23,42 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   const now = new Date();
   const rangeStart = new Date(now.getTime() - rangeDays * 24 * 60 * 60 * 1000);
   const rangeStartStr = rangeStart.toISOString().split("T")[0];
+  const chartDays = Math.min(rangeDays, 30);
+  const chartStartStr = new Date(now.getTime() - chartDays * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .split("T")[0];
 
-  // 1. Parallel counts and aggregations
   const [
+    companyRecord,
     totalVideos,
     totalArticles,
     totalAlbums,
+    photoAlbumCount,
+    podcastCount,
     totalConsumers,
     purchases,
     videoViewsAgg,
     videoList,
     dailyMetrics,
+    podcastDailyMetrics,
     interactionEvents,
   ] = await Promise.all([
+    prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    }),
     prisma.video.count({ where: { companyId } }),
     prisma.blog.count({ where: { companyId } }),
     prisma.videoAlbum.count({ where: { companyId } }),
+    prisma.photoAlbum.count({ where: { companyId } }),
+    prisma.podcast.count({ where: { companyId } }),
     prisma.consumer.count({ where: { companyId } }),
     prisma.contentAccess.findMany({
-      where: { companyId, paymentStatus: "COMPLETED" },
+      where: {
+        companyId,
+        paymentStatus: "COMPLETED",
+        createdAt: { gte: rangeStart },
+      },
       select: { amount: true, currency: true, createdAt: true },
     }),
     prisma.video.aggregate({
@@ -58,27 +75,30 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       where: { companyId, date: { gte: rangeStartStr } },
       orderBy: { date: "asc" },
     }),
+    prisma.podcastDailyMetric.findMany({
+      where: { companyId, date: { gte: rangeStartStr } },
+      select: { date: true, playStarts: true },
+    }),
     prisma.productInteractionEvent.findMany({
       where: {
         companyId,
         createdAt: { gte: rangeStart },
       },
       select: { createdAt: true, eventType: true },
-      take: 2000,
+      take: 2500,
     }),
   ]);
 
-  // Total revenue calculated from real completed purchases
+  const currency = companyRecord?.currency || "KES";
   const totalRevenue = purchases.reduce((acc, p) => acc + (p.amount || 0), 0);
 
-  // Compute views from real video views + blog daily metrics (no artificial inflation)
   const totalVideoViews = videoViewsAgg._sum.views || 0;
   const metricViews = dailyMetrics.reduce((acc, m) => acc + (m.views || 0), 0);
-  const totalViews = totalVideoViews + metricViews;
+  const podcastPlays = podcastDailyMetrics.reduce((acc, m) => acc + (m.playStarts || 0), 0);
+  const totalViews = totalVideoViews + metricViews + podcastPlays;
 
-  // Group daily views for the last 7 days
   const dailyViewsMap: Record<string, number> = {};
-  for (let i = 6; i >= 0; i--) {
+  for (let i = chartDays - 1; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     const dateStr = d.toISOString().split("T")[0];
     dailyViewsMap[dateStr] = 0;
@@ -86,8 +106,15 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
 
   dailyMetrics.forEach((m) => {
     const dStr = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
-    if (dailyViewsMap[dStr] !== undefined) {
+    if (dStr >= chartStartStr && dailyViewsMap[dStr] !== undefined) {
       dailyViewsMap[dStr] += m.views || 0;
+    }
+  });
+
+  podcastDailyMetrics.forEach((m) => {
+    const dStr = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
+    if (dStr >= chartStartStr && dailyViewsMap[dStr] !== undefined) {
+      dailyViewsMap[dStr] += m.playStarts || 0;
     }
   });
 
@@ -103,25 +130,22 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     value,
   }));
 
-  // Top content
   const topContentCategories = videoList.map((v) => v.title || "Untitled Video");
   const topContentData = videoList.map((v) => v.views || 0);
 
-  // Real breakdown by content format instead of fabricated device percentages
-  const photoAlbumCount = await prisma.photoAlbum.count({ where: { companyId } });
-  const podcastCount = await prisma.podcast.count({ where: { companyId } });
-
   const payload = {
+    rangeDays,
+    currency,
     overview: [
       {
-        title: "Total Views",
+        title: "Total Views & Plays",
         value: totalViews.toLocaleString(),
         gradient: "from-blue-600 to-indigo-700",
       },
       {
         title: "Total Content",
         value: (totalVideos + totalArticles + photoAlbumCount + podcastCount).toLocaleString(),
-        gradient: "from-green-600 to-teal-700",
+        gradient: "from-emerald-600 to-teal-700",
       },
       {
         title: "Subscribers & Consumers",
@@ -129,8 +153,8 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
         gradient: "from-purple-600 to-pink-700",
       },
       {
-        title: "Content Revenue",
-        value: `KES ${totalRevenue.toLocaleString()}`,
+        title: `Content Revenue (${rangeDays}d)`,
+        value: `${currency} ${totalRevenue.toLocaleString()}`,
         gradient: "from-amber-600 to-orange-700",
       },
     ],
@@ -139,7 +163,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       categories: topContentCategories.length > 0 ? topContentCategories : ["No published videos yet"],
       data: topContentData.length > 0 ? topContentData : [0],
     },
-    deviceBreakdown: {
+    formatBreakdown: {
       labels: ["Videos", "Articles", "Photo Albums", "Podcasts"],
       data: [totalVideos, totalArticles, photoAlbumCount, podcastCount],
     },

@@ -63,11 +63,11 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        className="relative bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl w-full max-w-2xl p-8 transform-gpu"
+        className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl p-8 transform-gpu"
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-800 mb-6">
-          <h3 className="text-2xl font-extrabold text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors p-2 rounded-full hover:bg-gray-800">
+        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-800 mb-6">
+          <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-100 dark:bg-slate-800">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -100,7 +100,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid grid-cols-1 gap-6">
         <div>
-          <label htmlFor="name" className="block text-sm font-medium text-gray-300 mb-1">Full Name</label>
+          <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
           <input
             type="text"
             id="name"
@@ -108,11 +108,11 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
             value={form.name}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">Email Address</label>
+          <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
           <input
             type="email"
             id="email"
@@ -120,17 +120,17 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
             value={form.email}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="role" className="block text-sm font-medium text-gray-300 mb-1">Role</label>
+          <label htmlFor="role" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Role</label>
           <select
             id="role"
             name="role"
             value={form.role}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
           >
             <option value="Admin">Admin</option>
             <option value="Editor">Editor</option>
@@ -139,13 +139,13 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
           </select>
         </div>
         <div>
-          <label htmlFor="status" className="block text-sm font-medium text-gray-300 mb-1">Status</label>
+          <label htmlFor="status" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
           <select
             id="status"
             name="status"
             value={form.status}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-red-500 focus:ring-red-500 p-3 transition-colors"
           >
             <option value="Active">Active</option>
             <option value="Pending">Pending</option>
@@ -157,7 +157,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
         <button
           type="button"
           onClick={onCancel}
-          className="px-6 py-3 rounded-full bg-gray-800 text-white hover:bg-gray-700 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-100 dark:bg-slate-800 text-white hover:bg-slate-200 dark:bg-slate-700 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -165,7 +165,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onSubmit, onCancel, isSubmitt
           type="submit"
           disabled={isSubmitting}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-red-800 text-gray-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
+            isSubmitting ? 'bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
           }`}
         >
           {isSubmitting ? 'Saving...' : 'Save User'}
@@ -181,13 +181,13 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Confirm User Deletion">
-      <p className="text-gray-300 mb-6 text-lg">
+      <p className="text-slate-700 dark:text-slate-300 mb-6 text-lg">
         Are you sure you want to delete user <strong className="text-white">"{user?.name}"</strong>? This action cannot be undone.
       </p>
       <div className="flex justify-end space-x-4">
         <button
           onClick={onClose}
-          className="px-6 py-3 rounded-full bg-gray-800 text-white hover:bg-gray-700 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-100 dark:bg-slate-800 text-white hover:bg-slate-200 dark:bg-slate-700 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -195,7 +195,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
           onClick={onConfirm}
           disabled={isSubmitting}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-red-800 text-gray-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
+            isSubmitting ? 'bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
           }`}
         >
           {isSubmitting ? 'Deleting...' : 'Delete'}
@@ -316,11 +316,11 @@ export default function UsersClient({ companyId }: UsersClientProps) {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-white">User Management</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">User Management</h1>
         <div className="flex space-x-3">
           <motion.button
             onClick={fetchUsers}
-            className="inline-flex items-center px-4 py-3 bg-gray-800 text-gray-300 font-semibold rounded-full shadow-lg transition-colors hover:bg-gray-700"
+            className="inline-flex items-center px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold rounded-full shadow-lg transition-colors hover:bg-slate-200 dark:bg-slate-700"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -337,39 +337,39 @@ export default function UsersClient({ companyId }: UsersClientProps) {
         </div>
       </div>
 
-      <div className="bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+      <div className="bg-slate-100 dark:bg-slate-800 rounded-xl shadow-lg overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center text-gray-400">Loading users...</div>
+          <div className="p-8 text-center text-slate-500 dark:text-slate-400">Loading users...</div>
         ) : users.length === 0 ? (
-          <div className="p-12 text-center text-gray-400">No users found. Add your first user above.</div>
+          <div className="p-12 text-center text-slate-500 dark:text-slate-400">No users found. Add your first user above.</div>
         ) : (
-          <table className="min-w-full divide-y divide-gray-700">
-            <thead className="bg-gray-700">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-200 dark:bg-slate-700">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Name</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Email</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Role</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-300 uppercase tracking-wider">Actions</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-700 dark:text-slate-300 uppercase tracking-wider">Name</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-700 dark:text-slate-300 uppercase tracking-wider">Email</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-700 dark:text-slate-300 uppercase tracking-wider">Role</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-700 dark:text-slate-300 uppercase tracking-wider">Status</th>
+                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-slate-700 dark:text-slate-300 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-700">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
               {users.map((user, index) => (
                 <motion.tr
                   key={user.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className="hover:bg-gray-700/50 transition-colors duration-150"
+                  className="hover:bg-slate-200 dark:bg-slate-700/50 transition-colors duration-150"
                 >
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
-                      <UserCircleIcon className="h-8 w-8 text-gray-400 mr-3" />
+                      <UserCircleIcon className="h-8 w-8 text-slate-500 dark:text-slate-400 mr-3" />
                       <div className="text-lg font-medium text-white">{user.name}</div>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-gray-400">{user.email}</div>
+                    <div className="text-slate-500 dark:text-slate-400">{user.email}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${

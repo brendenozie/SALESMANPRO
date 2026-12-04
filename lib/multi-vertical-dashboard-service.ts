@@ -2677,105 +2677,359 @@ export async function getFitnessDashboardData(companyId: string) {
 // -------------------------------------------------------------
 // 20. MEDIA & ENTERTAINMENT DATA
 // -------------------------------------------------------------
-export async function getMediaDashboardData(companyId: string, userId?: string) {
+export type MediaDashboardRange = "7d" | "30d" | "90d" | "all";
+
+export async function getMediaDashboardData(
+  companyId: string,
+  userId?: string,
+  range: MediaDashboardRange = "30d"
+) {
   const now = new Date();
-  const monthStart = getMonthStart(now);
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const sevenDaysAgoStr = sevenDaysAgo.toISOString().split("T")[0];
+  const rangeDaysMap: Record<MediaDashboardRange, number | null> = {
+    "7d": 7,
+    "30d": 30,
+    "90d": 90,
+    all: null,
+  };
+  const rangeDays = rangeDaysMap[range] ?? 30;
+  const rangeStart = rangeDays
+    ? new Date(now.getTime() - rangeDays * 24 * 60 * 60 * 1000)
+    : null;
+  const prevRangeStart = rangeDays
+    ? new Date(now.getTime() - rangeDays * 2 * 24 * 60 * 60 * 1000)
+    : null;
+  const trendDays = rangeDays ? Math.min(rangeDays, 30) : 30;
+  const trendStart = new Date(now.getTime() - trendDays * 24 * 60 * 60 * 1000);
+  const trendStartStr = trendStart.toISOString().split("T")[0];
   const { start: todayStart } = getDayBounds(now);
   const weekEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
   const [
     companyRecord,
     totalVideos,
+    publishedVideos,
     queuedVideos,
     totalArticles,
+    publishedArticles,
+    draftArticles,
     totalPhotoAlbums,
     totalPodcasts,
-    activeConsumers,
-    contentRevenueAgg,
-    billingRevenueAgg,
+    totalContentItems,
+    publishedContent,
+    draftContent,
     premieresScheduled,
+    totalMediaAssets,
+    failedMediaAssets,
+    processingMediaAssets,
+    pendingMediaApprovals,
+    mediaStorageAgg,
+    failedMediaJobs,
+    queuedMediaJobs,
+    activeConsumers,
+    newConsumersInRange,
+    activeMembershipPlans,
+    activeSponsors,
+    completedContentAccess,
+    pendingPaymentsAgg,
+    failedPaymentsCount,
+    billingRevenueAgg,
+    prevContentRevenueAgg,
+    prevBillingRevenueAgg,
     tasks,
     dailyBlogMetrics,
+    dailyPodcastMetrics,
     recentInteractions,
+    topVideos,
+    upcomingReleases,
+    recentTransactions,
   ] = await Promise.all([
-    prisma.company.findUnique({
-      where: { id: companyId },
-      select: { currency: true, themeSettings: true },
-    }).catch(() => null),
+    prisma.company
+      .findUnique({
+        where: { id: companyId },
+        select: { currency: true, themeSettings: true },
+      })
+      .catch(() => null),
     prisma.video.count({ where: { companyId } }).catch(() => 0),
-    prisma.video.count({ where: { companyId, status: { in: ["DRAFT", "PROCESSING"] } } }).catch(() => 0),
+    prisma.video.count({ where: { companyId, status: "PUBLISHED" } }).catch(() => 0),
+    prisma.video
+      .count({ where: { companyId, status: { in: ["DRAFT", "PROCESSING"] } } })
+      .catch(() => 0),
     prisma.blog.count({ where: { companyId } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, published: true } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, published: false } }).catch(() => 0),
     prisma.photoAlbum.count({ where: { companyId } }).catch(() => 0),
     prisma.podcast.count({ where: { companyId } }).catch(() => 0),
+    prisma.content.count({ where: { companyId } }).catch(() => 0),
+    prisma.content.count({ where: { companyId, status: "Published" } }).catch(() => 0),
+    prisma.content.count({ where: { companyId, status: "Draft" } }).catch(() => 0),
+    prisma.content
+      .count({
+        where: { companyId, status: "Scheduled", publishDate: { gte: now } },
+      })
+      .catch(() => 0),
+    prisma.mediaAsset.count({ where: { companyId, deletedAt: null } }).catch(() => 0),
+    prisma.mediaAsset
+      .count({ where: { companyId, deletedAt: null, status: "FAILED" } })
+      .catch(() => 0),
+    prisma.mediaAsset
+      .count({
+        where: {
+          companyId,
+          deletedAt: null,
+          status: { in: ["PENDING", "UPLOADING", "PROCESSING"] },
+        },
+      })
+      .catch(() => 0),
+    prisma.mediaAsset
+      .count({
+        where: { companyId, deletedAt: null, approvalStatus: "PENDING" },
+      })
+      .catch(() => 0),
+    prisma.mediaAsset
+      .aggregate({
+        _sum: { size: true },
+        where: { companyId, deletedAt: null },
+      })
+      .catch(() => ({ _sum: { size: 0 } })),
+    prisma.mediaJob
+      .count({ where: { companyId, status: "FAILED" } })
+      .catch(() => 0),
+    prisma.mediaJob
+      .count({ where: { companyId, status: { in: ["QUEUED", "PROCESSING"] } } })
+      .catch(() => 0),
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
-    prisma.contentAccess.aggregate({
-      _sum: { amount: true },
-      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.billingTransaction.aggregate({
-      _sum: { amount: true },
-      where: { companyId, transactionDate: { gte: monthStart }, status: "COMPLETED" },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.content.count({
-      where: { companyId, status: "Scheduled", publishDate: { gte: now } },
-    }).catch(() => 0),
-    prisma.task.findMany({
-      where: {
-        ...(userId ? { assignedToId: userId } : {}),
-        companyId,
-        status: { in: ["PENDING", "IN_PROGRESS"] },
-        dueDate: { gte: todayStart, lte: weekEnd },
-      },
-      take: 5,
-      orderBy: { dueDate: "asc" },
-      select: { id: true, taskName: true, dueDate: true, dueTime: true },
-    }).catch(() => []),
-    prisma.blogDailyMetric.findMany({
-      where: { companyId, date: { gte: sevenDaysAgoStr } },
-      select: { date: true, views: true },
-    }).catch(() => []),
-    prisma.productInteractionEvent.findMany({
-      where: { companyId, createdAt: { gte: sevenDaysAgo } },
-      select: { createdAt: true },
-      take: 1500,
-    }).catch(() => []),
+    prisma.consumer
+      .count({
+        where: {
+          companyId,
+          ...(rangeStart ? { createdAt: { gte: rangeStart } } : {}),
+        },
+      })
+      .catch(() => 0),
+    prisma.membershipPlan
+      .count({
+        where: { companyId, hasDigitalAccess: true, isActive: true },
+      })
+      .catch(() => 0),
+    prisma.sponsor
+      .count({ where: { companyId, status: "ACTIVE" } })
+      .catch(() => 0),
+    prisma.contentAccess
+      .findMany({
+        where: {
+          companyId,
+          paymentStatus: "COMPLETED",
+          ...(rangeStart ? { createdAt: { gte: rangeStart } } : {}),
+        },
+        select: { amount: true, contentType: true, createdAt: true },
+        take: 2000,
+      })
+      .catch(() => []),
+    prisma.contentAccess
+      .aggregate({
+        _sum: { amount: true },
+        _count: { id: true },
+        where: { companyId, paymentStatus: "PENDING" },
+      })
+      .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+    prisma.contentAccess
+      .count({ where: { companyId, paymentStatus: "FAILED" } })
+      .catch(() => 0),
+    prisma.billingTransaction
+      .aggregate({
+        _sum: { amount: true },
+        where: {
+          companyId,
+          status: "COMPLETED",
+          ...(rangeStart ? { transactionDate: { gte: rangeStart } } : {}),
+        },
+      })
+      .catch(() => ({ _sum: { amount: 0 } })),
+    prevRangeStart && rangeStart
+      ? prisma.contentAccess
+          .aggregate({
+            _sum: { amount: true },
+            where: {
+              companyId,
+              paymentStatus: "COMPLETED",
+              createdAt: { gte: prevRangeStart, lt: rangeStart },
+            },
+          })
+          .catch(() => ({ _sum: { amount: 0 } }))
+      : Promise.resolve({ _sum: { amount: 0 } }),
+    prevRangeStart && rangeStart
+      ? prisma.billingTransaction
+          .aggregate({
+            _sum: { amount: true },
+            where: {
+              companyId,
+              status: "COMPLETED",
+              transactionDate: { gte: prevRangeStart, lt: rangeStart },
+            },
+          })
+          .catch(() => ({ _sum: { amount: 0 } }))
+      : Promise.resolve({ _sum: { amount: 0 } }),
+    prisma.task
+      .findMany({
+        where: {
+          ...(userId ? { assignedToId: userId } : {}),
+          companyId,
+          status: { in: ["PENDING", "IN_PROGRESS"] },
+          dueDate: { gte: todayStart, lte: weekEnd },
+        },
+        take: 5,
+        orderBy: { dueDate: "asc" },
+        select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      })
+      .catch(() => []),
+    prisma.blogDailyMetric
+      .findMany({
+        where: { companyId, date: { gte: trendStartStr } },
+        select: { date: true, views: true },
+      })
+      .catch(() => []),
+    prisma.podcastDailyMetric
+      .findMany({
+        where: { companyId, date: { gte: trendStartStr } },
+        select: { date: true, playStarts: true },
+      })
+      .catch(() => []),
+    prisma.productInteractionEvent
+      .findMany({
+        where: { companyId, createdAt: { gte: trendStart } },
+        select: { createdAt: true },
+        take: 2500,
+      })
+      .catch(() => []),
+    prisma.video
+      .findMany({
+        where: { companyId },
+        orderBy: { views: "desc" },
+        take: 5,
+        select: { id: true, title: true, views: true, status: true },
+      })
+      .catch(() => []),
+    prisma.content
+      .findMany({
+        where: { companyId, status: "Scheduled", publishDate: { gte: now } },
+        orderBy: { publishDate: "asc" },
+        take: 5,
+        select: { id: true, title: true, type: true, publishDate: true },
+      })
+      .catch(() => []),
+    prisma.contentAccess
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          contentType: true,
+          amount: true,
+          currency: true,
+          paymentStatus: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
   ]);
 
-  const dayBuckets: Record<string, number> = {};
-  for (let i = 6; i >= 0; i--) {
+  const dayBuckets: Record<string, { views: number; revenue: number }> = {};
+  for (let i = trendDays - 1; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    dayBuckets[d.toISOString().split("T")[0]] = 0;
+    dayBuckets[d.toISOString().split("T")[0]] = { views: 0, revenue: 0 };
   }
   dailyBlogMetrics.forEach((m) => {
     const key = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
-    if (dayBuckets[key] !== undefined) dayBuckets[key] += m.views || 0;
+    if (dayBuckets[key] !== undefined) dayBuckets[key].views += m.views || 0;
+  });
+  dailyPodcastMetrics.forEach((m) => {
+    const key = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
+    if (dayBuckets[key] !== undefined) dayBuckets[key].views += m.playStarts || 0;
   });
   recentInteractions.forEach((ev) => {
     const key = ev.createdAt.toISOString().split("T")[0];
-    if (dayBuckets[key] !== undefined) dayBuckets[key] += 1;
+    if (dayBuckets[key] !== undefined) dayBuckets[key].views += 1;
   });
 
-  const viewerTrends = Object.entries(dayBuckets).map(([date, views]) => ({
-    label: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short" }),
-    views,
+  let subscriptionRevenue = 0;
+  let contentSalesRevenue = 0;
+  let activeSubscriptionsCount = 0;
+  completedContentAccess.forEach((ca) => {
+    const amt = ca.amount || 0;
+    if (ca.contentType === "MEDIA_SUBSCRIPTION") {
+      subscriptionRevenue += amt;
+      activeSubscriptionsCount += 1;
+    } else {
+      contentSalesRevenue += amt;
+    }
+    const key = ca.createdAt.toISOString().split("T")[0];
+    if (dayBuckets[key] !== undefined) dayBuckets[key].revenue += amt;
+  });
+
+  const billingRevenue = billingRevenueAgg._sum?.amount || 0;
+  const totalRevenue = subscriptionRevenue + contentSalesRevenue + billingRevenue;
+  const prevTotalRevenue =
+    (prevContentRevenueAgg._sum?.amount || 0) +
+    (prevBillingRevenueAgg._sum?.amount || 0);
+
+  const revenueChangePct =
+    rangeDays && prevTotalRevenue > 0
+      ? Math.round(((totalRevenue - prevTotalRevenue) / prevTotalRevenue) * 100)
+      : null;
+
+  const viewerTrends = Object.entries(dayBuckets).map(([date, vals]) => ({
+    date,
+    label: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+      month: trendDays > 7 ? "short" : undefined,
+      day: trendDays > 7 ? "numeric" : undefined,
+      weekday: trendDays <= 7 ? "short" : undefined,
+    }),
+    views: vals.views,
+    revenue: vals.revenue,
   }));
 
-  const revenueThisMonth =
-    (contentRevenueAgg._sum?.amount || 0) + (billingRevenueAgg._sum?.amount || 0);
+  const currency = companyRecord?.currency || "KES";
+  const pendingPaymentsAmount = pendingPaymentsAgg._sum?.amount || 0;
+  const pendingPaymentsCount = pendingPaymentsAgg._count?.id || 0;
+  const totalStorageBytes = mediaStorageAgg._sum?.size || 0;
 
   return {
+    range,
     metrics: {
       totalVideos,
+      publishedVideos,
       queuedVideos,
       totalArticles,
+      publishedArticles,
+      draftArticles,
       totalPhotoAlbums,
       totalPodcasts,
-      activeSubscribers: activeConsumers,
-      revenueThisMonth,
+      totalContentItems,
+      publishedContent,
+      draftContent,
       premieresScheduled,
-      currency: companyRecord?.currency || "KES",
+      totalMediaAssets,
+      failedMediaAssets,
+      processingMediaAssets,
+      pendingMediaApprovals,
+      totalStorageBytes,
+      failedMediaJobs,
+      queuedMediaJobs,
+      activeSubscribers: activeConsumers,
+      newConsumersInRange,
+      activeMembershipPlans,
+      activeSubscriptionsCount,
+      activeSponsors,
+      revenueThisMonth: totalRevenue,
+      subscriptionRevenue,
+      contentSalesRevenue,
+      billingRevenue,
+      revenueChangePct,
+      pendingPaymentsAmount,
+      pendingPaymentsCount,
+      failedPaymentsCount,
+      currency,
     },
     viewerTrends,
     distribution: [
@@ -2784,11 +3038,35 @@ export async function getMediaDashboardData(companyId: string, userId?: string) 
       { label: "Galleries", count: totalPhotoAlbums },
       { label: "Podcasts", count: totalPodcasts },
     ],
+    topVideos: topVideos.map((v) => ({
+      id: v.id,
+      title: v.title || "Untitled Video",
+      views: v.views || 0,
+      status: v.status,
+    })),
+    upcomingReleases: upcomingReleases.map((r) => ({
+      id: r.id,
+      title: r.title,
+      type: r.type || "Content",
+      publishDate: r.publishDate ? r.publishDate.toISOString() : null,
+    })),
+    recentTransactions: recentTransactions.map((t) => ({
+      id: t.id,
+      contentType: t.contentType,
+      amount: t.amount || 0,
+      currency: t.currency || currency,
+      paymentStatus: t.paymentStatus,
+      createdAt: t.createdAt.toISOString(),
+    })),
     mediaProfile: resolveMediaProfile(companyRecord?.themeSettings),
     tasks: tasks.map((task) => ({
       id: task.id,
       name: task.taskName,
-      dueDate: task.dueDate?.toLocaleDateString("en-US", { month: "short", day: "numeric" }) || "Today",
+      dueDate:
+        task.dueDate?.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        }) || "Today",
       dueTime: task.dueTime || "Any time",
     })),
   };

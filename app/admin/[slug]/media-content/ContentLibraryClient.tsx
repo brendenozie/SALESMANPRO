@@ -280,7 +280,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-400 border border-slate-500/20">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20">
             Draft
           </span>
         );
@@ -288,7 +288,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 lg:p-10 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 lg:p-10 font-sans">
       <Toaster position="top-right" />
 
       {/* Header */}
@@ -300,10 +300,10 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               Production Content Manager
             </span>
           </div>
-          <h1 className="text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
+          <h1 className="text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
             Content Library & Operations
           </h1>
-          <p className="text-slate-400 text-sm mt-1">
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
             Centrally manage all videos, editorial articles, galleries, and publishing schedules.
           </p>
         </div>
@@ -311,7 +311,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
         <div className="flex items-center gap-3">
           <button
             onClick={() => fetchContent()}
-            className="p-2.5 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 transition"
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition"
             title="Refresh Content"
           >
             <ArrowPathIcon className={`w-5 h-5 ${loading ? "animate-spin" : ""}`} />
@@ -330,7 +330,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="max-w-7xl mx-auto mb-6 bg-slate-900/60 border border-slate-800/80 backdrop-blur-md rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div className="max-w-7xl mx-auto mb-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 backdrop-blur-md rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative w-full md:w-96">
           <MagnifyingGlassIcon className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
@@ -338,13 +338,13 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
             placeholder="Search by title, description, or keyword..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-rose-500 transition"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-rose-500 transition"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {/* Content Type Filter */}
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl p-1 text-xs">
+          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-1 text-xs">
             {["ALL", "Article", "VideoAlbum", "PhotoAlbum"].map((t) => (
               <button
                 key={t}
@@ -352,7 +352,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 className={`px-3 py-1.5 rounded-lg font-medium transition ${
                   typeFilter === t
                     ? "bg-rose-600 text-white"
-                    : "text-slate-400 hover:text-white"
+                    : "text-slate-500 dark:text-slate-400 hover:text-white"
                 }`}
               >
                 {t === "ALL" ? "All Formats" : t.replace("Album", "")}
@@ -361,7 +361,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
           </div>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl p-1 text-xs">
+          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-1 text-xs">
             {["ALL", "Published", "Draft", "Scheduled"].map((s) => (
               <button
                 key={s}
@@ -369,7 +369,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 className={`px-3 py-1.5 rounded-lg font-medium transition ${
                   statusFilter === s
                     ? "bg-indigo-600 text-white"
-                    : "text-slate-400 hover:text-white"
+                    : "text-slate-500 dark:text-slate-400 hover:text-white"
                 }`}
               >
                 {s}
@@ -380,17 +380,17 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
       </div>
 
       {/* Content Table & Grid */}
-      <div className="max-w-7xl mx-auto bg-slate-900/40 border border-slate-800/80 rounded-2xl overflow-hidden shadow-2xl">
+      <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-2xl">
         {loading ? (
           <div className="py-24 text-center">
             <ArrowPathIcon className="w-8 h-8 mx-auto text-rose-500 animate-spin mb-3" />
-            <p className="text-slate-400 text-sm">Loading media items...</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm">Loading media items...</p>
           </div>
         ) : items.length === 0 ? (
           <div className="py-20 text-center px-4">
             <SparklesIcon className="w-12 h-12 mx-auto text-slate-600 mb-3" />
-            <h3 className="text-lg font-bold text-white mb-1">No content records found</h3>
-            <p className="text-slate-400 text-sm max-w-md mx-auto mb-6">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">No content records found</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-sm max-w-md mx-auto mb-6">
               Create your first video, editorial article, or photo gallery to populate this tenant&apos;s library.
             </p>
             <button
@@ -398,7 +398,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 resetForm();
                 setIsCreateOpen(true);
               }}
-              className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold border border-slate-700 transition"
+              className="px-5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:bg-slate-700 text-white text-sm font-semibold border border-slate-200 dark:border-slate-700 transition"
             >
               Add New Record
             </button>
@@ -407,7 +407,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-800 bg-slate-900/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   <th className="py-3.5 px-4">Content</th>
                   <th className="py-3.5 px-4">Format</th>
                   <th className="py-3.5 px-4">Category</th>
@@ -420,11 +420,11 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 {items.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-slate-800/30 transition-colors group"
+                    className="hover:bg-slate-100 dark:bg-slate-800/30 transition-colors group"
                   >
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex-shrink-0 relative">
+                        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden flex-shrink-0 relative">
                           {item.thumbnailUrl ? (
                             <img
                               src={item.thumbnailUrl}
@@ -438,10 +438,10 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                           )}
                         </div>
                         <div>
-                          <p className="font-bold text-white group-hover:text-rose-400 transition-colors">
+                          <p className="font-bold text-slate-900 dark:text-white group-hover:text-rose-400 transition-colors">
                             {item.title}
                           </p>
-                          <p className="text-xs text-slate-400 line-clamp-1 max-w-sm">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 max-w-sm">
                             {item.description || item.excerpt || "No description provided"}
                           </p>
                         </div>
@@ -450,20 +450,20 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         {getTypeIcon(item.type)}
-                        <span className="font-medium text-slate-300">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
                           {item.type || "Article"}
                         </span>
                       </div>
                     </td>
                     <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="text-xs text-slate-300 font-medium px-2 py-1 rounded bg-slate-800/80 border border-slate-700/60">
+                      <span className="text-xs text-slate-700 dark:text-slate-300 font-medium px-2 py-1 rounded bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60">
                         {item.category || "General"}
                       </span>
                     </td>
                     <td className="py-4 px-4 whitespace-nowrap">
                       {getStatusBadge(item.status)}
                     </td>
-                    <td className="py-4 px-4 whitespace-nowrap text-xs text-slate-400">
+                    <td className="py-4 px-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                       {item.publishDate
                         ? new Date(item.publishDate).toLocaleDateString()
                         : new Date(item.createdAt).toLocaleDateString()}
@@ -472,7 +472,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEditModal(item)}
-                          className="p-1.5 rounded-lg border border-slate-700/60 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-white transition"
                           title="Edit Content"
                         >
                           <PencilSquareIcon className="w-4 h-4" />
@@ -498,7 +498,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
               Showing {items.length} of {totalItems} total records
             </span>
@@ -506,7 +506,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 disabled:opacity-40"
+                className="px-3 py-1.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 disabled:opacity-40"
               >
                 Previous
               </button>
@@ -516,7 +516,7 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               <button
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 disabled:opacity-40"
+                className="px-3 py-1.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 disabled:opacity-40"
               >
                 Next
               </button>
@@ -533,13 +533,13 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 lg:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
             >
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
-                <h3 className="text-xl font-bold text-white">Create New Media Item</h3>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 mb-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Create New Media Item</h3>
                 <button
                   onClick={() => setIsCreateOpen(false)}
-                  className="text-slate-400 hover:text-white p-1 rounded-lg"
+                  className="text-slate-500 dark:text-slate-400 hover:text-white p-1 rounded-lg"
                 >
                   <XMarkIcon className="w-6 h-6" />
                 </button>
@@ -547,24 +547,24 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
 
               <form onSubmit={handleCreate} className="space-y-4 text-sm">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Title *</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Title *</label>
                   <input
                     type="text"
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
                     placeholder="E.g., Cosmic Horizon Ep 1"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Format Type</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Format Type</label>
                     <select
                       value={formData.type}
                       onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     >
                       <option value="Article">Article</option>
                       <option value="VideoAlbum">Video</option>
@@ -572,11 +572,11 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                     </select>
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Status</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Status</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     >
                       <option value="Draft">Draft</option>
                       <option value="Published">Published</option>
@@ -586,77 +586,77 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Description / Excerpt</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Description / Excerpt</label>
                   <textarea
                     rows={3}
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
                     placeholder="Brief summary or description..."
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Category</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Category</label>
                     <input
                       type="text"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                       placeholder="E.g., Sci-Fi, Technology"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Publish Date</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Publish Date</label>
                     <input
                       type="date"
                       value={formData.publishDate}
                       onChange={(e) => setFormData({ ...formData, publishDate: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Media URL (Video / Audio)</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Media URL (Video / Audio)</label>
                     <input
                       type="text"
                       value={formData.contentUrl}
                       onChange={(e) => setFormData({ ...formData, contentUrl: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                       placeholder="https://... (or media URL)"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Thumbnail / Cover Image URL</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Thumbnail / Cover Image URL</label>
                     <input
                       type="text"
                       value={formData.thumbnailUrl}
                       onChange={(e) => setFormData({ ...formData, thumbnailUrl: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                       placeholder="https://..."
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Tags (Comma-separated)</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Tags (Comma-separated)</label>
                   <input
                     type="text"
                     value={formData.tags}
                     onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     placeholder="featured, premiere, 4k"
                   />
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setIsCreateOpen(false)}
-                    className="px-5 py-2.5 rounded-xl border border-slate-800 bg-slate-800 text-slate-300 hover:bg-slate-700 font-medium transition"
+                    className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:bg-slate-700 font-medium transition"
                   >
                     Cancel
                   </button>
@@ -682,13 +682,13 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 lg:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
             >
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
-                <h3 className="text-xl font-bold text-white">Edit Content Item</h3>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 mb-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Edit Content Item</h3>
                 <button
                   onClick={() => setIsEditOpen(false)}
-                  className="text-slate-400 hover:text-white p-1 rounded-lg"
+                  className="text-slate-500 dark:text-slate-400 hover:text-white p-1 rounded-lg"
                 >
                   <XMarkIcon className="w-6 h-6" />
                 </button>
@@ -696,23 +696,23 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
 
               <form onSubmit={handleUpdate} className="space-y-4 text-sm">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Title *</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Title *</label>
                   <input
                     type="text"
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none focus:border-rose-500"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Format Type</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Format Type</label>
                     <select
                       value={formData.type}
                       onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     >
                       <option value="Article">Article</option>
                       <option value="VideoAlbum">Video</option>
@@ -720,11 +720,11 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                     </select>
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Status</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Status</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     >
                       <option value="Draft">Draft</option>
                       <option value="Published">Published</option>
@@ -734,62 +734,62 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Description</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Description</label>
                   <textarea
                     rows={3}
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Category</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Category</label>
                     <input
                       type="text"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Publish Date</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Publish Date</label>
                     <input
                       type="date"
                       value={formData.publishDate}
                       onChange={(e) => setFormData({ ...formData, publishDate: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Media URL</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Media URL</label>
                     <input
                       type="text"
                       value={formData.contentUrl}
                       onChange={(e) => setFormData({ ...formData, contentUrl: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Thumbnail URL</label>
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">Thumbnail URL</label>
                     <input
                       type="text"
                       value={formData.thumbnailUrl}
                       onChange={(e) => setFormData({ ...formData, thumbnailUrl: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none"
+                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-white focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setIsEditOpen(false)}
-                    className="px-5 py-2.5 rounded-xl border border-slate-800 bg-slate-800 text-slate-300 hover:bg-slate-700 font-medium transition"
+                    className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:bg-slate-700 font-medium transition"
                   >
                     Cancel
                   </button>
@@ -815,17 +815,17 @@ export default function ContentLibraryClient({ companyId }: ContentLibraryClient
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full"
             >
-              <h3 className="text-xl font-bold text-white mb-2">Delete Content Record</h3>
-              <p className="text-sm text-slate-400 mb-6">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Delete Content Record</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
                 Are you sure you want to delete <strong className="text-white">&quot;{activeItem.title}&quot;</strong>?
                 This action is permanent and will remove associated content and references.
               </p>
               <div className="flex justify-end gap-3">
                 <button
                   onClick={() => setIsDeleteOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-medium hover:bg-slate-700 transition"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-200 dark:bg-slate-700 transition"
                 >
                   Cancel
                 </button>

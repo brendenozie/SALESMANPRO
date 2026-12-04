@@ -125,7 +125,7 @@ function formatDate(iso?: string) {
 
 /* Layout Wrapper */
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-gray-950 text-gray-100 p-8 font-['Inter']">
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-8 font-['Inter']">
     <div className="max-w-7xl mx-auto">{children}</div>
   </div>
 );
@@ -145,11 +145,11 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        className={`relative bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
+        className={`relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-700 mb-6">
-          <h3 className="text-3xl font-extrabold text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors p-2 rounded-full hover:bg-gray-800">
+        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-700 mb-6">
+          <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-100 dark:bg-slate-800">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -164,17 +164,17 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
   if (!isOpen) return null;
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Confirm Deletion" size="sm">
-      <p className="text-gray-300 mb-6 text-lg">
+      <p className="text-slate-700 dark:text-slate-300 mb-6 text-lg">
         Are you sure you want to delete <strong className="text-white">"{item?.title || "this item"}"</strong>? This action cannot be undone.
       </p>
       <div className="flex justify-end space-x-4">
-        <button onClick={onClose} className="px-6 py-3 rounded-full bg-gray-700 text-white hover:bg-gray-600">
+        <button onClick={onClose} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600">
           Cancel
         </button>
         <button
           onClick={onConfirm}
           disabled={isSubmitting}
-          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-red-800 text-gray-400 cursor-not-allowed" : "bg-red-600 hover:bg-red-700 text-white"}`}
+          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed" : "bg-red-600 hover:bg-red-700 text-white"}`}
         >
           {isSubmitting ? "Deleting..." : "Delete"}
         </button>
@@ -206,13 +206,13 @@ const ScheduleForm: React.FC<ScheduleFormProps> = ({ onSubmit, onCancel, isSubmi
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Title</label>
-        <input name="title" value={form.title} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3" />
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
+        <input name="title" value={form.title} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3" />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Content Type</label>
-        <select name="type" value={form.type} onChange={handleChange} className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3">
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Content Type</label>
+        <select name="type" value={form.type} onChange={handleChange} className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
           <option value="Article">Article</option>
           <option value="PhotoAlbum">Photo Album</option>
           <option value="VideoAlbum">Video Album</option>
@@ -221,8 +221,8 @@ const ScheduleForm: React.FC<ScheduleFormProps> = ({ onSubmit, onCancel, isSubmi
 
       {form.type === "PhotoAlbum" && (
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Select Photo Album</label>
-          <select name="photoAlbumId" value={form.photoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Select Photo Album</label>
+          <select name="photoAlbumId" value={form.photoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
             <option value="">-- Select an album --</option>
             {photoAlbums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
           </select>
@@ -231,8 +231,8 @@ const ScheduleForm: React.FC<ScheduleFormProps> = ({ onSubmit, onCancel, isSubmi
 
       {form.type === "VideoAlbum" && (
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Select Video Album</label>
-          <select name="videoAlbumId" value={form.videoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Select Video Album</label>
+          <select name="videoAlbumId" value={form.videoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
             <option value="">-- Select an album --</option>
             {videoAlbums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
           </select>
@@ -240,13 +240,13 @@ const ScheduleForm: React.FC<ScheduleFormProps> = ({ onSubmit, onCancel, isSubmi
       )}
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Publish Date</label>
-        <input name="publishDate" type="datetime-local" value={form.publishDate} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-3" />
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Publish Date</label>
+        <input name="publishDate" type="datetime-local" value={form.publishDate} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3" />
       </div>
 
       <div className="flex justify-end space-x-4 mt-8">
-        <button type="button" onClick={onCancel} className="px-6 py-3 rounded-full bg-gray-700 hover:bg-gray-600">Cancel</button>
-        <button type="submit" disabled={isSubmitting} className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-indigo-800 text-gray-400" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>
+        <button type="button" onClick={onCancel} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-gray-600">Cancel</button>
+        <button type="submit" disabled={isSubmitting} className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-indigo-800 text-slate-500 dark:text-slate-400" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>
           {isSubmitting ? "Scheduling..." : "Schedule Content"}
         </button>
       </div>
@@ -259,18 +259,18 @@ const PhotoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }
   if (content.type !== "PhotoAlbum") return null;
 
   return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl overflow-hidden relative group">
+    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
       <div className="p-6 flex items-center space-x-4">
-        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-gray-700">
+        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
           <Image src={content.photoAlbum?.photos?.[0]?.imageUrl || "https://placehold.co/100x100/1e293b/d1d5db?text=Album"} alt={content.title} fill loader={loader} className="object-cover" />
         </div>
         <div className="flex-grow">
-          <h3 className="text-xl font-bold text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-gray-400 mb-2">Photo Album</p>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Photo Album</p>
           <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
         </div>
         <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-gray-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
+          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
         </div>
       </div>
     </motion.div>
@@ -280,18 +280,18 @@ const PhotoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }
 const VideoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }) => {
   if (content.type !== "VideoAlbum") return null;
   return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl overflow-hidden relative group">
+    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
       <div className="p-6 flex items-center space-x-4">
-        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-gray-700">
+        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
           <Image src={content.videoAlbum?.videos?.[0]?.thumbnailUrl || "https://placehold.co/100x100/1e293b/d1d5db?text=Video"} alt={content.title} fill loader={loader} className="object-cover" />
         </div>
         <div className="flex-grow">
-          <h3 className="text-xl font-bold text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-gray-400 mb-2">Video Album</p>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Video Album</p>
           <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
         </div>
         <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-gray-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
+          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
         </div>
       </div>
     </motion.div>
@@ -301,15 +301,15 @@ const VideoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }
 const ArticleContentCard: React.FC<ContentCardProps> = ({ content, onDelete }) => {
   if (content.type !== "Article") return null;
   return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl overflow-hidden relative group">
+    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
       <div className="p-6">
         <div className="flex-grow">
-          <h3 className="text-xl font-bold text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-gray-400 mb-2">Article</p>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Article</p>
           <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
         </div>
         <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-gray-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Content"><TrashIcon className="h-5 w-5" /></motion.button>
+          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Content"><TrashIcon className="h-5 w-5" /></motion.button>
         </div>
       </div>
     </motion.div>
@@ -436,11 +436,11 @@ export default function ScheduleClient({ companyId }: ScheduleClientProps) {
   return (
     <AdminLayout>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4 sm:mb-0">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Scheduled <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-indigo-600">Content</span>
         </h1>
         <div className="flex space-x-4">
-          <motion.button onClick={fetchScheduledContent} className="inline-flex items-center px-6 py-3 bg-gray-800 text-gray-300 font-bold rounded-full shadow-lg" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+          <motion.button onClick={fetchScheduledContent} className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
             <ArrowPathIcon className="h-5 w-5 mr-2" /> Refresh
           </motion.button>
 
@@ -450,15 +450,15 @@ export default function ScheduleClient({ companyId }: ScheduleClientProps) {
         </div>
       </div>
 
-      <div className="bg-gray-900 rounded-3xl shadow-2xl p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6">
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[...Array(4)].map((_, i) => <div key={i} className="bg-gray-800 rounded-3xl animate-pulse h-32" />)}
+            {[...Array(4)].map((_, i) => <div key={i} className="bg-slate-100 dark:bg-slate-800 rounded-3xl animate-pulse h-32" />)}
           </div>
         ) : scheduledContent.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <CalendarIcon className="h-24 w-24 text-gray-700 mb-4" />
-            <h2 className="text-2xl text-gray-400 font-semibold mb-2">Nothing is scheduled yet.</h2>
+            <h2 className="text-2xl text-slate-500 dark:text-slate-400 font-semibold mb-2">Nothing is scheduled yet.</h2>
             <p className="text-gray-500">Schedule your first content item to get started!</p>
           </div>
         ) : (

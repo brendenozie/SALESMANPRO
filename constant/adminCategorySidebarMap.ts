@@ -139,9 +139,9 @@ export const adminCategorySidebarMap: Record<
 
   "media & entertainment": [
     { label: "Dashboard", icon: HomeIcon, href: (id) => `/admin/${id}` },
-    { label: "Media Library", icon: FilmIcon, href: (id) => `/admin/${id}/media` },
-    { label: "Schedule", icon: CalendarIcon, href: (id) => `/admin/${id}/schedule` },
-    { label: "Sponsors", icon: BriefcaseIcon, href: (id) => `/admin/${id}/sponsors` },
+    { label: "Media Library", icon: FilmIcon, href: (id) => `/admin/${id}/media-library` },
+    { label: "Schedule", icon: CalendarIcon, href: (id) => `/admin/${id}/media-schedule` },
+    { label: "Sponsors", icon: BriefcaseIcon, href: (id) => `/admin/${id}/media-sponsors` },
     { label: "Notifications", icon: BellIcon, href: (id) => `/admin/${id}/notifications` },
   ],
 

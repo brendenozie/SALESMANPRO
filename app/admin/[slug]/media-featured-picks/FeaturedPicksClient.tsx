@@ -38,7 +38,7 @@ interface FeaturedPicksClientProps {
 
 // ------------------- UI Helpers -------------------
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-gray-950 text-gray-100 p-6 lg:p-8 font-['Inter']">
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 lg:p-8 font-['Inter']">
     <div className="max-w-7xl mx-auto">{children}</div>
   </div>
 );
@@ -67,7 +67,7 @@ const Toast: React.FC<{ message: string; type: ToastData['type']; onClose: () =>
     >
       <div className={`h-6 w-6 ${iconColor}`}>{icon}</div>
       <p className="font-semibold">{message}</p>
-      <button onClick={onClose} className="text-white hover:text-gray-200 transition-colors">
+      <button onClick={onClose} className="text-white hover:text-slate-800 dark:text-slate-200 transition-colors">
         <XMarkIcon className="h-5 w-5" />
       </button>
     </motion.div>
@@ -105,31 +105,31 @@ const AddPickModal: React.FC<{ onClose: () => void; onAdd: (pick: { title: strin
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.8, opacity: 0 }}
-        className="bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl p-8 max-w-lg w-full relative"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-8 max-w-lg w-full relative"
       >
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-white p-2">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-500 dark:text-slate-400 hover:text-white p-2">
           <XMarkIcon className="h-6 w-6" />
         </button>
-        <h3 className="text-2xl font-bold text-white mb-6">Add New Content Pick</h3>
+        <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Add New Content Pick</h3>
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
           <div>
-            <label htmlFor="title" className="block text-sm font-medium text-gray-300">Title</label>
+            <label htmlFor="title" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Title</label>
             <input
               type="text"
               id="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
+              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
               required
             />
           </div>
           <div>
-            <label htmlFor="type" className="block text-sm font-medium text-gray-300">Type</label>
+            <label htmlFor="type" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Type</label>
             <select
               id="type"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
+              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
               required
             >
               <option value="Article">Article</option>
@@ -137,13 +137,13 @@ const AddPickModal: React.FC<{ onClose: () => void; onAdd: (pick: { title: strin
             </select>
           </div>
           <div>
-            <label htmlFor="imageUrl" className="block text-sm font-medium text-gray-300">Cover Image URL</label>
+            <label htmlFor="imageUrl" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Cover Image URL</label>
             <input
               type="url"
               id="imageUrl"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
+              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
               required
             />
           </div>
@@ -192,10 +192,10 @@ const FeaturedPickCard: React.FC<{
       exit={{ opacity: 0, scale: 0.8 }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}
       className={`relative rounded-3xl overflow-hidden shadow-xl transform hover:scale-[1.02] transition-transform duration-300 border ${
-        isFeatured ? 'bg-gray-900 border-rose-500/80 shadow-rose-950/40 ring-1 ring-rose-500/50' : 'bg-gray-900/60 border-gray-800'
+        isFeatured ? 'bg-white dark:bg-slate-900 border-rose-500/80 shadow-rose-950/40 ring-1 ring-rose-500/50' : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800'
       }`}
     >
-      <div className="relative w-full h-48 bg-gray-800">
+      <div className="relative w-full h-48 bg-slate-100 dark:bg-slate-800">
         {imageUrl ? (
           <Image
             src={imageUrl}
@@ -221,8 +221,8 @@ const FeaturedPickCard: React.FC<{
         )}
       </div>
       <div className="p-6">
-        <h3 className="text-xl font-bold text-white mb-1 line-clamp-1">{title}</h3>
-        <p className="text-gray-400 text-xs uppercase tracking-wider mb-4">{type}</p>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1 line-clamp-1">{title}</h3>
+        <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-4">{type}</p>
         <div className="flex justify-end">
           <motion.button
             onClick={handleToggle}
@@ -320,17 +320,17 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10"
       >
         <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-white leading-tight">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
             Featured & Top <span className="bg-clip-text text-transparent bg-gradient-to-r from-rose-500 to-indigo-500">Picks</span>
           </h1>
-          <p className="text-gray-400 text-sm mt-1">
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
             Control which content items appear in hero carousels and top-picks sections across your storefront.
           </p>
         </div>
         <div className="flex items-center gap-3 mt-4 sm:mt-0">
           <button
             onClick={() => fetchContent()}
-            className="p-3 bg-gray-900 border border-gray-800 rounded-full hover:bg-gray-800 text-gray-300 transition"
+            className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition"
             title="Refresh"
           >
             <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
@@ -348,13 +348,13 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
 
       {/* Loading/Error States */}
       {loading && (
-        <div className="flex justify-center items-center h-48 bg-gray-900 border border-gray-800 rounded-3xl mb-10">
+        <div className="flex justify-center items-center h-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl mb-10">
           <ArrowPathIcon className="w-8 h-8 text-rose-500 animate-spin mr-3" />
-          <p className="text-lg text-gray-400">Loading featured picks...</p>
+          <p className="text-lg text-slate-500 dark:text-slate-400">Loading featured picks...</p>
         </div>
       )}
       {error && (
-        <div className="flex justify-center items-center h-48 bg-gray-900 border border-red-900/50 rounded-3xl mb-10">
+        <div className="flex justify-center items-center h-48 bg-white dark:bg-slate-900 border border-red-900/50 rounded-3xl mb-10">
           <p className="text-lg text-red-500">{error}</p>
         </div>
       )}
@@ -362,7 +362,7 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
       {/* Featured Picks Section */}
       {!loading && !error && (
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-white mb-6 flex items-center">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center">
             <StarIcon className="h-6 w-6 mr-3 text-yellow-400" /> Currently Featured ({featuredContent.length})
           </h2>
           {featuredContent.length > 0 ? (
@@ -374,9 +374,9 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
               </AnimatePresence>
             </motion.div>
           ) : (
-            <div className="flex flex-col justify-center items-center h-48 bg-gray-900 border border-gray-800 border-dashed rounded-3xl text-gray-500 p-6 text-center">
+            <div className="flex flex-col justify-center items-center h-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-dashed rounded-3xl text-gray-500 p-6 text-center">
               <StarIcon className="w-8 h-8 text-gray-600 mb-2" />
-              <p className="text-base text-gray-400 font-medium">No items are currently featured.</p>
+              <p className="text-base text-slate-500 dark:text-slate-400 font-medium">No items are currently featured.</p>
               <p className="text-xs text-gray-500 mt-1">Click the star button on any item below to promote it to your storefront.</p>
             </div>
           )}
@@ -386,7 +386,7 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
       {/* All Content Section */}
       {!loading && !error && (
         <section>
-          <h2 className="text-2xl font-bold text-white mb-6 flex items-center">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center">
             <CheckCircleIcon className="h-6 w-6 mr-3 text-emerald-400" /> Available Library Items ({nonFeaturedContent.length})
           </h2>
           {nonFeaturedContent.length > 0 ? (
@@ -398,7 +398,7 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
               </AnimatePresence>
             </motion.div>
           ) : (
-            <div className="flex justify-center items-center h-32 bg-gray-900 rounded-3xl border border-gray-800 text-gray-500">
+            <div className="flex justify-center items-center h-32 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-gray-500">
               <p className="text-sm">All available content items are currently featured!</p>
             </div>
           )}

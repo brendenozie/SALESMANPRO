@@ -69,7 +69,7 @@ interface SponsorCardProps {
 
 // Admin Layout Component
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-gray-950 text-gray-100 p-8 font-['Inter']">
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-8 font-['Inter']">
     <div className="max-w-7xl mx-auto">
       {children}
     </div>
@@ -96,11 +96,11 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        className={`relative bg-gray-900 border border-gray-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
+        className={`relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-700 mb-6">
-          <h3 className="text-3xl font-extrabold text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors p-2 rounded-full hover:bg-gray-800">
+        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-700 mb-6">
+          <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-100 dark:bg-slate-800">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -136,7 +136,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label htmlFor="companyName" className="block text-sm font-medium text-gray-300 mb-1">Company Name</label>
+          <label htmlFor="companyName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Company Name</label>
           <input
             type="text"
             id="companyName"
@@ -144,11 +144,11 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.companyName}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="websiteUrl" className="block text-sm font-medium text-gray-300 mb-1">Website URL</label>
+          <label htmlFor="websiteUrl" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Website URL</label>
           <input
             type="url"
             id="websiteUrl"
@@ -156,22 +156,22 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.websiteUrl}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="contactName" className="block text-sm font-medium text-gray-300 mb-1">Contact Person</label>
+          <label htmlFor="contactName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Contact Person</label>
           <input
             type="text"
             id="contactName"
             name="contactName"
             value={form.contactName}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-300 mb-1">Contact Email</label>
+          <label htmlFor="contactEmail" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Contact Email</label>
           <input
             type="email"
             id="contactEmail"
@@ -179,39 +179,39 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.contactEmail}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-300 mb-1">Contact Phone</label>
+          <label htmlFor="contactPhone" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Contact Phone</label>
           <input
             type="tel"
             id="contactPhone"
             name="contactPhone"
             value={form.contactPhone}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="logoUrl" className="block text-sm font-medium text-gray-300 mb-1">Logo URL</label>
+          <label htmlFor="logoUrl" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Logo URL</label>
           <input
             type="url"
             id="logoUrl"
             name="logoUrl"
             value={form.logoUrl}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
-          <label htmlFor="status" className="block text-sm font-medium text-gray-300 mb-1">Status</label>
+          <label htmlFor="status" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
           <select
             id="status"
             name="status"
             value={form.status}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-gray-800 border-gray-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           >
             <option value="ACTIVE">Active</option>
             <option value="PENDING">Pending</option>
@@ -223,7 +223,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
         <button
           type="button"
           onClick={onCancel}
-          className="px-6 py-3 rounded-full bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -231,7 +231,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
           type="submit"
           disabled={isSubmitting}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-purple-800 text-gray-400 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700 text-white'
+            isSubmitting ? 'bg-purple-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700 text-white'
           }`}
         >
           {isSubmitting ? 'Saving...' : 'Save'}
@@ -247,13 +247,13 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Confirm Deletion">
-      <p className="text-gray-300 mb-6 text-lg">
+      <p className="text-slate-700 dark:text-slate-300 mb-6 text-lg">
         Are you sure you want to delete the sponsor <strong className="text-white">"{item?.companyName}"</strong>? This action cannot be undone.
       </p>
       <div className="flex justify-end space-x-4">
         <button
           onClick={onClose}
-          className="px-6 py-3 rounded-full bg-gray-700 text-white hover:bg-gray-600 transition-colors font-semibold"
+          className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600 transition-colors font-semibold"
         >
           Cancel
         </button>
@@ -261,7 +261,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpe
           onClick={onConfirm}
           disabled={isSubmitting}
           className={`px-6 py-3 rounded-full font-semibold transition-colors ${
-            isSubmitting ? 'bg-red-800 text-gray-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
+            isSubmitting ? 'bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white'
           }`}
         >
           {isSubmitting ? 'Deleting...' : 'Delete'}
@@ -286,10 +286,10 @@ const SponsorCard: React.FC<SponsorCardProps> = ({ sponsor, onEdit, onDelete }) 
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3 }}
-      className="bg-gray-900 border border-gray-800 rounded-3xl shadow-xl p-6 relative group transform hover:scale-105 transition-transform duration-300 ease-in-out"
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl p-6 relative group transform hover:scale-105 transition-transform duration-300 ease-in-out"
     >
       <div className="flex items-start justify-between mb-4">
-        <div className="flex-shrink-0 h-20 w-20 relative rounded-full overflow-hidden bg-gray-800 border border-gray-700 flex items-center justify-center p-2">
+        <div className="flex-shrink-0 h-20 w-20 relative rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-2">
           {sponsor.logoUrl ? (
             <Image src={sponsor.logoUrl} alt={sponsor.companyName} fill className="object-contain" loader={loader} />
           ) : (
@@ -300,8 +300,8 @@ const SponsorCard: React.FC<SponsorCardProps> = ({ sponsor, onEdit, onDelete }) 
           {sponsor.status}
         </div>
       </div>
-      <h3 className="text-2xl font-bold text-white mb-2">{sponsor.companyName}</h3>
-      <div className="space-y-2 text-gray-400 text-sm mb-4">
+      <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{sponsor.companyName}</h3>
+      <div className="space-y-2 text-slate-500 dark:text-slate-400 text-sm mb-4">
         <div className="flex items-center">
           <UserCircleIcon className="h-4 w-4 mr-2 text-purple-400" />
           <span>{sponsor.contactName || 'N/A'}</span>
@@ -329,7 +329,7 @@ const SponsorCard: React.FC<SponsorCardProps> = ({ sponsor, onEdit, onDelete }) 
       <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
         <motion.button
           onClick={() => onEdit(sponsor)}
-          className="p-2 rounded-full bg-gray-900/70 backdrop-blur-sm text-indigo-400 hover:bg-indigo-900/50 transition-colors"
+          className="p-2 rounded-full bg-white dark:bg-slate-900/70 backdrop-blur-sm text-indigo-400 hover:bg-indigo-900/50 transition-colors"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           aria-label={`Edit ${sponsor.companyName}`}
@@ -338,7 +338,7 @@ const SponsorCard: React.FC<SponsorCardProps> = ({ sponsor, onEdit, onDelete }) 
         </motion.button>
         <motion.button
           onClick={() => onDelete(sponsor)}
-          className="p-2 rounded-full bg-gray-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
+          className="p-2 rounded-full bg-white dark:bg-slate-900/70 backdrop-blur-sm text-red-400 hover:bg-red-900/50 transition-colors"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           aria-label={`Delete ${sponsor.companyName}`}
@@ -466,13 +466,13 @@ export default function SponsorsClient({ companyId }: SponsorsClientProps) {
   return (
     <AdminLayout>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4 sm:mb-0">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Sponsors & <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-600">Partnerships</span>
         </h1>
         <div className="flex space-x-4">
           <motion.button
             onClick={fetchSponsors}
-            className="inline-flex items-center px-6 py-3 bg-gray-800 text-gray-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-gray-700"
+            className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-slate-200 dark:bg-slate-700"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -489,17 +489,17 @@ export default function SponsorsClient({ companyId }: SponsorsClientProps) {
         </div>
       </div>
 
-      <div className="bg-gray-900 rounded-3xl shadow-2xl p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6">
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[...Array(8)].map((_, index) => (
-              <div key={index} className="bg-gray-800 rounded-3xl animate-pulse h-64"></div>
+              <div key={index} className="bg-slate-100 dark:bg-slate-800 rounded-3xl animate-pulse h-64"></div>
             ))}
           </div>
         ) : sponsors.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <BuildingOffice2Icon className="h-24 w-24 text-gray-700 mb-4" />
-            <h2 className="text-2xl text-gray-400 font-semibold mb-2">No sponsors found.</h2>
+            <h2 className="text-2xl text-slate-500 dark:text-slate-400 font-semibold mb-2">No sponsors found.</h2>
             <p className="text-gray-500">Add your first sponsor to get started!</p>
           </div>
         ) : (

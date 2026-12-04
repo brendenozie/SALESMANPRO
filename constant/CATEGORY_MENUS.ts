@@ -18,6 +18,7 @@ import {
   FilmIcon,
   CreditCardIcon,
   MegaphoneIcon,
+  MicrophoneIcon,
   TicketIcon,
   BanknotesIcon,
   ChartPieIcon,
@@ -1034,7 +1035,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         minTier: "Ghuba Growth",
 
@@ -4462,7 +4463,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -4612,6 +4613,11 @@ export const getCategoryMenus = (
         // minTier removed: payments dashboard always accessible
       },
       {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
+      {
         label: "blogs",
         href: `/admin/${adminSlug}/blogs`,
         icon: WrenchScrewdriverIcon,
@@ -4686,7 +4692,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -4839,6 +4845,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "blogs",
@@ -4999,7 +5010,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -5027,6 +5038,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "blogs",
@@ -5304,7 +5320,7 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -5404,6 +5420,11 @@ export const getCategoryMenus = (
         // minTier removed: payments dashboard always accessible
       },
       {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
+      {
         label: "blogs",
         href: `/admin/${adminSlug}/blogs`,
         icon: WrenchScrewdriverIcon,
@@ -5461,7 +5482,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -5636,7 +5657,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -5799,7 +5820,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -5885,6 +5906,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "General Settings",
@@ -5992,6 +6018,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Podcasts",
+        href: `/admin/${adminSlug}/podcast`,
+        icon: MicrophoneIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Packages & Bundles",
         href: `/admin/${adminSlug}/packages`,
         icon: CubeIcon,
@@ -6021,7 +6053,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -6127,6 +6159,11 @@ export const getCategoryMenus = (
         // minTier removed: payments dashboard always accessible
       },
       {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
+      {
         label: "Subscriptions",
         href: `/admin/${adminSlug}/media-subscriptions`,
         icon: StarIcon,
@@ -6230,7 +6267,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -6377,6 +6414,11 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
     ]),
 
     Automotive: filterTiers([
@@ -6441,7 +6483,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -6568,6 +6610,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -6647,7 +6694,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -6769,6 +6816,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -6847,7 +6899,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -6969,6 +7021,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -7154,7 +7211,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -7334,6 +7391,11 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
     ]),
 
     "Property Management": filterTiers([
@@ -7433,7 +7495,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -7615,6 +7677,11 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
     ]),
 
     "Fitness & Wellness": filterTiers([
@@ -7748,7 +7815,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -7913,6 +7980,11 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
     ]),
 
     // You could also categorize into more specific sections if the admin grows
@@ -7936,7 +8008,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -7963,6 +8035,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "Testimonials",
@@ -8168,7 +8245,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -8217,6 +8294,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {
@@ -8384,7 +8466,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -8504,6 +8586,11 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {
       //   label: "Payments & Invoicing",
@@ -8562,7 +8649,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -8695,6 +8782,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "Billing & Invoices",
@@ -8959,7 +9051,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -9085,7 +9177,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "leads",
+        label: "Leads",
         icon: UsersIcon,
         subItems: [
           {
@@ -9135,6 +9227,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
       },
       {
         label: "Gallery",
