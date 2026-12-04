@@ -154,7 +154,7 @@ export async function getSchoolDashboardStats(
   ] = await Promise.all([
     prisma.student.count({ where: { companyId } }),
 
-    prisma.educator.count({ where: { companyId } }),
+    prisma.educator.count({ where: { companyId, status: "ACTIVE" } }),
 
     prisma.course.count({ where: { companyId, status: "PUBLISHED" } }),
 
@@ -282,11 +282,13 @@ export async function getPrincipalActionableInsights(
     .slice(0, 5)
     .map(([courseName, scores]) => {
       const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+      const passed = scores.filter((s) => s >= 50).length;
+      const passRate = Math.round((passed / scores.length) * 100);
       return {
         courseName,
-        change: avg >= 70 ? 2.5 : -1.5,
+        change: passRate - 50,
         currentAvg: avg,
-        keyExam: `${scores.length} graded records`,
+        keyExam: `${scores.length} graded (${passRate}% pass)`,
       };
     });
 
@@ -297,7 +299,7 @@ export async function getPrincipalActionableInsights(
     totalBilled += items.reduce((sum: number, it: any) => sum + (Number(it?.amount) || 0), 0);
     totalPaid += f.amountPaid || 0;
   }
-  const feeCollectionRate = totalBilled > 0 ? Math.min(100, Math.round((totalPaid / totalBilled) * 100)) : 100;
+  const feeCollectionRate = totalBilled > 0 ? Math.min(100, Math.round((totalPaid / totalBilled) * 100)) : 0;
 
   return {
     markingBacklogCount,
@@ -835,5 +837,716 @@ export async function getFinancialSummary(
     outstanding: Math.max(0, totalBilled - totalCollected),
     totalExpenses,
     netRevenue: totalCollected - totalExpenses,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPREHENSIVE PRINCIPAL / SCHOOL ADMIN DASHBOARD DATA (100% LIVE DB)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface PrincipalDashboardFilters {
+  academicYears: Array<{ id: string; name: string; isActive: boolean }>;
+  terms: Array<{ id: string; name: string; academicYearId: string; isActive: boolean }>;
+  academicLevels: Array<{ id: string; name: string }>;
+  activeAcademicYearId: string | null;
+  activeTermId: string | null;
+  selectedAcademicLevelId: string | null;
+  activeTermLabel: string | null;
+}
+
+export interface PrincipalDashboardAlert {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+  severity: "critical" | "warning" | "info";
+}
+
+export interface PrincipalDashboardPayload {
+  companyId: string;
+  adminSlug: string;
+  generatedAt: string;
+  filters: PrincipalDashboardFilters;
+  overview: {
+    totalStudents: number;
+    newAdmissionsThisMonth: number;
+    newAdmissionsLastMonth: number;
+    activeTeachers: number;
+    onLeaveTeachers: number;
+    inactiveTeachers: number;
+    activeStaff: number;
+    totalClassrooms: number;
+    totalAcademicLevels: number;
+    totalCourses: number;
+    incompleteStudentRecordsCount: number;
+  };
+  attendance: {
+    rateToday: number | null;
+    previousDayRate: number | null;
+    previousDayLabel: string | null;
+    presentToday: number;
+    tardyToday: number;
+    absentToday: number;
+    excusedToday: number;
+    markedToday: number;
+    unmarkedToday: number;
+    unmarkedClassroomsToday: Array<{ id: string; name: string }>;
+  };
+  finance: {
+    totalBilled: number;
+    totalCollected: number;
+    outstandingFees: number;
+    collectionRate: number | null;
+    overdueCount: number;
+    collectedThisMonth: number;
+    collectedLastMonth: number;
+    totalExpenses: number;
+    recentPayments: Array<{
+      id: string;
+      studentName: string;
+      amount: number;
+      date: string;
+      method: string;
+    }>;
+  } | null;
+  academics: {
+    averageScore: number | null;
+    totalGradesRecorded: number;
+    markingBacklogCount: number;
+    pendingExamGradingCount: number;
+    subjectPerformance: Array<{
+      courseName: string;
+      currentAvg: number;
+      passRate: number;
+      gradedCount: number;
+    }>;
+    spotlight: {
+      student: { name: string; detail: string } | null;
+      teacher: { name: string; detail: string } | null;
+    };
+  };
+  trends: {
+    attendanceDaily: Array<{ label: string; rate: number; present: number; total: number }>;
+    monthlyCollections: Array<{ label: string; collected: number }>;
+  };
+  upcoming: {
+    exams: Array<{ id: string; title: string; date: string; courseName: string | null; levelName: string | null }>;
+    events: Array<{ id: string; title: string; startDateTime: string; location: string | null }>;
+    announcements: Array<{ id: string; title: string; text: string; type: "warning" | "info"; publishedAt: string }>;
+  };
+  actionableAlerts: PrincipalDashboardAlert[];
+  recentActivity: Array<{
+    id: string;
+    category: "admission" | "payment" | "announcement" | "attendance";
+    title: string;
+    detail: string;
+    timestamp: string;
+  }>;
+}
+
+export async function getPrincipalDashboardData(
+  companyId: string,
+  adminSlug: string,
+  options: {
+    academicYearId?: string | null;
+    termId?: string | null;
+    academicLevelId?: string | null;
+    includeFinance?: boolean;
+  } = {}
+): Promise<PrincipalDashboardPayload> {
+  const now = new Date();
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  const fourteenDaysAhead = new Date(today);
+  fourteenDaysAhead.setDate(fourteenDaysAhead.getDate() + 14);
+
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+  const includeFinance = options.includeFinance !== false;
+
+  // 1. Load filter metadata first
+  const [academicYears, terms, academicLevels] = await Promise.all([
+    prisma.academicYear.findMany({
+      where: { companyId },
+      select: { id: true, name: true, isActive: true },
+      orderBy: { startDate: "desc" },
+    }),
+    prisma.term.findMany({
+      where: { companyId },
+      select: { id: true, name: true, academicYearId: true, isActive: true },
+      orderBy: { termNumber: "asc" },
+    }),
+    prisma.academicLevel.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { sortOrder: "asc" },
+    }),
+  ]);
+
+  const activeAcademicYear =
+    (options.academicYearId ? academicYears.find((y) => y.id === options.academicYearId) : undefined) ||
+    academicYears.find((y) => y.isActive) ||
+    academicYears[0] ||
+    null;
+
+  const activeTerm =
+    (options.termId ? terms.find((t) => t.id === options.termId) : undefined) ||
+    terms.find((t) => t.isActive && (!activeAcademicYear || t.academicYearId === activeAcademicYear.id)) ||
+    terms.find((t) => !activeAcademicYear || t.academicYearId === activeAcademicYear.id) ||
+    null;
+
+  const selectedLevelId = options.academicLevelId || null;
+
+  // Student filter when academicLevelId is selected
+  let filteredStudentIds: string[] | null = null;
+  if (selectedLevelId) {
+    const links = await prisma.studentAcademicLevel.findMany({
+      where: { academicLevelId: selectedLevelId, student: { companyId } },
+      select: { studentId: true },
+    });
+    filteredStudentIds = links.map((l) => l.studentId);
+  }
+
+  const studentWhere: any = {
+    companyId,
+    ...(filteredStudentIds !== null ? { id: { in: filteredStudentIds } } : {}),
+  };
+
+  const attendanceWhereBase: any = {
+    companyId,
+    ...(selectedLevelId ? { academicLevelId: selectedLevelId } : {}),
+  };
+
+  const gradeWhereBase: any = {
+    companyId,
+    ...(activeAcademicYear && options.academicYearId ? { academicYearId: activeAcademicYear.id } : {}),
+    ...(activeTerm && options.termId ? { termId: activeTerm.id } : {}),
+    ...(selectedLevelId ? { academicLevelAtTimeOfGradingId: selectedLevelId } : {}),
+  };
+
+  const feeWhereBase: any = {
+    student: studentWhere,
+    ...(options.academicYearId && activeAcademicYear ? { academicYear: activeAcademicYear.name } : {}),
+    ...(options.termId && activeTerm ? { term: activeTerm.name } : {}),
+  };
+
+  const [
+    totalStudents,
+    newAdmissionsThisMonth,
+    newAdmissionsLastMonth,
+    incompleteStudentRecordsCount,
+    recentStudents,
+    educators,
+    activeStaff,
+    classrooms,
+    totalCourses,
+    todayAttendanceRows,
+    recentAttendanceRows,
+    prevAttendanceRow,
+    markingBacklogCount,
+    pendingExamGradingCount,
+    grades,
+    upcomingExams,
+    upcomingEvents,
+    announcementsRaw,
+    feeRecords,
+    expensesAgg,
+  ] = await Promise.all([
+    prisma.student.count({ where: studentWhere }),
+    prisma.student.count({ where: { ...studentWhere, createdAt: { gte: startOfThisMonth } } }),
+    prisma.student.count({
+      where: { ...studentWhere, createdAt: { gte: startOfLastMonth, lt: startOfThisMonth } },
+    }),
+    prisma.student.count({
+      where: {
+        ...studentWhere,
+        OR: [{ parentId: null }, { currentClass: null }, { currentClass: "" }],
+      },
+    }),
+    prisma.student.findMany({
+      where: studentWhere,
+      select: { id: true, firstName: true, lastName: true, currentClass: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+    prisma.educator.findMany({
+      where: { companyId },
+      select: {
+        id: true,
+        status: true,
+        user: { select: { name: true } },
+      },
+    }),
+    prisma.staffProfile.count({ where: { companyId, employmentStatus: "ACTIVE" } }),
+    prisma.classroom.findMany({
+      where: {
+        companyId,
+        ...(selectedLevelId ? { academicLevelId: selectedLevelId } : {}),
+      },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.course.count({ where: { companyId, status: "PUBLISHED" } }),
+    prisma.attendanceRecord.findMany({
+      where: { ...attendanceWhereBase, date: { gte: today, lt: tomorrow } },
+      select: { status: true, classroomId: true },
+    }),
+    prisma.attendanceRecord.findMany({
+      where: { ...attendanceWhereBase, date: { gte: sevenDaysAgo, lt: tomorrow } },
+      select: { date: true, status: true },
+    }),
+    prisma.attendanceRecord.findFirst({
+      where: { ...attendanceWhereBase, date: { lt: today } },
+      orderBy: { date: "desc" },
+      select: { date: true },
+    }),
+    prisma.assignmentSubmission.count({
+      where: { course: { companyId }, grade: null },
+    }),
+    prisma.examSubmission.count({
+      where: { exam: { companyId }, score: null },
+    }),
+    prisma.grade.findMany({
+      where: gradeWhereBase,
+      include: {
+        course: { select: { title: true } },
+        student: { select: { firstName: true, lastName: true } },
+        recordedBy: { select: { user: { select: { name: true } } } },
+      },
+      take: 500,
+    }),
+    prisma.exam.findMany({
+      where: {
+        companyId,
+        date: { gte: today, lte: fourteenDaysAhead },
+        ...(selectedLevelId ? { academicLevelId: selectedLevelId } : {}),
+      },
+      select: {
+        id: true,
+        title: true,
+        date: true,
+        course: { select: { title: true } },
+        academicLevel: { select: { name: true } },
+      },
+      orderBy: { date: "asc" },
+      take: 5,
+    }),
+    prisma.event.findMany({
+      where: { companyId, startDateTime: { gte: today, lte: fourteenDaysAhead } },
+      select: { id: true, title: true, startDateTime: true, location: true },
+      orderBy: { startDateTime: "asc" },
+      take: 5,
+    }),
+    prisma.announcement.findMany({
+      where: { companyId },
+      select: { id: true, title: true, summary: true, content: true, type: true, publishedAt: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+    includeFinance
+      ? prisma.studentFeeRecord.findMany({
+          where: feeWhereBase,
+          select: {
+            id: true,
+            amountPaid: true,
+            paymentStatus: true,
+            dueDate: true,
+            appliedFeeItems: true,
+            payments: true,
+            student: { select: { firstName: true, lastName: true } },
+          },
+        })
+      : Promise.resolve([]),
+    includeFinance
+      ? prisma.expense.aggregate({ where: { companyId }, _sum: { amount: true } })
+      : Promise.resolve({ _sum: { amount: 0 } }),
+  ]);
+
+  // Educator status breakdown
+  let activeTeachers = 0;
+  let onLeaveTeachers = 0;
+  let inactiveTeachers = 0;
+  for (const ed of educators) {
+    if (ed.status === "ACTIVE") activeTeachers++;
+    else if (ed.status === "ON_LEAVE") onLeaveTeachers++;
+    else inactiveTeachers++;
+  }
+
+  // Attendance today
+  let presentToday = 0;
+  let tardyToday = 0;
+  let absentToday = 0;
+  let excusedToday = 0;
+  const markedClassroomIds = new Set<string>();
+  for (const row of todayAttendanceRows) {
+    if (row.classroomId) markedClassroomIds.add(row.classroomId);
+    if (row.status === "PRESENT") presentToday++;
+    else if (row.status === "TARDY") tardyToday++;
+    else if (row.status === "ABSENT") absentToday++;
+    else if (row.status === "EXCUSED") excusedToday++;
+  }
+  const markedToday = todayAttendanceRows.length;
+  const unmarkedToday = Math.max(0, totalStudents - markedToday);
+  const rateToday =
+    markedToday > 0 ? Math.round(((presentToday + tardyToday) / markedToday) * 100) : null;
+  const unmarkedClassroomsToday = classrooms.filter((c) => !markedClassroomIds.has(c.id));
+
+  // Previous school day attendance comparison
+  let previousDayRate: number | null = null;
+  let previousDayLabel: string | null = null;
+  if (prevAttendanceRow?.date) {
+    const prevStart = new Date(prevAttendanceRow.date);
+    prevStart.setHours(0, 0, 0, 0);
+    const prevEnd = new Date(prevStart);
+    prevEnd.setDate(prevEnd.getDate() + 1);
+    const prevRows = await prisma.attendanceRecord.findMany({
+      where: { ...attendanceWhereBase, date: { gte: prevStart, lt: prevEnd } },
+      select: { status: true },
+    });
+    if (prevRows.length > 0) {
+      const prevPresent = prevRows.filter((r) => r.status === "PRESENT" || r.status === "TARDY").length;
+      previousDayRate = Math.round((prevPresent / prevRows.length) * 100);
+      previousDayLabel = prevStart.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
+  }
+
+  // Real 7-day attendance trend
+  const dailyMap = new Map<string, { present: number; total: number }>();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    dailyMap.set(key, { present: 0, total: 0 });
+  }
+  for (const r of recentAttendanceRows) {
+    const key = new Date(r.date).toISOString().slice(0, 10);
+    const bucket = dailyMap.get(key);
+    if (bucket) {
+      bucket.total++;
+      if (r.status === "PRESENT" || r.status === "TARDY") bucket.present++;
+    }
+  }
+  const attendanceDaily = Array.from(dailyMap.entries()).map(([iso, counts]) => {
+    const d = new Date(iso + "T00:00:00");
+    return {
+      label: d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
+      rate: counts.total > 0 ? Math.round((counts.present / counts.total) * 100) : 0,
+      present: counts.present,
+      total: counts.total,
+    };
+  });
+
+  // Finance aggregation (if permitted)
+  const monthBuckets = new Map<string, number>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    monthBuckets.set(key, 0);
+  }
+
+  let financeBlock: PrincipalDashboardPayload["finance"] = null;
+  const recentPaymentActivities: PrincipalDashboardPayload["recentActivity"] = [];
+
+  if (includeFinance) {
+    let totalBilled = 0;
+    let totalCollected = 0;
+    let overdueCount = 0;
+    let collectedThisMonth = 0;
+    let collectedLastMonth = 0;
+    const todayIso = today.toISOString().slice(0, 10);
+    const thisMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthKey = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}`;
+    const allPayments: Array<{ id: string; studentName: string; amount: number; date: string; method: string }> = [];
+
+    for (const rec of feeRecords as any[]) {
+      const items = (rec.appliedFeeItems as any[]) || [];
+      const billed = items.reduce((s: number, it: any) => s + (Number(it?.amount) || 0), 0);
+      const paid = Number(rec.amountPaid) || 0;
+      totalBilled += billed > 0 ? billed : paid;
+      totalCollected += paid;
+
+      const balance = Math.max(0, billed - paid);
+      if (balance > 0 && rec.dueDate && String(rec.dueDate) < todayIso) {
+        overdueCount++;
+      }
+
+      const studentName = `${rec.student?.firstName || ""} ${rec.student?.lastName || ""}`.trim() || "Student";
+      const payments = (rec.payments as any[]) || [];
+      for (const p of payments) {
+        const amt = Number(p?.amount) || 0;
+        const dateStr = String(p?.date || "").slice(0, 10);
+        if (amt <= 0 || !dateStr) continue;
+        const ym = dateStr.slice(0, 7);
+        if (monthBuckets.has(ym)) {
+          monthBuckets.set(ym, (monthBuckets.get(ym) || 0) + amt);
+        }
+        if (ym === thisMonthKey) collectedThisMonth += amt;
+        else if (ym === lastMonthKey) collectedLastMonth += amt;
+
+        allPayments.push({
+          id: String(p?.paymentId || `${rec.id}-${dateStr}-${amt}`),
+          studentName,
+          amount: amt,
+          date: dateStr,
+          method: String(p?.method || "Cash"),
+        });
+      }
+    }
+
+    allPayments.sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+    const recentPayments = allPayments.slice(0, 5);
+    for (const p of recentPayments.slice(0, 3)) {
+      recentPaymentActivities.push({
+        id: `pay-${p.id}`,
+        category: "payment",
+        title: `Fee payment: KES ${p.amount.toLocaleString()}`,
+        detail: `${p.studentName} via ${p.method}`,
+        timestamp: p.date,
+      });
+    }
+
+    financeBlock = {
+      totalBilled,
+      totalCollected,
+      outstandingFees: Math.max(0, totalBilled - totalCollected),
+      collectionRate: totalBilled > 0 ? Math.min(100, Math.round((totalCollected / totalBilled) * 100)) : null,
+      overdueCount,
+      collectedThisMonth,
+      collectedLastMonth,
+      totalExpenses: (expensesAgg as any)?._sum?.amount ?? 0,
+      recentPayments,
+    };
+  }
+
+  const monthlyCollections = Array.from(monthBuckets.entries()).map(([ym, collected]) => {
+    const [y, m] = ym.split("-");
+    const d = new Date(Number(y), Number(m) - 1, 1);
+    return {
+      label: d.toLocaleDateString("en-US", { month: "short" }),
+      collected: Math.round(collected),
+    };
+  });
+
+  // Academics & real Spotlight
+  const byCourse = new Map<string, number[]>();
+  const byStudent = new Map<string, { name: string; scores: number[] }>();
+  const byTeacher = new Map<string, { name: string; count: number }>();
+  let totalScoreSum = 0;
+
+  for (const g of grades as any[]) {
+    if (typeof g.score !== "number") continue;
+    totalScoreSum += g.score;
+
+    const courseTitle = g.course?.title;
+    if (courseTitle) {
+      if (!byCourse.has(courseTitle)) byCourse.set(courseTitle, []);
+      byCourse.get(courseTitle)!.push(g.score);
+    }
+
+    if (g.student) {
+      const sName = `${g.student.firstName} ${g.student.lastName}`.trim();
+      if (!byStudent.has(g.studentId)) byStudent.set(g.studentId, { name: sName, scores: [] });
+      byStudent.get(g.studentId)!.scores.push(g.score);
+    }
+
+    if (g.recordedBy?.user?.name) {
+      const tName = g.recordedBy.user.name;
+      if (!byTeacher.has(g.recordedById)) byTeacher.set(g.recordedById, { name: tName, count: 0 });
+      byTeacher.get(g.recordedById)!.count++;
+    }
+  }
+
+  const subjectPerformance = Array.from(byCourse.entries())
+    .slice(0, 6)
+    .map(([courseName, scores]) => {
+      const currentAvg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+      const passRate = Math.round((scores.filter((s) => s >= 50).length / scores.length) * 100);
+      return {
+        courseName,
+        currentAvg,
+        passRate,
+        gradedCount: scores.length,
+      };
+    });
+
+  let topStudent: { name: string; detail: string } | null = null;
+  let bestStudentAvg = -1;
+  for (const s of byStudent.values()) {
+    const avg = s.scores.reduce((a, b) => a + b, 0) / s.scores.length;
+    if (avg > bestStudentAvg) {
+      bestStudentAvg = avg;
+      topStudent = { name: s.name, detail: `${Math.round(avg)}% avg across ${s.scores.length} assessment(s)` };
+    }
+  }
+
+  let topTeacher: { name: string; detail: string } | null = null;
+  let bestTeacherCount = 0;
+  for (const t of byTeacher.values()) {
+    if (t.count > bestTeacherCount) {
+      bestTeacherCount = t.count;
+      topTeacher = { name: t.name, detail: `${t.count} assessment(s) graded` };
+    }
+  }
+
+  const averageScore = grades.length > 0 ? Math.round(totalScoreSum / grades.length) : null;
+
+  // Prioritized Actionable Alerts
+  const actionableAlerts: PrincipalDashboardAlert[] = [];
+  if (unmarkedClassroomsToday.length > 0) {
+    actionableAlerts.push({
+      id: "unmarked-attendance",
+      title: `${unmarkedClassroomsToday.length} Unmarked Attendance Register(s) Today`,
+      detail: unmarkedClassroomsToday.slice(0, 3).map((c) => c.name).join(", "),
+      href: `/admin/${adminSlug}/attendance`,
+      severity: "critical",
+    });
+  }
+  if (financeBlock && financeBlock.overdueCount > 0) {
+    actionableAlerts.push({
+      id: "overdue-fees",
+      title: `${financeBlock.overdueCount} Overdue Fee Account(s)`,
+      detail: `Total outstanding: KES ${financeBlock.outstandingFees.toLocaleString()}`,
+      href: `/admin/${adminSlug}/fee`,
+      severity: "critical",
+    });
+  }
+  if (incompleteStudentRecordsCount > 0) {
+    actionableAlerts.push({
+      id: "incomplete-students",
+      title: `${incompleteStudentRecordsCount} Student Record(s) Missing Parent or Class`,
+      detail: "Update guardian links and class placement",
+      href: `/admin/${adminSlug}/students`,
+      severity: "warning",
+    });
+  }
+  if (markingBacklogCount > 0 || pendingExamGradingCount > 0) {
+    actionableAlerts.push({
+      id: "grading-backlog",
+      title: `${markingBacklogCount + pendingExamGradingCount} Pending Submission(s) to Grade`,
+      detail: `${markingBacklogCount} assignment(s), ${pendingExamGradingCount} exam(s)`,
+      href: `/admin/${adminSlug}/assignments`,
+      severity: "warning",
+    });
+  }
+  if (financeBlock && financeBlock.outstandingFees > 0 && financeBlock.overdueCount === 0) {
+    actionableAlerts.push({
+      id: "fee-collection-progress",
+      title: `Fee Collection: ${financeBlock.collectionRate ?? 0}% Collected`,
+      detail: `Outstanding balance: KES ${financeBlock.outstandingFees.toLocaleString()}`,
+      href: `/admin/${adminSlug}/fee`,
+      severity: "info",
+    });
+  }
+
+  const announcements = (announcementsRaw as any[]).map((a) => ({
+    id: a.id,
+    title: a.title || "Announcement",
+    text: a.summary || a.content || a.title || "Announcement",
+    type: (a.type === "ALERT" || a.type === "POLICY_UPDATE" ? "warning" : "info") as "warning" | "info",
+    publishedAt: (a.publishedAt || a.createdAt || now).toISOString(),
+  }));
+
+  const recentActivity: PrincipalDashboardPayload["recentActivity"] = [
+    ...recentStudents.slice(0, 4).map((s) => ({
+      id: `stu-${s.id}`,
+      category: "admission" as const,
+      title: `Enrolled ${s.firstName} ${s.lastName}`,
+      detail: s.currentClass || "Unassigned class",
+      timestamp: (s.createdAt || now).toISOString(),
+    })),
+    ...recentPaymentActivities,
+    ...announcements.slice(0, 2).map((a) => ({
+      id: `ann-${a.id}`,
+      category: "announcement" as const,
+      title: a.title,
+      detail: a.text,
+      timestamp: a.publishedAt,
+    })),
+  ]
+    .sort((a, b) => (b.timestamp > a.timestamp ? 1 : b.timestamp < a.timestamp ? -1 : 0))
+    .slice(0, 8);
+
+  return {
+    companyId,
+    adminSlug,
+    generatedAt: now.toISOString(),
+    filters: {
+      academicYears,
+      terms,
+      academicLevels,
+      activeAcademicYearId: activeAcademicYear?.id || null,
+      activeTermId: activeTerm?.id || null,
+      selectedAcademicLevelId: selectedLevelId,
+      activeTermLabel: activeTerm
+        ? `${activeAcademicYear?.name || ""} • ${activeTerm.name}`.trim()
+        : activeAcademicYear?.name || null,
+    },
+    overview: {
+      totalStudents,
+      newAdmissionsThisMonth,
+      newAdmissionsLastMonth,
+      activeTeachers,
+      onLeaveTeachers,
+      inactiveTeachers,
+      activeStaff,
+      totalClassrooms: classrooms.length,
+      totalAcademicLevels: academicLevels.length,
+      totalCourses,
+      incompleteStudentRecordsCount,
+    },
+    attendance: {
+      rateToday,
+      previousDayRate,
+      previousDayLabel,
+      presentToday,
+      tardyToday,
+      absentToday,
+      excusedToday,
+      markedToday,
+      unmarkedToday,
+      unmarkedClassroomsToday,
+    },
+    finance: financeBlock,
+    academics: {
+      averageScore,
+      totalGradesRecorded: grades.length,
+      markingBacklogCount,
+      pendingExamGradingCount,
+      subjectPerformance,
+      spotlight: {
+        student: topStudent,
+        teacher: topTeacher,
+      },
+    },
+    trends: {
+      attendanceDaily,
+      monthlyCollections,
+    },
+    upcoming: {
+      exams: (upcomingExams as any[]).map((e) => ({
+        id: e.id,
+        title: e.title,
+        date: new Date(e.date).toISOString(),
+        courseName: e.course?.title || null,
+        levelName: e.academicLevel?.name || null,
+      })),
+      events: (upcomingEvents as any[]).map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        startDateTime: new Date(ev.startDateTime).toISOString(),
+        location: ev.location || null,
+      })),
+      announcements,
+    },
+    actionableAlerts,
+    recentActivity,
   };
 }

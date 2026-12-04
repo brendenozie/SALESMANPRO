@@ -1,6 +1,7 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizationContext } from "@/lib/rbac";
 import { generateWeeklyLearningImpactReport } from "@/lib/learning-engine/learningImpactService";
 import { LearningContextType } from "@/lib/learning-engine/engagementAndMasteryService";
 
@@ -36,11 +37,8 @@ export const GET = withApiHandler(async (request: Request) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  if (
-    roleUpper !== "SUPER_ADMIN" &&
-    auth.user.companyId &&
-    auth.user.companyId !== companyId
-  ) {
+  const authCtx = await resolveAuthorizationContext(auth.user as any, companyId);
+  if (!authCtx.authorized) {
     return formatResponse(false, null, "Cross-tenant report access denied", 403);
   }
 

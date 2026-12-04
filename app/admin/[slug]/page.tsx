@@ -7,7 +7,7 @@ import {
   getEcommerceDashboardData,
   isEcommerceRetailCategory,
 } from '@/lib/admin-dashboard-service';
-import { getSchoolDashboardStats, getPrincipalActionableInsights } from '@/lib/school/schoolService';
+import { getSchoolDashboardStats, getPrincipalDashboardData } from '@/lib/school/schoolService';
 
 import EcomDashboardClient from '@/components/admin/EcomDashboardClient';
 import RealEstateDashboardClient from '@/components/admin/RealEstateDashboardClient';
@@ -244,40 +244,7 @@ function getFallbackDashboardData(type: 'student' | 'principal' | 'tutor' | 'par
     };
   }
   if (type === 'principal') {
-    return {
-      principalStats: [
-        { title: 'Total Students', value: '1,245', description: 'Enrolled across all grades', color: 'bg-blue-50' },
-        { title: 'Total Teachers', value: '86', description: 'Full-time and part-time staff', color: 'bg-green-50' },
-        { title: 'Upcoming Events', value: '3', description: 'Key events this week', color: 'bg-purple-50' },
-        { title: 'Pending Approvals', value: '12', description: 'Administrative actions required', color: 'bg-yellow-50' },
-      ],
-      quickActions: [
-        { label: 'Teacher Reports', href: `/admin/fallback-company-id/reports` },
-        { label: 'Student Discipline', href: '#' },
-        { label: 'Exam Timetables', href: `/admin/fallback-company-id/events` },
-        { label: 'School Announcements', href: `/admin/fallback-company-id/messages` },
-      ],
-      spotlight: {
-        student: 'Honor Roll Scholar',
-        teacher: 'Senior Faculty'
-      },
-      trendData: {
-        series: [
-          { name: "Academic Excellence (Avg %)", data: [80, 82, 85, 84, 88, 90] },
-          { name: "Teacher Effectiveness (Weighted %)", data: [88, 89, 90, 92, 91, 94] }
-        ],
-        categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
-      },
-      impactReport: [
-        { courseName: "Core Curriculum", change: 3.5, currentAvg: 88, keyExam: "Continuous Assessment" },
-        { courseName: "STEM Programs", change: 2.1, currentAvg: 84, keyExam: "Practical Lab" }
-      ],
-      announcements: [
-        { id: 1, text: '📢 Term curriculum schedule published.', type: 'info' },
-        { id: 2, text: '🧪 Science and arts exhibition on Friday.', type: 'warning' },
-      ],
-      recentStaffMessages: [],
-    };
+    return null;
   }
   // Tutor
   return {
@@ -640,122 +607,33 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       isPrincipalLike
     ) {
       if (isPrincipalLike) {
-        let principalDashboardData: any;
+        let principalDashboardData: any = null;
+        let principalError: string | null = null;
         try {
-          const [schoolStats, insights, eventsCount, announcementsRaw] = await Promise.all([
-            getSchoolDashboardStats(companyId).catch(() => null),
-            getPrincipalActionableInsights(companyId).catch(() => null),
-            prisma.event.count({ where: { companyId, startDateTime: { gte: new Date() } } }).catch(() => 0),
-            prisma.announcement.findMany({
-              where: { companyId },
-              orderBy: { createdAt: "desc" },
-              take: 5,
-            }).catch(() => []),
-          ]);
-          const staffMessagesRaw: any[] = [];
+          const authCtx = company
+            ? await resolveAuthorizationContext(session.user as any, company.id).catch(() => null)
+            : null;
+          const includeFinance =
+            !authCtx ||
+            authCtx.isSuperAdmin ||
+            authCtx.isCompanyOwner ||
+            authCtx.permissionSet.has('finance.view') ||
+            authCtx.permissionSet.has('school.manage') ||
+            ['ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'HEADTEACHER', 'HEAD_OF_SCHOOL', 'SCHOOL_HEAD', 'ACCOUNTANT', 'FINANCE'].includes(userRole);
 
-          if (schoolStats) {
-            const actionableAlerts: Array<{ title: string; detail: string; href: string; severity: 'warning' | 'info' }> = [];
-            if (insights && insights.unmarkedClassroomsToday.length > 0) {
-              actionableAlerts.push({
-                title: `${insights.unmarkedClassroomsToday.length} Unmarked Attendance Register(s) Today`,
-                detail: insights.unmarkedClassroomsToday.slice(0, 3).map((c) => c.name).join(", "),
-                href: `/admin/${slug}/attendance`,
-                severity: 'warning',
-              });
-            }
-            if (insights && insights.markingBacklogCount > 0) {
-              actionableAlerts.push({
-                title: `${insights.markingBacklogCount} Ungraded Assignment Submission(s)`,
-                detail: "Pending teacher review across active courses",
-                href: `/admin/${slug}/assignments`,
-                severity: 'warning',
-              });
-            }
-            if (schoolStats.pendingFees > 0) {
-              actionableAlerts.push({
-                title: `Fee Collection: ${insights?.feeCollectionRate ?? 0}% Collected`,
-                detail: `Outstanding balance: KES ${schoolStats.pendingFees.toLocaleString()}`,
-                href: `/admin/${slug}/fee`,
-                severity: 'info',
-              });
-            }
-
-            principalDashboardData = {
-              principalStats: [
-                {
-                  title: 'Total Students',
-                  value: schoolStats.totalStudents.toLocaleString(),
-                  description: 'Enrolled students',
-                  color: 'text-blue-600',
-                },
-                {
-                  title: 'Total Teachers',
-                  value: schoolStats.totalTeachers.toLocaleString(),
-                  description: 'Active faculty members',
-                  color: 'text-emerald-600',
-                },
-                {
-                  title: 'Total Classes',
-                  value: schoolStats.totalClassrooms.toLocaleString(),
-                  description: `${schoolStats.totalCourses} published courses`,
-                  color: 'text-violet-600',
-                },
-                {
-                  title: 'Upcoming Events',
-                  value: eventsCount.toString(),
-                  description: `${schoolStats.attendanceRateToday}% attendance today`,
-                  color: 'text-amber-600',
-                },
-              ],
-              actionableAlerts,
-              trendData: {
-                categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
-                series: [
-                  { name: "Academic Trend", data: [75, 80, 82, 85, 88, 90] },
-                  { name: "Attendance Rate", data: [80, 85, 88, 86, 92, schoolStats.attendanceRateToday || 90] },
-                ],
-              },
-              spotlight: {
-                student: 'Honor Roll Scholar',
-                teacher: 'Senior Faculty',
-              },
-              impactReport: insights?.subjectPerformance && insights.subjectPerformance.length > 0
-                ? insights.subjectPerformance
-                : [],
-              announcements: announcementsRaw.map((a: any) => ({
-                id: a.id,
-                text: a.summary || a.title || a.content || 'Announcement',
-                type: (a.type === 'ALERT' || a.type === 'POLICY_UPDATE') ? 'warning' : 'info',
-              })),
-              recentStaffMessages: staffMessagesRaw.map((m: any) => ({
-                id: m.id,
-                name: m.authorName || 'Staff Member',
-                message: m.title || 'Report submitted',
-                time: m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
-              })),
-              quickActions: [
-                { label: 'Student Admissions', href: `/admin/${slug}/students` },
-                { label: 'Staff Management', href: `/admin/${slug}/school-staff` },
-                { label: 'Academic Courses', href: `/admin/${slug}/courses` },
-                { label: 'Fee Collection', href: `/admin/${slug}/student-fees` },
-              ],
-            };
-          } else {
-            principalDashboardData = getFallbackDashboardData('principal');
-          }
-          isLoading = false;
+          principalDashboardData = await getPrincipalDashboardData(companyId, slug, {
+            includeFinance,
+          });
         } catch (err) {
           logError('Critical failure fetching Principal dashboard', err);
-          principalDashboardData = getFallbackDashboardData('principal');
-          isLoading = false;
+          principalError = 'Unable to load live school dashboard metrics. Please try refreshing.';
         }
 
-        if (isLoading) return <LoadingDashboard />;
         return (
           <PrincipalDashboard
             data={principalDashboardData}
             adminSlug={slug}
+            initialError={principalError}
           />
         );
       } else {
@@ -882,33 +760,13 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [
           HybridEducationDashboardClient,
           async () => {
-            const [lmsData, schoolStats] = await Promise.all([
+            const [lmsData, schoolData] = await Promise.all([
               getOnlineCoursesDashboardData(companyId),
-              getSchoolDashboardStats(companyId).catch(() => null),
+              getPrincipalDashboardData(companyId, slug, { includeFinance: true }).catch(() => null),
             ]);
             return {
               ...lmsData,
-              schoolData: schoolStats
-                ? {
-                  principalStats: [
-                    { title: 'Total Students', value: schoolStats.totalStudents.toLocaleString(), description: 'Enrolled students', color: 'text-blue-600' },
-                    { title: 'Total Teachers', value: schoolStats.totalTeachers.toLocaleString(), description: 'Active faculty members', color: 'text-emerald-600' },
-                    { title: 'Total Classes', value: schoolStats.totalClassrooms.toLocaleString(), description: `${schoolStats.totalCourses} published courses`, color: 'text-violet-600' },
-                    { title: 'Attendance Today', value: `${schoolStats.attendanceRateToday}%`, description: 'Daily attendance rate', color: 'text-amber-600' },
-                  ],
-                  trendData: { categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], series: [{ name: 'Attendance Rate', data: [80, 85, 88, 86, 92, schoolStats.attendanceRateToday || 90] }] },
-                  spotlight: { student: 'Honor Roll Scholar', teacher: 'Senior Faculty' },
-                  impactReport: [],
-                  announcements: [],
-                  recentStaffMessages: [],
-                  quickActions: [
-                    { label: 'Student Admissions', href: `/admin/${slug}/students` },
-                    { label: 'Staff Management', href: `/admin/${slug}/school-staff` },
-                    { label: 'Course Builder', href: `/admin/${slug}/course-builder` },
-                    { label: 'Fee Collection', href: `/admin/${slug}/student-fees` },
-                  ],
-                }
-                : getFallbackDashboardData('principal'),
+              schoolData,
             };
           },
         ],
