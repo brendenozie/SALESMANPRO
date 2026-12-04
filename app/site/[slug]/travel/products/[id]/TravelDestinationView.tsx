@@ -6,6 +6,7 @@ import { calculateTravelBookingPrice } from '@/lib/travel/travelPricing';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
+import Link from 'next/link';
 import { 
   MapIcon, 
   SunIcon, 
@@ -272,9 +273,15 @@ export default function TravelDestinationView({ destination, product, storeFormD
               </div>
 
               {bookingResult ? (
-                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 mb-4">
+                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 mb-4 space-y-2">
                   <p className="font-bold">Reservation Received!</p>
-                  <p className="text-xs mt-1">Reference: <strong>{bookingResult.bookingRef || 'Pending'}</strong></p>
+                  <p className="text-xs">Reference: <strong>{bookingResult.bookingRef || 'Pending'}</strong></p>
+                  <Link
+                    href={slug ? `/site/${slug}/me/travel` : '/me/travel'}
+                    className="inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-300 underline hover:no-underline"
+                  >
+                    View My Bookings →
+                  </Link>
                 </div>
               ) : (
                 <form onSubmit={handleBookNow} className="space-y-3 mb-4">

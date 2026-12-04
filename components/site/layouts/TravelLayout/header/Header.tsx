@@ -159,7 +159,13 @@ export default function Header() {
 
               {/* Authenticated / Guest State Call-To-Action */}
               {user ? (
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-3">
+                  <Link
+                    href={slug ? `/site/${slug}/me/travel` : `/me/travel`}
+                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20 transition-all duration-200"
+                  >
+                    My Trips
+                  </Link>
                   <button
                     onClick={handleUserAction}
                     className="px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:brightness-110 active:scale-95"
@@ -305,6 +311,14 @@ export default function Header() {
                   <div className="pt-4 border-t border-white/5 flex flex-col space-y-2">
                     {user ? (
                       <>
+                        <Link
+                          href={slug ? `/site/${slug}/me/travel` : `/me/travel`}
+                          onClick={() => setMobileOpen(false)}
+                          className="flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-200 transition text-sm font-medium"
+                        >
+                          <UserCircleIcon className="h-5 w-5 text-sky-400" />
+                          <span>My Trips</span>
+                        </Link>
                         <button
                           onClick={() => {
                             handleUserAction();
