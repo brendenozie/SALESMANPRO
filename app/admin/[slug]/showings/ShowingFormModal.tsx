@@ -11,7 +11,7 @@ import {
   InformationCircleIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';
-import { Showing } from './page';
+import { Showing } from './ShowingsClient';
 // import { Showing } from '@/app/admin/[adminSlug]/showings/page'; // Adjust path as needed
 
 type ShowingFormModalProps = {
@@ -33,7 +33,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   error,
   adminSlug,
 }) => {
-  const isEditMode = !!showing;
+  const isEditMode = Boolean(showing && showing.id);
   const modalTitle = isEditMode ? 'Edit Property Showing' : 'Schedule New Showing';
   const submitButtonText = isEditMode ? 'Save Changes' : 'Create Showing';
 

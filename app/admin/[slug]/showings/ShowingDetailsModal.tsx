@@ -11,7 +11,7 @@ import {
   ClipboardDocumentListIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline';
-import { Showing } from './page';
+import { Showing } from './ShowingsClient';
 // import { Showing } from '@/app/admin/[adminSlug]/showings/page'; // Adjust path as needed
 
 type ShowingDetailsModalProps = {

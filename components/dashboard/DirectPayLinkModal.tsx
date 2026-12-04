@@ -4,19 +4,19 @@ import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import { toast } from "react-hot-toast";
 import {
-  HiXMark,
-  HiBolt,
-  HiClipboardDocument,
-  HiShare,
-  HiCheck,
-  HiLockClosed,
-  HiSparkles,
-  HiCalendar,
-  HiArrowPath,
-  HiChevronUpDown,
-  HiMagnifyingGlass,
-} from "react-icons/hi2";
-import { FaWhatsapp } from "react-icons/fa";
+  XMarkIcon as HiXMark,
+  BoltIcon as HiBolt,
+  ClipboardDocumentIcon as HiClipboardDocument,
+  ShareIcon as HiShare,
+  CheckIcon as HiCheck,
+  LockClosedIcon as HiLockClosed,
+  SparklesIcon as HiSparkles,
+  CalendarIcon as HiCalendar,
+  ArrowPathIcon as HiArrowPath,
+  ChevronUpDownIcon as HiChevronUpDown,
+  MagnifyingGlassIcon as HiMagnifyingGlass,
+  ChatBubbleLeftRightIcon as FaWhatsapp,
+} from "@heroicons/react/24/outline";
 
 interface DirectPayLinkModalProps {
   isOpen: boolean;

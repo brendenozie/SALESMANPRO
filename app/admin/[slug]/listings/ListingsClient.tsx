@@ -4,6 +4,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ProductRequestModal from "@/components/ProductRequestModal";
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
 import { DirectPayLinkModal } from "@/components/dashboard/DirectPayLinkModal";
@@ -19,6 +20,7 @@ interface ClientProps {
 }
 
 export default function ListingsClient({ companyId, categoriesData, productsData }: ClientProps) {
+  const router = useRouter();
   // State for modal visibility + selected product
   const [showRemoveProductModal, setShowRemoveProductModal] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
@@ -148,6 +150,7 @@ export default function ListingsClient({ companyId, categoriesData, productsData
               categories={categoriesData}
               companyId={companyId}
               locations={[]}
+              refreshInventory={() => router.refresh()}
             />
           )}
 

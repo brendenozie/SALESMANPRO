@@ -18,7 +18,7 @@ import {
   TrashIcon,
   CalendarDaysIcon, // For delete button
 } from '@heroicons/react/24/outline';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 
 // Import the new modal components
 import { OfferFormModal } from './OfferFormModal';
@@ -43,6 +43,15 @@ export type OfferContract = {
   closureDate?: string; // ISO string, optional
   notes?: string;
   contractUrl?: string; // Link to the contract document, optional
+  depositAmount?: number;
+  balanceDue?: number;
+  financingStatus?: string;
+  lenderName?: string;
+  logbookStatus?: string;
+  tradeInValue?: number;
+  tradeInSummary?: string;
+  handoverChecklist?: Record<string, boolean> | null;
+  handoverCompletedAt?: string | null;
   createdAt: string; // Add these if your API provides them
   updatedAt: string; // Add these if your API provides them
 };
@@ -53,7 +62,7 @@ interface Props {
 }
 
 export default function OffersClient({ adminSlug }: Props) {
-  // const { slug: adminSlug } = useParams() as { slug: string };
+  const searchParams = useSearchParams();
   const [offers, setOffers] = useState<OfferContract[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -67,6 +76,16 @@ export default function OffersClient({ adminSlug }: Props) {
   const [offerToEdit, setOfferToEdit] = useState<OfferContract | null>(null); // Null for create, object for edit
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [offerToView, setOfferToView] = useState<OfferContract | null>(null);
+  const [handoverOffer, setHandoverOffer] = useState<OfferContract | null>(null);
+  const [handoverChecks, setHandoverChecks] = useState<Record<string, boolean>>({
+    logbookVerified: true,
+    spareKeyAndManual: true,
+    paymentCleared: true,
+    insuranceConfirmed: false,
+    pdiInspectionPassed: true,
+    buyerIdVerified: true,
+  });
+  const [handoverSubmitting, setHandoverSubmitting] = useState(false);
 
   const fetchOffers = useCallback(async () => {
     setIsLoading(true);
@@ -92,6 +111,81 @@ export default function OffersClient({ adminSlug }: Props) {
   useEffect(() => {
     fetchOffers();
   }, [fetchOffers]);
+
+  useEffect(() => {
+    if (searchParams?.get('new') === '1') {
+      const vId = searchParams.get('vehicleId') || '';
+      const vName = searchParams.get('vehicleName') || '';
+      const cName = searchParams.get('clientName') || '';
+      setOfferToEdit({
+        id: '',
+        propertyId: vId,
+        propertyName: vName,
+        clientId: '',
+        clientName: cName,
+        agentId: '',
+        agentName: '',
+        offerAmount: 0,
+        depositAmount: 0,
+        balanceDue: 0,
+        financingStatus: 'CASH',
+        logbookStatus: 'PENDING',
+        tradeInValue: 0,
+        status: 'Pending',
+        offerDate: new Date().toISOString(),
+        createdAt: '',
+        updatedAt: '',
+      });
+      setShowCreateEditModal(true);
+    }
+  }, [searchParams]);
+
+  const handleCompleteHandover = async () => {
+    if (!handoverOffer) return;
+    setHandoverSubmitting(true);
+    setError(null);
+    try {
+      const statusRes = await fetch(`${apiBaseUrl}/admin/automotive/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          listingId: handoverOffer.propertyId,
+          targetStatus: 'SOLD',
+          handover: {
+            offerId: handoverOffer.id,
+            clientName: handoverOffer.clientName,
+            checklist: handoverChecks,
+            completedAt: new Date().toISOString(),
+          },
+        }),
+      });
+      if (!statusRes.ok) {
+        const errJson = await statusRes.json().catch(() => ({}));
+        throw new Error(errJson.message || 'Failed to mark vehicle as SOLD.');
+      }
+
+      await fetch(`${apiBaseUrl}/admin/offers/${encodeURIComponent(handoverOffer.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          status: 'Closed',
+          closureDate: new Date().toISOString(),
+          logbookStatus: 'COMPLETED',
+          handoverChecklist: handoverChecks,
+          handoverCompletedAt: new Date().toISOString(),
+        }),
+      });
+
+      setHandoverOffer(null);
+      await fetchOffers();
+    } catch (err: any) {
+      setError(err.message || 'Failed to complete vehicle handover.');
+    } finally {
+      setHandoverSubmitting(false);
+    }
+  };
 
   // --- Offer Actions ---
 
@@ -147,7 +241,7 @@ export default function OffersClient({ adminSlug }: Props) {
     setError(null);
     try {
       let res;
-      if (offerToEdit) {
+      if (offerToEdit && offerToEdit.id) {
         // Edit existing offer
         // Replace with your actual API endpoint for updating an offer
         res = await fetch(`${apiBaseUrl}/admin/offers/${encodeURIComponent(offerToEdit.id)}`, {
@@ -381,13 +475,23 @@ export default function OffersClient({ adminSlug }: Props) {
                           <BriefcaseIcon className="h-5 w-5 text-gray-500 flex-shrink-0" /> {offer.agentName}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        <span className="font-semibold">{formatPrice(offer.offerAmount)}</span>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700 dark:text-slate-300">
+                        <div className="font-bold">{formatPrice(offer.offerAmount)}</div>
+                        {(offer.depositAmount || offer.tradeInValue) ? (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Dep: {formatPrice(offer.depositAmount || 0)} • Bal: {formatPrice(offer.balanceDue ?? Math.max(0, offer.offerAmount - (offer.depositAmount || 0) - (offer.tradeInValue || 0)))}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-3.5 py-1.5 inline-flex text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(offer.status)}`}>
-                          {offer.status}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className={`px-3 py-1 inline-flex w-fit text-xs leading-5 font-bold rounded-full ring-1 ring-inset ${getStatusBadgeClass(offer.status)}`}>
+                            {offer.status}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                            {offer.financingStatus || 'CASH'}{offer.logbookStatus ? ` • Logbook: ${offer.logbookStatus}` : ''}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         <div className="flex items-center gap-2">
@@ -431,14 +535,13 @@ export default function OffersClient({ adminSlug }: Props) {
                               </button>
                             </>
                           )}
-                          {offer.status === 'Accepted' && (
+                          {offer.status !== 'Closed' && offer.status !== 'Rejected' && (
                             <button
-                              onClick={() => updateOfferStatus(offer.id, 'Closed')}
-                              className="text-purple-600 hover:text-purple-800 p-2.5 rounded-full hover:bg-purple-50 transition-all duration-200 transform hover:scale-110"
-                              title="Mark as Closed"
-                              disabled={isLoading}
+                              onClick={() => setHandoverOffer(offer)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                              title="Vehicle Handover Checklist & Mark Sold"
                             >
-                              <CheckBadgeIcon className="h-5 w-5" />
+                              Handover
                             </button>
                           )}
                           {/* Always allow delete, but only prompt with modal */}
@@ -526,6 +629,81 @@ export default function OffersClient({ adminSlug }: Props) {
         }}
         offer={offerToView} // Pass the offer to display
       />
+
+      {/* Vehicle Handover Checklist & Mark Sold Modal */}
+      {handoverOffer && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-lg text-slate-900 dark:text-slate-100 space-y-5">
+            <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-lg font-bold">Vehicle Handover Checklist</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {handoverOffer.propertyName} • Buyer: {handoverOffer.clientName}
+                </p>
+              </div>
+              <button
+                onClick={() => setHandoverOffer(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-sm">
+              {[
+                { key: 'logbookVerified', label: 'Original Logbook / Title Transfer Verified' },
+                { key: 'spareKeyAndManual', label: 'Spare Key, Owner Manual & Jack/Tools Handed Over' },
+                { key: 'paymentCleared', label: 'Full Payment / Deposit + Financing Cleared' },
+                { key: 'insuranceConfirmed', label: 'Buyer Insurance & Registration Confirmed' },
+                { key: 'pdiInspectionPassed', label: 'Pre-Delivery Inspection (PDI) Signed Off' },
+                { key: 'buyerIdVerified', label: 'Buyer National ID / KRA PIN & Signature Verified' },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(handoverChecks[item.key])}
+                    onChange={(e) =>
+                      setHandoverChecks((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                    }
+                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="text-xs font-medium">{item.label}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Print Checklist
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHandoverOffer(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={handoverSubmitting}
+                  onClick={handleCompleteHandover}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {handoverSubmitting ? 'Completing...' : 'Complete Handover & Mark SOLD'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

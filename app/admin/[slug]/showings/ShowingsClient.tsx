@@ -2,6 +2,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   CalendarDaysIcon,
   PlusCircleIcon,
@@ -16,6 +18,8 @@ import {
   UserIcon,
   BriefcaseIcon,
   SparklesIcon,
+  CurrencyDollarIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 
 // Import the modal components
@@ -45,7 +49,8 @@ interface ShowingsClientProps {
   slug: string;
 }
 
-export default function ShowingsClient({ companyId }: ShowingsClientProps) {
+export default function ShowingsClient({ companyId, slug }: ShowingsClientProps) {
+  const searchParams = useSearchParams();
   const [showings, setShowings] = useState<Showing[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -82,6 +87,29 @@ export default function ShowingsClient({ companyId }: ShowingsClientProps) {
   useEffect(() => {
     fetchShowings();
   }, [fetchShowings]);
+
+  useEffect(() => {
+    if (searchParams?.get('new') === '1') {
+      const vId = searchParams.get('vehicleId') || '';
+      const vName = searchParams.get('vehicleName') || '';
+      const cName = searchParams.get('clientName') || '';
+      setShowingToEdit({
+        id: '',
+        propertyId: vId,
+        propertyName: vName,
+        clientId: '',
+        clientName: cName,
+        agentId: '',
+        agentName: '',
+        dateTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        status: 'Scheduled',
+        notes: '',
+        createdAt: '',
+        updatedAt: '',
+      });
+      setShowCreateEditModal(true);
+    }
+  }, [searchParams]);
 
   // --- Showing Actions ---
   const handleCreateNewShowing = () => {
@@ -135,7 +163,7 @@ export default function ShowingsClient({ companyId }: ShowingsClientProps) {
     setError(null);
     try {
       let res;
-      if (showingToEdit) {
+      if (showingToEdit && showingToEdit.id) {
         res = await fetch(`${apiBaseUrl}/admin/showings/${encodeURIComponent(showingToEdit.id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -348,6 +376,20 @@ export default function ShowingsClient({ companyId }: ShowingsClientProps) {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-1">
+                          <Link
+                            href={`/admin/${slug}/offers?new=1&vehicleId=${encodeURIComponent(showing.propertyId || '')}&vehicleName=${encodeURIComponent(showing.propertyName || '')}&clientName=${encodeURIComponent(showing.clientName || '')}`}
+                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 p-2 rounded-lg transition-colors"
+                            title="Convert to Offer / Deal"
+                          >
+                            <CurrencyDollarIcon className="h-5 w-5" />
+                          </Link>
+                          <Link
+                            href={`/admin/${slug}/quotations?new=1&vehicleName=${encodeURIComponent(showing.propertyName || '')}&clientName=${encodeURIComponent(showing.clientName || '')}`}
+                            className="text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-500/10 p-2 rounded-lg transition-colors"
+                            title="Create Quotation"
+                          >
+                            <DocumentTextIcon className="h-5 w-5" />
+                          </Link>
                           <button
                             onClick={() => handleViewDetailsClick(showing)}
                             className="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 p-2 rounded-lg transition-colors"

@@ -54,6 +54,15 @@ async function handleGetOffer(_request: Request, context: HandlerContext) {
         closureDate: offer.closureDate?.toISOString() || undefined,
         notes: offer.notes,
         contractUrl: offer.contractUrl,
+        depositAmount: Number(offer.depositAmount || 0),
+        balanceDue: Number(offer.balanceDue ?? Math.max(0, offer.offerAmount - Number(offer.depositAmount || 0) - Number(offer.tradeInValue || 0))),
+        financingStatus: offer.financingStatus || "CASH",
+        lenderName: offer.lenderName || null,
+        logbookStatus: offer.logbookStatus || "PENDING",
+        tradeInValue: Number(offer.tradeInValue || 0),
+        tradeInSummary: offer.tradeInSummary || null,
+        handoverChecklist: offer.handoverChecklist || null,
+        handoverCompletedAt: offer.handoverCompletedAt?.toISOString() || null,
         createdAt: offer.createdAt.toISOString(),
         updatedAt: offer.updatedAt.toISOString(),
       };
@@ -100,9 +109,27 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
             closureDate,
             notes,
             contractUrl,
+            depositAmount,
+            balanceDue,
+            financingStatus,
+            lenderName,
+            logbookStatus,
+            tradeInValue,
+            tradeInSummary,
+            handoverChecklist,
+            handoverCompletedAt,
           } = body;
 
           const updateData: Record<string, any> = {};
+          if (depositAmount !== undefined) updateData.depositAmount = Math.max(0, Number(depositAmount) || 0);
+          if (balanceDue !== undefined) updateData.balanceDue = Math.max(0, Number(balanceDue) || 0);
+          if (financingStatus !== undefined) updateData.financingStatus = String(financingStatus);
+          if (lenderName !== undefined) updateData.lenderName = lenderName ? String(lenderName) : null;
+          if (logbookStatus !== undefined) updateData.logbookStatus = String(logbookStatus);
+          if (tradeInValue !== undefined) updateData.tradeInValue = Math.max(0, Number(tradeInValue) || 0);
+          if (tradeInSummary !== undefined) updateData.tradeInSummary = tradeInSummary ? String(tradeInSummary) : null;
+          if (handoverChecklist !== undefined) updateData.handoverChecklist = handoverChecklist;
+          if (handoverCompletedAt !== undefined) updateData.handoverCompletedAt = handoverCompletedAt ? new Date(handoverCompletedAt) : null;
 
           if (propertyId !== undefined) updateData.propertyId = propertyId;
           if (propertyName !== undefined) updateData.propertyName = propertyName;

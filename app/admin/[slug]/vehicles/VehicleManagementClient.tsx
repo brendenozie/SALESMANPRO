@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   TruckIcon,
   PlusCircleIcon,
@@ -15,6 +16,9 @@ import {
   ChevronRightIcon,
   ExclamationTriangleIcon,
   GlobeAltIcon,
+  WrenchScrewdriverIcon,
+  SparklesIcon,
+  BellAlertIcon,
 } from "@heroicons/react/24/outline";
 
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
@@ -35,6 +39,9 @@ type VehicleListing = MarketListingForm & {
   isAvailable?: boolean;
   showOnGhuba?: boolean;
   ghubaStatus?: string | null;
+  reconCost?: number | null;
+  inspectionVerified?: boolean | null;
+  inspectionSummary?: string | null;
   createdAt?: string | null;
 };
 
@@ -47,10 +54,26 @@ const STATUS_OPTIONS = [
 ];
 
 export default function VehicleManagementClient({ companyId }: VehicleManagementClientProps) {
+  const params = useParams();
+  const slug = String(params?.slug || companyId);
   const searchParams = useSearchParams();
   const initialSpecialFilter = searchParams?.get("filter") || "all";
 
   const [vehicles, setVehicles] = useState<VehicleListing[]>([]);
+  const [marginSummary, setMarginSummary] = useState<{
+    totalCostValuation: number;
+    totalReconCost: number;
+    projectedGrossProfit: number;
+    averageMarginPct: number;
+    ageingAlertCount: number;
+  } | null>(null);
+  const [reconVehicle, setReconVehicle] = useState<VehicleListing | null>(null);
+  const [reconCostInput, setReconCostInput] = useState<number>(0);
+  const [inspectionSummaryInput, setInspectionSummaryInput] = useState<string>("");
+  const [createJobCardFlag, setCreateJobCardFlag] = useState<boolean>(false);
+  const [publishAfterRecon, setPublishAfterRecon] = useState<boolean>(true);
+  const [reconSubmitting, setReconSubmitting] = useState<boolean>(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterType, setFilterType] = useState("All");
@@ -140,6 +163,15 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
       setVehicles(marketListings);
       setTotalPages(meta?.totalPages || 1);
       setTotalCount(meta?.total ?? marketListings.length);
+
+      fetch(`${apiBaseUrl}/admin/automotive/margins`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((mJson) => {
+          if (mJson?.data?.summary) {
+            setMarginSummary(mJson.data.summary);
+          }
+        })
+        .catch(() => {});
     } catch (err: any) {
       setError(err.message || "Failed to load vehicles.");
     } finally {
@@ -173,6 +205,62 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
       await fetchVehicles();
     } catch (err: any) {
       setError(err.message || "Error updating vehicle status.");
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  };
+
+  const handleSaveRecon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reconVehicle) return;
+    setReconSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/automotive/recon`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          listingId: reconVehicle.id,
+          reconCost: Number(reconCostInput) || 0,
+          inspectionVerified: publishAfterRecon,
+          inspectionSummary: inspectionSummaryInput || null,
+          publishNow: publishAfterRecon,
+          createJobCard: createJobCardFlag,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || "Failed to update recon/inspection.");
+      setActionMessage(json.message || "Recon & inspection updated.");
+      setReconVehicle(null);
+      await fetchVehicles();
+    } catch (err: any) {
+      setError(err.message || "Error saving recon details.");
+    } finally {
+      setReconSubmitting(false);
+    }
+  };
+
+  const handleScheduleServiceReminder = async (vehicle: VehicleListing) => {
+    setStatusUpdatingId(vehicle.id);
+    setError(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/automotive/service-reminder`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          listingId: vehicle.id,
+          customerName: vehicle.contactName || undefined,
+          customerPhone: vehicle.contact || undefined,
+          dueDays: 90,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || "Failed to schedule service reminder.");
+      setActionMessage(json.message || "90-day service reminder scheduled.");
+    } catch (err: any) {
+      setError(err.message || "Error scheduling reminder.");
     } finally {
       setStatusUpdatingId(null);
     }
@@ -286,17 +374,72 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
               Manage dealership stock ({totalCount} total), availability status, specs, and Ghuba Marketplace visibility.
             </p>
           </div>
-          <button
-            onClick={() => {
-              setSelectedVehicle(null);
-              setShowAddToMarketProductModal(true);
-            }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 shadow-sm transition-colors"
-          >
-            <PlusCircleIcon className="h-5 w-5" />
-            Add Vehicle Listing
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href={`/admin/${slug}/ai-images`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <SparklesIcon className="h-4 w-4 text-purple-500" />
+              AI Showroom Staging
+            </Link>
+            <Link
+              href={`/admin/${slug}/ai-videos`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <SparklesIcon className="h-4 w-4 text-indigo-500" />
+              AI Walkaround Video
+            </Link>
+            <button
+              onClick={() => {
+                setSelectedVehicle(null);
+                setShowAddToMarketProductModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 shadow-sm transition-colors"
+            >
+              <PlusCircleIcon className="h-5 w-5" />
+              Add Vehicle Listing
+            </button>
+          </div>
         </div>
+
+        {/* Margin & Holding-Cost Summary */}
+        {marginSummary && (
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Acquisition + Recon</p>
+              <p className="text-lg font-extrabold mt-1">{formatPrice(marginSummary.totalCostValuation)}</p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Total Recon Cost</p>
+              <p className="text-lg font-extrabold mt-1">{formatPrice(marginSummary.totalReconCost)}</p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Projected Gross Profit</p>
+              <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
+                {formatPrice(marginSummary.projectedGrossProfit)}
+              </p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Avg Gross Margin</p>
+              <p className="text-lg font-extrabold mt-1">{marginSummary.averageMarginPct}%</p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Ageing (&gt;45d) Alerts</p>
+              <p className="text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-1">
+                {marginSummary.ageingAlertCount}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {actionMessage && (
+          <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 px-5 py-3 rounded-2xl flex items-center justify-between text-sm font-medium">
+            <span>{actionMessage}</span>
+            <button onClick={() => setActionMessage(null)} className="p-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-500/20">
+              <XMarkIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -437,6 +580,16 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                                 )}
                                 {days > 0 && <span>• {days}d in stock</span>}
                               </div>
+                              {days > 45 && effStatus === "ACTIVE" && (
+                                <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">
+                                  Price-drop review ({days}d)
+                                </span>
+                              )}
+                              {vehicle.inspectionVerified && (
+                                <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                  Inspected
+                                </span>
+                              )}
                               {incomplete && (
                                 <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
                                   <ExclamationTriangleIcon className="h-3 w-3" /> Incomplete specs/media
@@ -459,8 +612,24 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
-                          {formatPrice(Number(vehicle.finalPrice || vehicle.sellingPrice || 0))}
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="font-extrabold text-slate-900 dark:text-white">
+                            {formatPrice(Number(vehicle.finalPrice || vehicle.sellingPrice || 0))}
+                          </div>
+                          {(() => {
+                            const sell = Number(vehicle.finalPrice || vehicle.sellingPrice || 0);
+                            const cost = Number(vehicle.buyingPrice || 0) + Number(vehicle.reconCost || 0);
+                            if (sell > 0 && cost > 0) {
+                              const gp = sell - cost;
+                              const pct = ((gp / sell) * 100).toFixed(1);
+                              return (
+                                <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                  GP: {formatPrice(gp)} ({pct}%)
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </td>
                         <td className="px-4 py-3.5">
                           <select
@@ -490,7 +659,30 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                setReconVehicle(vehicle);
+                                setReconCostInput(Number(vehicle.reconCost || 0));
+                                setInspectionSummaryInput(vehicle.inspectionSummary || "");
+                                setPublishAfterRecon(effStatus === "UNDER_INSPECTION");
+                                setCreateJobCardFlag(false);
+                              }}
+                              className="p-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
+                              title="Pre-Sale Inspection & Recon"
+                            >
+                              <WrenchScrewdriverIcon className="h-5 w-5" />
+                            </button>
+                            {effStatus === "SOLD" && (
+                              <button
+                                onClick={() => handleScheduleServiceReminder(vehicle)}
+                                disabled={statusUpdatingId === vehicle.id}
+                                className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors"
+                                title="Schedule 90-Day Service Reminder"
+                              >
+                                <BellAlertIcon className="h-5 w-5" />
+                              </button>
+                            )}
                             <button
                               onClick={() => {
                                 setSelectedVehicle(vehicle);
@@ -559,6 +751,87 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
           marketListItem={selectedVehicle}
           refreshInventory={fetchVehicles}
         />
+      )}
+
+      {/* Recon & Pre-Sale Inspection Modal */}
+      {reconVehicle && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <WrenchScrewdriverIcon className="h-5 w-5 text-amber-500" />
+                Pre-Sale Inspection &amp; Recon
+              </h3>
+              <button
+                onClick={() => setReconVehicle(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Vehicle: <span className="font-semibold text-slate-800 dark:text-slate-200">{reconVehicle.name}</span>
+            </p>
+            <form onSubmit={handleSaveRecon} className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Recon / Repair Cost
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={reconCostInput}
+                  onChange={(e) => setReconCostInput(parseFloat(e.target.value) || 0)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Inspection Summary
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Engine, suspension, brakes, paintwork, tyres..."
+                  value={inspectionSummaryInput}
+                  onChange={(e) => setInspectionSummaryInput(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createJobCardFlag}
+                  onChange={(e) => setCreateJobCardFlag(e.target.checked)}
+                />
+                Create Service Bay Job Card (AUTOMOTIVE_REPAIR)
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={publishAfterRecon}
+                  onChange={(e) => setPublishAfterRecon(e.target.checked)}
+                />
+                Mark Inspection Verified &amp; Publish as ACTIVE
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReconVehicle(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={reconSubmitting}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {reconSubmitting ? "Saving..." : "Save Inspection"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Delete Confirmation Modal */}

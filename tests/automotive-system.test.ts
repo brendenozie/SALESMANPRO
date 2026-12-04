@@ -199,6 +199,37 @@ function run() {
     assert(content.includes("dark:bg-slate-950"), `${themed} must support global dark mode`);
   }
 
+  // 9. Phase 2 Deal Desk, Recon, Retention & Pipeline Conversions
+  const schema = read("prisma/schema.prisma");
+  assert(
+    schema.includes("model TradeInAppraisal") && schema.includes("model FinancingApplication"),
+    "schema.prisma must define TradeInAppraisal and FinancingApplication models"
+  );
+
+  const reconApi = read("app/api/admin/automotive/recon/route.ts");
+  assert(
+    reconApi.includes("withApiHandler") && reconApi.includes("requireTenant: true") && reconApi.includes("AUTOMOTIVE_REPAIR"),
+    "automotive/recon must be tenant-scoped and support ServiceJobCard creation"
+  );
+
+  const reminderApi = read("app/api/admin/automotive/service-reminder/route.ts");
+  assert(
+    reminderApi.includes("withApiHandler") && reminderApi.includes("requireTenant: true") && reminderApi.includes("SERVICE_RETENTION_REMINDER"),
+    "automotive/service-reminder must be tenant-scoped and log retention reminders"
+  );
+
+  const offersClient = read("app/admin/[slug]/offers/OffersClient.tsx");
+  assert(
+    offersClient.includes("Vehicle Handover Checklist") && offersClient.includes("Complete Handover & Mark SOLD"),
+    "OffersClient must include Deal Desk handover checklist"
+  );
+
+  const inquiriesClient = read("app/admin/[slug]/inquiries/InquiriesClient.tsx");
+  assert(
+    inquiriesClient.includes("/showings?new=1") && inquiriesClient.includes("/offers?new=1"),
+    "InquiriesClient must support one-click test drive and offer conversions"
+  );
+
   console.log("✅ All automotive system audit & repair checks passed.");
 }
 

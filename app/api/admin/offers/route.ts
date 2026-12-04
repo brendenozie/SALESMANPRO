@@ -58,6 +58,15 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
     closureDate: offer.closureDate?.toISOString() || undefined,
     notes: offer.notes,
     contractUrl: offer.contractUrl,
+    depositAmount: Number(offer.depositAmount || 0),
+    balanceDue: Number(offer.balanceDue ?? Math.max(0, offer.offerAmount - Number(offer.depositAmount || 0) - Number(offer.tradeInValue || 0))),
+    financingStatus: offer.financingStatus || "CASH",
+    lenderName: offer.lenderName || null,
+    logbookStatus: offer.logbookStatus || "PENDING",
+    tradeInValue: Number(offer.tradeInValue || 0),
+    tradeInSummary: offer.tradeInSummary || null,
+    handoverChecklist: offer.handoverChecklist || null,
+    handoverCompletedAt: offer.handoverCompletedAt?.toISOString() || null,
     createdAt: offer.createdAt.toISOString(),
     updatedAt: offer.updatedAt.toISOString(),
   }));
@@ -89,6 +98,13 @@ async function handlePostOffer(request: Request) {
     closureDate,
     notes,
     contractUrl,
+    depositAmount,
+    financingStatus,
+    lenderName,
+    logbookStatus,
+    tradeInValue,
+    tradeInSummary,
+    handoverChecklist,
   } = body;
 
   const clientId = rawClientId || (session?.user as any)?.id || undefined;
@@ -181,6 +197,10 @@ async function handlePostOffer(request: Request) {
     isPrivilegedStaff && status && VALID_STATUSES.includes(status) ? status : "Pending";
   const finalOfferDate = isPrivilegedStaff && offerDate ? new Date(offerDate) : new Date();
 
+  const parsedDeposit = Math.max(0, Number(depositAmount || 0) || 0);
+  const parsedTradeIn = Math.max(0, Number(tradeInValue || 0) || 0);
+  const computedBalance = Math.max(0, parsedAmount - parsedDeposit - parsedTradeIn);
+
   const newOffer = await prisma.offerContract.create({
     data: {
       companyId,
@@ -196,6 +216,14 @@ async function handlePostOffer(request: Request) {
       closureDate: isPrivilegedStaff && closureDate ? new Date(closureDate) : null,
       notes: notes || null,
       contractUrl: isPrivilegedStaff && contractUrl ? contractUrl : null,
+      depositAmount: parsedDeposit,
+      balanceDue: computedBalance,
+      financingStatus: financingStatus ? String(financingStatus) : "CASH",
+      lenderName: lenderName ? String(lenderName) : null,
+      logbookStatus: logbookStatus ? String(logbookStatus) : "PENDING",
+      tradeInValue: parsedTradeIn,
+      tradeInSummary: tradeInSummary ? String(tradeInSummary) : null,
+      handoverChecklist: handoverChecklist || undefined,
     },
     include: {
       property: { select: { id: true, name: true, images: true } },

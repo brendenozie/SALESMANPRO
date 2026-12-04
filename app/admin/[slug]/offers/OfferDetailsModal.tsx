@@ -13,7 +13,7 @@ import {
   CalendarDaysIcon,
   LinkIcon, // For contract URL
 } from '@heroicons/react/24/outline';
-import { OfferContract } from './page'; // Adjust path as needed
+import { OfferContract } from './OffersClient';
 
 type OfferDetailsModalProps = {
   isOpen: boolean;

@@ -4692,6 +4692,12 @@ model marketplaceListings {
   ghubaAdminApproved Boolean? @default(true)
   ghubaStatus        String?  @default("APPROVED") // e.g., APPROVED, PENDING, REJECTED
 
+  // Automotive Recon, Inspection & Post-Sale Retention
+  reconCost             Float?    @default(0)
+  inspectionVerified    Boolean?  @default(false)
+  inspectionSummary     String?
+  lastServiceReminderAt DateTime?
+
   // Admin & Auditing
   status    ListingStatus @default(ACTIVE)
   createdAt DateTime?     @default(now())
@@ -8216,6 +8222,17 @@ model OfferContract {
   notes        String?     @db.String
   contractUrl  String?
 
+  // Automotive Deal Desk fields
+  depositAmount       Float?    @default(0)
+  balanceDue          Float?    @default(0)
+  financingStatus     String?   @default("CASH") // CASH, PENDING_APPROVAL, APPROVED, DECLINED
+  lenderName          String?
+  logbookStatus       String?   @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  tradeInValue        Float?    @default(0)
+  tradeInSummary      String?
+  handoverChecklist   Json?
+  handoverCompletedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -8241,6 +8258,52 @@ enum OfferStatus {
   Accepted
   Rejected
   Closed
+}
+
+// --- Automotive Trade-In Appraisal Model ---
+model TradeInAppraisal {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String   @db.ObjectId
+  offerContractId  String?  @db.ObjectId
+  clientName       String
+  clientPhone      String?
+  vehicleMake      String
+  vehicleModel     String
+  vehicleYear      Int?
+  registrationNo   String?
+  mileageKm        Int?
+  condition        String?
+  appraisedValue   Float    @default(0)
+  status           String   @default("PENDING") // PENDING, APPROVED, APPLIED, DECLINED
+  notes            String?  @db.String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([offerContractId])
+}
+
+// --- Automotive Financing Application Model ---
+model FinancingApplication {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String   @db.ObjectId
+  offerContractId  String?  @db.ObjectId
+  listingId        String?  @db.ObjectId
+  applicantName    String
+  applicantPhone   String?
+  applicantEmail   String?
+  lenderName       String?
+  requestedAmount  Float    @default(0)
+  depositAmount    Float    @default(0)
+  tenureMonths     Int?     @default(36)
+  status           String   @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, APPROVED, DECLINED
+  notes            String?  @db.String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([offerContractId])
+  @@index([listingId])
 }
 
 // NEW: EmploymentStatus Enum for staff members

@@ -13,8 +13,11 @@ import {
   EyeIcon,
   SparklesIcon,
   TruckIcon,
+  DocumentTextIcon,
+  CurrencyDollarIcon,
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -39,6 +42,8 @@ interface InquiriesClientProps {
 }
 
 export default function InquiriesClient({ companyId }: InquiriesClientProps) {
+  const params = useParams();
+  const adminSlug = String(params?.slug || companyId);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -326,7 +331,28 @@ export default function InquiriesClient({ companyId }: InquiriesClientProps) {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end space-x-2">
+                        <div className="flex items-center justify-end space-x-1">
+                          <Link
+                            href={`/admin/${adminSlug}/showings?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                            className="text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 p-2 rounded-lg transition-colors"
+                            title="Book Test Drive"
+                          >
+                            <CalendarDaysIcon className="h-5 w-5" />
+                          </Link>
+                          <Link
+                            href={`/admin/${adminSlug}/quotations?new=1&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                            className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 p-2 rounded-lg transition-colors"
+                            title="Create Quotation"
+                          >
+                            <DocumentTextIcon className="h-5 w-5" />
+                          </Link>
+                          <Link
+                            href={`/admin/${adminSlug}/offers?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 p-2 rounded-lg transition-colors"
+                            title="Reserve / Create Offer"
+                          >
+                            <CurrencyDollarIcon className="h-5 w-5" />
+                          </Link>
                           <button
                             onClick={() => {
                               setConvertingInquiry(inquiry);
@@ -338,14 +364,14 @@ export default function InquiriesClient({ companyId }: InquiriesClientProps) {
                                 serviceType: 'STANDARD',
                               });
                             }}
-                            className="text-cyan-600 hover:text-cyan-800 p-2.5 rounded-full hover:bg-cyan-50 transition-all duration-200 transform hover:scale-110"
+                            className="text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-500/10 p-2 rounded-lg transition-colors"
                             title="Convert to Delivery Dispatch"
                           >
                             <TruckIcon className="h-5 w-5" />
                           </button>
                           <Link
-                            href={`/admin/${companyId}/inquiries/${inquiry.id}`}
-                            className="text-indigo-600 hover:text-indigo-800 p-2.5 rounded-full hover:bg-indigo-50 transition-all duration-200 transform hover:scale-110"
+                            href={`/admin/${adminSlug}/inquiries/${inquiry.id}`}
+                            className="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 p-2 rounded-lg transition-colors"
                             title="View Details"
                           >
                             <EyeIcon className="h-5 w-5" />

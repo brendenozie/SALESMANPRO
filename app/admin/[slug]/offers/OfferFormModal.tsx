@@ -14,7 +14,7 @@ import {
   CalendarDaysIcon,
   LinkIcon, // For contract URL
 } from '@heroicons/react/24/outline';
-import { OfferContract } from './page'; // Adjust path as needed
+import { OfferContract } from './OffersClient';
 
 type OfferFormModalProps = {
   isOpen: boolean;
@@ -35,9 +35,9 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
   error,
   adminSlug,
 }) => {
-  const isEditMode = !!offer;
-  const modalTitle = isEditMode ? 'Edit Property Offer' : 'Create New Offer';
-  const submitButtonText = isEditMode ? 'Save Changes' : 'Create Offer';
+  const isEditMode = Boolean(offer && offer.id);
+  const modalTitle = isEditMode ? 'Edit Deal / Offer' : 'Create New Deal / Offer';
+  const submitButtonText = isEditMode ? 'Save Deal Changes' : 'Create Deal / Offer';
 
   const [propertyId, setPropertyId] = useState(offer?.propertyId || '');
   const [propertyName, setPropertyName] = useState(offer?.propertyName || '');
@@ -55,6 +55,13 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
   );
   const [notes, setNotes] = useState(offer?.notes || '');
   const [contractUrl, setContractUrl] = useState(offer?.contractUrl || '');
+  const [depositAmount, setDepositAmount] = useState(offer?.depositAmount || 0);
+  const [tradeInValue, setTradeInValue] = useState(offer?.tradeInValue || 0);
+  const [tradeInSummary, setTradeInSummary] = useState(offer?.tradeInSummary || '');
+  const [financingStatus, setFinancingStatus] = useState(offer?.financingStatus || 'CASH');
+  const [lenderName, setLenderName] = useState(offer?.lenderName || '');
+  const [logbookStatus, setLogbookStatus] = useState(offer?.logbookStatus || 'PENDING');
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   // Reset form fields when modal opens or 'offer' prop changes
   useEffect(() => {
@@ -75,17 +82,28 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
       );
       setNotes(offer?.notes || '');
       setContractUrl(offer?.contractUrl || '');
+      setDepositAmount(offer?.depositAmount || 0);
+      setTradeInValue(offer?.tradeInValue || 0);
+      setTradeInSummary(offer?.tradeInSummary || '');
+      setFinancingStatus(offer?.financingStatus || 'CASH');
+      setLenderName(offer?.lenderName || '');
+      setLogbookStatus(offer?.logbookStatus || 'PENDING');
+      setValidationError(null);
     }
   }, [isOpen, offer]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationError(null);
 
-    // Basic client-side validation
-    if (!propertyId || !propertyName || !clientId || !clientName || !agentId || !agentName || !offerAmount || !offerDate) {
-      alert('Please fill in all required fields: Property, Client, Agent, Offer Amount, and Offer Date.');
+    if (!propertyId || !propertyName || !clientName || !offerAmount || !offerDate) {
+      setValidationError('Please fill in Listing/Vehicle, Client Name, Offer Amount, and Offer Date.');
       return;
     }
+
+    const totalAmt = parseFloat(offerAmount.toString());
+    const dep = Math.max(0, Number(depositAmount) || 0);
+    const trade = Math.max(0, Number(tradeInValue) || 0);
 
     const offerData: Partial<OfferContract> = {
       propertyId,
@@ -94,13 +112,19 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
       clientName,
       agentId,
       agentName,
-      offerAmount: parseFloat(offerAmount.toString()), // Ensure number
+      offerAmount: totalAmt,
+      depositAmount: dep,
+      tradeInValue: trade,
+      balanceDue: Math.max(0, totalAmt - dep - trade),
+      tradeInSummary: tradeInSummary || undefined,
+      financingStatus,
+      lenderName: lenderName || undefined,
+      logbookStatus,
       status,
-      offerDate: new Date(offerDate).toISOString(), // Ensure ISO string for backend
+      offerDate: new Date(offerDate).toISOString(),
       closureDate: closureDate ? new Date(closureDate).toISOString() : undefined,
       notes,
-      contractUrl: contractUrl || undefined, // Send undefined if empty
-      // For create mode, we would also add companyId here if applicable to the API
+      contractUrl: contractUrl || undefined,
       ...(isEditMode ? {} : { companyId: adminSlug }),
     };
 
@@ -110,26 +134,25 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-            <DocumentTextIcon className="h-7 w-7 text-indigo-600 mr-3" />
+          <h2 className="text-xl sm:text-2xl font-bold flex items-center">
+            <DocumentTextIcon className="h-6 w-6 text-indigo-600 dark:text-indigo-400 mr-2.5" />
             {modalTitle}
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
-            <strong className="font-bold">Error:</strong>
-            <span className="block sm:inline ml-2">{error}</span>
+        {(error || validationError) && (
+          <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-200 px-4 py-3 rounded-xl mb-4 text-sm" role="alert">
+            <strong className="font-bold">Error:</strong> {validationError || error}
           </div>
         )}
 
@@ -227,31 +250,110 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
           {/* Offer Amount & Offer Date */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="offerAmount" className="block text-sm font-medium text-gray-700 mb-1">
-                <BanknotesIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Offer Amount (KES) <span className="text-red-500">*</span>
+              <label htmlFor="offerAmount" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <BanknotesIcon className="inline-block h-4 w-4 mr-1 text-slate-500" /> Offer Amount <span className="text-rose-500">*</span>
               </label>
               <input
                 type="number"
                 id="offerAmount"
                 value={offerAmount}
                 onChange={(e) => setOfferAmount(parseFloat(e.target.value) || 0)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
                 min="0"
               />
             </div>
             <div>
-              <label htmlFor="offerDate" className="block text-sm font-medium text-gray-700 mb-1">
-                <CalendarDaysIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Offer Date <span className="text-red-500">*</span>
+              <label htmlFor="offerDate" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <CalendarDaysIcon className="inline-block h-4 w-4 mr-1 text-slate-500" /> Offer Date <span className="text-rose-500">*</span>
               </label>
               <input
                 type="date"
                 id="offerDate"
                 value={offerDate}
                 onChange={(e) => setOfferDate(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 required
               />
+            </div>
+          </div>
+
+          {/* Automotive Deal Desk: Deposit, Trade-In, Financing & Logbook */}
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Deal Desk — Financing, Trade-In &amp; Logbook
+              </span>
+              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                Balance Due: {Math.max(0, (Number(offerAmount) || 0) - (Number(depositAmount) || 0) - (Number(tradeInValue) || 0)).toLocaleString()}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Deposit Paid</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={depositAmount}
+                  onChange={(e) => setDepositAmount(parseFloat(e.target.value) || 0)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Trade-In Value</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={tradeInValue}
+                  onChange={(e) => setTradeInValue(parseFloat(e.target.value) || 0)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Trade-In Vehicle Summary</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2016 Mazda Demio • KCX 123A"
+                  value={tradeInSummary}
+                  onChange={(e) => setTradeInSummary(e.target.value)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Financing Status</label>
+                <select
+                  value={financingStatus}
+                  onChange={(e) => setFinancingStatus(e.target.value)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                >
+                  <option value="CASH">Cash Purchase</option>
+                  <option value="PENDING_APPROVAL">Financing Pending Approval</option>
+                  <option value="APPROVED">Financing Approved</option>
+                  <option value="DECLINED">Financing Declined</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Lender / Bank Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. NCBA / Stanbic / Equity"
+                  value={lenderName}
+                  onChange={(e) => setLenderName(e.target.value)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Logbook Transfer Status</label>
+                <select
+                  value={logbookStatus}
+                  onChange={(e) => setLogbookStatus(e.target.value)}
+                  className="block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-lg py-1.5 px-3 text-sm"
+                >
+                  <option value="PENDING">Pending</option>
+                  <option value="IN_PROGRESS">In Progress (NTSA)</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
             </div>
           </div>
 
