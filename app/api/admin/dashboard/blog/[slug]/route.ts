@@ -66,7 +66,7 @@ export const GET = withApiHandler(
         }),
         prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }),
         prisma.newsletterSubscriber.count({ where: { companyId, status: "ACTIVE" } }),
-        prisma.comment.count({ where: { companyId, status: "PENDING" } }),
+        prisma.comment.count({ where: { blog: { companyId }, status: "PENDING" } }),
         prisma.blogDailyMetric.findMany({
           where: { companyId, date: { gte: startDateStr } },
           orderBy: { date: "asc" },

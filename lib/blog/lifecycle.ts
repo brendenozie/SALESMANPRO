@@ -15,6 +15,7 @@ import prisma from "@/server/db/prismadb";
 import { BlogStatus } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { EditorialAction, hasEditorialPermission } from "./permissions";
+import { invalidateBlogCaches } from "./contentService";
 
 export const VALID_TRANSITIONS: Record<BlogStatus, BlogStatus[]> = {
   IDEA: ["ASSIGNED", "DRAFT", "ARCHIVED"],
@@ -291,18 +292,36 @@ export async function transitionBlogStatus(params: TransitionParams) {
     }
 
     // Archive expired articles
+    const expiredFilter = {
+      ...(companyId ? { companyId } : {}),
+      status: "PUBLISHED" as BlogStatus,
+      isDeleted: false,
+      expiresAt: { lte: now },
+    };
+    const expiredCompanyRows = await prisma.blog
+      .findMany({
+        where: expiredFilter,
+        select: { companyId: true },
+        take: 100,
+      })
+      .catch(() => []);
+
     const expiredRes = await prisma.blog.updateMany({
-      where: {
-        ...(companyId ? { companyId } : {}),
-        status: "PUBLISHED",
-        isDeleted: false,
-        expiresAt: { lte: now },
-      },
+      where: expiredFilter,
       data: {
         status: "ARCHIVED",
         published: false,
       },
     });
+
+    const affectedCompanies = new Set<string>();
+    for (const b of dueBlogs) {
+      if (publishedIds.includes(b.id)) affectedCompanies.add(b.companyId);
+    }
+    for (const row of expiredCompanyRows) {
+      affectedCompanies.add(row.companyId);
+    }
+    await Promise.all(Array.from(affectedCompanies).map((cid) => invalidateBlogCaches(cid)));
 
     return {
       publishedCount: publishedIds.length,

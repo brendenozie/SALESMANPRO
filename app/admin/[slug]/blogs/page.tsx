@@ -50,6 +50,12 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     typeof resolvedSearchParams.page === "string"
       ? Math.max(1, parseInt(resolvedSearchParams.page, 10) || 1)
       : 1;
+  const statusParam = typeof resolvedSearchParams.status === "string" ? resolvedSearchParams.status : "ALL";
+  const healthParam = typeof resolvedSearchParams.health === "string" ? resolvedSearchParams.health : "";
+  const categoryParam = typeof resolvedSearchParams.category === "string" ? resolvedSearchParams.category : "";
+  const searchParam = typeof resolvedSearchParams.search === "string" ? resolvedSearchParams.search : "";
+  const sortParam = typeof resolvedSearchParams.sort === "string" ? resolvedSearchParams.sort : "updated";
+  const isTrash = statusParam === "TRASH";
   const limit = 12;
 
   const session = await getAuthSession();
@@ -62,10 +68,59 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
 
   const companyId = company.id;
 
+  const andClauses: any[] = [];
+  if (categoryParam) {
+    andClauses.push({ OR: [{ category: categoryParam }, { categories: { has: categoryParam } }] });
+  }
+  if (searchParam.trim()) {
+    const q = searchParam.trim();
+    andClauses.push({
+      OR: [
+        { title: { contains: q, mode: "insensitive" } },
+        { excerpt: { contains: q, mode: "insensitive" } },
+        { authorName: { contains: q, mode: "insensitive" } },
+      ],
+    });
+  }
+  if (healthParam === "missing-image") {
+    andClauses.push({ status: { not: "ARCHIVED" } });
+    andClauses.push({ OR: [{ coverImage: null }, { coverImage: "" }] });
+  } else if (healthParam === "missing-seo") {
+    andClauses.push({ status: { not: "ARCHIVED" } });
+    andClauses.push({
+      OR: [
+        { seo: { is: null } },
+        { seo: { is: { description: null } } },
+        { seo: { is: { description: "" } } },
+      ],
+    });
+  } else if (healthParam === "overdue-scheduled") {
+    andClauses.push({ status: "SCHEDULED" });
+    andClauses.push({ scheduledAt: { lte: new Date() } });
+  } else if (healthParam === "pending-review") {
+    andClauses.push({ status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] } });
+  }
+
+  const whereClause: any = {
+    companyId,
+    isDeleted: isTrash,
+    ...(statusParam && statusParam !== "ALL" && !isTrash ? { status: statusParam } : {}),
+    ...(andClauses.length ? { AND: andClauses } : {}),
+  };
+
+  const orderByClause: any =
+    sortParam === "newest"
+      ? { createdAt: "desc" }
+      : sortParam === "views"
+        ? { views: "desc" }
+        : sortParam === "likes"
+          ? { likes: "desc" }
+          : { updatedAt: "desc" };
+
   const [rawBlogs, totalItems, rawCategories, rawBlogCategories] = await Promise.all([
     prisma.blog.findMany({
-      where: { companyId, isDeleted: false },
-      orderBy: { createdAt: "desc" },
+      where: whereClause,
+      orderBy: orderByClause,
       skip: (page - 1) * limit,
       take: limit,
       include: {
@@ -73,7 +128,7 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
         author: { select: { name: true, image: true } },
       },
     }),
-    prisma.blog.count({ where: { companyId, isDeleted: false } }),
+    prisma.blog.count({ where: whereClause }),
     prisma.storeCategory.findMany({
       where: { companyId },
       orderBy: { sortOrder: "asc" },

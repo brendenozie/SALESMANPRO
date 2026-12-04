@@ -3,6 +3,8 @@
  * Comprehensive verification suite for SalesmanPro Content & Digital Publishing Platform.
  */
 import assert from "assert";
+import * as fs from "fs";
+import * as path from "path";
 import {
   hasEditorialPermission,
   canMutateArticle,
@@ -125,6 +127,34 @@ for (const p of ["FACEBOOK", "INSTAGRAM", "TIKTOK", "YOUTUBE", "LINKEDIN", "X", 
   assert.ok((PLATFORM_LIMITS as any)[p], `Missing PLATFORM_LIMITS for ${p}`);
 }
 console.log("   PASS: All 7 social platforms registered and configured.");
+
+// 6. Audit Regression Checks (Dashboard IA, Cache Invalidation, Global Theme, Analytics)
+console.log("6. Testing Audit Regression Checks...");
+
+const rootDir = path.resolve(__dirname, "..");
+const dashboardServiceSrc = fs.readFileSync(path.join(rootDir, "lib/multi-vertical-dashboard-service.ts"), "utf8");
+assert.ok(!dashboardServiceSrc.includes("publishedPosts * 240"), "Dashboard must not fabricate estimatedReaders");
+assert.ok(dashboardServiceSrc.includes("recentActivity"), "Dashboard service must include recentActivity from BlogAuditLog");
+assert.ok(dashboardServiceSrc.includes("scheduledQueue"), "Dashboard service must include scheduledQueue");
+
+const contentServiceSrc = fs.readFileSync(path.join(rootDir, "lib/blog/contentService.ts"), "utf8");
+assert.ok(contentServiceSrc.includes("blog-dashboard:*"), "invalidateBlogCaches must clear blog-dashboard cache");
+assert.ok(contentServiceSrc.includes("blog-analytics:*"), "invalidateBlogCaches must clear blog-analytics cache");
+
+const lifecycleSrc = fs.readFileSync(path.join(rootDir, "lib/blog/lifecycle.ts"), "utf8");
+assert.ok(lifecycleSrc.includes("invalidateBlogCaches"), "executeScheduledPublications must invalidate blog caches");
+
+const dashboardClientSrc = fs.readFileSync(path.join(rootDir, "components/admin/BlogDashboardClient.tsx"), "utf8");
+assert.ok(!dashboardClientSrc.includes("#FAFBFF"), "BlogDashboardClient must not hardcode light-only #FAFBFF background");
+assert.ok(dashboardClientSrc.includes('from "next-themes"'), "BlogDashboardClient must read global theme from next-themes");
+assert.ok(!dashboardClientSrc.includes("setTheme"), "BlogDashboardClient must not render a separate theme toggle");
+assert.ok(dashboardClientSrc.includes("dark:bg-gray-900"), "BlogDashboardClient must support global dark mode");
+
+const blogsClientSrc = fs.readFileSync(path.join(rootDir, "app/admin/[slug]/blogs/BlogsClient.tsx"), "utf8");
+assert.ok(!blogsClientSrc.includes("analyticsData.totals"), "BlogsClient must read analyticsData.summary, not .totals");
+assert.ok(blogsClientSrc.includes("analyticsData?.summary"), "BlogsClient must read analyticsData.summary");
+assert.ok(blogsClientSrc.includes("blog-categories"), "BlogsClient must support blog-categories management");
+console.log("   PASS: All audit regression checks verified.");
 
 console.log("===============================================================");
 console.log("  ALL CONTENT PLATFORM E2E VERIFICATION TESTS PASSED!          ");

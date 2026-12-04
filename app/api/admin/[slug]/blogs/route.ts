@@ -37,32 +37,68 @@ export const GET = withApiHandler(
       const category = searchParams.get("category");
       const authorId = searchParams.get("authorId");
       const search = searchParams.get("search");
+      const health = searchParams.get("health");
+      const sort = searchParams.get("sort") || "updated";
       const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
       const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
+
+      const andClauses: any[] = [];
+      if (category) {
+        andClauses.push({ OR: [{ category }, { categories: { has: category } }] });
+      }
+      if (search && search.trim()) {
+        const q = search.trim();
+        andClauses.push({
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { excerpt: { contains: q, mode: "insensitive" } },
+            { authorName: { contains: q, mode: "insensitive" } },
+          ],
+        });
+      }
+      if (health === "missing-image") {
+        andClauses.push({ status: { not: "ARCHIVED" } });
+        andClauses.push({ OR: [{ coverImage: null }, { coverImage: "" }] });
+      } else if (health === "missing-seo") {
+        andClauses.push({ status: { not: "ARCHIVED" } });
+        andClauses.push({
+          OR: [
+            { seo: { is: null } },
+            { seo: { is: { description: null } } },
+            { seo: { is: { description: "" } } },
+          ],
+        });
+      } else if (health === "overdue-scheduled") {
+        andClauses.push({ status: "SCHEDULED" });
+        andClauses.push({ scheduledAt: { lte: new Date() } });
+      } else if (health === "pending-review") {
+        andClauses.push({ status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] } });
+      }
 
       const where: any = {
         companyId: authRes.companyId,
         isDeleted: trashed,
-        ...(status && !trashed ? { status } : {}),
+        ...(status && status !== "ALL" && !trashed ? { status } : {}),
         ...(articleType ? { articleType } : {}),
         ...(authorId ? { authorId } : {}),
-        ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),
-        ...(search
-          ? {
-              OR: [
-                { title: { contains: search, mode: "insensitive" } },
-                { excerpt: { contains: search, mode: "insensitive" } },
-              ],
-            }
-          : {}),
+        ...(andClauses.length ? { AND: andClauses } : {}),
       };
+
+      const orderBy: any =
+        sort === "newest"
+          ? [{ createdAt: "desc" }]
+          : sort === "views"
+            ? [{ views: "desc" }, { updatedAt: "desc" }]
+            : sort === "likes"
+              ? [{ likes: "desc" }, { updatedAt: "desc" }]
+              : [{ updatedAt: "desc" }];
 
       const [blogs, total] = await Promise.all([
         prisma.blog.findMany({
           where,
           skip: (page - 1) * limit,
           take: limit,
-          orderBy: [{ updatedAt: "desc" }],
+          orderBy,
           include: {
             seo: true,
             author: { select: { id: true, name: true, image: true } },

@@ -39,6 +39,8 @@ export async function invalidateBlogCaches(companyId: string, slug?: string) {
     await cacheDel(`tenant:${companyId}:get-all-blogs:*`);
     await cacheDel(`tenant:${companyId}:post-blog:*`);
     await cacheDel(`tenant:${companyId}:blog:*`);
+    await cacheDel(`tenant:${companyId}:blog-dashboard:*`);
+    await cacheDel(`tenant:${companyId}:blog-analytics:*`);
     // Public blog detail page caches by company.id (and optionally slug)
     await cacheDel(`public:blog-detail:${companyId}:*`);
     if (slug) {

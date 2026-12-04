@@ -35,7 +35,7 @@ interface BlogsClientProps {
   perPage: number;
 }
 
-type StudioTab = "articles" | "comments" | "newsletter" | "analytics";
+type StudioTab = "articles" | "categories" | "comments" | "newsletter" | "analytics";
 
 const SOCIAL_PLATFORMS = [
   "FACEBOOK",
@@ -61,15 +61,19 @@ export default function BlogsClient({
   const searchParams = useSearchParams();
 
   const initialTabParam = searchParams.get("tab");
-  const validTabs: StudioTab[] = ["articles", "comments", "newsletter", "analytics"];
+  const validTabs: StudioTab[] = ["articles", "categories", "comments", "newsletter", "analytics"];
   const resolvedInitialTab: StudioTab = validTabs.includes(initialTabParam as StudioTab)
     ? (initialTabParam as StudioTab)
     : "articles";
 
   const [activeTab, setActiveTab] = useState<StudioTab>(resolvedInitialTab);
 
-  // Auto-open blog editor when navigated with ?editBlogId=<id> (e.g. from Selly Voice/Chat-to-Draft)
+  // Auto-open blog editor when navigated with ?editBlogId=<id> or ?action=new
   useEffect(() => {
+    const actionParam = searchParams.get("action");
+    if (actionParam === "new") {
+      setShowAddModal(true);
+    }
     const editBlogId = searchParams.get("editBlogId");
     if (!editBlogId) return;
     let cancelled = false;
@@ -95,10 +99,21 @@ export default function BlogsClient({
     }
   }, [searchParams]);
   const [blogs, setBlogs] = useState<BlogItem[]>(initialBlogs);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [totalCount, setTotalCount] = useState<number>(totalItems);
+  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get("status") || "ALL");
+  const [healthFilter, setHealthFilter] = useState<string>(searchParams.get("health") || "");
+  const [categoryFilter, setCategoryFilter] = useState<string>(searchParams.get("category") || "");
+  const [sortBy, setSortBy] = useState<string>(searchParams.get("sort") || "updated");
+  const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("search") || "");
+  const [articlesLoading, setArticlesLoading] = useState<boolean>(false);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Categories Management Tab
+  const [blogCategories, setBlogCategories] = useState<any[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [catName, setCatName] = useState("");
+  const [catDesc, setCatDesc] = useState("");
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -130,7 +145,8 @@ export default function BlogsClient({
 
   useEffect(() => {
     setBlogs(initialBlogs);
-  }, [initialBlogs]);
+    setTotalCount(totalItems);
+  }, [initialBlogs, totalItems]);
 
   const showToast = (type: "ok" | "err", text: string) => {
     setNotice({ type, text });
@@ -168,19 +184,42 @@ export default function BlogsClient({
     }
   };
 
-  const reloadArticles = async (overrideStatus?: string) => {
-    const effectiveStatus = overrideStatus ?? statusFilter;
+  const reloadArticles = async (overrides?: {
+    status?: string;
+    health?: string;
+    category?: string;
+    sort?: string;
+    search?: string;
+  }) => {
+    const effectiveStatus = overrides?.status ?? statusFilter;
+    const effectiveHealth = overrides?.health ?? healthFilter;
+    const effectiveCategory = overrides?.category ?? categoryFilter;
+    const effectiveSort = overrides?.sort ?? sortBy;
+    const effectiveSearch = overrides?.search ?? searchQuery;
+
     const qs = new URLSearchParams();
     if (effectiveStatus === "TRASH") {
       qs.set("trashed", "true");
-    } else if (effectiveStatus !== "ALL") {
+    } else if (effectiveStatus && effectiveStatus !== "ALL") {
       qs.set("status", effectiveStatus);
     }
-    if (searchQuery.trim()) qs.set("search", searchQuery.trim());
-    const res = await fetch(`/api/admin/${companySlug}/blogs?${qs.toString()}`);
-    const data = await res.json();
-    if (res.ok && data.blogs) {
-      setBlogs(data.blogs);
+    if (effectiveHealth) qs.set("health", effectiveHealth);
+    if (effectiveCategory) qs.set("category", effectiveCategory);
+    if (effectiveSort) qs.set("sort", effectiveSort);
+    if (effectiveSearch.trim()) qs.set("search", effectiveSearch.trim());
+
+    setArticlesLoading(true);
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blogs?${qs.toString()}`);
+      const data = await res.json();
+      if (res.ok && data.blogs) {
+        setBlogs(data.blogs);
+        if (typeof data.meta?.total === "number") {
+          setTotalCount(data.meta.total);
+        }
+      }
+    } finally {
+      setArticlesLoading(false);
     }
   };
 
@@ -432,20 +471,82 @@ export default function BlogsClient({
     }
   };
 
+  const loadCategories = async () => {
+    setCategoriesLoading(true);
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blog-categories`);
+      const data = await res.json();
+      if (res.ok && data.categories) setBlogCategories(data.categories);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catName.trim()) return;
+    setBusyId("create-cat");
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blog-categories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: catName.trim(), description: catDesc.trim() || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create category");
+      setCatName("");
+      setCatDesc("");
+      showToast("ok", `Category "${data.category.name}" created.`);
+      await loadCategories();
+    } catch (err: any) {
+      showToast("err", err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleCategoryVisibility = async (cat: any) => {
+    setBusyId(cat.id);
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blog-categories`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cat.id, isVisible: !cat.isVisible }),
+      });
+      if (res.ok) {
+        await loadCategories();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: any) => {
+    if (!confirm(`Delete category "${cat.name}"?`)) return;
+    setBusyId(cat.id);
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blog-categories?id=${encodeURIComponent(cat.id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Delete failed");
+      showToast("ok", `Category "${cat.name}" deleted.`);
+      await loadCategories();
+    } catch (err: any) {
+      showToast("err", err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   useEffect(() => {
+    if (activeTab === "categories") loadCategories();
     if (activeTab === "comments") loadComments();
     if (activeTab === "newsletter") loadNewsletter();
     if (activeTab === "analytics") loadAnalytics();
   }, [activeTab]);
 
-  const filteredBlogs = blogs.filter((b) => {
-    const matchesStatus = statusFilter === "ALL" || statusFilter === "TRASH" || b.status === statusFilter;
-    const matchesSearch =
-      !searchQuery.trim() ||
-      b.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (b.excerpt || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const filteredBlogs = blogs;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300">
@@ -502,6 +603,7 @@ export default function BlogsClient({
         <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-200 dark:border-gray-800 pb-3">
           {[
             { id: "articles", label: "Articles", icon: DocumentTextIcon },
+            { id: "categories", label: "Categories", icon: SparklesIcon },
             { id: "comments", label: "Comment Moderation", icon: ChatBubbleLeftRightIcon },
             { id: "newsletter", label: "Newsletter", icon: EnvelopeIcon },
             { id: "analytics", label: "Analytics", icon: ChartBarIcon },
@@ -528,37 +630,113 @@ export default function BlogsClient({
         {/* TAB 1: ARTICLES */}
         {activeTab === "articles" && (
           <>
-            <div className="flex flex-col md:flex-row gap-3 mb-6 bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700/60">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title or excerpt..."
-                className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
-              />
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setStatusFilter(next);
-                  if (next === "TRASH" || statusFilter === "TRASH") {
-                    reloadArticles(next);
-                  }
-                }}
-                className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
-              >
-                <option value="ALL">All Statuses</option>
-                {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "SCHEDULED", "PUBLISHED", "ARCHIVED"].map(
-                  (s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  )
+            <div className="flex flex-col lg:flex-row gap-3 mb-6 bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700/60">
+              <div className="flex flex-1 gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") reloadArticles({ search: searchQuery });
+                  }}
+                  placeholder="Search title, excerpt, or author..."
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => reloadArticles({ search: searchQuery })}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                >
+                  Search
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setStatusFilter(next);
+                    reloadArticles({ status: next });
+                  }}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                >
+                  <option value="ALL">All Statuses</option>
+                  {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "SCHEDULED", "PUBLISHED", "ARCHIVED"].map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    )
+                  )}
+                  <option value="TRASH">Trash (Deleted)</option>
+                </select>
+                <select
+                  value={healthFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setHealthFilter(next);
+                    reloadArticles({ health: next });
+                  }}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                >
+                  <option value="">All Health</option>
+                  <option value="pending-review">Pending Review</option>
+                  <option value="overdue-scheduled">Overdue Scheduled</option>
+                  <option value="missing-image">Missing Featured Image</option>
+                  <option value="missing-seo">Missing SEO Description</option>
+                </select>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setCategoryFilter(next);
+                    reloadArticles({ category: next });
+                  }}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                >
+                  <option value="">All Categories</option>
+                  {categoriesData.map((c: any) => {
+                    const name = c.displayName || c.name;
+                    return (
+                      <option key={c.id || name} value={name}>
+                        {name}
+                      </option>
+                    );
+                  })}
+                </select>
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSortBy(next);
+                    reloadArticles({ sort: next });
+                  }}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                >
+                  <option value="updated">Recently Updated</option>
+                  <option value="newest">Newest Created</option>
+                  <option value="views">Most Viewed</option>
+                  <option value="likes">Most Liked</option>
+                </select>
+                {(statusFilter !== "ALL" || healthFilter || categoryFilter || searchQuery.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter("ALL");
+                      setHealthFilter("");
+                      setCategoryFilter("");
+                      setSearchQuery("");
+                      setSortBy("updated");
+                      reloadArticles({ status: "ALL", health: "", category: "", search: "", sort: "updated" });
+                    }}
+                    className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  >
+                    Reset
+                  </button>
                 )}
-                <option value="TRASH">Trash (Deleted)</option>
-              </select>
-              <div className="flex items-center text-xs font-medium text-gray-500 px-2">
-                {filteredBlogs.length} shown ({totalItems} total)
+              </div>
+              <div className="flex items-center text-xs font-medium text-gray-500 dark:text-gray-400 px-2 shrink-0">
+                {articlesLoading ? "Loading..." : `${filteredBlogs.length} shown (${totalCount} matching)`}
               </div>
             </div>
 
@@ -733,7 +911,99 @@ export default function BlogsClient({
           </>
         )}
 
-        {/* TAB 2: COMMENT MODERATION */}
+        {/* TAB 2: CATEGORIES */}
+        {activeTab === "categories" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
+              <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Create Blog Category</h2>
+              <form onSubmit={handleCreateCategory} className="space-y-3">
+                <input
+                  type="text"
+                  required
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="Category name (e.g. Engineering)..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                />
+                <textarea
+                  rows={3}
+                  value={catDesc}
+                  onChange={(e) => setCatDesc(e.target.value)}
+                  placeholder="Optional description..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                />
+                <button
+                  type="submit"
+                  disabled={busyId === "create-cat"}
+                  className="w-full px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {busyId === "create-cat" ? "Creating..." : "Add Category"}
+                </button>
+              </form>
+            </div>
+            <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
+              <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Dedicated Blog Categories</h2>
+              {categoriesLoading ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">Loading categories...</p>
+              ) : blogCategories.length === 0 ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  No dedicated blog categories yet. Create one to organize your public blog.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {blogCategories.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/50"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-gray-900 dark:text-white">{cat.name}</span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">/{cat.slug}</span>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
+                              cat.isVisible
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                                : "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                            }`}
+                          >
+                            {cat.isVisible ? "Visible" : "Hidden"}
+                          </span>
+                          <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                            {cat.articleCount ?? 0} articles
+                          </span>
+                        </div>
+                        {cat.description && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{cat.description}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCategoryVisibility(cat)}
+                          disabled={busyId === cat.id}
+                          className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-100 dark:hover:bg-gray-700"
+                        >
+                          {cat.isVisible ? "Hide" : "Show"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(cat)}
+                          disabled={busyId === cat.id}
+                          className="px-2.5 py-1 text-xs rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400 font-medium hover:bg-rose-200"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: COMMENT MODERATION */}
         {activeTab === "comments" && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
             <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Reader Comment Moderation</h2>
@@ -751,7 +1021,7 @@ export default function BlogsClient({
                       </div>
                       <p className="text-sm text-gray-800 dark:text-gray-200">{c.content}</p>
                       <div className="text-xs text-gray-500 mt-1">
-                        By {c.user?.name || c.guestName || "Reader"} · {new Date(c.createdAt).toLocaleString()}
+                        By {c.user?.name || c.authorName || c.guestName || "Reader"} · {new Date(c.createdAt).toLocaleString()}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -837,30 +1107,56 @@ export default function BlogsClient({
           </div>
         )}
 
-        {/* TAB 4: ANALYTICS */}
+        {/* TAB 5: ANALYTICS */}
         {activeTab === "analytics" && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
             <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">30-Day Content Performance</h2>
             {analyticsLoading ? (
-              <p className="text-sm text-gray-500">Loading analytics...</p>
-            ) : !analyticsData ? (
-              <p className="text-sm text-gray-500">No analytics data available.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Loading analytics...</p>
+            ) : !analyticsData?.summary ? (
+              <p className="text-sm text-gray-500 dark:text-gray-400">No analytics data available.</p>
             ) : (
               <div className="space-y-6">
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                   {[
-                    ["Total Views", analyticsData.totals?.views ?? 0],
-                    ["Reads", analyticsData.totals?.reads ?? 0],
-                    ["Likes", analyticsData.totals?.likes ?? 0],
-                    ["Shares", analyticsData.totals?.shares ?? 0],
-                    ["Bookmarks", analyticsData.totals?.bookmarks ?? 0],
+                    ["Total Views", analyticsData.summary.totalViews ?? 0],
+                    ["Reads", analyticsData.summary.totalReads ?? 0],
+                    ["Read Rate", `${analyticsData.summary.readCompletionRate ?? 0}%`],
+                    ["Likes", analyticsData.summary.totalLikes ?? 0],
+                    ["Shares", analyticsData.summary.totalShares ?? 0],
+                    ["Bookmarks", analyticsData.summary.totalBookmarks ?? 0],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                       <div className="text-2xl font-bold text-gray-900 dark:text-white">{val}</div>
-                      <div className="text-xs text-gray-500">{label}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
                     </div>
                   ))}
                 </div>
+                {Array.isArray(analyticsData.topArticles) && analyticsData.topArticles.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-3">Top Performing Articles (30d)</h3>
+                    <div className="space-y-2">
+                      {analyticsData.topArticles.slice(0, 8).map((art: any) => (
+                        <div
+                          key={art.id}
+                          className="flex items-center justify-between gap-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 dark:text-white truncate">{art.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                              {art.status} {art.category ? `· ${art.category}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-4 shrink-0 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            <span>{art.views ?? 0} views</span>
+                            <span>{art.reads ?? 0} reads</span>
+                            <span>{art.likes ?? 0} likes</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

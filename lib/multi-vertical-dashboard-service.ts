@@ -63,8 +63,10 @@ export async function getServiceProviderDashboardData(
 // 2. BLOG & CONTENT DATA
 // -------------------------------------------------------------
 export async function getBlogDashboardData(companyId: string) {
+  const now = new Date();
   const last7Days = getLast7DaysRange();
-  const thirtyDaysAgo = new Date();
+  const sevenDaysStart = last7Days[0]?.start || now;
+  const thirtyDaysAgo = new Date(now);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const startDateStr = thirtyDaysAgo.toISOString().slice(0, 10);
 
@@ -72,72 +74,207 @@ export async function getBlogDashboardData(companyId: string) {
     totalPosts,
     publishedPosts,
     draftPosts,
+    pendingReviewPosts,
     scheduledPosts,
+    archivedPosts,
+    overdueScheduledCount,
+    missingCoverImageCount,
+    missingSeoCount,
     subscribers,
+    totalAuthors,
+    totalComments,
+    pendingComments,
     blogCategoriesRaw,
+    dedicatedCategoriesCount,
     dailyMetrics,
     recentPostsRaw,
-    last7DaysArticles,
+    topArticlesRaw,
+    scheduledQueueRaw,
+    recentActivityRaw,
+    last7DaysRows,
     openTasks,
   ] = await Promise.all([
     prisma.blog.count({ where: { companyId, isDeleted: false } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, isDeleted: false, published: true } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, isDeleted: false, published: false } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }).catch(() => 0),
-    prisma.newsletterSubscriber.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.blog.findMany({
-      where: { companyId, isDeleted: false },
-      select: { category: true, categories: true },
-    }).catch(() => []),
-    prisma.blogDailyMetric.findMany({
-      where: { companyId, date: { gte: startDateStr } },
-      orderBy: { date: "asc" },
-    }).catch(() => []),
-    prisma.blog.findMany({
-      where: { companyId, isDeleted: false },
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        published: true,
-        createdAt: true,
-        slug: true,
-      },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.blog.count({
-          where: { companyId, isDeleted: false, createdAt: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return { name: day.label, value: count };
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: "PUBLISHED" } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: "DRAFT" } }).catch(() => 0),
+    prisma.blog
+      .count({
+        where: {
+          companyId,
+          isDeleted: false,
+          status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] },
+        },
       })
-    ),
-    prisma.task.findMany({
-      where: { companyId, status: "PENDING" },
-      take: 4,
-      orderBy: { createdAt: "desc" },
-      select: { id: true, taskName: true, dueDate: true, dueTime: true },
-    }).catch(() => []),
+      .catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: "ARCHIVED" } }).catch(() => 0),
+    prisma.blog
+      .count({
+        where: {
+          companyId,
+          isDeleted: false,
+          status: "SCHEDULED",
+          scheduledAt: { lte: now },
+        },
+      })
+      .catch(() => 0),
+    prisma.blog
+      .count({
+        where: {
+          companyId,
+          isDeleted: false,
+          status: { not: "ARCHIVED" },
+          OR: [{ coverImage: null }, { coverImage: "" }],
+        },
+      })
+      .catch(() => 0),
+    prisma.blog
+      .count({
+        where: {
+          companyId,
+          isDeleted: false,
+          status: { not: "ARCHIVED" },
+          OR: [
+            { seo: { is: null } },
+            { seo: { is: { description: null } } },
+            { seo: { is: { description: "" } } },
+          ],
+        },
+      })
+      .catch(() => 0),
+    prisma.newsletterSubscriber.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.writer.count({ where: { companyId } }).catch(() => 0),
+    prisma.comment.count({ where: { blog: { companyId }, status: "APPROVED" } }).catch(() => 0),
+    prisma.comment.count({ where: { blog: { companyId }, status: "PENDING" } }).catch(() => 0),
+    prisma.blog
+      .findMany({
+        where: { companyId, isDeleted: false },
+        select: { category: true, categories: true, authorId: true },
+        take: 500,
+      })
+      .catch(() => []),
+    prisma.blogCategory.count({ where: { companyId } }).catch(() => 0),
+    prisma.blogDailyMetric
+      .findMany({
+        where: { companyId, date: { gte: startDateStr } },
+        orderBy: { date: "asc" },
+      })
+      .catch(() => []),
+    prisma.blog
+      .findMany({
+        where: { companyId, isDeleted: false },
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          published: true,
+          createdAt: true,
+          slug: true,
+        },
+      })
+      .catch(() => []),
+    prisma.blog
+      .findMany({
+        where: { companyId, isDeleted: false, status: "PUBLISHED" },
+        take: 5,
+        orderBy: [{ views: "desc" }, { likes: "desc" }, { publishedAt: "desc" }],
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          category: true,
+          views: true,
+          likes: true,
+          publishedAt: true,
+          readingTimeMinutes: true,
+        },
+      })
+      .catch(() => []),
+    prisma.blog
+      .findMany({
+        where: { companyId, isDeleted: false, status: "SCHEDULED" },
+        take: 5,
+        orderBy: { scheduledAt: "asc" },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          scheduledAt: true,
+          timezone: true,
+        },
+      })
+      .catch(() => []),
+    prisma.blogAuditLog
+      .findMany({
+        where: { companyId },
+        take: 8,
+        orderBy: { createdAt: "desc" },
+        include: {
+          blog: { select: { id: true, title: true, slug: true, status: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.blog
+      .findMany({
+        where: { companyId, isDeleted: false, createdAt: { gte: sevenDaysStart } },
+        select: { createdAt: true },
+      })
+      .catch(() => []),
+    prisma.task
+      .findMany({
+        where: { companyId, status: "PENDING" },
+        take: 4,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      })
+      .catch(() => []),
   ]);
 
-  const categorySet = new Set<string>();
-  for (const row of blogCategoriesRaw as Array<{ category?: string | null; categories?: string[] }>) {
-    if (row.category) categorySet.add(row.category.trim());
+  const categoryCounts = new Map<string, number>();
+  const distinctAuthorIds = new Set<string>();
+  for (const row of blogCategoriesRaw as Array<{ category?: string | null; categories?: string[]; authorId?: string | null }>) {
+    if (row.authorId) distinctAuthorIds.add(row.authorId);
+    const names = new Set<string>();
+    if (row.category?.trim()) names.add(row.category.trim());
     if (Array.isArray(row.categories)) {
       for (const c of row.categories) {
-        if (c) categorySet.add(c.trim());
+        if (c?.trim()) names.add(c.trim());
       }
     }
+    for (const name of names) {
+      categoryCounts.set(name, (categoryCounts.get(name) || 0) + 1);
+    }
   }
-  const totalCategories = categorySet.size;
+  const totalCategories = Math.max(dedicatedCategoriesCount, categoryCounts.size);
+  const resolvedAuthorsCount = Math.max(totalAuthors, distinctAuthorIds.size);
 
-  const byDate = new Map<string, { views: number; likes: number; shares: number }>();
+  const topCategories = Array.from(categoryCounts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  const last7DaysArticles = last7Days.map((day) => {
+    const count = (last7DaysRows as Array<{ createdAt: Date | null }>).filter(
+      (r) => r.createdAt && r.createdAt >= day.start && r.createdAt <= day.end
+    ).length;
+    return { name: day.label, value: count };
+  });
+
+  const byDate = new Map<string, { views: number; reads: number; likes: number; shares: number }>();
   let monthlyViews = 0;
-  for (const m of dailyMetrics as Array<{ date: string; views: number; likes: number; shares: number }>) {
+  let totalReads = 0;
+  let totalLikes = 0;
+  let totalShares = 0;
+  for (const m of dailyMetrics as Array<{ date: string; views: number; reads: number; likes: number; shares: number }>) {
     monthlyViews += m.views || 0;
-    const cur = byDate.get(m.date) || { views: 0, likes: 0, shares: 0 };
+    totalReads += m.reads || 0;
+    totalLikes += m.likes || 0;
+    totalShares += m.shares || 0;
+    const cur = byDate.get(m.date) || { views: 0, reads: 0, likes: 0, shares: 0 };
     cur.views += m.views || 0;
+    cur.reads += m.reads || 0;
     cur.likes += m.likes || 0;
     cur.shares += m.shares || 0;
     byDate.set(m.date, cur);
@@ -146,20 +283,78 @@ export async function getBlogDashboardData(companyId: string) {
   const labels = Array.from(byDate.keys());
   const values = labels.map((d) => byDate.get(d)!.views);
   const likes = labels.map((d) => byDate.get(d)!.likes);
-  const comments = labels.map((d) => byDate.get(d)!.shares);
+  const shares = labels.map((d) => byDate.get(d)!.shares);
+
+  const needsAttentionCount =
+    pendingReviewPosts + overdueScheduledCount + missingCoverImageCount + missingSeoCount + pendingComments;
 
   return {
     metrics: {
       totalPosts,
       publishedPosts,
       draftPosts,
+      pendingReviewPosts,
       scheduledPosts,
+      archivedPosts,
       totalCategories,
       categoriesCount: totalCategories,
+      totalAuthors: resolvedAuthorsCount,
       subscribers,
+      totalComments,
+      pendingComments,
       monthlyViews,
-      estimatedReaders: monthlyViews || publishedPosts * 240,
+      totalReads,
+      totalLikes,
+      totalShares,
+      needsAttentionCount,
     },
+    health: {
+      pendingReviewCount: pendingReviewPosts,
+      overdueScheduledCount,
+      missingCoverImageCount,
+      missingSeoCount,
+      pendingCommentsCount: pendingComments,
+      draftsCount: draftPosts,
+    },
+    performance: {
+      monthlyViews,
+      totalReads,
+      readCompletionRate: monthlyViews > 0 ? Math.round((totalReads / monthlyViews) * 100) : 0,
+      totalLikes,
+      totalShares,
+      totalComments,
+      topArticles: (topArticlesRaw as any[]).map((a) => ({
+        id: a.id,
+        title: a.title,
+        slug: a.slug,
+        category: a.category || null,
+        views: a.views || 0,
+        likes: a.likes || 0,
+        readingTimeMinutes: a.readingTimeMinutes || 1,
+        publishedAt: a.publishedAt ? new Date(a.publishedAt).toISOString() : null,
+      })),
+      topCategories,
+    },
+    scheduledQueue: (scheduledQueueRaw as any[]).map((b) => ({
+      id: b.id,
+      title: b.title,
+      slug: b.slug,
+      scheduledAt: b.scheduledAt ? new Date(b.scheduledAt).toISOString() : null,
+      timezone: b.timezone || "Africa/Nairobi",
+      isOverdue: Boolean(b.scheduledAt && new Date(b.scheduledAt) <= now),
+    })),
+    recentActivity: (recentActivityRaw as any[]).map((log) => ({
+      id: log.id,
+      blogId: log.blogId,
+      blogTitle: log.blog?.title || "Untitled Article",
+      blogSlug: log.blog?.slug || log.blogId,
+      actorName: log.actorName || "System",
+      actorRole: log.actorRole || null,
+      action: log.action,
+      fromStatus: log.fromStatus || null,
+      toStatus: log.toStatus || null,
+      createdAt: log.createdAt ? new Date(log.createdAt).toISOString() : new Date().toISOString(),
+    })),
     tasks: openTasks.map((t: any) => ({
       id: t.id,
       name: t.taskName,
@@ -169,13 +364,13 @@ export async function getBlogDashboardData(companyId: string) {
     recentPosts: recentPostsRaw.map((p: any) => ({
       id: p.id,
       title: p.title,
-      status: p.published ? "PUBLISHED" : "DRAFT",
+      status: p.status || (p.published ? "PUBLISHED" : "DRAFT"),
       date: p.createdAt ? new Date(p.createdAt).toLocaleDateString() : "Recent",
       slug: p.slug,
     })),
     charts: {
       trafficOverview: { labels, values },
-      engagementMetrics: { labels, likes, comments },
+      engagementMetrics: { labels, likes, shares },
       publishingTrend: last7DaysArticles,
     },
   };
