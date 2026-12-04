@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
+import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
+
+const isClinicWideStaff = (role?: string | null) =>
+  ["ADMIN", "SUPER_ADMIN", "STAFF", "STAFF_MEMBER"].includes(String(role || "").toUpperCase());
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -125,7 +129,7 @@ export const GET = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { assignedStaff: { userId: user.id } }),
       },
       include: {
         assignedStaff: { select: { user: { select: { name: true } } } },
@@ -145,7 +149,7 @@ export const GET = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { doctorId: user.id } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
       },
       select: baseSelect,
     });
@@ -177,7 +181,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
 
 export const PUT = withApiHandler(async (request, context) => {
   
@@ -215,13 +219,13 @@ export const PUT = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { assignedStaff: { userId: user.id } }),
       },
     });
 
     if (existingSb) {
       let updatedSb: any = existingSb;
-      if (status || date || time || (doctorId && user.role === "ADMIN")) {
+      if (status || date || time || (doctorId && isClinicWideStaff(user.role))) {
         const targetStatus =
           status || (date || time ? "RESCHEDULE_REQUESTED" : existingSb.status);
         updatedSb = await transitionServiceBookingStatus({
@@ -230,7 +234,7 @@ export const PUT = withApiHandler(async (request, context) => {
           toStatus: targetStatus,
           actorId: user.id,
           actorRole: user.role,
-          assignedStaffId: doctorId && user.role === "ADMIN" ? doctorId : undefined,
+          assignedStaffId: doctorId && isClinicWideStaff(user.role) ? doctorId : undefined,
           newDate: date,
           newStartTime: time ? String(time).slice(0, 5) : undefined,
         });
@@ -263,7 +267,7 @@ export const PUT = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { doctorId: user.id } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
       },
       select: { date: true },
     });
@@ -280,7 +284,7 @@ export const PUT = withApiHandler(async (request, context) => {
     if (service !== undefined) updateData.service = service;
     if (status !== undefined) updateData.status = status;
     if (userId) updateData.userId = userId;
-    if (doctorId && user.role === "ADMIN") updateData.doctorId = doctorId;
+    if (doctorId && isClinicWideStaff(user.role)) updateData.doctorId = doctorId;
 
     if (date || time) {
       const baseDate = new Date(existing.date);
@@ -317,7 +321,7 @@ export const PUT = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
 
 export const DELETE = withApiHandler(async (request, context) => {
   const authorizedCompanyId = context.companyId || context.user?.companyId;
@@ -350,7 +354,7 @@ export const DELETE = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { assignedStaff: { userId: user.id } }),
       },
       select: { id: true },
     });
@@ -376,7 +380,7 @@ export const DELETE = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(user.role !== "ADMIN" ? { doctorId: user.id } : {}),
+        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
       },
     });
 
@@ -409,4 +413,4 @@ export const DELETE = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAF

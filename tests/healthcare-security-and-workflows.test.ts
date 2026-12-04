@@ -179,6 +179,34 @@ async function runTests() {
     );
     assert.ok(healthProductsApi.includes("HEALTHCARE_STAFF_ROLES"));
     assert.ok(healthProductsApi.includes("resolveAuthorizedHealthcareCompany"));
+
+    // Newly secured appointments & inventory items routes
+    for (const rel of [
+      "app/api/admin/appointments/route.ts",
+      "app/api/admin/appointments/[id]/route.ts",
+      "app/api/admin/health-inventory/items/route.ts",
+      "app/api/admin/health-inventory/items/[id]/route.ts",
+      "app/api/admin/health-inventory/items/[id]/restock/route.ts",
+    ]) {
+      const content = fs.readFileSync(path.join(root, rel), "utf8");
+      assert.ok(content.includes("HEALTHCARE_STAFF_ROLES"), `${rel} must enforce HEALTHCARE_STAFF_ROLES`);
+    }
+
+    // Direct Prisma SSR loaders exist and older health-* pages no longer use fragile fetch(NEXT_PUBLIC_API_URL)
+    assert.ok(fs.existsSync(path.join(root, "lib/healthcare/server-loaders.ts")));
+    for (const rel of [
+      "app/admin/[slug]/health-patients/page.tsx",
+      "app/admin/[slug]/health-doctors/page.tsx",
+      "app/admin/[slug]/health-services/page.tsx",
+      "app/admin/[slug]/health-staff/page.tsx",
+      "app/admin/[slug]/health-appointments/page.tsx",
+      "app/admin/[slug]/health-billing/page.tsx",
+      "app/admin/[slug]/health-prescriptions/page.tsx",
+    ]) {
+      const content = fs.readFileSync(path.join(root, rel), "utf8");
+      assert.equal(content.includes("NEXT_PUBLIC_API_URL"), false, `${rel} must not use NEXT_PUBLIC_API_URL SSR fetch`);
+      assert.ok(content.includes("server-loaders"), `${rel} must use lib/healthcare/server-loaders`);
+    }
   }
 
   console.log("ALL HEALTHCARE SECURITY & WORKFLOW TESTS PASSED!");

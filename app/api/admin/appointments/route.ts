@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
+import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
+
+const isClinicWideStaff = (role?: string | null) =>
+  ["ADMIN", "SUPER_ADMIN", "STAFF", "STAFF_MEMBER"].includes(String(role || "").toUpperCase());
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -125,7 +129,7 @@ export const GET = withApiHandler(async (request, context) => {
 
   const where: any = { companyId };
 
-  if (user.role !== "ADMIN") {
+  if (!isClinicWideStaff(user.role)) {
     where.doctorId = user.id;
   }
 
@@ -147,7 +151,7 @@ export const GET = withApiHandler(async (request, context) => {
 
   try {
     const sbWhere: any = { companyId };
-    if (user.role !== "ADMIN") {
+    if (!isClinicWideStaff(user.role)) {
       sbWhere.assignedStaff = { userId: user.id };
     }
     if (filterStatus && filterStatus !== "All") {
@@ -216,7 +220,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
 
 export const POST = withApiHandler(async (request, context) => {
   const { user, companyId: authorizedCompanyId } = context;
@@ -237,7 +241,7 @@ export const POST = withApiHandler(async (request, context) => {
       return formatResponse(false, null, "Forbidden: Cross-tenant appointment creation denied", 403);
     }
 
-    if (user.role !== "ADMIN" && doctorId !== user.id) {
+    if (!isClinicWideStaff(user.role) && doctorId !== user.id) {
       return formatResponse(
         false,
         null,
@@ -258,14 +262,47 @@ export const POST = withApiHandler(async (request, context) => {
     }
 
     // P2-3 Adapter: Route new appointments into authoritative ServiceBooking
-    const [patientUser, staffProfile, consumer] = await Promise.all([
+    const [patientUser, staffProfile, consumer, doctorRecord, patientRecord] = await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, phone: true } }),
       prisma.staffProfile.findFirst({
         where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] },
         select: { id: true, user: { select: { name: true } } },
       }),
       prisma.consumer.findFirst({ where: { userId }, select: { id: true } }),
+      prisma.doctor.findFirst({
+        where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] },
+        select: { id: true, User: { select: { name: true } } },
+      }),
+      prisma.patient.findUnique({ where: { userId }, select: { id: true } }),
     ]);
+
+    if (doctorRecord || patientRecord) {
+      const createdAppointment = await prisma.appointment.create({
+        data: {
+          userId,
+          patientId: patientRecord?.id ?? null,
+          doctorId: doctorRecord?.id ?? null,
+          companyId,
+          date: appointmentDateTime,
+          status: status || "CONFIRMED",
+          service: service || "General Consultation",
+        },
+        select: baseSelect,
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:appointments:*`);
+        await cacheDel(`tenant:${companyId}:healthcare:*`);
+        await cacheDel(`admin:appointments:*`);
+      } catch (e) {}
+
+      return formatResponse(
+        true,
+        formatAppointmentData(createdAppointment),
+        "Appointment recorded successfully",
+        201,
+      );
+    }
 
     const { booking } = await createAuthoritativeServiceBooking({
       companyId,
@@ -321,4 +358,4 @@ export const POST = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: tr
