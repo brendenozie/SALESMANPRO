@@ -107,6 +107,18 @@ export default function EventCheckoutClient({
     mpesaPhone: session?.user?.phone || '',
   });
 
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    name: string;
+    discountType: string;
+    discountValue: number;
+    discountAmount: number;
+    finalAmount: number;
+  } | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+
   // Sync session details when loaded
   useEffect(() => {
     if (session?.user) {
@@ -125,6 +137,66 @@ export default function EventCheckoutClient({
     () => selectedTickets.reduce((sum, ticket) => sum + ticket.price * ticket.quantity, 0),
     [selectedTickets]
   );
+
+  const discountAmount = useMemo(() => {
+    if (!appliedPromo || totalAmount <= 0) return 0;
+    if (appliedPromo.discountType === 'PERCENTAGE') {
+      return Math.min(totalAmount, Math.round(((totalAmount * appliedPromo.discountValue) / 100) * 100) / 100);
+    }
+    return Math.min(totalAmount, appliedPromo.discountValue);
+  }, [appliedPromo, totalAmount]);
+
+  const finalAmount = useMemo(
+    () => Math.max(0, Math.round((totalAmount - discountAmount) * 100) / 100),
+    [totalAmount, discountAmount]
+  );
+
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code) return;
+    if (totalAmount <= 0) {
+      setPromoError('Select at least one paid ticket first.');
+      return;
+    }
+    setPromoLoading(true);
+    setPromoError(null);
+    try {
+      const res = await fetch('/api/events/validate-promo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId: event.id,
+          promoCode: code,
+          subtotal: totalAmount,
+          buyerEmail: buyer.email || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json?.data?.valid) {
+        setAppliedPromo(null);
+        setPromoError(json?.message || json?.data?.message || 'Invalid promo code.');
+        return;
+      }
+      setAppliedPromo({
+        code: json.data.code,
+        name: json.data.name,
+        discountType: json.data.discountType,
+        discountValue: json.data.discountValue,
+        discountAmount: json.data.discountAmount,
+        finalAmount: json.data.finalAmount,
+      });
+    } catch {
+      setPromoError('Unable to validate promo code right now.');
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError(null);
+  };
 
   // Updates ticket quantities and initializes or removes attendee fields dynamically
   const handleQuantityChange = (ticket: EventTicket, newQty: number) => {
@@ -255,16 +327,25 @@ export default function EventCheckoutClient({
           quantity: t.quantity,
           attendees: t.attendees,
         })),
-        totalAmount,
+        totalAmount: finalAmount,
+        promoCode: appliedPromo?.code || undefined,
         paymentMethod: payment.method,
         paymentData: {
           mpesaPhone: payment.mpesaPhone,
         },
       };
 
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
       const res = await fetch('/api/events/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify(payload),
       });
 
@@ -312,7 +393,7 @@ export default function EventCheckoutClient({
           </div>
           <div className="bg-slate-50 rounded-2xl px-5 py-3 border border-slate-100 w-full md:w-auto text-left md:text-right">
             <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Total Balance</p>
-            <p className="text-2xl font-black text-indigo-600">KES {totalAmount.toLocaleString()}</p>
+            <p className="text-2xl font-black text-indigo-600">KES {finalAmount.toLocaleString()}</p>
           </div>
         </header>
 
@@ -432,18 +513,70 @@ export default function EventCheckoutClient({
                 </div>
               )}
 
+              {/* Promo Code Input */}
+              <div className="pt-4 border-t border-slate-800 space-y-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Promo / Discount Code
+                </label>
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between bg-emerald-950/50 border border-emerald-700/60 rounded-xl px-3 py-2 text-xs">
+                    <div>
+                      <span className="font-bold text-emerald-400">{appliedPromo.code}</span>
+                      <span className="text-slate-300 ml-2">({appliedPromo.name})</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemovePromo}
+                      className="text-rose-400 hover:text-rose-300 font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value);
+                        if (promoError) setPromoError(null);
+                      }}
+                      placeholder="Enter promo code"
+                      className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      disabled={promoLoading || !promoInput.trim()}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition"
+                    >
+                      {promoLoading ? 'Checking...' : 'Apply'}
+                    </button>
+                  </div>
+                )}
+                {promoError && (
+                  <p className="text-xs text-rose-400">{promoError}</p>
+                )}
+              </div>
+
               <div className="pt-4 border-t border-slate-800 space-y-3">
                 <div className="flex justify-between text-sm text-slate-400">
                   <span>Subtotal</span>
                   <span>KES {totalAmount.toLocaleString()}</span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-400">
+                    <span>Promo Discount</span>
+                    <span>-KES {discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm text-slate-400">
                   <span>Fees / VAT</span>
                   <span className="text-emerald-400 font-medium">Free</span>
                 </div>
                 <div className="flex justify-between items-baseline pt-2 text-white">
                   <span className="font-bold text-base">Total Amount</span>
-                  <span className="text-2xl font-black text-indigo-400">KES {totalAmount.toLocaleString()}</span>
+                  <span className="text-2xl font-black text-indigo-400">KES {finalAmount.toLocaleString()}</span>
                 </div>
               </div>
             </div>

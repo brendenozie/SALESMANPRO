@@ -159,6 +159,20 @@ function run() {
     }
   });
 
+  check("Public checkout UI supports promo code validation & Idempotency-Key and cron releases expired orders", () => {
+    const validatePromo = read("app/api/events/validate-promo/route.ts");
+    assert(validatePromo.includes("validateAndPricePromoCode"), "validate-promo must call validateAndPricePromoCode");
+    const checkoutUi = read("app/site/[slug]/events/checkout/[eventId]/EventCheckoutClient.tsx");
+    assert(checkoutUi.includes("/api/events/validate-promo"), "EventCheckoutClient must call validate-promo");
+    assert(checkoutUi.includes("Idempotency-Key"), "EventCheckoutClient must send Idempotency-Key");
+    assert(checkoutUi.includes("promoCode: appliedPromo?.code"), "EventCheckoutClient must send applied promoCode");
+    const cronWorker = read("workers/cron-worker.ts");
+    assert(cronWorker.includes("releaseExpiredPendingEventPurchases"), "workers/cron-worker.ts must call releaseExpiredPendingEventPurchases");
+    assert(cronWorker.includes("cron:event_pending_expiry"), "workers/cron-worker.ts must guard EventPendingExpiry with distributed lock");
+    const vercelCfg = read("vercel.json");
+    assert(!vercelCfg.includes("/api/cron/events/reconcile-expired"), "vercel.json must not contain event cron");
+  });
+
   console.log(`\n=== Results: ${passed} passed, 0 failed ===`);
   process.exit(0);
 }

@@ -171,7 +171,7 @@ export async function releaseExpiredPendingEventPurchases(params?: {
     include: {
       ticket: { select: { id: true, quantitySold: true } },
     },
-    take: 100,
+    take: 50,
   });
 
   if (expired.length === 0) {
@@ -181,32 +181,36 @@ export async function releaseExpiredPendingEventPurchases(params?: {
   let expiredCount = 0;
   let releasedTickets = 0;
 
-  await prisma.$transaction(async (tx) => {
-    for (const p of expired) {
-      const claim = await tx.eventTicketPurchase.updateMany({
-        where: { id: p.id, paymentStatus: "PENDING" },
-        data: { paymentStatus: "CANCELLED" },
-      });
-
-      if (claim.count > 0) {
-        expiredCount++;
-        if (p.ticketId) {
-          const dec = Math.min(p.quantity, p.ticket?.quantitySold ?? p.quantity);
-          if (dec > 0) {
-            await tx.eventTicket.update({
-              where: { id: p.ticketId },
-              data: { quantitySold: { decrement: dec } },
-            });
-            releasedTickets += dec;
-          }
-        }
-        await tx.eventTicketAttendee.updateMany({
-          where: { purchaseId: p.id },
-          data: { checkInStatus: "CANCELLED" },
+  for (const p of expired) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const claim = await tx.eventTicketPurchase.updateMany({
+          where: { id: p.id, paymentStatus: "PENDING" },
+          data: { paymentStatus: "CANCELLED" },
         });
-      }
+
+        if (claim.count > 0) {
+          expiredCount++;
+          if (p.ticketId) {
+            const dec = Math.min(p.quantity, p.ticket?.quantitySold ?? p.quantity);
+            if (dec > 0) {
+              await tx.eventTicket.update({
+                where: { id: p.ticketId },
+                data: { quantitySold: { decrement: dec } },
+              });
+              releasedTickets += dec;
+            }
+          }
+          await tx.eventTicketAttendee.updateMany({
+            where: { purchaseId: p.id },
+            data: { checkInStatus: "CANCELLED" },
+          });
+        }
+      });
+    } catch (err: any) {
+      console.warn(`[EventPaymentReconciliation] Failed to expire purchase ${p.id}:`, err?.message || err);
     }
-  });
+  }
 
   return { expiredCount, releasedTickets };
 }

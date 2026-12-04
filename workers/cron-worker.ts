@@ -21,12 +21,14 @@ import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingRemi
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
 import { dispatchExpiringMembershipReminders } from "../server/services/fitnessService";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
+import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
 import prisma from "../server/db/prismadb";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
 
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BENEFIT_EXPIRY_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
+const EVENT_PENDING_EXPIRY_INTERVAL_MS = 15 * 60_000; // Every 15 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
@@ -39,6 +41,7 @@ const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
 let isRunning = true;
 let lastBlogPublishAt = 0;
 let lastBenefitExpiryAt = 0;
+let lastEventPendingExpiryAt = 0;
 let lastBookingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
@@ -92,6 +95,20 @@ async function runTick(): Promise<void> {
       ) {
         console.log(
           `[CronWorker] BenefitExpirationSweep: releasedReservations=${report.releasedReservations}, expiredProgrammes=${report.expiredProgrammes}, expiredCoupons=${report.expiredCoupons}, expiredAwards=${report.expiredAwards}`
+        );
+      }
+    });
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastEventPendingExpiryAt >= EVENT_PENDING_EXPIRY_INTERVAL_MS) {
+    lastEventPendingExpiryAt = now;
+    await runWithLock("cron:event_pending_expiry", 240, "EventPendingExpiry", async () => {
+      const res = await releaseExpiredPendingEventPurchases({ maxAgeMinutes: 30 });
+      if (res.expiredCount > 0 || res.releasedTickets > 0) {
+        console.log(
+          `[CronWorker] EventPendingExpiry: expiredOrders=${res.expiredCount}, releasedTickets=${res.releasedTickets}`
         );
       }
     });
@@ -170,7 +187,7 @@ export async function startCronLoop(): Promise<void> {
   isRunning = true;
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-    `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
+    `   Schedules: BlogPublish=5m | BenefitExpiry=5m | EventPendingExpiry=15m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
   );
 
   await runTick();
