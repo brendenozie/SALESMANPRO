@@ -143,7 +143,7 @@ export async function getClinicStaff(companyId: string) {
 
   return staff.map((s) => ({
     id: s.id,
-    userId: s.userId,
+    userId: s.userId || "",
     name: s.user?.name || "N/A",
     email: s.user?.email || "",
     phone: s.user?.phone || undefined,

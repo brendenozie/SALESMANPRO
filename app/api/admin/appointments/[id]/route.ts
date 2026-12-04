@@ -413,4 +413,4 @@ export const DELETE = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAF
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });

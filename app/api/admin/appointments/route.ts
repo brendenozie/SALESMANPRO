@@ -358,4 +358,4 @@ export const POST = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: tr
+}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
