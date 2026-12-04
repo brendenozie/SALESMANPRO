@@ -75,11 +75,11 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 md:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-6 md:p-8 text-slate-900 dark:text-zinc-100 transition-colors">
       <motion.h1
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="text-3xl font-extrabold text-gray-900 mb-8"
+        className="text-3xl font-extrabold text-slate-900 dark:text-white mb-8"
       >
         Travel Agency Settings
       </motion.h1>
@@ -87,19 +87,19 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-2xl bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8"
+        className="max-w-2xl bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-slate-200 dark:border-zinc-800 p-6 md:p-8"
       >
-        <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
-          <GlobeAltIcon className="h-6 w-6 text-indigo-600" />
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center space-x-2">
+          <GlobeAltIcon className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
           <span>General Business &amp; Currency Settings</span>
         </h2>
 
         {loading ? (
-          <p className="text-sm text-gray-500">Loading settings...</p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400">Loading settings...</p>
         ) : (
           <form onSubmit={handleSaveGeneralSettings} className="space-y-5">
             <div>
-              <label htmlFor="siteName" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="siteName" className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                 Agency / Store Name
               </label>
               <input
@@ -108,13 +108,13 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
                 required
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="mt-1 block w-full border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="contactEmail" className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Contact Email
                 </label>
                 <input
@@ -122,12 +122,12 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
                   id="contactEmail"
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
-                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="mt-1 block w-full border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
               <div>
-                <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="contactPhone" className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Contact Phone / WhatsApp
                 </label>
                 <input
@@ -135,14 +135,14 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
                   id="contactPhone"
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
-                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="mt-1 block w-full border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="address" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="address" className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Operating Location / Address
                 </label>
                 <input
@@ -150,19 +150,19 @@ export default function AdminSettingsClient({ companyId }: AdminSettingsClientPr
                   id="address"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="mt-1 block w-full border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
               <div>
-                <label htmlFor="currency" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="currency" className="block text-sm font-medium text-slate-700 dark:text-zinc-300">
                   Default Currency
                 </label>
                 <select
                   id="currency"
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="mt-1 block w-full border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="KES">KES (Kenyan Shilling)</option>
                   <option value="USD">USD (US Dollar)</option>

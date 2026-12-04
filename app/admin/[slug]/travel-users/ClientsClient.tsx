@@ -71,7 +71,7 @@ const ClientCard = ({ client, onEdit, onDelete }: { client: ClientData; onEdit: 
 
   return (
     <motion.div
-      className="bg-gray-800/60 backdrop-blur-md p-6 rounded-3xl shadow-xl flex flex-col relative border border-gray-700 transition-all duration-300"
+      className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm flex flex-col relative border border-slate-200 dark:border-zinc-800 transition-all duration-300"
       variants={clientCardVariants}
       whileHover="hover"
       initial="hidden"
@@ -246,7 +246,8 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
     try {
       const response = await fetch(`${apiBaseUrl}/admin/travel-users/${clientToDelete.id}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
       });
 
       if (!response.ok) {
@@ -266,28 +267,28 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-950 to-gray-900 p-8 text-white font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-6 sm:p-8 text-slate-900 dark:text-zinc-100 font-sans transition-colors">
       <motion.h1
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="text-5xl md:text-6xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 mb-6 drop-shadow-lg"
+        className="text-3xl sm:text-4xl font-extrabold text-center text-slate-900 dark:text-white mb-4"
       >
-        Manage Memberships
+        Travel Clients &amp; Travelers
       </motion.h1>
 
-      <p className="text-center text-gray-400 mb-12 max-w-2xl mx-auto">
-        Oversee all your members, track their status, and manage their membership details.
+      <p className="text-center text-slate-500 dark:text-zinc-400 mb-10 max-w-2xl mx-auto text-sm">
+        Oversee your travel agency clients, track their status, and manage traveler profiles.
       </p>
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.2 }}
-        className="bg-gray-800/50 backdrop-blur-md rounded-3xl shadow-2xl p-8 mb-12 border border-gray-700"
+        className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm p-6 sm:p-8 mb-12 border border-slate-200 dark:border-zinc-800"
       >
         <div className="flex flex-col md:flex-row justify-between items-center mb-8">
-          <h2 className="text-3xl font-bold text-white mb-4 md:mb-0">All Members</h2>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4 md:mb-0">All Travelers</h2>
           <motion.button
             onClick={openAddModal}
             className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg hover:from-cyan-600 hover:to-blue-700 transition-all duration-300 transform hover:scale-105"
@@ -316,8 +317,8 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         )}
 
         {!loading && !error && clients.length === 0 ? (
-          <div className="text-center py-20 bg-gray-700/30 rounded-2xl border border-gray-600">
-            <p className="text-xl text-gray-400">No members found. Start by adding one! 🤸</p>
+          <div className="text-center py-16 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200 dark:border-zinc-700">
+            <p className="text-base text-slate-500 dark:text-zinc-400">No travelers found. Start by adding a client.</p>
           </div>
         ) : (
           <motion.div

@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
-export default async function LegacyTravelBlogRedirect({
-  params,
-}: {
-  params: Promise<{ slug?: string }>;
-}) {
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export default async function TravelBlogRedirectPage({ params }: PageProps) {
   const { slug } = await params;
-  redirect(`/admin/${slug || ""}/blogs`);
+  redirect(`/admin/${slug}/blogs`);
 }

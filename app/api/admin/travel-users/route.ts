@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -15,12 +15,12 @@ const portalPayloadSchema = z.object({}).passthrough();
 const formatDate = (date: Date | null) => (date ? date.toISOString().split("T")[0] : "N/A");
 
 // GET /api/admin/[adminSlug]/clients
-async function handleGET(request: Request) {
+async function handleGET(_request: Request, context: HandlerContext) {
+  const companyId = context.companyId;
 
 
 
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
   try {
@@ -32,13 +32,8 @@ async function handleGET(request: Request) {
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) { }
 
-    const company = await prisma.company.findUnique({
-      where: { id: companyId },
-      select: { id: true },
-    });
-
     const clients = await prisma.client.findMany({
-      where: { companyId: company.id },
+      where: { companyId },
       take: 100,
       include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       orderBy: { joinDate: "desc" },

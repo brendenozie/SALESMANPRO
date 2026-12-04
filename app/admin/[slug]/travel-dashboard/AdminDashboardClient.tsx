@@ -1,16 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import {
-  QuestionMarkCircleIcon,
-  UsersIcon,
-  CalendarDaysIcon,
-  GlobeAltIcon,
-  CurrencyDollarIcon,
-  BriefcaseIcon,
-} from '@heroicons/react/24/solid';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from "react";
+import TravelDashboardClient from "@/components/admin/TravelDashboardClient";
+import type { TravelDashboardData } from "@/lib/multi-vertical-dashboard-service";
 
 interface AdminDashboardClientProps {
   slug: string;
@@ -18,35 +10,29 @@ interface AdminDashboardClientProps {
 }
 
 export default function AdminDashboardClient({ slug }: AdminDashboardClientProps) {
-  const adminSlug = slug;
+  const [data, setData] = useState<TravelDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [statsData, setStatsData] = useState({
-    currency: 'KES',
-    totalDestinations: 0,
-    totalBookings: 0,
-    monthlyRevenue: 0,
-    grossBookingValue: 0,
-    amountCollected: 0,
-    outstandingBalance: 0,
-    totalRefunds: 0,
-    activeTourGuides: 0,
-    upcomingTours: 0,
-  });
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/admin/dashboard/travel/${slug}`, {
-          credentials: 'include',
+        const res = await fetch(`/api/admin/dashboard/travel/${encodeURIComponent(slug)}`, {
+          credentials: "include",
         });
         const json = await res.json();
-        if (!cancelled && json?.success && json?.data?.stats) {
-          setStatsData(json.data.stats);
+        if (!res.ok || !json?.success || !json?.data) {
+          throw new Error(json?.message || "Failed to load travel dashboard");
         }
-      } catch (err) {
-        console.error('Failed to load travel dashboard stats:', err);
+        if (!cancelled) {
+          setData(json.data);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err?.message || "Could not load travel dashboard");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -56,92 +42,37 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
     };
   }, [slug]);
 
-  const currency = statsData.currency || 'KES';
-  const stats = [
-    {
-      id: 1,
-      name: 'Total Bookings',
-      value: loading ? '...' : statsData.totalBookings.toLocaleString(),
-      icon: CalendarDaysIcon,
-      color: 'text-blue-500',
-    },
-    {
-      id: 2,
-      name: 'Amount Collected',
-      value: loading ? '...' : `${currency} ${Number(statsData.amountCollected || 0).toLocaleString()}`,
-      icon: CurrencyDollarIcon,
-      color: 'text-green-500',
-    },
-    {
-      id: 3,
-      name: 'Outstanding Balance',
-      value: loading ? '...' : `${currency} ${Number(statsData.outstandingBalance || 0).toLocaleString()}`,
-      icon: CurrencyDollarIcon,
-      color: 'text-amber-500',
-    },
-    {
-      id: 4,
-      name: 'Upcoming Tours',
-      value: loading ? '...' : statsData.upcomingTours.toLocaleString(),
-      icon: BriefcaseIcon,
-      color: 'text-purple-500',
-    },
-  ];
-
-  const quickLinks = [
-    { label: 'Manage Bookings', href: `/admin/${adminSlug}/travel-bookings`, icon: CalendarDaysIcon },
-    { label: 'Tour Packages', href: `/admin/${adminSlug}/travel-packages`, icon: BriefcaseIcon },
-    { label: 'Destinations', href: `/admin/${adminSlug}/travel-destinations`, icon: GlobeAltIcon },
-    { label: 'View Inquiries', href: `/admin/${adminSlug}/inquiries`, icon: QuestionMarkCircleIcon },
-    { label: 'Travel Users', href: `/admin/${adminSlug}/travel-users`, icon: UsersIcon },
-  ];
-
-  return (
-    <div className="min-h-screen bg-gray-100 p-8">
-      <motion.h1
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="text-3xl font-extrabold text-gray-900 mb-8"
-      >
-        Travel &amp; Tourism Dashboard
-      </motion.h1>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-        {stats.map((stat) => (
-          <motion.div
-            key={stat.id}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3, delay: stat.id * 0.05 }}
-            className="bg-white rounded-xl shadow-md p-6 flex items-center space-x-4"
-          >
-            <div className="p-3 rounded-full bg-slate-100">
-              <stat.icon className={`h-7 w-7 ${stat.color}`} />
-            </div>
-            <div>
-              <p className="text-gray-500 text-sm font-medium">{stat.name}</p>
-              <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <h2 className="text-lg font-bold text-gray-900 mb-4">Quick Operations</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {quickLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 transition-colors"
-            >
-              <link.icon className="h-5 w-5 text-indigo-600 shrink-0" />
-              <span className="font-semibold text-sm text-slate-800">{link.label}</span>
-            </Link>
-          ))}
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-6 sm:p-8">
+        <div className="max-w-7xl mx-auto space-y-6 animate-pulse">
+          <div className="h-10 w-64 bg-slate-200 dark:bg-zinc-800 rounded-xl" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-32 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="h-72 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800" />
+            <div className="h-72 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800" />
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-8 flex items-center justify-center">
+        <div className="max-w-md w-full bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-6 text-center">
+          <p className="text-base font-bold text-rose-600 dark:text-rose-400">
+            Unable to load Travel Dashboard
+          </p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <TravelDashboardClient slug={slug} {...(data || {})} />;
 }

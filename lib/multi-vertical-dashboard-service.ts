@@ -3246,85 +3246,608 @@ export async function getPortfolioDashboardData(companyId: string) {
 // -------------------------------------------------------------
 // 23. TRAVEL & TOURISM DATA
 // -------------------------------------------------------------
-export async function getTravelDashboardData(companyId: string) {
+export type TravelDashboardRange = "7d" | "30d" | "90d" | "all";
+
+export interface TravelDashboardAlert {
+  id: string;
+  severity: "warning" | "info" | "critical";
+  title: string;
+  description: string;
+  href: string;
+  count?: number;
+}
+
+export interface TravelDashboardData {
+  range: TravelDashboardRange;
+  stats: {
+    currency: string;
+    totalDestinations: number;
+    publishedDestinations: number;
+    totalPackages: number;
+    activePackages: number;
+    draftPackages: number;
+    totalBookings: number;
+    confirmedBookings: number;
+    pendingBookings: number;
+    cancelledBookings: number;
+    completedBookings: number;
+    grossBookingValue: number;
+    amountCollected: number;
+    monthlyRevenue: number;
+    outstandingBalance: number;
+    pendingPaymentsCount: number;
+    totalRefunds: number;
+    refundedCount: number;
+    averageBookingValue: number;
+    activeTourGuides: number;
+    upcomingTours: number;
+    upcomingDeparturesCount: number;
+    openInquiriesCount: number;
+    activePromotionsCount: number;
+    averageRating: number;
+    totalReviews: number;
+    repeatCustomersCount: number;
+  };
+  bookingTrend: {
+    labels: string[];
+    bookings: number[];
+    revenue: number[];
+  };
+  revenueByDestination: {
+    labels: string[];
+    values: number[];
+  };
+  paymentMethods: {
+    method: string;
+    amount: number;
+    count: number;
+  }[];
+  tours: {
+    id: string;
+    bookingRef: string;
+    title: string;
+    date: string;
+    location: string;
+    status: string;
+    travelersCount: number;
+  }[];
+  upcomingDepartures: {
+    id: string;
+    tourPackageId: string;
+    packageName: string;
+    departureDate: string;
+    returnDate: string | null;
+    totalCapacity: number;
+    bookedSeats: number;
+    remainingSeats: number;
+    status: string;
+    guideName: string | null;
+  }[];
+  recentBookings: {
+    id: string;
+    bookingRef: string;
+    title: string;
+    customerName: string;
+    customerEmail: string;
+    tourPackageName: string;
+    destinationName: string;
+    startDate: string;
+    totalPrice: number;
+    amountPaid: number;
+    balanceDue: number;
+    status: string;
+    paymentStatus: string;
+    adultsCount: number;
+    childrenCount: number;
+  }[];
+  popularPackages: {
+    id: string;
+    name: string;
+    bookingsCount: number;
+    revenue: number;
+    price: number;
+    status: string;
+  }[];
+  recentReviews: {
+    id: string;
+    authorName: string;
+    rating: number;
+    title: string | null;
+    body: string;
+    packageName: string;
+    createdAt: string;
+  }[];
+  recentInquiries: {
+    id: string;
+    clientName: string;
+    clientEmail: string;
+    message: string;
+    status: string;
+    receivedAt: string;
+  }[];
+  alerts: TravelDashboardAlert[];
+}
+
+const TRAVEL_BOOKING_TYPES = [
+  "TOUR_PACKAGE_BOOKING",
+  "CUSTOM_TRIP_BOOKING",
+  "ACCOMMODATION_BOOKING",
+  "FLIGHT_BOOKING",
+  "OTHER_TRAVEL_SERVICE",
+] as const;
+
+export async function getTravelDashboardData(
+  companyId: string,
+  range: TravelDashboardRange = "30d",
+): Promise<TravelDashboardData> {
   const now = new Date();
   const monthStart = getMonthStart(now);
+  const rangeStart =
+    range === "7d"
+      ? new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+      : range === "30d"
+        ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+        : range === "90d"
+          ? new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
+          : null;
+
   const travelExpertise = [
-    "SAFARIS",
-    "BEACH_HOLIDAYS",
-    "MOUNTAIN_TREKKING",
-    "CULTURAL_TOURS",
+    "ADVENTURE_TRAVEL",
+    "FAMILY_VACATIONS",
     "LUXURY_TRAVEL",
-    "ADVENTURE_TOURS",
+    "ECOTOURISM",
+    "CRUISES",
+    "CULTURAL_TOURS",
     "HONEYMOONS",
   ];
+
+  const baseBookingWhere: any = {
+    companyId,
+    bookingType: { in: [...TRAVEL_BOOKING_TYPES] },
+  };
+  const rangeBookingWhere: any = rangeStart
+    ? { ...baseBookingWhere, createdAt: { gte: rangeStart } }
+    : baseBookingWhere;
 
   const [
     companyRecord,
     totalDestinations,
-    totalBookings,
-    revenueData,
-    financialSummary,
+    publishedDestinations,
+    totalPackages,
+    activePackages,
+    draftPackages,
+    allBookingsInRange,
+    monthlyCollectedAgg,
     activeTourGuides,
-    upcomingToursCount,
+    upcomingDeparturesRaw,
     upcomingToursList,
+    openInquiriesCount,
+    recentInquiriesRaw,
+    activePromotionsCount,
+    reviewsAgg,
+    recentReviewsRaw,
   ] = await Promise.all([
-    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).catch(() => null),
+    prisma.company
+      .findUnique({
+        where: { id: companyId },
+        select: { currency: true, settings: { select: { currency: true } } },
+      })
+      .catch(() => null),
     prisma.destination.count({ where: { companyId } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId } }).catch(() => 0),
-    prisma.booking.aggregate({
-      _sum: { amountPaid: true, totalPrice: true },
-      where: { companyId, createdAt: { gte: monthStart }, status: { in: ["CONFIRMED", "COMPLETED"] } },
-    }).catch(() => ({ _sum: { amountPaid: 0, totalPrice: 0 } })),
-    prisma.booking.aggregate({
-      _sum: { totalPrice: true, amountPaid: true, balanceDue: true, refundAmount: true },
-      where: { companyId, status: { not: "CANCELLED" } },
-    }).catch(() => ({ _sum: { totalPrice: 0, amountPaid: 0, balanceDue: 0, refundAmount: 0 } })),
-    prisma.expert.count({
-      where: { companyId, status: "ACTIVE", expertise: { hasSome: travelExpertise as any } },
-    }).catch(() => 0),
-    prisma.booking.count({
-      where: { companyId, startDate: { gte: now }, status: "CONFIRMED" },
-    }).catch(() => 0),
-    prisma.booking.findMany({
-      where: { companyId, startDate: { gte: now }, status: "CONFIRMED" },
-      take: 3,
-      orderBy: { startDate: "asc" },
-      select: { id: true, title: true, startDate: true, destination: { select: { name: true } } },
-    }).catch(() => []),
+    prisma.destination.count({ where: { companyId, published: true } }).catch(() => 0),
+    prisma.tourPackage.count({ where: { companyId } }).catch(() => 0),
+    prisma.tourPackage
+      .count({ where: { companyId, status: { in: ["ACTIVE", "FEATURED"] } } })
+      .catch(() => 0),
+    prisma.tourPackage.count({ where: { companyId, status: "DRAFT" } }).catch(() => 0),
+    prisma.booking
+      .findMany({
+        where: rangeBookingWhere,
+        take: 500,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          bookingRef: true,
+          title: true,
+          status: true,
+          paymentStatus: true,
+          paymentMethod: true,
+          totalPrice: true,
+          amountPaid: true,
+          balanceDue: true,
+          refundAmount: true,
+          adultsCount: true,
+          childrenCount: true,
+          startDate: true,
+          createdAt: true,
+          contactName: true,
+          contactEmail: true,
+          clientId: true,
+          consumerId: true,
+          tourPackageId: true,
+          destinationId: true,
+          client: { select: { user: { select: { name: true, email: true } } } },
+          consumer: { select: { user: { select: { name: true, email: true } } } },
+          tourPackage: { select: { id: true, name: true, price: true, status: true } },
+          destination: { select: { id: true, name: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.booking
+      .aggregate({
+        _sum: { amountPaid: true },
+        where: {
+          ...baseBookingWhere,
+          createdAt: { gte: monthStart },
+          status: { not: "CANCELLED" },
+        },
+      })
+      .catch(() => ({ _sum: { amountPaid: 0 } })),
+    prisma.expert
+      .count({
+        where: { companyId, status: "ACTIVE", expertise: { hasSome: travelExpertise as any } },
+      })
+      .catch(() => 0),
+    prisma.tourDeparture
+      .findMany({
+        where: {
+          companyId,
+          departureDate: { gte: now },
+          status: { in: ["OPEN", "FULL"] },
+        },
+        take: 10,
+        orderBy: { departureDate: "asc" },
+        include: { tourPackage: { select: { id: true, name: true } } },
+      })
+      .catch(() => []),
+    prisma.booking
+      .findMany({
+        where: { ...baseBookingWhere, startDate: { gte: now }, status: "CONFIRMED" },
+        take: 6,
+        orderBy: { startDate: "asc" },
+        select: {
+          id: true,
+          bookingRef: true,
+          title: true,
+          status: true,
+          startDate: true,
+          adultsCount: true,
+          childrenCount: true,
+          destination: { select: { name: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.inquiry
+      .count({ where: { companyId, status: { in: ["New", "Read"] } } })
+      .catch(() => 0),
+    prisma.inquiry
+      .findMany({
+        where: { companyId, status: { in: ["New", "Read"] } },
+        take: 5,
+        orderBy: { receivedAt: "desc" },
+        select: {
+          id: true,
+          clientName: true,
+          clientEmail: true,
+          message: true,
+          status: true,
+          receivedAt: true,
+        },
+      })
+      .catch(() => []),
+    prisma.promotionDiscount
+      .count({ where: { companyId, status: "ACTIVE" } })
+      .catch(() => 0),
+    prisma.tourReview
+      .aggregate({
+        where: { companyId, status: "PUBLISHED" },
+        _avg: { rating: true },
+        _count: { rating: true },
+      })
+      .catch(() => ({ _avg: { rating: 0 }, _count: { rating: 0 } })),
+    prisma.tourReview
+      .findMany({
+        where: { companyId, status: "PUBLISHED" },
+        take: 5,
+        orderBy: { createdAt: "desc" },
+        include: { tourPackage: { select: { name: true } } },
+      })
+      .catch(() => []),
   ]);
 
-  const monthlyRevenue = revenueData._sum?.amountPaid || revenueData._sum?.totalPrice || 0;
-  const grossBookingValue = financialSummary._sum?.totalPrice || 0;
-  const amountCollected = financialSummary._sum?.amountPaid || 0;
-  const outstandingBalance =
-    financialSummary._sum?.balanceDue ?? Math.max(0, grossBookingValue - amountCollected);
-  const totalRefunds = financialSummary._sum?.refundAmount || 0;
+  const currency = companyRecord?.settings?.currency || companyRecord?.currency || "KES";
+
+  let confirmedBookings = 0;
+  let pendingBookings = 0;
+  let cancelledBookings = 0;
+  let completedBookings = 0;
+  let grossBookingValue = 0;
+  let amountCollected = 0;
+  let outstandingBalance = 0;
+  let pendingPaymentsCount = 0;
+  let totalRefunds = 0;
+  let refundedCount = 0;
+
+  const paymentMethodMap = new Map<string, { amount: number; count: number }>();
+  const destinationRevenueMap = new Map<string, number>();
+  const packagePerfMap = new Map<
+    string,
+    { id: string; name: string; bookingsCount: number; revenue: number; price: number; status: string }
+  >();
+  const customerBookingCounts = new Map<string, number>();
+
+  for (const b of allBookingsInRange) {
+    if (b.status === "CONFIRMED") confirmedBookings++;
+    else if (b.status === "PENDING") pendingBookings++;
+    else if (b.status === "CANCELLED") cancelledBookings++;
+    else if (b.status === "COMPLETED") completedBookings++;
+
+    const refund = Number(b.refundAmount || 0);
+    if (refund > 0 || b.paymentStatus === "REFUNDED" || b.paymentStatus === "PARTIALLY_REFUNDED") {
+      totalRefunds += refund;
+      refundedCount++;
+    }
+
+    const customerKey = b.clientId || b.consumerId || b.contactEmail || b.id;
+    customerBookingCounts.set(customerKey, (customerBookingCounts.get(customerKey) || 0) + 1);
+
+    if (b.status !== "CANCELLED") {
+      const total = Number(b.totalPrice || 0);
+      const paid = Number(b.amountPaid || 0);
+      const balance = b.balanceDue !== null && b.balanceDue !== undefined ? Number(b.balanceDue) : Math.max(0, total - paid);
+
+      grossBookingValue += total;
+      amountCollected += paid;
+      outstandingBalance += balance;
+
+      if (balance > 0 || b.paymentStatus === "UNPAID" || b.paymentStatus === "PARTIALLY_PAID") {
+        pendingPaymentsCount++;
+      }
+
+      if (paid > 0) {
+        const method = b.paymentMethod || "OTHER";
+        const prev = paymentMethodMap.get(method) || { amount: 0, count: 0 };
+        paymentMethodMap.set(method, { amount: prev.amount + paid, count: prev.count + 1 });
+      }
+
+      if (b.destination?.name) {
+        destinationRevenueMap.set(
+          b.destination.name,
+          (destinationRevenueMap.get(b.destination.name) || 0) + (paid > 0 ? paid : total),
+        );
+      }
+
+      if (b.tourPackage) {
+        const existing = packagePerfMap.get(b.tourPackage.id) || {
+          id: b.tourPackage.id,
+          name: b.tourPackage.name,
+          bookingsCount: 0,
+          revenue: 0,
+          price: b.tourPackage.price,
+          status: b.tourPackage.status,
+        };
+        existing.bookingsCount += 1;
+        existing.revenue += paid > 0 ? paid : total;
+        packagePerfMap.set(b.tourPackage.id, existing);
+      }
+    }
+  }
+
+  const nonCancelledCount = allBookingsInRange.length - cancelledBookings;
+  const averageBookingValue = nonCancelledCount > 0 ? grossBookingValue / nonCancelledCount : 0;
+  const monthlyRevenue = Number(monthlyCollectedAgg._sum?.amountPaid || 0);
+  const repeatCustomersCount = Array.from(customerBookingCounts.values()).filter((c) => c > 1).length;
+
+  // Build trend buckets (7 days for 7d, 10 buckets for 30d/90d/all)
+  const bucketCount = range === "7d" ? 7 : 10;
+  const effectiveStart =
+    rangeStart ||
+    (allBookingsInRange.length > 0
+      ? new Date(allBookingsInRange[allBookingsInRange.length - 1].createdAt)
+      : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000));
+  const totalMs = Math.max(24 * 60 * 60 * 1000, now.getTime() - effectiveStart.getTime());
+  const stepMs = totalMs / bucketCount;
+
+  const trendLabels: string[] = [];
+  const trendBookings = new Array<number>(bucketCount).fill(0);
+  const trendRevenue = new Array<number>(bucketCount).fill(0);
+
+  for (let i = 0; i < bucketCount; i++) {
+    const bucketDate = new Date(effectiveStart.getTime() + stepMs * (i + 0.5));
+    trendLabels.push(
+      bucketDate.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      }),
+    );
+  }
+
+  for (const b of allBookingsInRange) {
+    const t = new Date(b.createdAt).getTime();
+    const idx = Math.min(
+      bucketCount - 1,
+      Math.max(0, Math.floor((t - effectiveStart.getTime()) / stepMs)),
+    );
+    trendBookings[idx] += 1;
+    if (b.status !== "CANCELLED") {
+      trendRevenue[idx] += Number(b.amountPaid || 0);
+    }
+  }
+
+  const topDestinations = Array.from(destinationRevenueMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+
+  const upcomingDepartures = upcomingDeparturesRaw.map((d) => ({
+    id: d.id,
+    tourPackageId: d.tourPackageId,
+    packageName: d.tourPackage?.name || "Tour Package",
+    departureDate: d.departureDate.toISOString(),
+    returnDate: d.returnDate ? d.returnDate.toISOString() : null,
+    totalCapacity: d.totalCapacity,
+    bookedSeats: d.bookedSeats,
+    remainingSeats: Math.max(0, d.totalCapacity - d.bookedSeats),
+    status: d.status,
+    guideName: d.guideName || null,
+  }));
+
+  const lowCapacityCount = upcomingDepartures.filter(
+    (d) => d.status === "FULL" || d.remainingSeats <= 3,
+  ).length;
+
+  const alerts: TravelDashboardAlert[] = [];
+  if (pendingBookings > 0) {
+    alerts.push({
+      id: "pending-bookings",
+      severity: "warning",
+      title: `${pendingBookings} booking${pendingBookings === 1 ? "" : "s"} awaiting confirmation`,
+      description: "Review and confirm pending traveler reservations to lock in capacity.",
+      href: "travel-bookings",
+      count: pendingBookings,
+    });
+  }
+  if (pendingPaymentsCount > 0 && outstandingBalance > 0) {
+    alerts.push({
+      id: "outstanding-payments",
+      severity: "warning",
+      title: `${currency} ${outstandingBalance.toLocaleString()} outstanding across ${pendingPaymentsCount} booking${pendingPaymentsCount === 1 ? "" : "s"}`,
+      description: "Follow up on deposits or record offline payments.",
+      href: "travel-bookings",
+      count: pendingPaymentsCount,
+    });
+  }
+  if (lowCapacityCount > 0) {
+    alerts.push({
+      id: "low-capacity-departures",
+      severity: "info",
+      title: `${lowCapacityCount} upcoming departure${lowCapacityCount === 1 ? "" : "s"} near or at full capacity`,
+      description: "Consider adding extra departure dates or increasing group capacity.",
+      href: "travel-packages",
+      count: lowCapacityCount,
+    });
+  }
+  if (openInquiriesCount > 0) {
+    alerts.push({
+      id: "open-inquiries",
+      severity: "info",
+      title: `${openInquiriesCount} open customer inquir${openInquiriesCount === 1 ? "y" : "ies"}`,
+      description: "Respond to traveler questions and custom trip requests.",
+      href: "inquiries",
+      count: openInquiriesCount,
+    });
+  }
+  if (draftPackages > 0) {
+    alerts.push({
+      id: "draft-packages",
+      severity: "info",
+      title: `${draftPackages} draft tour package${draftPackages === 1 ? "" : "s"} unpublished`,
+      description: "Complete details and publish to make them bookable on your storefront.",
+      href: "travel-packages",
+      count: draftPackages,
+    });
+  }
 
   return {
+    range,
     stats: {
-      currency: companyRecord?.currency || "USD",
+      currency,
       totalDestinations,
-      totalBookings,
-      monthlyRevenue,
+      publishedDestinations,
+      totalPackages,
+      activePackages,
+      draftPackages,
+      totalBookings: allBookingsInRange.length,
+      confirmedBookings,
+      pendingBookings,
+      cancelledBookings,
+      completedBookings,
       grossBookingValue,
       amountCollected,
+      monthlyRevenue,
       outstandingBalance,
+      pendingPaymentsCount,
       totalRefunds,
+      refundedCount,
+      averageBookingValue,
       activeTourGuides,
-      upcomingTours: upcomingToursCount,
+      upcomingTours: upcomingToursList.length,
+      upcomingDeparturesCount: upcomingDepartures.length,
+      openInquiriesCount,
+      activePromotionsCount,
+      averageRating: Number(reviewsAgg._avg?.rating || 0),
+      totalReviews: Number(reviewsAgg._count?.rating || 0),
+      repeatCustomersCount,
     },
+    bookingTrend: {
+      labels: trendLabels,
+      bookings: trendBookings,
+      revenue: trendRevenue,
+    },
+    revenueByDestination: {
+      labels: topDestinations.map(([name]) => name),
+      values: topDestinations.map(([, val]) => Math.round(val)),
+    },
+    paymentMethods: Array.from(paymentMethodMap.entries()).map(([method, info]) => ({
+      method,
+      amount: info.amount,
+      count: info.count,
+    })),
     tours: upcomingToursList.map((tour) => ({
       id: tour.id,
+      bookingRef: tour.bookingRef || `TRV-${tour.id.slice(-6).toUpperCase()}`,
       title: tour.title || "Untitled Tour",
       date:
         tour.startDate?.toLocaleDateString("en-US", {
           year: "numeric",
-          month: "long",
+          month: "short",
           day: "numeric",
         }) || "N/A",
       location: tour.destination?.name || "Multiple Locations",
+      status: tour.status,
+      travelersCount: (tour.adultsCount ?? 1) + (tour.childrenCount ?? 0),
     })),
+    upcomingDepartures,
+    recentBookings: allBookingsInRange.slice(0, 8).map((b) => ({
+      id: b.id,
+      bookingRef: b.bookingRef || `TRV-${b.id.slice(-6).toUpperCase()}`,
+      title: b.title || b.tourPackage?.name || "Travel Booking",
+      customerName: b.contactName || b.client?.user?.name || b.consumer?.user?.name || "Guest Traveler",
+      customerEmail: b.contactEmail || b.client?.user?.email || b.consumer?.user?.email || "N/A",
+      tourPackageName: b.tourPackage?.name || "Custom / Direct",
+      destinationName: b.destination?.name || "N/A",
+      startDate: b.startDate ? b.startDate.toISOString().split("T")[0] : "N/A",
+      totalPrice: Number(b.totalPrice || 0),
+      amountPaid: Number(b.amountPaid || 0),
+      balanceDue:
+        b.balanceDue !== null && b.balanceDue !== undefined
+          ? Number(b.balanceDue)
+          : Math.max(0, Number(b.totalPrice || 0) - Number(b.amountPaid || 0)),
+      status: b.status,
+      paymentStatus: b.paymentStatus || "UNPAID",
+      adultsCount: b.adultsCount ?? 1,
+      childrenCount: b.childrenCount ?? 0,
+    })),
+    popularPackages: Array.from(packagePerfMap.values())
+      .sort((a, b) => b.bookingsCount - a.bookingsCount || b.revenue - a.revenue)
+      .slice(0, 5),
+    recentReviews: recentReviewsRaw.map((r) => ({
+      id: r.id,
+      authorName: r.authorName,
+      rating: r.rating,
+      title: r.title,
+      body: r.body,
+      packageName: r.tourPackage?.name || "Tour Package",
+      createdAt: r.createdAt.toISOString(),
+    })),
+    recentInquiries: recentInquiriesRaw.map((inq) => ({
+      id: inq.id,
+      clientName: inq.clientName,
+      clientEmail: inq.clientEmail,
+      message: inq.message,
+      status: inq.status,
+      receivedAt: inq.receivedAt.toISOString(),
+    })),
+    alerts,
   };
 }
 

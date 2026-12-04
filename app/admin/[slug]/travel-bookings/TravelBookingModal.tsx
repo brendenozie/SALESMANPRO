@@ -15,7 +15,7 @@ import {
   CheckBadgeIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { TravelBookingData } from './page';
+import { TravelBookingData } from './TravelBookingsClient';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -77,13 +77,23 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
           fetch(`${apiBaseUrl}/admin/destinations?companyId=${slug}`, { credentials: 'include' }),
         ]);
 
-        const clientsData = (await clientsRes.json()).data;
-        const tourPackagesData = (await tourPackagesRes.json()).data;
-        const destinationsData = (await destinationsRes.json()).data.data;
+        const [clientsJson, tourPackagesJson, destinationsJson] = await Promise.all([
+          clientsRes.json(),
+          tourPackagesRes.json(),
+          destinationsRes.json(),
+        ]);
 
-        if (!clientsRes.ok) throw new Error(clientsData.message || 'Failed to fetch clients');
-        if (!tourPackagesRes.ok) throw new Error(tourPackagesData.message || 'Failed to fetch tour packages');
-        if (!destinationsRes.ok) throw new Error(destinationsData.message || 'Failed to fetch destinations');
+        if (!clientsRes.ok) throw new Error(clientsJson?.message || 'Failed to fetch clients');
+        if (!tourPackagesRes.ok) throw new Error(tourPackagesJson?.message || 'Failed to fetch tour packages');
+        if (!destinationsRes.ok) throw new Error(destinationsJson?.message || 'Failed to fetch destinations');
+
+        const clientsData = Array.isArray(clientsJson?.data) ? clientsJson.data : [];
+        const tourPackagesData = Array.isArray(tourPackagesJson?.data) ? tourPackagesJson.data : [];
+        const destinationsData = Array.isArray(destinationsJson?.data?.data)
+          ? destinationsJson.data.data
+          : Array.isArray(destinationsJson?.data)
+            ? destinationsJson.data
+            : [];
 
         setClients(clientsData.map((c: any) => ({ id: c.id, name: c.name, email: c.email })));
         setTourPackages(tourPackagesData.map((p: any) => ({ id: p.id, name: p.name })));

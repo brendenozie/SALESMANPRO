@@ -27,17 +27,17 @@ const formatDate = (date?: Date | string | null) =>
       customerName:
         booking.contactName ||
         booking.client?.user?.name ||
-        booking.consumer?.name ||
+        booking.consumer?.user?.name ||
         "Guest Traveler",
       customerEmail:
         booking.contactEmail ||
         booking.client?.user?.email ||
-        booking.consumer?.email ||
+        booking.consumer?.user?.email ||
         "N/A",
       customerPhone:
         booking.contactPhone ||
         booking.client?.user?.phone ||
-        booking.consumer?.phone ||
+        booking.consumer?.user?.phone ||
         "",
       tourPackageId: booking.tourPackageId || null,
       tourPackageName: booking.tourPackage?.name || "N/A",
@@ -96,7 +96,7 @@ const formatDate = (date?: Date | string | null) =>
         },
         include: {
           client: { select: { user: { select: { name: true, email: true, phone: true } } } },
-          consumer: { select: { name: true, email: true, phone: true } },
+          consumer: { select: { user: { select: { name: true, email: true, phone: true } } } },
           tourPackage: { select: { name: true } },
           departure: { select: { departureDate: true } },
           destination: { select: { name: true } },
@@ -167,6 +167,17 @@ const formatDate = (date?: Date | string | null) =>
 
         const parsedTotal = parseFloat(totalPrice);
         const parsedPaid = amountPaid ? parseFloat(amountPaid) : 0;
+        if (Number.isNaN(parsedTotal) || parsedTotal < 0) {
+          return formatResponse(false, null, "Total price must be a valid non-negative number", 400);
+        }
+        if (Number.isNaN(parsedPaid) || parsedPaid < 0) {
+          return formatResponse(false, null, "Amount paid must be a valid non-negative number", 400);
+        }
+
+        const parsedAdults = adultsCount ? Math.max(1, parseInt(adultsCount, 10)) : 1;
+        const parsedChildren = childrenCount ? Math.max(0, parseInt(childrenCount, 10)) : 0;
+        const seatsNeeded = parsedAdults + parsedChildren;
+
         const balanceDue = Math.max(0, parsedTotal - parsedPaid);
         const paymentStatus =
           parsedPaid >= parsedTotal && parsedTotal > 0
@@ -185,53 +196,90 @@ const formatDate = (date?: Date | string | null) =>
           toStatus: status || "PENDING",
         };
 
-        const newBooking = await prisma.booking.create({
-          data: {
-            bookingRef,
-            title,
-            description: description || null,
-            bookingType,
-            startDate: new Date(startDate),
-            endDate: new Date(endDate),
-            totalPrice: parsedTotal,
-            status: status || "PENDING",
-            notes: notes || null,
-            adultsCount: adultsCount ? parseInt(adultsCount, 10) : 1,
-            childrenCount: childrenCount ? parseInt(childrenCount, 10) : 0,
-            travelers: Array.isArray(travelers) ? travelers : undefined,
-            contactName: contactName || null,
-            contactEmail: contactEmail || null,
-            contactPhone: contactPhone || null,
-            specialRequests: specialRequests || null,
-            currency: currency || "KES",
-            amountPaid: parsedPaid,
-            balanceDue,
-            paymentStatus,
-            paymentMethod: paymentMethod || null,
-            paymentReference: paymentReference || null,
-            auditLog: [auditEntry],
-            company: { connect: { id: companyId } },
-            ...(clientId && { client: { connect: { id: clientId } } }),
-            ...(tourPackageId && { tourPackage: { connect: { id: tourPackageId } } }),
-            ...(departureId && { departure: { connect: { id: departureId } } }),
-            ...(destinationId && { destination: { connect: { id: destinationId } } }),
-          },
-          include: {
-            client: { select: { user: { select: { name: true, email: true, phone: true } } } },
-            consumer: { select: { name: true, email: true, phone: true } },
-            tourPackage: { select: { name: true } },
-            departure: { select: { departureDate: true } },
-            destination: { select: { name: true } },
-          },
+        const newBooking = await prisma.$transaction(async (tx) => {
+          if (departureId && status !== "CANCELLED") {
+            const dep = await tx.tourDeparture.findFirst({
+              where: { id: departureId, companyId },
+            });
+            if (!dep) {
+              throw new Error("DEPARTURE_NOT_FOUND");
+            }
+            if (dep.status === "CANCELLED" || dep.status === "CLOSED" || dep.status === "COMPLETED") {
+              throw new Error("DEPARTURE_UNAVAILABLE");
+            }
+            const remaining = dep.totalCapacity - dep.bookedSeats;
+            if (remaining < seatsNeeded) {
+              throw new Error(`INSUFFICIENT_CAPACITY:${remaining}`);
+            }
+            const nextBooked = dep.bookedSeats + seatsNeeded;
+            await tx.tourDeparture.update({
+              where: { id: dep.id },
+              data: {
+                bookedSeats: nextBooked,
+                status: nextBooked >= dep.totalCapacity ? "FULL" : dep.status,
+              },
+            });
+          }
+
+          return tx.booking.create({
+            data: {
+              bookingRef,
+              title,
+              description: description || null,
+              bookingType,
+              startDate: new Date(startDate),
+              endDate: new Date(endDate),
+              totalPrice: parsedTotal,
+              status: status || "PENDING",
+              notes: notes || null,
+              adultsCount: parsedAdults,
+              childrenCount: parsedChildren,
+              travelers: Array.isArray(travelers) ? travelers : undefined,
+              contactName: contactName || null,
+              contactEmail: contactEmail || null,
+              contactPhone: contactPhone || null,
+              specialRequests: specialRequests || null,
+              currency: currency || "KES",
+              amountPaid: parsedPaid,
+              balanceDue,
+              paymentStatus,
+              paymentMethod: paymentMethod || null,
+              paymentReference: paymentReference || null,
+              auditLog: [auditEntry],
+              company: { connect: { id: companyId } },
+              ...(clientId && { client: { connect: { id: clientId } } }),
+              ...(tourPackageId && { tourPackage: { connect: { id: tourPackageId } } }),
+              ...(departureId && { departure: { connect: { id: departureId } } }),
+              ...(destinationId && { destination: { connect: { id: destinationId } } }),
+            },
+            include: {
+              client: { select: { user: { select: { name: true, email: true, phone: true } } } },
+              consumer: { select: { user: { select: { name: true, email: true, phone: true } } } },
+              tourPackage: { select: { name: true } },
+              departure: { select: { departureDate: true } },
+              destination: { select: { name: true } },
+            },
+          });
         });
 
         try {
           await cacheDel(`tenant:${companyId}:travel-bookings:*`);
-        await cacheDel(`admin:travel-bookings:${companyId}:*`);
-      } catch { }
+          await cacheDel(`tenant:${companyId}:travel:*`);
+          await cacheDel(`admin:travel-bookings:${companyId}:*`);
+        } catch {}
 
       return formatResponse(true, formatBookingRecord(newBooking), "Booking created successfully", 201);
     } catch (error: any) {
+      if (error?.message === "DEPARTURE_NOT_FOUND") {
+        return formatResponse(false, null, "Selected departure not found", 404);
+      }
+      if (error?.message === "DEPARTURE_UNAVAILABLE") {
+        return formatResponse(false, null, "Selected departure is closed or cancelled", 400);
+      }
+      if (typeof error?.message === "string" && error.message.startsWith("INSUFFICIENT_CAPACITY:")) {
+        const rem = error.message.split(":")[1];
+        return formatResponse(false, null, `Insufficient departure capacity (${rem} seats remaining)`, 409);
+      }
       console.error("Error creating travel booking:", error);
       return formatResponse(false, null, "Failed to create travel booking", 500);
     }

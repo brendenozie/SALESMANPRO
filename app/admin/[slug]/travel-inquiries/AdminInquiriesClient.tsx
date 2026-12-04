@@ -1,262 +1,281 @@
-// app/admin/[slug]/inquiries/AdminInquiriesClient.tsx
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from "react";
 import {
-  EyeIcon, CheckCircleIcon, TrashIcon, EnvelopeIcon, FunnelIcon
-} from '@heroicons/react/24/solid';
-import { motion } from 'framer-motion';
+  EyeIcon,
+  CheckCircleIcon,
+  TrashIcon,
+  EnvelopeIcon,
+  FunnelIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
+import toast from "react-hot-toast";
 
-// --- Type Definitions ---
 interface Inquiry {
   id: string;
-  name: string;
-  email: string;
-  type: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone?: string | null;
+  propertyName?: string | null;
   message: string;
-  status: 'Pending' | 'Resolved';
-  date: string;
+  status: "New" | "Read" | "Responded" | "Archived";
+  receivedAt: string;
 }
-
-interface InquiryModalProps {
-  inquiry: Inquiry | null;
-  onClose: () => void;
-}
-
-// Dummy Data
-const initialInquiries: Inquiry[] = [
-  { id: 'INQ001', name: 'John Doe', email: 'john.doe@example.com', type: 'Booking Issue', message: 'I need to change my booking date for BKG001.', status: 'Pending', date: '2025-07-14' },
-  { id: 'INQ002', name: 'Jane Smith', email: 'jane.smith@example.com', type: 'General Question', message: 'What are the visa requirements for Japan?', status: 'Resolved', date: '2025-07-13' },
-  { id: 'INQ003', name: 'Peter Jones', email: 'peter.j@example.com', type: 'Expert Consultation', message: 'I\'d like to speak with an expert about a safari trip.', status: 'Pending', date: '2025-07-12' },
-];
 
 interface AdminInquiriesClientProps {
   slug: string;
   companyId: string;
 }
 
-export default function AdminInquiriesClient({ slug, companyId }: AdminInquiriesClientProps) {
-  const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
-  const [filterStatus, setFilterStatus] = useState<'All' | 'Pending' | 'Resolved'>('All');
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+export default function AdminInquiriesClient({ companyId }: AdminInquiriesClientProps) {
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterStatus, setFilterStatus] = useState<"All" | Inquiry["status"]>("All");
   const [currentInquiry, setCurrentInquiry] = useState<Inquiry | null>(null);
 
-  const filteredInquiries = inquiries.filter((inquiry: Inquiry) =>
-    filterStatus === 'All' || inquiry.status === filterStatus
+  const fetchInquiries = useCallback(async () => {
+    if (!companyId) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/inquiries?companyId=${encodeURIComponent(companyId)}`, {
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Failed to load inquiries");
+      }
+      const list = Array.isArray(json?.data?.results)
+        ? json.data.results
+        : Array.isArray(json?.data)
+          ? json.data
+          : [];
+      setInquiries(list);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not load inquiries");
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    fetchInquiries();
+  }, [fetchInquiries]);
+
+  const handleUpdateStatus = async (id: string, status: Inquiry["status"]) => {
+    try {
+      const res = await fetch(`/api/admin/inquiries/${id}?companyId=${encodeURIComponent(companyId)}`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Failed to update inquiry");
+      }
+      setInquiries((prev) => prev.map((inq) => (inq.id === id ? { ...inq, status } : inq)));
+      toast.success(`Inquiry marked as ${status}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update inquiry");
+    }
+  };
+
+  const handleDeleteInquiry = async (id: string) => {
+    if (!window.confirm("Delete this inquiry permanently?")) return;
+    try {
+      const res = await fetch(`/api/admin/inquiries/${id}?companyId=${encodeURIComponent(companyId)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Failed to delete inquiry");
+      }
+      setInquiries((prev) => prev.filter((inq) => inq.id !== id));
+      toast.success("Inquiry deleted");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete inquiry");
+    }
+  };
+
+  const filteredInquiries = inquiries.filter(
+    (inq) => filterStatus === "All" || inq.status === filterStatus,
   );
 
-  const handleMarkResolved = (id: string) => {
-    if (confirm(`Mark inquiry ${id} as resolved?`)) {
-      setInquiries(inquiries.map((inquiry: Inquiry) =>
-        inquiry.id === id ? { ...inquiry, status: 'Resolved' } : inquiry
-      ));
-      alert(`Inquiry ${id} marked as resolved.`);
-    }
-  };
-
-  const handleDeleteInquiry = (id: string) => {
-    if (confirm(`Are you sure you want to delete inquiry ${id}?`)) {
-      setInquiries(inquiries.filter((inquiry: Inquiry) => inquiry.id !== id));
-      alert(`Inquiry ${id} deleted.`);
-    }
-  };
-
-  const openViewModal = (inquiry: Inquiry) => {
-    setCurrentInquiry(inquiry);
-    setIsModalOpen(true);
-  };
-
-  const getStatusColor = (status: Inquiry['status']) => {
+  const statusBadge = (status: Inquiry["status"]) => {
     switch (status) {
-      case 'Pending': return 'bg-yellow-100 text-yellow-800';
-      case 'Resolved': return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case "New":
+        return "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
+      case "Read":
+        return "bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300";
+      case "Responded":
+        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
+      case "Archived":
+        return "bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300";
+      default:
+        return "bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300";
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-8">
-      <motion.h1
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-4xl font-extrabold text-gray-900 mb-8"
-      >
-        Manage Inquiries
-      </motion.h1>
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 p-6 sm:p-8 transition-colors">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              Travel Inquiries &amp; Custom Requests
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
+              Review traveler questions, custom itinerary requests, and booking inquiries.
+            </p>
+          </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="bg-white rounded-xl shadow-md p-6 mb-8"
-      >
-        <div className="flex items-center gap-4 mb-6">
-          <FunnelIcon className="h-6 w-6 text-gray-500" />
-          <label htmlFor="inquiryStatusFilter" className="font-medium text-gray-700">Filter by Status:</label>
-          <select
-            id="inquiryStatusFilter"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as 'All' | 'Pending' | 'Resolved')}
-            className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500"
-          >
-            <option value="All">All</option>
-            <option value="Pending">Pending</option>
-            <option value="Resolved">Resolved</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <FunnelIcon className="w-4 h-4 text-slate-400" />
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as any)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-700 dark:text-zinc-200"
+            >
+              <option value="All">All Statuses</option>
+              <option value="New">New</option>
+              <option value="Read">Read</option>
+              <option value="Responded">Responded</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Message Snippet</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredInquiries.length > 0 ? (
-                filteredInquiries.map((inquiry: Inquiry) => (
-                  <tr key={inquiry.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{inquiry.id}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{inquiry.name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 flex items-center">
-                      <EnvelopeIcon className="h-4 w-4 mr-1 text-gray-400" />
-                      {inquiry.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{inquiry.type}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">{inquiry.message}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{inquiry.date}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(inquiry.status)}`}>
-                        {inquiry.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex items-center space-x-2">
-                        <motion.button
-                          onClick={() => openViewModal(inquiry)}
-                          className="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50 transition"
-                          title="View Details"
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                        >
-                          <EyeIcon className="h-5 w-5" />
-                        </motion.button>
-                        {inquiry.status === 'Pending' && (
-                          <motion.button
-                            onClick={() => handleMarkResolved(inquiry.id)}
-                            className="text-green-600 hover:text-green-900 p-1 rounded-full hover:bg-green-50 transition"
-                            title="Mark as Resolved"
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <CheckCircleIcon className="h-5 w-5" />
-                          </motion.button>
-                        )}
-                        <motion.button
-                          onClick={() => handleDeleteInquiry(inquiry.id)}
-                          className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-50 transition"
-                          title="Delete Inquiry"
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                        >
-                          <TrashIcon className="h-5 w-5" />
-                        </motion.button>
-                      </div>
-                    </td>
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
+          {loading ? (
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-zinc-400">
+              Loading inquiries...
+            </div>
+          ) : filteredInquiries.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-500 dark:text-zinc-400">
+              No inquiries found for this filter.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-zinc-800 text-xs uppercase text-slate-500 dark:text-zinc-400 bg-slate-50/70 dark:bg-zinc-800/40">
+                    <th className="py-3 px-4 font-semibold">Traveler</th>
+                    <th className="py-3 px-4 font-semibold">Subject / Package</th>
+                    <th className="py-3 px-4 font-semibold">Message</th>
+                    <th className="py-3 px-4 font-semibold">Status</th>
+                    <th className="py-3 px-4 font-semibold">Date</th>
+                    <th className="py-3 px-4 text-right font-semibold">Actions</th>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">No inquiries found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {filteredInquiries.map((inq) => (
+                    <tr key={inq.id} className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/30">
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-slate-900 dark:text-white">{inq.clientName}</p>
+                        <p className="text-xs text-slate-500 dark:text-zinc-400">{inq.clientEmail}</p>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 dark:text-zinc-300">
+                        {inq.propertyName || "General Inquiry"}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 dark:text-zinc-300 max-w-xs truncate">
+                        {inq.message}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadge(inq.status)}`}>
+                          {inq.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-500 dark:text-zinc-400">
+                        {inq.receivedAt ? new Date(inq.receivedAt).toLocaleDateString() : "N/A"}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCurrentInquiry(inq)}
+                            title="View"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 dark:text-zinc-400 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                          >
+                            <EyeIcon className="w-4 h-4" />
+                          </button>
+                          {inq.status !== "Responded" && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateStatus(inq.id, "Responded")}
+                              title="Mark Responded"
+                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                            >
+                              <CheckCircleIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteInquiry(inq.id)}
+                            title="Delete"
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      </motion.div>
+      </div>
 
-      {/* View Inquiry Details Modal */}
-      {isModalOpen && (
-        <InquiryModal
-          inquiry={currentInquiry}
-          onClose={() => setIsModalOpen(false)}
-        />
+      {currentInquiry && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl max-w-lg w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Inquiry Details</h2>
+              <button
+                type="button"
+                onClick={() => setCurrentInquiry(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <p>
+                <span className="font-semibold text-slate-500 dark:text-zinc-400">From:</span>{" "}
+                <span className="text-slate-900 dark:text-white">{currentInquiry.clientName}</span> (
+                {currentInquiry.clientEmail})
+              </p>
+              {currentInquiry.clientPhone && (
+                <p>
+                  <span className="font-semibold text-slate-500 dark:text-zinc-400">Phone:</span>{" "}
+                  {currentInquiry.clientPhone}
+                </p>
+              )}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/70 dark:border-zinc-700 text-slate-700 dark:text-zinc-200">
+                {currentInquiry.message}
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <a
+                href={`mailto:${currentInquiry.clientEmail}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+              >
+                <EnvelopeIcon className="w-4 h-4" />
+                Reply via Email
+              </a>
+              <button
+                type="button"
+                onClick={() => setCurrentInquiry(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 }
-
-// InquiryModal Sub-Component
-const InquiryModal: React.FC<InquiryModalProps> = ({ inquiry, onClose }) => {
-  if (!inquiry) return null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ scale: 0.9, y: 50 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.9, y: 50 }}
-        transition={{ type: "spring", stiffness: 200, damping: 25 }}
-        className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md"
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-      >
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Inquiry Details</h2>
-        <div className="space-y-4 text-gray-700">
-          <div>
-            <p className="font-semibold">ID:</p>
-            <p>{inquiry.id}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Name:</p>
-            <p>{inquiry.name}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Email:</p>
-            <p>{inquiry.email}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Type:</p>
-            <p>{inquiry.type}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Message:</p>
-            <p className="bg-gray-50 p-3 rounded-md border border-gray-200">{inquiry.message}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Date:</p>
-            <p>{inquiry.date}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Status:</p>
-            <span className={`px-2 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${inquiry.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
-              {inquiry.status}
-            </span>
-          </div>
-        </div>
-        <div className="flex justify-end mt-6">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-          >
-            Close
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-};

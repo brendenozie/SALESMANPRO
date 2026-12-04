@@ -119,7 +119,7 @@ const formatDate = (date?: Date | string | null) =>
       }
 
       const updatedBooking = await prisma.$transaction(async (tx) => {
-        // Release departure seats if transitioning to CANCELLED
+        // Release departure seats if transitioning to CANCELLED, or re-allocate if restoring from CANCELLED
         if (
           status === "CANCELLED" &&
           existingBooking.status !== "CANCELLED" &&
@@ -137,6 +137,31 @@ const formatDate = (date?: Date | string | null) =>
               data: {
                 bookedSeats: nextBooked,
                 status: dep.status === "FULL" && nextBooked < dep.totalCapacity ? "OPEN" : dep.status,
+              },
+            });
+          }
+        } else if (
+          status &&
+          status !== "CANCELLED" &&
+          existingBooking.status === "CANCELLED" &&
+          existingBooking.departureId
+        ) {
+          const seatsToAllocate =
+            (existingBooking.adultsCount ?? 1) + (existingBooking.childrenCount ?? 0);
+          const dep = await tx.tourDeparture.findUnique({
+            where: { id: existingBooking.departureId },
+          });
+          if (dep) {
+            const remaining = dep.totalCapacity - dep.bookedSeats;
+            if (remaining < seatsToAllocate) {
+              throw new Error(`INSUFFICIENT_CAPACITY:${remaining}`);
+            }
+            const nextBooked = dep.bookedSeats + seatsToAllocate;
+            await tx.tourDeparture.update({
+              where: { id: dep.id },
+              data: {
+                bookedSeats: nextBooked,
+                status: nextBooked >= dep.totalCapacity ? "FULL" : dep.status,
               },
             });
           }
@@ -178,7 +203,7 @@ const formatDate = (date?: Date | string | null) =>
           },
           include: {
             client: { select: { user: { select: { name: true, email: true, phone: true } } } },
-            consumer: { select: { name: true, email: true, phone: true } },
+            consumer: { select: { user: { select: { name: true, email: true, phone: true } } } },
             tourPackage: { select: { name: true } },
             departure: { select: { departureDate: true } },
             destination: { select: { name: true } },
@@ -188,6 +213,7 @@ const formatDate = (date?: Date | string | null) =>
 
         try {
           await cacheDel(`tenant:${companyId}:travel-bookings:*`);
+          await cacheDel(`tenant:${companyId}:travel:*`);
           await cacheDel(`admin:travel-bookings:${companyId}:*`);
         } catch {}
 
@@ -214,12 +240,12 @@ const formatDate = (date?: Date | string | null) =>
           customerName:
             updatedBooking.contactName ||
             updatedBooking.client?.user?.name ||
-            updatedBooking.consumer?.name ||
+            updatedBooking.consumer?.user?.name ||
             "Guest Traveler",
           customerEmail:
             updatedBooking.contactEmail ||
             updatedBooking.client?.user?.email ||
-            updatedBooking.consumer?.email ||
+            updatedBooking.consumer?.user?.email ||
             "N/A",
           tourPackageId: updatedBooking.tourPackageId || null,
           tourPackageName: updatedBooking.tourPackage?.name || "N/A",
@@ -277,8 +303,9 @@ const formatDate = (date?: Date | string | null) =>
 
         try {
           await cacheDel(`tenant:${companyId}:travel-bookings:*`);
-        await cacheDel(`admin:travel-bookings:${companyId}:*`);
-      } catch { }
+          await cacheDel(`tenant:${companyId}:travel:*`);
+          await cacheDel(`admin:travel-bookings:${companyId}:*`);
+        } catch { }
 
       return formatResponse(true, { message: "Booking deleted successfully." });
     } catch (error: any) {
