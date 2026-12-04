@@ -232,8 +232,8 @@ export const PUT = withApiHandler(async (request, context) => {
           bookingId: id,
           companyId,
           toStatus: targetStatus,
-          actorId: user.id,
-          actorRole: user.role,
+          actorId: user.id || "",
+          actorRole: user.role || "",
           assignedStaffId: doctorId && isClinicWideStaff(user.role) ? doctorId : undefined,
           newDate: date,
           newStartTime: time ? String(time).slice(0, 5) : undefined,
@@ -364,8 +364,8 @@ export const DELETE = withApiHandler(async (request, context) => {
         bookingId: id,
         companyId,
         toStatus: "CANCELLED",
-        actorId: user.id,
-        actorRole: user.role,
+        actorId: user.id || "",
+        actorRole: user.role || "",
         reason: "Cancelled via admin appointments adapter",
       });
       try {

@@ -30,13 +30,13 @@ export async function GET(req: Request) {
     });
 
     const consumerIds = consumers.map((c) => c.id);
+    if (consumerIds.length === 0) {
+      return NextResponse.json({ success: true, appointments: [] });
+    }
 
     const bookings = await prisma.booking.findMany({
       where: {
-        OR: [
-          { consumerId: { in: consumerIds } },
-          { userId },
-        ],
+        consumerId: { in: consumerIds },
       },
       take: 100,
       include: {

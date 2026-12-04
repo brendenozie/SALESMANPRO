@@ -10,7 +10,7 @@ import {
 } from '@heroicons/react/24/solid';
 
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
+const apiBaseUrl = "/api";
 
 
 // Define the Prescription interface based on the expected data from the backend

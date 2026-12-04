@@ -46,7 +46,6 @@ const portalPayloadSchema = z.object({}).passthrough();
           select: {
             id: true,
             name: true,
-            sku: true,
             costPrice: true,
             sellingPrice: true,
             productCategory: { select: { name: true } },
@@ -65,7 +64,7 @@ const portalPayloadSchema = z.object({}).passthrough();
         id: item.id,
         productId: item.productId,
         name: item.product?.name || "Unnamed Item",
-        sku: item.product?.sku || "",
+        sku: "",
         category: item.product?.productCategory?.name || "Medical Supplies",
         stock,
         minStock,
@@ -119,7 +118,6 @@ const portalPayloadSchema = z.object({}).passthrough();
   const product = await prisma.product.create({
           data: {
             name: name.trim(),
-            sku: sku?.trim() || `MED-${Date.now()}`,
             costPrice: Number(costPrice) || 0,
             sellingPrice: Number(sellingPrice) || 0,
             companyId,
@@ -145,7 +143,7 @@ const portalPayloadSchema = z.object({}).passthrough();
               id: inventoryItem.id,
               productId: product.id,
               name: product.name,
-              sku: product.sku,
+              sku: sku?.trim() || "",
               category: "Medical Supplies",
               stock: inventoryItem.quantity,
               minStock: inventoryItem.reorderThreshold,

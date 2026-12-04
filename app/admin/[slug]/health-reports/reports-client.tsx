@@ -17,7 +17,7 @@ import {
   XCircleIcon
 } from '@heroicons/react/24/solid';
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+const apiBaseUrl = "/api";
 
 // --- Reusable Modal Component ---
 interface ModalProps {

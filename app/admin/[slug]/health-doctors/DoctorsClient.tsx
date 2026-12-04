@@ -11,7 +11,7 @@ import DoctorsTable from './DoctorsTable';
 import { EditDoctorModal } from './EditDoctorModal';
 
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+const apiBaseUrl = "/api";
 
 export interface Doctor {
   id: string;
@@ -21,6 +21,7 @@ export interface Doctor {
   phone?: string;
   profilePicture?: string;
   specialty: string;
+  loginCode?: string;
   status: "ACTIVE" | "ON_LEAVE" | "INACTIVE";
   createdAt: string;
 }

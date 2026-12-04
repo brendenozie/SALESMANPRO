@@ -11,7 +11,7 @@ import {
 import { Invoice, PatientOption } from './page';
 
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
+const apiBaseUrl = "/api";
 
 
 // Animation variants (from original file)
