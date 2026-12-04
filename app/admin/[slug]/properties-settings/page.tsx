@@ -20,7 +20,7 @@ export default async function PropertiesSettingsPage({ params }: PageProps) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
 
-      const stored = ((company as any).storeFormData?.propertySettings || { }) as Record<string, any>;
+      const stored = ((company as any).serviceBookingPolicies?.propertySettings || { }) as Record<string, any>;
       const initialSettings = {
         checkInTime: stored.checkInTime || "15:00",
       checkOutTime: stored.checkOutTime || "11:00",

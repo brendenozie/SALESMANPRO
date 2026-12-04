@@ -25,10 +25,10 @@ async function getSettings(_req: Request, context: HandlerContext) {
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { currency: true, storeFormData: true },
+    select: { currency: true, serviceBookingPolicies: true },
   });
 
-  const stored = ((company?.storeFormData as any)?.propertySettings || {}) as Record<string, any>;
+  const stored = ((company?.serviceBookingPolicies as any)?.propertySettings || {}) as Record<string, any>;
   return formatResponse(
     true,
     {
@@ -50,13 +50,13 @@ async function updateSettings(req: Request, context: HandlerContext) {
   const body = parsed_body.data as any;
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { storeFormData: true, currency: true },
+    select: { serviceBookingPolicies: true, currency: true },
   });
 
-  const existingFormData = ((company?.storeFormData as any) || {}) as Record<string, any>;
+  const existingPolicies = ((company?.serviceBookingPolicies as any) || {}) as Record<string, any>;
   const mergedSettings = {
     ...DEFAULT_SETTINGS,
-    ...(existingFormData.propertySettings || {}),
+    ...(existingPolicies.propertySettings || {}),
     ...body,
   };
 
@@ -64,8 +64,8 @@ async function updateSettings(req: Request, context: HandlerContext) {
     where: { id: companyId },
     data: {
       ...(body.currency ? { currency: String(body.currency) } : {}),
-      storeFormData: {
-        ...existingFormData,
+      serviceBookingPolicies: {
+        ...existingPolicies,
         propertySettings: mergedSettings,
       },
     },

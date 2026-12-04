@@ -53,7 +53,7 @@ const getLocations = async (req: Request) => {
 
 // POST /api/locations
 // Creates a new location
-const createLocation = async (req: Request) => {
+const createLocation = async (req: Request, context: { companyId?: string | null }) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -85,7 +85,8 @@ const createLocation = async (req: Request) => {
 
   // slug || adminSlug || 
     try {
-      await cacheDel(`tenant:${adminSlug}:properties-locations:*`);
+      const scopeKey = context?.companyId || slug;
+      await cacheDel(`tenant:${scopeKey}:properties-locations:*`);
       await cacheDel(`admin:properties-locations:*`);
     } catch (e) {}
     return formatResponse(true, newLocation, "Location created successfully", 201);
