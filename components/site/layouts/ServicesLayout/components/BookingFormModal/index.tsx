@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   CalendarDaysIcon,
   ClockIcon,
@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon,
   SunIcon,
   MoonIcon,
+  ChatBubbleBottomCenterTextIcon,
 } from "@heroicons/react/24/outline";
 
 interface ServiceProps {
@@ -24,31 +25,46 @@ interface ServiceProps {
   category?: string;
 }
 
+interface BookingFormModalProps {
+  service: ServiceProps;
+  primaryColor?: string;
+  embedded?: boolean;
+}
+
 const TIME_SLOTS = {
   Morning: ["09:00", "10:00", "11:00"],
   Afternoon: ["12:30", "14:00", "15:30"],
   Evening: ["17:00", "18:30", "20:00"],
 };
 
-export default function BookingFormModal({ service }: { service: ServiceProps }) {
+function toLocalISODate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export default function BookingFormModal({
+  service,
+  primaryColor = "#10b981",
+  embedded = false,
+}: BookingFormModalProps) {
   const router = useRouter();
 
-  // Generate next 14 days for quick-select pills
   const upcomingDays = useMemo(() => {
     const days = [];
     const today = new Date();
     for (let i = 0; i < 14; i++) {
       const d = new Date(today);
       d.setDate(today.getDate() + i);
-      const iso = d.toISOString().split("T")[0];
       days.push({
-        iso,
+        iso: toLocalISODate(d),
         dayName:
           i === 0
             ? "Today"
             : i === 1
-            ? "Tmrw"
-            : d.toLocaleDateString("en-US", { weekday: "short" }),
+              ? "Tmrw"
+              : d.toLocaleDateString("en-US", { weekday: "short" }),
         dayNum: d.getDate(),
         month: d.toLocaleDateString("en-US", { month: "short" }),
       });
@@ -59,7 +75,18 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
   const [date, setDate] = useState<string>(upcomingDays[0]?.iso || "");
   const [timeSlot, setTimeSlot] = useState<string>("");
   const [useCustomTime, setUseCustomTime] = useState<boolean>(false);
+  const [showNotes, setShowNotes] = useState<boolean>(false);
+  const [notes, setNotes] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    setDate(upcomingDays[0]?.iso || "");
+    setTimeSlot("");
+    setUseCustomTime(false);
+    setShowNotes(false);
+    setNotes("");
+    setLoading(false);
+  }, [service?.id, upcomingDays]);
 
   const displayPrice =
     service?.finalPrice?.toString() || service?.sellingPrice?.toString() || "0";
@@ -81,7 +108,6 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
       weekday: "short",
       month: "short",
       day: "numeric",
-      year: "numeric",
     });
   }, [date]);
 
@@ -96,60 +122,68 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
       price: displayPrice,
       date,
       timeSlot,
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
     router.push(`/service-provider/checkout?${params.toString()}`);
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto bg-white dark:bg-gray-900/95 backdrop-blur-xl border border-gray-200/80 dark:border-gray-800 rounded-3xl shadow-2xl shadow-indigo-500/10 overflow-hidden transition-all">
-      {/* Top Service Header Banner */}
-      <div className="relative px-6 pt-6 pb-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white overflow-hidden">
-        <div className="absolute -right-10 -top-10 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="relative z-10 flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 bg-indigo-500/15 border border-indigo-400/20 px-2.5 py-0.5 rounded-full">
-              <SparklesIcon className="w-3.5 h-3.5" />
-              {service?.category || "Service Booking"}
-            </span>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white line-clamp-1">
-              {service?.name || "Schedule Appointment"}
-            </h2>
-            {service?.duration && (
-              <p className="text-xs text-slate-300 flex items-center gap-1.5">
-                <ClockIcon className="w-3.5 h-3.5 text-indigo-400" />
-                Est. Duration: {service.duration}
-              </p>
-            )}
-          </div>
+    <div
+      className={
+        embedded
+          ? "w-full"
+          : "w-full max-w-lg mx-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl overflow-hidden"
+      }
+    >
+      {!embedded && (
+        <div className="px-6 pt-6 pb-5 bg-gray-950 text-white">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <span
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10"
+                style={{ color: primaryColor }}
+              >
+                <SparklesIcon className="w-3.5 h-3.5" />
+                {service?.category || "Service Booking"}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white line-clamp-1">
+                {service?.name || "Schedule Appointment"}
+              </h2>
+            </div>
 
-          <div className="text-right shrink-0 bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-2xl">
-            <span className="block text-[10px] uppercase tracking-wider text-indigo-200 font-medium">
-              Total
-            </span>
-            <span className="text-lg sm:text-xl font-extrabold text-white">
-              {currency}
-              {Number(displayPrice).toLocaleString()}
-            </span>
+            <div className="text-right shrink-0 bg-white/10 border border-white/15 px-3.5 py-2 rounded-2xl">
+              <span className="block text-[10px] uppercase tracking-wider text-gray-300 font-medium">
+                Total
+              </span>
+              <span className="text-lg sm:text-xl font-extrabold text-white">
+                {currency}
+                {Number(displayPrice).toLocaleString()}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Main Form */}
-      <form onSubmit={handleSubmit} className="p-6 space-y-6">
+      <form onSubmit={handleSubmit} className={embedded ? "space-y-6" : "p-6 space-y-6"}>
         {/* Step 1: Date Selection */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
-              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px]">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider">
+              <span
+                className="flex items-center justify-center w-5 h-5 rounded-full text-white text-[11px]"
+                style={{ backgroundColor: primaryColor }}
+              >
                 1
               </span>
               Select Date
             </label>
 
-            {/* Compact Custom Date Picker Trigger for dates > 14 days out */}
-            <label className="relative inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 cursor-pointer transition-colors">
+            <label
+              className="relative inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-80 cursor-pointer transition-opacity"
+              style={{ color: primaryColor }}
+            >
               <CalendarDaysIcon className="w-4 h-4" />
-              <span>Full Calendar</span>
+              <span>Pick Custom Date</span>
               <input
                 type="date"
                 min={upcomingDays[0]?.iso}
@@ -161,8 +195,7 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
             </label>
           </div>
 
-          {/* Horizontal Scrollable Date Strip */}
-          <div className="flex gap-2.5 overflow-x-auto pb-2 pt-1 snap-x scrollbar-thin scrollbar-thumb-gray-200 dark:scrollbar-thumb-gray-700">
+          <div className="flex gap-2.5 overflow-x-auto pb-2 pt-1 snap-x [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {upcomingDays.map((item) => {
               const isSelected = date === item.iso;
               return (
@@ -170,30 +203,26 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
                   key={item.iso}
                   type="button"
                   onClick={() => setDate(item.iso)}
-                  className={`snap-start shrink-0 w-16 py-2.5 rounded-2xl border text-center transition-all duration-200 flex flex-col items-center justify-center gap-0.5 ${
+                  style={
                     isSelected
-                      ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-600/25 scale-[1.03]"
-                      : "bg-gray-50/80 dark:bg-gray-800/60 border-gray-200/80 dark:border-gray-700/80 text-gray-700 dark:text-gray-300 hover:border-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-gray-800"
-                  }`}
+                      ? { backgroundColor: primaryColor, borderColor: primaryColor }
+                      : undefined
+                  }
+                  className={`snap-start shrink-0 w-16 py-2.5 rounded-2xl border text-center transition-all duration-200 flex flex-col items-center justify-center gap-0.5 ${isSelected
+                      ? "text-white shadow-sm scale-[1.03]"
+                      : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500"
+                    }`}
                 >
                   <span
-                    className={`text-[10px] font-semibold uppercase tracking-wider ${
-                      isSelected
-                        ? "text-indigo-100"
-                        : "text-gray-400 dark:text-gray-400"
-                    }`}
+                    className={`text-[10px] font-semibold uppercase tracking-wider ${isSelected ? "text-white/90" : "text-gray-400"
+                      }`}
                   >
                     {item.dayName}
                   </span>
-                  <span className="text-lg font-extrabold leading-tight">
-                    {item.dayNum}
-                  </span>
+                  <span className="text-lg font-extrabold leading-tight">{item.dayNum}</span>
                   <span
-                    className={`text-[10px] font-medium ${
-                      isSelected
-                        ? "text-indigo-200"
-                        : "text-gray-400 dark:text-gray-500"
-                    }`}
+                    className={`text-[10px] font-medium ${isSelected ? "text-white/80" : "text-gray-400 dark:text-gray-500"
+                      }`}
                   >
                     {item.month}
                   </span>
@@ -206,8 +235,11 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
         {/* Step 2: Time Selection */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
-              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px]">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider">
+              <span
+                className="flex items-center justify-center w-5 h-5 rounded-full text-white text-[11px]"
+                style={{ backgroundColor: primaryColor }}
+              >
                 2
               </span>
               Preferred Time
@@ -216,30 +248,31 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
             <button
               type="button"
               onClick={() => setUseCustomTime(!useCustomTime)}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="text-xs font-bold hover:underline"
+              style={{ color: primaryColor }}
             >
-              {useCustomTime ? "Choose Preset Slot" : "Enter Custom Time"}
+              {useCustomTime ? "Use Preset Slots" : "Custom Time"}
             </button>
           </div>
 
           {useCustomTime ? (
-            <div className="relative group">
-              <ClockIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-indigo-500 transition-colors" />
+            <div className="relative">
+              <ClockIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type="time"
                 required
                 value={timeSlot}
                 onChange={(e) => setTimeSlot(e.target.value)}
-                className="w-full pl-12 pr-4 py-3.5 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-2xl text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
+                className="w-full pl-12 pr-4 py-3.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl text-gray-900 dark:text-white font-semibold focus:ring-2 focus:ring-gray-900 dark:focus:ring-white outline-none transition-all"
               />
             </div>
           ) : (
-            <div className="space-y-3 bg-gray-50/70 dark:bg-gray-800/40 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-800">
+            <div className="space-y-3.5 bg-gray-50 dark:bg-gray-800/40 p-4 rounded-2xl border border-gray-200/70 dark:border-gray-800">
               {Object.entries(TIME_SLOTS).map(([period, slots]) => (
-                <div key={period} className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+                <div key={period} className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
                     {period === "Evening" ? (
-                      <MoonIcon className="w-3.5 h-3.5 text-indigo-400" />
+                      <MoonIcon className="w-3.5 h-3.5 text-gray-400" />
                     ) : (
                       <SunIcon className="w-3.5 h-3.5 text-amber-500" />
                     )}
@@ -253,11 +286,15 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
                           key={slot}
                           type="button"
                           onClick={() => setTimeSlot(slot)}
-                          className={`py-2 px-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all duration-150 ${
+                          style={
                             active
-                              ? "bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                              : "bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-                          }`}
+                              ? { backgroundColor: primaryColor, borderColor: primaryColor }
+                              : undefined
+                          }
+                          className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border transition-all duration-150 ${active
+                              ? "text-white shadow-sm"
+                              : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-gray-400 dark:hover:border-gray-500"
+                            }`}
                         >
                           {formatTime12h(slot)}
                         </button>
@@ -270,38 +307,69 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
           )}
         </div>
 
-        {/* Live Selection Summary Pill */}
-        <div
-          className={`transition-all duration-300 overflow-hidden ${
-            date && timeSlot
-              ? "max-h-24 opacity-100"
-              : "max-h-0 opacity-0 pointer-events-none"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200">
-            <div className="flex items-center gap-2.5">
-              <CheckCircleIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="text-xs">
-                <p className="font-bold">Ready to reserve</p>
-                <p className="text-emerald-700 dark:text-emerald-300">
-                  {formattedSelectedDate} at {formatTime12h(timeSlot)}
-                </p>
+        {/* Optional Step 3: Special Instructions */}
+        <div>
+          {!showNotes ? (
+            <button
+              type="button"
+              onClick={() => setShowNotes(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
+            >
+              <ChatBubbleBottomCenterTextIcon className="w-4 h-4" />
+              <span>+ Add special requests or location notes (optional)</span>
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  Special Notes
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotes(false);
+                    setNotes("");
+                  }}
+                  className="text-xs text-gray-400 hover:text-gray-600"
+                >
+                  Remove
+                </button>
               </div>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Share preferred address, access instructions, or project specifics..."
+                className="w-full px-3.5 py-2.5 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder:text-gray-400 focus:ring-2 focus:ring-gray-900 dark:focus:ring-white outline-none resize-none"
+              />
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300">
-              Available
-            </span>
-          </div>
+          )}
         </div>
 
-        {/* Submit CTA */}
-        <div className="space-y-3 pt-1">
+        {/* Sticky Bottom Summary & CTA */}
+        <div className="sticky bottom-0 pt-3 pb-1 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-100 dark:border-gray-800 space-y-3">
+          {date && timeSlot && (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700">
+              <div className="flex items-center gap-2">
+                <CheckCircleIcon className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                  {formattedSelectedDate} • {formatTime12h(timeSlot)}
+                </span>
+              </div>
+              <span className="text-xs font-black text-gray-900 dark:text-white">
+                {currency}
+                {Number(displayPrice).toLocaleString()}
+              </span>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading || !date || !timeSlot}
-            className="group relative w-full py-4 px-6 rounded-2xl font-bold text-base sm:text-lg text-white bg-gray-900 dark:bg-indigo-600 disabled:bg-gray-300 dark:disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed overflow-hidden shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 transition-all active:scale-[0.98]"
+            style={date && timeSlot && !loading ? { backgroundColor: primaryColor } : undefined}
+            className="group w-full py-4 px-6 rounded-2xl font-bold text-sm sm:text-base text-white bg-gray-900 dark:bg-gray-800 disabled:bg-gray-200 dark:disabled:bg-gray-800 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed shadow-md hover:opacity-95 transition-all active:scale-[0.98]"
           >
-            <div className="relative z-10 flex items-center justify-center gap-2">
+            <div className="flex items-center justify-center gap-2">
               {loading ? (
                 <>
                   <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -310,9 +378,7 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
               ) : (
                 <>
                   <span>
-                    {!date || !timeSlot
-                      ? "Select Date & Time"
-                      : "Continue to Checkout"}
+                    {!date || !timeSlot ? "Select a Date & Time" : "Continue to Checkout"}
                   </span>
                   {date && timeSlot && (
                     <ArrowRightIcon className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -320,16 +386,11 @@ export default function BookingFormModal({ service }: { service: ServiceProps })
                 </>
               )}
             </div>
-            {date && timeSlot && !loading && (
-              <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-            )}
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500 text-center px-2">
-            <ShieldCheckIcon className="w-4 h-4 text-gray-400 shrink-0" />
-            <span>
-              Free cancellation up to 24h before appointment. Instant confirmation.
-            </span>
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 text-center">
+            <ShieldCheckIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>Free rescheduling up to 24h prior • Instant confirmation</span>
           </div>
         </div>
       </form>

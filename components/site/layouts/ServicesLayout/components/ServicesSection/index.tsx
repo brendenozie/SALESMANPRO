@@ -1,22 +1,22 @@
-'use client';
+"use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
+import {
   ArrowUpRightIcon,
   XMarkIcon,
   SparklesIcon,
   ClockIcon,
-  CheckIcon,
-  TicketIcon
+  CheckCircleIcon,
+  CalendarDaysIcon,
+  Squares2X2Icon,
+  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarIconSolid } from "@heroicons/react/24/solid";
-import BookingFormModal from "../BookingFormModal"; 
+import BookingFormModal from "../BookingFormModal";
 import { MarketListingForm } from "@/types/typings";
 import { EditableElement } from "@/contexts/EditableContentContext";
-
-const loader = ({ src, width, quality }: any) => `${src}?w=${width}&q=${quality || 75}`;
 
 interface ServicesSectionProps {
   marketplaceListings: MarketListingForm[];
@@ -24,33 +24,82 @@ interface ServicesSectionProps {
   slug: string;
 }
 
-export default function ServicesSpotlightDeck({ 
-  marketplaceListings, 
-  themeSettings, 
-  slug 
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80";
+
+export default function ServicesSpotlightDeck({
+  marketplaceListings,
+  themeSettings,
+  slug,
 }: ServicesSectionProps) {
   const [selectedService, setSelectedService] = useState<MarketListingForm | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [activeImageIdx, setActiveImageIdx] = useState<number>(0);
+  const [mobileTab, setMobileTab] = useState<"book" | "details">("book");
+
+  const primaryColor = themeSettings?.primaryColor ?? "#10b981";
+  const currency = themeSettings?.currency ?? "$";
+
+  // Extract unique categories for interactive filter bar
+  const categories = useMemo(() => {
+    if (!marketplaceListings) return ["All"];
+    const unique = Array.from(
+      new Set(
+        marketplaceListings
+          .map((item) => item.category?.trim())
+          .filter((c): c is string => Boolean(c))
+      )
+    );
+    return unique.length > 1 ? ["All", ...unique] : [];
+  }, [marketplaceListings]);
+
+  const filteredListings = useMemo(() => {
+    if (!marketplaceListings) return [];
+    if (activeCategory === "All") return marketplaceListings;
+    return marketplaceListings.filter(
+      (item) => item.category?.trim() === activeCategory
+    );
+  }, [marketplaceListings, activeCategory]);
+
+  // Lock body scroll & handle Escape key when drawer is open
+  useEffect(() => {
+    if (!selectedService) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedService(null);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedService]);
+
+  const openServiceDrawer = (
+    service: MarketListingForm,
+    initialTab: "book" | "details" = "book"
+  ) => {
+    setSelectedService(service);
+    setActiveImageIdx(0);
+    setMobileTab(initialTab);
+  };
 
   if (!marketplaceListings || marketplaceListings.length === 0) return null;
 
-  const primaryColor = themeSettings?.primaryColor ?? "#10b981"; 
-
-  // Frame transition physics
-  const transitionPreset = { duration: 0.7, ease: [0.16, 1, 0.3, 1] };
+  const serviceImages =
+    selectedService?.images && selectedService.images.length > 0
+      ? selectedService.images
+      : [FALLBACK_IMAGE];
 
   return (
-    <section className="relative w-full py-24 sm:py-32 bg-white dark:bg-gray-950 text-gray-950 dark:text-white overflow-hidden">
-      
-      {/* Background Ambience Gradients */}
-      <div className="absolute top-1/4 -left-64 w-96 h-96 bg-gray-100 dark:bg-gray-900/40 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-1/4 -right-64 w-96 h-96 dark:bg-neutral-900/30 rounded-full blur-3xl pointer-events-none -z-10" />
-
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        
-        {/* Dynamic Structural Header Block */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-20 md:mb-28">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 text-[10px] font-black uppercase tracking-widest text-gray-500 mb-4">
+    <section className="relative w-full py-20 sm:py-28 bg-white dark:bg-gray-950 text-gray-950 dark:text-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Editorial Header & Interactive Category Filter */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-12 sm:mb-16">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-300 mb-5">
               <SparklesIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
               <EditableElement
                 targetId="services.home.services.badge"
@@ -63,6 +112,7 @@ export default function ServicesSpotlightDeck({
                 {(val) => <span>{val}</span>}
               </EditableElement>
             </div>
+
             <EditableElement
               targetId="services.home.services.title"
               componentKey="ServicesSection"
@@ -75,201 +125,406 @@ export default function ServicesSpotlightDeck({
                 const firstPart = text.split(" ")[0] || "Curated";
                 const restPart = text.split(" ").slice(1).join(" ") || "Experiences.";
                 return (
-                  <h2 className="text-4xl sm:text-6xl font-black tracking-tight uppercase leading-[0.95]">
-                    {firstPart} <br />
-                    <span className="font-light italic tracking-normal text-gray-400 dark:text-gray-500">{restPart}</span>
+                  <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-gray-900 dark:text-white leading-[1.02]">
+                    {firstPart}{" "}
+                    <span className="font-light italic text-gray-400 dark:text-gray-500">
+                      {restPart}
+                    </span>
                   </h2>
                 );
               }}
             </EditableElement>
           </div>
+
           <EditableElement
             targetId="services.home.services.description"
             componentKey="ServicesSection"
             elementKey="description"
             label="Description"
-            defaultValue="A meticulous collection of signature items structured explicitly around your high standards. Select an entry to review parameters."
+            defaultValue="Select a service below to explore deliverables, check real-time availability, and lock in your preferred appointment slot."
           >
             {(val) => (
-              <p className="text-base sm:text-lg text-gray-500 dark:text-gray-400 max-w-sm leading-relaxed font-normal">
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 max-w-md leading-relaxed">
                 {val}
               </p>
             )}
           </EditableElement>
         </div>
 
-        {/* Asymmetric Kinetic Grid Container */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
-          {marketplaceListings.map((service, index) => {
-            // Determine structural layout column span to break standard grid boxes
-            const isLargeSpan = index % 3 === 0;
-            const columnSpan = isLargeSpan ? "md:col-span-8" : "md:col-span-4";
-            const rowHeight = isLargeSpan ? "min-h-[480px] lg:min-h-[560px]" : "min-h-[380px] lg:min-h-[460px]";
+        {/* Interactive Category Pills */}
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <Squares2X2Icon className="w-4 h-4 text-gray-400 shrink-0 mr-1" />
+            {categories.map((cat) => {
+              const isActive = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  style={
+                    isActive
+                      ? { backgroundColor: primaryColor, borderColor: primaryColor }
+                      : undefined
+                  }
+                  className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold tracking-wide border transition-all duration-200 ${
+                    isActive
+                      ? "text-white shadow-sm"
+                      : "bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Responsive Asymmetric Bento Grid */}
+        <motion.div
+          layout
+          className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-stretch"
+        >
+          {filteredListings.map((service, index) => {
+            const isFeatured = index % 3 === 0 && filteredListings.length > 2;
+            const colSpan = isFeatured ? "md:col-span-7 lg:col-span-8" : "md:col-span-5 lg:col-span-4";
+            const price = service.finalPrice ?? service.sellingPrice ?? 0;
 
             return (
-              <motion.div
+              <motion.article
+                layout
                 key={service.id}
-                initial={{ opacity: 0, y: 40 }}
+                initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-100px" }}
-                transition={{ duration: 0.6, delay: index * 0.05 }}
-                onClick={() => setSelectedService(service)}
-                className={`group relative ${columnSpan} ${rowHeight} rounded-3xl overflow-hidden cursor-pointer bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800/80 shadow-sm flex flex-col justify-end p-8 lg:p-12 transition-all duration-500 hover:border-gray-200 dark:hover:border-gray-700`}
+                viewport={{ once: true, margin: "-60px" }}
+                transition={{ duration: 0.45, delay: Math.min(index * 0.05, 0.25) }}
+                onClick={() => openServiceDrawer(service, "details")}
+                className={`group relative ${colSpan} rounded-3xl overflow-hidden cursor-pointer bg-gray-50 dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 flex flex-col justify-between transition-all duration-300 hover:border-gray-400 dark:hover:border-gray-600 hover:shadow-xl`}
               >
-                {/* Image Composition Layer with Micro Parallax Zoom */}
-                <div className="absolute inset-0 z-0 overflow-hidden rounded-3xl">
-                  <Image decoding="async"
-                    src={service.images?.[0] || "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80"}
+                {/* Top Media Container */}
+                <div
+                  className={`relative w-full overflow-hidden bg-gray-200 dark:bg-gray-800 ${
+                    isFeatured ? "h-64 sm:h-80 lg:h-96" : "h-56 sm:h-64"
+                  }`}
+                >
+                  <Image
+                    decoding="async"
+                    src={service.images?.[0] || FALLBACK_IMAGE}
                     alt={service.name}
                     fill
-                    className="object-cover opacity-60 dark:opacity-40 transition-transform duration-1000 ease-[0.16, 1, 0.3, 1] group-hover:scale-105"
+                    sizes={isFeatured ? "(max-width: 768px) 100vw, 66vw" : "(max-width: 768px) 100vw, 33vw"}
+                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                   />
-                  {/* Clean Shadow Gradient Isolation Veil */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-gray-950/90 via-gray-950/40 dark:from-black/95 dark:via-black/50 to-transparent mix-blend-multiply" />
-                </div>
 
-                {/* Card Context Data Overlay */}
-                <div className="relative z-10 w-full text-white">
-                  <div className="flex items-center justify-between gap-4 mb-4">
-                    <span className="text-[10px] font-extrabold uppercase tracking-widest opacity-60 bg-white/10 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/5">
-                      {service.category || "Premium Class"}
+                  {/* Top Badges */}
+                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-10">
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/95 dark:bg-gray-950/90 text-gray-900 dark:text-white border border-gray-200/50 dark:border-gray-800 shadow-sm">
+                      {service.category || "Signature Service"}
                     </span>
-                    <div className="flex items-center gap-1 text-xs font-bold text-amber-400">
-                      <StarIconSolid className="w-3.5 h-3.5" />
-                      <span>4.9</span>
+
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-950/85 text-white backdrop-blur-md">
+                      <StarIconSolid className="w-3.5 h-3.5 text-amber-400" />
+                      4.9
+                    </span>
+                  </div>
+                </div>
+
+                {/* Bottom Structured Card Body */}
+                <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between gap-6 bg-white dark:bg-gray-900">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400">
+                      <span className="inline-flex items-center gap-1">
+                        <ClockIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
+                        {(service as any).duration || "2–3 hrs"}
+                      </span>
+                      <span>•</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        Instant Booking
+                      </span>
                     </div>
+
+                    <h3
+                      className={`font-extrabold tracking-tight text-gray-900 dark:text-white leading-snug group-hover:opacity-80 transition-opacity ${
+                        isFeatured ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"
+                      }`}
+                    >
+                      {service.name}
+                    </h3>
+
+                    <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                      {service.description ||
+                        "Tailored end-to-end service execution designed around precision, speed, and measurable quality."}
+                    </p>
                   </div>
 
-                  <h3 className={`font-black tracking-tight uppercase leading-none group-hover:text-gray-200 transition-colors ${isLargeSpan ? 'text-2xl sm:text-4xl max-w-xl' : 'text-xl sm:text-2xl'}`}>
-                    {service.name}
-                  </h3>
-
-                  <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between gap-4">
+                  {/* Card Footer: Price + Dual Action */}
+                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Base Rate</p>
-                      <p className="text-xl font-serif font-medium mt-0.5" style={{ color: primaryColor }}>
-                        ${(service.finalPrice ?? service.sellingPrice ?? 0).toFixed(0)}
-                      </p>
+                      <span className="block text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                        Starting at
+                      </span>
+                      <span className="text-2xl font-black text-gray-900 dark:text-white">
+                        {currency}
+                        {Number(price).toLocaleString()}
+                      </span>
                     </div>
 
-                    <div className="h-10 w-10 rounded-full border border-white/20 bg-white/5 backdrop-blur-sm flex items-center justify-center transition-all duration-300 group-hover:bg-white group-hover:text-black group-hover:scale-110">
-                      <ArrowUpRightIcon className="w-4 h-4" />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openServiceDrawer(service, "book");
+                        }}
+                        style={{ backgroundColor: primaryColor }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+                      >
+                        <CalendarDaysIcon className="w-4 h-4" />
+                        <span>Book Slot</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={`View details for ${service.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openServiceDrawer(service, "details");
+                        }}
+                        className="h-10 w-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-colors"
+                      >
+                        <ArrowUpRightIcon className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
-        </div>
+        </motion.div>
       </div>
 
-      {/* Cinematic Right-Side Sheet Overlap Layout Container */}
+      {/* Responsive Modal / Drawer: Bottom Sheet on Mobile, Split Drawer on Desktop */}
       <AnimatePresence>
         {selectedService && (
           <>
-            {/* Dark Sheet Dimmer Matte */}
+            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSelectedService(null)}
-              className="fixed inset-0 bg-gray-950/40 backdrop-blur-md z-[100]"
+              className="fixed inset-0 bg-gray-950/60 backdrop-blur-sm z-[100]"
             />
 
-            {/* Expansive Sliding Context Sheet Component */}
+            {/* Container */}
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={transitionPreset}
-              className="fixed top-0 right-0 h-full w-full max-w-5xl bg-white dark:bg-gray-900 z-[101] shadow-2xl overflow-hidden flex flex-col md:flex-row"
+              initial={{ y: "100%", x: 0 }}
+              animate={{ y: 0, x: 0 }}
+              exit={{ y: "100%", x: 0 }}
+              transition={{ type: "spring", damping: 30, stiffness: 320 }}
+              className="fixed inset-x-0 bottom-0 md:inset-y-0 md:left-auto md:right-0 h-[92dvh] md:h-full w-full md:max-w-5xl bg-white dark:bg-gray-900 rounded-t-3xl md:rounded-none z-[101] shadow-2xl flex flex-col md:flex-row overflow-hidden border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-800"
             >
-              {/* Left Column Section: High Impact Background Artwork Visuals */}
-              <div className="relative w-full md:w-5/12 h-[30vh] md:h-full bg-gray-100 dark:bg-gray-950 overflow-hidden">
-                <Image decoding="async"
-                  src={selectedService.images?.[0] || "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80"}
-                  alt={selectedService.name}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-white dark:from-gray-900 via-transparent to-transparent pointer-events-none z-10" />
-                
-                {/* Floating Escape Controller Button */}
-                <button 
+              {/* Mobile Drag Pill & Top Bar */}
+              <div className="md:hidden flex items-center justify-between px-5 pt-3 pb-2 border-b border-gray-100 dark:border-gray-800 shrink-0">
+                <div className="w-10" />
+                <div className="w-10 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
+                <button
+                  type="button"
                   onClick={() => setSelectedService(null)}
-                  className="absolute top-6 left-6 z-20 p-3 rounded-full bg-white/90 dark:bg-gray-800/90 shadow-md text-gray-500 hover:text-gray-950 dark:hover:text-white transition-colors"
+                  aria-label="Close booking panel"
+                  className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
                 >
                   <XMarkIcon className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Right Column Section: Information Fields Content Architecture */}
-              <div className="w-full md:w-7/12 h-[70vh] md:h-full overflow-y-auto flex flex-col p-8 sm:p-12 lg:p-16 custom-scrollbar bg-white dark:bg-gray-900">
-                
-                {/* Structural Category Details Header */}
-                <div className="mb-8">
-                  <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">
-                    <span>{selectedService.category || "Bespoke Assignment Package"}</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1"><ClockIcon className="w-3.5 h-3.5" /> 2-3 Hours Estimated</span>
-                  </div>
-                  <h3 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-900 dark:text-white uppercase leading-none">
-                    {selectedService.name}
-                  </h3>
-                </div>
+              {/* Left Column (Desktop) / Collapsible Header (Mobile): Visual Gallery & Service Summary */}
+              <div className="w-full md:w-5/12 bg-gray-50 dark:bg-gray-950 border-b md:border-b-0 md:border-r border-gray-200/80 dark:border-gray-800 flex flex-col shrink-0 md:overflow-y-auto">
+                {/* Main Image */}
+                <div className="relative w-full h-44 sm:h-56 md:h-72 bg-gray-200 dark:bg-gray-900 shrink-0">
+                  <Image
+                    decoding="async"
+                    src={serviceImages[activeImageIdx] || FALLBACK_IMAGE}
+                    alt={selectedService.name}
+                    fill
+                    className="object-cover"
+                  />
 
-                {/* Package Core Narrative Column */}
-                <p className="text-base text-gray-600 dark:text-gray-400 leading-relaxed font-normal mb-8">
-                  {selectedService.description || "An optimized operational suite framework tailored perfectly to streamline complex targets while maintaining unmatched luxury production characteristics."}
-                </p>
+                  {/* Desktop Close Button */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedService(null)}
+                    aria-label="Close service drawer"
+                    className="hidden md:flex absolute top-5 left-5 z-20 p-2.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md text-gray-700 dark:text-gray-200 hover:scale-105 transition-transform"
+                  >
+                    <XMarkIcon className="w-5 h-5" />
+                  </button>
 
-                {/* Dynamic Sequence Map Tracker Workflow Panel */}
-                <div className="mb-10 p-6 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-6">Execution Lifecycle Timeline</h4>
-                  <div className="relative flex flex-col sm:flex-row justify-between items-start gap-4">
-                    {[
-                      { step: "01", name: "Consult" },
-                      { step: "02", name: "Schedule" },
-                      { step: "03", name: "Process" },
-                      { step: "04", name: "Fulfill" }
-                    ].map((phase, idx) => (
-                      <div key={idx} className="flex sm:flex-col items-center sm:items-start gap-3 sm:gap-1.5 flex-1 w-full">
-                        <div className="text-xs font-mono font-bold px-2 py-1 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white shadow-sm">
-                          {phase.step}
-                        </div>
-                        <span className="text-xs font-bold text-gray-800 dark:text-gray-300 uppercase tracking-wider">{phase.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Direct Premium Feature Checklist Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10">
-                  {["All materials included", "Elite priority handling", "Full structural insurance", "Post-process metrics report"].map((perk, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-                      <div className="h-5 w-5 rounded-full bg-gray-50 dark:bg-gray-800 flex items-center justify-center border border-gray-100 dark:border-gray-700 text-emerald-500 shrink-0">
-                        <CheckIcon className="w-3.5 h-3.5" />
-                      </div>
-                      <span>{perk}</span>
+                  {/* Image Thumbnails if > 1 image */}
+                  {serviceImages.length > 1 && (
+                    <div className="absolute bottom-3 left-3 right-3 flex gap-2 overflow-x-auto">
+                      {serviceImages.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setActiveImageIdx(idx)}
+                          className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                            activeImageIdx === idx
+                              ? "border-white scale-105 shadow-md"
+                              : "border-transparent opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          <Image src={img} alt="" fill className="object-cover" />
+                        </button>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
 
-                {/* Footer Dynamic Billing Form Mounting Element */}
-                <div className="mt-auto pt-8 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                  <div>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Investment Matrix Estimate</span>
-                    <span className="text-3xl font-serif font-medium text-gray-900 dark:text-white mt-1 block">
-                      ${(selectedService.finalPrice ?? selectedService.sellingPrice ?? 0).toFixed(2)}
-                    </span>
+                {/* Service Metadata Summary */}
+                <div className="p-5 sm:p-7 space-y-5 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span
+                        className="text-[11px] font-bold uppercase tracking-widest"
+                        style={{ color: primaryColor }}
+                      >
+                        {selectedService.category || "Signature Package"}
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white leading-tight mt-1">
+                        {selectedService.name}
+                      </h3>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                        Rate
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
+                        {currency}
+                        {Number(
+                          selectedService.finalPrice ?? selectedService.sellingPrice ?? 0
+                        ).toLocaleString()}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="shrink-0">
-                    {/* Mounting context target component directly passes through data object cleanly */}
-                    <BookingFormModal service={selectedService} />
+                  {/* Mobile Switcher Tabs: Book Now vs. Service Details */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-200/70 dark:bg-gray-800 md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setMobileTab("book")}
+                      className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                        mobileTab === "book"
+                          ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm"
+                          : "text-gray-600 dark:text-gray-400"
+                      }`}
+                    >
+                      Schedule & Book
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileTab("details")}
+                      className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                        mobileTab === "details"
+                          ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm"
+                          : "text-gray-600 dark:text-gray-400"
+                      }`}
+                    >
+                      What&apos;s Included
+                    </button>
+                  </div>
+
+                  {/* Details Content (Always visible on desktop, toggled on mobile) */}
+                  <div
+                    className={`space-y-5 ${
+                      mobileTab === "details" ? "block" : "hidden md:block"
+                    }`}
+                  >
+                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {selectedService.description ||
+                        "An optimized service package tailored to deliver reliable, high-precision outcomes with full transparency at every stage."}
+                    </p>
+
+                    {/* Key Deliverables */}
+                    <div className="space-y-2.5">
+                      <h4 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                        Included in Package
+                      </h4>
+                      <div className="grid grid-cols-1 gap-2">
+                        {[
+                          "All standard materials & setup included",
+                          "Dedicated specialist assignment",
+                          "Quality inspection & completion report",
+                          "Flexible rescheduling up to 24h prior",
+                        ].map((item, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center gap-2.5 text-xs font-medium text-gray-700 dark:text-gray-300"
+                          >
+                            <CheckCircleIcon
+                              className="w-4 h-4 shrink-0"
+                              style={{ color: primaryColor }}
+                            />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 4-Step Process Strip */}
+                    <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800">
+                      <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+                        How It Works
+                      </h4>
+                      <div className="grid grid-cols-4 gap-2 text-center">
+                        {["Select Slot", "Confirm", "Execute", "Review"].map((step, idx) => (
+                          <div key={step} className="space-y-1">
+                            <span
+                              className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold text-white"
+                              style={{ backgroundColor: primaryColor }}
+                            >
+                              {idx + 1}
+                            </span>
+                            <p className="text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                              {step}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
+              </div>
 
+              {/* Right Column: Interactive Booking Configurator */}
+              <div
+                className={`w-full md:w-7/12 flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10 bg-white dark:bg-gray-900 ${
+                  mobileTab === "book" ? "block" : "hidden md:block"
+                }`}
+              >
+                <div className="max-w-xl mx-auto">
+                  <div className="hidden md:flex items-center justify-between pb-6 mb-6 border-b border-gray-100 dark:border-gray-800">
+                    <div>
+                      <h4 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                        Configure Your Appointment
+                      </h4>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        Choose a date and time slot that fits your schedule.
+                      </p>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                      <ShieldCheckIcon className="w-4 h-4" style={{ color: primaryColor }} />
+                      <span>Instant Hold</span>
+                    </div>
+                  </div>
+
+                  <BookingFormModal
+                    service={{ ...selectedService, currency }}
+                    primaryColor={primaryColor}
+                    embedded
+                  />
+                </div>
               </div>
             </motion.div>
           </>
