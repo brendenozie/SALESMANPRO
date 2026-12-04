@@ -10,9 +10,19 @@ import {
   CheckIcon,
   HeartIcon,
   SparklesIcon,
+  ArrowUpRightIcon,
 } from '@heroicons/react/24/outline';
-import { PlayIcon, HeartIcon as HeartSolidIcon, FireIcon } from '@heroicons/react/24/solid';
-import { motion, AnimatePresence } from 'framer-motion';
+import {
+  PlayIcon,
+  HeartIcon as HeartSolidIcon,
+  FireIcon,
+} from '@heroicons/react/24/solid';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useMotionTemplate,
+} from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -37,9 +47,23 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
   const [isSaved, setIsSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Cursor spotlight tracking
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+
   // Dynamic store brand color
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#10b981';
   const eventUrl = getTenantProductPublicUrl('/events/products', event);
+
+  const handleMouseMove = ({
+    currentTarget,
+    clientX,
+    clientY,
+  }: React.MouseEvent<HTMLElement>) => {
+    const { left, top } = currentTarget.getBoundingClientRect();
+    mouseX.set(clientX - left);
+    mouseY.set(clientY - top);
+  };
 
   // Parse Date & Relative Day Indicator
   const { monthStr, dayStr, weekdayStr, relativeBadge } = useMemo(() => {
@@ -48,15 +72,17 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
     const validDate = isNaN(d.getTime()) ? new Date() : d;
 
     const now = new Date();
-    const diffDays = Math.ceil((validDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.ceil(
+      (validDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+    );
 
     let badge: string | null = null;
-    if (diffDays === 0) badge = 'Happening Today';
+    if (diffDays === 0) badge = 'Live Today';
     else if (diffDays === 1) badge = 'Tomorrow';
 
     return {
       monthStr: validDate.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
-      dayStr: validDate.getDate(),
+      dayStr: validDate.getDate().toString().padStart(2, '0'),
       weekdayStr: validDate.toLocaleString('en-US', { weekday: 'short' }),
       relativeBadge: badge,
     };
@@ -72,10 +98,14 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
   // Availability & Pricing Logic
   const isSoldOut = event.ticketsAvailable === 0 || event.isSoldOut;
   const isLowStock =
-    !isSoldOut && typeof event.ticketsAvailable === 'number' && event.ticketsAvailable <= 15;
+    !isSoldOut &&
+    typeof event.ticketsAvailable === 'number' &&
+    event.ticketsAvailable <= 15;
   const isFree = !event.finalPrice || event.finalPrice === 0;
   const hasDiscount =
-    !isFree && event.originalPrice && Number(event.originalPrice) > Number(event.finalPrice);
+    !isFree &&
+    event.originalPrice &&
+    Number(event.originalPrice) > Number(event.finalPrice);
 
   // Unified Media Resolution
   const media = resolveProductMedia(event);
@@ -86,7 +116,9 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
     e.preventDefault();
     e.stopPropagation();
     const fullUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}${eventUrl}` : eventUrl;
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${eventUrl}`
+        : eventUrl;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -114,16 +146,37 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: 0.45,
+        duration: 0.5,
         delay: Math.min(index * 0.08, 0.35),
         ease: [0.22, 1, 0.36, 1],
       }}
+      onMouseMove={handleMouseMove}
       style={{ '--brand-color': primaryColor } as React.CSSProperties}
-      className="group relative flex flex-col bg-white dark:bg-zinc-900/95 rounded-[2.25rem] border border-zinc-200/80 dark:border-zinc-800/90 shadow-sm hover:shadow-2xl hover:shadow-zinc-950/10 dark:hover:shadow-black/40 hover:-translate-y-1.5 transition-all duration-300 overflow-hidden"
+      className="group relative flex flex-col rounded-[2rem] bg-zinc-950/90 backdrop-blur-xl border border-white/[0.08] hover:border-white/[0.18] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] hover:-translate-y-1.5 transition-all duration-500 overflow-hidden"
     >
+      {/* Interactive Cursor Spotlight Overlay */}
+      <motion.div
+        className="pointer-events-none absolute -inset-px rounded-[2rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-0"
+        style={{
+          background: useMotionTemplate`
+            radial-gradient(
+              420px circle at ${mouseX}px ${mouseY}px,
+              color-mix(in srgb, ${primaryColor} 16%, transparent),
+              transparent 80%
+            )
+          `,
+        }}
+      />
+
+      {/* Top Specular Edge Highlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-500 z-20"
+      />
+
       {/* ==== TOP MEDIA STAGE ==== */}
-      <div className="p-3 pb-0">
-        <div className="relative aspect-[16/10] w-full rounded-[1.65rem] overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+      <div className="relative z-10 p-3 pb-0">
+        <div className="relative aspect-[16/10] w-full rounded-[1.5rem] overflow-hidden bg-zinc-900 ring-1 ring-white/10">
           <Link href={eventUrl} className="block w-full h-full">
             <Image
               decoding="async"
@@ -133,42 +186,55 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               placeholder={media.blurDataUrl ? 'blur' : 'empty'}
               blurDataURL={media.blurDataUrl || undefined}
-              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
-                isSoldOut ? 'grayscale opacity-75' : ''
-              }`}
+              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${isSoldOut ? 'grayscale opacity-50' : ''
+                }`}
             />
 
-            {/* Subtle Bottom Vignette for Pill Readability */}
-            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/65 via-zinc-950/10 to-transparent opacity-80 group-hover:opacity-95 transition-opacity duration-300" />
+            {/* Cinematic Obsidian Vignette */}
+            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/20 to-zinc-950/30 opacity-90 group-hover:opacity-80 transition-opacity duration-500" />
 
-            {/* Hover Action Pill */}
+            {/* Ambient Brand Glow Bleed on Hover */}
+            {!isSoldOut && (
+              <div
+                style={{
+                  background: `radial-gradient(circle at 50% 100%, ${primaryColor}35, transparent 70%)`,
+                }}
+                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+              />
+            )}
+
+            {/* Center Hover Glass Pill */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md text-zinc-900 dark:text-white px-5 py-2.5 rounded-full font-black text-[10px] uppercase tracking-widest shadow-2xl border border-white/20">
-                Explore Event
+              <div className="opacity-0 translate-y-2 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-300 flex items-center gap-1.5 bg-zinc-950/80 backdrop-blur-md text-white px-4 py-2 rounded-full font-bold text-[10px] uppercase tracking-[0.18em] shadow-[0_8px_30px_rgba(0,0,0,0.6)] border border-white/20">
+                <span>View Lineup & Pass</span>
+                <ArrowUpRightIcon
+                  style={{ color: primaryColor }}
+                  className="w-3.5 h-3.5 stroke-[2.5]"
+                />
               </div>
             </div>
           </Link>
 
-          {/* Top-Left: Calendar Date Badge */}
-          <div className="absolute top-3.5 left-3.5 flex flex-col items-center justify-center bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md shadow-lg rounded-2xl overflow-hidden min-w-[52px] border border-black/5 dark:border-white/10">
+          {/* Top-Left: VIP Lanyard Date Badge */}
+          <div className="absolute top-3 left-3 flex flex-col items-center justify-center bg-zinc-950/80 backdrop-blur-md shadow-[0_8px_20px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden min-w-[54px] border border-white/15">
             <span
               style={{ backgroundColor: primaryColor }}
-              className="w-full py-1 text-[9px] font-black tracking-widest text-white uppercase text-center leading-none"
+              className="w-full py-1 text-[9px] font-black tracking-[0.2em] text-zinc-950 uppercase text-center leading-none"
             >
               {monthStr}
             </span>
-            <span className="text-lg font-mono font-black text-zinc-900 dark:text-white py-1.5 leading-none">
+            <span className="text-lg font-mono font-black text-white py-1.5 leading-none tracking-tight">
               {dayStr}
             </span>
           </div>
 
-          {/* Top-Right: Quick Action Buttons (Share & Save) */}
-          <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+          {/* Top-Right: Frosted Action Controls (Share & Save) */}
+          <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleShare}
               aria-label="Share event"
-              className="relative p-2 rounded-full bg-zinc-950/55 hover:bg-zinc-950/80 backdrop-blur-md text-white border border-white/15 transition-all active:scale-90 cursor-pointer"
+              className="relative p-2.5 rounded-full bg-zinc-950/65 hover:bg-zinc-900/95 backdrop-blur-md text-zinc-200 hover:text-white border border-white/15 hover:border-white/30 transition-all active:scale-90 cursor-pointer shadow-lg"
               title="Share Event"
             >
               {copied ? (
@@ -179,47 +245,51 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               <AnimatePresence>
                 {copied && (
                   <motion.span
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="absolute -bottom-8 right-0 bg-zinc-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shadow-lg"
+                    initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    className="absolute -bottom-9 right-0 bg-zinc-900 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2.5 py-1 rounded-lg whitespace-nowrap shadow-xl"
                   >
-                    Link Copied!
+                    Copied link!
                   </motion.span>
                 )}
               </AnimatePresence>
             </button>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.82 }}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 setIsSaved((prev) => !prev);
               }}
               aria-label={isSaved ? 'Remove from saved events' : 'Save event'}
-              className="p-2 rounded-full bg-zinc-950/55 hover:bg-zinc-950/80 backdrop-blur-md text-white border border-white/15 transition-all active:scale-90 cursor-pointer"
+              className={`p-2.5 rounded-full backdrop-blur-md border transition-all cursor-pointer shadow-lg ${isSaved
+                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-500'
+                  : 'bg-zinc-950/65 hover:bg-zinc-900/95 border-white/15 hover:border-white/30 text-zinc-200 hover:text-white'
+                }`}
               title={isSaved ? 'Saved' : 'Save Event'}
             >
               {isSaved ? (
-                <HeartSolidIcon className="w-4 h-4 text-rose-500" />
+                <HeartSolidIcon className="w-4 h-4 text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
               ) : (
                 <HeartIcon className="w-4 h-4" />
               )}
-            </button>
+            </motion.button>
           </div>
 
-          {/* Bottom-Left: Category & Video Badges */}
-          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
+          {/* Bottom Overlay: Category, Live Status & Video Teaser Pill */}
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
             <div className="flex items-center gap-1.5 flex-wrap">
               {event.category && (
-                <span className="bg-zinc-950/75 backdrop-blur-md text-white text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-lg border border-white/15">
+                <span className="bg-zinc-950/80 backdrop-blur-md text-zinc-200 text-[9px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-lg border border-white/15">
                   {event.category}
                 </span>
               )}
 
               {relativeBadge && !isSoldOut && (
-                <span className="inline-flex items-center gap-1 bg-amber-500/95 text-zinc-950 text-[9px] font-black tracking-wider uppercase px-2.5 py-1 rounded-lg shadow">
+                <span className="inline-flex items-center gap-1.5 bg-amber-400/95 text-zinc-950 text-[9px] font-black tracking-wider uppercase px-2.5 py-1 rounded-lg shadow-[0_0_15px_rgba(251,191,36,0.4)]">
                   <SparklesIcon className="w-3 h-3" />
                   {relativeBadge}
                 </span>
@@ -227,9 +297,12 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
             </div>
 
             {media.hasVideo && (
-              <div className="flex items-center gap-1 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[9px] font-bold tracking-wider uppercase border border-white/20 shrink-0">
-                <PlayIcon className="w-3 h-3 text-rose-500" />
-                <span>Preview</span>
+              <div className="flex items-center gap-1.5 bg-zinc-950/80 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[9px] font-bold tracking-wider uppercase border border-white/20 shrink-0 shadow-md">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                  <PlayIcon className="relative w-2 h-2 text-rose-500" />
+                </span>
+                <span>Teaser</span>
               </div>
             )}
           </div>
@@ -237,30 +310,40 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       </div>
 
       {/* ==== EVENT DETAILS BODY ==== */}
-      <div className="flex flex-col flex-grow px-5 pt-4 pb-3">
+      <div className="relative z-10 flex flex-col flex-grow px-5 pt-4 pb-3">
         {/* Title */}
-        <Link href={eventUrl} className="block mb-3">
-          <h3 className="text-lg sm:text-xl font-black text-zinc-950 dark:text-white tracking-tight leading-snug group-hover:text-[var(--brand-color)] transition-colors line-clamp-2">
+        <Link href={eventUrl} className="block mb-3.5 group/title">
+          <h3 className="text-lg sm:text-[1.2rem] font-extrabold text-white tracking-tight leading-snug group-hover/title:text-[var(--brand-color)] transition-colors duration-300 line-clamp-2">
             {event.name}
           </h3>
         </Link>
 
-        {/* Date/Time & Venue Metadata */}
-        <div className="space-y-2 text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+        {/* Structured Metadata Pills */}
+        <div className="space-y-2 text-xs text-zinc-400 font-medium">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 shrink-0">
+            <div
+              style={{ color: primaryColor }}
+              className="p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.07] shrink-0"
+            >
               <CalendarDaysIcon className="w-3.5 h-3.5" />
             </div>
-            <span className="truncate">
-              {weekdayStr}, {monthStr} {dayStr} • {event.timeString || '7:00 PM'}
+            <span className="truncate text-zinc-300">
+              {weekdayStr}, {monthStr} {dayStr}
+              <span className="mx-1.5 text-zinc-600">•</span>
+              <span className="text-zinc-400 font-mono text-[11px]">
+                {event.timeString || '7:00 PM'}
+              </span>
             </span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 shrink-0">
+            <div
+              style={{ color: primaryColor }}
+              className="p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.07] shrink-0"
+            >
               <MapPinIcon className="w-3.5 h-3.5" />
             </div>
-            <span className="truncate font-semibold text-zinc-700 dark:text-zinc-300">
+            <span className="truncate font-medium text-zinc-300">
               {event.location || 'Virtual / Online'}
             </span>
           </div>
@@ -268,60 +351,77 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       </div>
 
       {/* ==== TICKET PERFORATION DIVIDER ==== */}
-      <div className="relative flex items-center my-1">
+      <div className="relative z-10 flex items-center my-1.5">
         {/* Left Ticket Notch */}
-        <div className="w-4 h-7 -ml-2 rounded-r-full bg-zinc-50 dark:bg-zinc-950 border-y border-r border-zinc-200/80 dark:border-zinc-800/90" />
+        <div className="w-4 h-7 -ml-2 rounded-r-full bg-[#050507] border-y border-r border-white/[0.1] shadow-inner" />
         {/* Dashed Tear Line */}
-        <div className="flex-1 border-t-2 border-dashed border-zinc-200/80 dark:border-zinc-800 mx-2" />
+        <div className="flex-1 border-t border-dashed border-white/[0.14] mx-2" />
         {/* Right Ticket Notch */}
-        <div className="w-4 h-7 -mr-2 rounded-l-full bg-zinc-50 dark:bg-zinc-950 border-y border-l border-zinc-200/80 dark:border-zinc-800/90" />
+        <div className="w-4 h-7 -mr-2 rounded-l-full bg-[#050507] border-y border-l border-white/[0.1] shadow-inner" />
       </div>
 
       {/* ==== TICKET STUB FOOTER (Pricing & Conversion) ==== */}
-      <div className="px-5 pt-2 pb-5 mt-auto">
+      <div className="relative z-10 px-5 pt-2 pb-5 mt-auto">
         {/* Scarcity Callout */}
         {isLowStock && (
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-2.5">
-            <FireIcon className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-            <span>Only {event.ticketsAvailable} tickets left!</span>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg mb-3">
+            <FireIcon className="w-3.5 h-3.5 shrink-0 animate-pulse text-amber-400" />
+            <span>Only {event.ticketsAvailable} passes remaining</span>
           </div>
         )}
 
         <div className="flex items-center justify-between gap-3">
           {/* Price Stack */}
           <div className="flex flex-col shrink-0">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">
-              {isFree ? 'Admission' : 'From'}
+            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-0.5">
+              {isFree ? 'Entry Pass' : 'Starting At'}
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-lg sm:text-xl font-mono font-black text-zinc-950 dark:text-white tracking-tight">
-                {isFree ? 'FREE' : `KSh ${Number(event.finalPrice).toLocaleString()}`}
+              <span className="text-lg sm:text-xl font-mono font-black text-white tracking-tight">
+                {isFree
+                  ? 'FREE'
+                  : `KSh ${Number(event.finalPrice).toLocaleString()}`}
               </span>
               {hasDiscount && (
-                <span className="text-xs font-mono text-zinc-400 line-through">
+                <span className="text-xs font-mono text-zinc-500 line-through">
                   {Number(event.originalPrice).toLocaleString()}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Primary Ticket CTA + WhatsApp Quick Inquiry */}
+          {/* Primary Ticket CTA + WhatsApp Quick Concierge */}
           <div className="flex items-center gap-2 flex-1 justify-end">
-            <Link href={eventUrl} className="flex-1 max-w-[175px]">
+            <Link href={eventUrl} className="flex-1 max-w-[172px]">
               <motion.button
                 type="button"
                 whileHover={{ scale: isSoldOut ? 1 : 1.02 }}
                 whileTap={{ scale: isSoldOut ? 1 : 0.97 }}
                 disabled={isSoldOut}
-                style={!isSoldOut ? { backgroundColor: primaryColor } : undefined}
-                className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all duration-300 shadow-sm cursor-pointer ${
-                  isSoldOut
-                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed'
-                    : 'text-white hover:brightness-110 shadow-md'
-                }`}
+                style={
+                  !isSoldOut
+                    ? {
+                      backgroundColor: primaryColor,
+                      boxShadow: `0 8px 24px -6px ${primaryColor}70`,
+                    }
+                    : undefined
+                }
+                className={`group/btn relative overflow-hidden w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.16em] transition-all duration-300 cursor-pointer ${isSoldOut
+                    ? 'bg-zinc-900 text-zinc-600 border border-white/[0.06] cursor-not-allowed'
+                    : 'text-zinc-950 hover:brightness-110'
+                  }`}
               >
-                <TicketIcon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isSoldOut ? 'Sold Out' : 'Get Tickets'}</span>
+                {/* Button Sheen Sweep */}
+                {!isSoldOut && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -translate-x-full group-hover/btn:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+                  />
+                )}
+                <TicketIcon className="w-4 h-4 shrink-0 stroke-[2.2]" />
+                <span className="truncate">
+                  {isSoldOut ? 'Sold Out' : 'Get Pass'}
+                </span>
               </motion.button>
             </Link>
 
@@ -330,8 +430,8 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Inquire on WhatsApp"
-              className="p-3 bg-zinc-100/80 dark:bg-zinc-800/90 text-zinc-500 dark:text-zinc-400 hover:bg-[#25D366]/15 hover:text-[#25D366] rounded-2xl border border-zinc-200/60 dark:border-zinc-700/50 transition-all shrink-0"
-              title="Inquire or Book via WhatsApp"
+              className="p-3 bg-white/[0.04] hover:bg-[#25D366]/15 text-zinc-400 hover:text-[#25D366] rounded-2xl border border-white/[0.08] hover:border-[#25D366]/40 transition-all duration-300 shrink-0"
+              title="VIP Concierge / WhatsApp Inquiry"
             >
               <WhatsAppIcon className="w-4 h-4" />
             </a>

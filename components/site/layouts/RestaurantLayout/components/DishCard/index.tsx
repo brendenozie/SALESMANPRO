@@ -9,21 +9,21 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
-import { VideoCameraIcon } from '@heroicons/react/24/solid';
 import {
   ShoppingBagIcon,
   PlusIcon,
-  EyeIcon,
   StarIcon,
   MinusIcon,
   FireIcon,
   ClockIcon,
-  HandThumbUpIcon,
+  VideoCameraIcon,
+  SparklesIcon,
+  ArrowUpRightIcon,
 } from '@heroicons/react/24/solid';
-import { XMarkIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { XMarkIcon, CheckIcon, AdjustmentsHorizontalIcon } from '@heroicons/react/24/outline';
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
-  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.72.937 3.658 1.435 5.63 1.435h.008c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
   </svg>
 );
@@ -34,16 +34,21 @@ interface DishCardProps {
 
 const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
-  const resolvedMedia = useMemo(() => resolveProductMedia(dish), [dish]);
-  const imageSrc = resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || dish.images?.[0] || '/placeholder-food.jpg';
   const { storeFormData } = useStoreContext();
+
+  const resolvedMedia = useMemo(() => resolveProductMedia(dish), [dish]);
+  const imageSrc =
+    resolvedMedia.thumbnailUrl ||
+    resolvedMedia.primaryImageUrl ||
+    dish.images?.[0] ||
+    '/placeholder-food.jpg';
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
 
   // 1. Safe Processing of Culinary Variant Arrays
-  const rawOptions = dish.option;
   const activeVariants = useMemo(() => {
+    const rawOptions = dish.option;
     if (!rawOptions) return [];
     if (typeof rawOptions === 'string') {
       try {
@@ -53,7 +58,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
       }
     }
     return rawOptions as VariantOptionItem[];
-  }, [rawOptions]);
+  }, [dish.option]);
 
   // Group variant sub-items by category
   const groupedOptions = useMemo(() => {
@@ -68,6 +73,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
   }, [activeVariants]);
 
   const hasOptions = Object.keys(groupedOptions).length > 0;
+  const optionCategoriesCount = Object.keys(groupedOptions).length;
 
   // 2. Hydrate Default Variants Setup
   useEffect(() => {
@@ -79,6 +85,18 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
       setSelectedOptions(initial);
     }
   }, [groupedOptions, hasOptions]);
+
+  // Lock body scroll when customization modal is open on mobile
+  useEffect(() => {
+    if (isModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isModalOpen]);
 
   // 3. Accumulate Dynamic Surcharge Configurations
   const totalSurcharge = useMemo(() => {
@@ -92,51 +110,72 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
 
   const currentFinalPrice = (dish.finalPrice ?? 0) + totalSurcharge;
   const currentSellingPrice = (dish.sellingPrice ?? 0) + totalSurcharge;
+  const hasDiscount = currentSellingPrice > currentFinalPrice;
 
   // 4. Matrix Generation for Match Signatures
-  const currentKeySignature = hasOptions && Object.keys(selectedOptions).length > 0
-    ? `${dish.id}-${Object.entries(selectedOptions).sort(([a], [b]) => a.localeCompare(b)).map(([cat, val]) => `${cat}:${val}`).join('-')}`
-    : dish.id;
+  const currentKeySignature =
+    hasOptions && Object.keys(selectedOptions).length > 0
+      ? `${dish.id}-${Object.entries(selectedOptions)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([cat, val]) => `${cat}:${val}`)
+        .join('-')}`
+      : dish.id;
 
-  // Find exact configuration state count matches
+  // Exact variant match quantity in cart
   const currentVariantQuantity = useMemo(() => {
-    return cart.find((item: any) => {
-      let itemKey = item.cartItemId;
-      if (!itemKey && item.selectedOptions) {
-        if (Array.isArray(item.selectedOptions)) {
-          itemKey = `${item.id}-${[...item.selectedOptions].sort((a, b) => a.category.localeCompare(b.category)).map((o) => `${o.category}:${o.name}`).join('-')}`;
-        } else {
-          itemKey = `${item.id}-${Object.entries(item.selectedOptions).sort(([a], [b]) => a.localeCompare(b)).map(([cat, val]) => `${cat}:${val}`).join('-')}`;
+    return (
+      cart.find((item: any) => {
+        let itemKey = item.cartItemId;
+        if (!itemKey && item.selectedOptions) {
+          if (Array.isArray(item.selectedOptions)) {
+            itemKey = `${item.id}-${[...item.selectedOptions]
+              .sort((a, b) => a.category.localeCompare(b.category))
+              .map((o) => `${o.category}:${o.name}`)
+              .join('-')}`;
+          } else {
+            itemKey = `${item.id}-${Object.entries(item.selectedOptions)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([cat, val]) => `${cat}:${val}`)
+              .join('-')}`;
+          }
         }
-      }
-      return (itemKey || item.id) === currentKeySignature;
-    })?.quantity || 0;
+        return (itemKey || item.id) === currentKeySignature;
+      })?.quantity || 0
+    );
   }, [cart, currentKeySignature]);
 
-  // Compute full global volume of basic product matches in plate
+  // Total dish count across all variants in cart
   const totalDishQuantity = useMemo(() => {
     return cart
       .filter((item: any) => item.id === dish.id)
       .reduce((sum: number, item: any) => sum + item.quantity, 0);
   }, [cart, dish.id]);
 
-  // WhatsApp "Kitchen Concierge" Configuration
-  const whatsappNumber = `${storeFormData?.contactPhone || "254732 771 353"}`;
+  // WhatsApp Kitchen Concierge Link
+  const cleanPhone = (storeFormData?.contactPhone || '254732771353').replace(/\D/g, '');
   const customMessage = encodeURIComponent(
-    `DIETARY INQUIRY: I'm looking at the "${dish.name}" configured with: ${Object.entries(selectedOptions).map(([k, v]) => `${k}: ${v}`).join(', ') || 'Standard Build'
-    }. Total Evaluated Price: Kes ${currentFinalPrice.toLocaleString()}. Could the chef let me know if this can be prepared gluten-free or without nuts?`
+    `Hi! I'd like to order / inquire about "${dish.name}"${hasOptions
+      ? ` (${Object.entries(selectedOptions)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ')})`
+      : ''
+    } — Kes ${currentFinalPrice.toLocaleString()}.`
   );
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${customMessage}`;
+  const whatsappUrl = `https://wa.me/${cleanPhone}?text=${customMessage}`;
 
   const productHref = useMemo(() => {
     return getTenantProductPublicUrl('/restaurent/products', dish);
   }, [dish]);
 
-  const handleActionDispatch = () => {
+  const handlePrimaryAction = () => {
     if (hasOptions) {
       setIsModalOpen(true);
     } else {
-      addToCart({ ...dish, finalPrice: currentFinalPrice, sellingPrice: currentSellingPrice });
+      addToCart({
+        ...dish,
+        finalPrice: currentFinalPrice,
+        sellingPrice: currentSellingPrice,
+      });
     }
   };
 
@@ -149,6 +188,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
         extraPrice: match?.extraPrice || 0,
       };
     });
+
     addToCart({
       ...dish,
       finalPrice: currentFinalPrice,
@@ -160,240 +200,307 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
 
   return (
     <>
-      <motion.div
+      <motion.article
         layout
-        initial={{ opacity: 0, y: 30 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9 }}
-        className="group relative flex flex-col bg-zinc-50 dark:bg-zinc-900/40 rounded-[2.5rem] p-4 border border-transparent hover:border-orange-500/20 hover:bg-white dark:hover:bg-zinc-900 transition-all duration-500 hover:shadow-2xl"
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="group relative flex flex-col bg-white dark:bg-zinc-900/90 rounded-[2rem] border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-orange-500/10 hover:border-orange-500/30 transition-all duration-500"
       >
-        {/* Image Core Layer */}
-        <div className="relative aspect-[16/11] w-full rounded-[2rem] overflow-hidden mb-6 shadow-inner z-0">
-          <Image
-            src={imageSrc}
-            alt={dish.name}
-            fill
-            loading="lazy"
-            decoding="async"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-1000 group-hover:scale-110 brightness-95 group-hover:brightness-105"
-            {...(resolvedMedia.blurDataUrl ? { placeholder: "blur", blurDataURL: resolvedMedia.blurDataUrl } : {})}
-          />
+        {/* Top Media Stage */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+          <Link href={productHref} className="block w-full h-full">
+            <Image
+              src={imageSrc}
+              alt={dish.name}
+              fill
+              loading="lazy"
+              decoding="async"
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              {...(resolvedMedia.blurDataUrl
+                ? { placeholder: 'blur', blurDataURL: resolvedMedia.blurDataUrl }
+                : {})}
+            />
+            {/* Subtle bottom vignette for crisp badge contrast */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
+          </Link>
 
-          {resolvedMedia.hasVideo && (
-            <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1 bg-black/85 text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-md border border-white/10 uppercase tracking-wider pointer-events-none">
-              <VideoCameraIcon className="w-3 h-3 text-amber-400" />
-              <span>Video</span>
-            </div>
-          )}
+          {/* Top Floating Bar: Bestseller + Rating */}
+          <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between pointer-events-none">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-950/75 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-wider border border-white/15 shadow-sm">
+              <FireIcon className="w-3.5 h-3.5 text-orange-400" />
+              Bestseller
+            </span>
 
-          {/* Floating Culinary Badges */}
-          <div className="absolute top-4 right-4 flex flex-col gap-2 z-10">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-green-500 text-white px-3 py-2 rounded-full flex items-center gap-1.5 shadow-lg hover:bg-green-600 transition-colors"
-              title="Ask Kitchen Concierge"
-            >
-              <WhatsAppIcon className="w-3 h-3" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Order On Whatsapp</span>
-            </a>
-          </div>
-
-          <div className="absolute top-4 left-4 flex flex-col gap-2 z-10">
-            <div className="bg-white/95 dark:bg-zinc-900/95 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-xl border border-orange-100 dark:border-zinc-800">
-              <FireIcon className="w-3.5 h-3.5 text-orange-600 animate-pulse" />
-              <span className="text-[9px] font-black uppercase tracking-widest text-zinc-900 dark:text-white">Bestseller</span>
-            </div>
-            <div className="bg-green-600 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg">
-              <HandThumbUpIcon className="w-3 h-3" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Fresh Prep</span>
+            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-zinc-900 dark:text-white text-xs font-extrabold shadow-sm border border-black/5 dark:border-white/10">
+              <StarIcon className="w-3.5 h-3.5 text-amber-500" />
+              <span>4.9</span>
             </div>
           </div>
 
-          {/* View Recipe Portal Overlay Trigger */}
-          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-4 z-20">
-            <button
-              onClick={() => window.open(productHref, '_blank')}
-              className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-zinc-900 shadow-2xl hover:bg-orange-500 hover:text-white transition-all"
-              title="View Recipe Details"
-            >
-              <EyeIcon className="w-5 h-5" />
-            </button>
+          {/* Bottom Image Meta Strip: Prep Time + Media Indicator + In-Cart Badge */}
+          <div className="absolute bottom-3 inset-x-3.5 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white/95 text-[11px] font-semibold">
+                <ClockIcon className="w-3.5 h-3.5 text-orange-400" />
+                15–20 min
+              </span>
+
+              {resolvedMedia.hasVideo && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-amber-300 text-[10px] font-bold uppercase tracking-wider">
+                  <VideoCameraIcon className="w-3.5 h-3.5" />
+                  Reel
+                </span>
+              )}
+            </div>
+
+            {totalDishQuantity > 0 && (
+              <motion.span
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="px-2.5 py-1 rounded-full bg-orange-600 text-white text-[11px] font-extrabold shadow-lg"
+              >
+                {totalDishQuantity} in order
+              </motion.span>
+            )}
           </div>
         </div>
 
-        {/* Content Details Deck */}
-        <div className="px-2 pb-2 flex-grow flex flex-col">
-          <div className="flex justify-between items-start mb-2">
-            <Link href={productHref} className="block group-hover:text-orange-600 transition-colors">
-              <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter leading-[1.1] h-14 overflow-hidden">
+        {/* Content & Controls Body */}
+        <div className="p-5 sm:p-6 flex-grow flex flex-col">
+          {/* Title & Quick Details Link */}
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <Link
+              href={productHref}
+              className="group/title inline-flex items-start gap-1.5 text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+            >
+              <h3 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug line-clamp-1">
                 {dish.name}
               </h3>
+              <ArrowUpRightIcon className="w-4 h-4 mt-1 flex-shrink-0 opacity-40 group-hover/title:opacity-100 group-hover/title:translate-x-0.5 group-hover/title:-translate-y-0.5 transition-all" />
             </Link>
-            <div className="flex items-center gap-1 bg-amber-500 text-white px-2 py-1 rounded-full shadow-md">
-              <StarIcon className="w-3 h-3 fill-current" />
-              <span className="text-[10px] font-black">4.9</span>
-            </div>
           </div>
 
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2 mb-6 font-medium leading-relaxed italic">
-            "{dish.description || "A symphony of seasonal flavors curated by our master chef."}"
+          {/* Appetizing Description */}
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed mb-4">
+            {dish.description ||
+              'Freshly prepared to order using locally sourced ingredients and house-blended spices.'}
           </p>
 
-          <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5 text-zinc-400">
-                <ClockIcon className="w-4 h-4" />
-                <span className="text-[10px] font-black uppercase tracking-tighter">Ready: 15m</span>
-              </div>
-              <div className="h-4 w-[1px] bg-zinc-200 dark:bg-zinc-800" />
-              <span className="text-[10px] font-black uppercase text-orange-600 tracking-widest">Hot Serve</span>
-            </div>
-
-            <div className="text-2xl font-black text-zinc-900 dark:text-white tabular-nums">
-              <span className="text-[10px] font-bold mr-1 text-orange-500 uppercase">Kes</span>
-              {currentFinalPrice.toLocaleString()}
-            </div>
+          {/* Culinary Tags / Customization Hint */}
+          <div className="flex flex-wrap items-center gap-1.5 mb-5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
+              <SparklesIcon className="w-3 h-3" />
+              Made Fresh
+            </span>
+            {hasOptions && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[11px] font-semibold">
+                <AdjustmentsHorizontalIcon className="w-3 h-3" />
+                {optionCategoriesCount} {optionCategoriesCount === 1 ? 'Option' : 'Options'}
+              </span>
+            )}
           </div>
 
-          {/* Interactive Action Pod Block */}
-          <div className="mt-auto">
-            <AnimatePresence mode="wait">
-              {hasOptions ? (
-                /* Variant Selector Workspace Button */
-                <motion.button
-                  key="configure"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleActionDispatch}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] shadow-lg hover:bg-orange-600 dark:hover:bg-orange-500 hover:text-white transition-all"
-                >
-                  <ShoppingBagIcon className="w-4 h-4" />
-                  {totalDishQuantity > 0 ? `Customize Build (${totalDishQuantity} on Plate)` : 'Customize Dish'}
-                </motion.button>
-              ) : totalDishQuantity > 0 ? (
-                /* Standard counter controls when no variants exist */
-                <motion.div
-                  key="qty"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  className="flex items-center justify-between bg-zinc-900 dark:bg-orange-600 rounded-2xl p-1.5 shadow-xl"
-                >
-                  <button
-                    onClick={() => decreaseQuantity(currentKeySignature, selectedOptions)}
-                    className="p-3 text-white hover:bg-white/20 rounded-xl transition-colors"
-                  >
-                    <MinusIcon className="w-4 h-4" />
-                  </button>
-                  <div className="flex flex-col items-center">
-                    <span className="text-sm font-black text-white">{totalDishQuantity} Portion{totalDishQuantity > 1 ? 's' : ''}</span>
-                    <span className="text-[7px] font-black text-white/70 uppercase tracking-[0.2em]">In your Plate</span>
-                  </div>
-                  <button
-                    onClick={handleCommitSelection}
-                    className="p-3 text-white hover:bg-white/20 rounded-xl transition-colors"
-                  >
-                    <PlusIcon className="w-4 h-4" />
-                  </button>
-                </motion.div>
-              ) : (
-                /* Standard Immediate Buy Direct Add Trigger Button */
-                <motion.button
-                  key="add"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleActionDispatch}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] shadow-lg hover:bg-orange-600 dark:hover:bg-orange-500 hover:text-white transition-all"
-                >
-                  <ShoppingBagIcon className="w-4 h-4" />
-                  Add to Order
-                </motion.button>
-              )}
-            </AnimatePresence>
+          {/* Price & Action Row */}
+          <div className="mt-auto pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
+            {/* Price Stack */}
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {hasOptions ? 'From' : 'Price'}
+              </span>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white tabular-nums">
+                  <span className="text-xs font-bold text-orange-600 mr-0.5">KES</span>
+                  {currentFinalPrice.toLocaleString()}
+                </span>
+                {hasDiscount && (
+                  <span className="text-xs text-zinc-400 line-through tabular-nums">
+                    {currentSellingPrice.toLocaleString()}
+                  </span>
+                )}
+              </div>
+            </div>
 
-            {/* Order On Line Linkage */}
-            <div className="mt-3 flex items-center justify-center">
+            {/* Action Cluster: WhatsApp Concierge + Primary Cart Action */}
+            <div className="flex items-center gap-2">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex uppercase items-center gap-1 text-sm text-[#25D366] hover:underline transition-all font-bold"
+                aria-label={`Order or ask about ${dish.name} on WhatsApp`}
+                title="Order or ask dietary questions on WhatsApp"
+                className="w-11 h-11 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366] text-[#1da851] hover:text-white flex items-center justify-center transition-colors flex-shrink-0"
               >
-                <WhatsAppIcon className="w-4 h-4" /> Order Via WhatsApp
+                <WhatsAppIcon className="w-5 h-5" />
               </a>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {hasOptions ? (
+                  <motion.button
+                    key="customize"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={handlePrimaryAction}
+                    className="h-11 px-4 sm:px-5 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:bg-orange-600 dark:hover:bg-orange-500 hover:text-white font-bold text-xs tracking-wide flex items-center gap-2 shadow-sm transition-colors"
+                  >
+                    <AdjustmentsHorizontalIcon className="w-4 h-4" />
+                    <span>{totalDishQuantity > 0 ? 'Customize +' : 'Customize'}</span>
+                  </motion.button>
+                ) : totalDishQuantity > 0 ? (
+                  <motion.div
+                    key="stepper"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    className="h-11 flex items-center bg-orange-600 text-white rounded-2xl p-1 shadow-md shadow-orange-600/20"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => decreaseQuantity(currentKeySignature, selectedOptions)}
+                      aria-label="Decrease quantity"
+                      className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-black/15 active:scale-90 transition"
+                    >
+                      <MinusIcon className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                    <span className="min-w-[28px] text-center text-sm font-black tabular-nums select-none">
+                      {totalDishQuantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCommitSelection}
+                      aria-label="Increase quantity"
+                      className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-black/15 active:scale-90 transition"
+                    >
+                      <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                  </motion.div>
+                ) : (
+                  <motion.button
+                    key="add"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={handlePrimaryAction}
+                    className="h-11 px-4 sm:px-5 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:bg-orange-600 dark:hover:bg-orange-500 hover:text-white font-bold text-xs tracking-wide flex items-center gap-2 shadow-sm transition-colors"
+                  >
+                    <ShoppingBagIcon className="w-4 h-4" />
+                    <span>Add</span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </div>
+      </motion.article>
 
-        {/* Heatwave detail underline ring asset accent */}
-        <div className="absolute -bottom-1 inset-x-12 h-1 bg-gradient-to-r from-transparent via-orange-500/20 to-transparent blur-sm" />
-      </motion.div>
-
-      {/* Culinary Recipe Configuration Modal Workspace */}
+      {/* Responsive Customization Drawer (Bottom Sheet on Mobile, Centered Modal on Desktop) */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center sm:p-4">
+            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsModalOpen(false)}
-              className="absolute inset-0 bg-zinc-950/60 backdrop-blur-md"
+              className="fixed inset-0 bg-zinc-950/70 backdrop-blur-sm"
             />
 
+            {/* Modal Container */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.98, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: 15 }}
-              className="relative w-full max-w-md overflow-hidden bg-white dark:bg-zinc-950 border border-zinc-100 dark:border-zinc-900 rounded-[2.5rem] p-8 shadow-2xl z-10 text-zinc-900 dark:text-zinc-100"
+              initial={{ opacity: 0, y: 60 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 60 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              className="relative w-full max-w-lg bg-white dark:bg-zinc-950 border-t sm:border border-zinc-200 dark:border-zinc-800 rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl z-10 overflow-hidden flex flex-col max-h-[90vh]"
             >
-              {/* Header section layout details */}
-              <div className="flex items-start justify-between border-b border-zinc-100 dark:border-zinc-900 pb-5 mb-6">
-                <div>
-                  <span className="text-[9px] font-black tracking-[0.2em] text-orange-600 uppercase">Chef Spec Customization</span>
-                  <h3 className="text-2xl font-black tracking-tight mt-1">{dish.name}</h3>
+              {/* Mobile Drag Handle */}
+              <div className="sm:hidden flex justify-center pt-3 pb-1">
+                <div className="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+              </div>
+
+              {/* Dish Context Header */}
+              <div className="flex items-center gap-4 p-5 sm:p-6 border-b border-zinc-100 dark:border-zinc-900">
+                <div className="relative w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 bg-zinc-100 dark:bg-zinc-900">
+                  <Image src={imageSrc} alt={dish.name} fill className="object-cover" />
                 </div>
+
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-orange-600">
+                    Customize Your Dish
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white truncate">
+                    {dish.name}
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    Base price: KES {(dish.finalPrice ?? 0).toLocaleString()}
+                  </p>
+                </div>
+
                 <button
+                  type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="p-2 bg-zinc-50 dark:bg-zinc-900 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                  aria-label="Close customization modal"
+                  className="w-9 h-9 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-zinc-900 dark:hover:text-white flex items-center justify-center transition-colors flex-shrink-0"
                 >
                   <XMarkIcon className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Dynamic Map Generation Loop for Food Specifications Variants Matrix */}
-              <div className="space-y-6 max-h-[45vh] overflow-y-auto pr-1">
+              {/* Scrollable Variant Groups */}
+              <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1">
                 {Object.entries(groupedOptions).map(([optionKey, values]) => (
                   <div key={optionKey} className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-[0.15em] text-zinc-400 block">
-                      Choose Your {optionKey}
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-extrabold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                        {optionKey}
+                      </label>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500">
+                        Required
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {values.map((val) => {
                         const isSelected = selectedOptions[optionKey] === val;
-                        const matchingVariant = activeVariants.find((v) => v.category === optionKey && v.name === val);
+                        const matchingVariant = activeVariants.find(
+                          (v) => v.category === optionKey && v.name === val
+                        );
                         const extraPrice = matchingVariant?.extraPrice || 0;
 
                         return (
                           <button
                             key={val}
                             type="button"
-                            onClick={() => setSelectedOptions((prev) => ({ ...prev, [optionKey]: val }))}
-                            className={`p-3.5 text-left border text-xs font-bold uppercase transition-all flex flex-col justify-between tracking-tight rounded-2xl min-h-[68px] ${isSelected
-                                ? 'bg-orange-600 border-orange-600 text-white shadow-lg shadow-orange-600/10'
-                                : 'bg-zinc-50 dark:bg-zinc-900/60 border-zinc-100 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                            onClick={() =>
+                              setSelectedOptions((prev) => ({ ...prev, [optionKey]: val }))
+                            }
+                            className={`p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${isSelected
+                                ? 'bg-orange-600/10 dark:bg-orange-500/15 border-orange-600 text-zinc-900 dark:text-white ring-1 ring-orange-600'
+                                : 'bg-zinc-50 dark:bg-zinc-900/60 border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
                               }`}
                           >
-                            <div className="flex items-center justify-between w-full">
-                              <span className="truncate">{val}</span>
-                              {isSelected && <CheckIcon className="w-3.5 h-3.5 text-white stroke-[3] flex-shrink-0 ml-2" />}
+                            <div className="min-w-0">
+                              <div className="text-xs sm:text-sm font-bold truncate">{val}</div>
+                              <div
+                                className={`text-[11px] font-semibold mt-0.5 ${extraPrice > 0
+                                    ? 'text-orange-600 dark:text-orange-400'
+                                    : 'text-zinc-400'
+                                  }`}
+                              >
+                                {extraPrice > 0
+                                  ? `+ KES ${extraPrice.toLocaleString()}`
+                                  : 'Included'}
+                              </div>
                             </div>
-                            {extraPrice > 0 && (
-                              <span className={`text-[9px] mt-1 font-medium tracking-normal normal-case ${isSelected ? 'text-orange-100' : 'text-orange-600'}`}>
-                                + Kes {extraPrice.toLocaleString()}
-                              </span>
-                            )}
+
+                            <div
+                              className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${isSelected
+                                  ? 'bg-orange-600 text-white'
+                                  : 'border border-zinc-300 dark:border-zinc-700'
+                                }`}
+                            >
+                              {isSelected && <CheckIcon className="w-3.5 h-3.5 stroke-[3]" />}
+                            </div>
                           </button>
                         );
                       })}
@@ -402,39 +509,67 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
                 ))}
               </div>
 
-              {/* Action Commit Workspace Controls Deck footer block */}
-              <div className="border-t border-zinc-100 dark:border-zinc-900 pt-6 mt-6 space-y-4">
-                <div className="flex items-baseline justify-between mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Calculated Prep Price:</span>
-                  <div className="text-2xl font-black text-zinc-900 dark:text-white tabular-nums">
-                    <span className="text-xs font-bold mr-1 text-orange-500 uppercase">Kes</span>
-                    {currentFinalPrice.toLocaleString()}
+              {/* Sticky Footer Checkout Bar */}
+              <div className="p-5 sm:p-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/80 dark:bg-zinc-900/50 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Item Total
+                    </span>
+                    <span className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tabular-nums">
+                      <span className="text-xs font-bold text-orange-600 mr-1">KES</span>
+                      {currentFinalPrice.toLocaleString()}
+                    </span>
                   </div>
+
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366]/15 text-[#1da851] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors"
+                  >
+                    <WhatsAppIcon className="w-4 h-4" />
+                    <span>Ask Chef</span>
+                  </a>
                 </div>
 
                 {currentVariantQuantity === 0 ? (
                   <button
+                    type="button"
                     onClick={handleCommitSelection}
-                    className="w-full py-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-black uppercase tracking-[0.25em] text-[10px] rounded-2xl transition-all shadow-xl hover:bg-orange-600 dark:hover:bg-orange-500 hover:text-white active:scale-[0.99]"
+                    className="w-full py-3.5 px-6 rounded-2xl bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-orange-600/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
                   >
-                    Add Custom Mix To Order
+                    <ShoppingBagIcon className="w-4 h-4" />
+                    <span>Add Custom Dish to Order</span>
                   </button>
                 ) : (
-                  <div className="flex items-center justify-between bg-zinc-50 dark:bg-zinc-900 p-1 rounded-2xl border border-zinc-100 dark:border-zinc-800 w-full shadow-inner">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-between bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-1 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => decreaseQuantity(currentKeySignature, selectedOptions)}
+                        className="w-11 h-11 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      >
+                        <MinusIcon className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                      <span className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white">
+                        {currentVariantQuantity} in Order
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCommitSelection}
+                        className="w-11 h-11 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      >
+                        <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                    </div>
+
                     <button
-                      onClick={() => decreaseQuantity(currentKeySignature, selectedOptions)}
-                      className="p-3 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 rounded-xl transition-colors flex justify-center items-center flex-1"
+                      type="button"
+                      onClick={() => setIsModalOpen(false)}
+                      className="h-[52px] px-5 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-extrabold text-xs uppercase tracking-wider"
                     >
-                      <MinusIcon className="w-4 h-4" />
-                    </button>
-                    <span className="font-black text-xs tracking-widest text-zinc-900 dark:text-zinc-100 px-4 text-center select-none flex-shrink-0">
-                      IN BAG: {currentVariantQuantity}
-                    </span>
-                    <button
-                      onClick={handleCommitSelection}
-                      className="p-3 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 rounded-xl transition-colors flex justify-center items-center flex-1"
-                    >
-                      <PlusIcon className="w-4 h-4" />
+                      Done
                     </button>
                   </div>
                 )}
