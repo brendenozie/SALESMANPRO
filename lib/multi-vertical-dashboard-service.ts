@@ -2471,7 +2471,7 @@ export async function getAutomotiveDashboardData(companyId: string, userId?: str
         take: 300,
         select: {
           id: true,
-          customerName: true,
+          name: true,
           status: true,
           paymentStatus: true,
           totalFinalPrice: true,
@@ -2727,7 +2727,7 @@ export async function getAutomotiveDashboardData(companyId: string, userId?: str
     activityEvents.push({
       id: `ord-${ord.id}`,
       type: "SALE",
-      title: `Order (${ord.status}) — ${ord.customerName || "Customer"}`,
+      title: `Order (${ord.status}) — ${ord.name || "Customer"}`,
       subtitle: `Payment: ${ord.paymentStatus} • ${(Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0)).toLocaleString()}`,
       timestamp: new Date(ord.createdAt).toISOString(),
     });
@@ -2809,7 +2809,7 @@ export async function getAutomotiveDashboardData(companyId: string, userId?: str
     })),
     recentTransactions: ordersSixMonths.slice(0, 5).map((o) => ({
       id: o.id,
-      customerName: o.customerName || "Customer",
+      customerName: o.name || "Customer",
       amount: Number(o.totalFinalPrice ?? o.totalPrice ?? 0),
       status: o.status,
       paymentStatus: o.paymentStatus,

@@ -198,9 +198,10 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
   }, []);
 
   const getEffectiveStatus = (v: VehicleListing): string => {
-    if (v.status === "ARCHIVED") return "ARCHIVED";
+    const rawStatus = String(v.status || "ACTIVE").toUpperCase();
+    if (rawStatus === "ARCHIVED") return "ARCHIVED";
     if (v.fulfillmentStatus) return String(v.fulfillmentStatus).toUpperCase();
-    return String(v.status || "ACTIVE").toUpperCase();
+    return rawStatus;
   };
 
   const getDaysInStock = (v: VehicleListing): number => {

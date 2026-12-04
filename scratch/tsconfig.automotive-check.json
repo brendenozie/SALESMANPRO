@@ -1,0 +1,20 @@
+{
+  "extends": "../tsconfig.json",
+  "include": [
+    "../lib/multi-vertical-dashboard-service.ts",
+    "../lib/rbac/routePolicies.ts",
+    "../components/admin/AutomotiveDashboardClient.tsx",
+    "../components/admin/Automotive2DashboardClient.tsx",
+    "../components/admin/AutomotiveStoreDashboardClient.tsx",
+    "../app/admin/[slug]/vehicles/VehicleManagementClient.tsx",
+    "../app/admin/[slug]/showings/ShowingsClient.tsx",
+    "../app/admin/[slug]/showings/ShowingFormModal.tsx",
+    "../app/admin/[slug]/inquiries/InquiriesClient.tsx",
+    "../app/admin/[slug]/offers/OffersClient.tsx",
+    "../app/admin/[slug]/listings/ListingsClient.tsx",
+    "../app/admin/[slug]/vehicle-manage/page.tsx",
+    "../app/admin/[slug]/vehicle-requests/page.tsx",
+    "../app/admin/[slug]/vehicle-clients/page.tsx",
+    "../tests/automotive-system.test.ts"
+  ]
+}
