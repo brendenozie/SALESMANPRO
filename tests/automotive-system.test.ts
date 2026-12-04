@@ -301,6 +301,29 @@ function run() {
     "AgentsClient must display Salesperson Conversion Leaderboard"
   );
 
+  // 12. Auto-Apply Trade-In, Consumer History, and Spec Sheet PDF
+  assert(
+    offersClient.includes("pendingTradeInId") && offersClient.includes("status: 'APPLIED'"),
+    "OffersClient must auto-mark applied trade-ins as APPLIED on deal save"
+  );
+
+  const consumerHistoryApi = read("app/api/admin/automotive/consumer-history/route.ts");
+  assert(
+    consumerHistoryApi.includes("withApiHandler") && consumerHistoryApi.includes("requireTenant: true"),
+    "automotive/consumer-history must be tenant-scoped"
+  );
+
+  const consumersPage = read("app/admin/[slug]/consumers/ConsumersClientPage.tsx");
+  assert(
+    consumersPage.includes("/api/admin/automotive/consumer-history") && consumersPage.includes("Vehicle &amp; Service History"),
+    "ConsumersClientPage must surface Buyer Vehicle & Service History"
+  );
+
+  assert(
+    vehicleMgmt.includes("Dealership Window Sticker") && vehicleMgmt.includes("Print / Save PDF"),
+    "VehicleManagementClient must support Branded Window Sticker / Spec Sheet PDF"
+  );
+
   console.log("✅ All automotive system audit & repair checks passed.");
 }
 

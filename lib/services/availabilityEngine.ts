@@ -329,7 +329,7 @@ export async function calculateServiceAvailability({
       let unassignedOverlapCount = 0;
 
       if (!staffId) {
-        unassignedOverlapCount = existingBookings.filter((b) => {
+        unassignedOverlapCount = existingBookings.filter((b: any) => {
           if (b.assignedStaffId) return false;
           const bStart = timeStringToMinutes(b.startTime);
           const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
@@ -358,7 +358,7 @@ export async function calculateServiceAvailability({
           }
         }
 
-        const hasStaffBookingConflict = existingBookings.some((b) => {
+        const hasStaffBookingConflict = existingBookings.some((b: any) => {
           if (b.assignedStaffId !== staff.id) return false;
           const bStart = timeStringToMinutes(b.startTime);
           const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
@@ -381,7 +381,7 @@ export async function calculateServiceAvailability({
       }
     } else if (staffMembers.length === 0) {
       // No staff profiles configured yet: use general business capacity
-      const overlappingBookings = existingBookings.filter((b) => {
+      const overlappingBookings = existingBookings.filter((b: any) => {
         const bStart = timeStringToMinutes(b.startTime);
         const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
         return currentMin < bEnd && slotBlockedUntilMin > bStart;

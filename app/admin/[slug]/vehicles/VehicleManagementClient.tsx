@@ -19,6 +19,7 @@ import {
   WrenchScrewdriverIcon,
   SparklesIcon,
   BellAlertIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
@@ -74,6 +75,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
   const [publishAfterRecon, setPublishAfterRecon] = useState<boolean>(true);
   const [reconSubmitting, setReconSubmitting] = useState<boolean>(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [specSheetVehicle, setSpecSheetVehicle] = useState<VehicleListing | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterType, setFilterType] = useState("All");
@@ -661,6 +663,13 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
                             <button
+                              onClick={() => setSpecSheetVehicle(vehicle)}
+                              className="p-2 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors"
+                              title="Window Sticker / Spec Sheet PDF"
+                            >
+                              <PrinterIcon className="h-5 w-5" />
+                            </button>
+                            <button
                               onClick={() => {
                                 setReconVehicle(vehicle);
                                 setReconCostInput(Number(vehicle.reconCost || 0));
@@ -751,6 +760,85 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
           marketListItem={selectedVehicle}
           refreshInventory={fetchVehicles}
         />
+      )}
+
+      {/* Branded Window Sticker / Spec Sheet PDF Modal */}
+      {specSheetVehicle && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 rounded-2xl shadow-2xl max-w-lg w-full space-y-5">
+            <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-4">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 mb-1">
+                  Dealership Window Sticker &amp; Spec Sheet
+                </span>
+                <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                  {specSheetVehicle.name}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {specSheetVehicle.make || "—"} {specSheetVehicle.model || ""} {specSheetVehicle.year ? `• ${specSheetVehicle.year}` : ""}
+                </p>
+              </div>
+              <button
+                onClick={() => setSpecSheetVehicle(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Showroom Price</span>
+              <span className="text-2xl font-black text-orange-600 dark:text-orange-400">
+                {formatPrice(Number(specSheetVehicle.finalPrice || specSheetVehicle.sellingPrice || 0))}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              {[
+                ["Body Type", specSheetVehicle.type || specSheetVehicle.category || "—"],
+                ["Mileage", specSheetVehicle.mileage ? `${specSheetVehicle.mileage} km` : "—"],
+                ["Fuel Type", specSheetVehicle.fuelType || "—"],
+                ["Transmission", specSheetVehicle.transmission || "—"],
+                ["VIN / Plate", (specSheetVehicle as any).vin || "—"],
+                ["Inspection", specSheetVehicle.inspectionVerified ? "Verified" : "Standard"],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">{k}</div>
+                  <div className="font-semibold text-slate-900 dark:text-white mt-0.5">{v}</div>
+                </div>
+              ))}
+            </div>
+
+            {specSheetVehicle.inspectionSummary && (
+              <div className="text-xs text-slate-600 dark:text-slate-300 bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 p-3 rounded-xl">
+                <span className="font-bold block mb-0.5">Inspection Notes:</span>
+                {specSheetVehicle.inspectionSummary}
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  const summary = `${specSheetVehicle.name}\nPrice: ${formatPrice(Number(specSheetVehicle.finalPrice || specSheetVehicle.sellingPrice || 0))}\nMake/Model: ${specSheetVehicle.make || ""} ${specSheetVehicle.model || ""} ${specSheetVehicle.year || ""}\nFuel: ${specSheetVehicle.fuelType || "N/A"} | Transmission: ${specSheetVehicle.transmission || "N/A"}\nMileage: ${specSheetVehicle.mileage || "N/A"} km`;
+                  navigator.clipboard?.writeText(summary).catch(() => {});
+                  setActionMessage("Spec sheet copied for WhatsApp sharing.");
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Copy for WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <PrinterIcon className="h-4 w-4" />
+                Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Recon & Pre-Sale Inspection Modal */}

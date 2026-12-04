@@ -93,6 +93,7 @@ export default function OffersClient({ adminSlug }: Props) {
   const [financingApps, setFinancingApps] = useState<any[]>([]);
   const [showTradeInForm, setShowTradeInForm] = useState(false);
   const [showFinancingForm, setShowFinancingForm] = useState(false);
+  const [pendingTradeInId, setPendingTradeInId] = useState<string | null>(null);
   const [tradeInDraft, setTradeInDraft] = useState({
     clientName: '',
     clientPhone: '',
@@ -308,9 +309,20 @@ export default function OffersClient({ adminSlug }: Props) {
         throw new Error(errorData.message || `Failed to ${offerToEdit ? 'update' : 'create'} offer.`);
       }
 
+      if (pendingTradeInId) {
+        await fetch(`${apiBaseUrl}/admin/automotive/trade-ins`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ id: pendingTradeInId, status: 'APPLIED' }),
+        }).catch(() => {});
+        setPendingTradeInId(null);
+      }
+
       setShowCreateEditModal(false);
       setOfferToEdit(null); // Clear editing state for next operation
       await fetchOffers(); // Re-fetch all offers to update the list
+      await fetchQueues();
     } catch (err: any) {
       setError(err.message || `Failed to ${offerToEdit ? 'update' : 'create'} offer.`);
     } finally {
@@ -585,6 +597,7 @@ export default function OffersClient({ adminSlug }: Props) {
                         {t.status === 'APPROVED' && (
                           <button
                             onClick={() => {
+                              setPendingTradeInId(t.id);
                               setOfferToEdit({
                                 id: '',
                                 propertyId: '',
@@ -736,6 +749,7 @@ export default function OffersClient({ adminSlug }: Props) {
                           <button
                             onClick={() => {
                               const total = Number(f.requestedAmount || 0) + Number(f.depositAmount || 0);
+                              setPendingTradeInId(null);
                               setOfferToEdit({
                                 id: '',
                                 propertyId: f.listingId || '',
@@ -997,6 +1011,7 @@ export default function OffersClient({ adminSlug }: Props) {
         onClose={() => {
           setShowCreateEditModal(false);
           setOfferToEdit(null); // Clear editing state on close
+          setPendingTradeInId(null);
           setError(null); // Clear any errors
         }}
         onSubmit={handleFormSubmit}

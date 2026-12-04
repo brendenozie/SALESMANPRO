@@ -130,10 +130,12 @@ const ConsumerCard = ({
   consumer,
   onEdit,
   onDelete,
+  onHistory,
 }: {
   consumer: ConsumerProfile;
   onEdit: () => void;
   onDelete: () => void;
+  onHistory: () => void;
 }) => {
   return (
     <div className="group relative bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm hover:shadow-xl dark:hover:shadow-indigo-500/5 transition-all duration-300 hover:border-indigo-400 dark:hover:border-indigo-500/40 flex flex-col justify-between overflow-hidden backdrop-blur-md">
@@ -262,6 +264,13 @@ const ConsumerCard = ({
       {/* Action Controls */}
       <div className="mt-6 flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800/80">
         <button
+          onClick={onHistory}
+          className="px-3 py-2 text-xs font-bold bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white dark:bg-slate-800 dark:hover:bg-amber-600 dark:text-amber-300 rounded-xl transition-all duration-200 flex items-center gap-1.5 active:scale-95"
+          title="Vehicle & Service History"
+        >
+          <ClipboardDocumentListIcon className="h-3.5 w-3.5" /> History
+        </button>
+        <button
           onClick={onEdit}
           className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-700 dark:text-slate-200 rounded-xl transition-all duration-200 flex items-center gap-1.5 active:scale-95"
         >
@@ -286,10 +295,12 @@ const ConsumerListItem = ({
   consumer,
   onEdit,
   onDelete,
+  onHistory,
 }: {
   consumer: ConsumerProfile;
   onEdit: () => void;
   onDelete: () => void;
+  onHistory: () => void;
 }) => {
   return (
     <div className="group bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 transition-all duration-200 hover:border-indigo-400 dark:hover:border-indigo-500/40 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
@@ -334,6 +345,13 @@ const ConsumerListItem = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={onHistory}
+            className="p-2 bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white dark:bg-slate-800 dark:hover:bg-amber-600 dark:text-amber-300 rounded-xl transition-all"
+            title="Vehicle & Service History"
+          >
+            <ClipboardDocumentListIcon className="h-4 w-4" />
+          </button>
           <button
             onClick={onEdit}
             className="p-2 bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 rounded-xl transition-all"
@@ -626,6 +644,43 @@ export default function ConsumersClientPage({
   // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [mounted, setMounted] = useState(false);
+  const [historyConsumer, setHistoryConsumer] = useState<ConsumerProfile | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyData, setHistoryData] = useState<{
+    purchasedVehicles: any[];
+    jobCards: any[];
+    serviceReminders: any[];
+  } | null>(null);
+
+  const openConsumerHistory = async (consumer: ConsumerProfile) => {
+    setHistoryConsumer(consumer);
+    setHistoryLoading(true);
+    setHistoryData(null);
+    try {
+      const qs = new URLSearchParams({
+        userId: consumer.userId || '',
+        clientName: consumer.user?.name || '',
+        clientPhone: consumer.user?.phone || '',
+      });
+      const res = await fetch(`/api/admin/automotive/consumer-history?${qs.toString()}`, {
+        credentials: 'include',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.data) {
+        setHistoryData({
+          purchasedVehicles: json.data.purchasedVehicles || [],
+          jobCards: json.data.jobCards || [],
+          serviceReminders: json.data.serviceReminders || [],
+        });
+      } else {
+        setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [] });
+      }
+    } catch {
+      setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [] });
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('consumers-theme') as 'light' | 'dark' | null;
@@ -892,6 +947,7 @@ export default function ConsumersClientPage({
                   consumer={c}
                   onEdit={() => setEditing(c)}
                   onDelete={() => handleDeleteConsumer(c.id)}
+                  onHistory={() => openConsumerHistory(c)}
                 />
               ))}
             </div>
@@ -903,6 +959,7 @@ export default function ConsumersClientPage({
                   consumer={c}
                   onEdit={() => setEditing(c)}
                   onDelete={() => handleDeleteConsumer(c.id)}
+                  onHistory={() => openConsumerHistory(c)}
                 />
               ))}
             </div>
@@ -925,6 +982,99 @@ export default function ConsumersClientPage({
           onSave={handleSaveConsumer}
           loading={loading}
         />
+
+        {/* Buyer Vehicle & Service History Modal */}
+        {historyConsumer && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto space-y-5">
+              <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    Vehicle &amp; Service History — {historyConsumer.user.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Purchased vehicles, 90-day service reminders, and workshop job cards.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setHistoryConsumer(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <XMarkIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {historyLoading ? (
+                <p className="text-sm text-slate-500 py-8 text-center">Loading buyer vehicle &amp; service records...</p>
+              ) : (
+                <div className="space-y-5 text-sm">
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                      Purchased Vehicles ({historyData?.purchasedVehicles.length || 0})
+                    </h4>
+                    {historyData?.purchasedVehicles.length ? (
+                      <ul className="space-y-2">
+                        {historyData.purchasedVehicles.map((v) => (
+                          <li key={v.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                            <div>
+                              <p className="font-semibold text-slate-900 dark:text-white">{v.propertyName}</p>
+                              <p className="text-xs text-slate-500">Status: {v.status} • Logbook: {v.logbookStatus || 'PENDING'}</p>
+                            </div>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                              {Number(v.offerAmount || 0).toLocaleString()}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-slate-500">No purchased vehicles recorded.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                      Scheduled 90-Day Service Reminders ({historyData?.serviceReminders.length || 0})
+                    </h4>
+                    {historyData?.serviceReminders.length ? (
+                      <ul className="space-y-2">
+                        {historyData.serviceReminders.map((r) => (
+                          <li key={r.id} className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex justify-between items-center text-xs">
+                            <span className="font-medium text-slate-800 dark:text-slate-200">{r.taskName}</span>
+                            <span className="font-bold text-amber-700 dark:text-amber-300">
+                              {r.status} • {r.dueDate ? new Date(r.dueDate).toLocaleDateString() : 'TBD'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-slate-500">No scheduled service reminders.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                      Workshop Job Cards ({historyData?.jobCards.length || 0})
+                    </h4>
+                    {historyData?.jobCards.length ? (
+                      <ul className="space-y-2">
+                        {historyData.jobCards.map((j) => (
+                          <li key={j.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs">
+                            <div>
+                              <span className="font-bold text-indigo-600 dark:text-indigo-400">{j.jobNumber}</span> • {j.assetLabel || 'Vehicle'}
+                            </div>
+                            <span className="font-semibold">{j.status} • {Number(j.estimatedTotal || 0).toLocaleString()}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-slate-500">No service job cards found.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
       </div>
     </main>
