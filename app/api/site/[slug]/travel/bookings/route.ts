@@ -8,6 +8,7 @@ import { initializePaystackTransaction } from "@/lib/payments/paystack";
 import { initiateStkPush } from "@/lib/payments/mpesa";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
+import { calculateTravelBookingPrice } from "@/lib/travel/travelPricing";
 import { z } from "zod";
 import crypto from "crypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -143,21 +144,6 @@ export async function POST(
       }
     }
 
-    // Authoritative server-side pricing
-    const adultUnitPrice = departure?.priceOverride ?? pkg.price;
-    const childUnitPrice = pkg.childPrice ?? adultUnitPrice;
-    const totalPrice = Number(
-      (data.adultsCount * adultUnitPrice + data.childrenCount * childUnitPrice).toFixed(2),
-    );
-
-    const depositPct = pkg.depositPercent ?? 0;
-    let amountDueNow = totalPrice;
-    if (data.paymentOption === "PAY_LATER" || data.paymentMethod === "REQUEST_TO_BOOK" || data.paymentMethod === "PAY_LATER") {
-      amountDueNow = 0;
-    } else if (data.paymentOption === "DEPOSIT" && depositPct > 0 && depositPct < 100) {
-      amountDueNow = Number(((totalPrice * depositPct) / 100).toFixed(2));
-    }
-
     const startDate = departure?.departureDate
       ? new Date(departure.departureDate)
       : data.startDate
@@ -168,6 +154,29 @@ export async function POST(
       : data.endDate
         ? new Date(data.endDate)
         : new Date(startDate.getTime() + (pkg.durationDays || 1) * 86400000);
+
+    // Authoritative server-side pricing (departure override -> seasonal rule -> base price + group discount)
+    const pricing = calculateTravelBookingPrice({
+      baseAdultPrice: pkg.price,
+      baseChildPrice: pkg.childPrice,
+      departurePriceOverride: departure?.priceOverride,
+      seasonalPricing: (pkg as any).seasonalPricing,
+      groupDiscounts: (pkg as any).groupDiscounts,
+      supplierCostPerTraveler: (pkg as any).supplierCost,
+      adultsCount: data.adultsCount,
+      childrenCount: data.childrenCount,
+      travelDate: startDate,
+    });
+    const adultUnitPrice = pricing.adultUnitPrice;
+    const totalPrice = pricing.totalPrice;
+
+    const depositPct = pkg.depositPercent ?? 0;
+    let amountDueNow = totalPrice;
+    if (data.paymentOption === "PAY_LATER" || data.paymentMethod === "REQUEST_TO_BOOK" || data.paymentMethod === "PAY_LATER") {
+      amountDueNow = 0;
+    } else if (data.paymentOption === "DEPOSIT" && depositPct > 0 && depositPct < 100) {
+      amountDueNow = Number(((totalPrice * depositPct) / 100).toFixed(2));
+    }
 
     const bookingRef = `TRV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const lockKey = `travel:booking:${company.id}:${data.departureId || pkg.id}`;
@@ -214,6 +223,8 @@ export async function POST(
               endDate,
               price: adultUnitPrice,
               totalPrice,
+              discountAmount: pricing.discountAmount,
+              supplierCost: pricing.supplierCost,
               status: "PENDING",
               adultsCount: data.adultsCount,
               childrenCount: data.childrenCount,

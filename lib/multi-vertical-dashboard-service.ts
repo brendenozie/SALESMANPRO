@@ -3288,6 +3288,19 @@ export interface TravelDashboardData {
     totalReviews: number;
     repeatCustomersCount: number;
   };
+  funnel: {
+    packageViews: number;
+    bookingsStarted: number;
+    paidBookings: number;
+    conversionRate: number;
+    totalInquiries: number;
+    inquiryToBookingRate: number;
+  };
+  margin: {
+    totalSupplierCost: number;
+    netAgencyMargin: number;
+    marginPercent: number;
+  };
   bookingTrend: {
     labels: string[];
     bookings: number[];
@@ -3416,6 +3429,8 @@ export async function getTravelDashboardData(
     totalPackages,
     activePackages,
     draftPackages,
+    packageViewsAgg,
+    totalInquiriesCount,
     allBookingsInRange,
     monthlyCollectedAgg,
     activeTourGuides,
@@ -3440,6 +3455,10 @@ export async function getTravelDashboardData(
       .count({ where: { companyId, status: { in: ["ACTIVE", "FEATURED"] } } })
       .catch(() => 0),
     prisma.tourPackage.count({ where: { companyId, status: "DRAFT" } }).catch(() => 0),
+    prisma.tourPackage
+      .aggregate({ where: { companyId }, _sum: { viewCount: true } })
+      .catch(() => ({ _sum: { viewCount: 0 } })),
+    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
     prisma.booking
       .findMany({
         where: rangeBookingWhere,
@@ -3456,6 +3475,7 @@ export async function getTravelDashboardData(
           amountPaid: true,
           balanceDue: true,
           refundAmount: true,
+          supplierCost: true,
           adultsCount: true,
           childrenCount: true,
           startDate: true,
@@ -3468,7 +3488,7 @@ export async function getTravelDashboardData(
           destinationId: true,
           client: { select: { user: { select: { name: true, email: true } } } },
           consumer: { select: { user: { select: { name: true, email: true } } } },
-          tourPackage: { select: { id: true, name: true, price: true, status: true } },
+          tourPackage: { select: { id: true, name: true, price: true, status: true, supplierCost: true } },
           destination: { select: { id: true, name: true } },
         },
       })
@@ -3567,6 +3587,8 @@ export async function getTravelDashboardData(
   let pendingPaymentsCount = 0;
   let totalRefunds = 0;
   let refundedCount = 0;
+  let paidBookingsCount = 0;
+  let totalSupplierCost = 0;
 
   const paymentMethodMap = new Map<string, { amount: number; count: number }>();
   const destinationRevenueMap = new Map<string, number>();
@@ -3599,6 +3621,17 @@ export async function getTravelDashboardData(
       grossBookingValue += total;
       amountCollected += paid;
       outstandingBalance += balance;
+
+      if (paid > 0 || b.paymentStatus === "PAID") {
+        paidBookingsCount++;
+      }
+
+      const travelersTotal = (b.adultsCount ?? 1) + (b.childrenCount ?? 0);
+      const bSupplierCost =
+        b.supplierCost && Number(b.supplierCost) > 0
+          ? Number(b.supplierCost)
+          : Number(b.tourPackage?.supplierCost || 0) * travelersTotal;
+      totalSupplierCost += bSupplierCost;
 
       if (balance > 0 || b.paymentStatus === "UNPAID" || b.paymentStatus === "PARTIALLY_PAID") {
         pendingPaymentsCount++;
@@ -3777,6 +3810,28 @@ export async function getTravelDashboardData(
       averageRating: Number(reviewsAgg._avg?.rating || 0),
       totalReviews: Number(reviewsAgg._count?.rating || 0),
       repeatCustomersCount,
+    },
+    funnel: {
+      packageViews: Number(packageViewsAgg._sum?.viewCount || 0),
+      bookingsStarted: allBookingsInRange.length,
+      paidBookings: paidBookingsCount,
+      conversionRate:
+        Number(packageViewsAgg._sum?.viewCount || 0) > 0
+          ? Number(((paidBookingsCount / Number(packageViewsAgg._sum?.viewCount || 1)) * 100).toFixed(1))
+          : 0,
+      totalInquiries: totalInquiriesCount,
+      inquiryToBookingRate:
+        totalInquiriesCount > 0
+          ? Number(((allBookingsInRange.length / totalInquiriesCount) * 100).toFixed(1))
+          : 0,
+    },
+    margin: {
+      totalSupplierCost: Number(totalSupplierCost.toFixed(2)),
+      netAgencyMargin: Number((grossBookingValue - totalSupplierCost).toFixed(2)),
+      marginPercent:
+        grossBookingValue > 0
+          ? Number((((grossBookingValue - totalSupplierCost) / grossBookingValue) * 100).toFixed(1))
+          : 0,
     },
     bookingTrend: {
       labels: trendLabels,

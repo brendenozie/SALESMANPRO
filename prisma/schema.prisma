@@ -10119,6 +10119,10 @@ model TourPackage {
   cancellationPolicy String?
   bookingMode       String?       @default("INSTANT") // INSTANT | REQUEST_TO_BOOK | DEPOSIT
   depositPercent    Float?        @default(0)
+  seasonalPricing   Json?         // Array of { id, label, startDate, endDate, priceMultiplier?, fixedAdultPrice?, fixedChildPrice? }
+  groupDiscounts    Json?         // Array of { minTravelers, discountPercent }
+  supplierCost      Float?        @default(0) // Estimated supplier/partner cost per traveler
+  viewCount         Int?          @default(0) // Storefront views for conversion funnel
   status            PackageStatus @default(DRAFT)
   imageUrl          String
   images            String[]
@@ -10309,6 +10313,8 @@ model Booking {
   amountPaid         Float?    @default(0)
   balanceDue         Float?    @default(0)
   depositAmount      Float?    @default(0)
+  discountAmount     Float?    @default(0)
+  supplierCost       Float?    @default(0)
   currency           String?   @default("KES")
   paymentMethod      String?
   paymentReference   String?

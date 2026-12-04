@@ -28,6 +28,16 @@ export async function GET(
     const category = searchParams.get("category")?.trim();
     const tourType = searchParams.get("tourType")?.trim();
     const sort = searchParams.get("sort") || "newest";
+    const trackViewId = searchParams.get("trackViewId")?.trim();
+
+    if (trackViewId && /^[0-9a-fA-F]{24}$/.test(trackViewId)) {
+      prisma.tourPackage
+        .updateMany({
+          where: { id: trackViewId, companyId: company.id },
+          data: { viewCount: { increment: 1 } },
+        })
+        .catch(() => {});
+    }
 
     const where: any = {
       companyId: company.id,

@@ -297,6 +297,19 @@ export default function TravelDashboardClient(initialProps: Props) {
   const recentReviews = Array.isArray(data.recentReviews) ? data.recentReviews : [];
   const recentInquiries = Array.isArray(data.recentInquiries) ? data.recentInquiries : [];
   const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+  const funnel = data.funnel || {
+    packageViews: 0,
+    bookingsStarted: stats.totalBookings,
+    paidBookings: 0,
+    conversionRate: 0,
+    totalInquiries: 0,
+    inquiryToBookingRate: 0,
+  };
+  const margin = data.margin || {
+    totalSupplierCost: 0,
+    netAgencyMargin: stats.grossBookingValue,
+    marginPercent: stats.grossBookingValue > 0 ? 100 : 0,
+  };
 
   const filteredBookings = useMemo(() => {
     return recentBookings.filter((b) => {
@@ -632,6 +645,62 @@ export default function TravelDashboardClient(initialProps: Props) {
               <p className="text-base font-bold text-slate-900 dark:text-white">{stats.repeatCustomersCount}</p>
             </div>
             <UsersIcon className="w-5 h-5 text-slate-400" />
+          </div>
+        </section>
+
+        {/* CONVERSION FUNNEL & SUPPLIER MARGIN */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+              Booking Conversion Funnel
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
+              Storefront package views → bookings started → paid bookings
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Pkg Views</p>
+                <p className="text-lg font-black text-slate-900 dark:text-white">{funnel.packageViews.toLocaleString()}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Started</p>
+                <p className="text-lg font-black text-slate-900 dark:text-white">{funnel.bookingsStarted.toLocaleString()}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Paid</p>
+                <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">{funnel.paidBookings.toLocaleString()}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">View→Paid</p>
+                <p className="text-lg font-black text-sky-600 dark:text-sky-400">{funnel.conversionRate}%</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-3">
+              Inquiry-to-Booking ratio: <strong className="text-slate-800 dark:text-zinc-200">{funnel.inquiryToBookingRate}%</strong> ({funnel.totalInquiries} total inquiries)
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+              Supplier Costs &amp; Agency Margin
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
+              Gross booking value vs partner/supplier cost and net agency margin
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Supplier Cost</p>
+                <p className="text-base font-black text-slate-900 dark:text-white">{formatMoney(margin.totalSupplierCost)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Net Margin</p>
+                <p className="text-base font-black text-emerald-600 dark:text-emerald-400">{formatMoney(margin.netAgencyMargin)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Margin %</p>
+                <p className="text-base font-black text-sky-600 dark:text-sky-400">{margin.marginPercent}%</p>
+              </div>
+            </div>
           </div>
         </section>
 
