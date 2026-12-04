@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
+import Link from 'next/link';
+import { calculateTravelBookingPrice } from '@/lib/travel/travelPricing';
 import {
   MapIcon,
   UserGroupIcon,
@@ -129,6 +131,9 @@ export default function TravelDestinationView({ product, tourPackage, company }:
           setAvgRating(res.data.averageRating || 0);
         }
       })
+      .catch(() => { });
+
+    fetch(`/api/site/${encodeURIComponent(agency.slug)}/travel/packages?trackViewId=${encodeURIComponent(tourPackage.id)}`)
       .catch(() => { });
   }, [tourPackage?.id, agency?.slug]);
 
@@ -295,9 +300,20 @@ export default function TravelDestinationView({ product, tourPackage, company }:
     : Number(product?.quantity || 0);
 
   const selectedDeparture = openDepartures.find((d: any) => d.id === selectedDepartureId) || null;
-  const adultUnitPrice = selectedDeparture?.priceOverride ?? tourPackage?.price ?? product?.finalPrice ?? product?.sellingPrice ?? 0;
-  const childUnitPrice = tourPackage?.childPrice ?? adultUnitPrice;
-  const estimatedTotal = adultsCount * adultUnitPrice + childrenCount * childUnitPrice;
+  const pricingBreakdown = calculateTravelBookingPrice({
+    baseAdultPrice: Number(tourPackage?.price ?? product?.finalPrice ?? product?.sellingPrice ?? 0),
+    baseChildPrice: tourPackage?.childPrice ?? null,
+    departurePriceOverride: selectedDeparture?.priceOverride ?? null,
+    seasonalPricing: tourPackage?.seasonalPricing,
+    groupDiscounts: tourPackage?.groupDiscounts,
+    supplierCostPerTraveler: tourPackage?.supplierCost ?? 0,
+    adultsCount,
+    childrenCount,
+    travelDate: selectedDeparture?.departureDate || formData.preferredDate || new Date(),
+  });
+  const adultUnitPrice = pricingBreakdown.adultUnitPrice;
+  const childUnitPrice = pricingBreakdown.childUnitPrice;
+  const estimatedTotal = pricingBreakdown.totalPrice;
   const depositPercent = tourPackage?.depositPercent ?? 0;
   const amountDueNow =
     paymentMethod === "REQUEST_TO_BOOK" || paymentOption === "PAY_LATER"
@@ -789,8 +805,14 @@ export default function TravelDestinationView({ product, tourPackage, company }:
                             </p>
                           )}
                           <p className="text-xs text-slate-400 pt-2">
-                            You can view and manage your booking anytime in your Travel Profile.
+                            You can view and manage your booking anytime in your Travel Portal.
                           </p>
+                          <Link
+                            href={agency?.slug ? `/site/${agency.slug}/me/travel` : '/me/travel'}
+                            className="inline-flex items-center text-xs font-bold text-indigo-600 underline hover:no-underline pt-1"
+                          >
+                            View My Bookings →
+                          </Link>
                         </div>
                       ) : (
                         <p className="text-slate-500 max-w-[240px] mx-auto leading-relaxed">
@@ -939,6 +961,16 @@ export default function TravelDestinationView({ product, tourPackage, company }:
 
                             <div className="p-4 bg-white rounded-xl border border-slate-200 flex items-center justify-between text-sm">
                               <div>
+                                {pricingBreakdown.appliedSeasonLabel && (
+                                  <p className="text-[11px] font-bold text-indigo-600">
+                                    {pricingBreakdown.appliedSeasonLabel} Rate Applied
+                                  </p>
+                                )}
+                                {pricingBreakdown.discountAmount > 0 && (
+                                  <p className="text-[11px] font-bold text-emerald-600">
+                                    Group Discount ({pricingBreakdown.discountPercent}%): -{agency.currency} {pricingBreakdown.discountAmount.toLocaleString()}
+                                  </p>
+                                )}
                                 <p className="text-slate-500 text-xs">Total: {agency.currency} {estimatedTotal.toLocaleString()}</p>
                                 <p className="font-black text-slate-900">Due Now: {agency.currency} {amountDueNow.toLocaleString()}</p>
                               </div>
