@@ -44,125 +44,19 @@ export const getLast7DaysRange = () => {
   return days;
 };
 
+import {
+  getServiceProviderDashboardData as getAuthoritativeServiceProviderDashboardData,
+  type ServiceProviderPeriod,
+} from "@/lib/services/serviceProviderDashboard";
+
 // -------------------------------------------------------------
 // 1. SERVICE PROVIDER DATA
 // -------------------------------------------------------------
-export async function getServiceProviderDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
-  const last7Days = getLast7DaysRange();
-
-  const [
-    totalBookingsToday,
-    activeStaff,
-    totalServices,
-    completedMonth,
-    pendingTasks,
-    upcomingBookingsRaw,
-    recentFeedbackRaw,
-    bookingsByStatusRaw,
-    last7DaysBookings,
-  ] = await Promise.all([
-    prisma.serviceBooking.count({
-      where: { companyId, bookingDate: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
-    prisma.staffProfile.count({
-      where: { companyId, employmentStatus: "ACTIVE" },
-    }).catch(() => 0),
-    prisma.marketplaceListings.count({
-      where: { companyId, status: "ACTIVE" },
-    }).catch(() => 0),
-    prisma.serviceBooking.count({
-      where: { companyId, createdAt: { gte: monthStart }, status: "COMPLETED" },
-    }).catch(() => 0),
-    prisma.task.count({
-      where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
-    }).catch(() => 0),
-    prisma.serviceBooking.findMany({
-      where: { companyId, bookingDate: { gte: todayStart } },
-      take: 6,
-      orderBy: { bookingDate: "asc" },
-      select: {
-        id: true,
-        customerName: true,
-        startTime: true,
-        endTime: true,
-        status: true,
-        vertical: true,
-        marketplaceListing: { select: { name: true } },
-      },
-    }).catch(() => []),
-    prisma.testimonial.findMany({
-      where: { companyId },
-      take: 4,
-      orderBy: { order: "asc" },
-      select: {
-        id: true,
-        quote: true,
-        authorName: true,
-        rating: true,
-      },
-    }).catch(() => []),
-    prisma.serviceBooking.groupBy({
-      by: ["status"],
-      where: { companyId },
-      _count: { id: true },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.serviceBooking.count({
-          where: { companyId, bookingDate: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return { name: day.label, value: count };
-      })
-    ),
-  ]);
-
-  const engagementMap: Record<string, number> = {
-    PENDING: 0,
-    CONFIRMED: 0,
-    COMPLETED: 0,
-    CANCELLED: 0,
-  };
-  bookingsByStatusRaw.forEach((item: any) => {
-    if (item.status && item.status in engagementMap) {
-      engagementMap[item.status] = item._count.id;
-    }
-  });
-
-  return {
-    stats: {
-      newBookings: totalBookingsToday,
-      activeClients: activeStaff,
-      feedbackReceived: recentFeedbackRaw.length,
-      hoursWorked: completedMonth * 1.5,
-      totalServices,
-      completedMonth,
-    },
-    alerts: {
-      pendingTasks,
-    },
-    lists: {
-      upcomingBookings: upcomingBookingsRaw.map((b: any) => ({
-        id: b.id,
-        title: b.marketplaceListing?.name || `${b.vertical} Service`,
-        clientName: b.customerName,
-        startTime: new Date().toISOString(),
-        timeSlot: `${b.startTime} - ${b.endTime}`,
-        status: b.status,
-      })),
-      recentFeedback: recentFeedbackRaw.map((f: any) => ({
-        id: f.id,
-        quote: f.quote || "Great service!",
-        authorName: f.authorName || "Verified Client",
-        rating: f.rating || 5,
-      })),
-    },
-    charts: {
-      serviceTrends: last7DaysBookings,
-      clientEngagement: engagementMap,
-    },
-  };
+export async function getServiceProviderDashboardData(
+  companyId: string,
+  options?: { period?: ServiceProviderPeriod },
+) {
+  return getAuthoritativeServiceProviderDashboardData(companyId, options);
 }
 
 // -------------------------------------------------------------
