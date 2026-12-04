@@ -38,7 +38,7 @@ export default async function SuperAdminOverviewPage() {
     prisma.customerOrder.count().catch(() => 0),
     prisma.customerOrder.count({ where: { createdAt: { gte: sevenDaysAgo } } }).catch(() => 0),
     prisma.customerOrder
-      .count({ where: { status: { in: ["PENDING", "PROCESSING", "CONFIRMED"] } } })
+      .count({ where: { status: { in: ["PENDING", "PROCESSING"] } } })
       .catch(() => 0),
     prisma.customerOrder
       .aggregate({
@@ -103,7 +103,7 @@ export default async function SuperAdminOverviewPage() {
     name: company.name,
     slug: company.slug,
     category: company.category,
-    createdAt: company.createdAt.toISOString(),
+    createdAt: company.createdAt ? company.createdAt.toISOString() : "",
   }));
 
   const portals: PortalItem[] = [
