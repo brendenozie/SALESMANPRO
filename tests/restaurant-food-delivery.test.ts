@@ -247,6 +247,35 @@ check("computeRecipeDeductions converts units and avoids double deduction", () =
   assert.equal(deductions.get("ing_chicken"), 0.3);
 });
 
+check("computeRecipeDeductions deducts modifier/add-on Product recipes from selectedOptions", () => {
+  const modifierMap = new Map<string, string>([
+    ["extra cheese", "prod_extra_cheese"],
+    ["extra patty", "prod_extra_patty"],
+  ]);
+  const deductions = computeRecipeDeductions(
+    [
+      {
+        productId: "prod_burger",
+        quantity: 2,
+        selectedOptions: [
+          { category: "Add-on", name: "Extra Cheese", extraPrice: 50 },
+          { category: "Add-on", name: "Extra Patty", extraPrice: 150 },
+        ],
+      },
+    ],
+    [
+      { productId: "prod_burger", ingredientId: "ing_bun", quantityRequired: 1, unit: "pcs", ingredient: { unit: "pcs" } },
+      { productId: "prod_burger", ingredientId: "ing_cheese", quantityRequired: 1, unit: "pcs", ingredient: { unit: "pcs" } },
+      { productId: "prod_extra_cheese", ingredientId: "ing_cheese", quantityRequired: 1, unit: "pcs", ingredient: { unit: "pcs" } },
+      { productId: "prod_extra_patty", ingredientId: "ing_patty", quantityRequired: 150, unit: "g", ingredient: { unit: "kg" } },
+    ],
+    modifierMap
+  );
+  assert.equal(deductions.get("ing_bun"), 2);
+  assert.equal(deductions.get("ing_cheese"), 4); // 2 base + 2 extra cheese
+  assert.equal(deductions.get("ing_patty"), 0.3); // 2 * 150g = 0.3kg
+});
+
 check("Restaurant admin pages follow global light/dark theme without local toggles", () => {
   const dashboard = fs.readFileSync(
     path.join(ROOT, "components/admin/RestaurantDashboardClient.tsx"),

@@ -5,7 +5,10 @@ import { OrderStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
-import { restoreRecipeInventoryForOrder } from "@/lib/pos/restaurantInventoryService";
+import {
+  deductRecipeInventoryForOrder,
+  restoreRecipeInventoryForOrder,
+} from "@/lib/pos/restaurantInventoryService";
 
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 type RouteParams = { params: Promise<{ id: string }> };
@@ -64,6 +67,13 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
 
       return updatedOrder;
     });
+
+    const nextStatusUpper = String(status).toUpperCase();
+    if (["CONFIRMED", "PROCESSING", "PREPARING", "READY", "DELIVERED", "COMPLETED"].includes(nextStatusUpper)) {
+      await deductRecipeInventoryForOrder(companyId, orderId, context.user?.name || "admin").catch((err) =>
+        console.warn("[ADMIN_ORDER_DEDUCT_RECIPE_WARNING]", err)
+      );
+    }
 
     // If order transitioned to CANCELLED, restore deducted inventory & revoke package entitlements
     if (

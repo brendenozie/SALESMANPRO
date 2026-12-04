@@ -135,22 +135,14 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
     }
   }
 
-  // Invariant Guard: Check if property has active bookings or active resident allocations
-  const activeBookings = await prisma.booking.count({
-    where: {
-      propertyId: id,
-      status: { in: ["CONFIRMED", "PENDING", "ACTIVE"] }
-    }
-  });
+  // Invariant Guard: Check if listing has historical order items
+  const orderItemCount = await prisma.orderItem
+    .count({
+      where: { marketplaceListingId: id },
+    })
+    .catch(() => 0);
 
-  const activeAllocations = await prisma.hostelAllocation.count({
-    where: {
-      propertyId: id,
-      status: "ACTIVE"
-    }
-  });
-
-  if (activeBookings > 0 || activeAllocations > 0) {
+  if (orderItemCount > 0) {
     // Graceful Archive Invariant: Do not hard delete active inventory
     const archived = await prisma.marketplaceListings.update({
       where: { id },

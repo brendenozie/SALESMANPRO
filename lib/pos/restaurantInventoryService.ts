@@ -300,7 +300,12 @@ export async function deleteRecipeItem(companyId: string, recipeItemId: string) 
  * Pure helper exported for unit testing as well as transactional execution.
  */
 export function computeRecipeDeductions(
-  orderItems: Array<{ marketplaceListingId?: string | null; productId?: string | null; quantity: number }>,
+  orderItems: Array<{
+    marketplaceListingId?: string | null;
+    productId?: string | null;
+    quantity: number;
+    selectedOptions?: unknown;
+  }>,
   recipes: Array<{
     id?: string;
     marketplaceListingId?: string | null;
@@ -309,7 +314,8 @@ export function computeRecipeDeductions(
     quantityRequired: number;
     unit?: string | null;
     ingredient?: { unit?: string | null } | null;
-  }>
+  }>,
+  modifierProductMap?: Map<string, string>
 ): Map<string, number> {
   const totals = new Map<string, number>();
 
@@ -336,6 +342,27 @@ export function computeRecipeDeductions(
       const prev = totals.get(rec.ingredientId) || 0;
       totals.set(rec.ingredientId, prev + convertedQty * qty);
     }
+
+    // Add-on / Modifier-level recipe deductions (e.g. "Extra Cheese", "Extra Patty")
+    if (modifierProductMap && modifierProductMap.size > 0 && Array.isArray(item.selectedOptions)) {
+      for (const opt of item.selectedOptions as Array<{ name?: string }>) {
+        const optName = typeof opt?.name === "string" ? opt.name.trim().toLowerCase() : "";
+        if (!optName) continue;
+        const modProductId = modifierProductMap.get(optName);
+        if (!modProductId || modProductId === item.productId) continue;
+
+        const modRecipes = recipes.filter((r) => r.productId === modProductId);
+        for (const rec of modRecipes) {
+          const convertedQty = convertIngredientQuantity(
+            rec.quantityRequired,
+            rec.unit,
+            rec.ingredient?.unit
+          );
+          const prev = totals.get(rec.ingredientId) || 0;
+          totals.set(rec.ingredientId, prev + convertedQty * qty);
+        }
+      }
+    }
   }
 
   return totals;
@@ -354,7 +381,12 @@ export async function deductRecipeInventoryForOrder(
     where: { id: orderId, companyId },
     include: {
       items: {
-        select: { marketplaceListingId: true, productId: true, quantity: true },
+        select: {
+          marketplaceListingId: true,
+          productId: true,
+          quantity: true,
+          selectedOptions: true,
+        },
       },
     },
   });
@@ -370,7 +402,40 @@ export async function deductRecipeInventoryForOrder(
     .map((i) => i.productId)
     .filter((id): id is string => Boolean(id));
 
-  if (listingIds.length === 0 && productIds.length === 0) {
+  // Resolve any selectedOptions (add-ons/modifiers) to matching add-on Product IDs
+  const optionNames = Array.from(
+    new Set(
+      order.items.flatMap((i) =>
+        Array.isArray(i.selectedOptions)
+          ? (i.selectedOptions as Array<{ name?: string }>)
+              .map((o) => (typeof o?.name === "string" ? o.name.trim() : ""))
+              .filter(Boolean)
+          : []
+      )
+    )
+  );
+
+  const modifierProductMap = new Map<string, string>();
+  if (optionNames.length > 0) {
+    const matchedModProducts = await prisma.product
+      .findMany({
+        where: {
+          companyId,
+          OR: optionNames.map((n) => ({ name: { equals: n, mode: "insensitive" } })),
+        },
+        select: { id: true, name: true },
+      })
+      .catch(() => []);
+    for (const mp of matchedModProducts) {
+      modifierProductMap.set(mp.name.trim().toLowerCase(), mp.id);
+    }
+  }
+
+  const allProductIds = Array.from(
+    new Set([...productIds, ...Array.from(modifierProductMap.values())])
+  );
+
+  if (listingIds.length === 0 && allProductIds.length === 0) {
     return { deducted: false, ingredientsUpdated: 0 };
   }
 
@@ -379,7 +444,7 @@ export async function deductRecipeInventoryForOrder(
       companyId,
       OR: [
         ...(listingIds.length > 0 ? [{ marketplaceListingId: { in: listingIds } }] : []),
-        ...(productIds.length > 0 ? [{ productId: { in: productIds } }] : []),
+        ...(allProductIds.length > 0 ? [{ productId: { in: allProductIds } }] : []),
       ],
     },
     include: {
@@ -391,7 +456,7 @@ export async function deductRecipeInventoryForOrder(
     return { deducted: false, ingredientsUpdated: 0 };
   }
 
-  const deductions = computeRecipeDeductions(order.items, recipes);
+  const deductions = computeRecipeDeductions(order.items, recipes, modifierProductMap);
   if (deductions.size === 0) {
     return { deducted: false, ingredientsUpdated: 0 };
   }
