@@ -2,16 +2,15 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
-async function getInventoryReport(request: Request) {
+async function getInventoryReport(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
   const category = searchParams.get("category");
   const stockStatus = searchParams.get("stockStatus"); // 'LOW_STOCK', 'IN_STOCK', 'ALL'
-
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
 
   // 1. Build Base Where Clause for Inventory Items
   const whereClause: any = {
@@ -29,7 +28,7 @@ async function getInventoryReport(request: Request) {
 
   // 2. Fetch Inventory Items
   
-  const cacheKey = buildTenantCacheKey(companyId, "inventory", {});
+  const cacheKey = buildTenantCacheKey(companyId, "inventory", { category, stockStatus });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -98,4 +97,4 @@ async function getInventoryReport(request: Request) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getInventoryReport);
+export const GET = withApiHandler(getInventoryReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });

@@ -245,7 +245,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
         items: editItemsString.split(',').map(item => item.trim()).filter(item => item), // Convert string to array
       };
 
-      const response = await fetch(`${apiBaseUrl}/admin/billing/invoices/${selectedInvoice.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/health-billing/${selectedInvoice.id}`, {
         method: 'PUT',
         credentials: 'include',
         headers: {
@@ -277,11 +277,11 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/billing/invoices/${selectedInvoice.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/health-billing/${selectedInvoice.id}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          'credentials': 'include'
         },
       });
 

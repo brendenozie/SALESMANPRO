@@ -1080,85 +1080,374 @@ export async function getExecutiveCoachingDashboardData(companyId: string) {
 // 12. HEALTHCARE & CLINICS DATA
 // -------------------------------------------------------------
 export async function getHealthcareDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
+  const monthStart = getMonthStart(now);
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const sevenDaysFromNow = new Date(todayEnd);
+  sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
   const last7Days = getLast7DaysRange();
 
   const [
+    companyInfo,
     totalActivePatients,
-    upcomingAppointmentsToday,
+    newPatientsThisMonth,
+    todaysAppointmentsRaw,
     pendingPrescriptions,
     activePhysicians,
-    revenueData,
+    onLeavePhysicians,
+    totalStaff,
+    activeServicesCount,
+    doctorsRaw,
+    todaysRevenueAgg,
+    weekRevenueAgg,
+    monthRevenueAgg,
+    unpaidInvoicesRaw,
+    labOrdersRaw,
+    pendingReferralsCount,
+    dueFollowUpsCount,
+    lowStockRaw,
     criticalTasksRaw,
-    recentAppointmentsRaw,
-    last7DaysPatientFlow,
+    last7DaysFlow,
   ] = await Promise.all([
-    prisma.patient.count({ where: { user: { companyId, status: "ACTIVE" } } }).catch(() => 0),
-    prisma.appointment.count({
+    prisma.company.findUnique({
+      where: { id: companyId },
+      select: { name: true, currency: true, slug: true },
+    }).catch(() => null),
+    prisma.patient.count({
+      where: { user: { companyId, status: "ACTIVE" } },
+    }).catch(() => 0),
+    prisma.patient.count({
       where: {
-        companyId,
-        date: { gte: todayStart, lte: todayEnd },
-        status: { in: ["SCHEDULED", "PENDING", "CONFIRMED"] },
+        user: { companyId },
+        createdAt: { gte: monthStart },
       },
     }).catch(() => 0),
-    prisma.prescription.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
-    prisma.doctor.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.patientInvoices.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "PAID", invoiceDate: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, priority: "HIGH", status: "PENDING" },
-      take: 4,
-      select: { id: true, taskName: true, dueTime: true },
-    }).catch(() => []),
     prisma.appointment.findMany({
       where: { companyId, date: { gte: todayStart, lte: todayEnd } },
-      take: 5,
+      take: 100,
       orderBy: { date: "asc" },
       select: {
         id: true,
         date: true,
         service: true,
         status: true,
+        doctorId: true,
         user: { select: { name: true } },
+        doctor: { select: { id: true, User: { select: { name: true } } } },
       },
+    }).catch(() => []),
+    prisma.prescription.count({
+      where: { companyId, status: "PENDING" },
+    }).catch(() => 0),
+    prisma.doctor.count({
+      where: { companyId, status: "ACTIVE" },
+    }).catch(() => 0),
+    prisma.doctor.count({
+      where: { companyId, status: "ON_LEAVE" },
+    }).catch(() => 0),
+    prisma.staffProfile.count({
+      where: { companyId, employmentStatus: "ACTIVE" },
+    }).catch(() => 0),
+    prisma.service.count({
+      where: { companyId, status: "ACTIVE" },
+    }).catch(() => 0),
+    prisma.doctor.findMany({
+      where: { companyId },
+      take: 10,
+      orderBy: { status: "asc" },
+      select: {
+        id: true,
+        specialty: true,
+        status: true,
+        User: { select: { name: true } },
+        _count: {
+          select: {
+            Appointment: {
+              where: { date: { gte: todayStart, lte: todayEnd } },
+            },
+          },
+        },
+      },
+    }).catch(() => []),
+    prisma.patientInvoices.aggregate({
+      _sum: { amount: true },
+      where: { companyId, status: "PAID", invoiceDate: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => ({ _sum: { amount: 0 } })),
+    prisma.patientInvoices.aggregate({
+      _sum: { amount: true },
+      where: { companyId, status: "PAID", invoiceDate: { gte: weekStart, lte: todayEnd } },
+    }).catch(() => ({ _sum: { amount: 0 } })),
+    prisma.patientInvoices.aggregate({
+      _sum: { amount: true },
+      where: { companyId, status: "PAID", invoiceDate: { gte: monthStart, lte: todayEnd } },
+    }).catch(() => ({ _sum: { amount: 0 } })),
+    prisma.patientInvoices.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
+      },
+      take: 200,
+      select: { id: true, amount: true, status: true, dueDate: true },
+    }).catch(() => []),
+    prisma.labOrder.groupBy({
+      by: ["status"],
+      where: { companyId },
+      _count: { _all: true },
+    }).catch(() => []),
+    prisma.referral.count({
+      where: { companyId, status: "PENDING" },
+    }).catch(() => 0),
+    prisma.referral.count({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "ACCEPTED"] },
+        followUpDate: { gte: todayStart, lte: sevenDaysFromNow },
+      },
+    }).catch(() => 0),
+    prisma.inventoryItem.findMany({
+      where: { companyId },
+      take: 100,
+      select: {
+        id: true,
+        quantity: true,
+        reorderThreshold: true,
+        product: { select: { name: true } },
+      },
+      orderBy: { quantity: "asc" },
+    }).catch(() => []),
+    prisma.task.findMany({
+      where: { companyId, priority: "HIGH", status: "PENDING" },
+      take: 5,
+      select: { id: true, taskName: true, dueTime: true },
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
-        const count = await prisma.appointment.count({
-          where: { companyId, date: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return count;
-      })
+        const [total, completed, canceled, revAgg] = await Promise.all([
+          prisma.appointment.count({
+            where: { companyId, date: { gte: day.start, lte: day.end } },
+          }).catch(() => 0),
+          prisma.appointment.count({
+            where: { companyId, date: { gte: day.start, lte: day.end }, status: "COMPLETED" },
+          }).catch(() => 0),
+          prisma.appointment.count({
+            where: {
+              companyId,
+              date: { gte: day.start, lte: day.end },
+              status: { in: ["CANCELED", "NO_SHOW"] },
+            },
+          }).catch(() => 0),
+          prisma.patientInvoices.aggregate({
+            _sum: { amount: true },
+            where: { companyId, status: "PAID", invoiceDate: { gte: day.start, lte: day.end } },
+          }).catch(() => ({ _sum: { amount: 0 } })),
+        ]);
+        return {
+          label: day.label,
+          total,
+          completed,
+          canceled,
+          revenue: revAgg._sum?.amount || 0,
+        };
+      }),
     ),
   ]);
 
-  return {
-    metrics: {
-      totalActivePatients,
-      upcomingAppointments: upcomingAppointmentsToday,
-      unsignedDocuments: pendingPrescriptions,
-      activePhysicians,
-      todaysRevenue: revenueData._sum?.amount || 0,
-    },
-    criticalAlerts: criticalTasksRaw.map((t) => ({
+  // Compute today's appointment status breakdown
+  const statusCounts = {
+    scheduled: 0,
+    checkedInOrWaiting: 0,
+    inConsultation: 0,
+    completed: 0,
+    canceledOrNoShow: 0,
+  };
+  for (const appt of todaysAppointmentsRaw) {
+    const s = String(appt.status || "").toUpperCase();
+    if (s === "COMPLETED") statusCounts.completed++;
+    else if (s === "IN_CONSULTATION") statusCounts.inConsultation++;
+    else if (s === "CHECKED_IN" || s === "WAITING") statusCounts.checkedInOrWaiting++;
+    else if (s === "CANCELED" || s === "NO_SHOW") statusCounts.canceledOrNoShow++;
+    else statusCounts.scheduled++;
+  }
+
+  // Lab status counts
+  const labCounts = { ordered: 0, processing: 0, completedUnverified: 0, verified: 0 };
+  for (const grp of labOrdersRaw as Array<{ status: string; _count: { _all: number } }>) {
+    const st = String(grp.status || "").toUpperCase();
+    const c = grp._count?._all || 0;
+    if (st === "ORDERED" || st === "SAMPLE_COLLECTED") labCounts.ordered += c;
+    else if (st === "PROCESSING") labCounts.processing += c;
+    else if (st === "COMPLETED") labCounts.completedUnverified += c;
+    else if (st === "VERIFIED") labCounts.verified += c;
+  }
+
+  // Billing & unpaid invoices
+  let outstandingBalance = 0;
+  let overdueInvoicesCount = 0;
+  for (const inv of unpaidInvoicesRaw) {
+    outstandingBalance += Number(inv.amount || 0);
+    const isPastDue = inv.dueDate && new Date(inv.dueDate) < todayStart;
+    if (inv.status === "OVERDUE" || isPastDue) overdueInvoicesCount++;
+  }
+
+  // Low-stock & out-of-stock medical inventory
+  const lowStockItems = lowStockRaw
+    .filter((item) => (item.quantity ?? 0) <= (item.reorderThreshold ?? 0))
+    .slice(0, 5)
+    .map((item) => ({
+      id: item.id,
+      name: item.product?.name || "Medical Supply",
+      quantity: item.quantity ?? 0,
+      reorderThreshold: item.reorderThreshold ?? 0,
+      status: (item.quantity ?? 0) <= 0 ? ("OUT_OF_STOCK" as const) : ("LOW_STOCK" as const),
+    }));
+  const outOfStockCount = lowStockRaw.filter((i) => (i.quantity ?? 0) <= 0).length;
+  const lowStockCount = lowStockRaw.filter(
+    (i) => (i.quantity ?? 0) > 0 && (i.quantity ?? 0) <= (i.reorderThreshold ?? 0),
+  ).length;
+
+  // Synthesize prioritized, actionable operational alerts
+  const criticalAlerts: Array<{
+    id: string;
+    taskName: string;
+    dueTime: string;
+    severity: "CRITICAL" | "WARNING" | "INFO";
+    hrefSuffix: string;
+  }> = [];
+
+  if (overdueInvoicesCount > 0) {
+    criticalAlerts.push({
+      id: "alert-overdue-invoices",
+      taskName: `${overdueInvoicesCount} overdue patient invoice${overdueInvoicesCount > 1 ? "s" : ""} require follow-up`,
+      dueTime: "Billing",
+      severity: "CRITICAL",
+      hrefSuffix: "health-billing",
+    });
+  }
+  if (outOfStockCount > 0) {
+    criticalAlerts.push({
+      id: "alert-out-of-stock",
+      taskName: `${outOfStockCount} medical supply item${outOfStockCount > 1 ? "s" : ""} out of stock`,
+      dueTime: "Inventory",
+      severity: "CRITICAL",
+      hrefSuffix: "health-inventory",
+    });
+  }
+  if (labCounts.completedUnverified > 0) {
+    criticalAlerts.push({
+      id: "alert-unverified-lab",
+      taskName: `${labCounts.completedUnverified} completed lab result${labCounts.completedUnverified > 1 ? "s" : ""} awaiting verification`,
+      dueTime: "Laboratory",
+      severity: "WARNING",
+      hrefSuffix: "health-lab",
+    });
+  }
+  if (statusCounts.checkedInOrWaiting > 0) {
+    criticalAlerts.push({
+      id: "alert-waiting-queue",
+      taskName: `${statusCounts.checkedInOrWaiting} patient${statusCounts.checkedInOrWaiting > 1 ? "s" : ""} checked in & waiting`,
+      dueTime: "Queue",
+      severity: "WARNING",
+      hrefSuffix: "health-queue",
+    });
+  }
+  if (pendingPrescriptions > 0) {
+    criticalAlerts.push({
+      id: "alert-pending-rx",
+      taskName: `${pendingPrescriptions} prescription${pendingPrescriptions > 1 ? "s" : ""} pending dispensing`,
+      dueTime: "Pharmacy",
+      severity: "WARNING",
+      hrefSuffix: "health-prescriptions",
+    });
+  }
+  if (lowStockCount > 0) {
+    criticalAlerts.push({
+      id: "alert-low-stock",
+      taskName: `${lowStockCount} medical item${lowStockCount > 1 ? "s" : ""} below reorder threshold`,
+      dueTime: "Inventory",
+      severity: "INFO",
+      hrefSuffix: "health-inventory",
+    });
+  }
+  for (const t of criticalTasksRaw) {
+    criticalAlerts.push({
       id: t.id,
       taskName: t.taskName,
       dueTime: t.dueTime || "Urgent",
-    })),
-    recentActivities: recentAppointmentsRaw.map((a) => ({
+      severity: "CRITICAL",
+      hrefSuffix: "health-appointments",
+    });
+  }
+
+  return {
+    facility: {
+      name: companyInfo?.name || "Healthcare Facility",
+      currency: companyInfo?.currency || "KES",
+    },
+    metrics: {
+      totalActivePatients,
+      newPatientsThisMonth,
+      upcomingAppointments: statusCounts.scheduled,
+      appointmentsTodayTotal: todaysAppointmentsRaw.length,
+      patientsAwaitingAttention: statusCounts.checkedInOrWaiting,
+      inConsultationCount: statusCounts.inConsultation,
+      completedConsultationsToday: statusCounts.completed,
+      canceledOrNoShowToday: statusCounts.canceledOrNoShow,
+      unsignedDocuments: pendingPrescriptions,
+      activePhysicians,
+      onLeavePhysicians,
+      totalStaff,
+      activeServicesCount,
+      todaysRevenue: todaysRevenueAgg._sum?.amount || 0,
+      weekRevenue: weekRevenueAgg._sum?.amount || 0,
+      monthRevenue: monthRevenueAgg._sum?.amount || 0,
+      unpaidInvoicesCount: unpaidInvoicesRaw.length,
+      overdueInvoicesCount,
+      outstandingBalance,
+      lowStockCount,
+      outOfStockCount,
+      pendingReferralsCount,
+      dueFollowUpsCount,
+      labOrders: labCounts,
+    },
+    todaysAppointments: todaysAppointmentsRaw.slice(0, 8).map((a) => ({
       id: a.id,
-      type: "CLINICAL_CONSULTATION",
-      description: `${a.user?.name || "Patient"} - ${a.service || "General Checkup"} (${a.status || "CONFIRMED"})`,
-      time: a.date ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Scheduled",
+      patientName: a.user?.name || "Patient",
+      doctorName: a.doctor?.User?.name || "Unassigned",
+      service: a.service || "General Consultation",
+      status: a.status,
+      time: a.date
+        ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : "Scheduled",
+    })),
+    practitioners: doctorsRaw.map((d) => ({
+      id: d.id,
+      name: d.User?.name || "Practitioner",
+      specialty: d.specialty || "General Practice",
+      status: d.status,
+      todaysAppointments: d._count?.Appointment || 0,
+    })),
+    lowStockItems,
+    criticalAlerts: criticalAlerts.slice(0, 8),
+    recentActivities: todaysAppointmentsRaw.slice(0, 6).map((a) => ({
+      id: a.id,
+      type: String(a.status || "SCHEDULED"),
+      description: `${a.user?.name || "Patient"} — ${a.service || "Consultation"} (${a.doctor?.User?.name || "Unassigned"})`,
+      time: a.date
+        ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : "Scheduled",
     })),
     charts: {
       patientFlow: {
-        labels: last7Days.map((d) => d.label),
-        inflow: last7DaysPatientFlow,
-        capacity: [40, 40, 40, 40, 40, 40, 40],
+        labels: last7DaysFlow.map((d) => d.label),
+        inflow: last7DaysFlow.map((d) => d.total),
+        completed: last7DaysFlow.map((d) => d.completed),
+        canceled: last7DaysFlow.map((d) => d.canceled),
+      },
+      revenueTrend: {
+        labels: last7DaysFlow.map((d) => d.label),
+        revenue: last7DaysFlow.map((d) => d.revenue),
       },
     },
   };

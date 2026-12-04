@@ -3,21 +3,25 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { AppointmentStatus } from "@prisma/client"; // Assuming AppointmentStatus enum is available
+import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
 
-async function getStaffPerformanceReport(request: Request) {
+async function getStaffPerformanceReport(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
   const startDateParam = searchParams.get("startDate");
   const endDateParam = searchParams.get("endDate");
   const staffId = searchParams.get("staffId"); // Can be Doctor ID or StaffProfile ID
   const role = searchParams.get("role") || 'ALL'; // 'DOCTOR', 'STAFF', 'ALL'
 
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
-
-  const cacheKey = buildTenantCacheKey(companyId, "staff-performance", { role });
+  const cacheKey = buildTenantCacheKey(companyId, "staff-performance", {
+    role,
+    startDateParam,
+    endDateParam,
+    staffId,
+  });
 
   const dateFilter = {
     gte: startDateParam ? new Date(startDateParam) : undefined,
@@ -139,4 +143,4 @@ async function getStaffPerformanceReport(request: Request) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getStaffPerformanceReport);
+export const GET = withApiHandler(getStaffPerformanceReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });

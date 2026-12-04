@@ -129,6 +129,56 @@ async function runTests() {
     assert.ok(schema.includes("model ClinicalEncounter"), "ClinicalEncounter model must exist");
     assert.ok(schema.includes("model LabOrder"), "LabOrder model must exist");
     assert.ok(schema.includes("model Referral"), "Referral model must exist");
+
+    // Dashboard honesty & global theme inheritance checks
+    assert.equal(
+      dashboardSvc.includes("capacity: [40, 40, 40, 40, 40, 40, 40]"),
+      false,
+      "Dashboard service must not fabricate hardcoded capacity array",
+    );
+    const dashboardClient = fs.readFileSync(
+      path.join(root, "components/admin/HealthcareDashboardClient.tsx"),
+      "utf8",
+    );
+    assert.ok(
+      dashboardClient.includes('from "next-themes"') && dashboardClient.includes("useTheme"),
+      "HealthcareDashboardClient must inherit global theme via next-themes",
+    );
+    assert.ok(
+      dashboardClient.includes("dark:bg-slate-950"),
+      "HealthcareDashboardClient must support dark mode styling",
+    );
+    assert.equal(
+      dashboardClient.includes("setTheme"),
+      false,
+      "HealthcareDashboardClient must not implement its own theme toggle",
+    );
+
+    const healthDashboardApi = fs.readFileSync(
+      path.join(root, "app/api/admin/health-dashboard/route.ts"),
+      "utf8",
+    );
+    assert.equal(healthDashboardApi.includes("Math.random"), false);
+    assert.equal(healthDashboardApi.includes("John Doe"), false);
+    assert.ok(healthDashboardApi.includes("HEALTHCARE_STAFF_ROLES"));
+
+    for (const rel of [
+      "app/api/admin/health-reports/sales/route.ts",
+      "app/api/admin/health-reports/inventory/route.ts",
+      "app/api/admin/health-reports/appointments/route.ts",
+      "app/api/admin/health-reports/staff-performance/route.ts",
+    ]) {
+      const content = fs.readFileSync(path.join(root, rel), "utf8");
+      assert.ok(content.includes("HEALTHCARE_STAFF_ROLES"), `${rel} must enforce HEALTHCARE_STAFF_ROLES`);
+      assert.ok(content.includes("resolveScopedCompanyId"), `${rel} must enforce resolveScopedCompanyId`);
+    }
+
+    const healthProductsApi = fs.readFileSync(
+      path.join(root, "app/api/admin/health-products/route.ts"),
+      "utf8",
+    );
+    assert.ok(healthProductsApi.includes("HEALTHCARE_STAFF_ROLES"));
+    assert.ok(healthProductsApi.includes("resolveAuthorizedHealthcareCompany"));
   }
 
   console.log("ALL HEALTHCARE SECURITY & WORKFLOW TESTS PASSED!");

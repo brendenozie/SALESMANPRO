@@ -153,7 +153,7 @@ export default function HealthReferralsClient({
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm text-gray-900"
+              className="px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white"
             >
               <option value="ALL">All Referrals</option>
               <option value="INTERNAL">Internal</option>

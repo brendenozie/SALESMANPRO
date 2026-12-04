@@ -2,20 +2,19 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
 
-async function getSalesReport(request: Request) {
+async function getSalesReport(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
   const startDateParam = searchParams.get("startDate");
   const endDateParam = searchParams.get("endDate");
   const productId = searchParams.get("productId");
   const doctorId = searchParams.get("doctorId");
   const patientId = searchParams.get("patientId");
-
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
 
   // 1. Build Where Clause for OrderItems
   const whereClause: any = {
@@ -43,7 +42,13 @@ async function getSalesReport(request: Request) {
 
   // 2. Fetch OrderItems with required related data
   
-  const cacheKey = buildTenantCacheKey(companyId, "sales", {});
+  const cacheKey = buildTenantCacheKey(companyId, "sales", {
+    startDateParam,
+    endDateParam,
+    productId,
+    doctorId,
+    patientId,
+  });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -171,4 +176,4 @@ async function getSalesReport(request: Request) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getSalesReport);
+export const GET = withApiHandler(getSalesReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });

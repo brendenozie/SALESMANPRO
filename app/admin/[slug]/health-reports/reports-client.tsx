@@ -198,31 +198,34 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
   // Dropdown Fetchers
   const fetchPatientsList = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/patients?companyId=${companyId}`);
+      const response = await fetch(`${apiBaseUrl}/admin/patients?companyId=${companyId}`, { credentials: 'include' });
       if (response.ok) {
-        const data = await response.json();
-        setPatients(data.map((p: any) => ({ id: p.id, name: p.name, userId: p.userId })));
+        const json = await response.json();
+        const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+        setPatients(list.map((p: any) => ({ id: p.id, name: p.name, userId: p.userId })));
       }
     } catch (e) { }
   }, [companyId]);
 
   const fetchDoctorsList = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/doctors?companyId=${companyId}`);
+      const response = await fetch(`${apiBaseUrl}/admin/doctors?companyId=${companyId}`, { credentials: 'include' });
       if (response.ok) {
-        const data = await response.json();
-        setDoctors(data);
+        const json = await response.json();
+        const list = Array.isArray(json) ? json : Array.isArray(json?.data?.data) ? json.data.data : Array.isArray(json?.data) ? json.data : [];
+        setDoctors(list);
       }
     } catch (e) { }
   }, [companyId]);
 
   const fetchProductsList = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/products?companyId=${companyId}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-products?companyId=${companyId}`, { credentials: 'include' });
       if (response.ok) {
-        const data = await response.json();
-        setProducts(data);
-        const categories = Array.from(new Set(data.map((p: any) => p.category).filter(Boolean)));
+        const json = await response.json();
+        const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+        setProducts(list);
+        const categories = Array.from(new Set(list.map((p: any) => p.category).filter(Boolean)));
         setProductCategories(['All', ...(categories as string[])]);
       }
     } catch (e) { }
@@ -230,10 +233,11 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
 
   const fetchServiceNames = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/services?companyId=${companyId}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-services?companyId=${companyId}`, { credentials: 'include' });
       if (response.ok) {
-        const data = await response.json();
-        const names = Array.from(new Set(data.map((s: any) => s.name).filter(Boolean)));
+        const json = await response.json();
+        const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+        const names = Array.from(new Set(list.map((s: any) => s.name).filter(Boolean)));
         setServiceNames(['All', ...(names as string[])]);
       }
     } catch (e) { }
@@ -258,12 +262,13 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
       if (salesDoctorId) query.append('doctorId', salesDoctorId);
       if (salesPatientId) query.append('patientId', salesPatientId);
 
-      const response = await fetch(`${apiBaseUrl}/admin/reports/sales?${query.toString()}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-reports/sales?${query.toString()}`, { credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch sales report');
+        throw new Error(errorData.message || errorData.error || 'Failed to fetch sales report');
       }
-      const data: SalesReportData = await response.json();
+      const json = await response.json();
+      const data: SalesReportData = json?.data ?? json;
       setSalesReportData(data);
     } catch (e: any) {
       setError(e.message || "Failed to load sales report.");
@@ -280,12 +285,13 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
       if (inventoryCategory && inventoryCategory !== 'All') query.append('category', inventoryCategory);
       if (inventoryStockStatus && inventoryStockStatus !== 'ALL') query.append('stockStatus', inventoryStockStatus);
 
-      const response = await fetch(`${apiBaseUrl}/admin/reports/inventory?${query.toString()}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-reports/inventory?${query.toString()}`, { credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch inventory report');
+        throw new Error(errorData.message || errorData.error || 'Failed to fetch inventory report');
       }
-      const data: InventoryItemReport[] = await response.json();
+      const json = await response.json();
+      const data: InventoryItemReport[] = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
       setInventoryReportData(data);
     } catch (e: any) {
       setError(e.message || "Failed to load inventory report.");
@@ -306,12 +312,13 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
       if (apptServiceName && apptServiceName !== 'All') query.append('serviceName', apptServiceName);
       if (apptStatus && apptStatus !== 'All') query.append('status', apptStatus);
 
-      const response = await fetch(`${apiBaseUrl}/admin/reports/appointments?${query.toString()}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-reports/appointments?${query.toString()}`, { credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch appointment report');
+        throw new Error(errorData.message || errorData.error || 'Failed to fetch appointment report');
       }
-      const data: AppointmentReportData = await response.json();
+      const json = await response.json();
+      const data: AppointmentReportData = json?.data ?? json;
       setAppointmentReportData(data);
     } catch (e: any) {
       setError(e.message || "Failed to load appointment report.");
@@ -330,12 +337,13 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
       if (staffPerfStaffId) query.append('staffId', staffPerfStaffId);
       if (staffPerfRole && staffPerfRole !== 'ALL') query.append('role', staffPerfRole);
 
-      const response = await fetch(`${apiBaseUrl}/admin/reports/staff-performance?${query.toString()}`);
+      const response = await fetch(`${apiBaseUrl}/admin/health-reports/staff-performance?${query.toString()}`, { credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch staff performance report');
+        throw new Error(errorData.message || errorData.error || 'Failed to fetch staff performance report');
       }
-      const data: StaffPerformanceItem[] = await response.json();
+      const json = await response.json();
+      const data: StaffPerformanceItem[] = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
       setStaffPerformanceData(data);
     } catch (e: any) {
       setError(e.message || "Failed to load staff performance report.");

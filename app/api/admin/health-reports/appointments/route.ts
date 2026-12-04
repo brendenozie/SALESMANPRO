@@ -3,21 +3,20 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { AppointmentStatus } from "@prisma/client"; // Assuming AppointmentStatus enum is available
+import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
 
-async function getAppointmentReport(request: Request) {
+async function getAppointmentReport(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
   const startDateParam = searchParams.get("startDate");
   const endDateParam = searchParams.get("endDate");
   const doctorId = searchParams.get("doctorId");
   const patientId = searchParams.get("patientId");
   const serviceName = searchParams.get("serviceName");
   const status = searchParams.get("status");
-
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
 
   const whereClause: any = {
     companyId: companyId,
@@ -46,7 +45,14 @@ async function getAppointmentReport(request: Request) {
 
   // 1. Fetch Appointments with related data
   
-    const cacheKey = buildTenantCacheKey(companyId, "appointments", { status });
+    const cacheKey = buildTenantCacheKey(companyId, "appointments", {
+      status,
+      startDateParam,
+      endDateParam,
+      doctorId,
+      patientId,
+      serviceName,
+    });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -119,4 +125,4 @@ async function getAppointmentReport(request: Request) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getAppointmentReport);
+export const GET = withApiHandler(getAppointmentReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });

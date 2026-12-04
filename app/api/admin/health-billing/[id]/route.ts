@@ -106,7 +106,8 @@ async function updateInvoice(
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { patientId, amount, invoiceDate, dueDate, items, notes, status } = body;
+  const { patientId, amount, amountDue, invoiceDate, dueDate, items, notes, status } = body;
+  const resolvedAmount = amount !== undefined ? amount : amountDue;
 
   const normalizedItems =
     items === undefined
@@ -125,7 +126,7 @@ async function updateInvoice(
 
   const updateData: any = {
     patientId,
-    amount: amount !== undefined ? parseFloat(amount) : undefined,
+    amount: resolvedAmount !== undefined ? parseFloat(resolvedAmount) : undefined,
     invoiceDate: invoiceDate ? new Date(invoiceDate) : undefined,
     dueDate: dueDate ? new Date(dueDate) : undefined,
     items: normalizedItems,
