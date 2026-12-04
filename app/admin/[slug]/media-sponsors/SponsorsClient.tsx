@@ -16,6 +16,7 @@ import {
   ArrowPathIcon
 } from '@heroicons/react/24/solid';
 import Image, { ImageLoaderProps } from 'next/image';
+import Link from 'next/link';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -36,6 +37,7 @@ interface Sponsor {
 
 interface SponsorsClientProps {
   companyId: string;
+  slug?: string;
 }
 
 interface ModalProps {
@@ -351,7 +353,7 @@ const SponsorCard: React.FC<SponsorCardProps> = ({ sponsor, onEdit, onDelete }) 
 };
 
 // --- Main Client Component ---
-export default function SponsorsClient({ companyId }: SponsorsClientProps) {
+export default function SponsorsClient({ companyId, slug }: SponsorsClientProps) {
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -469,7 +471,16 @@ export default function SponsorsClient({ companyId }: SponsorsClientProps) {
         <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Sponsors & <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-600">Partnerships</span>
         </h1>
-        <div className="flex space-x-4">
+        <div className="flex flex-wrap gap-3">
+          {slug && (
+            <Link
+              href={`/site/${slug}/media`}
+              target="_blank"
+              className="inline-flex items-center px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+            >
+              <GlobeAltIcon className="h-5 w-5 mr-2 text-sky-500" /> View Storefront
+            </Link>
+          )}
           <motion.button
             onClick={fetchSponsors}
             className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-slate-200 dark:bg-slate-700"
@@ -486,6 +497,25 @@ export default function SponsorsClient({ companyId }: SponsorsClientProps) {
           >
             <PlusIcon className="h-5 w-5 mr-2" /> Add New Sponsor
           </motion.button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+          <p className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Total Sponsors</p>
+          <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{sponsors.length}</p>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+          <p className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Active Partners</p>
+          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+            {sponsors.filter((s) => s.status === 'ACTIVE').length}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+          <p className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Pending / Inactive</p>
+          <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+            {sponsors.filter((s) => s.status !== 'ACTIVE').length}
+          </p>
         </div>
       </div>
 

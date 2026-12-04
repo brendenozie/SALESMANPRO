@@ -41,6 +41,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     videoList,
     dailyMetrics,
     podcastDailyMetrics,
+    podcastList,
     interactionEvents,
   ] = await Promise.all([
     prisma.company.findUnique({
@@ -77,7 +78,19 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     }),
     prisma.podcastDailyMetric.findMany({
       where: { companyId, date: { gte: rangeStartStr } },
-      select: { date: true, playStarts: true },
+      select: {
+        podcastId: true,
+        date: true,
+        impressions: true,
+        playStarts: true,
+        completions: true,
+        likes: true,
+      },
+    }),
+    prisma.podcast.findMany({
+      where: { companyId },
+      select: { id: true, title: true },
+      take: 200,
     }),
     prisma.productInteractionEvent.findMany({
       where: {
@@ -94,7 +107,34 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
 
   const totalVideoViews = videoViewsAgg._sum.views || 0;
   const metricViews = dailyMetrics.reduce((acc, m) => acc + (m.views || 0), 0);
+  const podcastImpressions = podcastDailyMetrics.reduce((acc, m) => acc + (m.impressions || 0), 0);
   const podcastPlays = podcastDailyMetrics.reduce((acc, m) => acc + (m.playStarts || 0), 0);
+  const podcastCompletions = podcastDailyMetrics.reduce((acc, m) => acc + (m.completions || 0), 0);
+  const podcastLikes = podcastDailyMetrics.reduce((acc, m) => acc + (m.likes || 0), 0);
+  const podcastCompletionRatePct =
+    podcastPlays > 0 ? Math.round((podcastCompletions / podcastPlays) * 100) : null;
+
+  const podcastTitleMap = new Map(podcastList.map((p) => [p.id, p.title || "Untitled Episode"]));
+  const episodeStatsMap = new Map<string, { playStarts: number; completions: number; likes: number }>();
+  for (const m of podcastDailyMetrics) {
+    const cur = episodeStatsMap.get(m.podcastId) || { playStarts: 0, completions: 0, likes: 0 };
+    cur.playStarts += m.playStarts || 0;
+    cur.completions += m.completions || 0;
+    cur.likes += m.likes || 0;
+    episodeStatsMap.set(m.podcastId, cur);
+  }
+  const topEpisodes = Array.from(episodeStatsMap.entries())
+    .map(([id, s]) => ({
+      id,
+      title: podcastTitleMap.get(id) || "Podcast Episode",
+      playStarts: s.playStarts,
+      completions: s.completions,
+      likes: s.likes,
+      completionRatePct: s.playStarts > 0 ? Math.round((s.completions / s.playStarts) * 100) : 0,
+    }))
+    .sort((a, b) => b.playStarts - a.playStarts)
+    .slice(0, 5);
+
   const totalViews = totalVideoViews + metricViews + podcastPlays;
 
   const dailyViewsMap: Record<string, number> = {};
@@ -166,6 +206,14 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     formatBreakdown: {
       labels: ["Videos", "Articles", "Photo Albums", "Podcasts"],
       data: [totalVideos, totalArticles, photoAlbumCount, podcastCount],
+    },
+    podcastTelemetry: {
+      impressions: podcastImpressions,
+      playStarts: podcastPlays,
+      completions: podcastCompletions,
+      likes: podcastLikes,
+      completionRatePct: podcastCompletionRatePct,
+      topEpisodes,
     },
     recentPurchasesCount: purchases.length,
     totalVideos,

@@ -126,6 +126,71 @@ export default function MediaLibraryClient({
     }
   };
 
+  // Queue & Approvals State
+  const [activeSection, setActiveSection] = useState<"library" | "queue">("library");
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [attentionAssets, setAttentionAssets] = useState<any[]>([]);
+  const [loadingQueue, setLoadingQueue] = useState<boolean>(false);
+
+  const fetchQueue = useCallback(async () => {
+    setLoadingQueue(true);
+    try {
+      const res = await fetch(`/api/admin/media/jobs?companyId=${encodeURIComponent(companyId)}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setJobs(Array.isArray(json.jobs) ? json.jobs : []);
+        setAttentionAssets(Array.isArray(json.attentionAssets) ? json.attentionAssets : []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoadingQueue(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    if (companyId) fetchQueue();
+  }, [companyId, fetchQueue]);
+
+  const handleJobAction = async (jobId: string, action: "retry" | "cancel") => {
+    try {
+      const res = await fetch(
+        `/api/admin/media/jobs/${encodeURIComponent(jobId)}?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ action }),
+        }
+      );
+      if (!res.ok) throw new Error("Failed to update job");
+      toast.success(action === "retry" ? "Job re-queued for processing" : "Job cancelled");
+      fetchQueue();
+    } catch (err: any) {
+      toast.error(err?.message || "Job action failed");
+    }
+  };
+
+  const handleAssetApproval = async (assetId: string, approvalStatus: "APPROVED" | "REJECTED") => {
+    try {
+      const res = await fetch(`/api/media/assets`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ id: assetId, companyId, approvalStatus }),
+      });
+      if (!res.ok) throw new Error("Failed to update approval status");
+      toast.success(`Asset ${approvalStatus.toLowerCase()}`);
+      fetchQueue();
+      fetchAssets();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not update asset");
+    }
+  };
+
   // Upload modal & queue state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [activeUploads, setActiveUploads] = useState<
@@ -427,6 +492,172 @@ export default function MediaLibraryClient({
           </div>
         </div>
 
+        {/* Section Switcher: Asset Library vs Processing Queue & Approvals */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveSection("library")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+              activeSection === "library"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300"
+            }`}
+          >
+            Asset Library ({stats.total})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSection("queue");
+              fetchQueue();
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+              activeSection === "queue"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300"
+            }`}
+          >
+            <span>Processing Queue & Approvals</span>
+            {(jobs.filter((j) => j.status === "FAILED" || j.status === "QUEUED" || j.status === "PROCESSING").length +
+              attentionAssets.length) > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                {jobs.filter((j) => j.status === "FAILED" || j.status === "QUEUED" || j.status === "PROCESSING").length +
+                  attentionAssets.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeSection === "queue" ? (
+          <div className="space-y-6">
+            {/* Processing Jobs */}
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+                    Media Processing & AI Jobs
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Retry failed transcoding or AI jobs, or cancel queued items.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchQueue}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Refresh Queue
+                </button>
+              </div>
+              {loadingQueue ? (
+                <p className="text-sm text-zinc-500 py-6 text-center">Loading jobs...</p>
+              ) : jobs.length === 0 ? (
+                <p className="text-sm text-zinc-500 py-6 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">
+                  No media processing jobs recorded.
+                </p>
+              ) : (
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {jobs.map((job) => (
+                    <div key={job.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                          {job.media?.originalName || job.action}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Action: {job.action} · Status:{" "}
+                          <span
+                            className={
+                              job.status === "FAILED"
+                                ? "text-rose-600 dark:text-rose-400 font-bold"
+                                : job.status === "COMPLETED"
+                                ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                                : "text-amber-600 dark:text-amber-400 font-bold"
+                            }
+                          >
+                            {job.status}
+                          </span>
+                          {job.error ? ` — ${job.error}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {job.status === "FAILED" && (
+                          <button
+                            type="button"
+                            onClick={() => handleJobAction(job.id, "retry")}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                          >
+                            Retry Job
+                          </button>
+                        )}
+                        {(job.status === "QUEUED" || job.status === "PROCESSING") && (
+                          <button
+                            type="button"
+                            onClick={() => handleJobAction(job.id, "cancel")}
+                            className="px-3 py-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs font-bold"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Pending Approvals & Failed Uploads */}
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
+              <h2 className="text-base font-bold text-zinc-900 dark:text-white mb-1">
+                Assets Pending Approval or Failed Ingestion
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+                Approve, reject, or clean up uploaded assets requiring review.
+              </p>
+              {attentionAssets.length === 0 ? (
+                <p className="text-sm text-zinc-500 py-6 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">
+                  All uploaded assets are approved and healthy.
+                </p>
+              ) : (
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {attentionAssets.map((asset) => (
+                    <div key={asset.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                          {asset.originalName || asset.id}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          {asset.type} · Status: {asset.status} · Approval: {asset.approvalStatus}
+                          {asset.processingError ? ` — ${asset.processingError}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {asset.approvalStatus === "PENDING" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleAssetApproval(asset.id, "APPROVED")}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAssetApproval(asset.id, "REJECTED")}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Search, Filter & View Controls */}
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
           {/* Category Tabs */}
@@ -928,6 +1159,8 @@ export default function MediaLibraryClient({
             )}
           </AnimatePresence>
         </div>
+          </>
+        )}
       </div>
 
       {/* Floating / Active Uploads Modal */}

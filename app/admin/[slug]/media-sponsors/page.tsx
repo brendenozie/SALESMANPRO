@@ -24,5 +24,5 @@ export default async function SponsorsPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
 
-  return <SponsorsClient companyId={company.id} />;
+  return <SponsorsClient companyId={company.id} slug={company.slug || slug} />;
 }

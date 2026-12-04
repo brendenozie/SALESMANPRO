@@ -118,3 +118,66 @@ export async function DELETE(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
+  try {
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { id, companyId: explicitCompanyId, approvalStatus, status } = body || {};
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Asset id is required" }, { status: 400 });
+    }
+
+    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json(
+        { success: false, error: authRes.error || "Forbidden" },
+        { status: authRes.status || 403 }
+      );
+    }
+    const companyId = authRes.companyId;
+    const prisma = (await import("@/server/db/prismadb")).default;
+
+    const existing = await prisma.mediaAsset.findFirst({
+      where: { id, companyId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Asset not found" }, { status: 404 });
+    }
+
+    const data: Record<string, any> = {};
+    if (approvalStatus === "APPROVED" || approvalStatus === "REJECTED" || approvalStatus === "PENDING") {
+      data.approvalStatus = approvalStatus;
+    }
+    if (status === "READY" || status === "ARCHIVED") {
+      data.status = status;
+      if (status === "READY") data.processingError = null;
+    }
+
+    const updated = await prisma.mediaAsset.update({
+      where: { id: existing.id },
+      data,
+    });
+
+    return NextResponse.json({ success: true, asset: updated });
+  } catch (err: any) {
+    console.error("[MEDIA_ASSETS_PATCH_ERROR]", err);
+    return NextResponse.json(
+      { success: false, error: "Failed to update media asset" },
+      { status: 500 }
+    );
+  }
+}

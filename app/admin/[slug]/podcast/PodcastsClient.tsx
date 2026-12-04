@@ -11,8 +11,10 @@ import {
   MusicalNoteIcon,
   ClockIcon,
   CalendarDaysIcon,
-  SparklesIcon
+  SparklesIcon,
+  ArrowTopRightOnSquareIcon,
 } from "@heroicons/react/24/outline";
+import Link from "next/link";
 import AddToPodcastModal from "@/components/AddToPodcastModal";
 import PodcastDeleteModal from "@/components/PodcastDeleteModal";
 import { IStoreCategory } from "@/types/typings";
@@ -39,12 +41,14 @@ type Podcast = {
 
 interface ClientProps {
   companyId: string;
+  slug?: string;
   podcastsData: Podcast[];
   categoriesData: IStoreCategory[]; 
 }
 
 export default function PodcastsClient({
   companyId,
+  slug,
   categoriesData,
   podcastsData = [],
 }: ClientProps) {
@@ -234,6 +238,16 @@ export default function PodcastsClient({
 
                     {/* Actions Panel */}
                     <div className="flex space-x-2 mt-5 pt-3 border-t border-slate-100 dark:border-slate-800/40">
+                      {slug && (
+                        <Link
+                          href={`/site/${slug}/blog/podcasts/${podcast._id}`}
+                          target="_blank"
+                          className="inline-flex justify-center items-center py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition"
+                          title="View on Storefront"
+                        >
+                          <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5 mr-1" /> Live
+                        </Link>
+                      )}
                       <button
                         onClick={() => {
                           setSelectedPodcast(podcast);

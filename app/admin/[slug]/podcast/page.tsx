@@ -128,6 +128,7 @@ export default async function PodcastsAdminPage({ params }: PageProps) {
   return (
     <PodcastsClient
       companyId={companyId}
+      slug={company.slug || slug}
       podcastsData={podcastsData}
       categoriesData={categoriesData}
     />

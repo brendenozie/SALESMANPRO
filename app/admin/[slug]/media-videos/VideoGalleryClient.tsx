@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PlusIcon, PencilIcon, TrashIcon, FilmIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/react/24/solid';
 import Image, { ImageLoaderProps } from 'next/image';
+import Link from 'next/link';
 import { uploadMediaFile } from '@/lib/media/uploadClient';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -27,6 +28,7 @@ interface VideoAlbum {
 
 interface VideoGalleryClientProps {
   companyId: string;
+  slug?: string;
 }
 
 interface ModalProps {
@@ -308,7 +310,7 @@ const ViewAlbumModal: React.FC<ViewAlbumModalProps> = ({ isOpen, onClose, album,
   );
 };
 
-export default function VideoGalleryClient({ companyId }: VideoGalleryClientProps) {
+export default function VideoGalleryClient({ companyId, slug }: VideoGalleryClientProps) {
   const [videoAlbums, setVideoAlbums] = useState<VideoAlbum[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -356,10 +358,10 @@ export default function VideoGalleryClient({ companyId }: VideoGalleryClientProp
     try {
       const videoDetails = [];
       for (const file of files) {
-        const uploadRes = await uploadMediaFile(file, companyId, "videos");
+        const uploadedUrl = await uploadMediaFile(file, "video", companyId);
         videoDetails.push({
-          url: uploadRes.url,
-          thumbnailUrl: uploadRes.url, // Default poster is the video URL or frame
+          url: uploadedUrl,
+          thumbnailUrl: uploadedUrl, // Default poster is the video URL or frame
           duration: '60',
           status: 'READY' as const,
         });
@@ -492,7 +494,16 @@ export default function VideoGalleryClient({ companyId }: VideoGalleryClientProp
         <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Video <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-cyan-600">Gallery</span>
         </h1>
-        <div className="flex space-x-4">
+        <div className="flex flex-wrap gap-3">
+          {slug && (
+            <Link
+              href={`/site/${slug}/media/products`}
+              target="_blank"
+              className="inline-flex items-center px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+            >
+              View on Storefront
+            </Link>
+          )}
           <motion.button
             onClick={fetchVideoAlbums}
             className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-gray-700/50 hover:bg-slate-200 dark:bg-slate-700"

@@ -21,7 +21,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const [plans, subAccesses] = await Promise.all([
+  const [plans, subAccesses, failedAccesses] = await Promise.all([
     prisma.membershipPlan.findMany({
       take: 100,
       where: { companyId, hasDigitalAccess: true },
@@ -34,27 +34,132 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
         contentType: "MEDIA_SUBSCRIPTION",
         paymentStatus: "COMPLETED",
       },
-      select: { contentId: true, amount: true, createdAt: true },
+      select: {
+        id: true,
+        contentId: true,
+        amount: true,
+        currency: true,
+        createdAt: true,
+        consumerId: true,
+        userId: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.contentAccess.findMany({
+      take: 25,
+      where: {
+        companyId,
+        contentType: "MEDIA_SUBSCRIPTION",
+        paymentStatus: "FAILED",
+      },
+      select: {
+        id: true,
+        contentId: true,
+        amount: true,
+        currency: true,
+        createdAt: true,
+        consumerId: true,
+        userId: true,
+      },
+      orderBy: { createdAt: "desc" },
     }),
   ]);
 
   const nowMs = Date.now();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  const expiringSoon: Array<{
+    id: string;
+    planName: string;
+    amount: number;
+    currency: string;
+    expiresAt: string;
+    consumerId: string | null;
+    userId: string | null;
+  }> = [];
+
+  let totalActive = 0;
+  let totalExpiringSoon = 0;
+  let totalExpired = 0;
+  let totalMrr = 0;
+
   const formattedPlans = plans.map((plan) => {
-    const durationMs = Math.max(1, plan.durationDays || 30) * 24 * 60 * 60 * 1000;
+    const durationDays = Math.max(1, plan.durationDays || 30);
+    const durationMs = durationDays * 24 * 60 * 60 * 1000;
     const planAccesses = subAccesses.filter((a) => a.contentId === plan.id);
-    const activeSubscribers = planAccesses.filter(
-      (a) => a.createdAt.getTime() + durationMs > nowMs
-    ).length;
+    let activeSubscribers = 0;
+    let expiringSoonCount = 0;
+    let expiredCount = 0;
+
+    for (const a of planAccesses) {
+      const expiresAtMs = a.createdAt.getTime() + durationMs;
+      if (expiresAtMs > nowMs) {
+        activeSubscribers += 1;
+        if (expiresAtMs - nowMs <= sevenDaysMs) {
+          expiringSoonCount += 1;
+          if (expiringSoon.length < 15) {
+            expiringSoon.push({
+              id: a.id,
+              planName: plan.name,
+              amount: a.amount || plan.price,
+              currency: a.currency || "KES",
+              expiresAt: new Date(expiresAtMs).toISOString(),
+              consumerId: a.consumerId,
+              userId: a.userId,
+            });
+          }
+        }
+      } else {
+        expiredCount += 1;
+      }
+    }
+
     const totalRevenue = planAccesses.reduce((sum, a) => sum + (a.amount || 0), 0);
+    const mrr = Math.round(activeSubscribers * plan.price * (30 / durationDays));
+
+    totalActive += activeSubscribers;
+    totalExpiringSoon += expiringSoonCount;
+    totalExpired += expiredCount;
+    totalMrr += mrr;
 
     return {
       ...plan,
       activeSubscribers,
+      expiringSoonCount,
+      expiredCount,
+      mrr,
       totalRevenue,
     };
   });
 
-  return formatResponse(true, formattedPlans, "Media subscription plans fetched", 200);
+  const totalEver = totalActive + totalExpired;
+  const renewalRatePct = totalEver > 0 ? Math.round((totalActive / totalEver) * 100) : null;
+
+  return formatResponse(
+    true,
+    {
+      plans: formattedPlans,
+      summary: {
+        activeSubscribers: totalActive,
+        expiringSoonCount: totalExpiringSoon,
+        expiredCount: totalExpired,
+        totalMrr,
+        renewalRatePct,
+        failedCheckoutsCount: failedAccesses.length,
+      },
+      expiringSoon,
+      failedCheckouts: failedAccesses.map((f) => ({
+        id: f.id,
+        planName: plans.find((p) => p.id === f.contentId)?.name || "Membership Pass",
+        amount: f.amount || 0,
+        currency: f.currency || "KES",
+        createdAt: f.createdAt.toISOString(),
+        consumerId: f.consumerId,
+        userId: f.userId,
+      })),
+    },
+    "Media subscription plans fetched",
+    200
+  );
 });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {

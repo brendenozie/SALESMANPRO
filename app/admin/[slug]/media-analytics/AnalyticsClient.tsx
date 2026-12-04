@@ -129,6 +129,14 @@ export default function AnalyticsClient({
   ];
   const formatData = data?.formatBreakdown?.data || [0, 0, 0, 0];
   const hasFormatData = formatData.some((n: number) => n > 0);
+  const podcastTelemetry = data?.podcastTelemetry || {
+    impressions: 0,
+    playStarts: 0,
+    completions: 0,
+    likes: 0,
+    completionRatePct: null,
+    topEpisodes: [],
+  };
   const overview = data?.overview || [
     { title: "Total Views & Plays", value: "0", gradient: "from-blue-600 to-indigo-700" },
     { title: "Total Content", value: "0", gradient: "from-emerald-600 to-teal-700" },
@@ -289,19 +297,93 @@ export default function AnalyticsClient({
           </div>
         </div>
 
-        {/* Content Format Breakdown */}
-        <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 max-w-2xl">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-            <Squares2X2Icon className="h-5 w-5 text-emerald-500" />
-            Content Format Breakdown
-          </h2>
-          <div className="flex justify-center items-center w-full">
-            <ApexCharts
-              options={pieChartOptions}
-              series={hasFormatData ? formatData : [1]}
-              type="pie"
-              height={280}
-            />
+        {/* Content Format Breakdown & Podcast Telemetry */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+              <Squares2X2Icon className="h-5 w-5 text-emerald-500" />
+              Content Format Breakdown
+            </h2>
+            <div className="flex justify-center items-center w-full">
+              <ApexCharts
+                options={pieChartOptions}
+                series={hasFormatData ? formatData : [1]}
+                type="pie"
+                height={280}
+              />
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Podcast & Audio Telemetry ({selectedRange}d)
+                </h2>
+                {slug && (
+                  <Link
+                    href={`/admin/${slug}/podcast`}
+                    className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    Manage Podcasts →
+                  </Link>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Play Starts</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white">
+                    {(podcastTelemetry.playStarts || 0).toLocaleString()}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Completions</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white">
+                    {(podcastTelemetry.completions || 0).toLocaleString()}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Completion Rate</p>
+                  <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                    {podcastTelemetry.completionRatePct !== null
+                      ? `${podcastTelemetry.completionRatePct}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Likes</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white">
+                    {(podcastTelemetry.likes || 0).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                Top Episodes by Plays
+              </h3>
+              {!podcastTelemetry.topEpisodes || podcastTelemetry.topEpisodes.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 py-4 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-center">
+                  No podcast play metrics recorded in this period.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {podcastTelemetry.topEpisodes.map((ep: any) => (
+                    <div
+                      key={ep.id}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50 text-xs"
+                    >
+                      <span className="font-semibold text-slate-900 dark:text-white truncate pr-3">
+                        {ep.title}
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium">
+                        {ep.playStarts.toLocaleString()} plays · {ep.completionRatePct}% done
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

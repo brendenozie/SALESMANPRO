@@ -23,7 +23,35 @@ interface PlanRecord {
   features: string[];
   isActive: boolean;
   activeSubscribers: number;
+  expiringSoonCount?: number;
+  expiredCount?: number;
+  mrr?: number;
   totalRevenue: number;
+}
+
+interface SubscriptionSummary {
+  activeSubscribers: number;
+  expiringSoonCount: number;
+  expiredCount: number;
+  totalMrr: number;
+  renewalRatePct: number | null;
+  failedCheckoutsCount: number;
+}
+
+interface ExpiringRecord {
+  id: string;
+  planName: string;
+  amount: number;
+  currency: string;
+  expiresAt: string;
+}
+
+interface FailedCheckoutRecord {
+  id: string;
+  planName: string;
+  amount: number;
+  currency: string;
+  createdAt: string;
 }
 
 export default function SubscriptionsClient({
@@ -36,6 +64,9 @@ export default function SubscriptionsClient({
   currency?: string;
 }) {
   const [plans, setPlans] = useState<PlanRecord[]>([]);
+  const [summary, setSummary] = useState<SubscriptionSummary | null>(null);
+  const [expiringSoon, setExpiringSoon] = useState<ExpiringRecord[]>([]);
+  const [failedCheckouts, setFailedCheckouts] = useState<FailedCheckoutRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -57,7 +88,14 @@ export default function SubscriptionsClient({
       });
       if (res.ok) {
         const json = await res.json();
-        setPlans(Array.isArray(json.data) ? json.data : []);
+        if (Array.isArray(json.data)) {
+          setPlans(json.data);
+        } else if (json.data) {
+          setPlans(Array.isArray(json.data.plans) ? json.data.plans : []);
+          setSummary(json.data.summary || null);
+          setExpiringSoon(Array.isArray(json.data.expiringSoon) ? json.data.expiringSoon : []);
+          setFailedCheckouts(Array.isArray(json.data.failedCheckouts) ? json.data.failedCheckouts : []);
+        }
       }
     } catch {
       setPlans([]);
@@ -157,7 +195,7 @@ export default function SubscriptionsClient({
         </header>
 
         {/* Summary Cards */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-500 dark:text-slate-400 mb-2">
               <SparklesIcon className="w-4 h-4 text-sky-600 dark:text-sky-400" /> Active Plans
@@ -174,13 +212,96 @@ export default function SubscriptionsClient({
           </div>
           <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-500 dark:text-slate-400 mb-2">
-              <CurrencyDollarIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Subscription Revenue
+              <CurrencyDollarIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Est. Monthly MRR
             </div>
             <p className="text-2xl font-black text-slate-900 dark:text-white">
-              {currency} {totalRevenue.toLocaleString()}
+              {currency} {(summary?.totalMrr ?? totalRevenue).toLocaleString()}
+            </p>
+          </div>
+          <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-500 dark:text-slate-400 mb-2">
+              Expiring (7 Days)
+            </div>
+            <p className="text-2xl font-black text-amber-600 dark:text-amber-400">
+              {summary?.expiringSoonCount ?? 0}
+            </p>
+          </div>
+          <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-500 dark:text-slate-400 mb-2">
+              Retention / Failed
+            </div>
+            <p className="text-2xl font-black text-slate-900 dark:text-white">
+              {summary?.renewalRatePct !== null && summary?.renewalRatePct !== undefined
+                ? `${summary.renewalRatePct}%`
+                : "—"}{" "}
+              <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                ({summary?.failedCheckoutsCount ?? 0} failed)
+              </span>
             </p>
           </div>
         </section>
+
+        {(expiringSoon.length > 0 || failedCheckouts.length > 0) && (
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-3">
+                Expiring Within 7 Days ({expiringSoon.length})
+              </h2>
+              {expiringSoon.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No passes expiring in the next 7 days.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {expiringSoon.map((item) => (
+                    <div key={item.id} className="py-2.5 flex items-center justify-between">
+                      <div>
+                        <p className="font-semibold text-slate-900 dark:text-white">{item.planName}</p>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          Expires {new Date(item.expiresAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {item.currency} {item.amount.toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Failed Checkouts & Renewals ({failedCheckouts.length})
+                </h2>
+                <Link
+                  href={`/admin/${slug}/companyPaymentsDashboard`}
+                  className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                >
+                  Payments →
+                </Link>
+              </div>
+              {failedCheckouts.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No failed subscription checkouts.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {failedCheckouts.map((item) => (
+                    <div key={item.id} className="py-2.5 flex items-center justify-between">
+                      <div>
+                        <p className="font-semibold text-slate-900 dark:text-white">{item.planName}</p>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className="font-bold text-rose-600 dark:text-rose-400">
+                        {item.currency} {item.amount.toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Plans List */}
         {loading ? (

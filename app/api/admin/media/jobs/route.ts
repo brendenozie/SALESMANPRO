@@ -16,6 +16,79 @@ import prisma from "@/server/db/prismadb";
       tenantId: objectIdSchema.optional(),
     });
 
+    export const GET = withApiHandler(
+      async (_request: NextRequest, context) => {
+        const companyId = context.companyId!;
+        if (!isValidObjectId(companyId)) {
+          return NextResponse.json({ error: "Active store tenant required" }, { status: 403 });
+        }
+
+        const [jobs, attentionAssets] = await Promise.all([
+          prisma.mediaJob.findMany({
+            where: { companyId },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+            select: {
+              id: true,
+              mediaId: true,
+              action: true,
+              status: true,
+              progress: true,
+              error: true,
+              provider: true,
+              model: true,
+              createdAt: true,
+              startedAt: true,
+              completedAt: true,
+              media: {
+                select: {
+                  id: true,
+                  originalName: true,
+                  type: true,
+                  status: true,
+                  approvalStatus: true,
+                  url: true,
+                  thumbnailUrl: true,
+                },
+              },
+            },
+          }),
+          prisma.mediaAsset.findMany({
+            where: {
+              companyId,
+              deletedAt: null,
+              OR: [
+                { status: { in: ["FAILED", "PENDING", "UPLOADING", "PROCESSING"] } },
+                { approvalStatus: "PENDING" },
+              ],
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 50,
+            select: {
+              id: true,
+              originalName: true,
+              type: true,
+              status: true,
+              approvalStatus: true,
+              processingError: true,
+              url: true,
+              thumbnailUrl: true,
+              size: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          }),
+        ]);
+
+        return NextResponse.json({
+          success: true,
+          jobs,
+          attentionAssets,
+        });
+      },
+      { requireAuth: true, requireTenant: true }
+    );
+
     export const POST = withApiHandler(
       async (request: NextRequest, context) => {
         try {
