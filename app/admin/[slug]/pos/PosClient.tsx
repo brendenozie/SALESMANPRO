@@ -38,6 +38,10 @@ import POSSessionHeader from "@/components/pos/POSSessionHeader";
 import POSOperatorModal from "@/components/pos/POSOperatorModal";
 import POSShiftModal from "@/components/pos/POSShiftModal";
 import POSCustomerSelector from "@/components/pos/POSCustomerSelector";
+import POSPackageCreditPanel, {
+  redeemPOSPackageCredit,
+  type POSPackageCreditSelection,
+} from "@/components/pos/POSPackageCreditPanel";
 import POSHeldOrdersModal from "@/components/pos/POSHeldOrdersModal";
 import { standardReceipt } from "@/lib/receipts/standardReceipt";
 import { executeUnifiedPrint, NormalizedPrintPayload } from "@/lib/printing/unifiedPrintClient";
@@ -422,9 +426,14 @@ export default function PosClient({
     () => orderItems.reduce((acc, item) => acc + item.subtotal, 0),
     [orderItems]
   );
-  const discountAmount = (subtotal * discountPercent) / 100;
-  const taxAmount = (subtotal - discountAmount) * 0.16; // 16% standard VAT
-  const totalAmount = subtotal - discountAmount + taxAmount;
+  const [selectedPackageCredit, setSelectedPackageCredit] =
+    useState<POSPackageCreditSelection | null>(null);
+  const discountAmount = Math.min(
+    subtotal,
+    (subtotal * discountPercent) / 100 + (selectedPackageCredit?.offsetAmount || 0)
+  );
+  const taxAmount = Math.max(0, subtotal - discountAmount) * 0.16; // 16% standard VAT
+  const totalAmount = Math.max(0, subtotal - discountAmount + taxAmount);
 
   // Send Order to Kitchen
   const handleSendToKitchen = async () => {
@@ -912,6 +921,15 @@ export default function PosClient({
       if (!res.ok) throw new Error(json.error || "Failed to process payment");
 
       const orderId = json.order?.id || json.data?.id;
+
+      if (selectedPackageCredit) {
+        redeemPOSPackageCredit(
+          companyId,
+          selectedPackageCredit,
+          orderId || json.order?.trackingNumber || json.data?.trackingNumber
+        ).catch((err) => console.error("[POS] Package redemption error:", err));
+        setSelectedPackageCredit(null);
+      }
 
       // Credit and Loyalty Ledgers
       if (currentCustomer?.id) {
@@ -1524,12 +1542,23 @@ export default function PosClient({
                 </div>
 
                 {/* Optional Customer Selector */}
-                <POSCustomerSelector
-                  companyId={companyId}
-                  selectedCustomer={currentCustomer}
-                  onSelectCustomer={setCurrentCustomer}
-                  required={false}
-                />
+                <div className="space-y-2">
+                  <POSCustomerSelector
+                    companyId={companyId}
+                    selectedCustomer={currentCustomer}
+                    onSelectCustomer={setCurrentCustomer}
+                    required={false}
+                  />
+                  <POSPackageCreditPanel
+                    companyId={companyId}
+                    customer={currentCustomer}
+                    cart={orderItems}
+                    subtotal={subtotal}
+                    currencySymbol={currencySymbol}
+                    selectedCredit={selectedPackageCredit}
+                    onSelectCredit={setSelectedPackageCredit}
+                  />
+                </div>
               </div>
 
               {/* Ticket Items List Grouped by Course */}

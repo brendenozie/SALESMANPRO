@@ -831,7 +831,7 @@ const AdminServicePOSClient: React.FC<{
                         email: currentCustomer?.email || clientDetails.email || 'walkin@pos.local',
                         phone: currentCustomer?.phone || clientDetails.phone || '0000000000',
                     },
-                    isWalkIn: !currentCustomer || bookingMode === "walk-in",
+                    isWalkIn: !currentCustomer,
                     customerType: currentCustomer ? "IDENTIFIED" : "WALK_IN",
                     source: "POS",
                     channel: "POS",

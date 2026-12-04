@@ -40,6 +40,7 @@ import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSShiftModal from '@/components/pos/POSShiftModal';
 import POSHardwareSettingsModal from '@/components/pos/POSHardwareSettingsModal';
 import POSCustomerSelector from '@/components/pos/POSCustomerSelector';
+import POSPackageCreditPanel, { redeemPOSPackageCredit, type POSPackageCreditSelection } from '@/components/pos/POSPackageCreditPanel';
 import POSHeldOrdersModal from '@/components/pos/POSHeldOrdersModal';
 import ProductBarcodeModal from '@/components/ProductBarcodeModal';
 import POSPriceCheckModal from '@/components/pos/POSPriceCheckModal';
@@ -602,9 +603,13 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
   // --- Cart Calculations ---
   const taxRate = companyInfo?.taxRate ?? 0.00;
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.subtotal, 0), [cart]);
-  const totalDiscountAmount = useMemo(() => (subtotal * discountPercentage) / 100, [subtotal, discountPercentage]);
-  const totalTax = useMemo(() => (subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
-  const finalTotal = useMemo(() => subtotal - totalDiscountAmount + totalTax, [subtotal, totalDiscountAmount, totalTax]);
+  const [selectedPackageCredit, setSelectedPackageCredit] = useState<POSPackageCreditSelection | null>(null);
+  const totalDiscountAmount = useMemo(() => {
+    const pct = (subtotal * discountPercentage) / 100;
+    return Math.min(subtotal, pct + (selectedPackageCredit?.offsetAmount || 0));
+  }, [subtotal, discountPercentage, selectedPackageCredit]);
+  const totalTax = useMemo(() => Math.max(0, subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
+  const finalTotal = useMemo(() => Math.max(0, subtotal - totalDiscountAmount + totalTax), [subtotal, totalDiscountAmount, totalTax]);
 
   // Held Orders State & Handlers with LocalStorage Persistence
   const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
@@ -1530,9 +1535,16 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
         console.log(`[POS] ${group.route} ticket sent: ${group.items.length} items → ${routing?.printerName || 'default'}`);
       }
 
+      if (selectedPackageCredit && !result?.data?.isOffline) {
+        redeemPOSPackageCredit(companyId, selectedPackageCredit, result?.data?.id || result?.data?.trackingNumber).catch(
+          (e) => console.error('[POS] Package redemption error:', e)
+        );
+      }
+
       // Reset workflow
       setCart([]);
       setDiscountPercentage(0);
+      setSelectedPackageCredit(null);
       setCustomerPin('');
       setShowPaymentModal(false);
 
@@ -1541,7 +1553,7 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       setPaymentStatus('failed');
       alert(`Error: ${error}`);
     }
-  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol, isSplit, isPending, splits]);
+  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPackageCredit]);
 
   // Keep finalizeSaleRef in sync so the M-Pesa polling closure can call it (forward-ref pattern)
   useEffect(() => {
@@ -1621,8 +1633,15 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
 
       printReceipt(generateReceiptHtml(receiptDetails), receiptDetails, printRoutingCacheRef.current);
 
+      if (selectedPackageCredit) {
+        redeemPOSPackageCredit(companyId, selectedPackageCredit, result?.data?.id || result?.data?.trackingNumber).catch(
+          (e) => console.error('[POS] Package redemption error:', e)
+        );
+      }
+
       setCart([]);
       setDiscountPercentage(0);
+      setSelectedPackageCredit(null);
       setShowPaymentModal(false);
 
     } catch (error: any) {
@@ -1630,7 +1649,7 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       setPaymentStatus('failed');
       alert(`Error: ${error}`);
     }
-  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol]);
+  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol, selectedPackageCredit]);
 
 
 // 1. Open the modal first instead of immediately finalizing the sale
@@ -1929,12 +1948,21 @@ const handleProcessPayment = useCallback(() => {
             </div>
 
             {/* POS CUSTOMER SELECTOR */}
-            <div className="mb-4">
+            <div className="mb-4 space-y-2">
               <POSCustomerSelector
                 companyId={companyId}
                 selectedCustomer={currentCustomer}
                 onSelectCustomer={setCurrentCustomer}
                 required={false}
+              />
+              <POSPackageCreditPanel
+                companyId={companyId}
+                customer={currentCustomer}
+                cart={cart}
+                subtotal={subtotal}
+                currencySymbol={currencySymbol}
+                selectedCredit={selectedPackageCredit}
+                onSelectCredit={setSelectedPackageCredit}
               />
             </div>
             {currentCustomer && (

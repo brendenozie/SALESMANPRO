@@ -138,7 +138,7 @@ export const GET = withApiHandler(
       }),
     ]);
 
-    const enriched = jobCards.map((jc) => ({
+    const enriched = jobCards.map((jc: any) => ({
       ...jc,
       trackingToken: buildSignedTrackingToken(companyId, jc.jobNumber),
     }));
@@ -402,9 +402,10 @@ export const POST = withApiHandler(
         notes: `Cost offset applied during Job Card intake`,
         idempotencyKey: `jc-intake-offset:${companyId}:${applyPackageOffset.customerPackageId}:${applyPackageOffset.entitlementId}:${Date.now()}`,
       });
+      const redeemedEntitlement = "entitlement" in redeemResult ? redeemResult.entitlement : undefined;
       packageOffsetAmount = Math.max(0, Number(applyPackageOffset.offsetAmount || 0));
       const voucherLabel = applyPackageOffset.voucherCode || applyPackageOffset.customerPackageId.slice(-6);
-      const entTitle = redeemResult.entitlement?.title || applyPackageOffset.entitlementTitle || "Package Credit";
+      const entTitle = redeemedEntitlement?.title || applyPackageOffset.entitlementTitle || "Package Credit";
       packageCreditLabel = `Package Credit: ${voucherLabel} · ${entTitle}`;
       packageOffsetNote = `[Package Offset: ${voucherLabel} · ${entTitle} (-KES ${packageOffsetAmount.toLocaleString()})]`;
     }
@@ -899,7 +900,7 @@ export const PATCH = withApiHandler(
       const nextVersion = Number((latestQuote as any)?.version || 0) + 1;
       const itemsToQuote =
         existing.lineItems.length > 0
-          ? existing.lineItems.map((li) => ({
+          ? existing.lineItems.map((li: any) => ({
             description: `${li.itemType}: ${li.description}`,
             quantity: Math.max(1, Math.round(li.quantity)),
             unitPrice: li.unitCost,
@@ -923,7 +924,7 @@ export const PATCH = withApiHandler(
             },
           ];
 
-      const subtotal = itemsToQuote.reduce((s, i) => s + i.totalPrice, 0);
+      const subtotal = itemsToQuote.reduce((s: number, i: any) => s + i.totalPrice, 0);
       const nextStage = isAllowedJobStage(existing.vertical, "AWAITING_APPROVAL")
         ? "AWAITING_APPROVAL"
         : existing.stage;
@@ -1062,7 +1063,7 @@ export const PATCH = withApiHandler(
     const updated = await prisma.$transaction(
       async (tx) => {
         if (stage === "CANCELLED" && existing.stage !== "CANCELLED") {
-          const partItems = existing.lineItems.filter((li) => li.itemType === "PART" && li.productId);
+          const partItems = existing.lineItems.filter((li: any) => li.itemType === "PART" && li.productId);
           for (const li of partItems) {
             const cancelKey = `jc-cancel-restock:${existing.id}:${li.id}`;
             const alreadyRestocked = await tx.inventoryLog.findFirst({
