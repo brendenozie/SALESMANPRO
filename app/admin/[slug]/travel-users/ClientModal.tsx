@@ -165,7 +165,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         onClick={onClose} // Close modal when clicking outside
       >
         <motion.div
-          className="bg-gray-800 text-gray-200 rounded-3xl shadow-2xl p-8 w-full max-w-2xl relative border border-gray-700 max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 rounded-3xl shadow-2xl p-8 w-full max-w-2xl relative border border-slate-200 dark:border-zinc-800 max-h-[90vh] overflow-y-auto"
           initial={{ scale: 0.9, y: -50 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.9, y: 50 }}
@@ -182,11 +182,11 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
             <XMarkIcon className="w-8 h-8" />
           </motion.button>
 
-          <h2 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 mb-4 text-center drop-shadow-md">
-            {client ? 'Edit Member Profile' : 'Add New Member'}
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 text-center">
+            {client ? 'Edit Traveler Profile' : 'Add New Traveler'}
           </h2>
-          <p className="text-center text-gray-400 mb-8">
-            {client ? 'Update the details for this valued member.' : 'Fill in the details to onboard a new member.'}
+          <p className="text-center text-slate-500 dark:text-zinc-400 mb-8 text-sm">
+            {client ? 'Update the details for this traveler.' : 'Fill in the details to onboard a new traveler.'}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-6">

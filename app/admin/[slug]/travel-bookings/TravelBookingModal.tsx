@@ -25,9 +25,22 @@ interface ClientOption {
   email: string;
 }
 
+interface TourDepartureOption {
+  id: string;
+  departureDate: string;
+  returnDate?: string | null;
+  totalCapacity: number;
+  bookedSeats: number;
+  priceOverride?: number | null;
+  status: string;
+}
+
 interface TourPackageOption {
   id: string;
   name: string;
+  price?: number;
+  childPrice?: number | null;
+  departures?: TourDepartureOption[];
 }
 
 interface DestinationOption {
@@ -56,8 +69,12 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
   const [status, setStatus] = useState<TravelBookingData['status']>(booking?.status || 'PENDING');
   const [clientId, setClientId] = useState(booking?.clientId || '');
   const [tourPackageId, setTourPackageId] = useState(booking?.tourPackageId || '');
+  const [departureId, setDepartureId] = useState((booking as any)?.departureId || '');
   const [destinationId, setDestinationId] = useState(booking?.destinationId || '');
+  const [adultsCount, setAdultsCount] = useState<number>((booking as any)?.adultsCount ?? 1);
+  const [childrenCount, setChildrenCount] = useState<number>((booking as any)?.childrenCount ?? 0);
   const [notes, setNotes] = useState(booking?.notes || '');
+  const [submitting, setSubmitting] = useState(false);
 
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [tourPackages, setTourPackages] = useState<TourPackageOption[]>([]);
@@ -96,7 +113,13 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
             : [];
 
         setClients(clientsData.map((c: any) => ({ id: c.id, name: c.name, email: c.email })));
-        setTourPackages(tourPackagesData.map((p: any) => ({ id: p.id, name: p.name })));
+        setTourPackages(tourPackagesData.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          childPrice: p.childPrice,
+          departures: Array.isArray(p.departures) ? p.departures : [],
+        })));
         setDestinations(destinationsData.map((d: any) => ({ id: d.id, name: d.name })));
 
       } catch (err: any) {
@@ -123,7 +146,10 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
       setStatus(booking.status);
       setClientId(booking.clientId);
       setTourPackageId(booking.tourPackageId || '');
+      setDepartureId((booking as any)?.departureId || '');
       setDestinationId(booking.destinationId || '');
+      setAdultsCount((booking as any)?.adultsCount ?? 1);
+      setChildrenCount((booking as any)?.childrenCount ?? 0);
       setNotes(booking.notes || '');
     } else {
       setTitle('');
@@ -135,36 +161,54 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
       setStatus('PENDING');
       setClientId('');
       setTourPackageId('');
+      setDepartureId('');
       setDestinationId('');
+      setAdultsCount(1);
+      setChildrenCount(0);
       setNotes('');
     }
   }, [booking]);
 
+  const selectedPkg = tourPackages.find((p) => p.id === tourPackageId);
+  const availableDepartures = selectedPkg?.departures || [];
+  const selectedDeparture = availableDepartures.find((d) => d.id === departureId);
+  const seatsNeeded = Math.max(1, adultsCount) + Math.max(0, childrenCount);
+  const remainingSeats = selectedDeparture
+    ? Math.max(0, selectedDeparture.totalCapacity - selectedDeparture.bookedSeats)
+    : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const toastId = toast.loading(`${booking ? 'Saving structural changes...' : 'Deploying new ledger entry...'}`);
+    if (submitting) return;
+    const toastId = toast.loading(`${booking ? 'Saving changes...' : 'Creating travel booking...'}`);
     setError(null);
 
     if (!title || !bookingType || !startDate || !endDate || totalPrice === undefined || !clientId) {
-      toast.error('Please input all required parameters.', { id: toastId });
+      toast.error('Please fill in all required fields.', { id: toastId });
       return;
     }
     if (new Date(startDate) > new Date(endDate)) {
-      toast.error('Temporal mismatch: Start date falls after execution window end.', { id: toastId });
+      toast.error('Start date cannot be after end date.', { id: toastId });
       return;
     }
     if (totalPrice < 0) {
-      toast.error('Valuation pricing parameter cannot evaluate negatively.', { id: toastId });
+      toast.error('Total price cannot be negative.', { id: toastId });
+      return;
+    }
+    if (!booking && selectedDeparture && remainingSeats !== null && seatsNeeded > remainingSeats && status !== 'CANCELLED') {
+      toast.error(`Only ${remainingSeats} seat(s) remaining on this departure.`, { id: toastId });
       return;
     }
 
     const method = booking ? 'PUT' : 'POST';
     const url = booking ? `${apiBaseUrl}/admin/travel-bookings/${booking.id}` : `${apiBaseUrl}/admin/travel-bookings?companyId=${slug}`;
 
+    setSubmitting(true);
     try {
       const response = await fetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
           description: description || null,
@@ -175,23 +219,28 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
           status,
           clientId,
           tourPackageId: tourPackageId || null,
+          departureId: departureId || null,
           destinationId: destinationId || null,
+          adultsCount: Math.max(1, adultsCount),
+          childrenCount: Math.max(0, childrenCount),
           notes: notes || null,
         }),
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `API rejection state encountered.`);
+      const savedJson = await response.json();
+      if (!response.ok || !savedJson?.success) {
+        throw new Error(savedJson?.message || 'Failed to save booking.');
       }
 
-      const savedBooking: TravelBookingData = await response.json();
+      const savedBooking: TravelBookingData = savedJson.data;
       onSave(savedBooking);
-      toast.success(`Matrix instance "${savedBooking.title}" synchronized successfully!`, { id: toastId });
+      toast.success(`Booking "${savedBooking.title}" saved successfully!`, { id: toastId });
       onClose();
     } catch (err: any) {
       setError(err.message);
-      toast.error(`Fault: ${err.message}`, { id: toastId });
+      toast.error(`Error: ${err.message}`, { id: toastId });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -380,7 +429,16 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
                       <select
                         id="tourPackageId"
                         value={tourPackageId}
-                        onChange={(e) => setTourPackageId(e.target.value)}
+                        onChange={(e) => {
+                          const nextPkgId = e.target.value;
+                          setTourPackageId(nextPkgId);
+                          setDepartureId('');
+                          const pkg = tourPackages.find((p) => p.id === nextPkgId);
+                          if (pkg?.price && !booking) {
+                            const childUnit = pkg.childPrice ?? pkg.price;
+                            setTotalPrice(pkg.price * Math.max(1, adultsCount) + childUnit * Math.max(0, childrenCount));
+                          }
+                        }}
                         className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all appearance-none cursor-pointer"
                       >
                         <option value="" className="text-slate-400 dark:text-slate-600">No packaged dependency</option>
@@ -409,6 +467,89 @@ const TravelBookingModal: React.FC<TravelBookingModalProps> = ({ isOpen, onClose
                       </select>
                       <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 border-l-4 border-r-4 border-t-4 border-transparent border-t-slate-500 w-0 h-0" />
                     </div>
+                  </div>
+                </div>
+
+                {/* Departure & Traveler Counts */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-1">
+                    <label htmlFor="adultsCount" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Adults *
+                    </label>
+                    <input
+                      type="number"
+                      id="adultsCount"
+                      min={1}
+                      value={adultsCount}
+                      onChange={(e) => {
+                        const nextAdults = Math.max(1, parseInt(e.target.value || '1', 10));
+                        setAdultsCount(nextAdults);
+                        if (selectedPkg && !booking) {
+                          const adultUnit = selectedDeparture?.priceOverride ?? selectedPkg.price ?? 0;
+                          const childUnit = selectedPkg.childPrice ?? adultUnit;
+                          if (adultUnit > 0) setTotalPrice(adultUnit * nextAdults + childUnit * childrenCount);
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label htmlFor="childrenCount" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Children
+                    </label>
+                    <input
+                      type="number"
+                      id="childrenCount"
+                      min={0}
+                      value={childrenCount}
+                      onChange={(e) => {
+                        const nextChildren = Math.max(0, parseInt(e.target.value || '0', 10));
+                        setChildrenCount(nextChildren);
+                        if (selectedPkg && !booking) {
+                          const adultUnit = selectedDeparture?.priceOverride ?? selectedPkg.price ?? 0;
+                          const childUnit = selectedPkg.childPrice ?? adultUnit;
+                          if (adultUnit > 0) setTotalPrice(adultUnit * adultsCount + childUnit * nextChildren);
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label htmlFor="departureId" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Scheduled Departure
+                    </label>
+                    <select
+                      id="departureId"
+                      value={departureId}
+                      disabled={!tourPackageId || availableDepartures.length === 0}
+                      onChange={(e) => {
+                        const nextDepId = e.target.value;
+                        setDepartureId(nextDepId);
+                        const dep = availableDepartures.find((d) => d.id === nextDepId);
+                        if (dep) {
+                          setStartDate(new Date(dep.departureDate).toISOString().split('T')[0]);
+                          if (dep.returnDate) {
+                            setEndDate(new Date(dep.returnDate).toISOString().split('T')[0]);
+                          }
+                          if (selectedPkg && !booking) {
+                            const adultUnit = dep.priceOverride ?? selectedPkg.price ?? 0;
+                            const childUnit = selectedPkg.childPrice ?? adultUnit;
+                            if (adultUnit > 0) setTotalPrice(adultUnit * adultsCount + childUnit * childrenCount);
+                          }
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 disabled:opacity-50"
+                    >
+                      <option value="">{availableDepartures.length ? 'Select departure' : 'No departures'}</option>
+                      {availableDepartures.map((d) => {
+                        const left = Math.max(0, d.totalCapacity - d.bookedSeats);
+                        return (
+                          <option key={d.id} value={d.id} disabled={d.status === 'CANCELLED' || d.status === 'CLOSED'}>
+                            {new Date(d.departureDate).toLocaleDateString()} ({left}/{d.totalCapacity} left · {d.status})
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
                 </div>
 

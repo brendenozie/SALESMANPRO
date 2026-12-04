@@ -179,24 +179,24 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
         exit={{ opacity: 0 }}
       >
         <motion.div
-          className="bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-2xl relative text-gray-900 max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-2xl relative text-slate-900 dark:text-zinc-100 max-h-[90vh] overflow-y-auto"
           initial={{ y: -50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 50, opacity: 0 }}
         >
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors p-2"
+            className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 transition-colors p-2"
             aria-label="Close modal"
           >
             <XMarkIcon className="w-8 h-8" />
           </button>
 
           <header className="flex flex-col items-center mb-8">
-            <h2 className="text-3xl font-extrabold text-gray-900 text-center">
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white text-center">
               {expert ? 'Edit Expert Profile' : 'Add a New Expert'}
             </h2>
-            <p className="text-sm text-gray-500 mt-2 text-center">
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-2 text-center">
               {expert ? 'Update the details for this travel expert.' : 'Fill in the details to create a new expert profile.'}
             </p>
           </header>
@@ -363,10 +363,10 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
               </div>
             </section>
 
-            <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+            <div className="flex justify-end space-x-3 pt-4 border-t border-slate-200 dark:border-zinc-800">
               <motion.button
                 type="button" onClick={onClose}
-                className="px-6 py-3 border border-gray-300 rounded-xl shadow-sm text-base font-medium text-gray-700 hover:bg-gray-100 transition-colors"
+                className="px-6 py-3 border border-slate-300 dark:border-zinc-700 rounded-xl shadow-sm text-base font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
                 whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
               >
                 Cancel

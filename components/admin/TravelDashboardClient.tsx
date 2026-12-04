@@ -25,7 +25,12 @@ import {
   ReceiptRefundIcon,
   MagnifyingGlassIcon,
   PlusIcon,
+  ClipboardDocumentListIcon,
+  XMarkIcon,
+  ArrowDownTrayIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
+import toast from "react-hot-toast";
 import type {
   TravelDashboardData,
   TravelDashboardRange,
@@ -79,6 +84,19 @@ export default function TravelDashboardClient(initialProps: Props) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState("");
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>("ALL");
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  // Inline Payment Modal state
+  const [paymentBooking, setPaymentBooking] = useState<NonNullable<TravelDashboardData["recentBookings"]>[number] | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState<string>("");
+  const [paymentMethod, setPaymentMethod] = useState<string>("MPESA");
+  const [paymentReference, setPaymentReference] = useState<string>("");
+  const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  // Passenger Manifest Drawer state
+  const [manifestOpen, setManifestOpen] = useState(false);
+  const [manifestLoading, setManifestLoading] = useState(false);
+  const [manifestData, setManifestData] = useState<{ departure: any; bookings: any[] } | null>(null);
 
   const handleRangeChange = useCallback(
     async (nextRange: TravelDashboardRange) => {
@@ -106,6 +124,132 @@ export default function TravelDashboardClient(initialProps: Props) {
     },
     [companySlug],
   );
+
+  const handleQuickBookingStatus = useCallback(
+    async (bookingId: string, nextStatus: "CONFIRMED" | "CANCELLED") => {
+      if (!companySlug) return;
+      if (nextStatus === "CANCELLED" && !window.confirm("Cancel this booking and release departure seats?")) {
+        return;
+      }
+      setActionLoadingId(bookingId);
+      try {
+        const res = await fetch(
+          `/api/admin/travel-bookings/${encodeURIComponent(bookingId)}?companyId=${encodeURIComponent(companySlug)}`,
+          {
+            method: "PUT",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: nextStatus }),
+          },
+        );
+        const json = await res.json();
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.message || "Failed to update booking");
+        }
+        toast.success(`Booking ${nextStatus === "CONFIRMED" ? "confirmed" : "cancelled"}`);
+        await handleRangeChange(range);
+      } catch (err: any) {
+        toast.error(err?.message || "Could not update booking");
+      } finally {
+        setActionLoadingId(null);
+      }
+    },
+    [companySlug, handleRangeChange, range],
+  );
+
+  const handleRecordPaymentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentBooking || !companySlug || submittingPayment) return;
+    const amt = parseFloat(paymentAmount);
+    if (Number.isNaN(amt) || amt <= 0) {
+      toast.error("Enter a valid positive payment amount.");
+      return;
+    }
+    setSubmittingPayment(true);
+    try {
+      const res = await fetch(
+        `/api/admin/travel-bookings/${encodeURIComponent(paymentBooking.id)}?companyId=${encodeURIComponent(companySlug)}`,
+        {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recordPaymentAmount: amt,
+            paymentMethod,
+            paymentReference: paymentReference || undefined,
+          }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Failed to record payment");
+      }
+      toast.success("Payment recorded & dashboard updated");
+      setPaymentBooking(null);
+      setPaymentAmount("");
+      setPaymentReference("");
+      await handleRangeChange(range);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to record payment");
+    } finally {
+      setSubmittingPayment(false);
+    }
+  };
+
+  const openManifest = useCallback(
+    async (departureId: string) => {
+      if (!companySlug) return;
+      setManifestOpen(true);
+      setManifestLoading(true);
+      setManifestData(null);
+      try {
+        const res = await fetch(
+          `/api/admin/travel-departures/${encodeURIComponent(departureId)}/manifest?companyId=${encodeURIComponent(companySlug)}`,
+          { credentials: "include" },
+        );
+        const json = await res.json();
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.message || "Failed to load manifest");
+        }
+        setManifestData(json.data);
+      } catch (err: any) {
+        toast.error(err?.message || "Could not load passenger manifest");
+        setManifestOpen(false);
+      } finally {
+        setManifestLoading(false);
+      }
+    },
+    [companySlug],
+  );
+
+  const exportManifestCsv = () => {
+    if (!manifestData) return;
+    const rows = [
+      ["Booking Ref", "Traveler Name", "Type", "Email", "Phone", "Dietary/Accessibility", "Payment Status", "Balance Due"],
+    ];
+    for (const b of manifestData.bookings) {
+      for (const t of b.travelers) {
+        rows.push([
+          b.bookingRef,
+          t.fullName,
+          t.type,
+          t.email,
+          t.phone,
+          (t.dietaryOrAccessibility || "").replace(/[\r\n,]+/g, " "),
+          b.paymentStatus,
+          String(b.balanceDue),
+        ]);
+      }
+    }
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `manifest-${manifestData.departure.id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const stats = data.stats || {
     currency: "KES",
@@ -621,29 +765,39 @@ export default function TravelDashboardClient(initialProps: Props) {
                         </p>
                       </div>
 
-                      <div className="sm:w-48 shrink-0">
-                        <div className="flex justify-between text-xs mb-1">
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">
-                            {dep.bookedSeats}/{dep.totalCapacity} seats
-                          </span>
-                          <span
-                            className={`font-bold ${
-                              dep.remainingSeats <= 3
-                                ? "text-amber-600 dark:text-amber-400"
-                                : "text-emerald-600 dark:text-emerald-400"
-                            }`}
-                          >
-                            {dep.remainingSeats} left
-                          </span>
+                      <div className="flex items-center gap-3 sm:w-64 shrink-0">
+                        <div className="flex-1">
+                          <div className="flex justify-between text-xs mb-1">
+                            <span className="text-slate-600 dark:text-zinc-300 font-medium">
+                              {dep.bookedSeats}/{dep.totalCapacity} seats
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                dep.remainingSeats <= 3
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            >
+                              {dep.remainingSeats} left
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-700 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                pct >= 90 ? "bg-amber-500" : "bg-sky-500"
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-700 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              pct >= 90 ? "bg-amber-500" : "bg-sky-500"
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openManifest(dep.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors shrink-0"
+                        >
+                          <ClipboardDocumentListIcon className="w-3.5 h-3.5" />
+                          Manifest
+                        </button>
                       </div>
                     </div>
                   );
@@ -780,7 +934,8 @@ export default function TravelDashboardClient(initialProps: Props) {
                     <th className="py-2.5 pr-4 font-semibold">Start Date</th>
                     <th className="py-2.5 pr-4 font-semibold">Status</th>
                     <th className="py-2.5 pr-4 font-semibold">Payment</th>
-                    <th className="py-2.5 text-right font-semibold">Total / Balance</th>
+                    <th className="py-2.5 pr-4 text-right font-semibold">Total / Balance</th>
+                    <th className="py-2.5 text-right font-semibold">Quick Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
@@ -822,13 +977,49 @@ export default function TravelDashboardClient(initialProps: Props) {
                           {b.paymentStatus.replace(/_/g, " ")}
                         </span>
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 pr-4 text-right">
                         <p className="font-bold text-slate-900 dark:text-white">{formatMoney(b.totalPrice)}</p>
                         {b.balanceDue > 0 && (
                           <p className="text-[11px] text-amber-600 dark:text-amber-400">
                             Due: {formatMoney(b.balanceDue)}
                           </p>
                         )}
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {b.status === "PENDING" && (
+                            <button
+                              type="button"
+                              disabled={actionLoadingId === b.id}
+                              onClick={() => handleQuickBookingStatus(b.id, "CONFIRMED")}
+                              className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              Confirm
+                            </button>
+                          )}
+                          {b.balanceDue > 0 && b.status !== "CANCELLED" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPaymentBooking(b);
+                                setPaymentAmount(String(b.balanceDue));
+                              }}
+                              className="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/50 text-[11px] font-semibold"
+                            >
+                              Pay
+                            </button>
+                          )}
+                          {b.status !== "CANCELLED" && b.status !== "COMPLETED" && (
+                            <button
+                              type="button"
+                              disabled={actionLoadingId === b.id}
+                              onClick={() => handleQuickBookingStatus(b.id, "CANCELLED")}
+                              className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -917,6 +1108,214 @@ export default function TravelDashboardClient(initialProps: Props) {
           </div>
         </section>
       </div>
+
+      {/* INLINE PAYMENT MODAL */}
+      {paymentBooking && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Record Booking Payment</h3>
+              <button
+                type="button"
+                onClick={() => setPaymentBooking(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
+              {paymentBooking.bookingRef} · {paymentBooking.customerName} (Balance: {formatMoney(paymentBooking.balanceDue)})
+            </p>
+            <form onSubmit={handleRecordPaymentSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Amount ({currency}) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Payment Method
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-sm text-slate-900 dark:text-white"
+                >
+                  <option value="MPESA">M-Pesa</option>
+                  <option value="CARD">Card</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="CASH">Cash</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Reference / Receipt #
+                </label>
+                <input
+                  type="text"
+                  value={paymentReference}
+                  onChange={(e) => setPaymentReference(e.target.value)}
+                  placeholder="e.g., QWE123XYZ"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentBooking(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingPayment}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {submittingPayment ? "Saving..." : "Record Payment"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PASSENGER MANIFEST DRAWER */}
+      {manifestOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
+          <div className="bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800 w-full max-w-2xl h-full overflow-y-auto p-6 shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4 mb-5">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  Departure Passenger Manifest
+                </h3>
+                {manifestData?.departure && (
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                    {manifestData.departure.packageName} ·{" "}
+                    {new Date(manifestData.departure.departureDate).toLocaleDateString()}
+                    {manifestData.departure.guideName ? ` · Guide: ${manifestData.departure.guideName}` : ""}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {manifestData && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={exportManifestCsv}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                    >
+                      <ArrowDownTrayIcon className="w-4 h-4" />
+                      CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                    >
+                      <PrinterIcon className="w-4 h-4" />
+                      Print
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setManifestOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+                >
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {manifestLoading ? (
+              <div className="py-16 text-center text-sm text-slate-500 dark:text-zinc-400">
+                Loading passenger manifest...
+              </div>
+            ) : manifestData ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/70 dark:border-zinc-800">
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Booked Seats</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white">
+                      {manifestData.departure.bookedSeats} / {manifestData.departure.totalCapacity}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/70 dark:border-zinc-800">
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Bookings</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white">
+                      {manifestData.bookings.length}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/70 dark:border-zinc-800">
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 uppercase font-semibold">Status</p>
+                    <p className="text-lg font-black text-sky-600 dark:text-sky-400">
+                      {manifestData.departure.status}
+                    </p>
+                  </div>
+                </div>
+
+                {manifestData.bookings.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-slate-400 dark:text-zinc-500">
+                    No active bookings on this departure yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {manifestData.bookings.map((b) => (
+                      <div
+                        key={b.id}
+                        className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <div>
+                            <span className="text-xs font-bold text-slate-900 dark:text-white">{b.bookingRef}</span>
+                            <span className="text-xs text-slate-500 dark:text-zinc-400 ml-2">
+                              Lead: {b.leadName} ({b.leadPhone})
+                            </span>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                              PAYMENT_BADGE[b.paymentStatus] || PAYMENT_BADGE.UNPAID
+                            }`}
+                          >
+                            {b.paymentStatus.replace(/_/g, " ")}
+                            {b.balanceDue > 0 ? ` · Due ${formatMoney(b.balanceDue)}` : ""}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 mt-2">
+                          {b.travelers.map((t: any, idx: number) => (
+                            <div
+                              key={idx}
+                              className="flex flex-wrap items-center justify-between text-xs bg-white dark:bg-zinc-900 px-3 py-2 rounded-lg border border-slate-200/60 dark:border-zinc-800"
+                            >
+                              <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                                {t.fullName} <span className="text-[10px] text-slate-400">({t.type})</span>
+                              </span>
+                              <span className="text-slate-500 dark:text-zinc-400">
+                                {t.dietaryOrAccessibility || "No special notes"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
