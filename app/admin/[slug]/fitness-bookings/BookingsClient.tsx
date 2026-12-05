@@ -169,7 +169,8 @@ interface BookingsClientProps {
 export default function BookingsClient({ companyId, slug }: BookingsClientProps) {
   const [bookings, setBookings] = useState<BookingData[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'bookings' | 'schedules'>('bookings');
+  const [activeTab, setActiveTab] = useState<'bookings' | 'schedules' | 'timetable'>('bookings');
+  const [weekOffset, setWeekOffset] = useState(0);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleForm, setScheduleForm] = useState({
     title: '',
@@ -365,9 +366,75 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
           >
             Class Capacity Slots ({schedules.length})
           </button>
+          <button
+            onClick={() => setActiveTab('timetable')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              activeTab === 'timetable' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400'
+            }`}
+          >
+            Weekly Timetable
+          </button>
         </div>
 
-        {activeTab === 'schedules' ? (
+        {activeTab === 'timetable' ? (
+          (() => {
+            const now = new Date();
+            const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const day = startOfWeek.getDay();
+            const diffToMon = day === 0 ? -6 : 1 - day;
+            startOfWeek.setDate(startOfWeek.getDate() + diffToMon + weekOffset * 7);
+            const weekDays = Array.from({ length: 7 }, (_, i) => {
+              const d = new Date(startOfWeek);
+              d.setDate(d.getDate() + i);
+              const iso = d.toISOString().split('T')[0];
+              const daySchedules = schedules.filter((s) => s.startTime && new Date(s.startTime).toISOString().split('T')[0] === iso);
+              const dayBookings = bookings.filter((b) => b.date === iso);
+              return { date: d, iso, daySchedules, dayBookings };
+            });
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-gray-700 dark:text-zinc-200">
+                    Week of {weekDays[0].date.toLocaleDateString()} – {weekDays[6].date.toLocaleDateString()}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setWeekOffset((w) => w - 1)} className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-semibold">Prev</button>
+                    <button onClick={() => setWeekOffset(0)} className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-semibold">This Week</button>
+                    <button onClick={() => setWeekOffset((w) => w + 1)} className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-semibold">Next</button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+                  {weekDays.map((wd) => (
+                    <div key={wd.iso} className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl p-3 min-h-[220px] flex flex-col gap-2">
+                      <div className="pb-2 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
+                        <span className="text-xs font-bold text-gray-900 dark:text-white">{wd.date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                        <span className="text-[11px] text-gray-500 dark:text-zinc-400">{wd.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                      </div>
+                      {wd.daySchedules.length === 0 && wd.dayBookings.length === 0 ? (
+                        <p className="text-[11px] text-gray-400 dark:text-zinc-500 my-auto text-center">No sessions</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {wd.daySchedules.map((sch) => (
+                            <div key={sch.id} className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 text-[11px]">
+                              <p className="font-bold text-emerald-900 dark:text-emerald-200 truncate">{sch.title}</p>
+                              <p className="text-emerald-700 dark:text-emerald-400">{new Date(sch.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {sch.bookedCount}/{sch.maxCapacity}</p>
+                            </div>
+                          ))}
+                          {wd.dayBookings.map((bk) => (
+                            <div key={bk.id} className="p-2 rounded-xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/70 dark:border-zinc-700/60 text-[11px]">
+                              <p className="font-semibold text-gray-900 dark:text-zinc-100 truncate">{bk.title}</p>
+                              <p className="text-gray-500 dark:text-zinc-400 truncate">{bk.time} · {bk.status}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()
+        ) : activeTab === 'schedules' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {schedules.length === 0 ? (
               <div className="col-span-full text-center py-16 border border-dashed border-gray-200 dark:border-zinc-800 rounded-2xl text-sm text-gray-500 dark:text-zinc-400">

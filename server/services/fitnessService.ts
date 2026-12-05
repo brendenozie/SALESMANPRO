@@ -955,22 +955,59 @@ export async function processAutoRenewMemberships(companyId?: string) {
       })
       .catch(() => null);
 
-    await prisma.fitnessMembership.update({
-      where: { id: m.id },
-      data: {
-        gracePeriodEndsAt: graceEnd,
-        orderId: order?.id || m.orderId,
-      },
-    });
+    let autoCharged = false;
+    if (order && m.consumer?.user?.phone) {
+      try {
+        const { processOrderPayment } = await import("@/lib/orders/processOrderPayment");
+        await processOrderPayment({
+          order,
+          companyId: m.companyId,
+          paymentOption: "mpesa",
+          email: m.consumer.user.email || "",
+          phone: m.consumer.user.phone,
+          mpesaPhone: m.consumer.user.phone,
+        });
+        const refreshed = await prisma.customerOrder.findUnique({
+          where: { id: order.id },
+          select: { paymentStatus: true, status: true },
+        });
+        if (refreshed?.paymentStatus === "COMPLETED" || refreshed?.status === "PAID") {
+          autoCharged = true;
+        }
+      } catch {}
+    }
+
+    if (autoCharged) {
+      const nextEnd = new Date(m.endDate);
+      nextEnd.setDate(nextEnd.getDate() + (m.plan.durationDays || 30));
+      await prisma.fitnessMembership.update({
+        where: { id: m.id },
+        data: {
+          endDate: nextEnd,
+          gracePeriodEndsAt: null,
+          orderId: order?.id || m.orderId,
+        },
+      });
+    } else {
+      await prisma.fitnessMembership.update({
+        where: { id: m.id },
+        data: {
+          gracePeriodEndsAt: graceEnd,
+          orderId: order?.id || m.orderId,
+        },
+      });
+    }
 
     if (m.consumer?.userId) {
-      const msg = `Your ${m.plan.name} membership is due for renewal ($${m.plan.price.toFixed(2)}). Complete payment within 3 days (grace period ends ${graceEnd.toLocaleDateString()}) to avoid suspension.`;
+      const msg = autoCharged
+        ? `Your ${m.plan.name} membership has been automatically renewed ($${m.plan.price.toFixed(2)}).`
+        : `Your ${m.plan.name} membership is due for renewal ($${m.plan.price.toFixed(2)}). Check your phone for an M-Pesa prompt or complete payment before ${graceEnd.toLocaleDateString()} to avoid suspension.`;
       try {
         const { NotificationService } = await import("@/lib/notifications/notificationService");
         await NotificationService.publishEvent({
           companyId: m.companyId,
           recipientUserIds: [m.consumer.userId],
-          title: "Membership Renewal Payment Due",
+          title: autoCharged ? "Membership Auto-Renewed" : "Membership Renewal Payment Due",
           message: msg,
           category: "MEMBERSHIP_RENEWAL",
           channels: ["IN_APP", "EMAIL", "PUSH"],

@@ -217,19 +217,49 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
         </div>
 
         {/* Content Board */}
-        <div className="mt-6 flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <button
-            onClick={() => setTab('roster')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'roster' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
-          >
-            Trainers Roster ({trainers.length})
-          </button>
-          <button
-            onClick={() => setTab('payouts')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'payouts' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
-          >
-            Payouts & Commissions (30d)
-          </button>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex gap-2">
+            <button
+              onClick={() => setTab('roster')}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'roster' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
+            >
+              Trainers Roster ({trainers.length})
+            </button>
+            <button
+              onClick={() => setTab('payouts')}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'payouts' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
+            >
+              Payouts & Commissions (30d)
+            </button>
+          </div>
+          {tab === 'payouts' && (
+            <button
+              onClick={() => {
+                const rows = [
+                  ['Trainer', 'Email', 'Completed Sessions', 'Commission Rate (%)', 'Flat Session Fee ($)', 'Gross Revenue ($)', 'Earned Commission ($)'],
+                  ...payouts.map((p) => [
+                    `"${String(p.name || '').replace(/"/g, '""')}"`,
+                    p.email || '',
+                    p.completedSessions,
+                    p.commissionRate,
+                    p.flatSessionFee,
+                    p.grossRevenue.toFixed(2),
+                    p.totalCommission.toFixed(2),
+                  ]),
+                ];
+                const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `trainer-payouts-30d.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+            >
+              Export Payouts CSV
+            </button>
+          )}
         </div>
 
         <main className="mt-6">
