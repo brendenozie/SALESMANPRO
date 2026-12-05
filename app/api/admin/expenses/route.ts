@@ -91,7 +91,7 @@ export const GET = withApiHandler(
     return formatResponse(false, null, "Failed to fetch expenses", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );
 
 export const POST = withApiHandler(
@@ -126,7 +126,8 @@ export const POST = withApiHandler(
         paymentMethod: body.paymentMethod || "CASH",
         reference: body.reference || null,
         costCenter: body.costCenter || "Operations",
-        approvedBy: body.approvedBy || authUser?.user?.name || null,
+        approvedBy: body.approvedBy || null,
+        createdById: context.user?.id || null,
         isRecurring: Boolean(body.isRecurring),
         status: body.status || "Paid",
         date: body.date ? new Date(body.date) : new Date(),
@@ -156,5 +157,5 @@ export const POST = withApiHandler(
     return formatResponse(false, null, "Failed to record expense", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );

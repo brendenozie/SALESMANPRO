@@ -9,8 +9,10 @@ import {
   computeContractDocumentHash,
   computeContractSignatureDigest,
   verifyContractSignature,
+  generateCounterpartySigningToken,
 } from "@/lib/finance/accountingEngine";
 import { emitFinanceLegalNotification } from "@/lib/finance/autoPostLedger";
+import { checkSegregationAndThreshold } from "@/lib/finance/governance";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -53,6 +55,20 @@ const portalPayloadSchema = z.object({}).passthrough();
           const companyId = context.companyId!;
 
           const { searchParams } = new URL(req.url);
+          const action = searchParams.get("action");
+          if (action === "REVISIONS") {
+            const contractId = searchParams.get("contractId");
+            if (!contractId || !isValidObjectId(contractId)) {
+              return formatResponse(false, null, "Valid contractId is required", 400);
+            }
+            const revisions = await prisma.contractRevision.findMany({
+              where: { companyId, contractId },
+              orderBy: { version: "desc" },
+              take: 100,
+            });
+            return formatResponse(true, { revisions }, "Contract revisions retrieved", 200);
+          }
+
           const status = searchParams.get("status");
           const search = (searchParams.get("search") || "").trim();
           const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
@@ -182,6 +198,71 @@ const portalPayloadSchema = z.object({}).passthrough();
           const parsed_body = await parseJsonBody(req, portalPayloadSchema);
           if (!parsed_body.success) return parsed_body.response;
           const body = parsed_body.data as any;
+
+          // Issue External Counterparty E-Signature Link
+          if (body.action === "ISSUE_SIGNING_LINK") {
+            const contractId = body.contractId;
+            if (!contractId || !isValidObjectId(contractId)) {
+              return formatResponse(false, null, "Valid contractId is required", 400);
+            }
+            const [contract, company] = await Promise.all([
+              prisma.legalContract.findFirst({ where: { id: contractId, companyId } }),
+              prisma.company.findUnique({ where: { id: companyId }, select: { slug: true, name: true } }),
+            ]);
+            if (!contract) {
+              return formatResponse(false, null, "Contract not found", 404);
+            }
+            if (!["APPROVED", "SIGNED", "ACTIVE"].includes(contract.status)) {
+              return formatResponse(
+                false,
+                null,
+                "Contract must be APPROVED before issuing an external counterparty signing link",
+                400
+              );
+            }
+
+            const { rawToken, tokenHash } = generateCounterpartySigningToken();
+            const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+            const documentHash = contract.documentHash || computeContractDocumentHash(contract);
+
+            await prisma.legalContract.update({
+              where: { id: contract.id },
+              data: {
+                signingTokenHash: tokenHash,
+                signingTokenExpiresAt: expiresAt,
+                documentHash,
+              },
+            });
+
+            const signingPath = `/site/${company?.slug || companyId}/contracts/sign/${rawToken}`;
+
+            try {
+              await prisma.auditLog.create({
+                data: {
+                  action: "COUNTERPARTY_SIGNING_LINK_ISSUED",
+                  userId: context.user!.id,
+                  details: JSON.stringify({
+                    companyId,
+                    contractId: contract.id,
+                    contractNumber: contract.contractNumber,
+                    counterpartyEmail: contract.counterpartyEmail,
+                    expiresAt: expiresAt.toISOString(),
+                  }),
+                },
+              });
+            } catch {}
+
+            return formatResponse(
+              true,
+              {
+                signingPath,
+                expiresAt: expiresAt.toISOString(),
+                counterpartyEmail: contract.counterpartyEmail,
+              },
+              "External counterparty signing link generated",
+              200
+            );
+          }
 
           // Cryptographic E-Signature Verification
           if (body.action === "VERIFY_SIGNATURE") {
@@ -365,6 +446,29 @@ const portalPayloadSchema = z.object({}).passthrough();
           });
 
           try {
+            await prisma.contractRevision.create({
+              data: {
+                contractId: contract.id,
+                companyId,
+                version: 1,
+                title: contract.title,
+                category: contract.category,
+                counterpartyName: contract.counterpartyName,
+                value: contract.value,
+                currency: contract.currency,
+                status: contract.status,
+                paymentTerms: contract.paymentTerms,
+                obligationsSummary: contract.obligationsSummary,
+                documentId: contract.documentId,
+                documentFileHash: contract.documentFileHash,
+                documentUrl: contract.documentUrl,
+                changeSummary: "Initial contract draft created",
+                changedById: context.user!.id,
+              },
+            });
+          } catch {}
+
+          try {
             await prisma.auditLog.create({
               data: {
                 action: "CONTRACT_CREATED",
@@ -413,6 +517,21 @@ const portalPayloadSchema = z.object({}).passthrough();
                 `Invalid contract lifecycle transition from "${existing.status}" to "${status}"`,
                 400
               );
+            }
+
+            if (status === "APPROVED") {
+              const sod = await checkSegregationAndThreshold({
+                companyId,
+                actorUserId: context.user?.id,
+                actorRole: context.user?.role,
+                actorPermissions: context.permissions,
+                createdById: existing.createdById,
+                amount: existing.value,
+                kind: "CONTRACT",
+              });
+              if (!sod.allowed) {
+                return formatResponse(false, null, sod.message, sod.status);
+              }
             }
 
             let docPatchFields: Record<string, any> = {};
@@ -480,6 +599,17 @@ const portalPayloadSchema = z.object({}).passthrough();
               };
             }
 
+            const shouldCreateRevision = Boolean(
+              bumpVersion ||
+                documentId ||
+                (documentUrl !== undefined && documentUrl !== existing.documentUrl) ||
+                (status && status !== existing.status)
+            );
+            const nextVersion =
+              bumpVersion || documentId || (documentUrl !== undefined && documentUrl !== existing.documentUrl)
+                ? existing.version + 1
+                : existing.version;
+
             const updated = await prisma.legalContract.update({
               where: { id },
               data: {
@@ -491,9 +621,34 @@ const portalPayloadSchema = z.object({}).passthrough();
                 ...(notes !== undefined && { notes }),
                 ...(endDate && { endDate: new Date(endDate) }),
                 ...(renewalDate && { renewalDate: new Date(renewalDate) }),
-                ...(bumpVersion && { version: existing.version + 1 }),
+                version: nextVersion,
               },
             });
+
+            if (shouldCreateRevision) {
+              try {
+                await prisma.contractRevision.create({
+                  data: {
+                    contractId: updated.id,
+                    companyId,
+                    version: updated.version,
+                    title: updated.title,
+                    category: updated.category,
+                    counterpartyName: updated.counterpartyName,
+                    value: updated.value,
+                    currency: updated.currency,
+                    status: updated.status,
+                    paymentTerms: updated.paymentTerms,
+                    obligationsSummary: updated.obligationsSummary,
+                    documentId: updated.documentId,
+                    documentFileHash: updated.documentFileHash,
+                    documentUrl: updated.documentUrl,
+                    changeSummary: body.changeSummary || (status ? `Status transitioned to ${status}` : "Contract terms/document updated"),
+                    changedById: context.user!.id,
+                  },
+                });
+              } catch {}
+            }
 
             if (status && status !== existing.status) {
               try {

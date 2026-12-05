@@ -36,6 +36,8 @@ interface Contract {
   signatureHash?: string | null;
   signatureVerified?: boolean;
   signatureVerificationReason?: string | null;
+  counterpartySignedAt?: string | null;
+  counterpartySignerName?: string | null;
 }
 
 interface VaultDocumentOption {
@@ -83,6 +85,7 @@ export default function ContractsClient({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [signingContract, setSigningContract] = useState<Contract | null>(null);
   const [signForm, setSignForm] = useState({ signerName: "", signerEmail: "" });
+  const [revisionsModal, setRevisionsModal] = useState<{ contract: Contract; revisions: any[] } | null>(null);
   const [form, setForm] = useState({
     title: "",
     category: "Service Agreement",
@@ -241,7 +244,43 @@ export default function ContractsClient({
       setError(json.message || "Failed to generate invoice");
       return;
     }
-    alert(json.message || `Invoice ${json.data?.invoice?.invoiceNumber} generated`);
+    setStatusMessage(json.message || `Invoice ${json.data?.invoice?.invoiceNumber} generated`);
+  };
+
+  const handleIssueSigningLink = async (contractId: string) => {
+    setError(null);
+    setStatusMessage(null);
+    const res = await fetch(`/api/admin/finance-contracts`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId, action: "ISSUE_SIGNING_LINK", contractId }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to issue signing link");
+      return;
+    }
+    const fullUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${json.data.signingPath}` : json.data.signingPath;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(fullUrl).catch(() => {});
+    }
+    setStatusMessage(`External signing link (copied to clipboard, valid 7 days): ${fullUrl}`);
+  };
+
+  const handleViewRevisions = async (contract: Contract) => {
+    setError(null);
+    const res = await fetch(
+      `/api/admin/finance-contracts?companyId=${companyId}&action=REVISIONS&contractId=${contract.id}`,
+      { credentials: "include" }
+    );
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to load revision history");
+      return;
+    }
+    setRevisionsModal({ contract, revisions: json.data?.revisions || [] });
   };
 
   const handleExportCsv = () => {
@@ -425,8 +464,27 @@ export default function ContractsClient({
                           </button>
                         </div>
                       )}
+                      {c.counterpartySignedAt && (
+                        <div className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                          ✓ Counterparty: {c.counterpartySignerName}
+                        </div>
+                      )}
                     </td>
-                    <td className="p-4 text-right space-x-2">
+                    <td className="p-4 text-right space-x-2 space-y-1">
+                      <button
+                        onClick={() => handleViewRevisions(c)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 dark:hover:bg-gray-600 text-slate-700 dark:text-gray-200 text-xs font-semibold"
+                      >
+                        History (v{c.version})
+                      </button>
+                      {["APPROVED", "SIGNED", "ACTIVE"].includes(c.status) && !c.counterpartySignedAt && (
+                        <button
+                          onClick={() => handleIssueSigningLink(c.id)}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold"
+                        >
+                          Send E-Sign Link
+                        </button>
+                      )}
                       {["SIGNED", "ACTIVE", "RENEWAL_PENDING"].includes(c.status) && c.value > 0 && (
                         <button
                           onClick={() => handleGenerateInvoice(c.id)}
@@ -486,6 +544,45 @@ export default function ContractsClient({
           </div>
         </div>
       </div>
+
+      {revisionsModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">
+                Immutable Revision History — {revisionsModal.contract.contractNumber}
+              </h2>
+              <button type="button" onClick={() => setRevisionsModal(null)}>
+                <XMarkIcon className="w-5 h-5 text-slate-500 dark:text-gray-400" />
+              </button>
+            </div>
+            {revisionsModal.revisions.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-gray-400 py-4">
+                No revision snapshots recorded yet for this contract.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {revisionsModal.revisions.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/60 text-xs space-y-1"
+                  >
+                    <div className="flex justify-between font-bold">
+                      <span>v{rev.version} • {rev.status}</span>
+                      <span className="text-slate-500">{new Date(rev.createdAt).toLocaleString()}</span>
+                    </div>
+                    <div>{rev.changeSummary || "Snapshot recorded"}</div>
+                    <div className="text-slate-500 dark:text-gray-400">
+                      Value: {rev.currency} {Number(rev.value || 0).toLocaleString()}
+                      {rev.documentFileHash ? ` • File SHA-256: ${rev.documentFileHash.slice(0, 14)}...` : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {signingContract && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">

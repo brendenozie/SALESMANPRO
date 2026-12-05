@@ -11,6 +11,7 @@ import {
   TrashIcon,
   XCircleIcon,
   ArrowsUpDownIcon,
+  ShieldCheckIcon,
 } from "@heroicons/react/24/solid";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -47,6 +48,7 @@ const TABS = [
   { id: "general", label: "General", icon: CogIcon },
   { id: "users", label: "User Management", icon: UserIcon },
   { id: "notifications", label: "Notifications", icon: BellIcon },
+  { id: "governance", label: "Governance & SoD", icon: ShieldCheckIcon },
 ];
 
 interface SettingsClientProps {
@@ -88,7 +90,14 @@ export default function SettingsClient({
   });
   const [notificationsLoading, setNotificationsLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<"general" | "users" | "notifications">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "users" | "notifications" | "governance">("general");
+  const [governance, setGovernance] = useState({
+    enforceSegregationOfDuties: true,
+    expenseApprovalThreshold: 50000,
+    contractApprovalThreshold: 100000,
+    reminderDaysBefore: "30,14,7,1",
+  });
+  const [governanceMessage, setGovernanceMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Fetching Data
@@ -143,7 +152,46 @@ export default function SettingsClient({
     }
   }, [userId]);
 
+  const fetchGovernance = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/finance/governance?companyId=${companyId}`, {
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (res.ok && json?.data) {
+        setGovernance({
+          enforceSegregationOfDuties: Boolean(json.data.enforceSegregationOfDuties),
+          expenseApprovalThreshold: Number(json.data.expenseApprovalThreshold ?? 50000),
+          contractApprovalThreshold: Number(json.data.contractApprovalThreshold ?? 100000),
+          reminderDaysBefore: String(json.data.reminderDaysBefore || "30,14,7,1"),
+        });
+      }
+    } catch {}
+  }, [companyId]);
+
+  const handleSaveGovernance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setGovernanceMessage(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/finance/governance?companyId=${companyId}`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(governance),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.message || "Failed to update governance policy");
+      setGovernanceMessage("Governance & Segregation of Duties policy saved.");
+    } catch (err: any) {
+      setGovernanceMessage(err?.message || "Failed to update governance policy");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   useEffect(() => {
+    fetchGovernance();
     fetchGeneralSettings();
     fetchUsers();
     fetchNotifications();
@@ -256,6 +304,103 @@ export default function SettingsClient({
 
   const renderContent = () => {
     switch (activeTab) {
+      case "governance":
+        return (
+          <motion.div
+            key="governance-content"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.3 }}
+            className="space-y-6"
+          >
+            <form onSubmit={handleSaveGovernance} className="space-y-5">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/50 flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Enforce Segregation of Duties (SoD)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
+                    Prevent the user who created an expense, journal entry, or contract from approving or posting their own record.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={governance.enforceSegregationOfDuties}
+                  onChange={(e) =>
+                    setGovernance({ ...governance, enforceSegregationOfDuties: e.target.checked })
+                  }
+                  className="h-5 w-5 accent-blue-600 mt-1"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
+                    Expense Multi-Tier Approval Threshold
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={governance.expenseApprovalThreshold}
+                    onChange={(e) =>
+                      setGovernance({ ...governance, expenseApprovalThreshold: Number(e.target.value || 0) })
+                    }
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
+                    Expenses at or above this amount require explicit finance.approve sign-off.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
+                    Contract Multi-Tier Approval Threshold
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={governance.contractApprovalThreshold}
+                    onChange={(e) =>
+                      setGovernance({ ...governance, contractApprovalThreshold: Number(e.target.value || 0) })
+                    }
+                    className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
+                    Contracts at or above this value require explicit finance.approve sign-off.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300 mb-1">
+                  Automated Reminder Cadence (Days Before Expiry / Due Date)
+                </label>
+                <input
+                  type="text"
+                  value={governance.reminderDaysBefore}
+                  onChange={(e) => setGovernance({ ...governance, reminderDaysBefore: e.target.value })}
+                  placeholder="30,14,7,1"
+                  className="w-full p-3 rounded-xl bg-white dark:bg-gray-800 text-slate-900 dark:text-white border border-slate-200 dark:border-gray-700"
+                />
+              </div>
+
+              {governanceMessage && (
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-500/40 text-blue-900 dark:text-blue-200 text-sm">
+                  {governanceMessage}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Governance Policy"}
+              </button>
+            </form>
+          </motion.div>
+        );
       case "general":
         return (
           <motion.div

@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
+import { checkSegregationAndThreshold } from "@/lib/finance/governance";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
@@ -45,7 +46,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch expense", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );
 
 export const PATCH = withApiHandler(
@@ -85,6 +86,21 @@ export const PATCH = withApiHandler(
 
     const isApprovalAction =
       body.status === "Approved" || body.status === "Rejected" || body.status === "Paid";
+
+    if (isApprovalAction) {
+      const sod = await checkSegregationAndThreshold({
+        companyId,
+        actorUserId: authUser.id,
+        actorRole: authUser.role,
+        actorPermissions: context.permissions,
+        createdById: existing.createdById,
+        amount: existing.amount,
+        kind: "EXPENSE",
+      });
+      if (!sod.allowed) {
+        return formatResponse(false, null, sod.message, sod.status);
+      }
+    }
 
     const updated = await prisma.expense.update({
       where: { id },
@@ -151,7 +167,7 @@ export const PATCH = withApiHandler(
     return formatResponse(false, null, "Failed to update expense", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );
 
 export const PUT = PATCH;
@@ -213,5 +229,5 @@ export const DELETE = withApiHandler(
     return formatResponse(false, null, "Failed to delete expense", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );

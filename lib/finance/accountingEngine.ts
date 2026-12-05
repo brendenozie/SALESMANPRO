@@ -304,3 +304,16 @@ export function verifyContractSignature(
     ? { verified: true, currentDocumentHash }
     : { verified: false, reason: "Signature digest verification failed", currentDocumentHash };
 }
+
+export function generateCounterpartySigningToken(): {
+  rawToken: string;
+  tokenHash: string;
+} {
+  const rawToken = crypto.randomBytes(24).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+  return { rawToken, tokenHash };
+}
+
+export function hashSigningToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+}

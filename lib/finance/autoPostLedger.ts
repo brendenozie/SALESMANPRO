@@ -102,6 +102,64 @@ export async function autoPostToLedger(input: AutoPostInput): Promise<void> {
   });
 }
 
+export async function postRetainerToLedger(input: {
+  companyId: string;
+  userId?: string;
+  amount: number;
+  type: "DEPOSIT" | "DRAW_DOWN" | "REFUND";
+  sourceId: string;
+  description: string;
+  reference?: string;
+}): Promise<void> {
+  const amt = roundMoney(input.amount);
+  if (amt <= 0) return;
+
+  const sourceType = `RETAINER_${input.type}`;
+  const existing = await prisma.journalEntry.findFirst({
+    where: { companyId: input.companyId, sourceType, sourceId: input.sourceId },
+    select: { id: true },
+  });
+  if (existing) return;
+
+  const trustCashId = await ensureAccount(input.companyId, "1010", "Client Trust / Escrow Bank", "ASSET");
+  const trustLiabilityId = await ensureAccount(input.companyId, "2100", "Client Trust Liability (Retainers)", "LIABILITY");
+  const revenueId = await ensureAccount(input.companyId, "4000", "Legal & Advisory Fee Revenue", "REVENUE");
+
+  let debitAccountId = trustCashId;
+  let creditAccountId = trustLiabilityId;
+
+  if (input.type === "DRAW_DOWN") {
+    debitAccountId = trustLiabilityId;
+    creditAccountId = revenueId;
+  } else if (input.type === "REFUND") {
+    debitAccountId = trustLiabilityId;
+    creditAccountId = trustCashId;
+  }
+
+  const entryNumber = `JE-RET-${Date.now().toString().slice(-7)}`;
+  await prisma.journalEntry.create({
+    data: {
+      companyId: input.companyId,
+      entryNumber,
+      date: new Date(),
+      description: input.description,
+      reference: input.reference || null,
+      sourceType,
+      sourceId: input.sourceId,
+      status: "POSTED",
+      createdById: input.userId || null,
+      approvedById: input.userId || null,
+      postedAt: new Date(),
+      lines: {
+        create: [
+          { accountId: debitAccountId, description: input.description, debit: amt, credit: 0 },
+          { accountId: creditAccountId, description: input.description, debit: 0, credit: amt },
+        ],
+      },
+    },
+  });
+}
+
 /**
  * Idempotently creates an in-app Notification for expiring contracts or overdue compliance.
  */

@@ -12606,6 +12606,7 @@ model Expense {
   reference     String?
   costCenter    String?  @default("Operations")
   approvedBy    String?
+  createdById   String?  @db.ObjectId
   isRecurring   Boolean  @default(false)
   status        String   @default("Pending Approval") // Paid, Pending Approval, Processing, Approved, Rejected
   date          DateTime @default(now())
@@ -17040,6 +17041,13 @@ model LegalContract {
   signedIp           String?
   documentHash       String?
   signatureHash      String?
+  counterpartySignedAt      DateTime?
+  counterpartySignerName    String?
+  counterpartySignerEmail   String?
+  counterpartySignedIp      String?
+  counterpartySignatureHash String?
+  signingTokenHash          String?
+  signingTokenExpiresAt     DateTime?
   documentId         String?   @db.ObjectId
   documentFileHash   String?
   documentUrl        String?
@@ -17078,6 +17086,97 @@ model ComplianceObligation {
 
   @@index([companyId, status])
   @@index([companyId, dueDate])
+}
+
+model FinanceGovernanceConfig {
+  id                          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId                   String   @unique @db.ObjectId
+  enforceSegregationOfDuties  Boolean  @default(true)
+  expenseApprovalThreshold    Float    @default(50000)
+  contractApprovalThreshold   Float    @default(100000)
+  reminderDaysBefore          String   @default("30,14,7,1")
+  updatedById                 String?  @db.ObjectId
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+}
+
+model ContractRevision {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  contractId         String   @db.ObjectId
+  companyId          String   @db.ObjectId
+  version            Int
+  title              String
+  category           String
+  counterpartyName   String
+  value              Float
+  currency           String
+  status             String
+  paymentTerms       String?
+  obligationsSummary String?
+  documentId         String?  @db.ObjectId
+  documentFileHash   String?
+  documentUrl        String?
+  changeSummary      String?
+  changedById        String?  @db.ObjectId
+  createdAt          DateTime @default(now())
+
+  @@index([contractId, version])
+  @@index([companyId, contractId])
+}
+
+model ClientRetainer {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String   @db.ObjectId
+  clientId       String   @db.ObjectId
+  currency       String   @default("KES")
+  balance        Float    @default(0)
+  totalDeposited Float    @default(0)
+  totalDrawn     Float    @default(0)
+  status         String   @default("ACTIVE") // ACTIVE | FROZEN | CLOSED
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([companyId, clientId])
+  @@index([companyId, status])
+}
+
+model RetainerTransaction {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  retainerId  String   @db.ObjectId
+  companyId   String   @db.ObjectId
+  clientId    String   @db.ObjectId
+  type        String   // DEPOSIT | DRAW_DOWN | REFUND
+  amount      Float
+  reference   String?
+  invoiceId   String?  @db.ObjectId
+  description String?
+  createdById String?  @db.ObjectId
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, retainerId])
+  @@index([companyId, clientId])
+}
+
+model BankStatementLine {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String    @db.ObjectId
+  batchId             String
+  statementDate       DateTime
+  description         String
+  reference           String?
+  amount              Float
+  direction           String    // CREDIT | DEBIT
+  channel             String    @default("BANK") // BANK | MPESA | CASH
+  status              String    @default("UNRECONCILED") // UNRECONCILED | MATCHED | IGNORED
+  matchedResourceType String?   // INVOICE | BILLING_TX | EXPENSE | SUPPLIER_PAYMENT
+  matchedResourceId   String?   @db.ObjectId
+  reconciledById      String?   @db.ObjectId
+  reconciledAt        DateTime?
+  createdAt           DateTime  @default(now())
+
+  @@index([companyId, status])
+  @@index([companyId, batchId])
 }
 
 model RestaurantReservation {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { AccountingTab, BudgetsTab } from "./AccountingAndBudgetsTabs";
+import { AccountingTab, BudgetsTab, RetainersTab, ReconciliationTab } from "./AccountingAndBudgetsTabs";
 import {
   BanknotesIcon,
   ArrowTrendingUpIcon,
@@ -600,6 +600,8 @@ export default function FinanceHubClient({
               { id: "receivables", label: "Receivables (AR)" },
               { id: "payables", label: "Payables (AP)" },
               { id: "accounting", label: "Accounting & GL" },
+              { id: "retainers", label: "Retainers & Trust" },
+              { id: "reconciliation", label: "Bank Reconciliation" },
               { id: "budgets", label: "Budgets" },
               { id: "tax", label: "Tax / VAT" },
             ].map((tab) => (
@@ -1182,6 +1184,14 @@ export default function FinanceHubClient({
         )}
 
         {/* TAB 9: BUDGETS & EXPENDITURE CONTROLS */}
+        {activeTab === "retainers" && (
+          <RetainersTab companyId={companyId} currency={currency} />
+        )}
+
+        {activeTab === "reconciliation" && (
+          <ReconciliationTab companyId={companyId} currency={currency} />
+        )}
+
         {activeTab === "budgets" && (
           <BudgetsTab companyId={companyId} currency={currency} />
         )}

@@ -7,6 +7,7 @@ import {
   computeTrialBalance,
   roundMoney,
 } from "@/lib/finance/accountingEngine";
+import { checkSegregationAndThreshold } from "@/lib/finance/governance";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -239,6 +240,17 @@ export const PATCH = withApiHandler(
       if (action === "POST") {
         if (existing.status !== "DRAFT") {
           return formatResponse(false, null, "Only DRAFT journals can be posted", 400);
+        }
+        const sod = await checkSegregationAndThreshold({
+          companyId,
+          actorUserId: context.user?.id,
+          actorRole: context.user?.role,
+          actorPermissions: context.permissions,
+          createdById: existing.createdById,
+          kind: "JOURNAL",
+        });
+        if (!sod.allowed) {
+          return formatResponse(false, null, sod.message, sod.status);
         }
         const validation = validateJournalLines(
           existing.lines.map((l) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit }))

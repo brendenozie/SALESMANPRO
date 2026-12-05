@@ -2868,6 +2868,8 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
     historicalPaidInvoices,
     historicalExpenses,
     recentInvoices,
+    unreconciledBankLines,
+    trustRetainersAgg,
   ] = await Promise.all([
     prisma.company.findUnique({
       where: { id: companyId },
@@ -2978,6 +2980,13 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
         status: true,
       },
     }).catch(() => []),
+    prisma.bankStatementLine.count({
+      where: { companyId, status: "UNRECONCILED" },
+    }).catch(() => 0),
+    prisma.clientRetainer.aggregate({
+      _sum: { balance: true },
+      where: { companyId, status: "ACTIVE" },
+    }).catch(() => ({ _sum: { balance: 0 } })),
   ]);
 
   const monthBuckets: { key: string; label: string; total: number; expenses: number }[] = [];
@@ -3036,6 +3045,8 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
       totalDocuments,
       overdueCompliance,
       pendingCompliance,
+      unreconciledBankLines,
+      totalTrustLiability: Number(trustRetainersAgg._sum?.balance || 0),
     },
     recentInvoices: recentInvoices.map((inv) => ({
       id: inv.id,

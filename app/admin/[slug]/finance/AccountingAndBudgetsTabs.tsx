@@ -693,3 +693,388 @@ export function BudgetsTab({
       </div>
       );
 }
+
+export function RetainersTab({
+  companyId,
+  currency,
+}: {
+  companyId: string;
+  currency: string;
+}) {
+  const [retainers, setRetainers] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
+  const [totalTrust, setTotalTrust] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    clientId: "",
+    action: "DEPOSIT" as "DEPOSIT" | "DRAW_DOWN" | "REFUND",
+    amount: "",
+    reference: "",
+    description: "",
+  });
+
+  const cardBg = "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100";
+  const inputBg = "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white";
+  const muted = "text-slate-500 dark:text-slate-400";
+
+  const loadRetainers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/finance/retainers?companyId=${companyId}`, {
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json?.message || "Failed to load retainers");
+      setRetainers(json.data?.retainers || []);
+      setTransactions(json.data?.transactions || []);
+      setClients(json.data?.clients || []);
+      setTotalTrust(json.data?.totalTrustLiability || 0);
+    } catch (err: any) {
+      setError(err?.message || "Failed to load retainers");
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    loadRetainers();
+  }, [loadRetainers]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const res = await fetch(`/api/admin/finance/retainers?companyId=${companyId}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json?.message || "Failed to record retainer movement");
+      return;
+    }
+    setMessage("Trust retainer transaction recorded & posted to General Ledger.");
+    setForm({ ...form, amount: "", reference: "", description: "" });
+    loadRetainers();
+  };
+
+  return (
+    <div className={`rounded-2xl p-6 border space-y-6 ${cardBg}`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-black">Client Retainers &amp; Trust (IOLTA / Escrow)</h2>
+          <p className={`text-xs mt-0.5 ${muted}`}>
+            Client trust deposits are held as Liabilities (2100) and recognized as Revenue (4000) only on draw-down.
+          </p>
+        </div>
+        <div className="px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-right">
+          <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">Total Trust Liability</div>
+          <div className="text-lg font-black text-blue-600 dark:text-blue-400">
+            {currency} {totalTrust.toLocaleString()}
+          </div>
+        </div>
+      </div>
+
+      {error && <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold">{error}</div>}
+      {message && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-semibold">{message}</div>}
+
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <select
+          required
+          value={form.clientId}
+          onChange={(e) => setForm({ ...form, clientId: e.target.value })}
+          className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
+        >
+          <option value="">Select Client...</option>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        <select
+          value={form.action}
+          onChange={(e) => setForm({ ...form, action: e.target.value as any })}
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        >
+          <option value="DEPOSIT">Deposit to Trust</option>
+          <option value="DRAW_DOWN">Draw Down (Recognize Fee)</option>
+          <option value="REFUND">Refund Trust Balance</option>
+        </select>
+        <input
+          type="number"
+          step="0.01"
+          min="1"
+          required
+          placeholder="Amount"
+          value={form.amount}
+          onChange={(e) => setForm({ ...form, amount: e.target.value })}
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        />
+        <input
+          placeholder="Reference / Receipt #"
+          value={form.reference}
+          onChange={(e) => setForm({ ...form, reference: e.target.value })}
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        />
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+        >
+          Post Trust Entry
+        </button>
+      </form>
+
+      {loading ? (
+        <div className={`text-xs py-6 text-center ${muted}`}>Loading trust balances...</div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="overflow-x-auto">
+            <h3 className="text-sm font-bold mb-2">Client Trust Balances</h3>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className={`border-b border-slate-200 dark:border-slate-800 ${muted}`}>
+                  <th className="py-2 text-left">Client</th>
+                  <th className="py-2 text-right">Deposited</th>
+                  <th className="py-2 text-right">Drawn</th>
+                  <th className="py-2 text-right">Trust Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {retainers.map((r) => (
+                  <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800/60">
+                    <td className="py-2 font-semibold">{r.clientName}</td>
+                    <td className="py-2 text-right font-mono">{currency} {Number(r.totalDeposited || 0).toLocaleString()}</td>
+                    <td className="py-2 text-right font-mono">{currency} {Number(r.totalDrawn || 0).toLocaleString()}</td>
+                    <td className="py-2 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {currency} {Number(r.balance || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-bold mb-2">Recent Trust Ledger Movements</h3>
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {transactions.slice(0, 10).map((tx) => (
+                <div key={tx.id} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between">
+                  <div>
+                    <div className="font-semibold">{tx.clientName} • {tx.type.replace("_", " ")}</div>
+                    <div className={muted}>{tx.reference || tx.description}</div>
+                  </div>
+                  <div className="font-mono font-bold">
+                    {currency} {Number(tx.amount || 0).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReconciliationTab({
+  companyId,
+  currency,
+}: {
+  companyId: string;
+  currency: string;
+}) {
+  const [lines, setLines] = useState<any[]>([]);
+  const [unreconciledCount, setUnreconciledCount] = useState(0);
+  const [csvText, setCsvText] = useState("");
+  const [channel, setChannel] = useState<"BANK" | "MPESA" | "CASH">("BANK");
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const cardBg = "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100";
+  const inputBg = "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white";
+  const muted = "text-slate-500 dark:text-slate-400";
+
+  const loadLines = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/finance/reconciliation?companyId=${companyId}`, {
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setLines(json.data?.lines || []);
+        setUnreconciledCount(json.data?.unreconciledCount || 0);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    loadLines();
+  }, [loadLines]);
+
+  const handleImportCsv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const rows = csvText
+      .split(/\r?\n/)
+      .map((r) => r.trim())
+      .filter(Boolean)
+      .map((row) => {
+        const [statementDate, description, reference, amountStr, directionRaw] = row.split(",").map((c) => c.trim());
+        const num = parseFloat(amountStr || "0");
+        const direction = (directionRaw || "").toUpperCase() === "DEBIT" || num < 0 ? "DEBIT" : "CREDIT";
+        return {
+          statementDate: statementDate || new Date().toISOString().slice(0, 10),
+          description: description || "Statement entry",
+          reference: reference || "",
+          amount: Math.abs(num),
+          direction,
+        };
+      })
+      .filter((l) => l.amount > 0);
+
+    if (rows.length === 0) {
+      setError("Paste CSV lines in format: YYYY-MM-DD, Description, Reference, Amount, CREDIT|DEBIT");
+      return;
+    }
+
+    const res = await fetch(`/api/admin/finance/reconciliation?companyId=${companyId}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "IMPORT", channel, lines: rows }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json?.message || "Failed to import statement");
+      return;
+    }
+    setMessage(json.message);
+    setCsvText("");
+    loadLines();
+  };
+
+  const handleIgnore = async (lineId: string) => {
+    await fetch(`/api/admin/finance/reconciliation?companyId=${companyId}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "IGNORE", lineId }),
+    });
+    loadLines();
+  };
+
+  return (
+    <div className={`rounded-2xl p-6 border space-y-6 ${cardBg}`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-black">Bank &amp; M-Pesa Statement Reconciliation</h2>
+          <p className={`text-xs mt-0.5 ${muted}`}>
+            Import CSV statement lines to auto-match against Invoices, Billing Transactions, Expenses, and Supplier Payments.
+          </p>
+        </div>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+          unreconciledCount > 0 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        }`}>
+          {unreconciledCount} Unreconciled Line(s)
+        </span>
+      </div>
+
+      {error && <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold">{error}</div>}
+      {message && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-semibold">{message}</div>}
+
+      <form onSubmit={handleImportCsv} className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as any)}
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          >
+            <option value="BANK">Bank Statement</option>
+            <option value="MPESA">M-Pesa Paybill / Till</option>
+            <option value="CASH">Cash Register</option>
+          </select>
+          <span className={`text-xs ${muted}`}>Format per line: YYYY-MM-DD, Description, Reference, Amount, CREDIT|DEBIT</span>
+        </div>
+        <textarea
+          rows={3}
+          value={csvText}
+          onChange={(e) => setCsvText(e.target.value)}
+          placeholder="2026-12-01, Client Retainer Wire, INV-1024, 25000, CREDIT"
+          className={`w-full px-3 py-2 rounded-xl border text-xs font-mono ${inputBg}`}
+        />
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+        >
+          Import &amp; Auto-Match
+        </button>
+      </form>
+
+      {loading ? (
+        <div className={`text-xs py-6 text-center ${muted}`}>Loading statement lines...</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className={`border-b border-slate-200 dark:border-slate-800 ${muted}`}>
+                <th className="py-2 text-left">Date</th>
+                <th className="py-2 text-left">Channel</th>
+                <th className="py-2 text-left">Description &amp; Ref</th>
+                <th className="py-2 text-right">Amount</th>
+                <th className="py-2 text-left pl-4">Status</th>
+                <th className="py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800/60">
+                  <td className="py-2">{new Date(l.statementDate).toLocaleDateString()}</td>
+                  <td className="py-2 font-mono">{l.channel}</td>
+                  <td className="py-2">
+                    <div className="font-semibold">{l.description}</div>
+                    {l.reference && <div className={muted}>Ref: {l.reference}</div>}
+                  </td>
+                  <td className={`py-2 text-right font-mono font-bold ${l.direction === "CREDIT" ? "text-emerald-500" : "text-rose-500"}`}>
+                    {l.direction === "CREDIT" ? "+" : "-"}{currency} {Number(l.amount || 0).toLocaleString()}
+                  </td>
+                  <td className="py-2 pl-4">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      l.status === "MATCHED"
+                        ? "bg-emerald-500/15 text-emerald-500"
+                        : l.status === "IGNORED"
+                          ? "bg-slate-500/15 text-slate-400"
+                          : "bg-amber-500/15 text-amber-500"
+                    }`}>
+                      {l.status} {l.matchedResourceType ? `(${l.matchedResourceType})` : ""}
+                    </span>
+                  </td>
+                  <td className="py-2 text-right">
+                    {l.status === "UNRECONCILED" && (
+                      <button
+                        type="button"
+                        onClick={() => handleIgnore(l.id)}
+                        className="text-slate-500 hover:underline font-semibold"
+                      >
+                        Ignore
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

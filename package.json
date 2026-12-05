@@ -9,6 +9,7 @@
     "routes:reconcile": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/route-access/discover-routes.ts",
     "test:route-access": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/route-access-control.test.ts",
     "test:staff-rbac": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/staff-rbac-authorization.test.ts",
+    "test:finance-legal": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/finance-legal-e2e.test.ts",
     "test:themes": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/theme-ecosystem-integrity-audit.test.ts",
     "test:theme-ecosystem": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/theme-ecosystem-integrity-audit.test.ts",
     "start": "next start",

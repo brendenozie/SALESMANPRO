@@ -67,6 +67,8 @@ interface FinanceLegalDashboardData {
     totalDocuments?: number;
     overdueCompliance?: number;
     pendingCompliance?: number;
+    unreconciledBankLines?: number;
+    totalTrustLiability?: number;
   };
   recentInvoices?: RecentInvoice[];
   tasks: Task[];
@@ -306,6 +308,8 @@ export default function FinanceLegalDashboardClient({
     totalDocuments: metrics?.totalDocuments ?? 0,
     overdueCompliance: metrics?.overdueCompliance ?? 0,
     pendingCompliance: metrics?.pendingCompliance ?? 0,
+    unreconciledBankLines: metrics?.unreconciledBankLines ?? 0,
+    totalTrustLiability: metrics?.totalTrustLiability ?? 0,
   };
 
   const alerts: { label: string; href: string; cta: string; tone: "danger" | "warning" }[] = [];
@@ -338,6 +342,14 @@ export default function FinanceLegalDashboardClient({
       label: `${safeMetrics.pendingExpenses} expense request(s) awaiting financial approval`,
       href: `/admin/${adminSlug}/finance?tab=expenses`,
       cta: "Review Expenses",
+      tone: "warning",
+    });
+  }
+  if (safeMetrics.unreconciledBankLines > 0) {
+    alerts.push({
+      label: `${safeMetrics.unreconciledBankLines} unreconciled bank/M-Pesa statement line(s)`,
+      href: `/admin/${adminSlug}/finance?tab=reconciliation`,
+      cta: "Reconcile Now",
       tone: "warning",
     });
   }

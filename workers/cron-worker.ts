@@ -25,6 +25,7 @@ import { dispatchExpiringMembershipReminders, expirePastDueMemberships, processA
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
+import { runFinanceLegalReminderSweep } from "../lib/finance/reminderWorker";
 import prisma from "../server/db/prismadb";
 import redisConnection, { isRedisAvailable } from "../lib/redis";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
@@ -57,6 +58,7 @@ let lastTravelReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
+let lastFinanceLegalReminderAt = 0;
 let lastPackageRenewalDateKey = "";
 
 async function runWithLock(
@@ -235,6 +237,25 @@ async function runTick(): Promise<void> {
         if (res.scanned > 0) {
           console.log(
             `[CronWorker] AutomotiveServiceReminders: scanned=${res.scanned}, sent=${res.sent}, completedWithoutPhone=${res.completedWithoutPhone}, failed=${res.failed}`
+          );
+        }
+      }
+    );
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastFinanceLegalReminderAt >= FITNESS_EXPIRY_INTERVAL_MS) {
+    lastFinanceLegalReminderAt = now;
+    await runWithLock(
+      "cron:finance_legal_reminders",
+      300,
+      "FinanceLegalReminders",
+      async () => {
+        const res = await runFinanceLegalReminderSweep();
+        if (res.contractsChecked > 0 || res.complianceChecked > 0) {
+          console.log(
+            `[CronWorker] FinanceLegalReminders: contracts=${res.contractsChecked}, compliance=${res.complianceChecked}, alerts=${res.alertsEmitted}`
           );
         }
       }
