@@ -1,9 +1,42 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processOrderPayment = void 0;
+exports.processOrderPayment = processOrderPayment;
 const syncPayment_1 = require("@/lib/payments/syncPayment");
 const resolver_1 = require("@/lib/payments/resolver");
 const mpesa_1 = require("@/lib/payments/mpesa");
@@ -15,14 +48,54 @@ const client_1 = require("@prisma/client");
 const normalizePhone_1 = require("@/lib/whatsapp/normalizePhone");
 async function processOrderPayment(input) {
     const { order, companyId, paymentOption, email, phone, mpesaPhone, paymentData, } = input;
+    // CRITICAL: Double Charge Protection
+    if (order.paymentStatus === "COMPLETED" || order.status === "PAID") {
+        throw new Error(`Order #${order.trackingNumber || order.id} is already paid and confirmed. Duplicate payment is prohibited.`);
+    }
     const optLower = (paymentOption || "").toLowerCase();
     const effectiveCompanyId = companyId || order.companyId;
     const isMarketplace = Boolean(order.orderSource === "REELS_FEED" ||
         order.channel === "GHUBA" ||
+        order.channelMetadata?.channel === "GHUBA" ||
+        order.channelMetadata?.isMarketplace === true ||
         order.metadata?.channel === "REELS_QUICK_BUY" ||
+        order.metadata?.channel === "GHUBA" ||
         order.metadata?.isMarketplace === true ||
         paymentData?.isMarketplace === true);
     let effectiveOption = optLower;
+    /**
+     * ---------------------------------------------------------
+     * VERIFIED ZERO-PAYMENT (100% SPONSORED / GRANT / FULL COUPON)
+     * Completes checkout through verified entitlement workflow without faking cash/M-Pesa.
+     * ---------------------------------------------------------
+     */
+    const orderTotal = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+    const benefitReservationId = order.channelMetadata?.benefitReservationId ||
+        order.metadata?.benefitReservationId ||
+        paymentData?.benefitReservationId ||
+        null;
+    if (orderTotal <= 0 && (benefitReservationId || order.totalDiscount > 0 || optLower === "benefit_grant")) {
+        await (0, syncPayment_1.syncAuthoritativePayment)({
+            orderId: order.id,
+            transactionId: `GRANT-${order.trackingNumber || order.id}`,
+            amount: 0,
+            provider: "BENEFIT_GRANT",
+            channel: order.channel || "WEBSITE",
+            status: "COMPLETED",
+            companyId: effectiveCompanyId,
+            paidAt: new Date(),
+            metadata: {
+                benefitReservationId,
+                zeroPaymentBenefit: true,
+            },
+        });
+        return {
+            success: true,
+            status: "COMPLETED",
+            message: "Fully sponsored / zero-payment order verified and activated.",
+            method: "benefit_grant",
+        };
+    }
     if (optLower === "card" && effectiveCompanyId && !isMarketplace) {
         const storeSettings = await prismadb_1.default.company.findUnique({
             where: { id: effectiveCompanyId },
@@ -84,6 +157,14 @@ async function processOrderPayment(input) {
             status: "PENDING",
             companyId: effectiveCompanyId,
         });
+        if (isMarketplace) {
+            Promise.resolve().then(() => __importStar(require("@/lib/orders/ghubaOrderNotificationService"))).then(({ GhubaOrderNotificationService }) => {
+                GhubaOrderNotificationService.notifyStoresOnDeferredOrder(order.id);
+            })
+                .catch((err) => {
+                console.warn("[processOrderPayment] Ghuba store COD notification error:", err?.message || err);
+            });
+        }
         return {
             success: true,
             status: "PENDING",
@@ -301,4 +382,3 @@ async function processOrderPayment(input) {
     }
     throw new Error(`Unsupported payment option: ${paymentOption}`);
 }
-exports.processOrderPayment = processOrderPayment;

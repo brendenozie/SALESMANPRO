@@ -19,6 +19,15 @@ const prismadb_1 = __importDefault(require("../../server/db/prismadb"));
 const availabilityEngine_1 = require("./availabilityEngine");
 const idempotency_1 = require("../idempotency");
 const notificationService_1 = require("../notifications/notificationService");
+const cache_1 = require("../cache");
+async function invalidateBookingDashboardCache(companyId) {
+    await Promise.allSettled([
+        (0, cache_1.cacheDel)((0, cache_1.buildTenantCacheKey)(companyId, "booking", {})),
+        (0, cache_1.cacheDel)((0, cache_1.buildTenantCacheKey)(companyId, "booking", { range: "7d" })),
+        (0, cache_1.cacheDel)((0, cache_1.buildTenantCacheKey)(companyId, "booking", { range: "30d" })),
+        (0, cache_1.cacheDel)((0, cache_1.buildTenantCacheKey)(companyId, "booking", { range: "90d" })),
+    ]);
+}
 // In-process fallback mutex in case Redis is offline during local/single-node runs
 const localSlotLocks = new Map();
 async function withSlotLock(lockKey, fn) {
@@ -322,6 +331,7 @@ async function createAuthoritativeServiceBooking(input) {
             channel,
         },
     }).catch(() => { });
+    invalidateBookingDashboardCache(companyId).catch(() => { });
     return { booking: createdBooking, alreadyExists: false };
 }
 async function transitionServiceBookingStatus(params) {
@@ -354,17 +364,109 @@ async function transitionServiceBookingStatus(params) {
     if (toStatus === "CANCELLED" || toStatus === "REJECTED") {
         updateData.cancellationReason = reason || toStatus;
     }
-    if (assignedStaffId) {
-        updateData.assignedStaffId = assignedStaffId;
+    if (assignedStaffId !== undefined) {
+        updateData.assignedStaffId = assignedStaffId || null;
     }
-    if (newDate && newStartTime) {
-        const { valid, dayStart } = (0, availabilityEngine_1.parseDateBoundsUTC)(newDate);
+    const isRescheduling = Boolean(newDate || newStartTime || (assignedStaffId && assignedStaffId !== existing.assignedStaffId));
+    if (isRescheduling) {
+        const targetDateStr = newDate || existing.bookingDate.toISOString().split("T")[0];
+        const targetStartTime = newStartTime || existing.startTime;
+        const targetStaffId = assignedStaffId !== undefined ? assignedStaffId : existing.assignedStaffId;
+        const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = (0, availabilityEngine_1.parseDateBoundsUTC)(targetDateStr);
         if (!valid)
             throw new Error("Invalid newDate");
+        const newStart = (0, availabilityEngine_1.timeStringToMinutes)(targetStartTime);
+        const duration = existing.durationMinutes || 30;
+        const buffer = existing.bufferTimeMinutes || 0;
+        const newEndTimeStr = (0, availabilityEngine_1.minutesToTimeString)(newStart + duration);
+        const newEndWithBuffer = newStart + duration + buffer;
+        const lockKey = `slot:${companyId}:${targetStaffId || "general"}:${normalizedDate}:${targetStartTime}`;
+        await withSlotLock(lockKey, async () => {
+            // 1. Check staff schedule & approved leave if staff is assigned
+            if (targetStaffId && /^[0-9a-fA-F]{24}$/.test(targetStaffId)) {
+                const staffProfile = await prismadb_1.default.staffProfile.findFirst({
+                    where: { id: targetStaffId, companyId },
+                    select: { userId: true },
+                }).catch(() => null);
+                const [leave, schedule] = await Promise.all([
+                    staffProfile?.userId
+                        ? prismadb_1.default.staffLeave.findFirst({
+                            where: {
+                                companyId,
+                                userId: staffProfile.userId,
+                                status: "APPROVED",
+                                startDate: { lte: dayEnd },
+                                endDate: { gte: dayStart },
+                            },
+                            select: { id: true },
+                        }).catch(() => null)
+                        : Promise.resolve(null),
+                    prismadb_1.default.staffSchedule.findFirst({
+                        where: { companyId, staffId: targetStaffId, dayOfWeek },
+                    }).catch(() => null),
+                ]);
+                if (leave) {
+                    throw new SlotConflictError("Slot conflict: Assigned staff member is on approved leave for this date.");
+                }
+                if (schedule) {
+                    if (!schedule.isWorking) {
+                        throw new SlotConflictError("Slot conflict: Assigned staff member is not scheduled to work on this day.");
+                    }
+                    const shiftStart = (0, availabilityEngine_1.timeStringToMinutes)(schedule.startTime);
+                    const shiftEnd = (0, availabilityEngine_1.timeStringToMinutes)(schedule.endTime);
+                    if (newStart < shiftStart || newStart + duration > shiftEnd) {
+                        throw new SlotConflictError(`Slot conflict: Outside staff working hours (${schedule.startTime}–${schedule.endTime}).`);
+                    }
+                    if (schedule.breakStart && schedule.breakEnd) {
+                        const brkStart = (0, availabilityEngine_1.timeStringToMinutes)(schedule.breakStart);
+                        const brkEnd = (0, availabilityEngine_1.timeStringToMinutes)(schedule.breakEnd);
+                        if (newStart < brkEnd && newStart + duration > brkStart) {
+                            throw new SlotConflictError(`Slot conflict: Overlaps staff break (${schedule.breakStart}–${schedule.breakEnd}).`);
+                        }
+                    }
+                }
+            }
+            // 2. Check overlapping bookings (excluding this booking)
+            let resolvedCapacity = 1;
+            if (!targetStaffId && existing.marketplaceListingId) {
+                const listing = await prismadb_1.default.marketplaceListings.findFirst({
+                    where: { id: existing.marketplaceListingId, companyId },
+                    select: { totalCapacity: true },
+                }).catch(() => null);
+                if (listing?.totalCapacity && listing.totalCapacity > 1) {
+                    resolvedCapacity = listing.totalCapacity;
+                }
+            }
+            const sameDayBookings = await prismadb_1.default.serviceBooking.findMany({
+                where: {
+                    companyId,
+                    id: { not: existing.id },
+                    bookingDate: { gte: dayStart, lte: dayEnd },
+                    status: { notIn: ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"] },
+                    ...(targetStaffId ? { assignedStaffId: targetStaffId } : {}),
+                },
+                select: {
+                    id: true,
+                    startTime: true,
+                    endTime: true,
+                    bufferTimeMinutes: true,
+                },
+            });
+            const overlapping = sameDayBookings.filter((b) => {
+                const bStart = (0, availabilityEngine_1.timeStringToMinutes)(b.startTime);
+                const bEnd = (0, availabilityEngine_1.timeStringToMinutes)(b.endTime) + (b.bufferTimeMinutes || 0);
+                return newStart < bEnd && newEndWithBuffer > bStart;
+            });
+            if (targetStaffId && overlapping.length > 0) {
+                throw new SlotConflictError("Slot conflict: The selected staff member is already booked for this time window.");
+            }
+            if (!targetStaffId && overlapping.length >= resolvedCapacity) {
+                throw new SlotConflictError("Slot conflict: No capacity remaining for this time window.");
+            }
+        });
         updateData.bookingDate = dayStart;
-        updateData.startTime = newStartTime;
-        const endMins = (0, availabilityEngine_1.timeStringToMinutes)(newStartTime) + existing.durationMinutes;
-        updateData.endTime = (0, availabilityEngine_1.minutesToTimeString)(endMins);
+        updateData.startTime = targetStartTime;
+        updateData.endTime = newEndTimeStr;
     }
     const updated = await prismadb_1.default.serviceBooking.update({
         where: { id: existing.id },
@@ -392,5 +494,6 @@ async function transitionServiceBookingStatus(params) {
         idempotencyKey: `notif-booking-${existing.id}-${toStatus}-${prevHistory.length}`,
         metadata: { bookingId: existing.id, toStatus },
     }).catch(() => { });
+    invalidateBookingDashboardCache(companyId).catch(() => { });
     return updated;
 }

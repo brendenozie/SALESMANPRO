@@ -15,7 +15,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildTenantWhere = exports.resolveAuthorizedCompany = exports.isValidObjectId = void 0;
+exports.isValidObjectId = isValidObjectId;
+exports.resolveAuthorizedCompany = resolveAuthorizedCompany;
+exports.buildTenantWhere = buildTenantWhere;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const authorization_1 = require("@/lib/auth/authorization");
 /**
@@ -26,7 +28,6 @@ function isValidObjectId(id) {
         return false;
     return /^[0-9a-fA-F]{24}$/.test(id.trim());
 }
-exports.isValidObjectId = isValidObjectId;
 /**
  * Resolves and strictly validates that the authenticated principal is authorized
  * to read or mutate resources under the specified or implied companyId.
@@ -53,10 +54,10 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
     if (!user.id && effectiveUserId) {
         user.id = effectiveUserId;
     }
-    if (options.requireActiveAccount && user.isActive === false) {
+    if (options.requireActiveAccount && (user.isActive === false || String(user.status || "").toUpperCase() === "SUSPENDED" || String(user.status || "").toUpperCase() === "INACTIVE")) {
         return {
             authorized: false,
-            error: "Forbidden: Account is inactive",
+            error: "Forbidden: Account is inactive or suspended",
             status: 403,
         };
     }
@@ -93,19 +94,20 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
         }
     }
     // If targetCompanyId was specified and differs from user's primary companyId,
-    // we verify explicit company ownership or staff profile relationship in database.
+    // we first validate format to prevent Prisma P2023 crashes or unnecessary queries.
     if (targetCompanyId) {
+        if (!isValidObjectId(targetCompanyId)) {
+            return {
+                authorized: false,
+                error: "Invalid company identifier or format",
+                status: 400,
+            };
+        }
         try {
-            const isObjId = isValidObjectId(targetCompanyId);
-            const company = isObjId
-                ? await prismadb_1.default.company.findUnique({
-                    where: { id: targetCompanyId },
-                    select: { id: true, userId: true, slug: true },
-                })
-                : await prismadb_1.default.company.findFirst({
-                    where: { slug: targetCompanyId },
-                    select: { id: true, userId: true, slug: true },
-                });
+            const company = await prismadb_1.default.company.findUnique({
+                where: { id: targetCompanyId },
+                select: { id: true, userId: true, slug: true },
+            });
             if (!company) {
                 return {
                     authorized: false,
@@ -122,15 +124,41 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
             if (company.userId && company.userId === user.id) {
                 return { authorized: true, companyId: canonicalCompanyId, status: 200 };
             }
-            // Check staff profile
-            const staff = await prismadb_1.default.staffProfile.findFirst({
-                where: {
-                    userId: user.id,
-                    companyId: canonicalCompanyId,
-                },
-                select: { id: true, companyId: true },
-            });
-            if (staff && staff.companyId === canonicalCompanyId) {
+            // Check staff profile or any vertical role membership on this company
+            const [staff, salesAgent, educator, headTeacher, driver, doctor, hostelStaff, propertyOwner,] = await Promise.all([
+                prismadb_1.default.staffProfile
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, employmentStatus: "ACTIVE" }, select: { id: true, companyId: true } })
+                    .catch(() => null),
+                prismadb_1.default.salesAgent
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, isActive: true }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.educator
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.headTeacher
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.transportDriver
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.doctor
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.hostelStaff
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId }, select: { id: true } })
+                    .catch(() => null),
+                prismadb_1.default.propertyOwner
+                    .findFirst({ where: { userId: user.id, companyId: canonicalCompanyId, isActive: true }, select: { id: true } })
+                    .catch(() => null),
+            ]);
+            if ((staff && staff.companyId === canonicalCompanyId) ||
+                salesAgent ||
+                educator ||
+                headTeacher ||
+                driver ||
+                doctor ||
+                hostelStaff ||
+                propertyOwner) {
                 return { authorized: true, companyId: canonicalCompanyId, status: 200 };
             }
             // Check general company admin access helper
@@ -155,6 +183,14 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
             };
         }
         catch (err) {
+            // If user's primary companyId is already bound to another tenant, reject cross-tenant access with 403
+            if (user.companyId && user.companyId !== targetCompanyId) {
+                return {
+                    authorized: false,
+                    error: "Forbidden: You do not have access to this tenant company",
+                    status: 403,
+                };
+            }
             return {
                 authorized: false,
                 error: "Failed to verify tenant company credentials",
@@ -171,9 +207,9 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
         if (ownedCompany) {
             return { authorized: true, companyId: ownedCompany.id, status: 200 };
         }
-        // Fallback: check staff profile
+        // Fallback: check active staff profile
         const staffProfile = await prismadb_1.default.staffProfile.findFirst({
-            where: { userId: user.id },
+            where: { userId: user.id, employmentStatus: "ACTIVE" },
             select: { companyId: true },
         });
         if (staffProfile?.companyId) {
@@ -187,7 +223,6 @@ async function resolveAuthorizedCompany(userOrContext, requestedCompanyId, optio
         status: 403,
     };
 }
-exports.resolveAuthorizedCompany = resolveAuthorizedCompany;
 /**
  * Builds a strict tenant-scoped Prisma WHERE clause.
  * Guarantees that query operations can NEVER execute with an empty tenant filter.
@@ -201,4 +236,3 @@ function buildTenantWhere(authorizedCompanyId, filter = {}) {
         companyId: authorizedCompanyId,
     };
 }
-exports.buildTenantWhere = buildTenantWhere;

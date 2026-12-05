@@ -5,16 +5,30 @@
  * or a tenant relationship — never "is logged in" or "has a consumer row".
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isConsumerOnlyAccount = exports.canAccessCompanyAdmin = exports.canAccessDashboard = exports.isAccountActive = exports.isEmailVerifiedForAccess = exports.hasDashboardRole = exports.normalizeRole = exports.CONSUMER_ACCOUNT_ROLES = exports.DASHBOARD_ROLES = void 0;
+exports.NON_OPERATOR_PORTAL_ROLES = exports.CONSUMER_ACCOUNT_ROLES = exports.DASHBOARD_ROLES = void 0;
+exports.normalizeRole = normalizeRole;
+exports.hasDashboardRole = hasDashboardRole;
+exports.isEmailVerifiedForAccess = isEmailVerifiedForAccess;
+exports.isAccountActive = isAccountActive;
+exports.canAccessDashboard = canAccessDashboard;
+exports.canAccessCompanyAdmin = canAccessCompanyAdmin;
+exports.isConsumerOnlyAccount = isConsumerOnlyAccount;
 exports.DASHBOARD_ROLES = new Set([
     "ADMIN",
     "SUPER_ADMIN",
+    "GHUBA_ADMIN",
     "STAFF",
     "STAFF_MEMBER",
     "CASHIER",
     "MANAGER",
     "AGENT",
     "MODERATOR",
+    "EDITORIAL_MANAGER",
+    "EDITOR",
+    "WRITER",
+    "CONTRIBUTOR",
+    "SOCIAL_MANAGER",
+    "ANALYST",
     "EDUCATOR",
     "TEACHER",
     "TUTOR",
@@ -25,16 +39,34 @@ exports.DASHBOARD_ROLES = new Set([
     "SCHOOL_HEAD",
     "SERVICE_PROVIDER",
     "RIDER",
+    "FINANCE",
+    "FINANCE_OFFICER",
+    "CASE_WORKER",
+    "VOLUNTEER_COORDINATOR",
+    "PROJECT_MANAGER",
+    "PROGRAM_MANAGER",
+    "GROUP_LEADER",
 ]);
 exports.CONSUMER_ACCOUNT_ROLES = new Set(["USER", "CONSUMER"]);
+/**
+ * Portal-only / non-operator roles that must NEVER pass canAccessDashboard()
+ * or /api/admin/* even if they have a companyId or hasTenantAccess flag.
+ */
+exports.NON_OPERATOR_PORTAL_ROLES = new Set([
+    "STUDENT",
+    "PARENT",
+    "PATIENT",
+    "JUNIOR",
+    "SENIOR",
+    "SOPHOMORE",
+    "FRESHMAN",
+]);
 function normalizeRole(role) {
     return (role || "USER").toUpperCase();
 }
-exports.normalizeRole = normalizeRole;
 function hasDashboardRole(role) {
     return exports.DASHBOARD_ROLES.has(normalizeRole(role));
 }
-exports.hasDashboardRole = hasDashboardRole;
 /**
  * Legacy rows may have emailVerified = null. Those accounts keep access.
  * Only explicit `false` blocks protected operator surfaces.
@@ -42,19 +74,28 @@ exports.hasDashboardRole = hasDashboardRole;
 function isEmailVerifiedForAccess(emailVerified) {
     return emailVerified !== false;
 }
-exports.isEmailVerifiedForAccess = isEmailVerifiedForAccess;
-function isAccountActive(isActive) {
-    return isActive !== false;
+function isAccountActive(isActive, status) {
+    if (isActive === false)
+        return false;
+    if (status) {
+        const normalized = String(status).toUpperCase();
+        if (normalized === "SUSPENDED" || normalized === "INACTIVE") {
+            return false;
+        }
+    }
+    return true;
 }
-exports.isAccountActive = isAccountActive;
 function canAccessDashboard(user) {
     if (!user)
         return false;
-    if (!isAccountActive(user.isActive))
+    if (!isAccountActive(user.isActive, user.status))
         return false;
     if (!isEmailVerifiedForAccess(user.emailVerified))
         return false;
-    if (hasDashboardRole(user.role))
+    const role = normalizeRole(user.role);
+    if (exports.NON_OPERATOR_PORTAL_ROLES.has(role))
+        return false;
+    if (hasDashboardRole(role))
         return true;
     if (user.companyId)
         return true;
@@ -62,10 +103,9 @@ function canAccessDashboard(user) {
         return true;
     return false;
 }
-exports.canAccessDashboard = canAccessDashboard;
 function canAccessCompanyAdmin(opts) {
     const { user, company, staffCompanyId } = opts;
-    if (!isAccountActive(user.isActive))
+    if (!isAccountActive(user.isActive, user.status))
         return false;
     if (!isEmailVerifiedForAccess(user.emailVerified))
         return false;
@@ -79,7 +119,6 @@ function canAccessCompanyAdmin(opts) {
         return true;
     return false;
 }
-exports.canAccessCompanyAdmin = canAccessCompanyAdmin;
 function isConsumerOnlyAccount(user) {
     const role = normalizeRole(user.role);
     if (hasDashboardRole(role))
@@ -88,4 +127,3 @@ function isConsumerOnlyAccount(user) {
         return false;
     return exports.CONSUMER_ACCOUNT_ROLES.has(role) || role === "USER";
 }
-exports.isConsumerOnlyAccount = isConsumerOnlyAccount;

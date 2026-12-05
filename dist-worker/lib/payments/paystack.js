@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.verifyPaystackTransaction = exports.initializePaystackTransaction = exports.initiatePaystackPayment = void 0;
+exports.initiatePaystackPayment = initiatePaystackPayment;
+exports.initializePaystackTransaction = initializePaystackTransaction;
+exports.verifyPaystackTransaction = verifyPaystackTransaction;
 const resolver_1 = require("./resolver");
 async function initiatePaystackPayment(order, email, credentials, customCallbackUrl) {
     const amount = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
@@ -22,7 +24,6 @@ async function initiatePaystackPayment(order, email, credentials, customCallback
         credentials,
     });
 }
-exports.initiatePaystackPayment = initiatePaystackPayment;
 /**
  * Universal Paystack Transaction Initializer for Orders, AI Credits, and Subscriptions.
  */
@@ -79,7 +80,6 @@ async function initializePaystackTransaction(options) {
         reference: data.data.reference,
     };
 }
-exports.initializePaystackTransaction = initializePaystackTransaction;
 /**
  * Authoritatively verifies a transaction reference directly against Paystack API.
  */
@@ -101,4 +101,3 @@ async function verifyPaystackTransaction(reference, credentials) {
     }
     return data.data;
 }
-exports.verifyPaystackTransaction = verifyPaystackTransaction;

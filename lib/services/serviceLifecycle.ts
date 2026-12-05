@@ -538,17 +538,24 @@ export async function transitionServiceBookingStatus(params: {
     await withSlotLock(lockKey, async () => {
       // 1. Check staff schedule & approved leave if staff is assigned
       if (targetStaffId && /^[0-9a-fA-F]{24}$/.test(targetStaffId)) {
+        const staffProfile = await prisma.staffProfile.findFirst({
+          where: { id: targetStaffId, companyId },
+          select: { userId: true },
+        }).catch(() => null);
+
         const [leave, schedule] = await Promise.all([
-          prisma.staffLeave.findFirst({
-            where: {
-              companyId,
-              staffId: targetStaffId,
-              status: "APPROVED",
-              startDate: { lte: dayEnd },
-              endDate: { gte: dayStart },
-            },
-            select: { id: true },
-          }).catch(() => null),
+          staffProfile?.userId
+            ? prisma.staffLeave.findFirst({
+                where: {
+                  companyId,
+                  userId: staffProfile.userId,
+                  status: "APPROVED",
+                  startDate: { lte: dayEnd },
+                  endDate: { gte: dayStart },
+                },
+                select: { id: true },
+              }).catch(() => null)
+            : Promise.resolve(null),
           prisma.staffSchedule.findFirst({
             where: { companyId, staffId: targetStaffId, dayOfWeek },
           }).catch(() => null),

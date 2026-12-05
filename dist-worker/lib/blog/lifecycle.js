@@ -21,6 +21,7 @@ exports.executeScheduledPublications = executeScheduledPublications;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const notificationService_1 = require("@/lib/notifications/notificationService");
 const permissions_1 = require("./permissions");
+const contentService_1 = require("./contentService");
 exports.VALID_TRANSITIONS = {
     IDEA: ["ASSIGNED", "DRAFT", "ARCHIVED"],
     ASSIGNED: ["DRAFT", "IDEA", "ARCHIVED"],
@@ -251,18 +252,35 @@ async function executeScheduledPublications(companyId) {
         }
     }
     // Archive expired articles
+    const expiredFilter = {
+        ...(companyId ? { companyId } : {}),
+        status: "PUBLISHED",
+        isDeleted: false,
+        expiresAt: { lte: now },
+    };
+    const expiredCompanyRows = await prismadb_1.default.blog
+        .findMany({
+        where: expiredFilter,
+        select: { companyId: true },
+        take: 100,
+    })
+        .catch(() => []);
     const expiredRes = await prismadb_1.default.blog.updateMany({
-        where: {
-            ...(companyId ? { companyId } : {}),
-            status: "PUBLISHED",
-            isDeleted: false,
-            expiresAt: { lte: now },
-        },
+        where: expiredFilter,
         data: {
             status: "ARCHIVED",
             published: false,
         },
     });
+    const affectedCompanies = new Set();
+    for (const b of dueBlogs) {
+        if (publishedIds.includes(b.id))
+            affectedCompanies.add(b.companyId);
+    }
+    for (const row of expiredCompanyRows) {
+        affectedCompanies.add(row.companyId);
+    }
+    await Promise.all(Array.from(affectedCompanies).map((cid) => (0, contentService_1.invalidateBlogCaches)(cid)));
     return {
         publishedCount: publishedIds.length,
         publishedIds,

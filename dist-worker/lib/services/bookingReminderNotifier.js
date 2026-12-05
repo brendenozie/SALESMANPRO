@@ -24,7 +24,7 @@ function buildBookingStartDateTime(bookingDate, startTime) {
     const m = String(Math.max(0, Math.min(59, Number(mm) || 0))).padStart(2, "0");
     return new Date(`${dateStr}T${h}:${m}:00.000Z`);
 }
-async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
+async function scanAndSendUpcomingBookingReminders(hoursAhead = 24, companyId) {
     const now = new Date();
     const windowEnd = new Date(now.getTime() + hoursAhead * 60 * 60 * 1000);
     const queryStart = new Date(now);
@@ -36,6 +36,7 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
     const appDomain = process.env.NEXT_PUBLIC_APP_DOMAIN || "salesmanpro.co.ke";
     const bookings = await prismadb_1.default.serviceBooking.findMany({
         where: {
+            ...(companyId && /^[0-9a-fA-F]{24}$/.test(companyId) ? { companyId } : {}),
             status: { in: ["CONFIRMED", "RESCHEDULED"] },
             bookingDate: { gte: queryStart, lte: queryEnd },
         },

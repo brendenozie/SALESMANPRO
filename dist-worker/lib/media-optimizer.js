@@ -15,7 +15,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateVideoPosterBuffer = exports.persistOptimizedVariantsToStorage = exports.optimizeListingImage = exports.getMediaS3Client = void 0;
+exports.getMediaS3Client = getMediaS3Client;
+exports.optimizeListingImage = optimizeListingImage;
+exports.persistOptimizedVariantsToStorage = persistOptimizedVariantsToStorage;
+exports.generateVideoPosterBuffer = generateVideoPosterBuffer;
 const sharp_1 = __importDefault(require("sharp"));
 const client_s3_1 = require("@aws-sdk/client-s3");
 /**
@@ -36,7 +39,6 @@ function getMediaS3Client() {
     });
     return { s3, bucket, cdnDomain };
 }
-exports.getMediaS3Client = getMediaS3Client;
 /**
  * Strips EXIF metadata, auto-rotates, and generates 3 responsive WebP variants + blur placeholder.
  */
@@ -123,7 +125,6 @@ async function optimizeListingImage(inputBuffer, options = {}) {
         },
     };
 }
-exports.optimizeListingImage = optimizeListingImage;
 /**
  * Uploads optimized variants directly to S3 with immutable cache headers and returns CDN URLs.
  */
@@ -180,7 +181,6 @@ async function persistOptimizedVariantsToStorage(companyId, assetId, optimized) 
         status: "READY",
     };
 }
-exports.persistOptimizedVariantsToStorage = persistOptimizedVariantsToStorage;
 /**
  * Generates an optimized WebP poster frame from an image buffer or frame data.
  */
@@ -207,4 +207,3 @@ async function generateVideoPosterBuffer(frameBuffer, quality = 85) {
         blurDataUrl: `data:image/webp;base64,${blurBuffer.toString("base64")}`,
     };
 }
-exports.generateVideoPosterBuffer = generateVideoPosterBuffer;

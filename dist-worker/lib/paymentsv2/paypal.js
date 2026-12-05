@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createPaypalOrder = void 0;
+exports.createPaypalOrder = createPaypalOrder;
 // lib/payments/paypal.ts
 const utils_1 = require("./utils");
 async function getPaypalAccessToken(clientId, clientSecret, baseUrl) {
@@ -29,6 +29,15 @@ async function getPaypalAccessToken(clientId, clientSecret, baseUrl) {
 async function createPaypalOrder(order, credentials) {
     const baseUrl = credentials?.baseUrl ?? process.env.PAYPAL_BASE_URL;
     const token = await getPaypalAccessToken(credentials?.clientId, credentials?.clientSecret, baseUrl);
+    const platformBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store";
+    const trackingRef = order.trackingNumber || order.id;
+    const isGhuba = order.channel === "GHUBA" || !order.Company?.slug;
+    const defaultReturnUrl = isGhuba
+        ? `${platformBaseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=success`
+        : `${platformBaseUrl}/site/${order.Company?.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=success`;
+    const defaultCancelUrl = isGhuba
+        ? `${platformBaseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=cancel`
+        : `${platformBaseUrl}/site/${order.Company?.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=cancel`;
     const payload = {
         intent: "CAPTURE",
         purchase_units: [
@@ -41,8 +50,8 @@ async function createPaypalOrder(order, credentials) {
             },
         ],
         application_context: {
-            return_url: credentials?.callbackUrl ?? process.env.PAYPAL_BASE_URL,
-            cancel_url: credentials?.callbackUrl ?? process.env.PAYPAL_BASE_URL,
+            return_url: credentials?.callbackUrl ?? defaultReturnUrl,
+            cancel_url: credentials?.callbackUrl ? `${credentials.callbackUrl}?status=cancel` : defaultCancelUrl,
         },
     };
     const res = await fetch(`${baseUrl}/v2/checkout/orders`, {
@@ -61,4 +70,3 @@ async function createPaypalOrder(order, credentials) {
     }
     return json;
 }
-exports.createPaypalOrder = createPaypalOrder;

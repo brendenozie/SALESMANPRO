@@ -3,7 +3,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.executeStkPush = exports.initiateMpesaPayment = exports.sendMpesaStkPush = exports.getMpesaToken = void 0;
+exports.initiateStkPush = void 0;
+exports.getMpesaToken = getMpesaToken;
+exports.sendMpesaStkPush = sendMpesaStkPush;
+exports.initiateMpesaPayment = initiateMpesaPayment;
+exports.executeStkPush = executeStkPush;
+exports.queryMpesaStkStatus = queryMpesaStkStatus;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const cache_1 = require("@/lib/cache");
 const normalizePhone_1 = require("@/lib/whatsapp/normalizePhone");
@@ -44,7 +49,6 @@ async function getMpesaToken(credentials) {
         }
     }, { ttlSeconds: 3000 });
 }
-exports.getMpesaToken = getMpesaToken;
 /**
  * Direct M-Pesa STK Push function for Subscriptions, Orders, and Top-ups.
  * Fully compatible with sendMpesaStkPush imports.
@@ -52,7 +56,6 @@ exports.getMpesaToken = getMpesaToken;
 async function sendMpesaStkPush(options) {
     return executeStkPush(options);
 }
-exports.sendMpesaStkPush = sendMpesaStkPush;
 async function initiateMpesaPayment(order, phoneNumber, credentials) {
     const amount = order.totalFinalPrice ? Math.round(Number(order.totalFinalPrice)) : 1;
     const accountReference = String(order.trackingNumber || order.id || "ORD").substring(0, 12);
@@ -66,7 +69,6 @@ async function initiateMpesaPayment(order, phoneNumber, credentials) {
         credentials,
     });
 }
-exports.initiateMpesaPayment = initiateMpesaPayment;
 /**
  * Universal STK Push executor for Orders, AI Credits, and Subscriptions.
  */
@@ -146,7 +148,6 @@ async function executeStkPush(options) {
         throw new Error(`M-Pesa STK push error: ${err.message}`);
     }
 }
-exports.executeStkPush = executeStkPush;
 function generateTimestamp() {
     const date = new Date();
     // Kenya Time is UTC+3
@@ -162,4 +163,67 @@ function formatPhone(phone) {
         return normalized;
     }
     throw new Error(`Invalid phone number format for M-Pesa: ${phone}. Expected 2547XXXXXXXX or 2541XXXXXXXX`);
+}
+/**
+ * Backward compatibility alias for executeStkPush.
+ */
+exports.initiateStkPush = executeStkPush;
+/**
+ * Query Safaricom Daraja STK Push status for a given CheckoutRequestID.
+ */
+async function queryMpesaStkStatus(checkoutRequestId, credentials) {
+    if (!checkoutRequestId) {
+        throw new Error("CheckoutRequestID is required");
+    }
+    const creds = credentials || (0, resolver_1.getPlatformMpesaCredentials)();
+    const token = await getMpesaToken(creds);
+    const timestamp = generateTimestamp();
+    const shortcode = creds.shortcode || process.env.MPESA_SHORTCODE || "";
+    const passkey = creds.passkey || process.env.MPESA_PASSKEY || process.env.MPESA_PASS_KEY || "";
+    const baseUrl = creds.baseUrl || process.env.MPESA_BASE_URL || "https://api.safaricom.co.ke";
+    if (!shortcode || !passkey) {
+        throw new Error("M-Pesa shortcode or passkey is missing");
+    }
+    const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+        const res = await fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                BusinessShortCode: shortcode,
+                Password: password,
+                Timestamp: timestamp,
+                CheckoutRequestID: checkoutRequestId,
+            }),
+            signal: controller.signal,
+        });
+        clearTimeout(timer);
+        const data = await res.json();
+        // Daraja returns errorCode "500.001.1001" while the transaction is still being processed
+        if (data?.errorCode === "500.001.1001" || (data?.ResultCode === undefined && !data?.errorMessage)) {
+            return { status: "PENDING", resultDesc: data?.errorMessage || "Transaction is still in progress" };
+        }
+        if (data?.errorCode && data?.ResultCode === undefined) {
+            return { status: "PENDING", resultDesc: data?.errorMessage || "Awaiting M-Pesa confirmation" };
+        }
+        const code = String(data?.ResultCode ?? "");
+        const desc = String(data?.ResultDesc || "");
+        if (code === "0") {
+            return { status: "PAID", resultCode: code, resultDesc: desc };
+        }
+        return {
+            status: "FAILED",
+            resultCode: code,
+            resultDesc: desc || "M-Pesa payment was cancelled or failed",
+        };
+    }
+    catch (err) {
+        clearTimeout(timer);
+        throw new Error(`M-Pesa status query failed: ${err.message}`);
+    }
 }

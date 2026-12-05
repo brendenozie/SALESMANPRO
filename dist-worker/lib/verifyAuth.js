@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.verifyAuth = void 0;
+exports.verifyAuth = verifyAuth;
 const jwt_1 = require("next-auth/jwt");
+const secret_1 = require("@/lib/auth/secret");
 /**
  * Verifies the user's session from the incoming request cookie using NextAuth's getToken helper.
  * This is the canonical way to verify a NextAuth JWT session in API routes.
@@ -10,9 +11,27 @@ const jwt_1 = require("next-auth/jwt");
  */
 async function verifyAuth(request) {
     try {
-        const secret = process.env.NEXTAUTH_SECRET ||
-            process.env.AUTH_SECRET ||
-            "default-salesmanpro-auth-secret-32-chars-min";
+        const secret = (0, secret_1.getAuthSecret)();
+        // 0. Check Authorization: Bearer <NextAuth JWE> header (Mobile & Desktop clients)
+        const authHeader = request.headers.get("authorization");
+        if (authHeader && authHeader.startsWith("Bearer ")) {
+            const rawToken = authHeader.substring(7).trim();
+            if (rawToken) {
+                try {
+                    const decoded = await (0, jwt_1.decode)({ token: rawToken, secret });
+                    if (decoded && (decoded.id || decoded.sub)) {
+                        const bearerUser = decoded;
+                        if (!bearerUser.id && decoded.sub) {
+                            bearerUser.id = decoded.sub;
+                        }
+                        return { success: true, authorized: true, user: bearerUser };
+                    }
+                }
+                catch {
+                    // Invalid Bearer token — fall through to cookie verification
+                }
+            }
+        }
         // Primary attempt: try with standard environment-based cookie name
         let token = await (0, jwt_1.getToken)({
             req: request,
@@ -54,4 +73,3 @@ async function verifyAuth(request) {
         return { success: false, authorized: false, error: "Internal Server Error during authentication" };
     }
 }
-exports.verifyAuth = verifyAuth;

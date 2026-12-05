@@ -38,6 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendAdminWhatsAppReply = sendAdminWhatsAppReply;
 exports.sendOutboundProspectWhatsApp = sendOutboundProspectWhatsApp;
+exports.sendTenantWhatsAppNotification = sendTenantWhatsAppNotification;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const metaClient_1 = require("@/lib/whatsapp/metaClient");
 const repository_1 = require("@/lib/whatsapp/repository");
@@ -147,5 +148,43 @@ async function sendOutboundProspectWhatsApp(params) {
             channel: "WHATSAPP_DIRECT",
             messageId: directRes?.messages?.[0]?.id,
         };
+    }
+}
+/**
+ * Best-effort, non-blocking tenant WhatsApp notification helper for Automotive
+ * test-drive confirmations and service retention reminders.
+ */
+async function sendTenantWhatsAppNotification(params) {
+    try {
+        if (!params.to)
+            return { sent: false, reason: "no_phone" };
+        const { normalizePhoneNumber } = await Promise.resolve().then(() => __importStar(require("@/lib/whatsapp/normalizePhone")));
+        const normalizedPhone = normalizePhoneNumber(params.to);
+        if (!normalizedPhone)
+            return { sent: false, reason: "invalid_phone" };
+        const account = await prismadb_1.default.whatsAppAccount.findFirst({
+            where: { companyId: params.companyId, isActive: true },
+            orderBy: { createdAt: "desc" },
+        });
+        if (!account || !account.phoneNumberId) {
+            return { sent: false, reason: "whatsapp_not_connected" };
+        }
+        const accessToken = (0, credentials_1.decryptWhatsAppAccessToken)(account);
+        if (!accessToken) {
+            return { sent: false, reason: "missing_access_token" };
+        }
+        const client = new metaClient_1.MetaWhatsAppClient({
+            accessToken,
+            phoneNumberId: account.phoneNumberId,
+        });
+        const res = await client.sendTextMessage({
+            to: normalizedPhone,
+            body: params.text,
+        });
+        return { sent: true, messageId: res?.messages?.[0]?.id };
+    }
+    catch (err) {
+        console.warn("[TENANT_WHATSAPP_NOTIFY_SKIPPED]", err?.message || err);
+        return { sent: false, reason: "dispatch_failed" };
     }
 }
