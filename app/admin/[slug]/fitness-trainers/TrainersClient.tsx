@@ -120,6 +120,8 @@ interface TrainersClientProps {
 
 export default function TrainersClient({ slug, companyId }: TrainersClientProps) {
   const [trainers, setTrainers] = useState<TrainerData[]>([]);
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [tab, setTab] = useState<'roster' | 'payouts'>('roster');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTrainerModalOpen, setIsTrainerModalOpen] = useState(false);
@@ -147,7 +149,13 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
 
   useEffect(() => {
     fetchTrainers();
-  }, [fetchTrainers]);
+    fetch(`${apiBaseUrl}/admin/trainers/payouts?companyId=${companyId}&daysBack=30`, { credentials: 'include' })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setPayouts(j.data);
+      })
+      .catch(() => {});
+  }, [fetchTrainers, companyId]);
 
   const openAddModal = () => { setCurrentTrainer(null); setIsTrainerModalOpen(true); };
   const openEditModal = (trainer: TrainerData) => { setCurrentTrainer(trainer); setIsTrainerModalOpen(true); };
@@ -209,7 +217,53 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
         </div>
 
         {/* Content Board */}
-        <main className="mt-8">
+        <div className="mt-6 flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <button
+            onClick={() => setTab('roster')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'roster' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
+          >
+            Trainers Roster ({trainers.length})
+          </button>
+          <button
+            onClick={() => setTab('payouts')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === 'payouts' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}
+          >
+            Payouts & Commissions (30d)
+          </button>
+        </div>
+
+        <main className="mt-6">
+          {tab === 'payouts' ? (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-sm">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="py-3.5 px-4">Trainer</th>
+                    <th className="py-3.5 px-4">Completed Sessions</th>
+                    <th className="py-3.5 px-4">Rate / Flat Fee</th>
+                    <th className="py-3.5 px-4">Gross Session Revenue</th>
+                    <th className="py-3.5 px-4 text-right">Earned Commission</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {payouts.length === 0 ? (
+                    <tr><td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">No trainer payout records for the last 30 days.</td></tr>
+                  ) : (
+                    payouts.map((p) => (
+                      <tr key={p.trainerId}>
+                        <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">{p.name}</td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.completedSessions}</td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.commissionRate}% + ${p.flatSessionFee}</td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">${p.grossRevenue.toFixed(2)}</td>
+                        <td className="py-3.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">${p.totalCommission.toFixed(2)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+          <>
           {loading && (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {[...Array(6)].map((_, i) => (
@@ -243,6 +297,8 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
                 ))}
               </AnimatePresence>
             </motion.div>
+          )}
+          </>
           )}
         </main>
       </div>

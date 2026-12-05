@@ -56,6 +56,8 @@ async function handleGET(_request: Request, context: { companyId?: string }) {
       certifications: trainer.certifications || [],
       photoUrl: trainer.photoUrl || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
       status: trainer.status,
+      commissionRate: trainer.commissionRate ?? 0,
+      flatSessionFee: trainer.flatSessionFee ?? 0,
     }));
 
     try{ await cacheSet(cacheKey, formatted, 60); } catch (e) {}
@@ -77,7 +79,7 @@ async function handlePOST(request: Request, context: any) {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { name, email, password, phone, specialty, bio, certifications, photoUrl, status } = body;
+    const { name, email, password, phone, specialty, bio, certifications, photoUrl, status, commissionRate, flatSessionFee } = body;
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) return formatResponse(false, null, 'Company not found', 404);
@@ -122,6 +124,8 @@ async function handlePOST(request: Request, context: any) {
           certifications: certifications || [],
           photoUrl: photoUrl || null,
           status: status || 'ACTIVE',
+          commissionRate: commissionRate !== undefined ? Number(commissionRate) || 0 : 0,
+          flatSessionFee: flatSessionFee !== undefined ? Number(flatSessionFee) || 0 : 0,
         },
         include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       });

@@ -93,6 +93,8 @@ const putSettingsLogic = async (request: Request, context: any) => {
     timezone,
     emailNotifications,
     smsNotifications,
+    monthlyMembershipGoal,
+    monthlyRevenueGoal,
   } = body;
 
   const targetName = gymName || companyName || company.name;
@@ -113,6 +115,8 @@ const putSettingsLogic = async (request: Request, context: any) => {
       timezone: timezone,
       emailNotifications: emailNotifications !== undefined ? emailNotifications : undefined,
       smsNotifications: smsNotifications !== undefined ? smsNotifications : undefined,
+      monthlyMembershipGoal: monthlyMembershipGoal !== undefined ? Math.max(1, parseInt(monthlyMembershipGoal, 10) || 50) : undefined,
+      monthlyRevenueGoal: monthlyRevenueGoal !== undefined ? Math.max(0, parseFloat(monthlyRevenueGoal) || 0) : undefined,
     },
     create: {
       companyId: company.id,

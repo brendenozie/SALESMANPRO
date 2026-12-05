@@ -24,7 +24,7 @@ async function handlePUT(request: Request, context: any) {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { name, email, phone, specialty, bio, certifications, photoUrl, status } = body;
+    const { name, email, phone, specialty, bio, certifications, photoUrl, status, commissionRate, flatSessionFee } = body;
 
     const company = companyId ? { id: companyId } : null;
     if (!company) return formatResponse(false, null, 'Company not found', 404);
@@ -51,6 +51,8 @@ async function handlePUT(request: Request, context: any) {
           certifications: certifications || [],
           photoUrl: photoUrl || null,
           status,
+          ...(commissionRate !== undefined ? { commissionRate: Number(commissionRate) || 0 } : {}),
+          ...(flatSessionFee !== undefined ? { flatSessionFee: Number(flatSessionFee) || 0 } : {}),
         },
         include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       });
@@ -73,6 +75,8 @@ async function handlePUT(request: Request, context: any) {
       certifications: updatedTrainerData.certifications ?? [],
       photoUrl: updatedTrainerData.photoUrl ?? 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
       status: updatedTrainerData.status,
+      commissionRate: updatedTrainerData.commissionRate ?? 0,
+      flatSessionFee: updatedTrainerData.flatSessionFee ?? 0,
     });
   } catch (error: any) {
     console.error(`Error updating trainer ${trainerId}:`, error);

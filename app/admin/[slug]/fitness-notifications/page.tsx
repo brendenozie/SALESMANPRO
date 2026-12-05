@@ -21,7 +21,7 @@ export default async function CommunicationsPage({ params }: PageProps) {
 
   if (!company) {
     return (
-      <div className="p-8 text-center text-zinc-400 font-semibold bg-zinc-950 min-h-screen">
+      <div className="p-8 text-center text-slate-500 dark:text-zinc-400 font-semibold bg-slate-50 dark:bg-zinc-950 min-h-screen">
         Company not found
       </div>
     );

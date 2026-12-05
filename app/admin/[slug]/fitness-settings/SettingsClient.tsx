@@ -14,7 +14,10 @@ import {
 } from '@heroicons/react/24/outline';
 
 interface SettingsClientProps {
-  initialSettings: GeneralSettings;
+  initialSettings: GeneralSettings & {
+    monthlyMembershipGoal?: number;
+    monthlyRevenueGoal?: number;
+  };
   companyId?: string;
   slug?: string;
 }
@@ -36,7 +39,9 @@ const formFieldVariants = {
 
 export default function SettingsClient({ initialSettings, companyId, slug }: SettingsClientProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const [currentSettings, setCurrentSettings] = useState<GeneralSettings>(initialSettings);
+  const [currentSettings, setCurrentSettings] = useState<
+    GeneralSettings & { monthlyMembershipGoal?: number; monthlyRevenueGoal?: number }
+  >(initialSettings);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setCurrentSettings({
@@ -182,6 +187,48 @@ export default function SettingsClient({ initialSettings, companyId, slug }: Set
                   className="block w-full p-3 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition-colors"
                 />
               </motion.div>
+            </form>
+          </motion.div>
+
+          {/* Section 3: Business Goals */}
+          <motion.div
+            className="bg-white dark:bg-zinc-900 p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 dark:border-zinc-800"
+            variants={sectionVariants}
+          >
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-zinc-800">
+              <Cog6ToothIcon className="text-emerald-600 dark:text-emerald-400 w-6 h-6" />
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Monthly Business Targets</h3>
+            </div>
+            <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+              <div>
+                <label htmlFor="monthlyMembershipGoal" className="block text-sm font-medium text-slate-600 dark:text-gray-400 mb-1">
+                  Monthly New Membership Target
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  id="monthlyMembershipGoal"
+                  name="monthlyMembershipGoal"
+                  value={currentSettings.monthlyMembershipGoal ?? 50}
+                  onChange={handleChange}
+                  className="block w-full p-3 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                />
+              </div>
+              <div>
+                <label htmlFor="monthlyRevenueGoal" className="block text-sm font-medium text-slate-600 dark:text-gray-400 mb-1">
+                  Monthly Revenue Target ($)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  id="monthlyRevenueGoal"
+                  name="monthlyRevenueGoal"
+                  value={currentSettings.monthlyRevenueGoal ?? 0}
+                  onChange={handleChange}
+                  className="block w-full p-3 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                />
+              </div>
             </form>
           </motion.div>
 

@@ -38,6 +38,21 @@ export default function WorkoutsClient({ companyId, initialExercises, initialPla
     weeksCount: "4",
     difficulty: "INTERMEDIATE",
   });
+  const [splitDay, setSplitDay] = useState("Monday");
+  const [splitExercise, setSplitExercise] = useState("");
+  const [splitSetsReps, setSplitSetsReps] = useState("3x10");
+  const [scheduleSplit, setScheduleSplit] = useState<
+    Record<string, Array<{ name: string; setsReps: string }>>
+  >({});
+
+  const addExerciseToSplit = () => {
+    const exName = splitExercise || exercises[0]?.name;
+    if (!exName) return;
+    setScheduleSplit((prev) => ({
+      ...prev,
+      [splitDay]: [...(prev[splitDay] || []), { name: exName, setsReps: splitSetsReps || "3x10" }],
+    }));
+  };
 
   const refresh = async () => {
     const res = await fetch(`/api/admin/fitness-workouts?companyId=${companyId}`);
@@ -73,7 +88,11 @@ export default function WorkoutsClient({ companyId, initialExercises, initialPla
     const res = await fetch(`/api/admin/fitness-workouts?companyId=${companyId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "plan", ...planForm }),
+      body: JSON.stringify({
+        kind: "plan",
+        ...planForm,
+        scheduleJson: Object.keys(scheduleSplit).length > 0 ? scheduleSplit : null,
+      }),
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
@@ -83,6 +102,7 @@ export default function WorkoutsClient({ companyId, initialExercises, initialPla
     toast.success("Training plan created & assigned");
     setShowPlanModal(false);
     setPlanForm({ title: "", description: "", consumerId: members[0]?.id || "", trainerId: trainers[0]?.id || "", weeksCount: "4", difficulty: "INTERMEDIATE" });
+    setScheduleSplit({});
     await refresh();
   };
 
@@ -145,6 +165,17 @@ export default function WorkoutsClient({ companyId, initialExercises, initialPla
                   <div>Member: {p.consumer?.user?.name || "Unassigned"}</div>
                   <div>Trainer: {p.trainer?.user?.name || "Unassigned"}</div>
                   <div>{p.weeksCount} weeks • {p.difficulty}</div>
+                  {p.scheduleJson && typeof p.scheduleJson === "object" && Object.keys(p.scheduleJson).length > 0 && (
+                    <div className="pt-2 mt-2 border-t border-slate-100 dark:border-zinc-800 space-y-1">
+                      <p className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Weekly Split</p>
+                      {Object.entries(p.scheduleJson).map(([day, items]: [string, any]) => (
+                        <p key={day} className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                          <span className="font-semibold text-slate-700 dark:text-zinc-200">{day}:</span>{" "}
+                          {Array.isArray(items) ? items.map((i: any) => `${i.name} (${i.setsReps})`).join(", ") : ""}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -207,6 +238,31 @@ export default function WorkoutsClient({ companyId, initialExercises, initialPla
                 <option key={t.id} value={t.id}>{t.user?.name || t.id}</option>
               ))}
             </select>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2">
+              <p className="text-xs font-bold text-slate-700 dark:text-zinc-200">Weekly Split Builder</p>
+              <div className="grid grid-cols-3 gap-2">
+                <select value={splitDay} onChange={(e) => setSplitDay(e.target.value)} className="px-2 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+                  {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                <input placeholder="Exercise" list="ex-options" value={splitExercise} onChange={(e) => setSplitExercise(e.target.value)} className="px-2 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs" />
+                <datalist id="ex-options">
+                  {exercises.map((ex) => <option key={ex.id} value={ex.name} />)}
+                </datalist>
+                <div className="flex gap-1">
+                  <input placeholder="3x10" value={splitSetsReps} onChange={(e) => setSplitSetsReps(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs" />
+                  <button type="button" onClick={addExerciseToSplit} className="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+</button>
+                </div>
+              </div>
+              {Object.keys(scheduleSplit).length > 0 && (
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400 space-y-0.5 max-h-24 overflow-y-auto">
+                  {Object.entries(scheduleSplit).map(([d, items]) => (
+                    <div key={d}><span className="font-semibold">{d}:</span> {items.map((i) => `${i.name} (${i.setsReps})`).join(", ")}</div>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowPlanModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm">Cancel</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Create Plan</button>

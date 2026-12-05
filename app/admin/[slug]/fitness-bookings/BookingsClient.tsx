@@ -31,28 +31,36 @@ const bookingCardVariants = {
   },
 };
 
-const statusColors = {
+const statusColors: Record<string, string> = {
   CONFIRMED: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
   CANCELLED: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
   PENDING: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
   COMPLETED: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
+  ATTENDED: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
+  NO_SHOW: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30',
+  WAITLISTED: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30',
 };
 
-const statusIcons = {
+const statusIcons: Record<string, React.ReactNode> = {
   CONFIRMED: <CheckCircleIcon className='w-4 h-4' />,
   CANCELLED: <XMarkIcon className='w-4 h-4' />,
   PENDING: <ArrowsRightLeftIcon className="w-4 h-4 animate-spin" />,
   COMPLETED: <CheckCircleIcon className='w-4 h-4' />,
+  ATTENDED: <CheckCircleIcon className='w-4 h-4' />,
+  NO_SHOW: <XMarkIcon className='w-4 h-4' />,
+  WAITLISTED: <ClockIcon className='w-4 h-4' />,
 };
 
 const BookingCard = ({ 
   booking, 
   onEdit, 
-  onDelete 
+  onDelete,
+  onMarkAttendance,
 }: { 
   booking: BookingData; 
   onEdit: (booking: BookingData) => void; 
-  onDelete: (booking: BookingData) => void; 
+  onDelete: (booking: BookingData) => void;
+  onMarkAttendance: (booking: BookingData, status: 'ATTENDED' | 'NO_SHOW') => void;
 }) => {
   return (
     <motion.div
@@ -115,7 +123,24 @@ const BookingCard = ({
         </div>
       </div>
 
-      <div className="flex gap-2.5 mt-6 pt-4 border-t border-gray-50 dark:border-zinc-800/60 opacity-90 group-hover:opacity-100 transition-opacity">
+      <div className="flex flex-col gap-2 mt-6 pt-4 border-t border-gray-50 dark:border-zinc-800/60 opacity-90 group-hover:opacity-100 transition-opacity">
+        {!['ATTENDED', 'NO_SHOW', 'CANCELLED'].includes(booking.status) && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => onMarkAttendance(booking, 'ATTENDED')}
+              className="flex-1 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 border border-emerald-200/60 dark:border-emerald-800/40"
+            >
+              <CheckCircleIcon className="w-3.5 h-3.5" /> Attended
+            </button>
+            <button
+              onClick={() => onMarkAttendance(booking, 'NO_SHOW')}
+              className="flex-1 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 text-amber-700 dark:text-amber-300 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 border border-amber-200/60 dark:border-amber-800/40"
+            >
+              <XMarkIcon className="w-3.5 h-3.5" /> No-Show
+            </button>
+          </div>
+        )}
+        <div className="flex gap-2.5">
         <button
           onClick={() => onEdit(booking)}
           className="flex-1 py-2.5 bg-gray-50 hover:bg-gray-100 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 border border-gray-200/50 dark:border-zinc-700/50"
@@ -130,6 +155,7 @@ const BookingCard = ({
         >
           <TrashIcon className='w-4 h-4' />
         </button>
+        </div>
       </div>
     </motion.div>
   );
@@ -142,6 +168,16 @@ interface BookingsClientProps {
 
 export default function BookingsClient({ companyId, slug }: BookingsClientProps) {
   const [bookings, setBookings] = useState<BookingData[]>([]);
+  const [schedules, setSchedules] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'bookings' | 'schedules'>('bookings');
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleForm, setScheduleForm] = useState({
+    title: '',
+    maxCapacity: '20',
+    startTime: '',
+    endTime: '',
+    price: '0',
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
@@ -169,9 +205,61 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
     }
   }, [companyId]);
 
+  const fetchSchedules = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/fitness-class-schedules?companyId=${companyId}`, {
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success) setSchedules(json.data || []);
+      }
+    } catch {}
+  }, [companyId]);
+
   useEffect(() => {
     fetchBookings();
-  }, [fetchBookings]);
+    fetchSchedules();
+  }, [fetchBookings, fetchSchedules]);
+
+  const handleMarkAttendance = async (booking: BookingData, status: 'ATTENDED' | 'NO_SHOW') => {
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/fitness-bookings/${booking.id}?companyId=${companyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        toast.error(json.message || 'Failed to update attendance');
+        return;
+      }
+      setBookings((prev) => prev.map((b) => (b.id === booking.id ? { ...b, status: status as any } : b)));
+      toast.success(`Marked as ${status}`);
+    } catch {
+      toast.error('Failed to update attendance');
+    }
+  };
+
+  const handleCreateSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`${apiBaseUrl}/admin/fitness-class-schedules?companyId=${companyId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(scheduleForm),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      toast.error(json.message || 'Failed to create class slot');
+      return;
+    }
+    toast.success('Class slot created');
+    setShowScheduleModal(false);
+    setScheduleForm({ title: '', maxCapacity: '20', startTime: '', endTime: '', price: '0' });
+    fetchSchedules();
+  };
 
   const openAddModal = () => {
     setCurrentBooking(null);
@@ -242,14 +330,71 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
             </p>
           </div>
           
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowScheduleModal(true)}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-100 text-sm transition"
+            >
+              <PlusCircleIcon className="h-5 w-5 text-emerald-500" />
+              <span>Create Class Slot</span>
+            </button>
+            <button
+              onClick={openAddModal}
+              className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 dark:from-blue-500 dark:to-purple-600 dark:hover:from-blue-600 dark:hover:to-purple-700 text-white shadow-md shadow-blue-500/10 dark:shadow-none transition-all duration-200 active:scale-[0.98] shrink-0"
+            >
+              <PlusCircleIcon className="h-5 w-5" />
+              <span>New Booking Slot</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex gap-2 border-b border-gray-200/60 dark:border-zinc-800/60 pb-3">
           <button
-            onClick={openAddModal}
-            className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 dark:from-blue-500 dark:to-purple-600 dark:hover:from-blue-600 dark:hover:to-purple-700 text-white shadow-md shadow-blue-500/10 dark:shadow-none transition-all duration-200 active:scale-[0.98] shrink-0"
+            onClick={() => setActiveTab('bookings')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              activeTab === 'bookings' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400'
+            }`}
           >
-            <PlusCircleIcon className="h-5 w-5" />
-            <span>New Booking Slot</span>
+            Bookings & Roster ({bookings.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('schedules')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              activeTab === 'schedules' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400'
+            }`}
+          >
+            Class Capacity Slots ({schedules.length})
           </button>
         </div>
+
+        {activeTab === 'schedules' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {schedules.length === 0 ? (
+              <div className="col-span-full text-center py-16 border border-dashed border-gray-200 dark:border-zinc-800 rounded-2xl text-sm text-gray-500 dark:text-zinc-400">
+                No class capacity slots scheduled yet.
+              </div>
+            ) : (
+              schedules.map((sch) => (
+                <div key={sch.id} className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm space-y-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <h3 className="font-bold text-gray-900 dark:text-white">{sch.title}</h3>
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${sch.isFull ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'}`}>
+                      {sch.bookedCount}/{sch.maxCapacity} spots
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">
+                    {new Date(sch.startTime).toLocaleString()} → {new Date(sch.endTime).toLocaleTimeString()}
+                  </p>
+                  <div className="flex justify-between text-xs text-gray-600 dark:text-zinc-300 pt-2 border-t border-gray-100 dark:border-zinc-800">
+                    <span>Waitlist: {sch.waitlistCount}</span>
+                    <span>Price: ${(sch.price || 0).toFixed(2)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+        <>
 
         {/* Dynamic View Engine */}
         <AnimatePresence mode="wait">
@@ -313,12 +458,36 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
                   booking={booking}
                   onEdit={openEditModal}
                   onDelete={handleDeleteBookingClick}
+                  onMarkAttendance={handleMarkAttendance}
                 />
               ))}
             </motion.div>
           )}
         </AnimatePresence>
+        </>
+        )}
       </div>
+
+      {showScheduleModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleCreateSchedule} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Create Class Capacity Slot</h2>
+            <input required placeholder="Class Title (e.g. HIIT Morning)" value={scheduleForm.title} onChange={(e) => setScheduleForm({ ...scheduleForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
+            <div className="grid grid-cols-2 gap-3">
+              <input required type="number" min={1} placeholder="Max Capacity" value={scheduleForm.maxCapacity} onChange={(e) => setScheduleForm({ ...scheduleForm, maxCapacity: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
+              <input type="number" step="0.01" min={0} placeholder="Price" value={scheduleForm.price} onChange={(e) => setScheduleForm({ ...scheduleForm, price: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
+            </div>
+            <label className="block text-xs text-slate-500 dark:text-zinc-400">Start Time</label>
+            <input required type="datetime-local" value={scheduleForm.startTime} onChange={(e) => setScheduleForm({ ...scheduleForm, startTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
+            <label className="block text-xs text-slate-500 dark:text-zinc-400">End Time</label>
+            <input required type="datetime-local" value={scheduleForm.endTime} onChange={(e) => setScheduleForm({ ...scheduleForm, endTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowScheduleModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-sm">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">Save Slot</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modals Pipeline */}
       <BookingModal

@@ -21,7 +21,7 @@ import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingRemi
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
-import { dispatchExpiringMembershipReminders, expirePastDueMemberships } from "../server/services/fitnessService";
+import { dispatchExpiringMembershipReminders, expirePastDueMemberships, processAutoRenewMemberships } from "../server/services/fitnessService";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
@@ -199,6 +199,7 @@ async function runTick(): Promise<void> {
       1800,
       "FitnessExpiryReminders",
       async () => {
+        const renewRes = await processAutoRenewMemberships().catch(() => ({ checked: 0, billedCount: 0 }));
         const expRes = await expirePastDueMemberships().catch(() => ({ checked: 0, expiredCount: 0 }));
         const companies = await prisma.fitnessMembership.findMany({
           where: { status: "ACTIVE" },
@@ -212,9 +213,9 @@ async function runTick(): Promise<void> {
           totalChecked += res.checked;
           totalSent += res.sentCount;
         }
-        if (totalChecked > 0 || totalSent > 0 || expRes.expiredCount > 0) {
+        if (totalChecked > 0 || totalSent > 0 || expRes.expiredCount > 0 || renewRes.billedCount > 0) {
           console.log(
-            `[CronWorker] FitnessExpiryReminders: expired=${expRes.expiredCount}, tenants=${companies.length}, checked=${totalChecked}, sent=${totalSent}`
+            `[CronWorker] FitnessExpiryReminders: renewed=${renewRes.billedCount}, expired=${expRes.expiredCount}, tenants=${companies.length}, checked=${totalChecked}, sent=${totalSent}`
           );
         }
       }

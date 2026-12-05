@@ -23,6 +23,8 @@ export interface TrainerData {
   certifications: string[];
   photoUrl: string | null;
   status: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
+  commissionRate?: number | null;
+  flatSessionFee?: number | null;
 }
 
 interface TrainerModalProps {
@@ -45,6 +47,8 @@ const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, tr
   const [certificationsInput, setCertificationsInput] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [status, setStatus] = useState<'ACTIVE' | 'ON_LEAVE' | 'INACTIVE'>('ACTIVE');
+  const [commissionRate, setCommissionRate] = useState('0');
+  const [flatSessionFee, setFlatSessionFee] = useState('0');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -59,6 +63,8 @@ const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, tr
       setCertificationsInput(trainer?.certifications.join(', ') || '');
       setPhotoUrl(trainer?.photoUrl || '');
       setStatus(trainer?.status || 'ACTIVE');
+      setCommissionRate(String(trainer?.commissionRate ?? 0));
+      setFlatSessionFee(String(trainer?.flatSessionFee ?? 0));
       setPassword('');
       setConfirmPassword('');
     }
@@ -92,6 +98,8 @@ const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, tr
         body: JSON.stringify({
           name, email, phone: phone || null, specialty, bio: bio || null,
           certifications: certificationsArray, photoUrl: photoUrl || null, status,
+          commissionRate: parseFloat(commissionRate) || 0,
+          flatSessionFee: parseFloat(flatSessionFee) || 0,
           password: !trainer ? password : undefined,
         }),
       });
@@ -198,6 +206,17 @@ const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, tr
                   <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{photoUrl}</span>
                 </div>
               )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Commission Rate (%)</label>
+                <input type="number" step="0.5" min={0} max={100} value={commissionRate} onChange={e => setCommissionRate(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800" placeholder="0" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Flat Session Fee ($)</label>
+                <input type="number" step="0.01" min={0} value={flatSessionFee} onChange={e => setFlatSessionFee(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800" placeholder="0.00" />
+              </div>
             </div>
 
             <div>

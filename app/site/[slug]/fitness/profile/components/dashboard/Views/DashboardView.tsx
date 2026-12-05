@@ -63,6 +63,46 @@ export default function DashboardView({
 
   const [checkingIn, setCheckingIn] = React.useState(false);
   const [showQrPass, setShowQrPass] = React.useState(false);
+  const [schedules, setSchedules] = React.useState<any[]>([]);
+  const [progressData, setProgressData] = React.useState<{ assessments?: any[]; workoutLogs?: any[] }>({});
+  const [bookingSlotId, setBookingSlotId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!slug) return;
+    fetch(`/api/site/${slug}/fitness/schedules`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setSchedules(j.data);
+      })
+      .catch(() => {});
+    fetch(`/api/site/${slug}/fitness/progress`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && j.data) setProgressData(j.data);
+      })
+      .catch(() => {});
+  }, [slug]);
+
+  const handleReserveClass = async (classScheduleId: string) => {
+    setBookingSlotId(classScheduleId);
+    try {
+      const res = await fetch(`/api/site/${slug}/fitness/schedules`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classScheduleId }),
+      });
+      const json = await res.json();
+      alert(json.message || (json.success ? 'Reserved!' : 'Could not reserve'));
+      if (json.success) {
+        onRefresh?.();
+        const r = await fetch(`/api/site/${slug}/fitness/schedules`);
+        const j = await r.json();
+        if (j.success && Array.isArray(j.data)) setSchedules(j.data);
+      }
+    } finally {
+      setBookingSlotId(null);
+    }
+  };
   const handleSelfCheckIn = async () => {
     setCheckingIn(true);
     try {
@@ -275,6 +315,74 @@ export default function DashboardView({
                 </div>
               )}
             </div>
+          </div>
+        </section>
+
+        {/* Self-Service Class Booking & Progress History */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+          <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <CalendarDaysIcon className="w-5 h-5 text-emerald-600" />
+              Upcoming Group Classes (Reserve Spot)
+            </h3>
+            {schedules.length === 0 ? (
+              <p className="text-sm text-gray-500 py-6 text-center">No upcoming group class slots published yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {schedules.slice(0, 5).map((sch) => (
+                  <div key={sch.id} className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
+                    <div>
+                      <p className="font-bold text-sm text-gray-900">{sch.title}</p>
+                      <p className="text-xs text-gray-500">
+                        {new Date(sch.startTime).toLocaleString()} · {sch.bookedCount}/{sch.maxCapacity} spots
+                      </p>
+                    </div>
+                    <button
+                      disabled={bookingSlotId === sch.id}
+                      onClick={() => handleReserveClass(sch.id)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold text-white transition ${
+                        sch.isFull ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'
+                      }`}
+                    >
+                      {bookingSlotId === sch.id ? 'Booking...' : sch.isFull ? 'Join Waitlist' : 'Reserve'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <ArrowTrendingUpIcon className="w-5 h-5 text-indigo-600" />
+              Body Composition & Workout Progress
+            </h3>
+            {(!progressData.assessments || progressData.assessments.length === 0) &&
+            (!progressData.workoutLogs || progressData.workoutLogs.length === 0) ? (
+              <p className="text-sm text-gray-500 py-6 text-center">No fitness assessments or workout logs recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {(progressData.assessments || []).slice(0, 3).map((a: any) => (
+                  <div key={a.id} className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-100 flex justify-between items-center text-xs">
+                    <div>
+                      <p className="font-bold text-indigo-950">Assessment ({new Date(a.assessedAt).toLocaleDateString()})</p>
+                      <p className="text-indigo-700">{a.goals || 'General Conditioning'}</p>
+                    </div>
+                    <div className="text-right font-semibold text-indigo-900">
+                      {a.weightKg ? `${a.weightKg}kg ` : ''}
+                      {a.bodyFatPct ? `· ${a.bodyFatPct}% BF ` : ''}
+                      {a.restingHr ? `· ${a.restingHr} bpm` : ''}
+                    </div>
+                  </div>
+                ))}
+                {(progressData.workoutLogs || []).slice(0, 3).map((w: any) => (
+                  <div key={w.id} className="p-3 rounded-2xl bg-gray-50 border border-gray-100 flex justify-between items-center text-xs">
+                    <span className="font-semibold text-gray-800">{w.workoutTitle}</span>
+                    <span className="text-gray-500">{w.durationMin || 45} min · {new Date(w.completedAt).toLocaleDateString()}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </div>

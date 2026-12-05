@@ -20,7 +20,7 @@ export default async function SettingsPage({ params }: SettingsProps) {
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
-    return <div className="p-8 text-white">Company not found</div>;
+    return <div className="p-8 text-slate-500 dark:text-zinc-400">Company not found</div>;
   }
 
   // 3. Fetch real settings from database or fallback to company profile
@@ -35,6 +35,8 @@ export default async function SettingsPage({ params }: SettingsProps) {
     address: dbSettings?.address || company.address || '',
     currency: dbSettings?.currency || 'USD',
     timezone: dbSettings?.timezone || 'America/New_York',
+    monthlyMembershipGoal: dbSettings?.monthlyMembershipGoal ?? 50,
+    monthlyRevenueGoal: dbSettings?.monthlyRevenueGoal ?? 0,
   };
 
   return <SettingsClient initialSettings={initialSettings} companyId={company.id} slug={slug} />;

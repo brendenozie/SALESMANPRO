@@ -908,6 +908,82 @@ export async function expirePastDueMemberships(companyId?: string) {
   return { checked: dueList.length, expiredCount };
 }
 
+export async function processAutoRenewMemberships(companyId?: string) {
+  const now = new Date();
+  const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const where: any = {
+    status: FitnessMembershipStatus.ACTIVE,
+    autoRenew: true,
+    endDate: { gte: now, lte: next24h },
+    gracePeriodEndsAt: null,
+  };
+  if (companyId) where.companyId = companyId;
+
+  const dueRenewals = await prisma.fitnessMembership.findMany({
+    where,
+    include: {
+      plan: true,
+      consumer: {
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { name: true, email: true, phone: true } },
+        },
+      },
+    },
+    take: 200,
+  });
+
+  let billedCount = 0;
+  for (const m of dueRenewals) {
+    if (!m.plan || m.plan.price <= 0) continue;
+
+    const graceEnd = new Date(m.endDate.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const order = await prisma.customerOrder
+      .create({
+        data: {
+          companyId: m.companyId,
+          consumerId: m.consumerId,
+          name: m.consumer?.user?.name || "Member",
+          email: m.consumer?.user?.email || undefined,
+          phone: m.consumer?.user?.phone || undefined,
+          totalFinalPrice: m.plan.price,
+          paymentStatus: "PENDING",
+          status: "PENDING",
+          notes: `Auto-renewal invoice for ${m.plan.name} (Membership ${m.id})`,
+        } as any,
+      })
+      .catch(() => null);
+
+    await prisma.fitnessMembership.update({
+      where: { id: m.id },
+      data: {
+        gracePeriodEndsAt: graceEnd,
+        orderId: order?.id || m.orderId,
+      },
+    });
+
+    if (m.consumer?.userId) {
+      const msg = `Your ${m.plan.name} membership is due for renewal ($${m.plan.price.toFixed(2)}). Complete payment within 3 days (grace period ends ${graceEnd.toLocaleDateString()}) to avoid suspension.`;
+      try {
+        const { NotificationService } = await import("@/lib/notifications/notificationService");
+        await NotificationService.publishEvent({
+          companyId: m.companyId,
+          recipientUserIds: [m.consumer.userId],
+          title: "Membership Renewal Payment Due",
+          message: msg,
+          category: "MEMBERSHIP_RENEWAL",
+          channels: ["IN_APP", "EMAIL", "PUSH"],
+          idempotencyKey: `fitness_autorenew_${m.id}_${m.endDate.toISOString().slice(0, 10)}`,
+        } as any);
+      } catch {}
+    }
+    billedCount += 1;
+  }
+
+  return { checked: dueRenewals.length, billedCount };
+}
+
 // ==========================================
 // 7. CLASS CAPACITY, WAITLISTS & ATTENDANCE
 // ==========================================
