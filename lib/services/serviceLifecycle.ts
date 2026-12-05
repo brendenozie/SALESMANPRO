@@ -513,16 +513,123 @@ export async function transitionServiceBookingStatus(params: {
   if (toStatus === "CANCELLED" || toStatus === "REJECTED") {
     updateData.cancellationReason = reason || toStatus;
   }
-  if (assignedStaffId) {
-    updateData.assignedStaffId = assignedStaffId;
+  if (assignedStaffId !== undefined) {
+    updateData.assignedStaffId = assignedStaffId || null;
   }
-  if (newDate && newStartTime) {
-    const { valid, dayStart } = parseDateBoundsUTC(newDate);
+
+  const isRescheduling = Boolean(newDate || newStartTime || (assignedStaffId && assignedStaffId !== existing.assignedStaffId));
+
+  if (isRescheduling) {
+    const targetDateStr = newDate || existing.bookingDate.toISOString().split("T")[0];
+    const targetStartTime = newStartTime || existing.startTime;
+    const targetStaffId = assignedStaffId !== undefined ? assignedStaffId : existing.assignedStaffId;
+
+    const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(targetDateStr);
     if (!valid) throw new Error("Invalid newDate");
+
+    const newStart = timeStringToMinutes(targetStartTime);
+    const duration = existing.durationMinutes || 30;
+    const buffer = existing.bufferTimeMinutes || 0;
+    const newEndTimeStr = minutesToTimeString(newStart + duration);
+    const newEndWithBuffer = newStart + duration + buffer;
+
+    const lockKey = `slot:${companyId}:${targetStaffId || "general"}:${normalizedDate}:${targetStartTime}`;
+
+    await withSlotLock(lockKey, async () => {
+      // 1. Check staff schedule & approved leave if staff is assigned
+      if (targetStaffId && /^[0-9a-fA-F]{24}$/.test(targetStaffId)) {
+        const [leave, schedule] = await Promise.all([
+          prisma.staffLeave.findFirst({
+            where: {
+              companyId,
+              staffId: targetStaffId,
+              status: "APPROVED",
+              startDate: { lte: dayEnd },
+              endDate: { gte: dayStart },
+            },
+            select: { id: true },
+          }).catch(() => null),
+          prisma.staffSchedule.findFirst({
+            where: { companyId, staffId: targetStaffId, dayOfWeek },
+          }).catch(() => null),
+        ]);
+
+        if (leave) {
+          throw new SlotConflictError("Slot conflict: Assigned staff member is on approved leave for this date.");
+        }
+
+        if (schedule) {
+          if (!schedule.isWorking) {
+            throw new SlotConflictError("Slot conflict: Assigned staff member is not scheduled to work on this day.");
+          }
+          const shiftStart = timeStringToMinutes(schedule.startTime);
+          const shiftEnd = timeStringToMinutes(schedule.endTime);
+          if (newStart < shiftStart || newStart + duration > shiftEnd) {
+            throw new SlotConflictError(
+              `Slot conflict: Outside staff working hours (${schedule.startTime}–${schedule.endTime}).`
+            );
+          }
+          if (schedule.breakStart && schedule.breakEnd) {
+            const brkStart = timeStringToMinutes(schedule.breakStart);
+            const brkEnd = timeStringToMinutes(schedule.breakEnd);
+            if (newStart < brkEnd && newStart + duration > brkStart) {
+              throw new SlotConflictError(
+                `Slot conflict: Overlaps staff break (${schedule.breakStart}–${schedule.breakEnd}).`
+              );
+            }
+          }
+        }
+      }
+
+      // 2. Check overlapping bookings (excluding this booking)
+      let resolvedCapacity = 1;
+      if (!targetStaffId && existing.marketplaceListingId) {
+        const listing = await prisma.marketplaceListings.findFirst({
+          where: { id: existing.marketplaceListingId, companyId },
+          select: { totalCapacity: true },
+        }).catch(() => null);
+        if (listing?.totalCapacity && listing.totalCapacity > 1) {
+          resolvedCapacity = listing.totalCapacity;
+        }
+      }
+
+      const sameDayBookings = await prisma.serviceBooking.findMany({
+        where: {
+          companyId,
+          id: { not: existing.id },
+          bookingDate: { gte: dayStart, lte: dayEnd },
+          status: { notIn: ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"] },
+          ...(targetStaffId ? { assignedStaffId: targetStaffId } : {}),
+        },
+        select: {
+          id: true,
+          startTime: true,
+          endTime: true,
+          bufferTimeMinutes: true,
+        },
+      });
+
+      const overlapping = sameDayBookings.filter((b) => {
+        const bStart = timeStringToMinutes(b.startTime);
+        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+        return newStart < bEnd && newEndWithBuffer > bStart;
+      });
+
+      if (targetStaffId && overlapping.length > 0) {
+        throw new SlotConflictError(
+          "Slot conflict: The selected staff member is already booked for this time window."
+        );
+      }
+      if (!targetStaffId && overlapping.length >= resolvedCapacity) {
+        throw new SlotConflictError(
+          "Slot conflict: No capacity remaining for this time window."
+        );
+      }
+    });
+
     updateData.bookingDate = dayStart;
-    updateData.startTime = newStartTime;
-    const endMins = timeStringToMinutes(newStartTime) + existing.durationMinutes;
-    updateData.endTime = minutesToTimeString(endMins);
+    updateData.startTime = targetStartTime;
+    updateData.endTime = newEndTimeStr;
   }
 
   const updated = await prisma.serviceBooking.update({

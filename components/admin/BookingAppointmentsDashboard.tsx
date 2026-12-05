@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -22,14 +22,19 @@ import {
   UserIcon,
   SparklesIcon,
   XMarkIcon,
+  PlusIcon,
+  LinkIcon,
 } from "@heroicons/react/24/outline";
 import { useStateContext } from "@/contexts/ContextProvider";
+import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export interface BookingRow {
   id: string;
   bookingReference?: string;
+  orderId?: string | null;
+  marketplaceListingId?: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -50,6 +55,7 @@ export interface BookingRow {
   channel?: string;
   isWalkIn?: boolean;
   hasConflict?: boolean;
+  reminderStatus?: "SENT" | "FAILED" | "PENDING";
 }
 
 export interface StaffAvailabilityRow {
@@ -63,12 +69,17 @@ export interface StaffAvailabilityRow {
   breakStart: string | null;
   breakEnd: string | null;
   todayBookingsCount: number;
+  bookedMinutes?: number;
+  shiftMinutes?: number;
+  utilizationPct?: number;
   hasConflict: boolean;
 }
 
 export interface BookingDashboardData {
+  companyId?: string;
   range?: "7d" | "30d" | "90d";
   currency?: string;
+  services?: { id: string; name: string; price: number; durationMinutes: number }[];
   stats: {
     upcomingBookings: number;
     totalClients: number;
@@ -298,8 +309,10 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
   const slug = props.slug || String(params?.slug || "");
 
   const [dashboard, setDashboard] = useState<BookingDashboardData>({
+    companyId: props.companyId,
     range: props.range || "30d",
     currency: props.currency || "KES",
+    services: props.services || [],
     stats: props.stats,
     todaySchedule: props.todaySchedule || [],
     pendingRequests: props.pendingRequests || [],
@@ -321,6 +334,29 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
   const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
+  const [payLinkResult, setPayLinkResult] = useState<{ payUrl: string; whatsAppUrl?: string } | null>(null);
+  const [creatingPayLink, setCreatingPayLink] = useState(false);
+
+  // Quick-Book / Walk-In Drawer state
+  const [showQuickBook, setShowQuickBook] = useState(false);
+  const [quickBookSaving, setQuickBookSaving] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<POSCustomerRecord | null>(null);
+  const [quickSlots, setQuickSlots] = useState<{ startTime: string; available: boolean; remainingCapacity: number; staffId?: string }[]>([]);
+  const [quickForm, setQuickForm] = useState({
+    consumerId: "",
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    serviceId: props.services?.[0]?.id || "",
+    staffId: "",
+    bookingDate: new Date().toISOString().split("T")[0],
+    startTime: "10:00",
+    isWalkIn: false,
+    notes: "",
+  });
+
+  const companyId = dashboard.companyId || "";
+  const servicesList = dashboard.services || [];
 
   const currency = dashboard.currency || "KES";
   const stats = dashboard.stats || ({} as BookingDashboardData["stats"]);
@@ -347,6 +383,127 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
     },
     [slug]
   );
+
+  useEffect(() => {
+    if (!showQuickBook || !companyId || !quickForm.bookingDate) return;
+    const qs = new URLSearchParams({ companyId, date: quickForm.bookingDate });
+    if (quickForm.serviceId) qs.set("serviceId", quickForm.serviceId);
+    if (quickForm.staffId) qs.set("staffId", quickForm.staffId);
+    fetch(`/api/services/availability?${qs.toString()}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && Array.isArray(res.slots)) {
+          setQuickSlots(res.slots);
+        } else {
+          setQuickSlots([]);
+        }
+      })
+      .catch(() => setQuickSlots([]));
+  }, [showQuickBook, companyId, quickForm.bookingDate, quickForm.serviceId, quickForm.staffId]);
+
+  const handleSelectQuickCustomer = (customer: POSCustomerRecord | null) => {
+    setSelectedCustomer(customer);
+    if (customer) {
+      setQuickForm((prev) => ({
+        ...prev,
+        consumerId: customer.id,
+        customerName: customer.name || prev.customerName,
+        customerPhone: customer.phone || prev.customerPhone,
+        customerEmail: customer.email || prev.customerEmail,
+      }));
+    } else {
+      setQuickForm((prev) => ({ ...prev, consumerId: "" }));
+    }
+  };
+
+  const openQuickBookForRebook = (b: BookingRow) => {
+    setSelectedCustomer(null);
+    setQuickForm({
+      consumerId: "",
+      customerName: b.customerName,
+      customerPhone: b.customerPhone,
+      customerEmail: b.customerEmail || "",
+      serviceId: b.marketplaceListingId || servicesList[0]?.id || "",
+      staffId: b.assignedStaffId || "",
+      bookingDate: new Date().toISOString().split("T")[0],
+      startTime: b.startTime || "10:00",
+      isWalkIn: false,
+      notes: `Rebooked from #${b.bookingReference}`,
+    });
+    setShowQuickBook(true);
+  };
+
+  const handleQuickBookSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyId) return;
+    setQuickBookSaving(true);
+    setFeedback(null);
+    try {
+      const selectedSvc = servicesList.find((s) => s.id === quickForm.serviceId);
+      const res = await fetch("/api/services/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          consumerId: quickForm.consumerId || undefined,
+          marketplaceListingId: quickForm.serviceId || null,
+          assignedStaffId: quickForm.staffId || null,
+          customerName: quickForm.customerName,
+          customerPhone: quickForm.customerPhone,
+          customerEmail: quickForm.customerEmail || undefined,
+          bookingDate: quickForm.bookingDate,
+          startTime: quickForm.startTime,
+          durationMinutes: selectedSvc?.durationMinutes || 60,
+          basePrice: selectedSvc?.price || 0,
+          totalAmount: selectedSvc?.price || 0,
+          isWalkIn: quickForm.isWalkIn,
+          channel: "POS",
+          notes: quickForm.notes || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to create booking");
+      }
+      setShowQuickBook(false);
+      setSelectedCustomer(null);
+      setFeedback({ type: "success", text: `Booking scheduled for ${quickForm.customerName}.` });
+      await fetchDashboard(range, true);
+      router.refresh();
+    } catch (err: any) {
+      setFeedback({ type: "error", text: err?.message || "Could not create booking" });
+    } finally {
+      setQuickBookSaving(false);
+    }
+  };
+
+  const handleCreatePayLink = async (booking: BookingRow) => {
+    setCreatingPayLink(true);
+    setPayLinkResult(null);
+    try {
+      const res = await fetch("/api/pay-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: booking.outstandingAmount > 0 ? booking.outstandingAmount : booking.totalAmount,
+          currency,
+          orderId: booking.orderId || undefined,
+          title: `${booking.serviceName} (#${booking.bookingReference})`,
+          description: `Appointment payment for ${booking.customerName} on ${booking.bookingDate} at ${booking.startTime}`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to generate payment link");
+      }
+      setPayLinkResult({ payUrl: json.payUrl, whatsAppUrl: json.whatsAppUrl });
+      setFeedback({ type: "success", text: "Direct payment link generated." });
+    } catch (err: any) {
+      setFeedback({ type: "error", text: err?.message || "Could not create pay link" });
+    } finally {
+      setCreatingPayLink(false);
+    }
+  };
 
   const handleRangeChange = (nextRange: "7d" | "30d" | "90d") => {
     setRange(nextRange);
@@ -497,12 +654,23 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
               Refresh
             </button>
 
+            {companyId && (
+              <button
+                type="button"
+                onClick={() => setShowQuickBook(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+              >
+                <PlusIcon className="w-4 h-4" />
+                Quick Book
+              </button>
+            )}
+
             <Link
               href={`/admin/${slug}/calendar`}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition"
             >
               <CalendarIcon className="w-4 h-4" />
-              New Booking / Calendar
+              Calendar
             </Link>
           </div>
         </header>
@@ -748,6 +916,19 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                                 Staff Conflict
                               </span>
                             )}
+                            {b.reminderStatus && !["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status) && (
+                              <span
+                                className={`px-2 py-0.5 text-[10px] font-medium rounded-full border ${
+                                  b.reminderStatus === "SENT"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
+                                    : b.reminderStatus === "FAILED"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60"
+                                    : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                                }`}
+                              >
+                                Reminder: {b.reminderStatus === "SENT" ? "Sent" : b.reminderStatus === "FAILED" ? "Failed" : "Pending"}
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -796,10 +977,20 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                               {act.label}
                             </button>
                           ))}
+                          {["NO_SHOW", "CANCELLED", "REJECTED"].includes(b.status) && companyId && (
+                            <button
+                              type="button"
+                              onClick={() => openQuickBookForRebook(b)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60 transition"
+                            >
+                              Rebook
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedBooking(b);
+                              setPayLinkResult(null);
                               setRescheduleDate(b.bookingDate);
                               setRescheduleTime(b.startTime);
                             }}
@@ -901,36 +1092,54 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {staffAvailability.map((st) => (
-                    <div
-                      key={st.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">{st.name}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {st.onLeave
-                            ? "On Approved Leave"
-                            : st.isWorkingToday
-                            ? `Shift ${st.shiftStart}–${st.shiftEnd}${st.breakStart ? ` (Break ${st.breakStart}–${st.breakEnd})` : ""}`
-                            : "Off Today"}
-                        </p>
+                  {staffAvailability.map((st) => {
+                    const util = st.utilizationPct ?? 0;
+                    const barColor = st.hasConflict || util >= 95
+                      ? "bg-rose-500"
+                      : util >= 75
+                      ? "bg-amber-500"
+                      : "bg-indigo-500";
+                    return (
+                      <div
+                        key={st.id}
+                        className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold truncate">{st.name}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {st.onLeave
+                                ? "On Approved Leave"
+                                : st.isWorkingToday
+                                ? `Shift ${st.shiftStart}–${st.shiftEnd}${st.breakStart ? ` (Break ${st.breakStart}–${st.breakEnd})` : ""}`
+                                : "Off Today"}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 ml-2">
+                            <span
+                              className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full ${
+                                st.hasConflict
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+                                  : st.isWorkingToday
+                                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                  : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                              }`}
+                            >
+                              {st.todayBookingsCount} booked · {util}%
+                            </span>
+                          </div>
+                        </div>
+                        {st.isWorkingToday && !st.onLeave && (
+                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${barColor}`}
+                              style={{ width: `${Math.min(100, util)}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
-                      <div className="text-right shrink-0 ml-2">
-                        <span
-                          className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full ${
-                            st.hasConflict
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
-                              : st.isWorkingToday
-                              ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                              : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {st.todayBookingsCount} booked
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1098,6 +1307,57 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
               </div>
             )}
 
+            {/* Payment Collection & Pay Link */}
+            {selectedBooking.outstandingAmount > 0 && !["CANCELLED", "REJECTED", "EXPIRED"].includes(selectedBooking.status) && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold">
+                    Outstanding Balance: {formatCurrency(selectedBooking.outstandingAmount, currency)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={creatingPayLink}
+                    onClick={() => handleCreatePayLink(selectedBooking)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-50"
+                  >
+                    <LinkIcon className="w-3.5 h-3.5" />
+                    {creatingPayLink ? "Generating..." : "Send Pay Link"}
+                  </button>
+                  <Link
+                    href={`/admin/${slug}/service-pos`}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition"
+                  >
+                    <CreditCardIcon className="w-3.5 h-3.5" />
+                    Collect in POS
+                  </Link>
+                </div>
+                {payLinkResult?.payUrl && (
+                  <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                    <p className="font-semibold text-emerald-800 dark:text-emerald-300">Payment Link Ready:</p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        value={payLinkResult.payUrl}
+                        className="flex-1 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(payLinkResult.payUrl);
+                          setFeedback({ type: "success", text: "Pay link copied to clipboard." });
+                        }}
+                        className="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Reschedule Controls */}
             {!["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(selectedBooking.status) && (
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
@@ -1157,6 +1417,215 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick-Book / Walk-In Slide-Over Drawer */}
+      {showQuickBook && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-book-title"
+        >
+          <div className="bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 w-full max-w-md h-full overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 id="quick-book-title" className="text-lg font-bold">
+                  Quick Book / Walk-In
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Real-time slot availability &amp; conflict protection
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuickBook(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                aria-label="Close Quick Book"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickBookSubmit} className="space-y-3.5 text-sm">
+              {companyId && (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    Existing Customer Lookup
+                  </label>
+                  <POSCustomerSelector
+                    companyId={companyId}
+                    selectedCustomer={selectedCustomer}
+                    onSelectCustomer={handleSelectQuickCustomer}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Customer Name *</label>
+                <input
+                  required
+                  value={quickForm.customerName}
+                  onChange={(e) => setQuickForm((p) => ({ ...p, customerName: e.target.value }))}
+                  placeholder="Full name"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Phone *</label>
+                  <input
+                    required
+                    value={quickForm.customerPhone}
+                    onChange={(e) => setQuickForm((p) => ({ ...p, customerPhone: e.target.value }))}
+                    placeholder="07..."
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={quickForm.customerEmail}
+                    onChange={(e) => setQuickForm((p) => ({ ...p, customerEmail: e.target.value }))}
+                    placeholder="Optional"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Service</label>
+                <select
+                  value={quickForm.serviceId}
+                  onChange={(e) => setQuickForm((p) => ({ ...p, serviceId: e.target.value }))}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                >
+                  <option value="">General Service</option>
+                  {servicesList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({formatCurrency(s.price, currency)} · {s.durationMinutes}m)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Assigned Staff</label>
+                <select
+                  value={quickForm.staffId}
+                  onChange={(e) => setQuickForm((p) => ({ ...p, staffId: e.target.value }))}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                >
+                  <option value="">Any Available Staff</option>
+                  {staffAvailability.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name} ({st.jobTitle})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={quickForm.bookingDate}
+                    onChange={(e) => setQuickForm((p) => ({ ...p, bookingDate: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Start Time *</label>
+                  <input
+                    type="time"
+                    required
+                    value={quickForm.startTime}
+                    onChange={(e) => setQuickForm((p) => ({ ...p, startTime: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                </div>
+              </div>
+
+              {/* Live Open Slots */}
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                  Live Open Slots for {quickForm.bookingDate}
+                </span>
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                  {quickSlots
+                    .filter((s) => s.available)
+                    .slice(0, 12)
+                    .map((s) => (
+                      <button
+                        key={`${s.startTime}-${s.staffId || "any"}`}
+                        type="button"
+                        onClick={() =>
+                          setQuickForm((p) => ({
+                            ...p,
+                            startTime: s.startTime,
+                            staffId: s.staffId || p.staffId,
+                          }))
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                          quickForm.startTime === s.startTime
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-400"
+                        }`}
+                      >
+                        {s.startTime}
+                      </button>
+                    ))}
+                  {quickSlots.filter((s) => s.available).length === 0 && (
+                    <span className="text-[11px] text-slate-400">
+                      No open slots detected (manual override still checked on save).
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={quickForm.notes}
+                  onChange={(e) => setQuickForm((p) => ({ ...p, notes: e.target.value }))}
+                  placeholder="Optional customer instructions or internal note"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={quickForm.isWalkIn}
+                  onChange={(e) => setQuickForm((p) => ({ ...p, isWalkIn: e.target.checked }))}
+                />
+                Walk-in customer (skip manual approval)
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowQuickBook(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickBookSaving}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:opacity-50"
+                >
+                  {quickBookSaving ? "Scheduling..." : "Confirm Booking"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

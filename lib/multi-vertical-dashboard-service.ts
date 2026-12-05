@@ -4658,7 +4658,7 @@ export async function getBookingDashboardData(
     recentServiceBookings,
     legacyClientsCount,
     consumerCount,
-    activeServicesCount,
+    activeServicesList,
     staffProfiles,
     todayStaffSchedules,
     todayApprovedLeaves,
@@ -4696,8 +4696,13 @@ export async function getBookingDashboardData(
     prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
     prisma.marketplaceListings
-      .count({ where: { companyId, itemType: "SERVICE", status: "ACTIVE" } })
-      .catch(() => 0),
+      .findMany({
+        where: { companyId, itemType: "SERVICE", status: "ACTIVE", isAvailable: true },
+        select: { id: true, name: true, sellingPrice: true, finalPrice: true, hourlyRate: true, duration: true },
+        orderBy: { name: "asc" },
+        take: 100,
+      })
+      .catch(() => []),
     prisma.staffProfile
       .findMany({
         where: { companyId, employmentStatus: "ACTIVE" },
@@ -4895,11 +4900,28 @@ export async function getBookingDashboardData(
     };
   });
 
+  const activeServicesCount = activeServicesList.length;
+
   const formatBookingRow = (b: any) => {
     const fin = getReconciledPayment(b);
+    const auditArr: any[] = Array.isArray(b.auditHistory) ? b.auditHistory : [];
+    const reminderSent = auditArr.some(
+      (e) => typeof e?.reason === "string" && e.reason.startsWith("REMINDER_SENT_")
+    );
+    const reminderFailed = auditArr.some(
+      (e) => typeof e?.reason === "string" && e.reason.startsWith("REMINDER_FAILED_")
+    );
+    const reminderStatus: "SENT" | "FAILED" | "PENDING" = reminderSent
+      ? "SENT"
+      : reminderFailed
+      ? "FAILED"
+      : "PENDING";
+
     return {
       id: b.id,
       bookingReference: b.bookingReference || b.id.slice(-6).toUpperCase(),
+      orderId: b.orderId || null,
+      marketplaceListingId: b.marketplaceListingId || null,
       customerName: b.customerName || "Unknown Client",
       customerPhone: b.customerPhone || "",
       customerEmail: b.customerEmail || "",
@@ -4920,6 +4942,7 @@ export async function getBookingDashboardData(
       channel: b.channel || "WEBSITE",
       isWalkIn: Boolean(b.isWalkIn),
       hasConflict: todayConflictIds.has(b.id),
+      reminderStatus,
     };
   };
 
@@ -4935,24 +4958,52 @@ export async function getBookingDashboardData(
     const onLeave = leaveSet.has(st.id);
     const isWorkingToday = onLeave ? false : sched ? Boolean(sched.isWorking) : true;
     const hasConflict = assignedToday.some((b) => todayConflictIds.has(b.id));
+
+    const shiftStart = sched?.startTime || "09:00";
+    const shiftEnd = sched?.endTime || "18:00";
+    const breakStart = sched?.breakStart || null;
+    const breakEnd = sched?.breakEnd || null;
+
+    const bookedMinutes = assignedToday.reduce(
+      (sum: number, b: any) => sum + (Number(b.durationMinutes) || 30),
+      0
+    );
+    const breakMinutes =
+      breakStart && breakEnd ? Math.max(0, toMinutes(breakEnd) - toMinutes(breakStart)) : 0;
+    const shiftMinutes = isWorkingToday
+      ? Math.max(0, toMinutes(shiftEnd) - toMinutes(shiftStart) - breakMinutes)
+      : 0;
+    const utilizationPct =
+      shiftMinutes > 0 ? Math.min(100, Math.round((bookedMinutes / shiftMinutes) * 100)) : 0;
+
     return {
       id: st.id,
       name: st.user?.name || st.jobTitle || "Staff Member",
       jobTitle: st.jobTitle || "Specialist",
       isWorkingToday,
       onLeave,
-      shiftStart: sched?.startTime || "09:00",
-      shiftEnd: sched?.endTime || "18:00",
-      breakStart: sched?.breakStart || null,
-      breakEnd: sched?.breakEnd || null,
+      shiftStart,
+      shiftEnd,
+      breakStart,
+      breakEnd,
       todayBookingsCount: assignedToday.length,
+      bookedMinutes,
+      shiftMinutes,
+      utilizationPct,
       hasConflict,
     };
   });
 
   return {
+    companyId,
     range,
     currency,
+    services: activeServicesList.map((s: any) => ({
+      id: s.id,
+      name: s.name || "Service",
+      price: Number(s.finalPrice || s.sellingPrice || s.hourlyRate || 0),
+      durationMinutes: Number(s.duration) || 60,
+    })),
     stats: {
       // Legacy compatible keys
       upcomingBookings: upcomingBookings.length,

@@ -340,6 +340,72 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
     setUnifiedItems(combined);
   }, [initialAppointments, initialOrderItems]);
 
+  // Handle drag-and-drop rescheduling on FullCalendar
+  const handleEventDrop = async (info: any) => {
+    const originalItem = info.event?.extendedProps?.originalItem as UnifiedItem | undefined;
+    if (!originalItem || !("service" in originalItem)) {
+      info.revert();
+      toast.error("Only service appointments can be rescheduled via drag-and-drop.");
+      return;
+    }
+
+    const rawStatus = (originalItem.rawStatus || "").toUpperCase();
+    if (["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(rawStatus)) {
+      info.revert();
+      toast.error("Completed or cancelled appointments cannot be rescheduled.");
+      return;
+    }
+
+    const startDt: Date | null = info.event.start;
+    if (!startDt) {
+      info.revert();
+      return;
+    }
+
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const newDate = `${startDt.getFullYear()}-${pad(startDt.getMonth() + 1)}-${pad(startDt.getDate())}`;
+    const originalStart = String(originalItem.timeSlot || "09:00").split(/\s*-\s*/)[0].trim();
+    const newStartTime = info.event.allDay
+      ? originalStart
+      : `${pad(startDt.getHours())}:${pad(startDt.getMinutes())}`;
+
+    try {
+      const targetStatus = rawStatus || "CONFIRMED";
+      const res = await fetch("/api/services/bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId: originalItem.id,
+          status: targetStatus,
+          newDate,
+          newStartTime,
+          reason: "Rescheduled via calendar drag-and-drop",
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        throw new Error(json.error || "Slot conflict or invalid reschedule");
+      }
+
+      const updatedBooking = json.data;
+      setUnifiedItems((prev) =>
+        prev.map((item) =>
+          item.id === originalItem.id && "service" in item
+            ? {
+                ...item,
+                date: newDate,
+                timeSlot: `${newStartTime}${updatedBooking?.endTime ? ` - ${updatedBooking.endTime}` : ""}`,
+              }
+            : item
+        )
+      );
+      toast.success(`Rescheduled "${originalItem.service}" to ${newDate} at ${newStartTime}`);
+    } catch (err: any) {
+      info.revert();
+      toast.error(err?.message || "Could not reschedule — slot reverted");
+    }
+  };
+
   // Memoize events for FullCalendar to prevent unnecessary re-renders
   const fullCalendarEvents = useMemo(() => {
     return mapToFullCalendarEvents(unifiedItems, primaryColor, secondaryColor, textColor);
@@ -679,6 +745,9 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
               right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
             }}
             initialView="dayGridMonth"
+            editable={true}
+            eventDurationEditable={false}
+            eventDrop={handleEventDrop}
             events={fullCalendarEvents}
             eventColor={primaryColor} // Default event color, can be overridden by individual event properties
             eventTextColor={textColor}

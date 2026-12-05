@@ -264,12 +264,18 @@ export const PATCH = withApiHandler(
 
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
     } catch (error: any) {
+      if (error instanceof SlotConflictError) {
+        return NextResponse.json(
+          { success: false, error: error?.message || "Time slot conflict" },
+          { status: 409 }
+        );
+      }
       if (error instanceof StateTransitionError) {
         const transMsg = error?.message || "Invalid state transition";
         return NextResponse.json({ success: false, error: transMsg }, { status: 400 });
       }
       return NextResponse.json(
-        { success: false, error: "Failed to update booking" },
+        { success: false, error: error?.message || "Failed to update booking" },
         { status: 404 }
       );
     }

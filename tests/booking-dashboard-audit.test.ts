@@ -12,6 +12,7 @@
 import assert from "node:assert";
 import prisma from "../server/db/prismadb";
 import { getBookingDashboardData } from "../lib/multi-vertical-dashboard-service";
+import { transitionServiceBookingStatus, SlotConflictError } from "../lib/services/serviceLifecycle";
 
 async function run() {
   const today = new Date();
@@ -52,6 +53,7 @@ async function run() {
       },
       channel: "WEBSITE",
       isWalkIn: false,
+      auditHistory: [{ reason: "REMINDER_SENT_24H", timestamp: todayUtcMidnight.toISOString() }],
       createdAt: todayUtcMidnight,
     },
     // 2. Today, CONFIRMED, overlapping with #1 on staffA -> conflict! Unpaid (outstanding 500)
@@ -161,7 +163,12 @@ async function run() {
   };
   (prisma as any).client = { count: async () => 3 };
   (prisma as any).consumer = { count: async () => 12 };
-  (prisma as any).marketplaceListings = { count: async () => 4 };
+  (prisma as any).marketplaceListings = {
+    count: async () => 4,
+    findMany: async () => [
+      { id: "svc1", name: "Haircut", sellingPrice: 1000, finalPrice: 1000, hourlyRate: 0, duration: "60" },
+    ],
+  };
   (prisma as any).staffProfile = {
     findMany: async () => [
       { id: staffA, jobTitle: "Stylist", user: { name: "Jane" } },
@@ -206,8 +213,44 @@ async function run() {
   const mark = result.staffAvailability.find((s) => s.id === staffB);
   assert.strictEqual(jane?.isWorkingToday, true);
   assert.strictEqual(jane?.hasConflict, true);
+  assert.strictEqual(jane?.bookedMinutes, 90, "Jane bookedMinutes today should be 60 + 30 = 90");
+  assert.strictEqual(jane?.shiftMinutes, 480, "Jane shiftMinutes (09:00-18:00 minus 1h break) = 480");
+  assert.strictEqual(jane?.utilizationPct, 19, "Jane utilizationPct should be round(90/480*100) = 19");
   assert.strictEqual(mark?.onLeave, true);
   assert.strictEqual(mark?.isWorkingToday, false);
+  assert.strictEqual(mark?.utilizationPct, 0);
+
+  // Reminder status derived from auditHistory
+  assert.strictEqual(bk101?.reminderStatus, "SENT");
+  assert.strictEqual(bk103?.reminderStatus, "PENDING");
+
+  // Conflict-safe rescheduling check
+  (prisma as any).serviceBooking = {
+    findFirst: async () => mockBookings[2], // BK-103 (staffB, 14:00)
+    findMany: async () => [
+      { id: "other-booking", startTime: "10:00", endTime: "11:00", bufferTimeMinutes: 0 },
+    ],
+  };
+  (prisma as any).staffLeave = { findFirst: async () => null };
+  (prisma as any).staffSchedule = { findFirst: async () => null };
+
+  let caughtConflict = false;
+  try {
+    await transitionServiceBookingStatus({
+      bookingId: mockBookings[2].id,
+      companyId,
+      toStatus: "CONFIRMED",
+      actorId: "admin-1",
+      actorRole: "ADMIN",
+      newDate: todayUtcMidnight.toISOString().split("T")[0],
+      newStartTime: "10:15", // overlaps 10:00-11:00
+    });
+  } catch (err) {
+    if (err instanceof SlotConflictError) {
+      caughtConflict = true;
+    }
+  }
+  assert.strictEqual(caughtConflict, true, "Rescheduling into an occupied slot must throw SlotConflictError");
 
   // Conversion rate: (2 confirmed + 1 completed) / 5 = 60%
   assert.strictEqual(result.stats.conversionRate, 60);
@@ -215,6 +258,7 @@ async function run() {
   assert.strictEqual(result.stats.completionRate, 50);
 
   console.log("PASS: All booking dashboard audit assertions passed!");
+  process.exit(0);
 }
 
 run().catch((err) => {
