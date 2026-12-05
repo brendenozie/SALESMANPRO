@@ -220,6 +220,7 @@ export const PATCH = withApiHandler(
       newDate,
       newStartTime,
       reason,
+      slug,
     } = body;
 
     const reference = String(bookingReference || ref || "").trim();
@@ -320,31 +321,17 @@ export const PATCH = withApiHandler(
         );
       }
 
-      const startMin = timeStringToMinutes(newStartTime);
-      const endTime = minutesToTimeString(startMin + (booking.durationMinutes || 60));
-      const targetBookingDate = new Date(`${newDate}T00:00:00.000Z`);
       const nextStatus = policies.confirmationMode === "MANUAL" ? "RESCHEDULE_REQUESTED" : "CONFIRMED";
-      const prevBookingHistory = Array.isArray(booking.auditHistory) ? (booking.auditHistory as any[]) : [];
 
-      const updated = await prisma.serviceBooking.update({
-        where: { id: booking.id },
-        data: {
-          bookingDate: targetBookingDate,
-          startTime: newStartTime,
-          endTime,
-          status: nextStatus,
-          auditHistory: [
-            ...prevBookingHistory,
-            {
-              actorId: booking.customerName || "CUSTOMER",
-              actorRole: "CUSTOMER",
-              fromStatus: booking.status,
-              toStatus: nextStatus,
-              reason: `Rescheduled by customer to ${newDate} ${newStartTime}`,
-              timestamp: new Date().toISOString(),
-            },
-          ],
-        },
+      const updated = await transitionServiceBookingStatus({
+        bookingId: booking.id,
+        companyId: booking.companyId,
+        toStatus: nextStatus,
+        actorId: booking.customerName || "CUSTOMER",
+        actorRole: "CUSTOMER",
+        newDate,
+        newStartTime,
+        reason: `Rescheduled by customer to ${newDate} ${newStartTime}`,
       });
 
       return NextResponse.json({

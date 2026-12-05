@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CalendarDaysIcon, ClockIcon, CheckIcon } from "@heroicons/react/24/outline";
 
@@ -119,6 +120,26 @@ export default function AdminStaffSchedulesPage() {
     );
   };
 
+  const handleCopyMondayToWeekdays = () => {
+    const monday = shifts.find((s) => s.dayOfWeek === 1);
+    if (!monday) return;
+    setShifts((prev) =>
+      prev.map((row) =>
+        row.dayOfWeek >= 2 && row.dayOfWeek <= 5
+          ? {
+              ...row,
+              isWorking: monday.isWorking,
+              startTime: monday.startTime,
+              endTime: monday.endTime,
+              breakStart: monday.breakStart,
+              breakEnd: monday.breakEnd,
+            }
+          : row
+      )
+    );
+    setMessage("Copied Monday's shift & break hours to Tuesday–Friday. Click Save to persist.");
+  };
+
   const handleSave = async () => {
     if (!staffId) {
       setError("Please select a staff member first.");
@@ -185,22 +206,40 @@ export default function AdminStaffSchedulesPage() {
         </div>
       )}
 
-      <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center gap-4">
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          Staff Member:
-        </label>
-        <select
-          value={staffId}
-          onChange={(e) => handleStaffChange(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm min-w-[240px]"
-        >
-          {staffList.length === 0 && <option value="">No staff profiles found</option>}
-          {staffList.map((st) => (
-            <option key={st.id} value={st.id}>
-              {st.name || st.email} ({st.role || "STAFF"})
-            </option>
-          ))}
-        </select>
+      <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Staff Member:
+          </label>
+          <select
+            value={staffId}
+            onChange={(e) => handleStaffChange(e.target.value)}
+            className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm min-w-[240px]"
+          >
+            {staffList.length === 0 && <option value="">No staff profiles found</option>}
+            {staffList.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name || st.email} ({st.role || "STAFF"})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleCopyMondayToWeekdays}
+            className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition"
+          >
+            Copy Monday to Tue–Fri
+          </button>
+          <Link
+            href={`/admin/${slug}/staff-leave-management`}
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
+          >
+            Manage Staff Leave &rarr;
+          </Link>
+        </div>
       </div>
 
       {loading ? (

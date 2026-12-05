@@ -56,6 +56,8 @@ export interface AppointmentItem {
   client: Client;
   status: "Scheduled" | "Completed" | "Cancelled";
   rawStatus?: string;
+  staffName?: string;
+  paymentStatus?: string;
   notes?: string;
 }
 
@@ -122,6 +124,10 @@ export default function AdminAppointmentsClient({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<"ALL" | "APPOINTMENT" | "ORDER">("ALL");
+  const [dateFilter, setDateFilter] = useState("");
+  const [staffFilter, setStaffFilter] = useState("ALL");
+  const [serviceFilter, setServiceFilter] = useState("ALL");
+  const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -313,16 +319,49 @@ export default function AdminAppointmentsClient({
     }
   };
 
+  const uniqueStaff = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (item?.type === "Appointment" && (item as AppointmentItem).staffName) {
+        set.add((item as AppointmentItem).staffName!);
+      }
+    }
+    return Array.from(set).sort();
+  }, [items]);
+
+  const uniqueServices = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (item?.type === "Appointment" && (item as AppointmentItem).service) {
+        set.add((item as AppointmentItem).service);
+      }
+    }
+    return Array.from(set).sort();
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const query = searchTerm.toLowerCase().trim();
     return items.filter(item => {
       if (!item) return false;
       const itemType = (item.type || "").toUpperCase();
       const matchesType = filterType === "ALL" || itemType === filterType;
+      if (!matchesType) return false;
 
       const isOrder = item.type === "Order";
       const orderItem = item as OrderItem;
       const aptItem = item as AppointmentItem;
+
+      if (dateFilter && item.date !== dateFilter) return false;
+      if (staffFilter !== "ALL") {
+        if (isOrder || (aptItem.staffName || "Unassigned") !== staffFilter) return false;
+      }
+      if (serviceFilter !== "ALL") {
+        if (isOrder || aptItem.service !== serviceFilter) return false;
+      }
+      if (paymentFilter !== "ALL") {
+        if (isOrder) return false;
+        if ((aptItem.paymentStatus || "PENDING").toUpperCase() !== paymentFilter) return false;
+      }
 
       const title = isOrder
         ? (orderItem?.marketplaceListing?.title || orderItem?.marketplaceListing?.name || orderItem?.name || "Product Order")
@@ -332,14 +371,34 @@ export default function AdminAppointmentsClient({
       const clientPhone = isOrder ? (orderItem?.consumer?.phone || orderItem?.phone || "") : (aptItem?.client?.phone || "");
       const itemIdStr = String(item.id || "").toLowerCase();
 
-      return matchesType && (!query ||
+      return !query ||
         title.toLowerCase().includes(query) ||
         clientName.toLowerCase().includes(query) ||
         String(clientPhone).includes(query) ||
-        itemIdStr.includes(query)
-      );
+        itemIdStr.includes(query);
     });
-  }, [items, searchTerm, filterType]);
+  }, [items, searchTerm, filterType, dateFilter, staffFilter, serviceFilter, paymentFilter]);
+
+  const handleExportCsv = useCallback(() => {
+    const headers = ["ID", "Type", "Service / Item", "Date", "Time Slot", "Client", "Phone", "Staff", "Status", "Payment Status"];
+    const escapeCsv = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filteredItems.map((item) => {
+      if (item.type === "Appointment") {
+        const a = item as AppointmentItem;
+        return [a.id, "Appointment", a.service, a.date, a.timeSlot, a.client?.name, a.client?.phone, a.staffName || "", a.rawStatus || a.status, a.paymentStatus || "PENDING"].map(escapeCsv).join(",");
+      }
+      const o = item as OrderItem;
+      return [o.id, "Order", o.marketplaceListing?.name || o.name || "Order", o.date || "", o.timeSlot || "", o.consumer?.name || o.name || "", o.consumer?.phone || "", "", o.status, ""].map(escapeCsv).join(",");
+    });
+    const csv = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `appointments-export-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [filteredItems]);
 
   const handleCycleStatus = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -456,44 +515,111 @@ export default function AdminAppointmentsClient({
         </header>
 
         {/* Action Controls Panel */}
-        <section className="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 bg-white/40 dark:bg-slate-900/20 backdrop-blur-md p-2 rounded-xl border border-slate-200/60 dark:border-slate-800/40">
-          <div className="relative w-full sm:w-80 group">
-            <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
-            <input
-              type="text"
-              placeholder="Search customers, listings, reference IDs..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-slate-900 dark:text-slate-100 placeholder-slate-400"
-            />
+        <section className="flex flex-col gap-3 shrink-0 bg-white/40 dark:bg-slate-900/20 backdrop-blur-md p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800/40">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="relative w-full sm:w-80 group">
+              <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
+              <input
+                type="text"
+                placeholder="Search customers, listings, reference IDs..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 text-sm bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-slate-900 dark:text-slate-100 placeholder-slate-400"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
+              <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
+                {(["ALL", "APPOINTMENT", "ORDER"] as const).map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => setFilterType(type)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filterType === type
+                        ? "bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                      }`}
+                  >
+                    {type === "ALL" ? "All Activity" : type === "APPOINTMENT" ? "Appointments" : "Orders"}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition"
+              >
+                Export CSV ({filteredItems.length})
+              </button>
+
+              <div className="w-px h-6 bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+
+              <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
+                <button onClick={() => setViewMode("GRID")} className={`p-1.5 rounded-lg transition-all ${viewMode === "GRID" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
+                  <Squares2X2Icon className="w-4.5 h-4.5" />
+                </button>
+                <button onClick={() => setViewMode("LIST")} className={`p-1.5 rounded-lg transition-all ${viewMode === "LIST" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
+                  <ListBulletIcon className="w-4.5 h-4.5" />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-            <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
-              {(["ALL", "APPOINTMENT", "ORDER"] as const).map((type) => (
-                <button
-                  key={type}
-                  onClick={() => setFilterType(type)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filterType === type
-                      ? "bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white"
-                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                    }`}
-                >
-                  {type === "ALL" ? "All Activity" : type === "APPOINTMENT" ? "Appointments" : "Orders"}
-                </button>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter by date"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+            />
+            <select
+              value={staffFilter}
+              onChange={(e) => setStaffFilter(e.target.value)}
+              aria-label="Filter by staff"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+            >
+              <option value="ALL">All Staff</option>
+              {uniqueStaff.map((s) => (
+                <option key={s} value={s}>{s}</option>
               ))}
-            </div>
-
-            <div className="w-px h-6 bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-
-            <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
-              <button onClick={() => setViewMode("GRID")} className={`p-1.5 rounded-lg transition-all ${viewMode === "GRID" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
-                <Squares2X2Icon className="w-4.5 h-4.5" />
+            </select>
+            <select
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+              aria-label="Filter by service"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+            >
+              <option value="ALL">All Services</option>
+              {uniqueServices.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            <select
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              aria-label="Filter by payment status"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+            >
+              <option value="ALL">All Payments</option>
+              <option value="COMPLETED">Paid</option>
+              <option value="PENDING">Pending / Unpaid</option>
+              <option value="REFUNDED">Refunded</option>
+            </select>
+            {(dateFilter || staffFilter !== "ALL" || serviceFilter !== "ALL" || paymentFilter !== "ALL") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFilter("");
+                  setStaffFilter("ALL");
+                  setServiceFilter("ALL");
+                  setPaymentFilter("ALL");
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+              >
+                Clear Filters
               </button>
-              <button onClick={() => setViewMode("LIST")} className={`p-1.5 rounded-lg transition-all ${viewMode === "LIST" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
-                <ListBulletIcon className="w-4.5 h-4.5" />
-              </button>
-            </div>
+            )}
           </div>
         </section>
 

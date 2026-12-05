@@ -607,6 +607,45 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
     { label: "Notifications", href: `/admin/${slug}/notifications`, icon: BellAlertIcon },
   ];
 
+  const handleExportOperationsCsv = useCallback(() => {
+    const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines: string[] = [
+      ["SalesmanPro Booking Operations Report", `Range: ${range}`, `Generated: ${new Date().toISOString()}`].map(esc).join(","),
+      "",
+      ["KPI", "Value"].map(esc).join(","),
+      ["Total Bookings", stats.totalBookings ?? 0].map(esc).join(","),
+      ["Today's Bookings", stats.todayBookings ?? 0].map(esc).join(","),
+      ["Pending Requests", stats.pendingRequests ?? 0].map(esc).join(","),
+      ["Confirmed Active", stats.confirmedBookings ?? 0].map(esc).join(","),
+      ["Completed", stats.completedAppointments ?? stats.completedSessions ?? 0].map(esc).join(","),
+      ["Cancelled", stats.cancelledBookings ?? 0].map(esc).join(","),
+      ["No-Shows", stats.noShows ?? 0].map(esc).join(","),
+      ["Conversion Rate (%)", stats.conversionRate ?? 0].map(esc).join(","),
+      ["Completion Rate (%)", stats.completionRate ?? 0].map(esc).join(","),
+      [`Reconciled Revenue (${currency})`, stats.bookingRevenue ?? 0].map(esc).join(","),
+      [`Outstanding Balances (${currency})`, stats.outstandingPayments ?? 0].map(esc).join(","),
+      [`Refunded (${currency})`, stats.refundedAmount ?? 0].map(esc).join(","),
+      [`Average Booking Value (${currency})`, stats.averageBookingValue ?? 0].map(esc).join(","),
+      "",
+      ["Top Services", "Bookings", `Reconciled Revenue (${currency})`].map(esc).join(","),
+      ...topServices.map((s) => [s.name, s.count, s.revenue].map(esc).join(",")),
+      "",
+      ["Staff Availability Today", "Job Title", "Working Today", "On Leave", "Bookings", "Booked Minutes", "Shift Minutes", "Utilization (%)"].map(esc).join(","),
+      ...staffAvailability.map((st) =>
+        [st.name, st.jobTitle, st.isWorkingToday ? "Yes" : "No", st.onLeave ? "Yes" : "No", st.todayBookingsCount, st.bookedMinutes ?? 0, st.shiftMinutes ?? 0, st.utilizationPct ?? 0]
+          .map(esc)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `booking-operations-${range}-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [range, stats, currency, topServices, staffAvailability]);
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -626,7 +665,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
             <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-1">
               {(["7d", "30d", "90d"] as const).map((r) => (
                 <button
@@ -664,6 +703,22 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                 Quick Book
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleExportOperationsCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition"
+            >
+              Export CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition"
+            >
+              Print / PDF
+            </button>
 
             <Link
               href={`/admin/${slug}/calendar`}

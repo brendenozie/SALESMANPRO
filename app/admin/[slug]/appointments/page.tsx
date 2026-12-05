@@ -100,6 +100,8 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
         },
         status: normalizedStatus,
         rawStatus: b.status,
+        staffName: staffLabel || "Unassigned",
+        paymentStatus: b.paymentStatus || "PENDING",
         notes: [
           b.bookingReference ? `Ref: ${b.bookingReference}` : "",
           staffLabel ? `Staff: ${staffLabel}` : "",
