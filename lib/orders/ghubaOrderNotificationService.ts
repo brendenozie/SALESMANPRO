@@ -149,11 +149,11 @@ export class GhubaOrderNotificationService {
       await NotificationService.publishEvent({
         title: notificationTitle,
         message: notificationMessage,
-        eventType: "GHUBA_STORE_ORDER_RECEIVED",
+        eventType: "ORDER_CREATED",
         severity: triggerCondition === "VERIFIED_PAID" ? "INFO" : "WARNING",
         companyId: storeCompanyId,
         actionUrl: `/admin/${storeSlug}/customerorders?orderId=${order.id}&tab=ghuba`,
-        resourceType: "ghuba_order",
+        resourceType: "order",
         resourceId: order.id,
         recipientPolicy: {
           type: "STORE_ADMINS",

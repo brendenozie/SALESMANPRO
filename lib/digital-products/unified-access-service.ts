@@ -64,7 +64,7 @@ async function resolveOrCreateConsumer(params: {
 
   if (email) {
     const byEmail = await prisma.consumer.findFirst({
-      where: { companyId: params.companyId, email: { equals: email, mode: "insensitive" } },
+      where: { companyId: params.companyId, user: { email: { equals: email, mode: "insensitive" } } },
       select: { id: true },
     });
     if (byEmail) return byEmail.id;

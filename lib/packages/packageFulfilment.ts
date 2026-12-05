@@ -426,21 +426,25 @@ export async function activateCustomerPackagesForOrder(orderId: string, companyI
       // Fire-and-forget activation notification with voucher code & expiry
       import("@/lib/notifications/notificationService")
         .then(({ NotificationService }) =>
-          NotificationService.send({
+          NotificationService.publishEvent({
             companyId: targetCompanyId,
-            recipientId: created.userId || created.consumerId || undefined,
-            recipientEmail: created.customerEmail || undefined,
-            recipientPhone: created.customerPhone || undefined,
-            type: "ORDER_CONFIRMED" as any,
+            eventType: "ORDER_FULFILLED",
+            severity: "INFO",
+            resourceType: "order",
+            resourceId: order.id,
             title: `Package Activated: ${created.packageName}`,
             message: `Your package "${created.packageName}" is now active! Voucher: ${created.voucherCode}${created.expiresAt ? ` (Valid until ${new Date(created.expiresAt).toLocaleDateString()})` : ""}. Included: ${(created.entitlements || []).map((e: any) => `${e.totalUnits}x ${e.title}`).join(", ")}.`,
-            channels: ["IN_APP", "EMAIL", "WHATSAPP"] as any,
+            recipientPolicy: created.userId
+              ? { type: "SPECIFIC_USERS", userIds: [created.userId] }
+              : { type: "STORE_ADMINS" },
+            channels: ["IN_APP", "EMAIL", "WHATSAPP"],
+            idempotencyKey: `pkg_activated_${created.id}`,
             metadata: {
               customerPackageId: created.id,
               voucherCode: created.voucherCode,
               orderId: order.id,
             },
-          } as any),
+          }),
         )
         .catch(() => {});
     }
