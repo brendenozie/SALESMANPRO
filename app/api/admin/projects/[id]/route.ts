@@ -7,6 +7,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -26,27 +27,27 @@ interface ProjectUpdateData {
   endDate?: string | null;
   status?: ProjectStatus;
   budget?: number | null;
-  companyId?: string | null;
   mediaUrls?: string | null;
 }
 
 export const GET = withApiHandler(
-  async (request: Request, { params }: { params: { id: string } }) => {
-    const { id } = params;
+  async (_request: Request, context) => {
+    const { id } = context.params;
+    const companyId = context.companyId;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    if (!id) return formatResponse(false, null, "Project ID is required.", 400);
+    if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
 
-    const cacheKey = buildTenantCacheKey(id, "projects", {});
+    const cacheKey = buildTenantCacheKey(companyId, "projects", { id });
 
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) { }
 
-    const project = await prisma.project.findUnique({
-      where: { id },
+    const project = await prisma.project.findFirst({
+      where: { id, companyId },
       include: {
         tasks: true,
         events: true,
@@ -69,6 +70,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, project, "Project fetched successfully", 200);
   },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
 );
 
 export const PUT = withApiHandler(
@@ -77,14 +79,17 @@ export const PUT = withApiHandler(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    const companyId = context.companyId || context.user?.companyId;
-    if (!id)
-      return formatResponse(
-        false,
-        null,
-        "Project ID is required for update.",
-        400,
-      );
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE")) {
+      return formatResponse(false, null, "Forbidden: Insufficient permissions to update projects", 403);
+    }
+
+    const existing = await prisma.project.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) return formatResponse(false, null, "Project not found", 404);
 
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
@@ -108,17 +113,16 @@ export const PUT = withApiHandler(
       dataToUpdate.endDate = endDate ? new Date(endDate) : null;
     if (status !== undefined) dataToUpdate.status = status;
     if (budget !== undefined) dataToUpdate.budget = budget;
-    if ((body as any).companyId !== undefined) dataToUpdate.companyId = (body as any).companyId;
     if (mediaUrls != undefined) dataToUpdate.mediaUrls = mediaUrls;
 
     try {
       const updatedProject = await prisma.project.update({
-        where: { id },
+          where: { id },
         data: dataToUpdate,
       });
 
       try {
-        await cacheDel(`tenant:${id}:projects:*`);
+          await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
       } catch (e) { }
 
@@ -143,29 +147,32 @@ export const PUT = withApiHandler(
       throw error; // handled by withApiHandler
     }
   },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
 );
 
 export const DELETE = withApiHandler(
-  async (request: Request, { params }: { params: { id: string } }) => {
-    const { id } = params;
+  async (_request: Request, context) => {
+    const { id } = context.params;
+    const companyId = context.companyId;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    if (!id)
-      return formatResponse(
-        false,
-        null,
-        "Project ID is required for deletion.",
-        400,
-      );
+    if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE")) {
+      return formatResponse(false, null, "Forbidden: Insufficient permissions to delete projects", 403);
+    }
 
     try {
-      await prisma.project.delete({
-        where: { id },
+      const existing = await prisma.project.findFirst({
+        where: { id, companyId },
+        select: { id: true },
       });
+      if (!existing) return formatResponse(false, null, "Project not found", 404);
+
+      await prisma.project.delete({ where: { id: existing.id } });
 
       try {
-        await cacheDel(`tenant:${id}:projects:*`);
+        await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
       } catch (e) { }
       return formatResponse(true, null, "Project deleted successfully", 200);
@@ -176,6 +183,7 @@ export const DELETE = withApiHandler(
       throw error;
     }
   },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
 );
 
 export async function POST() {

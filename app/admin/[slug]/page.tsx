@@ -22,6 +22,7 @@ import HealthcareDashboardClient from '@/components/admin/HealthcareDashboardCli
 import MediaDashboardClient from '@/components/admin/MediaDashboardClient';
 import NonprofitDashboardClient from '@/components/admin/NonprofitDashboardClient';
 import PortfolioDashboardClient from '@/components/admin/PortfolioDashboardClient';
+import CompanyPortfolioDashboardClient from '@/components/admin/CompanyPortfolioDashboardClient';
 import RestaurantDashboardClient from '@/components/admin/RestaurantDashboardClient';
 import SaaSDashboardClient from '@/components/admin/SaaSDashboardClient';
 import TravelDashboardClient from '@/components/admin/TravelDashboardClient';
@@ -36,6 +37,7 @@ import PlaygroupDashboard from '@/components/admin/PlaygroupDashboard';
 import DriverShiftClientDashboard from '@/components/admin/DriverShiftClientDashboard';
 import StaffRoleDashboard from '@/components/admin/StaffRoleDashboard';
 import { getAuthorizedStores, resolveAuthorizationContext } from '@/lib/rbac';
+import { resolveAuthorizedCompany } from '@/lib/auth/tenantScope';
 import LogisticsDashboard from '@/components/admin/LogisticsDashboard';
 import BarbershopDashboardClient from '@/components/admin/BarbershopDashboardClient';
 import PropertyManagementDashboardClient from '@/components/admin/PropertyManagementDashboardClient';
@@ -173,7 +175,7 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'property management': PropertyManagementDashboardClient,
   'security': SecurityDashboardClient,
   'security services': SecurityDashboardClient,
-  'company portfolio': AurumCommoditiesDashboardClient,
+  'company portfolio': CompanyPortfolioDashboardClient,
   'public speaking': PublicSpeakingDashboardClient,
   'automotive store': AutomotiveStoreDashboardClient,
   'automotive-2': Automotive2DashboardClient,
@@ -458,6 +460,16 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
   try {
     const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+    const portfolioScope =
+      taxonomy.verticalKey === 'company-portfolio'
+        ? await resolveAuthorizedCompany(session.user as any, companyId)
+        : null;
+
+    if (taxonomy.verticalKey === 'company-portfolio' && (!portfolioScope?.authorized || !portfolioScope.companyId)) {
+      redirect('/dashboards');
+    }
+
+    const portfolioCompanyId = portfolioScope?.companyId || companyId;
     const categoryKey = taxonomy.categoryKey;
 
     const isPhysicalSchoolCategory = taxonomy.isPhysicalSchoolCategory;
@@ -719,7 +731,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       'salon-spa': BarbershopDashboardClient,
       'drycleaning': DrycleaningDashboardClient,
       'portfolio-personal-branding': PortfolioDashboardClient,
-      'company-portfolio': AurumCommoditiesDashboardClient,
+      'company-portfolio': CompanyPortfolioDashboardClient,
       'security-services': SecurityDashboardClient,
       'logistics': LogisticsDashboard,
       'delivery-logistics': LogisticsDashboard,
@@ -748,6 +760,34 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       };
 
       const loaderMap = new Map<React.ComponentType<any>, () => Promise<any>>([
+        [
+          CompanyPortfolioDashboardClient,
+          async () => {
+            const [projects, ongoingProjects, completedProjects, milestones, galleries, recentProjects] =
+              await Promise.all([
+                prisma.project.count({ where: { companyId: portfolioCompanyId } }),
+                prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ONGOING' } }),
+                prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
+                prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId } }),
+                prisma.gallery.count({ where: { companyId: portfolioCompanyId } }),
+                prisma.project.findMany({
+                  where: { companyId: portfolioCompanyId },
+                  take: 5,
+                  orderBy: { updatedAt: 'desc' },
+                  select: { id: true, name: true, status: true, updatedAt: true },
+                }),
+              ]);
+
+            return {
+              metrics: { projects, ongoingProjects, completedProjects, milestones, galleries },
+              recentProjects: recentProjects.map((project) => ({
+                ...project,
+                updatedAt: project.updatedAt.toISOString(),
+              })),
+              companyTagline: company?.tagline || null,
+            };
+          },
+        ],
         [BarbershopDashboardClient, () => getBarbershopDashboardData(companyId)],
         [PropertyManagementDashboardClient, () => getPropertyManagementDashboardData(companyId)],
         [DrycleaningDashboardClient, () => getDrycleaningDashboardData(companyId)],
@@ -852,7 +892,10 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
             dashboardCategoryData = await loader();
           } catch (loaderErr) {
             logError(`Dashboard loader failed for vertical "${taxonomy.verticalKey}" (${companyId})`, loaderErr);
-            dashboardCategoryData = null;
+            dashboardCategoryData =
+              SelectedDashboardComponent === CompanyPortfolioDashboardClient
+                ? { loadError: 'Portfolio information could not be loaded. Please try again later.' }
+                : null;
           }
         }
         return (

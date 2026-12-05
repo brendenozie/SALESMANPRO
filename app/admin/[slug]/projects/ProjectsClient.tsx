@@ -501,10 +501,13 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/projects`, { next: { revalidate: 60 } } as any);
+      const res = await fetch(`${apiBaseUrl}/admin/projects`);
       if (res.ok) {
-        const data = await res.json();
-        setProjectsData(data);
+        const response = await res.json();
+        if (!response.success || !Array.isArray(response.data)) {
+          throw new Error(response.message || "Projects response was invalid.");
+        }
+        setProjectsData(response.data);
         toast.success("Projects database synchronized! 🔄");
       } else {
         throw new Error(`Failed to fetch projects: ${res.statusText}`);

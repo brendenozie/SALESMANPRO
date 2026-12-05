@@ -1,136 +1,77 @@
-import { NextRequest } from "next/server";
-import prisma from "@/server/db/prismadb";
+import { z } from "zod";
 import { cacheDel } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-
-import { z } from "zod";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import prisma from "@/server/db/prismadb";
 
-const portalPayloadSchema = z.object({}).passthrough();
-/**
- * PATCH: Update existing term details
- */
-    export const PATCH = withApiHandler(
-      async (req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
-        try {
-          const parsedBody = await parseJsonBody(req, portalPayloadSchema);
-          if (!parsedBody.success) return parsedBody.response;
-          const { id } = await routeContext.params;
-          if (!isValidObjectId(id)) {
-            return formatResponse(false, null, "Invalid term ID", 400);
-          }
-          const companyId = context.companyId!;
-          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-          if (!parsed_body.success) return parsed_body.response;
-          const body = parsed_body.data as any;
+const updateSchema = z.object({
+  caption: z.string().nullable().optional(),
+  altText: z.string().nullable().optional(),
+  featured: z.boolean().optional(),
+});
 
-          const existing = await prisma.term.findFirst({
-            where: { id, companyId },
-            select: { id: true },
-          });
-          if (!existing) {
-            return formatResponse(false, null, "Term not found", 404);
-          }
+async function findTenantGalleryItem(id: string, companyId: string) {
+  const item = await prisma.galleryItem.findUnique({
+    where: { id },
+    select: { id: true, galleryId: true },
+  });
+  if (!item) return null;
 
-          const updatedTerm = await prisma.term.update({
-            where: { id },
-            data: {
-              name: body.name,
-              startDate: body.startDate ? new Date(body.startDate) : undefined,
-              endDate: body.endDate ? new Date(body.endDate) : undefined,
-              termNumber: body.termNumber ? parseInt(body.termNumber, 10) : undefined,
-            },
-          });
+  const gallery = await prisma.gallery.findFirst({
+    where: { id: item.galleryId, companyId },
+    select: { id: true },
+  });
+  return gallery ? item : null;
+}
 
-      await cacheDel(`tenant:${updatedTerm.companyId}:terms:*`);
-    await cacheDel(`admin:terms:*`);
+export const PATCH = withApiHandler(
+  async (request, context, routeContext: { params: Promise<{ id: string }> }) => {
+    const { id } = await routeContext.params;
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
+    if (!isValidObjectId(id)) return formatResponse(false, null, "Invalid item ID", 400);
 
-    return formatResponse(true, updatedTerm, "Term updated successfully", 200);
-  } catch (error: any) {
-    return formatResponse(false, null, "Update failed", 500);
-  }
-},
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+    const parsedBody = await parseJsonBody(request, updateSchema);
+    if (!parsedBody.success) return parsedBody.response;
+
+    const item = await findTenantGalleryItem(id, companyId);
+    if (!item) return formatResponse(false, null, "Gallery item not found", 404);
+
+    const updated = await prisma.galleryItem.update({
+      where: { id: item.id },
+      data: parsedBody.data,
+    });
+
+    try {
+      await cacheDel(`admin:galleries:${companyId}`);
+    } catch {}
+
+    return formatResponse(true, updated, "Gallery item updated", 200);
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
 );
 
-/**
- * PUT: Specific handler for Activating a Term
- * This ensures only one term is active per Academic Year
- */
-    export const PUT = withApiHandler(
-      async (req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
-        try {
-          const { id } = await routeContext.params;
-          if (!isValidObjectId(id)) {
-            return formatResponse(false, null, "Invalid term ID", 400);
-          }
-          const companyId = context.companyId!;
-          const { academicYearId } = parsedBody.data as any;
+export const PUT = PATCH;
 
-              const existing = await prisma.term.findFirst({
-                where: { id, companyId },
-                select: { id: true },
-              });
-              if(!existing) {
-                return formatResponse(false, null, "Term not found", 404);
-              }
+export const DELETE = withApiHandler(
+  async (_request, context, routeContext: { params: Promise<{ id: string }> }) => {
+    const { id } = await routeContext.params;
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
+    if (!isValidObjectId(id)) return formatResponse(false, null, "Invalid item ID", 400);
 
-                const activatedTerm = await prisma.$transaction(async (tx) => {
-                  await tx.term.updateMany({
-                    where: { academicYearId, companyId, isActive: true },
-                    data: { isActive: false },
-                  });
+    const item = await findTenantGalleryItem(id, companyId);
+    if (!item) return formatResponse(false, null, "Gallery item not found", 404);
 
-                  return await tx.term.update({
-                    where: { id },
-                    data: { isActive: true },
-                  });
-                });
+    await prisma.galleryItem.delete({ where: { id: item.id } });
 
-              await cacheDel(`tenant:${companyId}:terms:*`);
-              await cacheDel(`admin:terms:*`);
+    try {
+      await cacheDel(`admin:galleries:${companyId}`);
+    } catch {}
 
-      return formatResponse(true, activatedTerm, "Term activated successfully", 200);
-        } catch (error: any) {
-          return formatResponse(false, null, "Activation failed", 500);
-        }
-      },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
-    );
-
-    /**
-     * DELETE: Remove a term
-     */
-        export const DELETE = withApiHandler(
-          async (_req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
-            try {
-              const { id } = await routeContext.params;
-              if (!isValidObjectId(id)) {
-                return formatResponse(false, null, "Invalid term ID", 400);
-              }
-              const companyId = context.companyId!;
-
-              const existing = await prisma.term.findFirst({
-                where: { id, companyId },
-                select: { id: true },
-              });
-              if (!existing) {
-                return formatResponse(false, null, "Term not found", 404);
-              }
-
-      const term = await prisma.term.delete({
-            where: { id },
-          });
-
-        await cacheDel(`tenant:${term.companyId}:terms:*`);
-        await cacheDel(`admin:terms:*`);
-
-        return formatResponse(true, term, "Term deleted successfully", 200);
-      } catch (error: any) {
-        return formatResponse(false, null, "Delete failed", 500);
-      }
-    },
-    { requireAuth: true, requireTenant: true, requireRateLimit: true }
+    return formatResponse(true, null, "Gallery item deleted", 200);
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
 );

@@ -7,12 +7,16 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request) => {
+export const GET = withApiHandler(async (request, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Company ID required", 400);
+  }
+  if (requestedCompanyId && requestedCompanyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Tenant scope mismatch", 403);
   }
 
   const cacheKey = `admin:galleries:${companyId}`;
@@ -36,13 +40,16 @@ export const GET = withApiHandler(async (request) => {
   } catch {}
 
   return formatResponse(true, galleries, "Fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
 
 export const POST = withApiHandler(async (request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Tenant companyId is required", 400);
+  }
   const { title, description, type } = body;
 
   if (!title || !companyId) {
@@ -63,4 +70,4 @@ export const POST = withApiHandler(async (request, context) => {
   } catch {}
 
   return formatResponse(true, gallery, "Created", 201);
-});
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
