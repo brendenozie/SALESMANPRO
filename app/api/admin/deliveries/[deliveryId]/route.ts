@@ -4,6 +4,7 @@ import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { assertTenantAssignees, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -90,10 +91,48 @@ export const PATCH = withApiHandler(
       }
 
       // If status is transitioning, use the atomic lifecycle state machine
-      if (body.status && body.status !== existingDelivery.status) {
+      const nextStatus =
+        typeof body.status === "string" ? body.status.trim().toUpperCase() : undefined;
+      if (nextStatus && !(nextStatus in DeliveryStatus)) {
+        return json({ success: false, message: `Unknown delivery status: ${body.status}` }, 400);
+      }
+
+      // Validate & tenant-scope every attachable FK BEFORE any write
+      const objectIdOrEmpty = (v: unknown) => v === undefined || v === null || v === "" || isValidObjectId(String(v));
+      if (![body.riderId, body.vehicleId, body.routeId].every(objectIdOrEmpty)) {
+        return json({ success: false, message: "Invalid rider, vehicle or route ID" }, 400);
+      }
+      const guard = await assertTenantAssignees(companyId, {
+        riderId: body.riderId || null,
+        vehicleId: body.vehicleId || null,
+        routeId: body.routeId || null,
+      });
+      if (!guard.ok) {
+        return json({ success: false, message: guard.message }, guard.status);
+      }
+
+      const numericFields: Record<string, number> = {};
+      for (const key of ["packageValue", "deliveryFee", "weightKg"] as const) {
+        if (body[key] !== undefined) {
+          const n = Number(body[key]);
+          if (!Number.isFinite(n) || n < 0) {
+            return json({ success: false, message: `${key} must be a non-negative number` }, 400);
+          }
+          numericFields[key] = n;
+        }
+      }
+      let scheduledFor: Date | null | undefined;
+      if (body.scheduledFor !== undefined) {
+        scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
+        if (scheduledFor && Number.isNaN(scheduledFor.getTime())) {
+          return json({ success: false, message: "Invalid scheduledFor date" }, 400);
+        }
+      }
+
+      if (nextStatus && nextStatus !== existingDelivery.status) {
         await transitionDeliveryStatus({
           deliveryId,
-          nextStatus: body.status as DeliveryStatus,
+          nextStatus: nextStatus as DeliveryStatus,
           actorId: context.user!.id,
           actorName: context.user?.name || "Administrator",
           note: body.note || body.notes || `Status updated to ${body.status}`,
@@ -112,26 +151,15 @@ export const PATCH = withApiHandler(
       const updateData: any = {};
       if (body.riderId !== undefined) {
         updateData.riderId = body.riderId || null;
-        if (body.riderId) {
-          const rider = await prisma.user.findUnique({
-            where: { id: body.riderId },
-            select: { name: true },
-          });
-          updateData.riderName = rider?.name || null;
-        } else {
-          updateData.riderName = null;
-        }
+        updateData.riderName = body.riderId && guard.ok ? guard.riderName : null;
       }
       if (body.vehicleId !== undefined) updateData.vehicleId = body.vehicleId || null;
       if (body.routeId !== undefined) updateData.routeId = body.routeId || null;
       if (body.pickupAddress !== undefined) updateData.pickupAddress = body.pickupAddress;
       if (body.deliveryAddress !== undefined) updateData.deliveryAddress = body.deliveryAddress;
       if (body.packageDescription !== undefined) updateData.packageDescription = body.packageDescription;
-      if (body.packageValue !== undefined) updateData.packageValue = Number(body.packageValue);
-      if (body.deliveryFee !== undefined) updateData.deliveryFee = Number(body.deliveryFee);
-      if (body.weightKg !== undefined) updateData.weightKg = Number(body.weightKg);
-      if (body.scheduledFor !== undefined)
-        updateData.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
+      Object.assign(updateData, numericFields);
+      if (scheduledFor !== undefined) updateData.scheduledFor = scheduledFor;
       if (body.notes !== undefined) updateData.notes = body.notes;
       if (body.deliveryInstructions !== undefined)
         updateData.deliveryInstructions = body.deliveryInstructions;
@@ -151,9 +179,13 @@ export const PATCH = withApiHandler(
         message: "Delivery updated successfully",
         data: updated,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("[DELIVERY_PATCH_ID]", error);
-      return json({ success: false, message: "Failed to update delivery" }, 500);
+      const httpStatus = lifecycleErrorStatus(error);
+      return json(
+        { success: false, message: httpStatus === 500 ? "Failed to update delivery" : error.message },
+        httpStatus
+      );
     }
   },
   { requireAuth: true, requireTenant: true, requireRateLimit: true }
@@ -184,6 +216,18 @@ export const DELETE = withApiHandler(
 
       if (!existing) {
         return json({ success: false, message: "Delivery not found" }, 404);
+      }
+
+      // Completed / delivered deliveries are financial & audit records: never hard-delete them.
+      const PROTECTED = ["DELIVERED", "COMPLETED", "RETURNED", "DISPUTED"];
+      if (PROTECTED.includes(existing.status)) {
+        return json(
+          {
+            success: false,
+            message: `A ${existing.status} delivery is part of the audit trail and cannot be deleted. Cancel or archive it instead.`,
+          },
+          409
+        );
       }
 
       if (existing.CustomerOrders.length > 0) {

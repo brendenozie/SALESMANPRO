@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
+import { transitionDeliveryStatus, isValidTransition } from "@/lib/delivery-lifecycle";
+import { assertTenantAssignees, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
@@ -49,6 +50,28 @@ export const POST = withApiHandler(
         return json({ success: false, message: "Delivery not found" }, 404);
       }
 
+      // Validate the state machine BEFORE mutating anything (prevents half-applied assignments)
+      if (delivery.status !== "DRIVER_ASSIGNED" && !isValidTransition(delivery.status, "DRIVER_ASSIGNED")) {
+        return json(
+          { success: false, message: `Cannot assign a driver while delivery is ${delivery.status}` },
+          409
+        );
+      }
+
+      let scheduledDate: Date | undefined;
+      if (scheduledFor) {
+        scheduledDate = new Date(scheduledFor);
+        if (Number.isNaN(scheduledDate.getTime())) {
+          return json({ success: false, message: "Invalid scheduledFor date" }, 400);
+        }
+      }
+
+      // Tenant isolation: rider, driver and route must belong to this company
+      const guard = await assertTenantAssignees(companyId, { riderId, routeId, driverProfileId });
+      if (!guard.ok) {
+        return json({ success: false, message: guard.message }, guard.status);
+      }
+
       if (vehicleId) {
         const veh = await prisma.transportVehicle.findFirst({
           where: { id: vehicleId, companyId: delivery.companyId },
@@ -57,7 +80,7 @@ export const POST = withApiHandler(
         if (!veh) {
           return json({ success: false, message: "Vehicle not found for this company" }, 404);
         }
-        if (veh.status === "MAINTENANCE" || veh.status === "OUT_OF_SERVICE" || veh.status === "RETIRED") {
+        if (veh.status !== "ACTIVE") {
           return json({ success: false, message: `Vehicle is ${veh.status} and cannot be assigned` }, 400);
         }
       }
@@ -66,11 +89,7 @@ export const POST = withApiHandler(
       let resolvedRiderName: string | null = null;
 
       if (resolvedRiderId) {
-        const riderUser = await prisma.user.findUnique({
-          where: { id: resolvedRiderId },
-          select: { name: true },
-        });
-        resolvedRiderName = riderUser?.name || null;
+        resolvedRiderName = guard.riderName;
       } else if (driverProfileId) {
         const driverRecord = await prisma.transportDriver.findFirst({
           where: { id: driverProfileId, companyId },
@@ -90,7 +109,7 @@ export const POST = withApiHandler(
           vehicleId: vehicleId || null,
           routeId: routeId || null,
           driverProfileId: driverProfileId || null,
-          scheduledFor: scheduledFor ? new Date(scheduledFor) : undefined,
+          scheduledFor: scheduledDate,
         },
       });
 
@@ -107,9 +126,13 @@ export const POST = withApiHandler(
         message: "Driver and fleet assigned successfully",
         data: updated,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("[DELIVERY_ASSIGN_ERROR]", error);
-      return json({ success: false, message: "Failed to assign delivery" }, 500);
+      const status = lifecycleErrorStatus(error);
+      return json(
+        { success: false, message: status === 500 ? "Failed to assign delivery" : error.message },
+        status
+      );
     }
   },
   { requireAuth: true, requireTenant: true, requireRateLimit: true }

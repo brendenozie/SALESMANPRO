@@ -1859,16 +1859,17 @@ export async function getRestaurantDashboardData(companyId: string) {
 // 14. LOGISTICS & FREIGHT / DELIVERY DATA
 // -------------------------------------------------------------
 export async function getLogisticsDashboardData(companyId: string, modeHint?: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const last7Days = getLast7DaysRange();
+  const now = new Date();
   const isLastMileDelivery = (modeHint || "").toLowerCase().includes("delivery");
-
-  const activeStatuses = [
+  const dispatchStatuses = [
     "PENDING",
     "CONFIRMED",
     "SCHEDULED",
-    "DRIVER_ASSIGNED",
-    "ASSIGNED",
+    "SEARCHING_FOR_RIDER",
+    "OFFERED",
+    "BIDDING",
+  ] as const;
+  const inTransitStatuses = [
     "DRIVER_EN_ROUTE_TO_PICKUP",
     "ARRIVED_AT_PICKUP",
     "PICKED_UP",
@@ -1876,118 +1877,167 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
     "INPROGRESS",
     "ARRIVED_AT_DESTINATION",
     "OUT_FOR_DELIVERY",
-    "SEARCHING_FOR_RIDER",
-    "OFFERED",
-    "BIDDING",
-    "RIDER_ASSIGNED",
     "RIDER_EN_ROUTE_TO_PICKUP",
     "ORDER_COLLECTED",
     "ARRIVED_AT_DROPOFF",
   ] as const;
+  const failedStatuses = ["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY"] as const;
+  const outstandingStatuses = [
+    ...dispatchStatuses,
+    "DRIVER_ASSIGNED",
+    "ASSIGNED",
+    "RIDER_ASSIGNED",
+    ...inTransitStatuses,
+  ] as const;
 
   const [
-    activeShipments,
-    completedToday,
-    totalCompleted,
-    failedCount,
+    pendingDispatch,
+    inTransit,
+    overdue,
+    failed,
     activeDrivers,
-    availableVehicles,
-    recentIncidentsRaw,
-    topRoutesRaw,
-    last7DaysMetrics,
+    activeVehicles,
+    collectedDeliveryFees,
+    company,
+    exceptions,
   ] = await Promise.all([
-    prisma.delivery.count({ where: { companyId, status: { in: [...activeStatuses] as any } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] }, createdAt: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: { in: ["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY", "ON_HOLD"] } } }).catch(() => 0),
-    prisma.transportDriver.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.transportVehicle.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.transportIncident.findMany({
-      where: { companyId },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: { id: true, type: true, notes: true, severity: true },
-    }).catch(() => []),
-    prisma.transportRoute.findMany({
-      where: { companyId },
-      take: 5,
-      include: { _count: { select: { deliveries: true } } },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const [total, completed, failed] = await Promise.all([
-          prisma.delivery.count({ where: { companyId, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
-          prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] }, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
-          prisma.delivery.count({ where: { companyId, status: { in: ["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY"] }, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
-        ]);
-        const decided = completed + failed;
-        const rate = decided > 0 ? Math.round((completed / decided) * 100) : total > 0 ? 100 : 0;
-        return { total, rate };
-      })
-    ),
+    prisma.delivery.count({
+      where: {
+        companyId,
+        status: { in: [...dispatchStatuses] as any },
+        riderId: null,
+        driverProfileId: null,
+      },
+    }),
+    prisma.delivery.count({
+      where: { companyId, status: { in: [...inTransitStatuses] as any } },
+    }),
+    prisma.delivery.count({
+      where: {
+        companyId,
+        status: { in: [...outstandingStatuses] as any },
+        scheduledFor: { lt: now },
+      },
+    }),
+    prisma.delivery.count({
+      where: { companyId, status: { in: [...failedStatuses] as any } },
+    }),
+    prisma.transportDriver.count({ where: { companyId, status: "ACTIVE" } }),
+    prisma.transportVehicle.count({ where: { companyId, status: "ACTIVE" } }),
+    prisma.customerOrder.aggregate({
+      where: {
+        companyId,
+        deliveryId: { not: null },
+        paymentStatus: "COMPLETED",
+        deliveryFee: { gt: 0 },
+      },
+      _sum: { deliveryFee: true },
+    }),
+    prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    }),
+    prisma.delivery.findMany({
+      where: {
+        companyId,
+        OR: [
+          { status: { in: [...failedStatuses] as any } },
+          {
+            status: { in: [...dispatchStatuses] as any },
+            riderId: null,
+            driverProfileId: null,
+          },
+          {
+            status: { in: [...outstandingStatuses] as any },
+            scheduledFor: { lt: now },
+          },
+        ],
+      },
+      take: 10,
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        trackingNumber: true,
+        status: true,
+        scheduledFor: true,
+        customerName: true,
+        deliveryAddress: true,
+        riderId: true,
+        riderName: true,
+        driverProfile: { select: { user: { select: { name: true } } } },
+      },
+    }),
   ]);
 
-  const totalDecided = totalCompleted + failedCount;
-  const onTimeRate = totalDecided > 0 ? Math.round((totalCompleted / totalDecided) * 100) : 0;
+  const currency = company?.currency || "KES";
+  const failureStatusSet = new Set<string>(failedStatuses);
+  const dispatchStatusSet = new Set<string>(dispatchStatuses);
+  const exceptionQueue = exceptions.map((delivery) => {
+    const needsAssignment =
+      dispatchStatusSet.has(delivery.status) &&
+      !delivery.riderId &&
+      !delivery.driverProfile;
+    const reason = failureStatusSet.has(delivery.status)
+      ? "Failed delivery"
+      : delivery.scheduledFor && delivery.scheduledFor < now
+        ? "Past scheduled time"
+        : needsAssignment
+          ? "Needs driver assignment"
+          : "Operational exception";
+
+    return {
+      id: delivery.id,
+      trackingNumber: delivery.trackingNumber,
+      status: delivery.status,
+      reason,
+      scheduledFor: delivery.scheduledFor,
+      customerName: delivery.customerName,
+      deliveryAddress: delivery.deliveryAddress,
+      driverName:
+        delivery.riderName || delivery.driverProfile?.user?.name || null,
+    };
+  });
 
   return {
     isLastMileDelivery,
     logisticsStats: [
       {
-        title: isLastMileDelivery ? "Pending Dispatches" : "Active Shipments",
-        value: activeShipments.toLocaleString(),
+        title: "Pending Dispatch",
+        value: pendingDispatch.toLocaleString(),
         color: "text-blue-600",
-        growth: "0.0",
-        description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit or scheduled",
+        description: "Awaiting driver assignment",
       },
       {
-        title: "Delivery Rate",
-        value: totalDecided > 0 ? `${onTimeRate}%` : "N/A",
-        color: "text-emerald-600",
-        growth: "0.0",
-        description: `${completedToday} completed today`,
+        title: "In Transit",
+        value: inTransit.toLocaleString(),
+        color: "text-blue-600",
+        description: "Currently on active delivery",
       },
       {
-        title: "Fleet Status",
-        value: isLastMileDelivery
-          ? `${activeDrivers} Drivers`
-          : `${availableVehicles} Units`,
-        color: "text-violet-600",
-        growth: "0.0",
-        description: isLastMileDelivery ? "Active drivers registered" : "Active vehicles in fleet",
+        title: "Overdue",
+        value: overdue.toLocaleString(),
+        color: "text-amber-600",
+        description: "Past scheduled time and not complete",
       },
       {
-        title: "Critical Alerts",
-        value: failedCount.toString(),
+        title: "Failed",
+        value: failed.toString(),
         color: "text-rose-600",
-        growth: "0.0",
-        description: "Failed or held deliveries",
+        description: "Failed pickup or delivery attempts",
       },
     ],
-    performanceData: {
-      days: last7Days.map((d) => d.label),
-      series: [
-        {
-          name: "Delivery Volume",
-          data: last7DaysMetrics.map((m) => m.total),
-        },
-        {
-          name: "Success Rate (%)",
-          data: last7DaysMetrics.map((m) => m.rate),
-        },
-      ],
+    operations: {
+      pendingDispatch,
+      inTransit,
+      overdue,
+      failed,
+      activeDrivers,
+      activeVehicles,
+      collectedDeliveryFees: Number(collectedDeliveryFees._sum.deliveryFee || 0),
+      currency,
+      exceptionQueue,
+      driverAvailabilityTracked: false,
     },
-    routePerformance: topRoutesRaw.map((r) => ({
-      routeName: `${r.startPoint} → ${r.endPoint}`,
-      hubLocation: r.name,
-      efficiency: totalDecided > 0 ? onTimeRate : 100,
-      volume: String(r._count.deliveries),
-    })),
-    alerts: recentIncidentsRaw.map((inc) => ({
-      id: inc.id,
-      type: inc.severity?.toUpperCase() === "HIGH" ? "critical" : "info",
-      text: `${inc.type || "Dispatch Alert"}: ${inc.notes || "Incident logged"}`,
-    })),
   };
 }
 

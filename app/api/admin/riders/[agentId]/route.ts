@@ -48,7 +48,11 @@ import { formatResponse } from "@/lib/formatResponse";
                     },
                   },
                 },
-      include: { user: true },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, role: true, image: true },
+        },
+      },
     });
 
 

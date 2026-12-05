@@ -11,6 +11,7 @@ import { calculateDeliveryQuote } from "@/lib/logistics-pricing";
 import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { assertTenantAssignees } from "@/lib/logistics/tenantGuards";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -215,6 +216,29 @@ export const POST = withApiHandler(
           ? parseNumber(deliveryFee)
           : quote.total;
 
+      if (!Number.isFinite(calculatedFee) || calculatedFee < 0) {
+        return json({ success: false, message: "deliveryFee must be a non-negative number" }, 400);
+      }
+
+      let scheduledDate = new Date();
+      if (scheduledFor) {
+        scheduledDate = new Date(scheduledFor);
+        if (Number.isNaN(scheduledDate.getTime())) {
+          return json({ success: false, message: "Invalid scheduledFor date" }, 400);
+        }
+      }
+
+      // Tenant isolation for every attachable foreign key
+      const guard = await assertTenantAssignees(companyId, {
+        driverProfileId,
+        vehicleId,
+        routeId,
+        consumerId,
+      });
+      if (!guard.ok) {
+        return json({ success: false, message: guard.message }, guard.status);
+      }
+
       // Resolve rider / driver name
       let resolvedRiderName: string | null = null;
       let resolvedRiderId = riderId || null;
@@ -225,9 +249,23 @@ export const POST = withApiHandler(
           select: { id: true, name: true },
         });
 
+        if (riderUser) {
+          // A raw user id must belong to this tenant, or be a verified marketplace rider
+          const tenantCheck = await assertTenantAssignees(companyId, { riderId: riderUser.id });
+          if (!tenantCheck.ok) {
+            const marketplaceRider = await prisma.riderProfile.findFirst({
+              where: { userId: riderUser.id, verificationStatus: "APPROVED" as any },
+              select: { id: true },
+            });
+            if (!marketplaceRider) {
+              return json({ success: false, message: "Rider not found for this company" }, 404);
+            }
+          }
+        }
+
         if (!riderUser) {
-          const driverRecord = await prisma.transportDriver.findUnique({
-            where: { id: resolvedRiderId },
+          const driverRecord = await prisma.transportDriver.findFirst({
+            where: { id: resolvedRiderId, companyId },
             include: { user: { select: { id: true, name: true } } },
           });
           if (driverRecord) {
@@ -237,8 +275,9 @@ export const POST = withApiHandler(
         }
 
         if (!riderUser) {
-          const riderProfile = await prisma.riderProfile.findUnique({
-            where: { id: resolvedRiderId },
+          // Ghuba marketplace riders are platform-wide, but only verified riders may be attached
+          const riderProfile = await prisma.riderProfile.findFirst({
+            where: { id: resolvedRiderId, verificationStatus: "APPROVED" as any },
             include: { user: { select: { id: true, name: true } } },
           });
           if (riderProfile) {
@@ -247,10 +286,14 @@ export const POST = withApiHandler(
           }
         }
 
+        if (!riderUser) {
+          return json({ success: false, message: "Rider not found for this company" }, 404);
+        }
+
         resolvedRiderName = riderUser?.name || null;
       } else if (driverProfileId) {
-        const driverRecord = await prisma.transportDriver.findUnique({
-          where: { id: driverProfileId },
+        const driverRecord = await prisma.transportDriver.findFirst({
+          where: { id: driverProfileId, companyId },
           include: { user: { select: { id: true, name: true } } },
         });
         if (driverRecord) {
@@ -304,7 +347,7 @@ export const POST = withApiHandler(
             deliveryFee: calculatedFee,
             totalAmount: calculatedFee,
             notes: notes || null,
-            scheduledFor: scheduledFor ? new Date(scheduledFor) : new Date(),
+            scheduledFor: scheduledDate,
             totalDistanceKm: quote.estimatedDistanceKm,
             estimatedTravelTime: quote.estimatedTimeMins,
             ...(validOrderIds.length > 0

@@ -69,6 +69,38 @@ function json(data: any, status = 200) {
             responseTimeoutSeconds,
           } = body;
 
+          // Numeric validation that treats 0 as a real value (old code ignored falsy zeros)
+          const num = (v: unknown): number | undefined => {
+            if (v === undefined || v === null || v === "") return undefined;
+            const n = Number(v);
+            return Number.isFinite(n) && n >= 0 ? n : NaN;
+          };
+          const fees = {
+            defaultOfferedFee: num(defaultOfferedFee),
+            minRiderFee: num(minRiderFee),
+            maxRiderFee: num(maxRiderFee),
+            maxDeliveryRadiusKm: num(maxDeliveryRadiusKm),
+            responseTimeoutSeconds: num(responseTimeoutSeconds),
+          };
+          const invalidKey = Object.entries(fees).find(([, v]) => Number.isNaN(v))?.[0];
+          if (invalidKey) {
+            return json({ success: false, message: `${invalidKey} must be a non-negative number` }, 400);
+          }
+
+          const existingConfig = await prisma.storeDeliveryConfig.findUnique({ where: { companyId } });
+          const effMin = fees.minRiderFee ?? existingConfig?.minRiderFee ?? 100;
+          const effMax = fees.maxRiderFee ?? existingConfig?.maxRiderFee ?? 3000;
+          const effDefault = fees.defaultOfferedFee ?? existingConfig?.defaultOfferedFee ?? 250;
+          if (effMin > effMax) {
+            return json({ success: false, message: "minRiderFee cannot exceed maxRiderFee" }, 400);
+          }
+          if (effDefault < effMin || effDefault > effMax) {
+            return json(
+              { success: false, message: "defaultOfferedFee must be between minRiderFee and maxRiderFee" },
+              400
+            );
+          }
+
           const updated = await prisma.storeDeliveryConfig.upsert({
             where: { companyId },
             create: {
@@ -76,25 +108,25 @@ function json(data: any, status = 200) {
               onDemandDeliveryEnabled: onDemandDeliveryEnabled ?? true,
               autoDispatchEnabled: autoDispatchEnabled ?? false,
               biddingAllowed: biddingAllowed ?? true,
-              defaultOfferedFee: defaultOfferedFee ? Number(defaultOfferedFee) : 250.0,
-              minRiderFee: minRiderFee ? Number(minRiderFee) : 100.0,
-              maxRiderFee: maxRiderFee ? Number(maxRiderFee) : 3000.0,
-              maxDeliveryRadiusKm: maxDeliveryRadiusKm ? Number(maxDeliveryRadiusKm) : 25.0,
+              defaultOfferedFee: fees.defaultOfferedFee ?? 250.0,
+              minRiderFee: fees.minRiderFee ?? 100.0,
+              maxRiderFee: fees.maxRiderFee ?? 3000.0,
+              maxDeliveryRadiusKm: fees.maxDeliveryRadiusKm ?? 25.0,
               allowedVehicleTypes: Array.isArray(allowedVehicleTypes) ? allowedVehicleTypes : ["MOTORBIKE", "BICYCLE", "CAR", "VAN"],
               preferredDispatchMode: preferredDispatchMode || "SEQUENTIAL",
-              responseTimeoutSeconds: responseTimeoutSeconds ? Number(responseTimeoutSeconds) : 60,
+              responseTimeoutSeconds: fees.responseTimeoutSeconds ?? 60,
             },
             update: {
               onDemandDeliveryEnabled: typeof onDemandDeliveryEnabled === "boolean" ? onDemandDeliveryEnabled : undefined,
               autoDispatchEnabled: typeof autoDispatchEnabled === "boolean" ? autoDispatchEnabled : undefined,
               biddingAllowed: typeof biddingAllowed === "boolean" ? biddingAllowed : undefined,
-              defaultOfferedFee: defaultOfferedFee ? Number(defaultOfferedFee) : undefined,
-              minRiderFee: minRiderFee ? Number(minRiderFee) : undefined,
-              maxRiderFee: maxRiderFee ? Number(maxRiderFee) : undefined,
-              maxDeliveryRadiusKm: maxDeliveryRadiusKm ? Number(maxDeliveryRadiusKm) : undefined,
+              defaultOfferedFee: fees.defaultOfferedFee,
+              minRiderFee: fees.minRiderFee,
+              maxRiderFee: fees.maxRiderFee,
+              maxDeliveryRadiusKm: fees.maxDeliveryRadiusKm,
               allowedVehicleTypes: Array.isArray(allowedVehicleTypes) ? allowedVehicleTypes : undefined,
               preferredDispatchMode: preferredDispatchMode || undefined,
-              responseTimeoutSeconds: responseTimeoutSeconds ? Number(responseTimeoutSeconds) : undefined,
+              responseTimeoutSeconds: fees.responseTimeoutSeconds,
             },
           });
 

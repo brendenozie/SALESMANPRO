@@ -7,13 +7,18 @@ import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDi
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
 
 const statusSchema = z.object({
-  status: z.string().trim().min(1, "Status is required"),
+  status: z
+    .string()
+    .trim()
+    .transform((s) => s.toUpperCase())
+    .pipe(z.nativeEnum(DeliveryStatus, { errorMap: () => ({ message: "Unknown delivery status" }) })),
   note: z.string().trim().optional(),
   lat: z.union([z.number(), z.string()]).optional().nullable(),
   lng: z.union([z.number(), z.string()]).optional().nullable(),
@@ -68,12 +73,12 @@ export const POST = withApiHandler(
 
       const updated = await transitionDeliveryStatus({
         deliveryId,
-        nextStatus: status as DeliveryStatus,
+        nextStatus: status,
         actorId: context.user!.id,
         actorName: context.user?.name || "Staff",
         note,
-        lat: lat !== undefined && lat !== null && lat !== "" ? Number(lat) : undefined,
-        lng: lng !== undefined && lng !== null && lng !== "" ? Number(lng) : undefined,
+        lat: Number.isFinite(Number(lat)) && lat !== null && lat !== "" ? Number(lat) : undefined,
+        lng: Number.isFinite(Number(lng)) && lng !== null && lng !== "" ? Number(lng) : undefined,
         locationName,
         failureReason,
         signatureUrl,
@@ -108,9 +113,14 @@ export const POST = withApiHandler(
         message: `Status updated to ${status}`,
         data: updated,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("[DELIVERY_STATUS_TRANSITION_ERROR]", error);
-      return json({ success: false, message: "Failed to update status" }, 500);
+      // Invalid transitions / missing proof are client errors, not server errors
+      const httpStatus = lifecycleErrorStatus(error);
+      return json(
+        { success: false, message: httpStatus === 500 ? "Failed to update status" : error.message },
+        httpStatus
+      );
     }
   },
   { requireAuth: true, requireTenant: true, requireRateLimit: true }

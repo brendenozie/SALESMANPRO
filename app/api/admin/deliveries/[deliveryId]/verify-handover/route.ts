@@ -63,16 +63,16 @@ export const POST = withApiHandler(
         return json({ success: false, message: "Delivery not found" }, 404);
       }
 
-      // 1. Verify Handover PIN if provided or check against existing OTP
+      // 1. Verify Handover PIN when expectedOtp exists (unless explicit overrideReason is given)
       const existingOtpProof = delivery.proofs.find((p) => p.otpCode);
       const expectedOtp = existingOtpProof?.otpCode;
 
-      if (expectedOtp && otpCode && !overrideReason) {
-        if (otpCode.trim() !== expectedOtp.trim()) {
+      if (expectedOtp && !overrideReason) {
+        if (!otpCode || otpCode.trim() !== expectedOtp.trim()) {
           return json(
             {
               success: false,
-              message: "Invalid Handover PIN. Please confirm the 4-digit code with recipient.",
+              message: "Invalid or missing Handover PIN. Please confirm the 4-digit code with recipient.",
             },
             400
           );
@@ -88,6 +88,7 @@ export const POST = withApiHandler(
         : "NOTE";
 
       // 2. Transition Delivery Status to DELIVERED atomically
+      // If we are updating an existing OTP proof below, skip duplicate proof creation inside transitionDeliveryStatus
       const updatedDelivery = await transitionDeliveryStatus({
         deliveryId,
         nextStatus: "DELIVERED" as DeliveryStatus,
@@ -97,13 +98,21 @@ export const POST = withApiHandler(
         recipientPhone: recipientPhone || delivery.customerContact || undefined,
         signatureUrl: signatureUrl || undefined,
         imageUrl: imageUrl || undefined,
+        // Proof requirement is satisfied by the verified OTP (or an explicit, audited override)
+        skipProofCheck: Boolean(existingOtpProof || overrideReason),
+        // Only let the lifecycle create a proof row when there is no pre-issued OTP proof to update
+        ...(existingOtpProof
+          ? { recipientName: undefined, signatureUrl: undefined, imageUrl: undefined }
+          : {}),
         note:
           notes ||
           (overrideReason ? `Verified with override: ${overrideReason}` : "Handover verified by OTP"),
       });
 
-      // 3. Upsert / update DeliveryProof
-      let proofRecord;
+      // 3. Update the pre-issued OTP proof. When no OTP proof existed, transitionDeliveryStatus
+      //    already recorded a single proof row inside its transaction (recipientName is always passed),
+      //    so we only read it back instead of inserting a duplicate.
+      let proofRecord: any = null;
       if (existingOtpProof) {
         proofRecord = await prisma.deliveryProof.update({
           where: { id: existingOtpProof.id },
@@ -118,17 +127,9 @@ export const POST = withApiHandler(
           },
         });
       } else {
-        proofRecord = await prisma.deliveryProof.create({
-          data: {
-            deliveryId,
-            type: proofType,
-            otpCode: otpCode || null,
-            signatureUrl: signatureUrl || null,
-            imageUrl: imageUrl || null,
-            recipientName: recipientName || delivery.customerName || "Recipient",
-            recipientPhone: recipientPhone || delivery.customerContact || null,
-            notes: "VERIFIED_HANDOVER",
-          },
+        proofRecord = await prisma.deliveryProof.findFirst({
+          where: { deliveryId },
+          orderBy: { createdAt: "desc" },
         });
       }
 

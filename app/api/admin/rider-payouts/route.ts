@@ -43,7 +43,14 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             take: 100,
           });
 
+          // Financial definitions (kept strictly separate so nothing is presented as collected
+          // unless the customer's payment actually completed):
+          //  - billed:      delivery fees on non-cancelled / non-refunded orders
+          //  - collected:   delivery fees on orders whose paymentStatus is COMPLETED
+          //  - outstanding: billed but not yet collected
+          let totalDeliveryFeesBilled = 0;
           let totalDeliveryFeesCollected = 0;
+          let totalDeliveryFeesOutstanding = 0;
           let totalPaidToRiders = 0;
           let pendingPayoutsCount = 0;
           let pendingPayoutsAmount = 0;
@@ -53,11 +60,19 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             const riderPayout = audits.riderPayout || null;
             const isPaidToRider = Boolean(riderPayout && riderPayout.status === "PAID");
             const fee = Number(order.deliveryFee || 0);
+            const isVoid =
+              order.status === "CANCELLED" ||
+              order.paymentStatus === "CANCELLED" ||
+              order.paymentStatus === "REFUNDED";
 
-            totalDeliveryFeesCollected += fee;
+            if (!isVoid) {
+              totalDeliveryFeesBilled += fee;
+              if (order.paymentStatus === "COMPLETED") totalDeliveryFeesCollected += fee;
+              else totalDeliveryFeesOutstanding += fee;
+            }
             if (isPaidToRider) {
-              totalPaidToRiders += Number(riderPayout.amount || fee);
-            } else if (fee > 0) {
+              totalPaidToRiders += Number(riderPayout.amount || 0);
+            } else if (fee > 0 && !isVoid) {
               pendingPayoutsCount += 1;
               pendingPayoutsAmount += fee;
             }
@@ -85,10 +100,13 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             data: {
               orders: deliveryOrders,
               summary: {
+                totalDeliveryFeesBilled,
                 totalDeliveryFeesCollected,
+                totalDeliveryFeesOutstanding,
                 totalPaidToRiders,
                 pendingPayoutsCount,
                 pendingPayoutsAmount,
+                sampleSize: orders.length,
               },
             },
           });
@@ -125,6 +143,33 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             }
 
             const audits = (order.orderAudits as any) || {};
+
+            // Prevent double payouts
+            if (audits.riderPayout?.status === "PAID") {
+              return NextResponse.json(
+                {
+                  success: false,
+                  error: `Rider was already paid for this order (Ref: ${audits.riderPayout.reference || "n/a"}).`,
+                },
+                { status: 409 }
+              );
+            }
+            if (order.status === "CANCELLED" || order.paymentStatus === "REFUNDED") {
+              return NextResponse.json(
+                { success: false, error: "Cannot pay a rider for a cancelled or refunded order." },
+                { status: 409 }
+              );
+            }
+            const orderFee = Number(order.deliveryFee || 0);
+            if (orderFee > 0 && numAmount > orderFee) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  error: `Payout (KES ${numAmount}) exceeds the delivery fee charged (KES ${orderFee}).`,
+                },
+                { status: 400 }
+              );
+            }
             const refCode = reference ? reference.trim().toUpperCase() : `RPAY-${Date.now().toString().slice(-6)}`;
             const assignedRiderName = riderName || order.deliveryPersonName || "Assigned Rider";
             const assignedRiderPhone = riderPhone || order.deliveryPersonContact || "";
