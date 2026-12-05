@@ -32,12 +32,28 @@ export const GET = withApiHandler(
     const vertical = searchParams.get("vertical") as any;
     const status = searchParams.get("status") as any;
     const staffId = searchParams.get("staffId");
+    const consumerId = searchParams.get("consumerId");
+    const phone = searchParams.get("phone")?.trim();
     const date = searchParams.get("date");
 
     const whereClause: any = { companyId };
     if (vertical) whereClause.vertical = vertical;
     if (status) whereClause.status = status;
     if (staffId && /^[0-9a-fA-F]{24}$/.test(staffId)) whereClause.assignedStaffId = staffId;
+    if (consumerId && /^[0-9a-fA-F]{24}$/.test(consumerId) && phone) {
+      const digits = phone.replace(/\D/g, "");
+      const suffix = digits.length >= 9 ? digits.slice(-9) : digits;
+      whereClause.OR = [
+        { consumerId },
+        ...(suffix ? [{ customerPhone: { endsWith: suffix } }] : []),
+      ];
+    } else if (consumerId && /^[0-9a-fA-F]{24}$/.test(consumerId)) {
+      whereClause.consumerId = consumerId;
+    } else if (phone) {
+      const digits = phone.replace(/\D/g, "");
+      const suffix = digits.length >= 9 ? digits.slice(-9) : digits;
+      if (suffix) whereClause.customerPhone = { endsWith: suffix };
+    }
     if (date) {
       const targetDate = new Date(`${date}T00:00:00.000Z`);
       if (!isNaN(targetDate.getTime())) {

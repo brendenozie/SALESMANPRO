@@ -37,6 +37,47 @@ export default function StoreNotificationsClient({ company }: StoreNotifications
   const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
   const [announcementSuccess, setAnnouncementSuccess] = useState<string | null>(null);
 
+  // Booking Reminder Cron state
+  const [reminderHours, setReminderHours] = useState<24 | 48>(24);
+  const [runningReminders, setRunningReminders] = useState(false);
+  const [reminderReport, setReminderReport] = useState<{
+    scanned: number;
+    sent: number;
+    skippedAlreadySent: number;
+    skippedNoPhone: number;
+    failed: number;
+    hoursAhead: number;
+    ranAt: string;
+  } | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+
+  const handleRunRemindersNow = async () => {
+    setRunningReminders(true);
+    setReminderError(null);
+    try {
+      const qs = new URLSearchParams({
+        hours: String(reminderHours),
+        companyId: company.id,
+      });
+      const res = await fetch(`/api/cron/services/reminders?${qs.toString()}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to run booking reminders");
+      }
+      setReminderReport({
+        ...(json.report || { scanned: 0, sent: 0, skippedAlreadySent: 0, skippedNoPhone: 0, failed: 0, hoursAhead: reminderHours }),
+        ranAt: new Date().toLocaleTimeString(),
+      });
+    } catch (err: any) {
+      setReminderError(err?.message || "Could not run booking reminders");
+    } finally {
+      setRunningReminders(false);
+    }
+  };
+
   const fetchStoreNotifications = async () => {
     try {
       setRefreshing(true);
@@ -429,6 +470,67 @@ export default function StoreNotificationsClient({ company }: StoreNotifications
                 <span>{sendingAnnouncement ? "Transmitting..." : "Send Staff Announcement"}</span>
               </button>
             </form>
+          </div>
+
+          {/* Booking Reminders Trigger Card */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/60 border border-gray-200 dark:border-slate-800/80 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-base font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                <ClockIcon className="h-5 w-5 text-indigo-500" />
+                Booking Reminders
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                Scan upcoming confirmed appointments and dispatch WhatsApp reminders now.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {([24, 48] as const).map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setReminderHours(h)}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition ${
+                    reminderHours === h
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-800"
+                  }`}
+                >
+                  Next {h}h
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRunRemindersNow}
+              disabled={runningReminders}
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ArrowPathIcon className={`h-4 w-4 ${runningReminders ? "animate-spin" : ""}`} />
+              <span>{runningReminders ? "Scanning & Sending..." : "Run Reminders Now"}</span>
+            </button>
+
+            {reminderError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                {reminderError}
+              </div>
+            )}
+
+            {reminderReport && (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 text-xs space-y-1.5">
+                <div className="flex items-center justify-between font-bold text-gray-900 dark:text-white">
+                  <span>Last Run ({reminderReport.hoursAhead}h window)</span>
+                  <span className="text-[11px] font-normal text-gray-500">{reminderReport.ranAt}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] text-gray-600 dark:text-slate-300">
+                  <span>Scanned: <strong>{reminderReport.scanned}</strong></span>
+                  <span>Sent: <strong className="text-emerald-600 dark:text-emerald-400">{reminderReport.sent}</strong></span>
+                  <span>Already Sent: <strong>{reminderReport.skippedAlreadySent}</strong></span>
+                  <span>No Phone / Failed: <strong className="text-amber-600 dark:text-amber-400">{reminderReport.skippedNoPhone + reminderReport.failed}</strong></span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

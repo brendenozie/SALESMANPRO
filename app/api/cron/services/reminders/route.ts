@@ -30,18 +30,25 @@ async function handleReminderTrigger(req: Request) {
     const configuredSecret = process.env.CRON_SECRET || "salesmanpro-cron-secret-key-2026";
 
     const session = await getAuthSession();
-    const isSuperAdmin =
-      session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "ADMIN";
+    const role = String(session?.user?.role || "").toUpperCase();
+    const isAuthorizedRole = ["SUPER_ADMIN", "ADMIN", "OWNER", "MANAGER"].includes(role);
 
-    if (cronSecret !== configuredSecret && !isSuperAdmin) {
+    if (cronSecret !== configuredSecret && !isAuthorizedRole) {
       return NextResponse.json(
         { success: false, error: "Unauthorized: Invalid cron secret or session" },
         { status: 401 }
       );
     }
 
+    const requestedCompanyId = searchParams.get("companyId") || undefined;
+    const sessionCompanyId = (session?.user as any)?.companyId as string | undefined;
+    const targetCompanyId =
+      role === "SUPER_ADMIN" || cronSecret === configuredSecret
+        ? requestedCompanyId
+        : sessionCompanyId || requestedCompanyId;
+
     const hoursAhead = Math.max(1, Math.min(168, parseInt(searchParams.get("hours") || "24", 10) || 24));
-    const report = await scanAndSendUpcomingBookingReminders(hoursAhead);
+    const report = await scanAndSendUpcomingBookingReminders(hoursAhead, targetCompanyId);
 
     return NextResponse.json({
       success: true,

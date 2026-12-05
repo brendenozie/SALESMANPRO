@@ -362,27 +362,47 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
   const stats = dashboard.stats || ({} as BookingDashboardData["stats"]);
 
   const fetchDashboard = useCallback(
-    async (targetRange: "7d" | "30d" | "90d", forceRefresh = false) => {
+    async (targetRange: "7d" | "30d" | "90d", forceRefresh = false, silent = false) => {
       if (!slug) return;
-      setRefreshing(true);
+      if (!silent) setRefreshing(true);
       try {
         const res = await fetch(
           `/api/admin/dashboard/booking/${encodeURIComponent(slug)}?range=${targetRange}${forceRefresh ? "&refresh=1" : ""}`,
           { credentials: "include" }
         );
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
           throw new Error(json.message || "Failed to refresh dashboard");
         }
         setDashboard(json.data);
       } catch (err: any) {
-        setFeedback({ type: "error", text: err?.message || "Could not refresh booking data" });
+        if (!silent) {
+          setFeedback({ type: "error", text: err?.message || "Could not refresh booking data" });
+        }
       } finally {
-        setRefreshing(false);
+        if (!silent) setRefreshing(false);
       }
     },
     [slug]
   );
+
+  // Visibility-aware 45s background auto-refresh (pauses when tab hidden or modal/drawer open)
+  useEffect(() => {
+    if (!slug) return;
+    const timer = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        !showQuickBook &&
+        !selectedBooking &&
+        !refreshing &&
+        !actionBusyId
+      ) {
+        fetchDashboard(range, false, true);
+      }
+    }, 45_000);
+    return () => clearInterval(timer);
+  }, [slug, range, showQuickBook, selectedBooking, refreshing, actionBusyId, fetchDashboard]);
 
   useEffect(() => {
     if (!showQuickBook || !companyId || !quickForm.bookingDate) return;
@@ -658,6 +678,10 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
               </h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
                 Operations Command
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live · 45s
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

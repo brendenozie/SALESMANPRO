@@ -31,7 +31,8 @@ function buildBookingStartDateTime(bookingDate: Date, startTime: string): Date {
 }
 
 export async function scanAndSendUpcomingBookingReminders(
-  hoursAhead = 24
+  hoursAhead = 24,
+  companyId?: string
 ): Promise<BookingReminderReport> {
   const now = new Date();
   const windowEnd = new Date(now.getTime() + hoursAhead * 60 * 60 * 1000);
@@ -46,6 +47,7 @@ export async function scanAndSendUpcomingBookingReminders(
 
   const bookings = await prisma.serviceBooking.findMany({
     where: {
+      ...(companyId && /^[0-9a-fA-F]{24}$/.test(companyId) ? { companyId } : {}),
       status: { in: ["CONFIRMED", "RESCHEDULED"] },
       bookingDate: { gte: queryStart, lte: queryEnd },
     },

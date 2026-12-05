@@ -650,6 +650,7 @@ export default function ConsumersClientPage({
     purchasedVehicles: any[];
     jobCards: any[];
     serviceReminders: any[];
+    bookings: any[];
   } | null>(null);
 
   const openConsumerHistory = async (consumer: ConsumerProfile) => {
@@ -662,21 +663,32 @@ export default function ConsumersClientPage({
         clientName: consumer.user?.name || '',
         clientPhone: consumer.user?.phone || '',
       });
-      const res = await fetch(`/api/admin/automotive/consumer-history?${qs.toString()}`, {
-        credentials: 'include',
+      const bookingQs = new URLSearchParams();
+      if (consumer.id) bookingQs.set('consumerId', consumer.id);
+      if (consumer.user?.phone) bookingQs.set('phone', consumer.user.phone);
+
+      const [autoRes, bookingRes] = await Promise.allSettled([
+        fetch(`/api/admin/automotive/consumer-history?${qs.toString()}`, { credentials: 'include' }),
+        fetch(`/api/services/bookings?${bookingQs.toString()}`, { credentials: 'include' }),
+      ]);
+
+      const autoJson =
+        autoRes.status === 'fulfilled' && autoRes.value.ok
+          ? await autoRes.value.json().catch(() => ({}))
+          : {};
+      const bookingJson =
+        bookingRes.status === 'fulfilled' && bookingRes.value.ok
+          ? await bookingRes.value.json().catch(() => ({}))
+          : {};
+
+      setHistoryData({
+        purchasedVehicles: autoJson?.data?.purchasedVehicles || [],
+        jobCards: autoJson?.data?.jobCards || [],
+        serviceReminders: autoJson?.data?.serviceReminders || [],
+        bookings: Array.isArray(bookingJson?.data) ? bookingJson.data : [],
       });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok && json?.data) {
-        setHistoryData({
-          purchasedVehicles: json.data.purchasedVehicles || [],
-          jobCards: json.data.jobCards || [],
-          serviceReminders: json.data.serviceReminders || [],
-        });
-      } else {
-        setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [] });
-      }
     } catch {
-      setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [] });
+      setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [], bookings: [] });
     } finally {
       setHistoryLoading(false);
     }
@@ -1008,6 +1020,68 @@ export default function ConsumersClientPage({
                 <p className="text-sm text-slate-500 py-8 text-center">Loading buyer vehicle &amp; service records...</p>
               ) : (
                 <div className="space-y-5 text-sm">
+                  {/* Service Bookings & Payment History */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                      Booking &amp; Payment History ({historyData?.bookings.length || 0})
+                    </h4>
+                    {historyData?.bookings.length ? (() => {
+                      const allB = historyData.bookings;
+                      const noShows = allB.filter((b: any) => b.status === 'NO_SHOW').length;
+                      const completed = allB.filter((b: any) => b.status === 'COMPLETED').length;
+                      const upcoming = allB.filter((b: any) => !['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW', 'EXPIRED'].includes(b.status)).length;
+                      const totalPaid = allB.reduce((sum: number, b: any) => {
+                        if (b.paymentStatus === 'COMPLETED') return sum + Number(b.totalAmount || b.basePrice || 0);
+                        if (b.depositPaid) return sum + Number(b.depositAmount || 0);
+                        return sum;
+                      }, 0);
+                      return (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                              <span className="text-slate-500 block">Upcoming</span>
+                              <span className="font-bold text-indigo-600 dark:text-indigo-400">{upcoming}</span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                              <span className="text-slate-500 block">Completed</span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">{completed}</span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                              <span className="text-slate-500 block">No-Shows</span>
+                              <span className="font-bold text-rose-600 dark:text-rose-400">{noShows}</span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                              <span className="text-slate-500 block">Paid / Deposits</span>
+                              <span className="font-bold">KES {Math.round(totalPaid).toLocaleString()}</span>
+                            </div>
+                          </div>
+                          <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            {allB.map((b: any) => (
+                              <li key={b.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center gap-2 text-xs">
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-slate-900 dark:text-white truncate">
+                                    {b.marketplaceListing?.name || b.notes || b.vertical || 'Service Booking'}
+                                  </p>
+                                  <p className="text-slate-500 truncate">
+                                    {b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : ''} · {b.startTime} · {b.assignedStaff?.user?.name || 'Unassigned'}
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <span className="font-semibold block">{b.status}</span>
+                                  <span className="text-[11px] text-slate-500">
+                                    {b.paymentStatus} · KES {Number(b.totalAmount || b.basePrice || 0).toLocaleString()}
+                                  </span>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })() : (
+                      <p className="text-xs text-slate-500">No service bookings recorded for this client.</p>
+                    )}
+                  </div>
+
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                       Purchased Vehicles ({historyData?.purchasedVehicles.length || 0})
