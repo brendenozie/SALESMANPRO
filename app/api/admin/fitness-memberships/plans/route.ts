@@ -45,6 +45,8 @@ const portalPayloadSchema = z.object({}).passthrough();
       hasDigitalAccess: body.hasDigitalAccess !== undefined ? Boolean(body.hasDigitalAccess) : true,
       allowedLocationIds: body.allowedLocationIds || [],
       features: body.features || [],
+      planType: body.planType || "TIME_BASED",
+      totalCredits: body.totalCredits !== undefined && body.totalCredits !== "" ? parseInt(body.totalCredits, 10) : null,
     });
 
   return formatResponse(true, plan, "Membership plan created successfully", 201);

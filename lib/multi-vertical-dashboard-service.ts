@@ -3070,7 +3070,7 @@ export async function getFinanceLegalDashboardData(companyId: string, userId?: s
 // -------------------------------------------------------------
 // 19. FITNESS & WELLNESS DATA
 // -------------------------------------------------------------
-export async function getFitnessDashboardData(companyId: string) {
+export async function getFitnessDashboardData(companyId: string, locationId?: string) {
   const now = new Date();
   const { start: todayStart, end: todayEnd } = getDayBounds(now);
   const monthStart = getMonthStart(now);
@@ -3078,6 +3078,7 @@ export async function getFitnessDashboardData(companyId: string) {
   weekStart.setDate(weekStart.getDate() - 6);
   const sevenDaysAhead = new Date(now);
   sevenDaysAhead.setDate(sevenDaysAhead.getDate() + 7);
+  const locFilter = locationId ? { locationId } : {};
 
   const [
     totalMembers,
@@ -3110,6 +3111,9 @@ export async function getFitnessDashboardData(companyId: string) {
     recentCheckInsRaw,
     activeMembershipsByPlanRaw,
     plansRaw,
+    companySettings,
+    locations,
+    upcomingSchedulesRaw,
   ] = await Promise.all([
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
     prisma.fitnessMembership.count({
@@ -3130,28 +3134,28 @@ export async function getFitnessDashboardData(companyId: string) {
     prisma.educator.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
     prisma.educator.count({ where: { companyId, status: { not: "ACTIVE" } } }).catch(() => 0),
     prisma.gymCheckIn.count({
-      where: { companyId, status: "SUCCESS", checkInTime: { gte: monthStart } },
+      where: { companyId, status: "SUCCESS", checkInTime: { gte: monthStart }, ...locFilter },
     }).catch(() => 0),
     prisma.gymCheckIn.count({
-      where: { companyId, status: "SUCCESS", checkInTime: { gte: todayStart, lte: todayEnd } },
+      where: { companyId, status: "SUCCESS", checkInTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
     }).catch(() => 0),
     prisma.gymCheckIn.count({
-      where: { companyId, status: { not: "SUCCESS" }, checkInTime: { gte: todayStart, lte: todayEnd } },
+      where: { companyId, status: { not: "SUCCESS" }, checkInTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
     }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, bookingType: "CLASS", startTime: { gte: weekStart } } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, startTime: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, bookingType: "CLASS", startTime: { gte: weekStart }, ...locFilter } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, status: "PENDING", ...locFilter } }).catch(() => 0),
     prisma.booking.count({
-      where: { companyId, educatorId: null, status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now } },
+      where: { companyId, educatorId: null, status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now }, ...locFilter },
     }).catch(() => 0),
     prisma.booking.count({
-      where: { companyId, status: "CANCELLED", updatedAt: { gte: monthStart } },
+      where: { companyId, status: "CANCELLED", updatedAt: { gte: monthStart }, ...locFilter },
     }).catch(() => 0),
     prisma.fitnessMembership.count({
       where: { companyId, status: "ACTIVE", startDate: { gte: monthStart } },
     }).catch(() => 0),
     prisma.booking.findMany({
-      where: { companyId, startTime: { gte: todayStart, lte: todayEnd } },
+      where: { companyId, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
       take: 6,
       orderBy: { startTime: "asc" },
       select: {
@@ -3234,6 +3238,29 @@ export async function getFitnessDashboardData(companyId: string) {
       where: { companyId },
       select: { id: true, name: true, price: true },
     }).catch(() => []),
+    prisma.companySettings.findUnique({
+      where: { companyId },
+      select: { monthlyMembershipGoal: true, monthlyRevenueGoal: true },
+    }).catch(() => null),
+    prisma.location.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }).catch(() => []),
+    prisma.fitnessClassSchedule.findMany({
+      where: { companyId, isCancelled: false, endTime: { gte: now }, ...locFilter },
+      take: 5,
+      orderBy: { startTime: "asc" },
+      select: {
+        id: true,
+        title: true,
+        startTime: true,
+        maxCapacity: true,
+        bookedCount: true,
+        waitlistCount: true,
+        educator: { select: { user: { select: { name: true } } } },
+      },
+    }).catch(() => []),
   ]);
 
   const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -3303,7 +3330,22 @@ export async function getFitnessDashboardData(companyId: string) {
       outstandingBalance,
       equipmentMaintenanceCount,
     },
-    membershipGoal: { target: 50, achieved: newMembersThisMonth },
+    membershipGoal: {
+      target: companySettings?.monthlyMembershipGoal || 50,
+      achieved: newMembersThisMonth,
+    },
+    locations,
+    selectedLocationId: locationId || null,
+    upcomingSchedules: upcomingSchedulesRaw.map((sch) => ({
+      id: sch.id,
+      title: sch.title,
+      time: sch.startTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+      instructor: sch.educator?.user?.name || "Unassigned",
+      bookedCount: sch.bookedCount,
+      maxCapacity: sch.maxCapacity,
+      waitlistCount: sch.waitlistCount,
+      spotsLeft: Math.max(0, sch.maxCapacity - sch.bookedCount),
+    })),
     sessions: sessions.map((s) => ({
       id: s.id,
       title: s.title || "Personal Training",

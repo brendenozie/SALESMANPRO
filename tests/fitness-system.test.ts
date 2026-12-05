@@ -34,6 +34,14 @@ function run() {
     "app/api/admin/fitness-classes/[programId]/route.ts",
     "app/api/admin/trainers/route.ts",
     "app/api/admin/trainers/[trainerId]/route.ts",
+    "app/api/admin/trainers/payouts/route.ts",
+    "app/api/admin/fitness-class-schedules/route.ts",
+    "app/api/admin/fitness-retention/route.ts",
+    "app/api/admin/fitness-report/[id]/route.ts",
+    "app/api/admin/fitness-settings/[showingId]/route.ts",
+    "app/api/admin/fitness-curriculum/route.ts",
+    "app/api/admin/fitness-curriculum/[id]/route.ts",
+    "app/api/admin/fitness-curriculum/[id]/curriculum/route.ts",
   ];
 
   for (const apiPath of tenantSecuredApis) {
@@ -91,6 +99,15 @@ function run() {
     "getFitnessReportData",
     "getFitnessDashboardMetrics",
     "dispatchExpiringMembershipReminders",
+    "expirePastDueMemberships",
+    "listClassSchedules",
+    "createClassSchedule",
+    "bookClassWithCapacity",
+    "cancelBookingAndPromoteWaitlist",
+    "markBookingAttendance",
+    "getTrainerPayoutSummary",
+    "getAtRiskMembers",
+    "sendWinBackCampaign",
   ]) {
     assert(serviceSrc.includes(`export async function ${fn}`), `fitnessService missing ${fn}`);
   }

@@ -2,6 +2,7 @@ import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { cancelBookingAndPromoteWaitlist, markBookingAttendance } from "@/server/services/fitnessService";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -69,6 +70,24 @@ const putBookingLogic = async (request: Request, context: any) => {
 }
 
 const targetStatus = status || "PENDING";
+
+if (status === "CANCELLED") {
+  const res = await cancelBookingAndPromoteWaitlist(companyId, bookingId);
+  try {
+    await cacheDel(`tenant:${existingBooking.companyId}:fitness-bookings:*`);
+    await cacheDel(`admin:fitness-bookings:*`);
+  } catch {}
+  return formatResponse(true, res.cancelled, res.promoted ? "Booking cancelled and next waitlisted member promoted" : "Booking cancelled", 200);
+}
+
+if (status === "ATTENDED" || status === "NO_SHOW" || status === "COMPLETED") {
+  const updated = await markBookingAttendance(companyId, bookingId, status);
+  try {
+    await cacheDel(`tenant:${existingBooking.companyId}:fitness-bookings:*`);
+    await cacheDel(`admin:fitness-bookings:*`);
+  } catch {}
+  return formatResponse(true, updated, `Booking marked ${status}`, 200);
+}
 
 if (educatorId) {
   const validTrainer = await prisma.educator.findFirst({

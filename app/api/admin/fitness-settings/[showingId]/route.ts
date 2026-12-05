@@ -123,6 +123,6 @@ const deleteFaqLogic = async (request: Request, { params }: RouteContext) => {
 
 // Export the handlers wrapped with withApiHandler
 // Authentication and generic error handling are now centralized.
-export const GET = withApiHandler(getFaqLogic);
-export const PUT = withApiHandler(putFaqLogic);
-export const DELETE = withApiHandler(deleteFaqLogic);
+export const GET = withApiHandler(getFaqLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putFaqLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteFaqLogic, { requireAuth: true, requireTenant: true });

@@ -43,4 +43,4 @@ const postMaterialLogic = async (request: Request) => {
   );
 };
 
-export const POST = withApiHandler(postMaterialLogic);
+export const POST = withApiHandler(postMaterialLogic, { requireAuth: true, requireTenant: true });

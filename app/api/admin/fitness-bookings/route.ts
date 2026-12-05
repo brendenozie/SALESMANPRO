@@ -2,7 +2,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { resolveCompany } from "@/server/services/fitnessService";
+import { resolveCompany, bookClassWithCapacity } from "@/server/services/fitnessService";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -106,8 +106,34 @@ const formatTime = (date: Date | null) =>
           consumerId: rawConsumerId,
           educatorId,
           locationId,
+          classScheduleId,
           notes,
         } = body;
+
+          if (classScheduleId) {
+            const memberIdForClass = rawConsumerId || clientId;
+            if (!memberIdForClass) {
+              return formatResponse(false, null, "consumerId is required for class schedule booking.", 400);
+            }
+            try {
+              const res = await bookClassWithCapacity(companyId, {
+                classScheduleId,
+                consumerId: memberIdForClass,
+                notes,
+              });
+              try {
+                await cacheDel(`tenant:${companyId}:fitness-bookings:*`);
+              } catch {}
+              return formatResponse(
+                true,
+                res,
+                res.waitlisted ? "Class is full; added to waitlist." : "Class spot reserved.",
+                201
+              );
+            } catch (err: any) {
+              return formatResponse(false, null, err?.message || "Failed to book class", 400);
+            }
+          }
 
           const memberIdInput = rawConsumerId || clientId;
           if (!title || !bookingType || !startTime || !endTime || !memberIdInput) {

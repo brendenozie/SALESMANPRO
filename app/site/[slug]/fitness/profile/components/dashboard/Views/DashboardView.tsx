@@ -62,6 +62,7 @@ export default function DashboardView({
     || (latestMembership ? `${latestMembership.plan?.name || 'Membership'} (${latestMembership.status})` : 'Guest Tier');
 
   const [checkingIn, setCheckingIn] = React.useState(false);
+  const [showQrPass, setShowQrPass] = React.useState(false);
   const handleSelfCheckIn = async () => {
     setCheckingIn(true);
     try {
@@ -111,9 +112,13 @@ export default function DashboardView({
 
           <div className="hidden sm:flex items-center gap-3">
              {consumer?.loginCode && (
-               <div className="px-4 py-2 bg-gray-100 rounded-xl text-xs font-bold text-gray-700 border border-gray-200">
-                 Pass Code: <span className="text-emerald-700 font-mono">{consumer.loginCode}</span>
-               </div>
+               <button
+                 type="button"
+                 onClick={() => setShowQrPass((v) => !v)}
+                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold text-gray-700 border border-gray-200 transition"
+               >
+                 QR Pass: <span className="text-emerald-700 font-mono">{consumer.loginCode}</span>
+               </button>
              )}
              <button
                disabled={checkingIn}
@@ -136,6 +141,21 @@ export default function DashboardView({
           </blockquote>
         </div>
       </div>
+
+      {showQrPass && consumer?.loginCode && (
+        <div className="max-w-md mx-auto mb-8 bg-white border border-emerald-200 rounded-2xl p-6 text-center shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-2">
+            Digital Gym Check-In Pass
+          </p>
+          <img
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(consumer.loginCode)}`}
+            alt="Member Check-In QR Code"
+            className="mx-auto w-40 h-40 rounded-xl border border-gray-100 mb-3"
+          />
+          <p className="text-sm font-mono font-bold text-gray-900">Code: {consumer.loginCode}</p>
+          <p className="text-xs text-gray-500 mt-1">Scan at the gym kiosk or front desk</p>
+        </div>
+      )}
       
       {/* Dashboard Grid */}
       <div className="max-w-7xl mx-auto px-8">

@@ -93,7 +93,7 @@ export const GET = withApiHandler(async (request: Request) => {
   } catch (e) {}
 
   return formatResponse(true, courses.map(mapCourse), null, 200);
-});
+}, { requireAuth: true, requireTenant: true });
 
 
 export const POST = withApiHandler(async (request: Request, context) => {
@@ -153,7 +153,7 @@ export const POST = withApiHandler(async (request: Request, context) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true });
 
 
 //   const response = courses.map((course) => {

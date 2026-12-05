@@ -26,9 +26,9 @@ export const GET = withApiHandler(async (request, context) => {
     console.error("Cache Error:", e);
   }
 
-  // 2. Fetch Nested Curriculum Data
-  const curriculum = await prisma.course.findUnique({
-    where: { id: courseId },
+  // 2. Fetch Nested Curriculum Data (scoped to tenant)
+  const curriculum = await prisma.course.findFirst({
+    where: { id: courseId, ...(context.companyId ? { companyId: context.companyId } : {}) },
     select: {
       id: true,
       title: true,
@@ -82,4 +82,4 @@ export const GET = withApiHandler(async (request, context) => {
   } catch (e) {}
 
   return formatResponse(true, curriculum, "Curriculum fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true });

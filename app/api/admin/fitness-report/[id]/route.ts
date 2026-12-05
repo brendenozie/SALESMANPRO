@@ -165,6 +165,6 @@ const deletePropertyLogic = async (request: Request, { params }: RouteContext) =
 
 // Export the handlers wrapped with withApiHandler
 // Authentication is handled automatically by withApiHandler
-export const GET = withApiHandler(getPropertyLogic);
-export const PUT = withApiHandler(putPropertyLogic);
-export const DELETE = withApiHandler(deletePropertyLogic);
+export const GET = withApiHandler(getPropertyLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putPropertyLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deletePropertyLogic, { requireAuth: true, requireTenant: true });

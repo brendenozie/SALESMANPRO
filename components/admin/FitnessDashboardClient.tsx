@@ -86,9 +86,23 @@ interface Goal {
   achieved: number;
 }
 
+interface UpcomingScheduleItem {
+  id: string;
+  title: string;
+  time: string;
+  instructor: string;
+  bookedCount: number;
+  maxCapacity: number;
+  waitlistCount: number;
+  spotsLeft: number;
+}
+
 interface FitnessDashboardData {
   stats: FitnessStats;
   membershipGoal: Goal;
+  locations?: Array<{ id: string; name: string }>;
+  selectedLocationId?: string | null;
+  upcomingSchedules?: UpcomingScheduleItem[];
   sessions: ClassSession[];
   expiringMemberships?: ExpiringMembershipItem[];
   recentCheckIns?: RecentCheckInItem[];
@@ -247,6 +261,55 @@ export default function FitnessDashboard({
   const [data, setData] = useState<FitnessDashboardData | null>(initialData);
   const [isLoading, setIsLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<string>("");
+  const [atRiskMembers, setAtRiskMembers] = useState<
+    Array<{ consumerId: string; name: string; planName: string; daysInactive: number }>
+  >([]);
+  const [sendingWinBack, setSendingWinBack] = useState(false);
+
+  const handleBranchChange = async (locId: string) => {
+    setSelectedBranch(locId);
+    if (!companyId) return;
+    try {
+      const url = locId
+        ? `${apiBaseUrl}/admin/dashboard/fitness/${companyId}?locationId=${locId}`
+        : `${apiBaseUrl}/admin/dashboard/fitness/${companyId}`;
+      const res = await fetch(url, { credentials: "include" });
+      const json = await res.json();
+      if (res.ok && json.success) setData(json.data);
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!companyId) return;
+    fetch(`${apiBaseUrl}/admin/fitness-retention?companyId=${companyId}&inactiveDays=14`, {
+      credentials: "include",
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setAtRiskMembers(j.data.slice(0, 5));
+      })
+      .catch(() => {});
+  }, [companyId]);
+
+  const handleWinBack = async () => {
+    if (!companyId || atRiskMembers.length === 0) return;
+    setSendingWinBack(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/fitness-retention?companyId=${companyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ consumerIds: atRiskMembers.map((m) => m.consumerId) }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setAtRiskMembers([]);
+      }
+    } finally {
+      setSendingWinBack(false);
+    }
+  };
 
   useEffect(() => {
     if (initialData) return;
@@ -448,6 +511,21 @@ export default function FitnessDashboard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {Array.isArray(data.locations) && data.locations.length > 0 && (
+              <select
+                value={selectedBranch}
+                onChange={(e) => handleBranchChange(e.target.value)}
+                aria-label="Filter by branch"
+                className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold"
+              >
+                <option value="">All Branches</option>
+                {data.locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <Link
               href={`/admin/${adminSlug}/fitness-check-in`}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition"
@@ -828,6 +906,107 @@ export default function FitnessDashboard({
             ) : (
               <div className="text-center py-8 text-sm text-slate-500 dark:text-zinc-400">
                 No recent check-ins recorded.
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Class Capacity & Churn-Risk Intelligence */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-sm">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <CalendarDaysIcon className="w-5 h-5 text-emerald-500" />
+                Class Capacity & Waitlists
+              </h2>
+              <Link
+                href={`/admin/${adminSlug}/fitness-bookings`}
+                className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                Manage Slots
+              </Link>
+            </div>
+            {Array.isArray(data.upcomingSchedules) && data.upcomingSchedules.length > 0 ? (
+              <ul className="space-y-3">
+                {data.upcomingSchedules.map((sch) => (
+                  <li
+                    key={sch.id}
+                    className="flex justify-between items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                        {sch.title}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                        {sch.time} · {sch.instructor}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          sch.spotsLeft === 0
+                            ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                            : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        {sch.bookedCount}/{sch.maxCapacity} spots
+                      </span>
+                      {sch.waitlistCount > 0 && (
+                        <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 font-semibold">
+                          +{sch.waitlistCount} waitlisted
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="text-center py-6 text-sm text-slate-500 dark:text-zinc-400">
+                No scheduled group class capacity slots yet.
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-sm">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ExclamationTriangleIcon className="w-5 h-5 text-rose-500" />
+                At-Risk Members (14d+ Inactive)
+              </h2>
+              {atRiskMembers.length > 0 && (
+                <button
+                  disabled={sendingWinBack}
+                  onClick={handleWinBack}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {sendingWinBack ? "Sending..." : "Send Win-Back"}
+                </button>
+              )}
+            </div>
+            {atRiskMembers.length > 0 ? (
+              <ul className="space-y-3">
+                {atRiskMembers.map((m) => (
+                  <li
+                    key={m.consumerId}
+                    className="flex justify-between items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                        {m.name}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                        {m.planName}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 py-1 px-2.5 rounded-full whitespace-nowrap">
+                      {m.daysInactive}d inactive
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="text-center py-6 text-sm text-slate-500 dark:text-zinc-400">
+                All active members have checked in recently.
               </div>
             )}
           </div>

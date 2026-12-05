@@ -47,4 +47,4 @@ const postLessonLogic = async (request: Request) => {
   return formatResponse(true, newLesson, "Lesson created successfully", 201);
 };
 
-export const POST = withApiHandler(postLessonLogic);
+export const POST = withApiHandler(postLessonLogic, { requireAuth: true, requireTenant: true });

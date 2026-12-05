@@ -27,6 +27,8 @@ interface Plan {
   allowedLocationIds: string[];
   features: string[];
   isActive: boolean;
+  planType?: string;
+  totalCredits?: number | null;
 }
 
 interface Membership {
@@ -34,6 +36,7 @@ interface Membership {
   status: string;
   startDate: string;
   endDate: string;
+  remainingCredits?: number | null;
   notes?: string | null;
   plan: Plan;
   consumer: {
@@ -91,6 +94,8 @@ export default function MembershipsClient({
     hasClassAccess: true,
     hasDigitalAccess: true,
     features: "",
+    planType: "TIME_BASED",
+    totalCredits: "10",
   });
 
   // Assign membership modal state
@@ -403,7 +408,12 @@ export default function MembershipsClient({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-zinc-300">
-                        {new Date(m.startDate).toLocaleDateString()} → {new Date(m.endDate).toLocaleDateString()}
+                        <div>{new Date(m.startDate).toLocaleDateString()} → {new Date(m.endDate).toLocaleDateString()}</div>
+                        {m.remainingCredits !== null && m.remainingCredits !== undefined && (
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 font-semibold">
+                            {m.remainingCredits} credits left
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
@@ -547,6 +557,25 @@ export default function MembershipsClient({
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               />
             </div>
+            <select
+              value={planForm.planType}
+              onChange={(e) => setPlanForm({ ...planForm, planType: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
+            >
+              <option value="TIME_BASED">Time-Based Membership</option>
+              <option value="CREDIT_PACK">Credit Pack (Class / PT Bundle)</option>
+            </select>
+            {planForm.planType === "CREDIT_PACK" && (
+              <input
+                required
+                type="number"
+                min={1}
+                placeholder="Total Session Credits (e.g. 10)"
+                value={planForm.totalCredits}
+                onChange={(e) => setPlanForm({ ...planForm, totalCredits: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
+              />
+            )}
             <select
               value={planForm.interval}
               onChange={(e) => setPlanForm({ ...planForm, interval: e.target.value })}

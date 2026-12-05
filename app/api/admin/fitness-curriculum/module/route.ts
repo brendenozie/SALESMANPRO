@@ -36,4 +36,4 @@ const postModuleLogic = async (request: Request, context: any) => {
   return formatResponse(true, newModule, "Module created successfully", 201);
 };
 
-export const POST = withApiHandler(postModuleLogic);
+export const POST = withApiHandler(postModuleLogic, { requireAuth: true, requireTenant: true });

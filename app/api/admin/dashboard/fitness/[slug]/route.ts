@@ -5,8 +5,10 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getFitnessDashboardData } from "@/lib/multi-vertical-dashboard-service";
 
 export const GET = withApiHandler(
-  async (_request, { params, user, companyId: contextCompanyId }) => {
+  async (request, { params, user, companyId: contextCompanyId }) => {
     const rawCompanyIdentifier = (params?.slug as string) || contextCompanyId || "";
+    const { searchParams } = new URL(request.url);
+    const locationId = searchParams.get("locationId") || undefined;
     const scope = await resolveAuthorizedCompany(user, rawCompanyIdentifier);
     if (!scope.authorized || !scope.companyId) {
       return formatResponse(
@@ -19,14 +21,14 @@ export const GET = withApiHandler(
     const companyId = scope.companyId;
 
     try {
-      const cacheKey = buildTenantCacheKey(companyId, "fitness-dashboard-v3", {});
+      const cacheKey = buildTenantCacheKey(companyId, "fitness-dashboard-v3", { locationId: locationId || "all" });
 
       try {
         const cached = await cacheGet(cacheKey);
         if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
       } catch {}
 
-      const responseData = await getFitnessDashboardData(companyId);
+      const responseData = await getFitnessDashboardData(companyId, locationId);
 
       try {
         await cacheSet(cacheKey, responseData, 60);

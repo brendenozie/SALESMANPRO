@@ -68,5 +68,5 @@ const deleteMaterialLogic = async (
   return formatResponse(true, null, "Material deleted successfully", 200);
 };
 
-export const PUT = withApiHandler(putMaterialLogic);
-export const DELETE = withApiHandler(deleteMaterialLogic);
+export const PUT = withApiHandler(putMaterialLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteMaterialLogic, { requireAuth: true, requireTenant: true });

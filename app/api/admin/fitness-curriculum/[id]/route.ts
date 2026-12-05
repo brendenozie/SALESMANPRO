@@ -61,7 +61,7 @@ const mapCourseResponse = (course: any) => ({
 });
 
 
-export const GET = withApiHandler(async (_req, { params }) => {
+export const GET = withApiHandler(async (_req, { params, companyId }) => {
   
   const cacheKey = buildTenantCacheKey(params.id, "courses", {});
 
@@ -70,10 +70,7 @@ export const GET = withApiHandler(async (_req, { params }) => {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const course = await prisma.course.findUnique({
-    where: { id: params.id },
-    select: COURSE_SELECT,
-  });
+  const course = await prisma.course.findFirst({ where: { id: params.id, ...(companyId ? { companyId } : {}) }, select: COURSE_SELECT });
 
   if (!course) return formatResponse(false, null, "Course not found", 404);
 
@@ -81,8 +78,7 @@ export const GET = withApiHandler(async (_req, { params }) => {
       await cacheSet(cacheKey, mapCourseResponse(course), 60);
   } catch (e) {}
 
-  return formatResponse(true, mapCourseResponse(course), null, 200);
-});
+  return formatResponse(true, mapCourseResponse(course), null, 200); }, { requireAuth: true, requireTenant: true });
 
 
 export const PATCH = withApiHandler(async (req, context) => {
@@ -132,12 +128,11 @@ export const PATCH = withApiHandler(async (req, context) => {
       if (error.code === 'P2002') return formatResponse(false, null, "Course code must be unique", 400);
       if (error.code === 'P2025') return formatResponse(false, null, "Course not found", 404);
     }
-    throw error;
-  }
-});
+    throw error;   }
+}, { requireAuth: true, requireTenant: true });
 
 
-export const DELETE = withApiHandler(async (_, { params }) => {
+export const DELETE = withApiHandler(async (_, { params, companyId }) => {
   try {
     await prisma.course.delete({ where: { id: params.id } });
     
@@ -148,9 +143,8 @@ export const DELETE = withApiHandler(async (_, { params }) => {
     
     return formatResponse(true, null, "Course deleted", 200);
   } catch (error) {
-    return formatResponse(false, null, "Course not found or has active dependencies", 404);
-  }
-});
+    return formatResponse(false, null, "Course not found or has active dependencies", 404);   }
+}, { requireAuth: true, requireTenant: true });
 
 
 //   if (!course) throw new Error("Course not found");
@@ -326,7 +320,7 @@ export const DELETE = withApiHandler(async (_, { params }) => {
 // export const DELETE = withApiHandler(async (_: Request, context: HandlerContext) => {
 //   const { id } = context.params;
 
-//   const course = await prisma.course.findUnique({ where: { id } });
+//   const course = await prisma.course.findFirst({ where: { id: params.id, ...(companyId ? { companyId } : {}) }, select: COURSE_SELECT }); where: { id } });
 //   if (!course) throw new Error("Course not found");
 
 //   const deleted = await prisma.course.delete({ where: { id } });

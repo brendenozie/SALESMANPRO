@@ -65,5 +65,5 @@ const deleteModuleLogic = async (
   return formatResponse(true, null, "Module deleted successfully", 200);
 };
 
-export const PUT = withApiHandler(putModuleLogic);
-export const DELETE = withApiHandler(deleteModuleLogic);
+export const PUT = withApiHandler(putModuleLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteModuleLogic, { requireAuth: true, requireTenant: true });

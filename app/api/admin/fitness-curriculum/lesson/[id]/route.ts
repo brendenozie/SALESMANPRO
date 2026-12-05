@@ -87,5 +87,5 @@ const deleteLessonLogic = async (
   return formatResponse(true, null, "Lesson deleted successfully", 200);
 };
 
-export const PUT = withApiHandler(putLessonLogic);
-export const DELETE = withApiHandler(deleteLessonLogic);
+export const PUT = withApiHandler(putLessonLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteLessonLogic, { requireAuth: true, requireTenant: true });
