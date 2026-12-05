@@ -22,7 +22,7 @@ export default async function ReportsPage({ params }: PageProps) {
 
   if (!company) {
     return (
-      <div className="p-8 text-center text-gray-400 font-semibold bg-gray-950 min-h-screen">
+      <div className="p-8 text-center text-slate-500 dark:text-gray-400 font-semibold bg-slate-50 dark:bg-zinc-950 min-h-screen">
         Company not found
       </div>
     );

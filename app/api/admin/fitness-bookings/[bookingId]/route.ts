@@ -70,10 +70,30 @@ const putBookingLogic = async (request: Request, context: any) => {
 
 const targetStatus = status || "PENDING";
 
+if (educatorId) {
+  const validTrainer = await prisma.educator.findFirst({
+    where: { id: educatorId, companyId },
+    select: { id: true },
+  });
+  if (!validTrainer) {
+    return formatResponse(false, null, "Trainer not found for this company.", 404);
+  }
+}
+if (locationId) {
+  const validLocation = await prisma.location.findFirst({
+    where: { id: locationId, companyId },
+    select: { id: true },
+  });
+  if (!validLocation) {
+    return formatResponse(false, null, "Location not found for this company.", 404);
+  }
+}
+
 // Prevent trainer conflicts on update
 if (educatorId && start && end && ["PENDING", "CONFIRMED"].includes(targetStatus)) {
   const trainerConflict = await prisma.booking.findFirst({
     where: {
+      companyId,
       id: { not: bookingId },
       educatorId,
       status: { in: ["CONFIRMED", "PENDING"] },

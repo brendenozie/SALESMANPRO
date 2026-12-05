@@ -21,13 +21,11 @@ async function generateUniqueLoginCode(): Promise<string> {
   return code;
 }
 
-// GET /api/admin/[adminSlug]/trainers
-async function handleGET(request: Request) {
-  
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+// GET /api/admin/trainers
+async function handleGET(_request: Request, context: { companyId?: string }) {
+  const companyId = context.companyId;
 
-  if (!companyId) return formatResponse(false, null, 'Company ID is required', 400);
+  if (!companyId) return formatResponse(false, null, 'Authorized tenant companyId is required', 403);
 
   try {
     
@@ -69,12 +67,11 @@ async function handleGET(request: Request) {
   }
 }
 
-// POST /api/admin/[adminSlug]/trainers
+// POST /api/admin/trainers
 async function handlePOST(request: Request, context: any) {
-  const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get('companyId');
+  const companyId = context.companyId;
 
-  if (!companyId) return formatResponse(false, null, 'Company ID is required', 400);
+  if (!companyId) return formatResponse(false, null, 'Authorized tenant companyId is required', 403);
 
   try {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -154,5 +151,5 @@ async function handlePOST(request: Request, context: any) {
 }
 
 // Export with handlers wrapped
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true });

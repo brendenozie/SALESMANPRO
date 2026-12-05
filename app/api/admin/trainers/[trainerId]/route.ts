@@ -13,11 +13,12 @@ const portalPayloadSchema = z.object({}).passthrough();
 // PUT /api/admin/[adminSlug]/trainers/[trainerId]
 // Updates an existing trainer
 async function handlePUT(request: Request, context: any) {
-  const { adminSlug, trainerId } = context.params;
+  const { trainerId } = context.params;
     if (!isValidObjectId(trainerId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, 'Authorized tenant companyId is required', 403);
 
   try {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -25,7 +26,7 @@ async function handlePUT(request: Request, context: any) {
     const body = parsed_body.data as any;
     const { name, email, phone, specialty, bio, certifications, photoUrl, status } = body;
 
-    const company = await prisma.company.findUnique({ where: { slug: adminSlug }, select: { id: true } });
+    const company = companyId ? { id: companyId } : null;
     if (!company) return formatResponse(false, null, 'Company not found', 404);
 
     const existingTrainer = await prisma.educator.findUnique({
@@ -83,8 +84,10 @@ async function handlePUT(request: Request, context: any) {
 
 // DELETE /api/admin/[adminSlug]/trainers/[trainerId]
 // Deletes a specific trainer
-async function handleDELETE(request: Request, { params }: { params: { adminSlug: string; trainerId: string } }) {
-  const { adminSlug, trainerId } = params;
+async function handleDELETE(request: Request, context: any) {
+  const { trainerId } = context.params;
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, 'Authorized tenant companyId is required', 403);
     if (!isValidObjectId(trainerId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -93,7 +96,7 @@ async function handleDELETE(request: Request, { params }: { params: { adminSlug:
 
 
   try {
-    const company = await prisma.company.findUnique({ where: { slug: adminSlug }, select: { id: true } });
+    const company = companyId ? { id: companyId } : null;
     if (!company) return formatResponse(false, null, 'Company not found', 404);
 
     const trainerToDelete = await prisma.educator.findUnique({
@@ -119,5 +122,5 @@ async function handleDELETE(request: Request, { params }: { params: { adminSlug:
 }
 
 // Export handlers wrapped with withApiHandler
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTe

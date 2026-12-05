@@ -82,14 +82,14 @@ export default function EquipmentClient({ companyId, initialEquipment, locations
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 md:p-8 space-y-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 p-6 md:p-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">
-            <WrenchScrewdriverIcon className="w-7 h-7 text-emerald-400" />
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <WrenchScrewdriverIcon className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
             Equipment & Maintenance
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
             Track gym assets, branch placement, operational status, and repair/maintenance logs.
           </p>
         </div>
@@ -103,34 +103,34 @@ export default function EquipmentClient({ companyId, initialEquipment, locations
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {equipment.length === 0 ? (
-          <div className="col-span-full text-center py-12 text-zinc-500">No equipment registered yet.</div>
+          <div className="col-span-full text-center py-12 text-slate-500 dark:text-zinc-500">No equipment registered yet.</div>
         ) : (
           equipment.map((item) => (
-            <div key={item.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div key={item.id} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-sm">
               <div>
                 <div className="flex justify-between items-start gap-2">
-                  <h3 className="font-bold text-white">{item.name}</h3>
+                  <h3 className="font-bold text-slate-900 dark:text-white">{item.name}</h3>
                   <span
                     className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
                       item.status === "AVAILABLE"
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-amber-500/20 text-amber-400"
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400"
+                        : "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400"
                     }`}
                   >
                     {item.status}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-400 mt-1">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
                   {item.category} • {item.location?.name || "Main"} {item.roomOrArea ? `(${item.roomOrArea})` : ""}
                 </p>
-                {item.serialNumber && <p className="text-[11px] text-zinc-500 mt-1">S/N: {item.serialNumber}</p>}
+                {item.serialNumber && <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">S/N: {item.serialNumber}</p>}
               </div>
 
-              <div className="pt-3 border-t border-zinc-800 flex items-center justify-between text-xs">
-                <span className="text-zinc-400">Condition: {item.condition}</span>
+              <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+                <span className="text-slate-500 dark:text-zinc-400">Condition: {item.condition}</span>
                 <button
                   onClick={() => setMaintTarget(item)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold"
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 font-semibold"
                 >
                   Log Maintenance
                 </button>
@@ -141,21 +141,21 @@ export default function EquipmentClient({ companyId, initialEquipment, locations
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleAdd} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3">
-            <h2 className="font-bold text-lg text-white">Register Equipment</h2>
-            <input required placeholder="Equipment Name (e.g. Treadmill Pro)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <input required placeholder="Category (Cardio, Strength...)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <select value={form.locationId} onChange={(e) => setForm({ ...form, locationId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleAdd} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-xl">
+            <h2 className="font-bold text-lg text-slate-900 dark:text-white">Register Equipment</h2>
+            <input required placeholder="Equipment Name (e.g. Treadmill Pro)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <input required placeholder="Category (Cardio, Strength...)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <select value={form.locationId} onChange={(e) => setForm({ ...form, locationId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm">
               <option value="">Main Facility</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </select>
-            <input placeholder="Room / Zone" value={form.roomOrArea} onChange={(e) => setForm({ ...form, roomOrArea: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <input placeholder="Serial Number" value={form.serialNumber} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            <input placeholder="Room / Zone" value={form.roomOrArea} onChange={(e) => setForm({ ...form, roomOrArea: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <input placeholder="Serial Number" value={form.serialNumber} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
+              <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm">Cancel</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Save</button>
             </div>
           </form>
@@ -163,20 +163,20 @@ export default function EquipmentClient({ companyId, initialEquipment, locations
       )}
 
       {maintTarget && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleRecordMaintenance} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3">
-            <h2 className="font-bold text-lg text-white">Log Maintenance: {maintTarget.name}</h2>
-            <input required placeholder="Issue / Task Title" value={maintForm.title} onChange={(e) => setMaintForm({ ...maintForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <input placeholder="Technician / Vendor" value={maintForm.technicianName} onChange={(e) => setMaintForm({ ...maintForm, technicianName: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <input type="number" step="0.01" placeholder="Cost" value={maintForm.cost} onChange={(e) => setMaintForm({ ...maintForm, cost: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
-            <select value={maintForm.status} onChange={(e) => setMaintForm({ ...maintForm, status: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleRecordMaintenance} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-xl">
+            <h2 className="font-bold text-lg text-slate-900 dark:text-white">Log Maintenance: {maintTarget.name}</h2>
+            <input required placeholder="Issue / Task Title" value={maintForm.title} onChange={(e) => setMaintForm({ ...maintForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <input placeholder="Technician / Vendor" value={maintForm.technicianName} onChange={(e) => setMaintForm({ ...maintForm, technicianName: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <input type="number" step="0.01" placeholder="Cost" value={maintForm.cost} onChange={(e) => setMaintForm({ ...maintForm, cost: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" />
+            <select value={maintForm.status} onChange={(e) => setMaintForm({ ...maintForm, status: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm">
               <option value="SCHEDULED">SCHEDULED</option>
               <option value="IN_PROGRESS">IN_PROGRESS (Marks Maintenance)</option>
               <option value="COMPLETED">COMPLETED</option>
             </select>
-            <textarea placeholder="Notes" value={maintForm.notes} onChange={(e) => setMaintForm({ ...maintForm, notes: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" rows={2} />
+            <textarea placeholder="Notes" value={maintForm.notes} onChange={(e) => setMaintForm({ ...maintForm, notes: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm" rows={2} />
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setMaintTarget(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
+              <button type="button" onClick={() => setMaintTarget(null)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm">Cancel</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Record Log</button>
             </div>
           </form>

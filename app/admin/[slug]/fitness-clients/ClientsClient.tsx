@@ -11,6 +11,7 @@ import {
   TrashIcon,
   CheckCircleIcon,
   CreditCardIcon,
+  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
@@ -65,10 +66,10 @@ const ClientCard = ({
   onDelete: (client: ClientData) => void;
 }) => {
   const statusColors = {
-    ACTIVE: 'bg-green-600/30 text-green-300 border-green-600',
-    EXPIRED: 'bg-red-600/30 text-red-300 border-red-600',
-    FROZEN: 'bg-yellow-400/30 text-yellow-300 border-yellow-400',
-    PENDING: 'bg-blue-600/30 text-blue-300 border-blue-600',
+    ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-green-600/30 dark:text-green-300 dark:border-green-600',
+    EXPIRED: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-red-600/30 dark:text-red-300 dark:border-red-600',
+    FROZEN: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-yellow-400/30 dark:text-yellow-300 dark:border-yellow-400',
+    PENDING: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-600/30 dark:text-blue-300 dark:border-blue-600',
   };
 
   const statusIcons = {
@@ -85,7 +86,7 @@ const ClientCard = ({
 
   return (
     <motion.div
-      className="bg-gray-800/60 backdrop-blur-md p-6 rounded-3xl shadow-xl flex flex-col relative border border-gray-700 transition-all duration-300"
+      className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm hover:shadow-md flex flex-col relative border border-slate-200 dark:border-zinc-800 transition-all duration-300"
       variants={clientCardVariants}
       whileHover="hover"
       initial="hidden"
@@ -93,13 +94,13 @@ const ClientCard = ({
     >
       {/* Client Profile */}
       <div className="flex items-center gap-4 mb-4">
-        <div className="w-20 h-20 rounded-full overflow-hidden flex-shrink-0 border-4 border-indigo-600 bg-gray-700 flex items-center justify-center text-indigo-400 text-3xl">
+        <div className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 border-2 border-indigo-500 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-indigo-500 dark:text-indigo-400 text-3xl">
           {client.photoUrl ? (
             <Image
               src={client.photoUrl}
               alt={client.name || 'Client'}
-              width={80}
-              height={80}
+              width={64}
+              height={64}
               style={{ objectFit: 'cover' }}
               className="transition-transform duration-300 hover:scale-110"
               loader={customLoader}
@@ -111,64 +112,64 @@ const ClientCard = ({
             <UserCircleIcon className="w-full h-full" />
           )}
         </div>
-        <div className="flex-grow">
-          <h4 className="text-2xl font-extrabold text-white leading-tight">{client.name}</h4>
-          <p className="text-sm text-gray-400">{client.email}</p>
+        <div className="flex-grow min-w-0">
+          <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">{client.name}</h4>
+          <p className="text-sm text-slate-500 dark:text-zinc-400 truncate">{client.email}</p>
         </div>
       </div>
 
       {/* Membership Details */}
-      <div className="border-t border-gray-700 pt-4 mt-auto">
-        <div className={`px-4 py-2 mb-4 rounded-xl text-sm font-bold flex items-center justify-center border ${statusColors[client.membershipStatus]}`}>
-          {statusIcons[client.membershipStatus]}
+      <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 mt-auto">
+        <div className={`px-3 py-1.5 mb-4 rounded-xl text-xs font-bold flex items-center justify-center border ${statusColors[client.membershipStatus] || statusColors.PENDING}`}>
+          {statusIcons[client.membershipStatus] || statusIcons.PENDING}
           <span>{formattedStatus} Member</span>
         </div>
 
-        <div className="space-y-3 text-sm text-gray-400">
+        <div className="space-y-2.5 text-sm text-slate-500 dark:text-zinc-400">
           <div className="flex items-center">
-            <CreditCardIcon className="w-5 h-5 mr-3 text-cyan-400" />
-            <p className="font-semibold text-gray-300">
-              Membership: <span className="font-normal text-white">{client.membershipType}</span>
+            <CreditCardIcon className="w-4 h-4 mr-2.5 text-emerald-600 dark:text-cyan-400 shrink-0" />
+            <p className="font-medium text-slate-600 dark:text-zinc-300 truncate">
+              Membership: <span className="font-semibold text-slate-900 dark:text-white">{client.membershipType}</span>
             </p>
           </div>
           <div className="flex items-center">
-            <CalendarDaysIcon className="w-5 h-5 mr-3 text-cyan-400" />
-            <p className="font-semibold text-gray-300">
-              Joined: <span className="font-normal text-white">{client.joinDate}</span>
+            <CalendarDaysIcon className="w-4 h-4 mr-2.5 text-emerald-600 dark:text-cyan-400 shrink-0" />
+            <p className="font-medium text-slate-600 dark:text-zinc-300">
+              Joined: <span className="font-semibold text-slate-900 dark:text-white">{client.joinDate}</span>
             </p>
           </div>
           <div className="flex items-center">
-            <ArrowPathIcon className="w-5 h-5 mr-3 text-cyan-400" />
-            <p className="font-semibold text-gray-300">
-              Last Active: <span className="font-normal text-white">{client.lastActive}</span>
+            <ArrowPathIcon className="w-4 h-4 mr-2.5 text-emerald-600 dark:text-cyan-400 shrink-0" />
+            <p className="font-medium text-slate-600 dark:text-zinc-300">
+              Last Active: <span className="font-semibold text-slate-900 dark:text-white">{client.lastActive}</span>
             </p>
           </div>
           <div className="flex items-center">
-            <PhoneIcon className="w-5 h-5 mr-3 text-cyan-400" />
-            <p className="font-semibold text-gray-300">
-              Phone: <span className="font-normal text-white">{client.phone || 'N/A'}</span>
+            <PhoneIcon className="w-4 h-4 mr-2.5 text-emerald-600 dark:text-cyan-400 shrink-0" />
+            <p className="font-medium text-slate-600 dark:text-zinc-300 truncate">
+              Phone: <span className="font-semibold text-slate-900 dark:text-white">{client.phone || 'N/A'}</span>
             </p>
           </div>
         </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-4 mt-6 pt-6 border-t border-gray-700">
+      <div className="flex gap-3 mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800">
         <motion.button
           onClick={() => onEdit(client)}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 shadow-md"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-1.5"
         >
-          <PencilIcon className="w-5 h-5" /> Edit
+          <PencilIcon className="w-4 h-4" /> Edit
         </motion.button>
         <motion.button
           onClick={() => onDelete(client)}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-2 shadow-md"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="flex-1 py-2.5 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-red-600/20 dark:text-red-400 dark:hover:bg-red-600/30 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5"
         >
-          <TrashIcon className="w-5 h-5" /> Delete
+          <TrashIcon className="w-4 h-4" /> Delete
         </motion.button>
       </div>
     </motion.div>
@@ -177,24 +178,23 @@ const ClientCard = ({
 
 // Skeleton Loader Component
 const ClientCardSkeleton = () => (
-  <div className="bg-gray-800/60 p-6 rounded-3xl shadow-xl flex flex-col relative border border-gray-700 animate-pulse h-[400px]">
+  <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-sm flex flex-col relative border border-slate-200 dark:border-zinc-800 animate-pulse h-[380px]">
     <div className="flex items-center gap-4 mb-4">
-      <div className="w-20 h-20 rounded-full bg-gray-700"></div>
+      <div className="w-16 h-16 rounded-full bg-slate-200 dark:bg-zinc-800"></div>
       <div className="flex-grow space-y-2">
-        <div className="h-6 bg-gray-700 rounded-lg w-3/4"></div>
-        <div className="h-4 bg-gray-700 rounded-lg w-1/2"></div>
+        <div className="h-5 bg-slate-200 dark:bg-zinc-800 rounded-lg w-3/4"></div>
+        <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-1/2"></div>
       </div>
     </div>
-    <div className="border-t border-gray-700 pt-4 mt-auto space-y-4">
-      <div className="h-10 bg-gray-700 rounded-xl"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-full"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-2/3"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-2/3"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-1/2"></div>
+    <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 mt-auto space-y-3">
+      <div className="h-9 bg-slate-200 dark:bg-zinc-800 rounded-xl"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-full"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-2/3"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-1/2"></div>
     </div>
-    <div className="flex gap-4 mt-6 pt-6 border-t border-gray-700">
-      <div className="h-12 bg-gray-700 rounded-xl flex-1"></div>
-      <div className="h-12 bg-gray-700 rounded-xl flex-1"></div>
+    <div className="flex gap-3 mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800">
+      <div className="h-10 bg-slate-200 dark:bg-zinc-800 rounded-xl flex-1"></div>
+      <div className="h-10 bg-slate-200 dark:bg-zinc-800 rounded-xl flex-1"></div>
     </div>
   </div>
 );
@@ -212,6 +212,8 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
   const [currentClient, setCurrentClient] = useState<ClientData | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [clientToDelete, setClientToDelete] = useState<ClientData | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   const fetchClients = useCallback(async () => {
     setLoading(true);
@@ -294,42 +296,71 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
     }
   };
 
+  const filteredClients = clients.filter((c) => {
+    if (statusFilter !== 'ALL' && c.membershipStatus !== statusFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.membershipType || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-950 to-gray-900 p-8 text-white font-sans">
-      <motion.h1
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-5xl md:text-6xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 mb-6 drop-shadow-lg"
-      >
-        Manage Gym Memberships
-      </motion.h1>
-
-      <p className="text-center text-gray-400 mb-12 max-w-2xl mx-auto">
-        Oversee all your gym members, track their status, and manage their membership details.
-      </p>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="bg-gray-800/50 backdrop-blur-md rounded-3xl shadow-2xl p-8 mb-12 border border-gray-700"
-      >
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8">
-          <h2 className="text-3xl font-bold text-white mb-4 md:mb-0">All Members</h2>
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-6 md:p-8 text-slate-900 dark:text-white font-sans">
+      <div className="max-w-screen-xl mx-auto">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">
+              Clients & Members
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
+              Oversee all gym members, track their membership status, and manage profiles.
+            </p>
+          </div>
           <motion.button
             onClick={openAddModal}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg hover:from-cyan-600 hover:to-blue-700 transition-all duration-300 transform hover:scale-105"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
-            <PlusCircleIcon className="h-6 w-6" />
+            <PlusCircleIcon className="h-5 w-5" />
             <span>Add New Member</span>
           </motion.button>
         </div>
 
+        <div className="flex flex-col sm:flex-row gap-3 justify-between mb-6">
+          <div className="relative max-w-sm w-full">
+            <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3 top-3" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, email, phone, or plan..."
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {['ALL', 'ACTIVE', 'PENDING', 'FROZEN', 'EXPIRED'].map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  statusFilter === st
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-600/20 dark:text-emerald-400 dark:border-emerald-500/40'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[...Array(6)].map((_, i) => (
               <ClientCardSkeleton key={i} />
             ))}
@@ -337,25 +368,27 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         )}
 
         {error && (
-          <div className="bg-red-900/50 text-red-300 p-6 rounded-lg text-center mb-8 border border-red-700">
+          <div className="bg-rose-50 dark:bg-red-900/30 text-rose-700 dark:text-red-300 p-6 rounded-2xl text-center mb-8 border border-rose-200 dark:border-red-800">
             <p className="font-bold text-lg">Error loading members:</p>
             <p className="text-sm">{error}</p>
             <p className="mt-2 text-xs">Please try refreshing the page or contact support.</p>
           </div>
         )}
 
-        {!loading && !error && clients.length === 0 ? (
-          <div className="text-center py-20 bg-gray-700/30 rounded-2xl border border-gray-600">
-            <p className="text-xl text-gray-400">No members found. Start by adding one! 🤸</p>
+        {!loading && !error && filteredClients.length === 0 ? (
+          <div className="text-center py-16 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800">
+            <p className="text-base text-slate-500 dark:text-zinc-400">
+              {clients.length === 0 ? 'No members found. Start by adding one!' : 'No members match your search/filter.'}
+            </p>
           </div>
         ) : (
           <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             variants={containerVariants}
             initial="hidden"
             animate="visible"
           >
-            {clients.map((client) => (
+            {filteredClients.map((client) => (
               <ClientCard
                 key={client.id}
                 client={client}
@@ -365,7 +398,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
             ))}
           </motion.div>
         )}
-      </motion.div>
+      </div>
 
       {/* Add/Edit Client Modal */}
       <ClientModal

@@ -11,6 +11,7 @@ import {
   XCircleIcon,
   ArrowPathIcon,
   MagnifyingGlassIcon,
+  BellAlertIcon,
 } from "@heroicons/react/24/outline";
 
 interface Plan {
@@ -58,11 +59,11 @@ interface Props {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  SUSPENDED: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-  EXPIRED: "bg-rose-500/15 text-rose-400 border-rose-500/30",
-  CANCELLED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
-  PENDING: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  ACTIVE: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30",
+  SUSPENDED: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/30",
+  EXPIRED: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/30",
+  CANCELLED: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-500/15 dark:text-zinc-400 dark:border-zinc-500/30",
+  PENDING: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30",
 };
 
 export default function MembershipsClient({
@@ -232,6 +233,29 @@ export default function MembershipsClient({
     }
   };
 
+  const handleSendReminders = async () => {
+    setBusyId("reminders");
+    try {
+      const res = await fetch(`/api/admin/fitness-memberships/reminders?companyId=${companyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ daysAhead: 7 }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        toast.error(json.message || "Failed to send reminders");
+        return;
+      }
+      const count = json.data?.sentCount ?? 0;
+      const checked = json.data?.checked ?? 0;
+      toast.success(`Checked ${checked} expiring memberships; sent ${count} reminder(s).`);
+    } catch {
+      toast.error("Failed to send expiry reminders");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const filteredMemberships = memberships.filter((m) => {
     if (statusFilter !== "ALL" && m.status !== statusFilter) return false;
     if (!search.trim()) return true;
@@ -245,22 +269,30 @@ export default function MembershipsClient({
   });
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 md:p-8 space-y-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 p-6 md:p-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">
-            <CheckBadgeIcon className="w-7 h-7 text-emerald-400" />
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <CheckBadgeIcon className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
             Memberships & Plans
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
             Configure gym membership tiers, assign plans, and manage renewals, suspensions, and cancellations.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            disabled={busyId === "reminders"}
+            onClick={handleSendReminders}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm font-semibold border border-slate-200 dark:border-zinc-700 transition disabled:opacity-50"
+          >
+            <BellAlertIcon className="w-4 h-4 text-amber-500" />
+            {busyId === "reminders" ? "Sending..." : "Send Expiry Reminders"}
+          </button>
           <button
             onClick={() => setShowPlanModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold border border-zinc-700 transition"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 text-sm font-semibold border border-slate-200 dark:border-zinc-700 transition"
           >
             <PlusIcon className="w-4 h-4" /> New Plan
           </button>
@@ -274,11 +306,13 @@ export default function MembershipsClient({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-3">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
         <button
           onClick={() => setTab("memberships")}
           className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-            tab === "memberships" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:bg-zinc-900"
+            tab === "memberships"
+              ? "bg-emerald-600 text-white"
+              : "text-slate-600 dark:text-zinc-400 hover:bg-slate-200/60 dark:hover:bg-zinc-900"
           }`}
         >
           Member Subscriptions ({memberships.length})
@@ -286,7 +320,9 @@ export default function MembershipsClient({
         <button
           onClick={() => setTab("plans")}
           className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-            tab === "plans" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:bg-zinc-900"
+            tab === "plans"
+              ? "bg-emerald-600 text-white"
+              : "text-slate-600 dark:text-zinc-400 hover:bg-slate-200/60 dark:hover:bg-zinc-900"
           }`}
         >
           Membership Plans ({plans.length})
@@ -297,13 +333,13 @@ export default function MembershipsClient({
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 justify-between">
             <div className="relative max-w-sm w-full">
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+              <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3 top-3" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search member, email, code, or plan..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm outline-none focus:border-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm outline-none focus:border-emerald-500"
               />
             </div>
 
@@ -314,8 +350,8 @@ export default function MembershipsClient({
                   onClick={() => setStatusFilter(st)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
                     statusFilter === st
-                      ? "bg-emerald-600/20 text-emerald-400 border-emerald-500/40"
-                      : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-600/20 dark:text-emerald-400 dark:border-emerald-500/40"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-700"
                   }`}
                 >
                   {st}
@@ -324,9 +360,9 @@ export default function MembershipsClient({
             </div>
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-x-auto">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-950/60 text-xs uppercase text-zinc-400 border-b border-zinc-800">
+              <thead className="bg-slate-50 dark:bg-zinc-950/60 text-xs uppercase text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800">
                 <tr>
                   <th className="py-3.5 px-4">Member</th>
                   <th className="py-3.5 px-4">Plan</th>
@@ -335,25 +371,25 @@ export default function MembershipsClient({
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800">
+              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                 {filteredMemberships.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-zinc-500">
+                    <td colSpan={5} className="py-10 text-center text-slate-500 dark:text-zinc-500">
                       No memberships match your filter.
                     </td>
                   </tr>
                 ) : (
                   filteredMemberships.map((m) => (
-                    <tr key={m.id} className="hover:bg-zinc-800/40 transition">
+                    <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-white">{m.consumer?.user?.name || "Member"}</div>
-                        <div className="text-xs text-zinc-400">
+                        <div className="font-semibold text-slate-900 dark:text-white">{m.consumer?.user?.name || "Member"}</div>
+                        <div className="text-xs text-slate-500 dark:text-zinc-400">
                           {m.consumer?.user?.email} {m.consumer?.loginCode ? `• Code: ${m.consumer.loginCode}` : ""}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-zinc-200">{m.plan?.name}</div>
-                        <div className="text-xs text-zinc-400">
+                        <div className="font-medium text-slate-800 dark:text-zinc-200">{m.plan?.name}</div>
+                        <div className="text-xs text-slate-500 dark:text-zinc-400">
                           {m.plan?.price?.toLocaleString()} / {m.plan?.interval}
                         </div>
                       </td>
@@ -366,7 +402,7 @@ export default function MembershipsClient({
                           {m.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-zinc-300">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-zinc-300">
                         {new Date(m.startDate).toLocaleDateString()} → {new Date(m.endDate).toLocaleDateString()}
                       </td>
                       <td className="py-3.5 px-4 text-right">
@@ -374,7 +410,7 @@ export default function MembershipsClient({
                           <button
                             disabled={busyId === m.id}
                             onClick={() => handleUpdateMembership(m, "RENEW")}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 text-xs font-semibold inline-flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:text-emerald-400 dark:hover:bg-emerald-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             title="Extend/Renew"
                           >
                             <ArrowPathIcon className="w-3.5 h-3.5" /> Renew
@@ -383,7 +419,7 @@ export default function MembershipsClient({
                             <button
                               disabled={busyId === m.id}
                               onClick={() => handleUpdateMembership(m, "SUSPEND")}
-                              className="px-2.5 py-1 rounded-lg bg-amber-600/20 text-amber-400 hover:bg-amber-600/30 text-xs font-semibold inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-600/20 dark:text-amber-400 dark:hover:bg-amber-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             >
                               <PauseCircleIcon className="w-3.5 h-3.5" /> Suspend
                             </button>
@@ -391,7 +427,7 @@ export default function MembershipsClient({
                             <button
                               disabled={busyId === m.id}
                               onClick={() => handleUpdateMembership(m, "ACTIVATE")}
-                              className="px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 text-xs font-semibold inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-600/20 dark:text-blue-400 dark:hover:bg-blue-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             >
                               <PlayCircleIcon className="w-3.5 h-3.5" /> Activate
                             </button>
@@ -400,7 +436,7 @@ export default function MembershipsClient({
                             <button
                               disabled={busyId === m.id}
                               onClick={() => handleUpdateMembership(m, "CANCEL")}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 text-xs font-semibold inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-600/20 dark:text-rose-400 dark:hover:bg-rose-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             >
                               <XCircleIcon className="w-3.5 h-3.5" /> Cancel
                             </button>
@@ -419,46 +455,48 @@ export default function MembershipsClient({
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`bg-zinc-900 border rounded-2xl p-6 flex flex-col justify-between ${
-                plan.isActive ? "border-zinc-800" : "border-zinc-800/50 opacity-60"
+              className={`bg-white dark:bg-zinc-900 border rounded-2xl p-6 flex flex-col justify-between shadow-sm ${
+                plan.isActive ? "border-slate-200 dark:border-zinc-800" : "border-slate-200/60 dark:border-zinc-800/50 opacity-60"
               }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-lg font-bold text-white">{plan.name}</h3>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{plan.name}</h3>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                      plan.isActive ? "bg-emerald-500/20 text-emerald-400" : "bg-zinc-800 text-zinc-400"
+                      plan.isActive
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400"
+                        : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"
                     }`}
                   >
                     {plan.isActive ? "ACTIVE" : "INACTIVE"}
                   </span>
                 </div>
-                <p className="text-3xl font-extrabold text-emerald-400 mt-3">
+                <p className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-3">
                   {plan.price.toLocaleString()}{" "}
-                  <span className="text-xs font-normal text-zinc-400">
+                  <span className="text-xs font-normal text-slate-500 dark:text-zinc-400">
                     / {plan.interval} ({plan.durationDays}d)
                   </span>
                 </p>
-                {plan.description && <p className="text-xs text-zinc-400 mt-2">{plan.description}</p>}
+                {plan.description && <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">{plan.description}</p>}
                 <div className="flex flex-wrap gap-1.5 mt-4">
                   {plan.hasGymAccess && (
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-xs text-zinc-300">Gym Access</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-300">Gym Access</span>
                   )}
                   {plan.hasClassAccess && (
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-xs text-zinc-300">Classes</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-300">Classes</span>
                   )}
                   {plan.hasDigitalAccess && (
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-xs text-zinc-300">Digital Courses</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-300">Digital Courses</span>
                   )}
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-zinc-800 flex justify-end">
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800 flex justify-end">
                 <button
                   disabled={busyId === plan.id}
                   onClick={() => handleTogglePlanActive(plan)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 transition"
                 >
                   {plan.isActive ? "Deactivate" : "Activate"}
                 </button>
@@ -470,24 +508,24 @@ export default function MembershipsClient({
 
       {/* Create Plan Modal */}
       {showPlanModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleCreatePlan}
-            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-xl"
           >
-            <h2 className="text-lg font-bold text-white">Create Membership Plan</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Create Membership Plan</h2>
             <input
               required
               placeholder="Plan name (e.g. All-Access Gold)"
               value={planForm.name}
               onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
             />
             <textarea
               placeholder="Description"
               value={planForm.description}
               onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               rows={2}
             />
             <div className="grid grid-cols-2 gap-3">
@@ -498,7 +536,7 @@ export default function MembershipsClient({
                 placeholder="Price"
                 value={planForm.price}
                 onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               />
               <input
                 required
@@ -506,13 +544,13 @@ export default function MembershipsClient({
                 placeholder="Duration (days)"
                 value={planForm.durationDays}
                 onChange={(e) => setPlanForm({ ...planForm, durationDays: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               />
             </div>
             <select
               value={planForm.interval}
               onChange={(e) => setPlanForm({ ...planForm, interval: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
             >
               {["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"].map((i) => (
                 <option key={i} value={i}>
@@ -520,7 +558,7 @@ export default function MembershipsClient({
                 </option>
               ))}
             </select>
-            <div className="flex flex-col gap-2 text-xs text-zinc-300">
+            <div className="flex flex-col gap-2 text-xs text-slate-700 dark:text-zinc-300">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -550,13 +588,13 @@ export default function MembershipsClient({
               placeholder="Features (comma-separated)"
               value={planForm.features}
               onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
             />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowPlanModal(false)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 text-sm"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm"
               >
                 Cancel
               </button>
@@ -574,19 +612,19 @@ export default function MembershipsClient({
 
       {/* Assign Membership Modal */}
       {showAssignModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAssignMembership}
-            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-xl"
           >
-            <h2 className="text-lg font-bold text-white">Assign Membership to Member</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Assign Membership to Member</h2>
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Member</label>
+              <label className="text-xs text-slate-500 dark:text-zinc-400 block mb-1">Member</label>
               <select
                 required
                 value={assignForm.consumerId}
                 onChange={(e) => setAssignForm({ ...assignForm, consumerId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               >
                 <option value="">Select member...</option>
                 {members.map((m) => (
@@ -597,12 +635,12 @@ export default function MembershipsClient({
               </select>
             </div>
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Membership Plan</label>
+              <label className="text-xs text-slate-500 dark:text-zinc-400 block mb-1">Membership Plan</label>
               <select
                 required
                 value={assignForm.planId}
                 onChange={(e) => setAssignForm({ ...assignForm, planId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               >
                 <option value="">Select plan...</option>
                 {plans
@@ -618,14 +656,14 @@ export default function MembershipsClient({
               placeholder="Notes (optional)"
               value={assignForm.notes}
               onChange={(e) => setAssignForm({ ...assignForm, notes: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
               rows={2}
             />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowAssignModal(false)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 text-sm"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm"
               >
                 Cancel
               </button>

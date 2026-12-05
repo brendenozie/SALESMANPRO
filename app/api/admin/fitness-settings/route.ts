@@ -29,20 +29,11 @@ const initializeSettings = async (companyId: string, companySlug: string, compan
   });
 };
 
-const getSettingsLogic = async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyIdentifier =
-    context.companyId ||
-    context?.user?.companyId ||
-    searchParams.get("companyId") ||
-    searchParams.get("id") ||
-    searchParams.get("adminSlug") ||
-    searchParams.get("slug") ||
-    body.companyId ||
-    context?.params?.adminSlug;
+const getSettingsLogic = async (_request: Request, context: any) => {
+  const companyIdentifier = context?.companyId;
 
   if (!companyIdentifier) {
-    return formatResponse(false, null, "Company identifier is required", 400);
+    return formatResponse(false, null, "Authorized tenant companyId is required", 403);
   }
 
   const company = await resolveCompany(companyIdentifier);
@@ -73,22 +64,13 @@ const getSettingsLogic = async (request: Request, context: any) => {
 };
 
 const putSettingsLogic = async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyIdentifier =
-    context.companyId ||
-    context?.user?.companyId ||
-    searchParams.get("companyId") ||
-    searchParams.get("id") ||
-    searchParams.get("adminSlug") ||
-    searchParams.get("slug") ||
-    body.companyId ||
-    context?.params?.adminSlug;
+  const companyIdentifier = context?.companyId;
 
   if (!companyIdentifier) {
-    return formatResponse(false, null, "Company identifier is required", 400);
+    return formatResponse(false, null, "Authorized tenant companyId is required", 403);
   }
 
   const company = await resolveCompany(companyIdentifier);
@@ -170,5 +152,5 @@ const putSettingsLogic = async (request: Request, context: any) => {
   return formatResponse(true, updatedSettings, "Settings updated successfully", 200);
 };
 
-export const GET = withApiHandler(getSettingsLogic);
-export const PUT = withApiHandler(putSettingsLogic);
+export const GET = withApiHandler(getSettingsLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putSettingsLogic, { requireAuth: true, requireTenant: true });

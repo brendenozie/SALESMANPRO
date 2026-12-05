@@ -47,10 +47,10 @@ const StatCard = ({
 }) => (
   <motion.div
     variants={card}
-    whileHover={{ scale: 1.03 }}
-    className="group relative overflow-hidden rounded-3xl border border-white/10 
-               bg-white/5 backdrop-blur-xl p-6 shadow-xl
-               transition-all hover:border-white/20"
+    whileHover={{ scale: 1.02 }}
+    className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 
+               bg-white dark:bg-zinc-900 p-6 shadow-sm hover:shadow-md
+               transition-all"
   >
     <div
       className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition 
@@ -59,15 +59,15 @@ const StatCard = ({
 
     <div className="relative z-10 flex items-start justify-between">
       <div className="space-y-2">
-        <p className="text-xs uppercase tracking-widest text-gray-400">
+        <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-gray-400 font-semibold">
           {title}
         </p>
-        <p className="text-3xl font-bold text-white">{value}</p>
-        <p className="text-sm text-gray-400">{description}</p>
+        <p className="text-3xl font-bold text-slate-900 dark:text-white">{value}</p>
+        <p className="text-sm text-slate-500 dark:text-gray-400">{description}</p>
       </div>
 
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl 
-                      bg-white/10 text-white">
+                      bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white">
         {icon}
       </div>
     </div>
@@ -83,22 +83,22 @@ const ChartCard = ({
 }) => (
   <motion.div
     variants={card}
-    className="rounded-3xl border border-white/10 bg-white/5 
-    backdrop-blur-xl p-6 shadow-xl min-h-[18rem]flex flex-col justify - between"
+    className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-zinc-900 
+    p-6 shadow-sm min-h-[18rem] flex flex-col justify-between"
       >
     <div className="mb-4 flex items-center justify-between">
-      <h3 className="font-semibold text-white">{title}</h3>
-      <ArrowTrendingUpIcon className="h-5 w-5 text-emerald-400" />
+      <h3 className="font-semibold text-slate-900 dark:text-white">{title}</h3>
+      <ArrowTrendingUpIcon className="h-5 w-5 text-emerald-500 dark:text-emerald-400" />
     </div>
 
     <div className="space-y-4 my-auto">
       {items.map((item) => (
         <div key={item.label} className="space-y-1.5">
-          <div className="flex justify-between text-xs text-gray-300">
+          <div className="flex justify-between text-xs text-slate-600 dark:text-gray-300">
             <span>{item.label}</span>
-            <span className="font-bold text-white">{item.value}</span>
+            <span className="font-bold text-slate-900 dark:text-white">{item.value}</span>
           </div>
-          <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full ${item.color}`}
               style={{ width: `${Math.max(4, Math.min(100, item.pct))}%` }}
@@ -150,15 +150,15 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-black px-6 py-10 text-gray-100">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 px-6 py-10 text-slate-900 dark:text-gray-100">
       {/* Header */}
         <div className="mb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
-            <h1 className="text-4xl font-extrabold tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Analytics Overview
             </h1>
-            <p className="text-gray-400">
-              Performance summary for <span className="text-white">{reports.period}</span>
+            <p className="text-slate-500 dark:text-gray-400">
+              Performance summary for <span className="font-semibold text-slate-900 dark:text-white">{reports.period}</span>
             </p>
           </div>
           <button

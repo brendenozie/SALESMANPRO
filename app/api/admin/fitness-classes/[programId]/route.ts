@@ -57,12 +57,13 @@ const getProgramDetailsLogic = async (
   return formatResponse(true, course, "Program details retrieved", 200);
 };
 
-export const GET = withApiHandler(getProgramDetailsLogic);
+export const GET = withApiHandler(getProgramDetailsLogic, { requireAuth: true, requireTenant: true });
 
 // --- PUT Handler Logic (Update Existing Program/Class) ---
 const putProgramsLogic = async (request: Request, context: RouteContext) => {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || (context as any)?.user?.companyId || searchParams.get("id");
+  const companyId = (context as any)?.companyId;
+  const { programId } = (context as any)?.params || {};
 
   if (!companyId) {
     return formatResponse(
@@ -209,7 +210,7 @@ const deleteProgramsLogic = async (request: Request, context: RouteContext) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("id");
+  const companyId = (context as any)?.companyId;
 
   if (!companyId) {
     return formatResponse(
@@ -272,5 +273,5 @@ const deleteProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Wrapped exports linking operational middleware lifecycle layers hooks
-export const PUT = withApiHandler(putProgramsLogic);
-export const DELETE = withApiHandler(deleteProgramsLogic);
+export const PUT = withApiHandler(putProgramsLogic, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteProgramsLogic, { requireAuth: true, requireTena

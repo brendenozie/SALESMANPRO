@@ -3076,33 +3076,92 @@ export async function getFitnessDashboardData(companyId: string) {
   const monthStart = getMonthStart(now);
   const weekStart = new Date(todayStart);
   weekStart.setDate(weekStart.getDate() - 6);
+  const sevenDaysAhead = new Date(now);
+  sevenDaysAhead.setDate(sevenDaysAhead.getDate() + 7);
 
   const [
     totalMembers,
+    activeMemberships,
+    expiringSoonCount,
+    expiredMemberships,
+    suspendedMemberships,
     totalTrainers,
+    inactiveTrainers,
     monthlyCheckins,
+    todayCheckins,
+    deniedCheckinsToday,
     classesThisWeek,
     sessionsToday,
+    pendingBookings,
+    unassignedSessions,
+    cancelledBookingsThisMonth,
     newMembersThisMonth,
     sessions,
     weeklyCheckIns,
     classAttendanceRaw,
+    monthlyOrderRev,
+    monthlyBookingRev,
+    todayOrderRev,
+    todayBookingRev,
+    pendingOrderBal,
+    unpaidBookingBal,
+    equipmentMaintenanceCount,
+    expiringMembershipsRaw,
+    recentCheckInsRaw,
+    activeMembershipsByPlanRaw,
+    plansRaw,
   ] = await Promise.all([
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
+    prisma.fitnessMembership.count({
+      where: { companyId, status: "ACTIVE", endDate: { gte: now } },
+    }).catch(() => 0),
+    prisma.fitnessMembership.count({
+      where: { companyId, status: "ACTIVE", endDate: { gte: now, lte: sevenDaysAhead } },
+    }).catch(() => 0),
+    prisma.fitnessMembership.count({
+      where: {
+        companyId,
+        OR: [{ status: "EXPIRED" }, { status: "ACTIVE", endDate: { lt: now } }],
+      },
+    }).catch(() => 0),
+    prisma.fitnessMembership.count({
+      where: { companyId, status: "SUSPENDED" },
+    }).catch(() => 0),
     prisma.educator.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.educator.count({ where: { companyId, status: { not: "ACTIVE" } } }).catch(() => 0),
     prisma.gymCheckIn.count({
       where: { companyId, status: "SUCCESS", checkInTime: { gte: monthStart } },
     }).catch(() => 0),
+    prisma.gymCheckIn.count({
+      where: { companyId, status: "SUCCESS", checkInTime: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => 0),
+    prisma.gymCheckIn.count({
+      where: { companyId, status: { not: "SUCCESS" }, checkInTime: { gte: todayStart, lte: todayEnd } },
+    }).catch(() => 0),
     prisma.booking.count({ where: { companyId, bookingType: "CLASS", startTime: { gte: weekStart } } }).catch(() => 0),
     prisma.booking.count({ where: { companyId, startTime: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+    prisma.booking.count({
+      where: { companyId, educatorId: null, status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now } },
+    }).catch(() => 0),
+    prisma.booking.count({
+      where: { companyId, status: "CANCELLED", updatedAt: { gte: monthStart } },
+    }).catch(() => 0),
     prisma.fitnessMembership.count({
       where: { companyId, status: "ACTIVE", startDate: { gte: monthStart } },
     }).catch(() => 0),
     prisma.booking.findMany({
       where: { companyId, startTime: { gte: todayStart, lte: todayEnd } },
-      take: 5,
+      take: 6,
       orderBy: { startTime: "asc" },
-      select: { id: true, title: true, startTime: true, educator: { select: { user: { select: { name: true } } } } },
+      select: {
+        id: true,
+        title: true,
+        startTime: true,
+        bookingType: true,
+        status: true,
+        educator: { select: { user: { select: { name: true } } } },
+      },
     }).catch(() => []),
     prisma.gymCheckIn.findMany({
       where: { companyId, status: "SUCCESS", checkInTime: { gte: weekStart } },
@@ -3114,6 +3173,66 @@ export async function getFitnessDashboardData(companyId: string) {
       _count: { id: true },
       orderBy: { _count: { id: "desc" } },
       take: 5,
+    }).catch(() => []),
+    prisma.customerOrder.aggregate({
+      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
+      _sum: { totalFinalPrice: true },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+    prisma.booking.aggregate({
+      where: { companyId, status: "CONFIRMED", price: { not: null }, startTime: { gte: monthStart } },
+      _sum: { price: true },
+    }).catch(() => ({ _sum: { price: 0 } })),
+    prisma.customerOrder.aggregate({
+      where: { companyId, status: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
+      _sum: { totalFinalPrice: true },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+    prisma.booking.aggregate({
+      where: { companyId, status: "CONFIRMED", price: { not: null }, startTime: { gte: todayStart, lte: todayEnd } },
+      _sum: { price: true },
+    }).catch(() => ({ _sum: { price: 0 } })),
+    prisma.customerOrder.aggregate({
+      where: { companyId, paymentStatus: "PENDING", status: { not: "CANCELLED" } },
+      _sum: { totalFinalPrice: true },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+    prisma.booking.aggregate({
+      where: { companyId, paymentStatus: { in: ["UNPAID", "PARTIALLY_PAID"] }, status: { not: "CANCELLED" } },
+      _sum: { balanceDue: true },
+    }).catch(() => ({ _sum: { balanceDue: 0 } })),
+    prisma.equipment.count({
+      where: { companyId, status: { in: ["MAINTENANCE", "OUT_OF_SERVICE"] } },
+    }).catch(() => 0),
+    prisma.fitnessMembership.findMany({
+      where: { companyId, status: "ACTIVE", endDate: { gte: now, lte: sevenDaysAhead } },
+      take: 5,
+      orderBy: { endDate: "asc" },
+      select: {
+        id: true,
+        endDate: true,
+        plan: { select: { name: true } },
+        consumer: { select: { user: { select: { name: true, email: true } } } },
+      },
+    }).catch(() => []),
+    prisma.gymCheckIn.findMany({
+      where: { companyId },
+      take: 5,
+      orderBy: { checkInTime: "desc" },
+      select: {
+        id: true,
+        status: true,
+        method: true,
+        checkInTime: true,
+        consumer: { select: { user: { select: { name: true } } } },
+        location: { select: { name: true } },
+      },
+    }).catch(() => []),
+    prisma.fitnessMembership.groupBy({
+      by: ["planId"],
+      where: { companyId, status: "ACTIVE", endDate: { gte: now } },
+      _count: { id: true },
+    }).catch(() => []),
+    prisma.membershipPlan.findMany({
+      where: { companyId },
+      select: { id: true, name: true, price: true },
     }).catch(() => []),
   ]);
 
@@ -3136,15 +3255,87 @@ export async function getFitnessDashboardData(companyId: string) {
     };
   });
 
+  const planMap = new Map(plansRaw.map((p) => [p.id, p]));
+  const totalActivePlanCount = activeMembershipsByPlanRaw.reduce(
+    (acc, r) => acc + ((r._count as any)?.id || 0),
+    0
+  );
+  const planDistribution = activeMembershipsByPlanRaw
+    .map((r) => {
+      const plan = planMap.get(r.planId);
+      const count = (r._count as any)?.id || 0;
+      return {
+        planId: r.planId,
+        name: plan?.name || "Unknown Plan",
+        price: plan?.price || 0,
+        count,
+        percentage: totalActivePlanCount > 0 ? Math.round((count / totalActivePlanCount) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  const monthlyRevenue =
+    (monthlyOrderRev._sum.totalFinalPrice || 0) + (monthlyBookingRev._sum.price || 0);
+  const todayRevenue =
+    (todayOrderRev._sum.totalFinalPrice || 0) + (todayBookingRev._sum.price || 0);
+  const outstandingBalance =
+    (pendingOrderBal._sum.totalFinalPrice || 0) + (unpaidBookingBal._sum.balanceDue || 0);
+
   return {
-    stats: { totalMembers, totalTrainers, monthlyCheckins, classesThisWeek, sessionsToday },
+    stats: {
+      totalMembers,
+      activeMemberships,
+      expiringSoonCount,
+      expiredMemberships,
+      suspendedMemberships,
+      totalTrainers,
+      inactiveTrainers,
+      monthlyCheckins,
+      todayCheckins,
+      deniedCheckinsToday,
+      classesThisWeek,
+      sessionsToday,
+      pendingBookings,
+      unassignedSessions,
+      cancelledBookingsThisMonth,
+      monthlyRevenue,
+      todayRevenue,
+      outstandingBalance,
+      equipmentMaintenanceCount,
+    },
     membershipGoal: { target: 50, achieved: newMembersThisMonth },
     sessions: sessions.map((s) => ({
       id: s.id,
       title: s.title || "Personal Training",
       time: s.startTime?.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) || "N/A",
       instructor: s.educator?.user?.name || "Unassigned",
+      bookingType: s.bookingType,
+      status: s.status,
     })),
+    expiringMemberships: expiringMembershipsRaw.map((m) => {
+      const daysLeft = Math.max(
+        0,
+        Math.ceil((new Date(m.endDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      );
+      return {
+        id: m.id,
+        memberName: m.consumer?.user?.name || m.consumer?.user?.email || "Member",
+        planName: m.plan?.name || "Membership",
+        endDate: new Date(m.endDate).toISOString().split("T")[0],
+        daysLeft,
+      };
+    }),
+    recentCheckIns: recentCheckInsRaw.map((ci) => ({
+      id: ci.id,
+      memberName: ci.consumer?.user?.name || "Member",
+      status: ci.status,
+      method: ci.method,
+      locationName: ci.location?.name || "Main Club",
+      time: ci.checkInTime
+        ? new Date(ci.checkInTime).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
+        : "Just now",
+    })),
+    planDistribution,
     charts: { checkInTrends, classAttendance },
   };
 }

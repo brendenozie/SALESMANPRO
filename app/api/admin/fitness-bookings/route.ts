@@ -128,10 +128,31 @@ const formatTime = (date: Date | null) =>
 
           const activeStatus = status || "PENDING";
 
+          // Verify educator & location belong to this tenant
+          if (educatorId) {
+            const validTrainer = await prisma.educator.findFirst({
+              where: { id: educatorId, companyId },
+              select: { id: true },
+            });
+            if (!validTrainer) {
+              return formatResponse(false, null, "Trainer not found for this company.", 404);
+            }
+          }
+          if (locationId) {
+            const validLocation = await prisma.location.findFirst({
+              where: { id: locationId, companyId },
+              select: { id: true },
+            });
+            if (!validLocation) {
+              return formatResponse(false, null, "Location not found for this company.", 404);
+            }
+          }
+
           // Prevent Trainer double-booking conflict
           if (educatorId && ["PENDING", "CONFIRMED"].includes(activeStatus)) {
             const trainerConflict = await prisma.booking.findFirst({
               where: {
+                companyId,
                 educatorId,
                 status: { in: ["CONFIRMED", "PENDING"] },
                 AND: [{ startTime: { lt: end } }, { endTime: { gt: start } }],

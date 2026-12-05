@@ -30,18 +30,11 @@ const getDateRange = (period: string): DateRange => {
 
 const getReportsLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const companyIdentifier =
-    searchParams.get("companyId") ||
-    searchParams.get("id") ||
-    searchParams.get("adminSlug") ||
-    searchParams.get("slug") ||
-    context?.params?.adminSlug;
-
-  if (!companyIdentifier) {
-    return formatResponse(false, null, "Company identifier is required", 400);
+  const companyIdFromContext = context?.companyId;
+  if (!companyIdFromContext) {
+    return formatResponse(false, null, "Authorized tenant companyId is required", 403);
   }
-
-  const company = await resolveCompany(companyIdentifier);
+  const company = await resolveCompany(companyIdFromContext);
   if (!company) {
     return formatResponse(false, null, "Company not found for the given identifier.", 404);
   }
@@ -107,11 +100,11 @@ const getReportsLogic = async (request: Request, context: any) => {
             status: "COMPLETED",
             createdAt: { gte: monthStart, lte: monthEnd },
           },
-          _sum: { totalAmount: true },
+          _sum: { totalFinalPrice: true },
         }),
       ]);
 
-      const totalMonthRev = (monthlyBookingRev._sum.price || 0) + (monthlyOrderRev._sum.totalAmount || 0);
+      const totalMonthRev = (monthlyBookingRev._sum.price || 0) + (monthlyOrderRev._sum.totalFinalPrice || 0);
 
       trendData.push({
         name: monthStart.toLocaleString("en-US", { month: "short", year: "2-digit" }),
@@ -142,11 +135,11 @@ const getReportsLogic = async (request: Request, context: any) => {
             status: "COMPLETED",
             createdAt: { gte: dayStart, lte: dayEnd },
           },
-          _sum: { totalAmount: true },
+          _sum: { totalFinalPrice: true },
         }),
       ]);
 
-      const totalDayRev = (dailyBookingRev._sum.price || 0) + (dailyOrderRev._sum.totalAmount || 0);
+      const totalDayRev = (dailyBookingRev._sum.price || 0) + (dailyOrderRev._sum.totalFinalPrice || 0);
 
       trendData.push({
         name: dayStart.toLocaleString("en-US", { day: "numeric", month: "short" }),
@@ -181,4 +174,4 @@ const getReportsLogic = async (request: Request, context: any) => {
   return formatResponse(true, reportSummary, "Reports fetched successfully", 200);
 };
 
-export const GET = withApiHandler(getReportsLogic);
+export const GET = withApiHandler(getReportsLogic, { requireAuth: true, requireTenant: true });

@@ -23,7 +23,7 @@ const getProgramsLogic = async (request: Request, context: RouteContext) => {
 
   const { searchParams } = new URL(request.url);
 
-  const companyId = searchParams.get("id");
+  const companyId = (context as any)?.companyId || "";
 
   if (!companyId) {
     return formatResponse(
@@ -109,12 +109,12 @@ const getProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Export the wrapped GET function
-export const GET = withApiHandler(getProgramsLogic);
+export const GET = withApiHandler(getProgramsLogic, { requireAuth: true, requireTenant: true });
 
 // --- POST Handler Logic (Create New Program/Class) ---
 const postProgramsLogic = async (request: Request, context: RouteContext) => {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || (context as any)?.user?.companyId || searchParams.get("id");
+  const companyId = (context as any)?.companyId;
 
   if (!companyId) {
     return formatResponse(
@@ -156,8 +156,8 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
   }
 
   // 3. Find the educator to link
-  const educator = await prisma.educator.findUnique({
-    where: { id: instructorId },
+  const educator = await prisma.educator.findFirst({
+    where: { id: instructorId, companyId },
     select: { id: true, userId: true },
   });
 
@@ -247,4 +247,4 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Export the wrapped POST function
-export const POST = withApiHandler(postProgramsLogic);
+export const POST = withApiHandler(postProgramsLogic, { requireAuth: true, requireTenant: true
