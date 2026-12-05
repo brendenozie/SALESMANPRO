@@ -240,7 +240,10 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
 
   useEffect(() => {
     if (!companyId || !availDate) return;
-    fetch(`/api/services/availability?companyId=${companyId}&date=${availDate}`)
+    const params = new URLSearchParams({ companyId, date: availDate });
+    if (bookingForm.serviceId) params.set("serviceId", bookingForm.serviceId);
+    if (bookingForm.staffId) params.set("staffId", bookingForm.staffId);
+    fetch(`/api/services/availability?${params.toString()}`)
       .then((r) => r.json())
       .then((res) => {
         if (res.success && Array.isArray(res.slots)) {
@@ -248,7 +251,7 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
         }
       })
       .catch(() => {});
-  }, [companyId, availDate]);
+  }, [companyId, availDate, bookingForm.serviceId, bookingForm.staffId]);
 
   const handleCreateBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -605,7 +608,7 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
                   <div className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 p-2 rounded-lg">
                     No active SERVICE marketplace listings found.{" "}
                     {companySlug && (
-                      <Link href={`/admin/${companySlug}/marketplace`} className="underline font-semibold">
+                      <Link href={`/admin/${companySlug}/services`} className="underline font-semibold">
                         Add a service listing
                       </Link>
                     )}

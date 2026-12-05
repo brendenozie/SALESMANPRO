@@ -49,31 +49,44 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
   let totalItems = 0;
 
   try {
-    const [bookings, orderRes] = await Promise.all([
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(12, Math.min(100, parseInt(limit, 10) || 24));
+
+    const [bookings, totalBookingsCount, ordersArray] = await Promise.all([
       prisma.serviceBooking.findMany({
         where: { companyId },
         orderBy: { bookingDate: "desc" },
-        take: parseInt(limit, 10),
+        skip: (pageNum - 1) * limitNum,
+        take: limitNum,
         include: {
           marketplaceListing: { select: { name: true } },
+          assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
         },
       }).catch(() => []),
-      fetch(
-        `${apiBaseUrl}/admin/orders?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=${limit}`,
-        {
-          next: { revalidate: 10 },
-          headers: { cookie: cookieHeader },
-        }
-      ),
+      prisma.serviceBooking.count({ where: { companyId } }).catch(() => 0),
+      prisma.customerOrder.findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: limitNum,
+        include: {
+          consumer: { select: { name: true, email: true, phone: true } },
+          items: {
+            include: {
+              marketplaceListing: { select: { id: true, name: true, itemType: true } },
+            },
+          },
+        },
+      }).catch(() => []),
     ]);
 
-    fetchedAppointments = bookings.map((b) => {
+    fetchedAppointments = bookings.map((b: any) => {
       const normalizedStatus: AppointmentItem["status"] =
         b.status === "COMPLETED"
           ? "Completed"
           : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)
           ? "Cancelled"
           : "Scheduled";
+      const staffLabel = b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle;
       return {
         id: b.id,
         type: "Appointment",
@@ -87,31 +100,32 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
         },
         status: normalizedStatus,
         rawStatus: b.status,
-        notes: b.bookingReference ? `Ref: ${b.bookingReference}${b.notes ? ` • ${b.notes}` : ""}` : b.notes || undefined,
+        notes: [
+          b.bookingReference ? `Ref: ${b.bookingReference}` : "",
+          staffLabel ? `Staff: ${staffLabel}` : "",
+          b.notes || "",
+        ]
+          .filter(Boolean)
+          .join(" • ") || undefined,
       };
     });
 
-    if (orderRes.ok) {
-      const json = await orderRes.json();
-      
-      if (json?.data) {
-        totalPages = json.data.meta?.totalPages || json.meta?.totalPages || 1;
-        totalItems = (json.data.meta?.totalItems || json.meta?.totalItems || 0) + fetchedAppointments.length;
-        const ordersArray = json.data.orders || json.data.results || [];
-        
-        fetchedOrderItems = ordersArray.map((item: any) => ({
-          ...item,
-          type: "Order",
-          consumer: item.consumer || item.order?.consumer || { 
-            name: item.name || "Unknown Customer", 
-            email: item.email || "", 
-            phone: item.phone || "" 
-          },
-          status: item.status || item.order?.status || 'PENDING',
-          items: item.items || []
-        }));
-      }
-    }
+    totalItems = totalBookingsCount + ordersArray.length;
+    totalPages = Math.max(1, Math.ceil(totalBookingsCount / limitNum));
+
+    fetchedOrderItems = ordersArray
+      .filter((o: any) => o.items?.some((it: any) => it.marketplaceListing?.itemType === "SERVICE"))
+      .map((item: any) => ({
+        ...item,
+        type: "Order",
+        consumer: item.consumer || {
+          name: item.name || "Unknown Customer",
+          email: item.email || "",
+          phone: item.phone || "",
+        },
+        status: item.status || "PENDING",
+        items: item.items || [],
+      }));
   } catch (err: any) {
     console.error("[AppointmentsPage] Error fetching data →", err.message);
   }

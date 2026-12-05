@@ -19,6 +19,16 @@ import {
   releaseIdempotencyLock,
 } from "../idempotency";
 import { NotificationService } from "../notifications/notificationService";
+import { buildTenantCacheKey, cacheDel } from "../cache";
+
+async function invalidateBookingDashboardCache(companyId: string) {
+  await Promise.allSettled([
+    cacheDel(buildTenantCacheKey(companyId, "booking", {})),
+    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "7d" })),
+    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "30d" })),
+    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "90d" })),
+  ]);
+}
 
 // In-process fallback mutex in case Redis is offline during local/single-node runs
 const localSlotLocks = new Map<string, Promise<void>>();
@@ -439,6 +449,8 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     },
   }).catch(() => { });
 
+  invalidateBookingDashboardCache(companyId).catch(() => {});
+
   return { booking: createdBooking, alreadyExists: false };
 }
 
@@ -541,6 +553,8 @@ export async function transitionServiceBookingStatus(params: {
     idempotencyKey: `notif-booking-${existing.id}-${toStatus}-${prevHistory.length}`,
     metadata: { bookingId: existing.id, toStatus },
   }).catch(() => { });
+
+  invalidateBookingDashboardCache(companyId).catch(() => {});
 
   return updated;
 }

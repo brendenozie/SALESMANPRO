@@ -4628,131 +4628,386 @@ export async function getTravelDashboardData(
 // -------------------------------------------------------------
 // 24. BOOKING & APPOINTMENTS DATA
 // -------------------------------------------------------------
-export async function getBookingDashboardData(companyId: string) {
+export async function getBookingDashboardData(
+  companyId: string,
+  range: "7d" | "30d" | "90d" = "30d"
+) {
   const now = new Date();
-  const { start: todayStart } = getDayBounds(now);
-  const monthStart = getMonthStart(now);
+  const periodDays = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+
+  const toUtcDayStart = (d: Date) =>
+    new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+  const toUtcDayEnd = (d: Date) =>
+    new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+
+  const todayStart = toUtcDayStart(now);
+  const todayEnd = toUtcDayEnd(now);
+  const todayIso = todayStart.toISOString().split("T")[0];
+
+  const periodStart = new Date(todayStart);
+  periodStart.setUTCDate(periodStart.getUTCDate() - (periodDays - 1));
+
+  const prevPeriodStart = new Date(periodStart);
+  prevPeriodStart.setUTCDate(prevPeriodStart.getUTCDate() - periodDays);
+
   const weekStart = new Date(todayStart);
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+  weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
 
   const [
-    legacyUpcoming,
-    sbUpcoming,
+    companyInfo,
+    recentServiceBookings,
     legacyClientsCount,
     consumerCount,
-    legacyCompletedMonth,
-    sbCompletedMonth,
-    completedBookingsWeek,
-    completedSbWeek,
-    upcomingSbAppointments,
-    upcomingLegacyAppointments,
-    bookingVolumeTrend,
-    conversionRateData,
-    sbConversionData,
+    activeServicesCount,
+    staffProfiles,
+    todayStaffSchedules,
+    todayApprovedLeaves,
   ] = await Promise.all([
-    prisma.booking.count({ where: { companyId, status: "PENDING", startTime: { gte: todayStart } } }).catch(() => 0),
-    prisma.serviceBooking.count({
-      where: {
-        companyId,
-        status: { in: ["PENDING", "CONFIRMED", "RESCHEDULE_REQUESTED"] },
-        bookingDate: { gte: todayStart },
-      },
-    }).catch(() => 0),
+    prisma.company
+      .findUnique({ where: { id: companyId }, select: { currency: true, name: true } })
+      .catch(() => null),
+    prisma.serviceBooking
+      .findMany({
+        where: {
+          companyId,
+          OR: [
+            { bookingDate: { gte: prevPeriodStart } },
+            { createdAt: { gte: prevPeriodStart } },
+          ],
+        },
+        orderBy: [{ bookingDate: "asc" }, { startTime: "asc" }],
+        take: 1000,
+        include: {
+          marketplaceListing: { select: { id: true, name: true } },
+          assignedStaff: {
+            select: { id: true, jobTitle: true, user: { select: { name: true } } },
+          },
+          order: {
+            select: {
+              id: true,
+              payments: {
+                select: { amount: true, refundAmount: true, status: true },
+              },
+            },
+          },
+        },
+      })
+      .catch(() => []),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, status: "COMPLETED", startTime: { gte: monthStart } } }).catch(() => 0),
-    prisma.serviceBooking.count({ where: { companyId, status: "COMPLETED", bookingDate: { gte: monthStart } } }).catch(() => 0),
-    prisma.booking.findMany({
-      where: { companyId, status: "COMPLETED", startTime: { gte: weekStart }, endTime: { not: null } },
-      select: { startTime: true, endTime: true },
-    }).catch(() => []),
-    prisma.serviceBooking.findMany({
-      where: { companyId, status: "COMPLETED", bookingDate: { gte: weekStart } },
-      select: { durationMinutes: true },
-    }).catch(() => []),
-    prisma.serviceBooking.findMany({
-      where: {
-        companyId,
-        status: { in: ["PENDING", "CONFIRMED", "RESCHEDULE_REQUESTED"] },
-        bookingDate: { gte: todayStart },
-      },
-      take: 4,
-      orderBy: { bookingDate: "asc" },
-      select: { id: true, status: true, bookingDate: true, startTime: true, customerName: true },
-    }).catch(() => []),
-    prisma.appointment.findMany({
-      where: { companyId, status: { in: ["SCHEDULED", "PENDING"] }, date: { gte: todayStart } },
-      take: 4,
-      orderBy: { date: "asc" },
-      select: { id: true, status: true, date: true, user: { select: { name: true } } },
-    }).catch(() => []),
-    Promise.all(
-      Array.from({ length: 7 }).map(async (_, i) => {
-        const date = new Date();
-        date.setDate(date.getDate() - i);
-        const { start: dayStart, end: dayEnd } = getDayBounds(date);
-        const [legacyCount, sbCount] = await Promise.all([
-          prisma.booking.count({ where: { companyId, createdAt: { gte: dayStart, lte: dayEnd } } }).catch(() => 0),
-          prisma.serviceBooking.count({ where: { companyId, createdAt: { gte: dayStart, lte: dayEnd } } }).catch(() => 0),
-        ]);
-        return { name: date.toLocaleDateString("en-US", { weekday: "short" }), value: legacyCount + sbCount };
+    prisma.marketplaceListings
+      .count({ where: { companyId, itemType: "SERVICE", status: "ACTIVE" } })
+      .catch(() => 0),
+    prisma.staffProfile
+      .findMany({
+        where: { companyId, employmentStatus: "ACTIVE" },
+        take: 100,
+        select: { id: true, jobTitle: true, user: { select: { name: true } } },
       })
-    ).then((data) => data.reverse()),
-    prisma.booking.groupBy({
-      by: ["status"],
-      where: { companyId, startTime: { gte: monthStart } },
-      _count: { id: true },
-    }).catch(() => []),
-    prisma.serviceBooking.groupBy({
-      by: ["status"],
-      where: { companyId, bookingDate: { gte: monthStart } },
-      _count: { id: true },
-    }).catch(() => []),
+      .catch(() => []),
+    prisma.staffSchedule
+      .findMany({
+        where: { companyId, dayOfWeek: todayStart.getUTCDay() },
+        take: 200,
+      })
+      .catch(() => []),
+    prisma.staffLeave
+      .findMany({
+        where: {
+          companyId,
+          status: "APPROVED",
+          startDate: { lte: todayEnd },
+          endDate: { gte: todayStart },
+        },
+        select: { staffId: true },
+      })
+      .catch(() => []),
   ]);
 
-  const hoursWorkedWeek =
-    completedBookingsWeek.reduce((total, booking) => {
-      if (booking.startTime && booking.endTime) {
-        return total + (booking.endTime.getTime() - booking.startTime.getTime()) / (1000 * 60 * 60);
-      }
-      return total;
-    }, 0) +
-    completedSbWeek.reduce((total: number, sb: any) => total + (sb.durationMinutes || 30) / 60, 0);
+  const currency = companyInfo?.currency || "KES";
+  const PENDING_STATUSES = new Set([
+    "REQUESTED",
+    "PENDING_APPROVAL",
+    "AWAITING_QUOTE",
+    "QUOTE_SENT",
+    "AWAITING_CUSTOMER_ACCEPTANCE",
+    "AWAITING_DEPOSIT",
+    "RESCHEDULE_REQUESTED",
+  ]);
+  const CONFIRMED_ACTIVE_STATUSES = new Set(["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
+  const CANCELLED_STATUSES = new Set(["CANCELLED", "REJECTED", "EXPIRED"]);
 
-  const countStatus = (status: string) =>
-    ((conversionRateData.find((d: any) => d.status === status)?._count as any)?.id || 0) +
-    ((sbConversionData.find((d: any) => d.status === status)?._count as any)?.id || 0);
+  const getReconciledPayment = (b: any) => {
+    const grossTotal = Number(b.totalAmount || b.basePrice || 0);
+    const payments: any[] = Array.isArray(b.order?.payments) ? b.order.payments : [];
+    let collected = 0;
+    let refunded = 0;
+
+    if (payments.length > 0) {
+      for (const p of payments) {
+        const amt = Number(p.amount || 0);
+        const ref = Number(p.refundAmount || 0);
+        if (p.status === "COMPLETED" || p.status === "PARTIALLY_REFUNDED") {
+          collected += Math.max(0, amt - ref);
+          refunded += ref;
+        } else if (p.status === "REFUNDED") {
+          refunded += ref > 0 ? ref : amt;
+        }
+      }
+    } else if (b.paymentStatus === "COMPLETED") {
+      collected = grossTotal;
+    } else if (b.paymentStatus === "REFUNDED") {
+      refunded = grossTotal;
+    } else if (b.depositPaid && Number(b.depositAmount || 0) > 0) {
+      collected = Number(b.depositAmount || 0);
+    }
+
+    const isCancelled = CANCELLED_STATUSES.has(b.status);
+    const outstanding = isCancelled ? 0 : Math.max(0, grossTotal - collected);
+    return { collected, refunded, outstanding, grossTotal };
+  };
+
+  const toMinutes = (t?: string | null) => {
+    const [h, m] = String(t || "00:00").split(":");
+    return (Number(h) || 0) * 60 + (Number(m) || 0);
+  };
+
+  const pctDelta = (curr: number, prev: number) => {
+    if (prev === 0) return curr > 0 ? 100 : 0;
+    return Math.round(((curr - prev) / prev) * 100);
+  };
+
+  const periodBookings = recentServiceBookings.filter((b: any) => {
+    const d = b.bookingDate ? new Date(b.bookingDate) : new Date(b.createdAt);
+    return d >= periodStart && d <= todayEnd;
+  });
+
+  const prevPeriodBookings = recentServiceBookings.filter((b: any) => {
+    const d = b.bookingDate ? new Date(b.bookingDate) : new Date(b.createdAt);
+    return d >= prevPeriodStart && d < periodStart;
+  });
+
+  const todayBookings = recentServiceBookings.filter((b: any) => {
+    if (!b.bookingDate) return false;
+    return new Date(b.bookingDate).toISOString().split("T")[0] === todayIso;
+  });
+
+  const upcomingBookings = recentServiceBookings.filter((b: any) => {
+    if (!b.bookingDate) return false;
+    const d = new Date(b.bookingDate);
+    return d >= todayStart && !CANCELLED_STATUSES.has(b.status) && b.status !== "COMPLETED" && b.status !== "NO_SHOW";
+  });
+
+  const pendingQueueRaw = recentServiceBookings.filter((b: any) => PENDING_STATUSES.has(b.status));
+
+  // Detect staff scheduling conflicts for today's active bookings
+  const todayConflictIds = new Set<string>();
+  const activeTodayByStaff = new Map<string, any[]>();
+  for (const b of todayBookings) {
+    if (CANCELLED_STATUSES.has(b.status) || b.status === "NO_SHOW" || !b.assignedStaffId) continue;
+    const list = activeTodayByStaff.get(b.assignedStaffId) || [];
+    list.push(b);
+    activeTodayByStaff.set(b.assignedStaffId, list);
+  }
+  for (const [, list] of activeTodayByStaff) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const aStart = toMinutes(list[i].startTime);
+        const aEnd = aStart + (Number(list[i].durationMinutes) || 30);
+        const bStart = toMinutes(list[j].startTime);
+        const bEnd = bStart + (Number(list[j].durationMinutes) || 30);
+        if (aStart < bEnd && bStart < aEnd) {
+          todayConflictIds.add(list[i].id);
+          todayConflictIds.add(list[j].id);
+        }
+      }
+    }
+  }
+
+  let bookingRevenue = 0;
+  let outstandingPayments = 0;
+  let refundedAmount = 0;
+  let paidBookingsCount = 0;
+  let confirmedCount = 0;
+  let completedCount = 0;
+  let cancelledCount = 0;
+  let noShowsCount = 0;
+  let pendingRequestsInPeriod = 0;
+
+  const serviceAgg = new Map<string, { name: string; count: number; revenue: number }>();
+  const channelAgg = new Map<string, number>();
+
+  for (const b of periodBookings) {
+    const fin = getReconciledPayment(b);
+    bookingRevenue += fin.collected;
+    outstandingPayments += fin.outstanding;
+    refundedAmount += fin.refunded;
+    if (fin.collected > 0) paidBookingsCount += 1;
+
+    if (CONFIRMED_ACTIVE_STATUSES.has(b.status)) confirmedCount += 1;
+    else if (b.status === "COMPLETED") completedCount += 1;
+    else if (CANCELLED_STATUSES.has(b.status)) cancelledCount += 1;
+    else if (b.status === "NO_SHOW") noShowsCount += 1;
+    else if (PENDING_STATUSES.has(b.status)) pendingRequestsInPeriod += 1;
+
+    const svcName = b.marketplaceListing?.name || b.vertical || "General Service";
+    const prevSvc = serviceAgg.get(svcName) || { name: svcName, count: 0, revenue: 0 };
+    prevSvc.count += 1;
+    prevSvc.revenue += fin.collected;
+    serviceAgg.set(svcName, prevSvc);
+
+    const ch = b.channel || "WEBSITE";
+    channelAgg.set(ch, (channelAgg.get(ch) || 0) + 1);
+  }
+
+  let prevBookingRevenue = 0;
+  let prevCompletedCount = 0;
+  for (const b of prevPeriodBookings) {
+    prevBookingRevenue += getReconciledPayment(b).collected;
+    if (b.status === "COMPLETED") prevCompletedCount += 1;
+  }
+
+  const hoursThisWeek = recentServiceBookings
+    .filter((b: any) => b.status === "COMPLETED" && b.bookingDate && new Date(b.bookingDate) >= weekStart)
+    .reduce((sum: number, b: any) => sum + (Number(b.durationMinutes) || 30) / 60, 0);
+
+  const totalPeriodCount = periodBookings.length;
+  const convertedCount = confirmedCount + completedCount;
+  const conversionRate = totalPeriodCount > 0 ? Math.round((convertedCount / totalPeriodCount) * 100) : 0;
+  const resolvedCount = completedCount + cancelledCount + noShowsCount;
+  const completionRate = resolvedCount > 0 ? Math.round((completedCount / resolvedCount) * 100) : 0;
+  const averageBookingValue = paidBookingsCount > 0 ? Math.round(bookingRevenue / paidBookingsCount) : 0;
+
+  // Daily volume & revenue chart (last min(periodDays, 14) days)
+  const chartDays = Math.min(periodDays, 14);
+  const bookingVolumeTrend = Array.from({ length: chartDays }).map((_, idx) => {
+    const d = new Date(todayStart);
+    d.setUTCDate(d.getUTCDate() - (chartDays - 1 - idx));
+    const iso = d.toISOString().split("T")[0];
+    const dayRows = recentServiceBookings.filter(
+      (b: any) => b.createdAt && new Date(b.createdAt).toISOString().split("T")[0] === iso
+    );
+    const dayRev = dayRows.reduce((s: number, b: any) => s + getReconciledPayment(b).collected, 0);
+    return {
+      name: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }),
+      value: dayRows.length,
+      revenue: Math.round(dayRev),
+    };
+  });
+
+  const formatBookingRow = (b: any) => {
+    const fin = getReconciledPayment(b);
+    return {
+      id: b.id,
+      bookingReference: b.bookingReference || b.id.slice(-6).toUpperCase(),
+      customerName: b.customerName || "Unknown Client",
+      customerPhone: b.customerPhone || "",
+      customerEmail: b.customerEmail || "",
+      serviceName: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
+      assignedStaffId: b.assignedStaffId || null,
+      assignedStaffName: b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle || "Unassigned",
+      status: b.status,
+      paymentStatus: b.paymentStatus || "PENDING",
+      durationMinutes: Number(b.durationMinutes) || 30,
+      bookingDate: b.bookingDate ? new Date(b.bookingDate).toISOString().split("T")[0] : todayIso,
+      startTime: b.startTime || "09:00",
+      endTime: b.endTime || "",
+      totalAmount: fin.grossTotal,
+      collectedAmount: fin.collected,
+      outstandingAmount: fin.outstanding,
+      depositPaid: Boolean(b.depositPaid),
+      notes: b.notes || b.customerInstructions || "",
+      channel: b.channel || "WEBSITE",
+      isWalkIn: Boolean(b.isWalkIn),
+      hasConflict: todayConflictIds.has(b.id),
+    };
+  };
+
+  const leaveSet = new Set(todayApprovedLeaves.map((l: any) => l.staffId));
+  const scheduleByStaff = new Map<string, any>();
+  for (const s of todayStaffSchedules) {
+    scheduleByStaff.set(s.staffId, s);
+  }
+
+  const staffAvailability = staffProfiles.map((st: any) => {
+    const sched = scheduleByStaff.get(st.id);
+    const assignedToday = activeTodayByStaff.get(st.id) || [];
+    const onLeave = leaveSet.has(st.id);
+    const isWorkingToday = onLeave ? false : sched ? Boolean(sched.isWorking) : true;
+    const hasConflict = assignedToday.some((b) => todayConflictIds.has(b.id));
+    return {
+      id: st.id,
+      name: st.user?.name || st.jobTitle || "Staff Member",
+      jobTitle: st.jobTitle || "Specialist",
+      isWorkingToday,
+      onLeave,
+      shiftStart: sched?.startTime || "09:00",
+      shiftEnd: sched?.endTime || "18:00",
+      breakStart: sched?.breakStart || null,
+      breakEnd: sched?.breakEnd || null,
+      todayBookingsCount: assignedToday.length,
+      hasConflict,
+    };
+  });
 
   return {
+    range,
+    currency,
     stats: {
-      upcomingBookings: legacyUpcoming + sbUpcoming,
+      // Legacy compatible keys
+      upcomingBookings: upcomingBookings.length,
       totalClients: legacyClientsCount + consumerCount,
-      completedSessions: legacyCompletedMonth + sbCompletedMonth,
-      hoursThisWeek: Math.round(hoursWorkedWeek),
+      completedSessions: completedCount,
+      hoursThisWeek: Math.round(hoursThisWeek * 10) / 10,
+      // Expanded command-center KPIs
+      totalBookings: totalPeriodCount,
+      todayBookings: todayBookings.filter((b: any) => !CANCELLED_STATUSES.has(b.status)).length,
+      pendingRequests: pendingQueueRaw.length,
+      confirmedBookings: confirmedCount,
+      completedAppointments: completedCount,
+      cancelledBookings: cancelledCount,
+      noShows: noShowsCount,
+      conversionRate,
+      completionRate,
+      bookingRevenue: Math.round(bookingRevenue),
+      outstandingPayments: Math.round(outstandingPayments),
+      refundedAmount: Math.round(refundedAmount),
+      averageBookingValue,
+      activeServicesCount,
+      conflictCount: todayConflictIds.size,
+      deltas: {
+        totalBookingsPct: pctDelta(totalPeriodCount, prevPeriodBookings.length),
+        completedPct: pctDelta(completedCount, prevCompletedCount),
+        revenuePct: pctDelta(Math.round(bookingRevenue), Math.round(prevBookingRevenue)),
+      },
     },
-    appointments: [
-      ...upcomingSbAppointments.map((sb: any) => ({
-        id: sb.id,
-        name: sb.customerName || "Unknown Client",
-        type: sb.status === "PENDING" ? "New Appointment" : "Service Booking",
-        time: sb.startTime,
-        date: sb.bookingDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      })),
-      ...upcomingLegacyAppointments.map((a) => ({
-        id: a.id,
-        name: a.user?.name || "Unknown Client",
-        type: a.status === "PENDING" ? "New Appointment" : "Consultation",
-        time: a.date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
-        date: a.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      })),
-    ].slice(0, 4),
+    todaySchedule: todayBookings.map(formatBookingRow),
+    pendingRequests: pendingQueueRaw.slice(0, 15).map(formatBookingRow),
+    upcomingList: upcomingBookings.slice(0, 12).map(formatBookingRow),
+    staffAvailability,
+    topServices: Array.from(serviceAgg.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6),
+    channelBreakdown: Array.from(channelAgg.entries()).map(([channel, count]) => ({
+      channel,
+      count,
+    })),
+    // Legacy compatible list
+    appointments: upcomingBookings.slice(0, 4).map((sb: any) => ({
+      id: sb.id,
+      name: sb.customerName || "Unknown Client",
+      type: PENDING_STATUSES.has(sb.status) ? "New Appointment" : "Service Booking",
+      time: sb.startTime,
+      date: new Date(sb.bookingDate).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+    })),
     charts: {
       bookingVolume: bookingVolumeTrend,
       monthlyConversion: {
-        PENDING: countStatus("PENDING"),
-        CONFIRMED: countStatus("CONFIRMED"),
-        COMPLETED: countStatus("COMPLETED"),
-        CANCELLED: countStatus("CANCELLED"),
+        PENDING: pendingRequestsInPeriod,
+        CONFIRMED: confirmedCount,
+        COMPLETED: completedCount,
+        CANCELLED: cancelledCount,
+        NO_SHOW: noShowsCount,
       },
     },
   };

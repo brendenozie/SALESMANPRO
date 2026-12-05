@@ -1,326 +1,1165 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from 'react';
-import dynamic from 'next/dynamic';
+import React, { useState, useMemo, useCallback } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import {
   CalendarDaysIcon,
   UsersIcon,
-  ChartBarIcon,
   ClockIcon,
-  ArrowRightIcon,
-  PlusCircleIcon,
+  BanknotesIcon,
+  ExclamationTriangleIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  ArrowPathIcon,
+  MagnifyingGlassIcon,
   CalendarIcon,
-  ArrowTrendingUpIcon, 
-  EyeIcon,
-} from '@heroicons/react/24/outline';
-import { useParams } from 'next/navigation';
+  WrenchScrewdriverIcon,
+  CreditCardIcon,
+  BellAlertIcon,
+  PhoneIcon,
+  UserIcon,
+  SparklesIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
+import { useStateContext } from "@/contexts/ContextProvider";
 
-// Dynamically import ApexCharts
-const Chart = dynamic(() => import('react-apexcharts'), { ssr: false });
+const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-// --- FUNCTIONAL APEX CHART COMPONENTS ---
-
-const VolumeLineChart: React.FC<{ data: any[] }> = ({ data }) => {
-  const series = [{
-    name: "Bookings",
-    data: data?.map(d => d.value) || []
-  }];
-
-  const options: any = {
-    chart: { 
-      type: 'area', 
-      toolbar: { show: false }, 
-      sparklines: { enabled: false },
-      background: 'transparent'
-    },
-    stroke: { curve: 'smooth', width: 3, colors: ['#6366f1'] },
-    fill: {
-      type: 'gradient',
-      gradient: {
-        shadeIntensity: 1,
-        opacityFrom: 0.4,
-        opacityTo: 0,
-        stops: [0, 90, 100]
-      }
-    },
-    xaxis: {
-      categories: data?.map(d => d.name) || [],
-      labels: { style: { colors: '#94a3b8' } },
-      axisBorder: { show: false },
-    },
-    yaxis: { labels: { style: { colors: '#94a3b8' } } },
-    grid: { borderColor: '#334155', strokeDashArray: 4 },
-    theme: { mode: 'dark' },
-    tooltip: { theme: 'dark' },
-    colors: ['#6366f1']
-  };
-
-  return <Chart options={options} series={series} type="area" height={280} />;
-};
-
-const ConversionBarChart: React.FC<{ data: Record<string, number> | null }> = ({ data }) => {
-  const categories = data ? Object.keys(data) : [];
-  const values = data ? Object.values(data) : [];
-
-  const series = [{
-    name: "Conversion Rate (%)",
-    data: values
-  }];
-
-  const options: any = {
-    chart: { type: 'bar', toolbar: { show: false }, background: 'transparent' },
-    plotOptions: {
-      bar: {
-        borderRadius: 8,
-        columnWidth: '50%',
-        distributed: true,
-      }
-    },
-    colors: ['#a855f7', '#8b5cf6', '#6366f1', '#4f46e5'],
-    xaxis: {
-      categories: categories,
-      labels: { style: { colors: '#94a3b8' } },
-    },
-    yaxis: { labels: { style: { colors: '#94a3b8' } } },
-    grid: { show: false },
-    legend: { show: false },
-    tooltip: { theme: 'dark' }
-  };
-
-  return <Chart options={options} series={series} type="bar" height={280} />;
-};
-
-// --- TYPE DEFINITIONS ---
-type AppointmentType = 'Consultation' | 'Follow-up' | 'New Appointment' | 'Reschedule';
-
-type Appointment = {
+export interface BookingRow {
   id: string;
-  name: string;
-  type: AppointmentType;
-  time: string;
-  date: string;
-};
-
-type StatCardData = {
-  id: string;
-  label: string;
-  value: number | string;
-  icon: JSX.Element;
-  change: string;
-  trendColor: 'green' | 'red';
-  accentColor: string;
-};
-
-type ChartData = {
-    bookingVolume: { name: string; value: number }[];
-    monthlyConversion: Record<string, number>;
+  bookingReference?: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  serviceName: string;
+  assignedStaffId?: string | null;
+  assignedStaffName: string;
+  status: string;
+  paymentStatus: string;
+  durationMinutes: number;
+  bookingDate: string;
+  startTime: string;
+  endTime?: string;
+  totalAmount: number;
+  collectedAmount: number;
+  outstandingAmount: number;
+  depositPaid?: boolean;
+  notes?: string;
+  channel?: string;
+  isWalkIn?: boolean;
+  hasConflict?: boolean;
 }
 
-type BookingDashboardData = {
+export interface StaffAvailabilityRow {
+  id: string;
+  name: string;
+  jobTitle: string;
+  isWorkingToday: boolean;
+  onLeave: boolean;
+  shiftStart: string;
+  shiftEnd: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+  todayBookingsCount: number;
+  hasConflict: boolean;
+}
+
+export interface BookingDashboardData {
+  range?: "7d" | "30d" | "90d";
+  currency?: string;
   stats: {
     upcomingBookings: number;
     totalClients: number;
     completedSessions: number;
     hoursThisWeek: number;
+    totalBookings?: number;
+    todayBookings?: number;
+    pendingRequests?: number;
+    confirmedBookings?: number;
+    completedAppointments?: number;
+    cancelledBookings?: number;
+    noShows?: number;
+    conversionRate?: number;
+    completionRate?: number;
+    bookingRevenue?: number;
+    outstandingPayments?: number;
+    refundedAmount?: number;
+    averageBookingValue?: number;
+    activeServicesCount?: number;
+    conflictCount?: number;
+    deltas?: {
+      totalBookingsPct: number;
+      completedPct: number;
+      revenuePct: number;
+    };
   };
-  appointments: Appointment[];
-  charts: ChartData;
-};
-
+  todaySchedule?: BookingRow[];
+  pendingRequests?: BookingRow[];
+  upcomingList?: BookingRow[];
+  staffAvailability?: StaffAvailabilityRow[];
+  topServices?: { name: string; count: number; revenue: number }[];
+  channelBreakdown?: { channel: string; count: number }[];
+  appointments?: {
+    id: string;
+    name: string;
+    type: string;
+    time: string;
+    date: string;
+  }[];
+  charts: {
+    bookingVolume: { name: string; value: number; revenue?: number }[];
+    monthlyConversion: Record<string, number>;
+  };
+}
 
 type Props = BookingDashboardData & {
   slug?: string;
 };
 
-export default function BookingAppointmentsDashboard({
-  stats,
-  appointments,
-  charts,
-}: Props): JSX.Element {
+const PENDING_STATUSES = new Set([
+  "REQUESTED",
+  "PENDING_APPROVAL",
+  "AWAITING_QUOTE",
+  "QUOTE_SENT",
+  "AWAITING_CUSTOMER_ACCEPTANCE",
+  "AWAITING_DEPOSIT",
+  "RESCHEDULE_REQUESTED",
+]);
 
-  const { slug: companyId } = useParams();
+function formatCurrency(amount: number, currency = "KES"): string {
+  return `${currency} ${Math.round(Number(amount || 0)).toLocaleString()}`;
+}
 
-  const safeStats = {
-    upcomingBookings: 0,
-    totalClients: 0,
-    completedSessions: 0,
-    hoursThisWeek: 0,
-    ...(stats || {})
+function getStatusBadgeClasses(status: string): string {
+  switch (status) {
+    case "CONFIRMED":
+      return "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60";
+    case "CHECKED_IN":
+    case "IN_PROGRESS":
+      return "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60";
+    case "COMPLETED":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60";
+    case "REQUESTED":
+    case "PENDING_APPROVAL":
+    case "AWAITING_DEPOSIT":
+    case "AWAITING_CUSTOMER_ACCEPTANCE":
+    case "RESCHEDULE_REQUESTED":
+      return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60";
+    case "CANCELLED":
+    case "REJECTED":
+    case "EXPIRED":
+      return "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60";
+    case "NO_SHOW":
+      return "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+    default:
+      return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+  }
+}
+
+function getPaymentBadgeClasses(paymentStatus: string, depositPaid?: boolean): {
+  label: string;
+  classes: string;
+} {
+  if (paymentStatus === "COMPLETED") {
+    return {
+      label: "Paid",
+      classes: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60",
+    };
+  }
+  if (paymentStatus === "REFUNDED" || paymentStatus === "PARTIALLY_REFUNDED") {
+    return {
+      label: paymentStatus === "REFUNDED" ? "Refunded" : "Part. Refunded",
+      classes: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+    };
+  }
+  if (depositPaid) {
+    return {
+      label: "Deposit Paid",
+      classes: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60",
+    };
+  }
+  return {
+    label: "Unpaid",
+    classes: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
+  };
+}
+
+const VolumeChart: React.FC<{
+  data: { name: string; value: number; revenue?: number }[];
+  isDarkMode: boolean;
+}> = ({ data, isDarkMode }) => {
+  const safeData = data || [];
+  const series = [
+    {
+      name: "Bookings",
+      data: safeData.map((d) => d.value),
+    },
+  ];
+
+  const options: any = {
+    chart: {
+      type: "area",
+      toolbar: { show: false },
+      background: "transparent",
+      fontFamily: "inherit",
+    },
+    stroke: { curve: "smooth", width: 2.5, colors: ["#6366f1"] },
+    fill: {
+      type: "gradient",
+      gradient: {
+        shadeIntensity: 1,
+        opacityFrom: isDarkMode ? 0.35 : 0.25,
+        opacityTo: 0.02,
+        stops: [0, 95, 100],
+      },
+    },
+    dataLabels: { enabled: false },
+    xaxis: {
+      categories: safeData.map((d) => d.name),
+      labels: { style: { colors: isDarkMode ? "#94a3b8" : "#64748b", fontSize: "11px" } },
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+    },
+    yaxis: {
+      min: 0,
+      forceNiceScale: true,
+      labels: { style: { colors: isDarkMode ? "#94a3b8" : "#64748b", fontSize: "11px" } },
+    },
+    grid: {
+      borderColor: isDarkMode ? "#1e293b" : "#e2e8f0",
+      strokeDashArray: 4,
+    },
+    theme: { mode: isDarkMode ? "dark" : "light" },
+    tooltip: { theme: isDarkMode ? "dark" : "light" },
+    colors: ["#6366f1"],
   };
 
-  const safeAppointments = appointments || [];
+  if (safeData.length === 0) {
+    return (
+      <div className="h-[250px] flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
+        No booking volume recorded in this period.
+      </div>
+    );
+  }
 
-  const statCards: StatCardData[] = [
-  {
-    id: 's1',
-    label: 'Upcoming Bookings',
-    value: safeStats.upcomingBookings,
-    icon: <CalendarDaysIcon className="w-6 h-6" />,
-    change: '+0%',
-    trendColor: 'green',
-    accentColor: 'border-indigo-500',
-  },
-  {
-    id: 's2',
-    label: 'Total Clients',
-    value: safeStats.totalClients,
-    icon: <UsersIcon className="w-6 h-6" />,
-    change: '+0%',
-    trendColor: 'green',
-    accentColor: 'border-green-500',
-  },
-  {
-    id: 's3',
-    label: 'Completed Sessions',
-    value: safeStats.completedSessions,
-    icon: <ChartBarIcon className="w-6 h-6" />,
-    change: '+0%',
-    trendColor: 'green',
-    accentColor: 'border-cyan-500',
-  },
-  {
-    id: 's4',
-    label: 'Hours This Week',
-    value: safeStats.hoursThisWeek,
-    icon: <ClockIcon className="w-6 h-6" />,
-    change: '+0%',
-    trendColor: 'red',
-    accentColor: 'border-yellow-500',
-  },
-];
+  return <Chart options={options} series={series} type="area" height={250} />;
+};
 
+const StatusBreakdownChart: React.FC<{
+  data: Record<string, number> | null;
+  isDarkMode: boolean;
+}> = ({ data, isDarkMode }) => {
+  const entries = data ? Object.entries(data) : [];
+  const categories = entries.map(([k]) => k.replace(/_/g, " "));
+  const values = entries.map(([, v]) => v);
 
-  // useEffect(() => {
-  //   let mounted = true;
-  //   const fetchDashboard = async () => {
-  //     setLoading(true);
-  //     setError(null);
-  //     try {
-  //       const response = await fetch(`${apiBaseUrl}/admin/dashboard/booking/${companyId}`, { method: 'GET', credentials: 'include' });
-  //       const result = await response.json();
+  const series = [{ name: "Bookings", data: values }];
 
-  //       if (!response.ok || !result.success) {
-  //         throw new Error(result.data?.message || 'Failed to fetch dashboard data');
-  //       }
+  const options: any = {
+    chart: { type: "bar", toolbar: { show: false }, background: "transparent", fontFamily: "inherit" },
+    plotOptions: {
+      bar: { borderRadius: 6, columnWidth: "48%", distributed: true },
+    },
+    dataLabels: { enabled: false },
+    colors: ["#f59e0b", "#6366f1", "#10b981", "#f43f5e", "#64748b"],
+    xaxis: {
+      categories,
+      labels: { style: { colors: isDarkMode ? "#94a3b8" : "#64748b", fontSize: "11px" } },
+      axisBorder: { show: false },
+    },
+    yaxis: {
+      min: 0,
+      forceNiceScale: true,
+      labels: { style: { colors: isDarkMode ? "#94a3b8" : "#64748b", fontSize: "11px" } },
+    },
+    grid: { borderColor: isDarkMode ? "#1e293b" : "#e2e8f0", strokeDashArray: 4 },
+    legend: { show: false },
+    theme: { mode: isDarkMode ? "dark" : "light" },
+    tooltip: { theme: isDarkMode ? "dark" : "light" },
+  };
 
-  //       if (mounted) {
-  //         const { stats: apiStats, appointments: apiAppointments, charts: apiCharts } = result.data;
+  if (values.every((v) => v === 0)) {
+    return (
+      <div className="h-[250px] flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
+        No status activity recorded in this period.
+      </div>
+    );
+  }
 
-  //         const formattedStats: StatCardData[] = [
-  //           { id: 's1', label: 'Upcoming Bookings', value: apiStats.upcomingBookings, icon: <CalendarDaysIcon className="w-6 h-6" />, change: '+12%', trendColor: 'green', accentColor: 'border-indigo-500' },
-  //           { id: 's2', label: 'Total Clients', value: apiStats.totalClients, icon: <UsersIcon className="w-6 h-6" />, change: '+4%', trendColor: 'green', accentColor: 'border-green-500' },
-  //           { id: 's3', label: 'Completed Sessions', value: apiStats.completedSessions, icon: <ChartBarIcon className="w-6 h-6" />, change: '+20%', trendColor: 'green', accentColor: 'border-cyan-500' },
-  //           { id: 's4', label: 'Hours This Week', value: apiStats.hoursThisWeek, icon: <ClockIcon className="w-6 h-6" />, change: '-3%', trendColor: 'red', accentColor: 'border-yellow-500' },
-  //         ];
-          
-  //         // setStats(formattedStats);
-  //         // setAppointments(apiAppointments);
-  //         // setCharts(apiCharts);
-  //       }
-  //     } catch (e: any) {
-  //       if (mounted) setError(e.message);
-  //     } finally {
-  //       if (mounted) setLoading(false);
-  //     }
-  //   };
+  return <Chart options={options} series={series} type="bar" height={250} />;
+};
 
-  //   fetchDashboard();
-  //   return () => { mounted = false; };
-  // }, [companyId]);
+export default function BookingAppointmentsDashboard(props: Props): JSX.Element {
+  const params = useParams();
+  const router = useRouter();
+  const { isDarkMode } = useStateContext();
+  const slug = props.slug || String(params?.slug || "");
 
-  const getAppointmentProps = useCallback((type: AppointmentType) => {
-    switch (type) {
-      case 'Consultation': return { tag: 'bg-indigo-500', text: 'text-indigo-500', icon: '📝' };
-      case 'Follow-up': return { tag: 'bg-green-500', text: 'text-green-500', icon: '✅' };
-      case 'New Appointment': return { tag: 'bg-red-500', text: 'text-red-500', icon: '✨' };
-      case 'Reschedule': return { tag: 'bg-yellow-500', text: 'text-yellow-500', icon: '🔁' };
-      default: return { tag: 'bg-gray-500', text: 'text-gray-500', icon: '👤' };
+  const [dashboard, setDashboard] = useState<BookingDashboardData>({
+    range: props.range || "30d",
+    currency: props.currency || "KES",
+    stats: props.stats,
+    todaySchedule: props.todaySchedule || [],
+    pendingRequests: props.pendingRequests || [],
+    upcomingList: props.upcomingList || [],
+    staffAvailability: props.staffAvailability || [],
+    topServices: props.topServices || [],
+    channelBreakdown: props.channelBreakdown || [],
+    appointments: props.appointments || [],
+    charts: props.charts || { bookingVolume: [], monthlyConversion: {} },
+  });
+
+  const [range, setRange] = useState<"7d" | "30d" | "90d">(props.range || "30d");
+  const [refreshing, setRefreshing] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [scheduleFilter, setScheduleFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");
+  const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTime, setRescheduleTime] = useState("");
+
+  const currency = dashboard.currency || "KES";
+  const stats = dashboard.stats || ({} as BookingDashboardData["stats"]);
+
+  const fetchDashboard = useCallback(
+    async (targetRange: "7d" | "30d" | "90d", forceRefresh = false) => {
+      if (!slug) return;
+      setRefreshing(true);
+      try {
+        const res = await fetch(
+          `/api/admin/dashboard/booking/${encodeURIComponent(slug)}?range=${targetRange}${forceRefresh ? "&refresh=1" : ""}`,
+          { credentials: "include" }
+        );
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.message || "Failed to refresh dashboard");
+        }
+        setDashboard(json.data);
+      } catch (err: any) {
+        setFeedback({ type: "error", text: err?.message || "Could not refresh booking data" });
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [slug]
+  );
+
+  const handleRangeChange = (nextRange: "7d" | "30d" | "90d") => {
+    setRange(nextRange);
+    fetchDashboard(nextRange, false);
+  };
+
+  const handleBookingTransition = async (
+    bookingId: string,
+    nextStatus: string,
+    extra?: { newDate?: string; newStartTime?: string; reason?: string }
+  ) => {
+    setActionBusyId(bookingId);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/services/bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: bookingId,
+          status: nextStatus,
+          ...(extra?.newDate ? { newDate: extra.newDate } : {}),
+          ...(extra?.newStartTime ? { newStartTime: extra.newStartTime } : {}),
+          ...(extra?.reason ? { reason: extra.reason } : {}),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        throw new Error(json.error || `Failed to update booking to ${nextStatus}`);
+      }
+      setFeedback({
+        type: "success",
+        text: `Booking updated to ${nextStatus.replace(/_/g, " ")}.`,
+      });
+      setSelectedBooking(null);
+      await fetchDashboard(range, true);
+      router.refresh();
+    } catch (err: any) {
+      setFeedback({ type: "error", text: err?.message || "Booking update failed" });
+    } finally {
+      setActionBusyId(null);
     }
-  }, []);
+  };
 
-  // if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-950 text-white">Loading Command Center...</div>;
-  // if (error) return <div className="min-h-screen flex items-center justify-center text-red-500">{error}</div>;
+  const filteredTodaySchedule = useMemo(() => {
+    const rows = dashboard.todaySchedule || [];
+    return rows.filter((b) => {
+      if (scheduleFilter === "ACTIVE") {
+        if (["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)) return false;
+      } else if (scheduleFilter === "COMPLETED") {
+        if (b.status !== "COMPLETED") return false;
+      } else if (scheduleFilter === "CANCELLED") {
+        if (!["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)) return false;
+      }
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        b.customerName.toLowerCase().includes(q) ||
+        b.customerPhone.toLowerCase().includes(q) ||
+        b.serviceName.toLowerCase().includes(q) ||
+        b.assignedStaffName.toLowerCase().includes(q) ||
+        (b.bookingReference || "").toLowerCase().includes(q)
+      );
+    });
+  }, [dashboard.todaySchedule, scheduleFilter, searchQuery]);
+
+  const pendingRequests = dashboard.pendingRequests || [];
+  const staffAvailability = dashboard.staffAvailability || [];
+  const topServices = dashboard.topServices || [];
+  const upcomingList = dashboard.upcomingList || [];
+
+  const getInlineActions = (status: string) => {
+    if (PENDING_STATUSES.has(status)) {
+      return [
+        { label: "Confirm", status: "CONFIRMED", style: "bg-emerald-600 text-white hover:bg-emerald-700" },
+        { label: "Reject", status: "REJECTED", style: "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60" },
+      ];
+    }
+    if (status === "CONFIRMED") {
+      return [
+        { label: "Check In", status: "CHECKED_IN", style: "bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60" },
+        { label: "Complete", status: "COMPLETED", style: "bg-emerald-600 text-white hover:bg-emerald-700" },
+        { label: "No-Show", status: "NO_SHOW", style: "bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
+      ];
+    }
+    if (status === "CHECKED_IN" || status === "IN_PROGRESS") {
+      return [
+        { label: "Complete", status: "COMPLETED", style: "bg-emerald-600 text-white hover:bg-emerald-700" },
+        { label: "Cancel", status: "CANCELLED", style: "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60" },
+      ];
+    }
+    return [];
+  };
+
+  const quickNavLinks = [
+    { label: "Calendar & New Booking", href: `/admin/${slug}/calendar`, icon: CalendarIcon },
+    { label: "All Appointments", href: `/admin/${slug}/appointments`, icon: CalendarDaysIcon },
+    { label: "Services", href: `/admin/${slug}/services`, icon: WrenchScrewdriverIcon },
+    { label: "Staff Schedules", href: `/admin/${slug}/staff-schedules`, icon: ClockIcon },
+    { label: "Clients", href: `/admin/${slug}/consumers`, icon: UsersIcon },
+    { label: "Payments", href: `/admin/${slug}/companyPaymentsDashboard`, icon: CreditCardIcon },
+    { label: "Notifications", href: `/admin/${slug}/notifications`, icon: BellAlertIcon },
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white transition-colors duration-300">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        
-        <header className="mb-10 p-8 rounded-3xl shadow-2xl" style={{backgroundImage: 'linear-gradient(135deg, #4f46e5 0%, #a855f7 100%)'}}>
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div>
-              <h1 className="text-4xl font-extrabold text-white">Command Center</h1>
-              <p className="mt-1 text-indigo-100 text-lg">Operational overview </p>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Header & Command Bar */}
+        <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Booking &amp; Appointments
+              </h1>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+                Operations Command
+              </span>
             </div>
-            <div className="flex items-center gap-4">
-              {/* <button className="bg-white text-indigo-600 px-6 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform">
-                + New Booking
-              </button> */}
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Live schedule, pending approvals, staff capacity, and reconciled booking revenue.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-1">
+              {(["7d", "30d", "90d"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => handleRangeChange(r)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    range === r
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {r === "7d" ? "7 Days" : r === "30d" ? "30 Days" : "90 Days"}
+                </button>
+              ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => fetchDashboard(range, true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition disabled:opacity-50"
+            >
+              <ArrowPathIcon className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+
+            <Link
+              href={`/admin/${slug}/calendar`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+            >
+              <CalendarIcon className="w-4 h-4" />
+              New Booking / Calendar
+            </Link>
           </div>
         </header>
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          {statCards.map((s) => (
-            <div key={s.id} className={`bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-xl border-t-4 ${s.accentColor}`}>
-               <div className="flex justify-between items-start">
-                  <div>
-                    <p className="text-gray-500 text-sm">{s.label}</p>
-                    <h3 className="text-3xl font-bold mt-1">{s.value}</h3>
-                  </div>
-                  <div className={`p-3 rounded-lg bg-gray-100 dark:bg-gray-800`}>{s.icon}</div>
-               </div>
-               <div className={`mt-4 text-xs font-bold ${s.trendColor === 'green' ? 'text-green-500' : 'text-red-500'}`}>
-                 {s.change} <span className="text-gray-400 font-normal">vs last month</span>
-               </div>
+        {/* Feedback Banner */}
+        {feedback && (
+          <div
+            className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm ${
+              feedback.type === "success"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
+                : "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60"
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="p-1 opacity-70 hover:opacity-100"
+              aria-label="Dismiss message"
+            >
+              <XMarkIcon className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Quick Navigation Strip */}
+        <nav aria-label="Booking module navigation" className="flex flex-wrap gap-2">
+          {quickNavLinks.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-700 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Conflict Alert */}
+        {(stats.conflictCount || 0) > 0 && (
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-sm">
+            <div className="flex items-center gap-2">
+              <ExclamationTriangleIcon className="w-5 h-5 shrink-0" />
+              <span>
+                <strong>{stats.conflictCount}</strong> overlapping staff booking
+                {stats.conflictCount === 1 ? "" : "s"} detected in today&apos;s schedule. Review highlighted rows below.
+              </span>
+            </div>
+            <Link href={`/admin/${slug}/calendar`} className="text-xs font-semibold underline shrink-0">
+              Resolve in Calendar
+            </Link>
+          </div>
+        )}
+
+        {/* Primary Operational KPIs */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Today&apos;s Bookings
+              </span>
+              <CalendarDaysIcon className="w-5 h-5 text-indigo-500" />
+            </div>
+            <p className="mt-2 text-3xl font-bold">{stats.todayBookings ?? 0}</p>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {stats.upcomingBookings ?? 0} upcoming active · {stats.hoursThisWeek ?? 0}h completed this week
+            </p>
+          </div>
+
+          <div
+            className={`bg-white dark:bg-slate-900 border rounded-2xl p-5 shadow-sm ${
+              (stats.pendingRequests ?? 0) > 0
+                ? "border-amber-300 dark:border-amber-700/80"
+                : "border-slate-200 dark:border-slate-800"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Pending Requests
+              </span>
+              <ClockIcon className="w-5 h-5 text-amber-500" />
+            </div>
+            <p className="mt-2 text-3xl font-bold">{stats.pendingRequests ?? 0}</p>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {(stats.pendingRequests ?? 0) > 0
+                ? "Requires confirmation or rescheduling"
+                : "All booking requests triaged"}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Reconciled Revenue ({range})
+              </span>
+              <BanknotesIcon className="w-5 h-5 text-emerald-500" />
+            </div>
+            <p className="mt-2 text-3xl font-bold">
+              {formatCurrency(stats.bookingRevenue ?? 0, currency)}
+            </p>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Avg {formatCurrency(stats.averageBookingValue ?? 0, currency)} / paid ·{" "}
+              <span
+                className={
+                  (stats.deltas?.revenuePct ?? 0) >= 0
+                    ? "text-emerald-600 dark:text-emerald-400 font-semibold"
+                    : "text-rose-600 dark:text-rose-400 font-semibold"
+                }
+              >
+                {(stats.deltas?.revenuePct ?? 0) >= 0 ? "+" : ""}
+                {stats.deltas?.revenuePct ?? 0}%
+              </span>{" "}
+              vs prev
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Outstanding Balances ({range})
+              </span>
+              <CreditCardIcon className="w-5 h-5 text-rose-500" />
+            </div>
+            <p className="mt-2 text-3xl font-bold">
+              {formatCurrency(stats.outstandingPayments ?? 0, currency)}
+            </p>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Refunded: {formatCurrency(stats.refundedAmount ?? 0, currency)}
+            </p>
+          </div>
+        </section>
+
+        {/* Secondary Operational Metrics Strip */}
+        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[
+            { label: `Total (${range})`, value: stats.totalBookings ?? 0 },
+            { label: "Confirmed Active", value: stats.confirmedBookings ?? 0 },
+            { label: "Completed", value: stats.completedAppointments ?? stats.completedSessions ?? 0 },
+            { label: "Cancelled", value: stats.cancelledBookings ?? 0 },
+            { label: "No-Shows", value: stats.noShows ?? 0 },
+            { label: "Conversion / Clients", value: `${stats.conversionRate ?? 0}% · ${stats.totalClients ?? 0}` },
+          ].map((m) => (
+            <div
+              key={m.label}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3"
+            >
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{m.label}</p>
+              <p className="mt-0.5 text-lg font-bold">{m.value}</p>
             </div>
           ))}
         </section>
 
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-8">
-            <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-2xl">
-              <h2 className="text-xl font-bold mb-6">Booking Volume (7 Days)</h2>
-              <VolumeLineChart data={charts?.bookingVolume || []} />
-            </div>
-
-            <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-2xl">
-              <h2 className="text-xl font-bold mb-6">Conversion Analytics</h2>
-              <ConversionBarChart data={charts?.monthlyConversion || null} />
-            </div>
-          </div>
-
-          <aside className="space-y-8">
-            <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-2xl">
-              <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <ClockIcon className="w-5 h-5 text-indigo-500" /> Urgent Schedule
-              </h2>
-              <div className="space-y-4">
-                {safeAppointments.length === 0 ? (
-                  <p className="text-sm text-gray-500 italic">No appointments scheduled for today.</p>
-                ) : (
-                  safeAppointments.map(a => {
-                    const props = getAppointmentProps(a.type);
-                    return (
-                      <div key={a.id} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-xl border-l-4 border-indigo-500">
-                        <div>
-                          <p className="font-bold">{a.name}</p>
-                          <p className={`text-xs ${props.text}`}>{a.type}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-lg font-black">{a.time}</p>
-                          <p className="text-[10px] text-gray-500">{a.date}</p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+        {/* Main Operational Grid: Today's Schedule + Pending Approvals & Staff */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Today's Schedule (2 cols) */}
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-lg font-bold">Today&apos;s Schedule</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Manage check-ins, completions, no-shows, and rescheduling directly.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search client, service, staff..."
+                    className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <select
+                  value={scheduleFilter}
+                  onChange={(e) => setScheduleFilter(e.target.value as any)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled / No-Show</option>
+                </select>
               </div>
             </div>
-          </aside>
+
+            {filteredTodaySchedule.length === 0 ? (
+              <div className="py-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+                <CalendarDaysIcon className="w-8 h-8 mx-auto text-slate-400 mb-2" />
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                  No matching appointments scheduled for today.
+                </p>
+                <Link
+                  href={`/admin/${slug}/calendar`}
+                  className="inline-block mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Open Calendar to schedule a booking
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3 overflow-x-auto">
+                {filteredTodaySchedule.map((b) => {
+                  const payBadge = getPaymentBadgeClasses(b.paymentStatus, b.depositPaid);
+                  const actions = getInlineActions(b.status);
+                  return (
+                    <div
+                      key={b.id}
+                      className={`p-4 rounded-xl border transition ${
+                        b.hasConflict
+                          ? "border-amber-300 bg-amber-50/40 dark:border-amber-700 dark:bg-amber-950/20"
+                          : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-700"
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                              {b.startTime}
+                              {b.endTime ? ` – ${b.endTime}` : ""}
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              ({b.durationMinutes} min)
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${getStatusBadgeClasses(
+                                b.status
+                              )}`}
+                            >
+                              {b.status.replace(/_/g, " ")}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${payBadge.classes}`}
+                            >
+                              {payBadge.label} · {formatCurrency(b.totalAmount, currency)}
+                            </span>
+                            {b.hasConflict && (
+                              <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                Staff Conflict
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedBooking(b);
+                                setRescheduleDate(b.bookingDate);
+                                setRescheduleTime(b.startTime);
+                              }}
+                              className="font-semibold text-left hover:text-indigo-600 dark:hover:text-indigo-400 underline-offset-2 hover:underline"
+                            >
+                              {b.customerName}
+                            </button>
+                            {b.customerPhone && (
+                              <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                                <PhoneIcon className="w-3.5 h-3.5" />
+                                {b.customerPhone}
+                              </span>
+                            )}
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              {b.serviceName}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                              <UserIcon className="w-3.5 h-3.5" />
+                              {b.assignedStaffName}
+                            </span>
+                          </div>
+
+                          {b.notes && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              Note: {b.notes}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {actions.map((act) => (
+                            <button
+                              key={act.status}
+                              type="button"
+                              disabled={actionBusyId === b.id}
+                              onClick={() => handleBookingTransition(b.id, act.status)}
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-50 ${act.style}`}
+                            >
+                              {act.label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedBooking(b);
+                              setRescheduleDate(b.bookingDate);
+                              setRescheduleTime(b.startTime);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                          >
+                            Details
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Pending Approvals & Staff Availability */}
+          <div className="space-y-6">
+            {/* Pending Requests Queue */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <SparklesIcon className="w-4 h-4 text-amber-500" />
+                  Pending Approvals ({pendingRequests.length})
+                </h2>
+                <Link
+                  href={`/admin/${slug}/appointments`}
+                  className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  View All
+                </Link>
+              </div>
+              {pendingRequests.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                  No pending booking requests right now.
+                </p>
+              ) : (
+                <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
+                  {pendingRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold truncate">{req.customerName}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {req.serviceName} · {req.bookingDate} at {req.startTime}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border shrink-0 ${getStatusBadgeClasses(
+                            req.status
+                          )}`}
+                        >
+                          {req.status.replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={actionBusyId === req.id}
+                          onClick={() => handleBookingTransition(req.id, "CONFIRMED")}
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-50"
+                        >
+                          <CheckCircleIcon className="w-3.5 h-3.5" />
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === req.id}
+                          onClick={() => handleBookingTransition(req.id, "REJECTED")}
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition disabled:opacity-50"
+                        >
+                          <XCircleIcon className="w-3.5 h-3.5" />
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Staff Availability Today */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-bold">Staff Availability Today</h2>
+                <Link
+                  href={`/admin/${slug}/staff-schedules`}
+                  className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Manage Shifts
+                </Link>
+              </div>
+              {staffAvailability.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                  No active staff profiles configured.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {staffAvailability.map((st) => (
+                    <div
+                      key={st.id}
+                      className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{st.name}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {st.onLeave
+                            ? "On Approved Leave"
+                            : st.isWorkingToday
+                            ? `Shift ${st.shiftStart}–${st.shiftEnd}${st.breakStart ? ` (Break ${st.breakStart}–${st.breakEnd})` : ""}`
+                            : "Off Today"}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 ml-2">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full ${
+                            st.hasConflict
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+                              : st.isWorkingToday
+                              ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                              : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          {st.todayBookingsCount} booked
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </section>
-      </main>
+
+        {/* Analytics & Reports Row */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h2 className="text-base font-bold mb-1">Booking Volume Trend</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Daily bookings created over recent days
+            </p>
+            <VolumeChart data={dashboard.charts?.bookingVolume || []} isDarkMode={isDarkMode} />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h2 className="text-base font-bold mb-1">Booking Status Breakdown ({range})</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Completion rate: {stats.completionRate ?? 0}% · Conversion: {stats.conversionRate ?? 0}%
+            </p>
+            <StatusBreakdownChart
+              data={dashboard.charts?.monthlyConversion || null}
+              isDarkMode={isDarkMode}
+            />
+          </div>
+        </section>
+
+        {/* Top Services & Upcoming Appointments */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-bold">Top Booked Services ({range})</h2>
+              <Link
+                href={`/admin/${slug}/services`}
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                Manage Services
+              </Link>
+            </div>
+            {topServices.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                No service bookings recorded in this period.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {topServices.map((svc) => (
+                  <div key={svc.name} className="py-2.5 flex items-center justify-between text-sm">
+                    <span className="font-medium truncate pr-3">{svc.name}</span>
+                    <div className="text-right shrink-0">
+                      <span className="font-semibold">{svc.count} bookings</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">
+                        ({formatCurrency(svc.revenue, currency)})
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-bold">Upcoming Appointments</h2>
+              <Link
+                href={`/admin/${slug}/calendar`}
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                Full Calendar
+              </Link>
+            </div>
+            {upcomingList.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                No upcoming appointments beyond today.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {upcomingList.slice(0, 6).map((up) => (
+                  <div key={up.id} className="py-2.5 flex items-center justify-between text-sm gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{up.customerName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {up.serviceName} · {up.assignedStaffName}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                        {up.bookingDate} · {up.startTime}
+                      </p>
+                      <span
+                        className={`inline-block mt-0.5 px-2 py-0.5 text-[10px] font-semibold rounded-full border ${getStatusBadgeClasses(
+                          up.status
+                        )}`}
+                      >
+                        {up.status.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Booking Details & Reschedule Modal */}
+      {selectedBooking && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-detail-title"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="booking-detail-title" className="text-lg font-bold">
+                  Booking #{selectedBooking.bookingReference}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {selectedBooking.serviceName} · Channel: {selectedBooking.channel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                aria-label="Close details"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Customer</span>
+                <span className="font-semibold text-sm">{selectedBooking.customerName}</span>
+                {selectedBooking.customerPhone && (
+                  <span className="block text-slate-500 dark:text-slate-400">{selectedBooking.customerPhone}</span>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Assigned Staff</span>
+                <span className="font-semibold text-sm">{selectedBooking.assignedStaffName}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Schedule</span>
+                <span className="font-semibold">
+                  {selectedBooking.bookingDate} at {selectedBooking.startTime} ({selectedBooking.durationMinutes}m)
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Payment Reconciliation</span>
+                <span className="font-semibold">
+                  Collected {formatCurrency(selectedBooking.collectedAmount, currency)} /{" "}
+                  {formatCurrency(selectedBooking.totalAmount, currency)}
+                </span>
+              </div>
+            </div>
+
+            {selectedBooking.notes && (
+              <div className="text-xs p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <span className="font-semibold block mb-0.5">Notes:</span>
+                {selectedBooking.notes}
+              </div>
+            )}
+
+            {/* Reschedule Controls */}
+            {!["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(selectedBooking.status) && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <p className="text-xs font-semibold">Reschedule Appointment</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={rescheduleDate}
+                    onChange={(e) => setRescheduleDate(e.target.value)}
+                    className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                  <input
+                    type="time"
+                    value={rescheduleTime}
+                    onChange={(e) => setRescheduleTime(e.target.value)}
+                    className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={actionBusyId === selectedBooking.id || !rescheduleDate || !rescheduleTime}
+                  onClick={() =>
+                    handleBookingTransition(
+                      selectedBooking.id,
+                      "CONFIRMED",
+                      {
+                        newDate: rescheduleDate,
+                        newStartTime: rescheduleTime,
+                        reason: "Rescheduled from Booking Command Center",
+                      }
+                    )
+                  }
+                  className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition disabled:opacity-50"
+                >
+                  Save New Date &amp; Time
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              {getInlineActions(selectedBooking.status).map((act) => (
+                <button
+                  key={act.status}
+                  type="button"
+                  disabled={actionBusyId === selectedBooking.id}
+                  onClick={() => handleBookingTransition(selectedBooking.id, act.status)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-50 ${act.style}`}
+                >
+                  {act.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
