@@ -123,4 +123,4 @@ async function handleDELETE(request: Request, context: any) {
 
 // Export handlers wrapped with withApiHandler
 export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTe
+export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTenant: true });

@@ -274,4 +274,4 @@ const deleteProgramsLogic = async (request: Request, context: RouteContext) => {
 
 // Wrapped exports linking operational middleware lifecycle layers hooks
 export const PUT = withApiHandler(putProgramsLogic, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(deleteProgramsLogic, { requireAuth: true, requireTena
+export const DELETE = withApiHandler(deleteProgramsLogic, { requireAuth: true, requireTenant: true });

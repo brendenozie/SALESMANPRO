@@ -28,6 +28,12 @@ function run() {
     "app/api/admin/fitness-workouts/route.ts",
     "app/api/admin/fitness-memberships/reminders/route.ts",
     "app/api/admin/fitness-assessments/route.ts",
+    "app/api/admin/fitness-report/route.ts",
+    "app/api/admin/fitness-settings/route.ts",
+    "app/api/admin/fitness-classes/route.ts",
+    "app/api/admin/fitness-classes/[programId]/route.ts",
+    "app/api/admin/trainers/route.ts",
+    "app/api/admin/trainers/[trainerId]/route.ts",
   ];
 
   for (const apiPath of tenantSecuredApis) {
@@ -107,6 +113,35 @@ function run() {
   const schemaSrc = read("prisma/schema.prisma");
   assert(schemaSrc.includes("model FitnessWorkoutLog"), "Prisma schema must define FitnessWorkoutLog");
   assert(schemaSrc.includes("model FitnessAssessment"), "Prisma schema must define FitnessAssessment");
+
+  // 8. Global Light/Dark Theme integration (no local toggles, dark: classes present)
+  const themedFitnessViews = [
+    "components/admin/FitnessDashboardClient.tsx",
+    "app/admin/[slug]/fitness-memberships/MembershipsClient.tsx",
+    "app/admin/[slug]/fitness-check-in/CheckInClient.tsx",
+    "app/admin/[slug]/fitness-reports/ReportsClient.tsx",
+    "app/admin/[slug]/fitness-clients/ClientsClient.tsx",
+    "app/admin/[slug]/fitness-equipment/EquipmentClient.tsx",
+    "app/admin/[slug]/fitness-workouts/WorkoutsClient.tsx",
+    "app/admin/[slug]/fitness-trainer-portal/TrainerPortalClient.tsx",
+    "app/admin/[slug]/fitness-settings/SettingsClient.tsx",
+  ];
+  for (const viewPath of themedFitnessViews) {
+    const src = read(viewPath);
+    assert(src.includes("dark:"), `Expected ${viewPath} to support global dark: classes`);
+    assert(!src.includes("setTheme("), `Expected ${viewPath} not to declare a competing theme toggle`);
+  }
+
+  // 9. Revenue field accuracy in fitness-report
+  const reportApiSrc = read("app/api/admin/fitness-report/route.ts");
+  assert(reportApiSrc.includes("totalFinalPrice"), "fitness-report must aggregate totalFinalPrice on CustomerOrder");
+  assert(!reportApiSrc.includes("totalAmount"), "fitness-report must not query non-existent totalAmount on CustomerOrder");
+
+  // 10. Dashboard data completeness
+  const multiDashSrc = read("lib/multi-vertical-dashboard-service.ts");
+  assert(multiDashSrc.includes("expiringSoonCount"), "getFitnessDashboardData must include expiringSoonCount");
+  assert(multiDashSrc.includes("outstandingBalance"), "getFitnessDashboardData must include outstandingBalance");
+  assert(multiDashSrc.includes("planDistribution"), "getFitnessDashboardData must include planDistribution");
 
   console.log("✅ All SalesmanPro Gym & Fitness verification checks passed!");
 }

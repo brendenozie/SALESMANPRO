@@ -247,4 +247,4 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Export the wrapped POST function
-export const POST = withApiHandler(postProgramsLogic, { requireAuth: true, requireTenant: true
+export const POST = withApiHandler(postProgramsLogic, { requireAuth: true, requireTenant: true });
