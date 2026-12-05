@@ -290,6 +290,7 @@ export interface CashFlowResult {
   };
   summary: {
     openingBalance: number;
+    openingBalanceSource: "GL_ACCOUNTS" | "UNCONFIGURED";
     totalCashIn: number;
     totalCashOut: number;
     netCashMovement: number;
@@ -489,7 +490,49 @@ export async function getCashFlowStatement(
   movements.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const netCashMovement = totalCashIn - totalCashOut;
-  const openingBalance = 0; // Baseline
+
+  // Derive Opening Balance from Chart of Accounts (ASSET / Cash & Bank accounts) + posted GL lines prior to startDate
+  const assetAccounts = await prisma.chartOfAccount.findMany({
+    where: { companyId, type: "ASSET", isActive: true },
+    select: { id: true, code: true, name: true, category: true, openingBalance: true },
+  });
+
+  const cashAccounts = assetAccounts.filter((acc) => {
+    const code = (acc.code || "").trim();
+    const label = `${acc.name || ""} ${acc.category || ""}`.toLowerCase();
+    return (
+      code.startsWith("10") ||
+      /\b(cash|bank|mpesa|mobile money|petty cash|treasury|checking|savings)\b/.test(label)
+    );
+  });
+
+  let openingBalance = 0;
+  let openingBalanceSource: "GL_ACCOUNTS" | "UNCONFIGURED" = "UNCONFIGURED";
+
+  if (cashAccounts.length > 0) {
+    openingBalanceSource = "GL_ACCOUNTS";
+    openingBalance = cashAccounts.reduce((sum, acc) => sum + Number(acc.openingBalance || 0), 0);
+
+    if (gte) {
+      const cashAccountIds = cashAccounts.map((a) => a.id);
+      const priorLines = await prisma.journalLine.findMany({
+        where: {
+          accountId: { in: cashAccountIds },
+          journalEntry: {
+            companyId,
+            status: "POSTED",
+            date: { lt: gte },
+          },
+        },
+        select: { debit: true, credit: true },
+      });
+
+      for (const line of priorLines) {
+        openingBalance += Number(line.debit || 0) - Number(line.credit || 0);
+      }
+    }
+  }
+
   const closingBalance = openingBalance + netCashMovement;
 
   return {
@@ -499,6 +542,7 @@ export async function getCashFlowStatement(
     },
     summary: {
       openingBalance: round2(openingBalance),
+      openingBalanceSource,
       totalCashIn: round2(totalCashIn),
       totalCashOut: round2(totalCashOut),
       netCashMovement: round2(netCashMovement),

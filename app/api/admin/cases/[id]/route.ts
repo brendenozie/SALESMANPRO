@@ -159,6 +159,21 @@ const deleteCase = async (_req: Request, context: { params: any; user?: any }) =
   return formatResponse(true, { id }, "Case deleted successfully", 200);
 };
 
-export const GET = withApiHandler(getCase, { requireAuth: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateCase, { requireAuth: true, requireRateLimit: true });
-export const DELETE = withApiHandler(deleteCase, { requireAuth: true, requireRateLimit: true });
+export const GET = withApiHandler(getCase, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
+export const PUT = withApiHandler(updateCase, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});
+export const DELETE = withApiHandler(deleteCase, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

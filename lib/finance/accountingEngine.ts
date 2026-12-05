@@ -5,6 +5,8 @@
  * and contract lifecycle validation helpers for Finance & Legal.
  */
 
+import crypto from "crypto";
+
 export type AccountType = "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE";
 
 export interface JournalLineInput {
@@ -199,4 +201,106 @@ export function isValidContractTransition(fromStatus: string, toStatus: string):
   if (fromStatus === toStatus) return true;
   const allowed = ALLOWED_CONTRACT_TRANSITIONS[fromStatus] || [];
   return allowed.includes(toStatus);
+}
+
+export interface ContractHashInput {
+  id: string;
+  contractNumber: string;
+  title: string;
+  counterpartyName: string;
+  value: number;
+  currency: string;
+  paymentTerms?: string | null;
+  obligationsSummary?: string | null;
+  documentId?: string | null;
+  documentFileHash?: string | null;
+  documentUrl?: string | null;
+  version: number;
+}
+
+export function computeContractDocumentHash(contract: ContractHashInput): string {
+  const canonical = JSON.stringify({
+    id: contract.id,
+    contractNumber: contract.contractNumber,
+    title: contract.title,
+    counterpartyName: contract.counterpartyName,
+    value: roundMoney(Number(contract.value || 0)),
+    currency: contract.currency || "KES",
+    paymentTerms: contract.paymentTerms || "",
+    obligationsSummary: contract.obligationsSummary || "",
+    documentId: contract.documentId || "",
+    documentFileHash: contract.documentFileHash || "",
+    documentUrl: contract.documentUrl || "",
+    version: contract.version || 1,
+  });
+  return crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+
+function getESignSecret(): string {
+  return process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || "salesmanpro-esign-integrity-key";
+}
+
+export function computeContractSignatureDigest(input: {
+  contractId: string;
+  documentHash: string;
+  signerName: string;
+  signerEmail?: string | null;
+  signedAtIso: string;
+}): string {
+  const payload = [
+    input.contractId,
+    input.documentHash,
+    input.signerName.trim(),
+    (input.signerEmail || "").trim().toLowerCase(),
+    input.signedAtIso,
+  ].join("|");
+  return crypto.createHmac("sha256", getESignSecret()).update(payload, "utf8").digest("hex");
+}
+
+export function verifyContractSignature(
+  contract: ContractHashInput & {
+    signedAt?: Date | string | null;
+    signerName?: string | null;
+    signerEmail?: string | null;
+    documentHash?: string | null;
+    signatureHash?: string | null;
+  }
+): { verified: boolean; reason?: string; currentDocumentHash: string } {
+  const currentDocumentHash = computeContractDocumentHash(contract);
+  if (!contract.signatureHash || !contract.documentHash || !contract.signedAt || !contract.signerName) {
+    return {
+      verified: false,
+      reason: "Missing cryptographic signature metadata",
+      currentDocumentHash,
+    };
+  }
+
+  if (contract.documentHash !== currentDocumentHash) {
+    return {
+      verified: false,
+      reason: "Contract terms or document changed after signing (hash mismatch)",
+      currentDocumentHash,
+    };
+  }
+
+  const signedAtIso =
+    contract.signedAt instanceof Date
+      ? contract.signedAt.toISOString()
+      : new Date(contract.signedAt).toISOString();
+
+  const expected = computeContractSignatureDigest({
+    contractId: contract.id,
+    documentHash: contract.documentHash,
+    signerName: contract.signerName,
+    signerEmail: contract.signerEmail,
+    signedAtIso,
+  });
+
+  const match =
+    expected.length === contract.signatureHash.length &&
+    crypto.timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(contract.signatureHash, "hex"));
+
+  return match
+    ? { verified: true, currentDocumentHash }
+    : { verified: false, reason: "Signature digest verification failed", currentDocumentHash };
 }

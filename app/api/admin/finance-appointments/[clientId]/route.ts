@@ -116,6 +116,21 @@ async function handleDeleteAppointment(_request: Request, context: { params: any
   return formatResponse(true, null, "Appointment deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetAppointment);
-export const PUT = withApiHandler(handlePutAppointment);
-export const DELETE = withApiHandler(handleDeleteAppointment);
+export const GET = withApiHandler(handleGetAppointment, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
+export const PUT = withApiHandler(handlePutAppointment, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});
+export const DELETE = withApiHandler(handleDeleteAppointment, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

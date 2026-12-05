@@ -49,7 +49,12 @@ const getClientLogic = async (_req: Request, context: { params: any; user?: any 
   return formatResponse(true, client, "Client retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getClientLogic);
+export const GET = withApiHandler(getClientLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
 
 const putClientLogic = async (req: Request, context: { params: any; user?: any }) => {
   const params = await Promise.resolve(context.params);
@@ -110,7 +115,12 @@ const putClientLogic = async (req: Request, context: { params: any; user?: any }
   return formatResponse(true, updatedClient, "Client updated successfully", 200);
 };
 
-export const PUT = withApiHandler(putClientLogic);
+export const PUT = withApiHandler(putClientLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});
 
 const deleteClientLogic = async (_req: Request, context: { params: any; user?: any }) => {
   const params = await Promise.resolve(context.params);
@@ -147,4 +157,9 @@ const deleteClientLogic = async (_req: Request, context: { params: any; user?: a
   return formatResponse(true, null, "Client deleted successfully", 200);
 };
 
-export const DELETE = withApiHandler(deleteClientLogic);
+export const DELETE = withApiHandler(deleteClientLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

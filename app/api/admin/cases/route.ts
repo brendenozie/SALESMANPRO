@@ -172,10 +172,14 @@ const createCase = async (req: Request, context: any) => {
 
 export const GET = withApiHandler(getCases, {
   requireAuth: true,
+  requireTenant: true,
   requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
 });
 
 export const POST = withApiHandler(createCase, {
   requireAuth: true,
+  requireTenant: true,
   requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
 });

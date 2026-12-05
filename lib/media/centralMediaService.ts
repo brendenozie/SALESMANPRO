@@ -229,6 +229,7 @@ export async function createUploadSession(
         entityId: metadata?.entityId || null,
         tenantOrigin: metadata?.tenantOrigin || null,
         url: cdnUrl,
+        ...(category === "document" && { visibility: "PRIVATE" }),
         metadata: {
           ...metadata,
           companyScope: companyId,
@@ -253,6 +254,8 @@ export async function createUploadSession(
   const cacheControl =
     finalExt === "m3u8"
       ? "no-cache, no-store, must-revalidate"
+      : category === "document"
+      ? "private, no-store"
       : "public, max-age=31536000, immutable";
 
   const command = new PutObjectCommand({

@@ -17034,6 +17034,14 @@ model LegalContract {
   renewalDate        DateTime?
   autoRenew          Boolean   @default(false)
   signedAt           DateTime?
+  signerName         String?
+  signerEmail        String?
+  signedById         String?   @db.ObjectId
+  signedIp           String?
+  documentHash       String?
+  signatureHash      String?
+  documentId         String?   @db.ObjectId
+  documentFileHash   String?
   documentUrl        String?
   paymentTerms       String?
   obligationsSummary String?

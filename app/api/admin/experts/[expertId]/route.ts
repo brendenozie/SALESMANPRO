@@ -204,5 +204,15 @@ async function deleteExpert(request: Request, { params }: Params) {
 }
 
 // Export the refactored handlers wrapped in withApiHandler
-export const PUT = withApiHandler(updateExpert);
-export const DELETE = withApiHandler(deleteExpert);
+export const PUT = withApiHandler(updateExpert, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions", "staff.edit"],
+});
+export const DELETE = withApiHandler(deleteExpert, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions", "staff.edit"],
+});

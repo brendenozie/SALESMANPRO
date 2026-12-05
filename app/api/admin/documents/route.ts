@@ -9,11 +9,15 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 function mapDocumentResponse(doc: any) {
+  const viewUrl = `/api/admin/documents/${doc.id}/download?mode=view`;
+  const downloadUrl = `/api/admin/documents/${doc.id}/download?mode=download`;
   return {
     id: doc.id,
     name: doc.name,
     mediaAssetId: doc.mediaAssetId,
-    fileUrl: doc.mediaAsset?.url || "",
+    fileUrl: viewUrl,
+    viewUrl,
+    downloadUrl,
     mimeType: doc.mediaAsset?.mimeType || "application/octet-stream",
     fileSize: doc.mediaAsset?.size || 0,
     visibility: doc.mediaAsset?.visibility || "PRIVATE",
@@ -31,36 +35,64 @@ async function getDocuments(request: Request) {
   if (!auth.authorized) return auth.response;
   const companyId = auth.companyId;
 
-  const cacheKey = buildTenantCacheKey(companyId, "documents", {});
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get("search") || "").trim();
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
+  const skip = (page - 1) * limit;
+
+  const cacheKey = buildTenantCacheKey(companyId, "documents", {
+    search: search || "all",
+    page: String(page),
+    limit: String(limit),
+  });
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const documents = await prisma.document.findMany({
-    take: 200,
-    where: { companyId },
-    include: {
-      mediaAsset: {
-        select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+  const where: any = {
+    companyId,
+    ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
+  };
+
+  const [documents, total] = await Promise.all([
+    prisma.document.findMany({
+      where,
+      skip,
+      take: limit,
+      include: {
+        mediaAsset: {
+          select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+        },
+        uploader: {
+          select: { id: true, name: true, email: true },
+        },
+        company: {
+          select: { name: true },
+        },
       },
-      uploader: {
-        select: { id: true, name: true, email: true },
-      },
-      company: {
-        select: { name: true },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.document.count({ where }),
+  ]);
 
   const mapped = documents.map(mapDocumentResponse);
+  const payload = {
+    data: mapped,
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
 
   try {
-    await cacheSet(cacheKey, { data: mapped }, 60);
+    await cacheSet(cacheKey, payload, 60);
   } catch (e) {}
 
-  return formatResponse(true, { data: mapped }, null, 200);
+  return formatResponse(true, payload, null, 200);
 }
 
 async function createDocument(request: Request, context: any) {
@@ -139,5 +171,15 @@ async function createDocument(request: Request, context: any) {
   return formatResponse(true, { data: mapDocumentResponse(newDocument) }, null, 201);
 }
 
-export const GET = withApiHandler(getDocuments);
-export const POST = withApiHandler(createDocument);
+export const GET = withApiHandler(getDocuments, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
+export const POST = withApiHandler(createDocument, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

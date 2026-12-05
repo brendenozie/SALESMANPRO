@@ -220,9 +220,11 @@ export const GET = withApiHandler(getExperts, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
+  requiredPermissions: ["finance.view", "staff.view"],
 });
 export const POST = withApiHandler(createExpert, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
+  requiredPermissions: ["finance.transactions", "staff.edit"],
 });

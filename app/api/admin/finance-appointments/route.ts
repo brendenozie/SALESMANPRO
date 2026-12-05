@@ -88,5 +88,15 @@ async function handlePostAppointment(request: Request, context: any) {
   return formatResponse(true, newAppointment, null, 201);
 }
 
-export const GET = withApiHandler(handleGetAppointments);
-export const POST = withApiHandler(handlePostAppointment);
+export const GET = withApiHandler(handleGetAppointments, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
+export const POST = withApiHandler(handlePostAppointment, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

@@ -9,6 +9,7 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -45,6 +46,9 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
   const [showModal, setShowModal] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [currentClient, setCurrentClient] = useState<Client | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
   const [formState, setFormState] = useState<FormState>({
     name: '',
     email: '',
@@ -55,6 +59,7 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
   // ---------- API Fetchers ----------
   const fetchClients = useCallback(async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(
         `${apiBaseUrl}/admin/finance-clients?companyId=${companyId}`,
@@ -64,10 +69,13 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
         }
       );
       const resJson = await res.json();
+      if (!res.ok) {
+        throw new Error(resJson?.message || resJson?.error || 'Failed to load clients');
+      }
       const clientList: Client[] = resJson?.data || [];
       setClients(clientList);
-    } catch (error) {
-      // Handle error cleanly
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to load clients');
     } finally {
       setLoading(false);
     }
@@ -102,25 +110,34 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
       setIsEditing(false);
       setCurrentClient(null);
       setFormState({ name: '', email: '', phone: '', status: 'ACTIVE' });
-    } catch (error) {
-      // Handle error cleanly
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to save client');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this client?')) {
-      try {
-        const res = await fetch(`${apiBaseUrl}/admin/finance-clients/${id}`, {
-          method: 'DELETE',
-          credentials: "include",
-        });
-        if (!res.ok) {
-          throw new Error('API request failed');
-        }
-        await fetchClients();
-      } catch (error) {
-        // Handle error cleanly
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/finance-clients/${deleteTargetId}`, {
+        method: 'DELETE',
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || err?.error || 'Failed to delete client');
       }
+      setDeleteTargetId(null);
+      await fetchClients();
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to delete client');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -178,6 +195,11 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
         </button>
       </div>
 
+      {errorMsg && (
+        <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-500/40 text-rose-900 dark:text-rose-200 text-sm">
+          {errorMsg}
+        </div>
+      )}
       <div className="relative mb-6">
         <input
           type="text"
@@ -429,6 +451,16 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        title="Delete Client"
+        message="Are you sure you want to remove this client record? This action cannot be undone."
+        confirmLabel="Delete Client"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </motion.div>
   );
 }

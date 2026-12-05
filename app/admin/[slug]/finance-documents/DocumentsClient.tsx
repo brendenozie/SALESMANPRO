@@ -12,6 +12,7 @@ import {
   DocumentIcon,
 } from '@heroicons/react/24/solid';
 import { uploadMediaFile } from '@/lib/media/uploadClient';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -25,6 +26,8 @@ export interface DocumentItem {
   id: string;
   name: string;
   fileUrl: string;
+  viewUrl?: string;
+  downloadUrl?: string;
   mimeType: string;
   fileSize: number;
   createdAt: string; // ISO date string
@@ -65,24 +68,42 @@ export default function DocumentsClient({ companyId, userId }: DocumentsClientPr
   const [fileName, setFileName] = useState<string>('');
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
 
   // ---------- API Fetchers ----------
   const fetchDocuments = useCallback(async (): Promise<void> => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/documents?companyId=${companyId}`, {
+      const params = new URLSearchParams({
+        companyId,
+        page: String(page),
+        limit: '20',
+      });
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      const res = await fetch(`${apiBaseUrl}/admin/documents?${params.toString()}`, {
         method: 'GET',
         credentials: 'include',
       });
       const resJson = await res.json();
+      if (!res.ok) {
+        throw new Error(resJson?.message || resJson?.error || 'Failed to load documents');
+      }
       const docsList: DocumentItem[] = Array.isArray(resJson) ? resJson : resJson?.data?.data || resJson?.data || [];
       setDocuments(docsList);
-    } catch (error) {
-      // Clean error handling
+      setTotalPages(resJson?.data?.meta?.totalPages || 1);
+      setTotalCount(resJson?.data?.meta?.total ?? docsList.length);
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to load documents');
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, page, searchTerm]);
 
   useEffect(() => {
     fetchDocuments();
@@ -133,20 +154,29 @@ export default function DocumentsClient({ companyId, userId }: DocumentsClientPr
     }
   };
 
-const handleDelete = async (id: string) => {
-  if (window.confirm('Are you sure you want to delete this document?')) {
-    try {
-      const res = await fetch(`${apiBaseUrl}/admin/documents/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        throw new Error('API request failed');
-      }
-      await fetchDocuments();
-    } catch (error) {
-      // Clean error handling
+const handleDelete = (id: string) => {
+  setDeleteTargetId(id);
+};
+
+const confirmDelete = async () => {
+  if (!deleteTargetId) return;
+  setDeleting(true);
+  setErrorMsg(null);
+  try {
+    const res = await fetch(`${apiBaseUrl}/admin/documents/${deleteTargetId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.message || err?.error || 'Failed to delete document');
     }
+    setDeleteTargetId(null);
+    await fetchDocuments();
+  } catch (error: any) {
+    setErrorMsg(error?.message || 'Failed to delete document');
+  } finally {
+    setDeleting(false);
   }
 };
 
@@ -181,13 +211,22 @@ return (
       </button>
     </div>
 
+    {errorMsg && (
+      <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-500/40 text-rose-900 dark:text-rose-200 text-sm">
+        {errorMsg}
+      </div>
+    )}
+
     <div className="relative mb-6">
       <input
         type="text"
         placeholder="Search documents by name..."
         className="w-full bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-full py-3 pl-12 pr-4 text-slate-800 dark:text-gray-200 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
+        onChange={(e) => {
+          setSearchTerm(e.target.value);
+          setPage(1);
+        }}
       />
       <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
     </div>
@@ -250,21 +289,22 @@ return (
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-3">
                         <motion.a
-                          href={doc.fileUrl}
+                          href={doc.viewUrl || `${apiBaseUrl}/admin/documents/${doc.id}/download?mode=view`}
                           target="_blank"
                           rel="noopener noreferrer"
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.95 }}
                           className="text-blue-400 hover:text-blue-300 transition-colors"
+                          title="View via authenticated signed URL"
                         >
                           <EyeIcon className="h-5 w-5" />
                         </motion.a>
                         <motion.a
-                          href={doc.fileUrl}
-                          download
+                          href={doc.downloadUrl || `${apiBaseUrl}/admin/documents/${doc.id}/download?mode=download`}
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.95 }}
                           className="text-green-400 hover:text-green-300 transition-colors"
+                          title="Download via authenticated signed URL"
                         >
                           <ArrowDownTrayIcon className="h-5 w-5" />
                         </motion.a>
@@ -314,21 +354,20 @@ return (
                 </div>
                 <div className="flex-shrink-0 flex space-x-2 ml-4">
                   <motion.a
-                    href={doc.fileUrl}
+                    href={doc.viewUrl || `${apiBaseUrl}/admin/documents/${doc.id}/download?mode=view`}
                     target="_blank"
                     rel="noopener noreferrer"
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.95 }}
-                    className="p-2 rounded-full bg-gray-600 text-blue-400 hover:text-blue-300 transition-colors"
+                    className="p-2 rounded-full bg-slate-200 dark:bg-gray-600 text-blue-600 dark:text-blue-400 hover:opacity-80 transition-colors"
                   >
                     <EyeIcon className="h-5 w-5" />
                   </motion.a>
                   <motion.a
-                    href={doc.fileUrl}
-                    download
+                    href={doc.downloadUrl || `${apiBaseUrl}/admin/documents/${doc.id}/download?mode=download`}
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.95 }}
-                    className="p-2 rounded-full bg-gray-600 text-green-400 hover:text-green-300 transition-colors"
+                    className="p-2 rounded-full bg-slate-200 dark:bg-gray-600 text-emerald-600 dark:text-green-400 hover:opacity-80 transition-colors"
                   >
                     <ArrowDownTrayIcon className="h-5 w-5" />
                   </motion.a>
@@ -347,6 +386,28 @@ return (
         </div>
       </div>
     )}
+
+    <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-gray-400">
+      <span>Showing page {page} of {totalPages} ({totalCount} total)</span>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+          className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+        >
+          Next
+        </button>
+      </div>
+    </div>
 
     {/* Modal for Uploading New Document */}
     <AnimatePresence>
@@ -424,6 +485,16 @@ return (
         </motion.div>
       )}
     </AnimatePresence>
+
+    <ConfirmDialog
+      open={Boolean(deleteTargetId)}
+      title="Delete Document"
+      message="Are you sure you want to permanently delete this document from the vault? This action cannot be undone."
+      confirmLabel="Delete Document"
+      loading={deleting}
+      onConfirm={confirmDelete}
+      onCancel={() => setDeleteTargetId(null)}
+    />
   </motion.div>
 );
 }

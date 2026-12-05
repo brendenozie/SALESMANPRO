@@ -11,23 +11,52 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
     export const GET = withApiHandler(
-      async (_req: NextRequest, context) => {
+      async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
+          const { searchParams } = new URL(req.url);
+          const search = (searchParams.get("search") || "").trim();
+          const status = searchParams.get("status");
+          const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+          const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "25", 10) || 25));
+          const skip = (page - 1) * limit;
 
-          const obligations = await prisma.complianceObligation.findMany({
-            where: { companyId },
-            orderBy: [{ dueDate: "asc" }],
-            take: 200,
-          });
+          const where: any = {
+            companyId,
+            ...(status && status !== "ALL" ? { status } : {}),
+            ...(search
+              ? {
+                  OR: [
+                    { title: { contains: search, mode: "insensitive" } },
+                    { framework: { contains: search, mode: "insensitive" } },
+                    { department: { contains: search, mode: "insensitive" } },
+                    { ownerName: { contains: search, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          };
 
           const now = new Date();
-          const overdue = obligations.filter(
-            (o) => new Date(o.dueDate) < now && o.status !== "COMPLIANT"
-          );
-          const overdueCount = overdue.length;
+          const [obligations, total, overdue] = await Promise.all([
+            prisma.complianceObligation.findMany({
+              where,
+              orderBy: [{ dueDate: "asc" }],
+              skip,
+              take: limit,
+            }),
+            prisma.complianceObligation.count({ where }),
+            prisma.complianceObligation.findMany({
+              where: { companyId, dueDate: { lt: now }, status: { not: "COMPLIANT" } },
+              take: 5,
+              orderBy: { dueDate: "asc" },
+            }),
+          ]);
 
-          for (const o of overdue.slice(0, 5)) {
+          const overdueCount = await prisma.complianceObligation.count({
+            where: { companyId, dueDate: { lt: now }, status: { not: "COMPLIANT" } },
+          });
+
+          for (const o of overdue) {
             emitFinanceLegalNotification({
               companyId,
               title: `Overdue Compliance Obligation: ${o.title}`,
@@ -42,7 +71,16 @@ const portalPayloadSchema = z.object({}).passthrough();
 
           return formatResponse(
             true,
-            { obligations, overdueCount },
+            {
+              obligations,
+              overdueCount,
+              meta: {
+                page,
+                limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
+              },
+            },
             "Compliance obligations retrieved",
             200
           );

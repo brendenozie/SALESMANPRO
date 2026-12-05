@@ -25,6 +25,22 @@ interface Contract {
   endDate?: string | null;
   version: number;
   paymentTerms?: string | null;
+  signedAt?: string | null;
+  signerName?: string | null;
+  signerEmail?: string | null;
+  documentId?: string | null;
+  linkedDocumentName?: string | null;
+  documentDownloadUrl?: string | null;
+  documentFileHash?: string | null;
+  documentHash?: string | null;
+  signatureHash?: string | null;
+  signatureVerified?: boolean;
+  signatureVerificationReason?: string | null;
+}
+
+interface VaultDocumentOption {
+  id: string;
+  name: string;
 }
 
 const NEXT_STAGE_MAP: Record<string, { label: string; next: string }[]> = {
@@ -58,7 +74,15 @@ export default function ContractsClient({
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [vaultDocs, setVaultDocs] = useState<VaultDocumentOption[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [signingContract, setSigningContract] = useState<Contract | null>(null);
+  const [signForm, setSignForm] = useState({ signerName: "", signerEmail: "" });
   const [form, setForm] = useState({
     title: "",
     category: "Service Agreement",
@@ -69,28 +93,54 @@ export default function ContractsClient({
     endDate: "",
     paymentTerms: "Net 30",
     obligationsSummary: "",
+    documentId: "",
   });
 
   const fetchContracts = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
+      const params = new URLSearchParams({
+        companyId,
+        status: statusFilter,
+        page: String(page),
+        limit: "20",
+      });
+      if (search.trim()) params.set("search", search.trim());
       const res = await fetch(
-        `/api/admin/finance-contracts?companyId=${companyId}&status=${statusFilter}`,
+        `/api/admin/finance-contracts?${params.toString()}`,
         { credentials: "include" }
       );
       const json = await res.json();
-      if (json.success) {
-        setContracts(json.data?.contracts || []);
-        setExpiringSoonCount(json.data?.expiringSoonCount || 0);
+      if (!res.ok || !json.success) {
+        throw new Error(json?.message || "Failed to load contracts");
       }
+      setContracts(json.data?.contracts || []);
+      setExpiringSoonCount(json.data?.expiringSoonCount || 0);
+      setTotalPages(json.data?.meta?.totalPages || 1);
+      setTotalCount(json.data?.meta?.total ?? (json.data?.contracts?.length || 0));
+    } catch (err: any) {
+      setError(err?.message || "Failed to load contracts");
     } finally {
       setLoading(false);
     }
-  }, [companyId, statusFilter]);
+  }, [companyId, statusFilter, page, search]);
 
   useEffect(() => {
     fetchContracts();
   }, [fetchContracts]);
+
+  useEffect(() => {
+    fetch(`/api/admin/documents?companyId=${companyId}&limit=100`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((json) => {
+        const docs = json?.data?.data || json?.data || [];
+        if (Array.isArray(docs)) {
+          setVaultDocs(docs.map((d: any) => ({ id: d.id, name: d.name })));
+        }
+      })
+      .catch(() => {});
+  }, [companyId]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,24 +167,65 @@ export default function ContractsClient({
       endDate: "",
       paymentTerms: "Net 30",
       obligationsSummary: "",
+      documentId: "",
     });
     fetchContracts();
   };
 
-  const handleTransition = async (id: string, nextStatus: string) => {
+  const handleTransition = async (id: string, nextStatus: string, extra?: { signerName?: string; signerEmail?: string }) => {
     setError(null);
+    setStatusMessage(null);
     const res = await fetch(`/api/admin/finance-contracts`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ companyId, id, status: nextStatus }),
+      body: JSON.stringify({ companyId, id, status: nextStatus, ...extra }),
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
       setError(json.message || "Transition rejected");
-      return;
+      return false;
     }
     fetchContracts();
+    return true;
+  };
+
+  const handleSignSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!signingContract) return;
+    const ok = await handleTransition(signingContract.id, "SIGNED", {
+      signerName: signForm.signerName,
+      signerEmail: signForm.signerEmail,
+    });
+    if (ok) {
+      setSigningContract(null);
+      setSignForm({ signerName: "", signerEmail: "" });
+      setStatusMessage("Contract signed with cryptographic SHA-256 attestation.");
+    }
+  };
+
+  const handleVerifySignature = async (contractId: string) => {
+    setError(null);
+    setStatusMessage(null);
+    const res = await fetch(`/api/admin/finance-contracts`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId, action: "VERIFY_SIGNATURE", contractId }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Verification failed");
+      return;
+    }
+    const v = json.data;
+    if (v?.verified) {
+      setStatusMessage(
+        `Verified signature for ${v.contractNumber} (Signer: ${v.signerName}, Digest: ${String(v.signatureHash || "").slice(0, 12)}...).`
+      );
+    } else {
+      setError(`Signature verification failed for ${v?.contractNumber}: ${v?.reason || "Invalid digest"}`);
+    }
   };
 
   const handleGenerateInvoice = async (contractId: string) => {
@@ -218,20 +309,41 @@ export default function ContractsClient({
           </div>
         )}
 
-        <div className="flex gap-2 flex-wrap">
-          {["ALL", "DRAFT", "INTERNAL_REVIEW", "LEGAL_REVIEW", "APPROVED", "SIGNED", "ACTIVE", "RENEWAL_PENDING", "EXPIRED"].map(
-            (st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                  statusFilter === st ? "bg-teal-600 text-white border-teal-600" : "bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-gray-700 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                {st.replace("_", " ")}
-              </button>
-            )
-          )}
+        {statusMessage && (
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200 text-sm">
+            {statusMessage}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-2 flex-wrap">
+            {["ALL", "DRAFT", "INTERNAL_REVIEW", "LEGAL_REVIEW", "APPROVED", "SIGNED", "ACTIVE", "RENEWAL_PENDING", "EXPIRED"].map(
+              (st) => (
+                <button
+                  key={st}
+                  onClick={() => {
+                    setStatusFilter(st);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                    statusFilter === st ? "bg-teal-600 text-white border-teal-600" : "bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-gray-700 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {st.replace("_", " ")}
+                </button>
+              )
+            )}
+          </div>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search contract #, title, counterparty..."
+            className="w-full sm:w-72 bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white"
+          />
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 overflow-x-auto">
@@ -271,6 +383,16 @@ export default function ContractsClient({
                       <div className="text-xs text-slate-500 dark:text-gray-400">
                         {c.counterpartyName} • {c.category}
                       </div>
+                      {c.documentDownloadUrl && (
+                        <a
+                          href={c.documentDownloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block mt-1 text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                        >
+                          Vault Doc: {c.linkedDocumentName || "View Attached PDF"} →
+                        </a>
+                      )}
                     </td>
                     <td className="p-4 font-mono">
                       {c.currency} {Number(c.value || 0).toLocaleString()}
@@ -283,12 +405,32 @@ export default function ContractsClient({
                       <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-gray-700 text-slate-800 dark:text-gray-200">
                         {c.status}
                       </span>
+                      {c.signatureHash && (
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                          <span
+                            className={`px-2 py-0.5 rounded font-semibold ${
+                              c.signatureVerified
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300"
+                            }`}
+                            title={c.signatureVerificationReason || `Signed by ${c.signerName}`}
+                          >
+                            {c.signatureVerified ? "✓ E-Signed" : "⚠ Tampered"}
+                          </span>
+                          <button
+                            onClick={() => handleVerifySignature(c.id)}
+                            className="text-teal-600 dark:text-teal-400 hover:underline font-medium"
+                          >
+                            Verify
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td className="p-4 text-right space-x-2">
                       {["SIGNED", "ACTIVE", "RENEWAL_PENDING"].includes(c.status) && c.value > 0 && (
                         <button
                           onClick={() => handleGenerateInvoice(c.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold"
                         >
                           <DocumentPlusIcon className="w-3.5 h-3.5" /> Generate Invoice
                         </button>
@@ -296,7 +438,17 @@ export default function ContractsClient({
                       {(NEXT_STAGE_MAP[c.status] || []).map((action) => (
                         <button
                           key={action.next}
-                          onClick={() => handleTransition(c.id, action.next)}
+                          onClick={() => {
+                            if (action.next === "SIGNED") {
+                              setSigningContract(c);
+                              setSignForm({
+                                signerName: c.counterpartyName || "",
+                                signerEmail: c.counterpartyEmail || "",
+                              });
+                            } else {
+                              handleTransition(c.id, action.next);
+                            }
+                          }}
                           className="px-3 py-1 rounded-lg bg-teal-600/80 hover:bg-teal-500 text-white text-xs font-semibold"
                         >
                           {action.label}
@@ -309,7 +461,86 @@ export default function ContractsClient({
             </tbody>
           </table>
         </div>
+
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-gray-400">
+          <span>
+            Showing page {page} of {totalPages} ({totalCount} total)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </div>
+
+      {signingContract && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSignSubmit}
+            className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4"
+          >
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">Execute Electronic Signature</h2>
+              <button type="button" onClick={() => setSigningContract(null)}>
+                <XMarkIcon className="w-5 h-5 text-slate-500 dark:text-gray-400" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-gray-300">
+              Signing <strong>{signingContract.contractNumber}</strong> ({signingContract.title}) generates a
+              tamper-evident SHA-256 document hash and HMAC-SHA256 cryptographic attestation.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Authorized Signer Full Name *</label>
+              <input
+                required
+                value={signForm.signerName}
+                onChange={(e) => setSignForm({ ...signForm, signerName: e.target.value })}
+                placeholder="Full legal name"
+                className="w-full bg-slate-50 dark:bg-gray-900 border border-slate-300 dark:border-gray-700 rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Signer Email</label>
+              <input
+                type="email"
+                value={signForm.signerEmail}
+                onChange={(e) => setSignForm({ ...signForm, signerEmail: e.target.value })}
+                placeholder="signer@company.com"
+                className="w-full bg-slate-50 dark:bg-gray-900 border border-slate-300 dark:border-gray-700 rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSigningContract(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-gray-700 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold"
+              >
+                Sign &amp; Attest
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
@@ -389,6 +620,23 @@ export default function ContractsClient({
               onChange={(e) => setForm({ ...form, obligationsSummary: e.target.value })}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
             />
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-slate-600 dark:text-gray-300">
+                Link Document Vault PDF (Optional — hashed on e-signature)
+              </label>
+              <select
+                value={form.documentId}
+                onChange={(e) => setForm({ ...form, documentId: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 text-sm"
+              >
+                <option value="">No vault document linked</option>
+                {vaultDocs.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -399,7 +647,7 @@ export default function ContractsClient({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-sm font-bold"
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold"
               >
                 Create Draft
               </button>

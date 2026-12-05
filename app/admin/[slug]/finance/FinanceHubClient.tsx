@@ -806,31 +806,56 @@ export default function FinanceHubClient({
         )}
 
         {/* TAB 3: CASH FLOW */}
-        {activeTab === "cashFlow" && (
+        {(activeTab === "cashFlow" || activeTab === "cashflow") && (
           <div className={`rounded-2xl p-6 sm:p-8 border space-y-6 ${cardBg}`}>
-            <div>
-              <h2 className={`text-2xl font-black ${textTitle}`}>Cash Flow Statement</h2>
-              <p className={`text-xs mt-0.5 ${textMuted}`}>Direct liquidity movement across payments, expenses, and supplier settlements</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className={`text-2xl font-black ${textTitle}`}>Cash Flow Statement</h2>
+                <p className={`text-xs mt-0.5 ${textMuted}`}>
+                  Direct liquidity movement across payments, expenses, and supplier settlements
+                </p>
+              </div>
+              <span className={`text-[11px] font-semibold px-3 py-1 rounded-full border ${
+                cashFlow?.summary?.openingBalanceSource === "GL_ACCOUNTS"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+              }`}>
+                {cashFlow?.summary?.openingBalanceSource === "GL_ACCOUNTS"
+                  ? "Opening Balance: Derived from GL Cash/Bank Accounts"
+                  : "No GL Cash Accounts Configured (Opening Balance = 0)"}
+              </span>
             </div>
 
-            {/* In vs Out Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className={`p-4 sm:p-5 rounded-xl border bg-emerald-50/60 border-emerald-100 dark:bg-slate-900 dark:border-slate-800`}>
+            {/* Opening, In, Out, Net, Closing Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="p-4 sm:p-5 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800">
+                <div className={`text-xs font-extrabold uppercase ${textMuted}`}>Opening Balance</div>
+                <div className={`text-xl font-black mt-1 ${textTitle}`}>
+                  {currency} {(cashFlow?.summary?.openingBalance || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-4 sm:p-5 rounded-xl border bg-emerald-50/60 border-emerald-100 dark:bg-slate-900 dark:border-slate-800">
                 <div className="text-xs font-extrabold uppercase text-emerald-600 dark:text-emerald-400">Total Cash In</div>
-                <div className="text-2xl font-black text-emerald-500 mt-1">
+                <div className="text-xl font-black text-emerald-500 mt-1">
                   +{currency} {(cashFlow?.summary?.totalCashIn || 0).toLocaleString()}
                 </div>
               </div>
-              <div className={`p-4 sm:p-5 rounded-xl border bg-rose-50/60 border-rose-100 dark:bg-slate-900 dark:border-slate-800`}>
+              <div className="p-4 sm:p-5 rounded-xl border bg-rose-50/60 border-rose-100 dark:bg-slate-900 dark:border-slate-800">
                 <div className="text-xs font-extrabold uppercase text-rose-600 dark:text-rose-400">Total Cash Out</div>
-                <div className="text-2xl font-black text-rose-500 mt-1">
+                <div className="text-xl font-black text-rose-500 mt-1">
                   -{currency} {(cashFlow?.summary?.totalCashOut || 0).toLocaleString()}
                 </div>
               </div>
-              <div className={`p-4 sm:p-5 rounded-xl border bg-slate-100 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
-                <div className={`text-xs font-extrabold uppercase ${textMuted}`}>Net Cash Movement</div>
-                <div className={`text-2xl font-black mt-1 ${textTitle}`}>
+              <div className="p-4 sm:p-5 rounded-xl border bg-slate-100 border-slate-200 dark:bg-slate-900 dark:border-slate-800">
+                <div className={`text-xs font-extrabold uppercase ${textMuted}`}>Net Movement</div>
+                <div className={`text-xl font-black mt-1 ${textTitle}`}>
                   {currency} {(cashFlow?.summary?.netCashMovement || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-4 sm:p-5 rounded-xl border bg-blue-50/60 border-blue-100 dark:bg-slate-900 dark:border-slate-800">
+                <div className="text-xs font-extrabold uppercase text-blue-600 dark:text-blue-400">Closing Balance</div>
+                <div className="text-xl font-black text-blue-600 dark:text-blue-400 mt-1">
+                  {currency} {(cashFlow?.summary?.closingBalance || 0).toLocaleString()}
                 </div>
               </div>
             </div>

@@ -34,6 +34,12 @@ export default function ComplianceClient({
   const [overdueCount, setOverdueCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: "",
     framework: "Kenya DPA 2019",
@@ -47,19 +53,33 @@ export default function ComplianceClient({
 
   const fetchObligations = useCallback(async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const res = await fetch(`/api/admin/finance-compliance?companyId=${companyId}`, {
+      const params = new URLSearchParams({
+        companyId,
+        page: String(page),
+        limit: "20",
+        status: statusFilter,
+      });
+      if (search.trim()) params.set("search", search.trim());
+
+      const res = await fetch(`/api/admin/finance-compliance?${params.toString()}`, {
         credentials: "include",
       });
       const json = await res.json();
-      if (json.success) {
-        setObligations(json.data?.obligations || []);
-        setOverdueCount(json.data?.overdueCount || 0);
+      if (!res.ok || !json.success) {
+        throw new Error(json?.message || "Failed to load compliance obligations");
       }
+      setObligations(json.data?.obligations || []);
+      setOverdueCount(json.data?.overdueCount || 0);
+      setTotalPages(json.data?.meta?.totalPages || 1);
+      setTotalCount(json.data?.meta?.total ?? (json.data?.obligations?.length || 0));
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to load compliance obligations");
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, page, statusFilter, search]);
 
   useEffect(() => {
     fetchObligations();
@@ -139,7 +159,7 @@ export default function ComplianceClient({
             </button>
             <button
               onClick={() => setShowModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm"
             >
               <PlusCircleIcon className="w-5 h-5" />
               Add Obligation
@@ -155,6 +175,43 @@ export default function ComplianceClient({
             </span>
           </div>
         )}
+
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-500/40 text-rose-900 dark:text-rose-200 text-sm">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-2 flex-wrap">
+            {["ALL", "PENDING", "IN_REVIEW", "COMPLIANT", "OVERDUE"].map((st) => (
+              <button
+                key={st}
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                  statusFilter === st
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-gray-700"
+                }`}
+              >
+                {st.replace("_", " ")}
+              </button>
+            ))}
+          </div>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search obligation, framework, owner..."
+            className="w-full sm:w-72 bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white"
+          />
+        </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 overflow-x-auto">
           <table className="w-full text-sm">
@@ -234,6 +291,30 @@ export default function ComplianceClient({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-gray-400">
+          <span>
+            Showing page {page} of {totalPages} ({totalCount} total)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 disabled:opacity-40 font-semibold"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
 

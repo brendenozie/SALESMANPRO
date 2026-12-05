@@ -9,6 +9,7 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -59,6 +60,9 @@ export default function CasesClient({ companyId }: CasesClientProps) {
   const [currentCase, setCurrentCase] = useState<Case | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
   const [formState, setFormState] = useState<FormState>({
     title: '',
     description: '',
@@ -71,15 +75,19 @@ export default function CasesClient({ companyId }: CasesClientProps) {
   // ---------- API Fetchers ----------
   const fetchCases = useCallback(async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(`${apiBaseUrl}/admin/cases?companyId=${companyId}`, {
         credentials: "include",
       });
       const dataRes = await res.json();
+      if (!res.ok) {
+        throw new Error(dataRes?.message || dataRes?.error || 'Failed to load cases');
+      }
       const data = Array.isArray(dataRes) ? dataRes : dataRes?.data || [];
       setCases(data);
-    } catch (error) {
-      // Handle error cleanly
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to load cases');
     } finally {
       setLoading(false);
     }
@@ -105,8 +113,8 @@ export default function CasesClient({ companyId }: CasesClientProps) {
         const usersData: User[] = (await usersRes.json()).data?.data || [];
         setUsers(usersData);
       }
-    } catch (error) {
-      // Handle error cleanly
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to load clients or experts');
     }
   }, [companyId]);
 
@@ -147,25 +155,34 @@ export default function CasesClient({ companyId }: CasesClientProps) {
         caseType: 'FINANCE',
         status: 'ACTIVE',
       });
-    } catch (error) {
-      // Handle error cleanly
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to save case');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this case?')) {
-      try {
-        const res = await fetch(`${apiBaseUrl}/admin/cases/${id}`, {
-          method: 'DELETE',
-          credentials: "include",
-        });
-        if (!res.ok) {
-          throw new Error('API request failed');
-        }
-        await fetchCases();
-      } catch (error) {
-        // Handle error cleanly
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/cases/${deleteTargetId}`, {
+        method: 'DELETE',
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || err?.error || 'Failed to delete case');
       }
+      setDeleteTargetId(null);
+      await fetchCases();
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Failed to delete case');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -229,6 +246,11 @@ export default function CasesClient({ companyId }: CasesClientProps) {
         </button>
       </div>
 
+      {errorMsg && (
+        <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-500/40 text-rose-900 dark:text-rose-200 text-sm">
+          {errorMsg}
+        </div>
+      )}
       <div className="relative mb-6">
         <input
           type="text"
@@ -521,6 +543,16 @@ export default function CasesClient({ companyId }: CasesClientProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        title="Delete Case / Matter"
+        message="Are you sure you want to permanently delete this case? This action cannot be undone."
+        confirmLabel="Delete Case"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </motion.div>
   );
 }

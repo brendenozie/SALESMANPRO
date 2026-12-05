@@ -48,7 +48,12 @@ const getClientsLogic = async (req: Request) => {
   return formatResponse(true, clients, "Clients retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getClientsLogic);
+export const GET = withApiHandler(getClientsLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
 
 const postClientLogic = async (req: Request) => {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
@@ -111,4 +116,9 @@ const postClientLogic = async (req: Request) => {
   return formatResponse(true, newClient, "Client created successfully", 201);
 };
 
-export const POST = withApiHandler(postClientLogic);
+export const POST = withApiHandler(postClientLogic, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

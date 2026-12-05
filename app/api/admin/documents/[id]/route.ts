@@ -52,7 +52,9 @@ async function getDocument(_request: Request, context: RouteContext) {
     {
       data: {
         ...document,
-        fileUrl: document.mediaAsset?.url || "",
+        fileUrl: `/api/admin/documents/${document.id}/download?mode=view`,
+        viewUrl: `/api/admin/documents/${document.id}/download?mode=view`,
+        downloadUrl: `/api/admin/documents/${document.id}/download?mode=download`,
         mimeType: document.mediaAsset?.mimeType || "application/octet-stream",
         fileSize: document.mediaAsset?.size || 0,
       },
@@ -165,6 +167,21 @@ async function deleteDocument(_request: Request, context: RouteContext) {
   return formatResponse(true, null, "Document deleted successfully", 200);
 }
 
-export const GET = withApiHandler(getDocument);
-export const PUT = withApiHandler(updateDocument);
-export const DELETE = withApiHandler(deleteDocument);
+export const GET = withApiHandler(getDocument, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.view", "finance.transactions"],
+});
+export const PUT = withApiHandler(updateDocument, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});
+export const DELETE = withApiHandler(deleteDocument, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  requiredPermissions: ["finance.transactions"],
+});

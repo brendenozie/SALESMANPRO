@@ -3,11 +3,48 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { isValidContractTransition, roundMoney } from "@/lib/finance/accountingEngine";
+import {
+  isValidContractTransition,
+  roundMoney,
+  computeContractDocumentHash,
+  computeContractSignatureDigest,
+  verifyContractSignature,
+} from "@/lib/finance/accountingEngine";
 import { emitFinanceLegalNotification } from "@/lib/finance/autoPostLedger";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import crypto from "crypto";
+
+async function resolveVaultDocumentHash(companyId: string, documentId: string) {
+  if (!isValidObjectId(documentId)) return { error: "Invalid documentId", status: 400 as const };
+  const doc = await prisma.document.findFirst({
+    where: { id: documentId, companyId },
+    include: {
+      mediaAsset: {
+        select: { checksum: true, storageKey: true, size: true, mimeType: true, url: true },
+      },
+    },
+  });
+  if (!doc) return { error: "Document not found in this organization", status: 404 as const };
+  const fileHash =
+    doc.mediaAsset?.checksum ||
+    crypto
+      .createHash("sha256")
+      .update(
+        `${doc.id}|${doc.mediaAsset?.storageKey || doc.mediaAsset?.url || ""}|${doc.mediaAsset?.size || 0}|${doc.mediaAsset?.mimeType || ""}`,
+        "utf8"
+      )
+      .digest("hex");
+  return {
+    document: doc,
+    fileHash,
+    viewUrl: `/api/admin/documents/${doc.id}/download?mode=view`,
+  };
+}
 
 const portalPayloadSchema = z.object({}).passthrough();
     export const GET = withApiHandler(
@@ -17,29 +54,57 @@ const portalPayloadSchema = z.object({}).passthrough();
 
           const { searchParams } = new URL(req.url);
           const status = searchParams.get("status");
+          const search = (searchParams.get("search") || "").trim();
+          const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+          const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "25", 10) || 25));
+          const skip = (page - 1) * limit;
 
-          const contracts = await prisma.legalContract.findMany({
-            where: {
-              companyId,
-              ...(status && status !== "ALL" && { status }),
-            },
-            orderBy: { updatedAt: "desc" },
-            take: 200,
-          });
+          const where: any = {
+            companyId,
+            ...(status && status !== "ALL" && { status }),
+            ...(search
+              ? {
+                  OR: [
+                    { title: { contains: search, mode: "insensitive" } },
+                    { contractNumber: { contains: search, mode: "insensitive" } },
+                    { counterpartyName: { contains: search, mode: "insensitive" } },
+                    { category: { contains: search, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          };
 
           const now = new Date();
           const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-          const expiringSoon = contracts.filter(
-            (c) =>
-              c.endDate &&
-              new Date(c.endDate) >= now &&
-              new Date(c.endDate) <= in30Days &&
-              !["EXPIRED", "TERMINATED", "ARCHIVED"].includes(c.status)
-          );
-          const expiringSoonCount = expiringSoon.length;
+
+          const [contracts, total, expiringSoon] = await Promise.all([
+            prisma.legalContract.findMany({
+              where,
+              orderBy: { updatedAt: "desc" },
+              skip,
+              take: limit,
+            }),
+            prisma.legalContract.count({ where }),
+            prisma.legalContract.findMany({
+              where: {
+                companyId,
+                endDate: { gte: now, lte: in30Days },
+                status: { notIn: ["EXPIRED", "TERMINATED", "ARCHIVED"] },
+              },
+              take: 5,
+            }),
+          ]);
+
+          const expiringSoonCount = await prisma.legalContract.count({
+            where: {
+              companyId,
+              endDate: { gte: now, lte: in30Days },
+              status: { notIn: ["EXPIRED", "TERMINATED", "ARCHIVED"] },
+            },
+          });
 
           // Emit idempotent notifications for contracts expiring within 30 days
-          for (const c of expiringSoon.slice(0, 5)) {
+          for (const c of expiringSoon) {
             emitFinanceLegalNotification({
               companyId,
               title: `Contract Expiring Soon: ${c.contractNumber}`,
@@ -52,9 +117,53 @@ const portalPayloadSchema = z.object({}).passthrough();
             }).catch(() => { });
           }
 
+          const linkedDocIds = Array.from(
+            new Set(contracts.map((c) => c.documentId).filter((id): id is string => Boolean(id)))
+          );
+          const linkedDocs = linkedDocIds.length
+            ? await prisma.document.findMany({
+                where: { id: { in: linkedDocIds }, companyId },
+                select: { id: true, name: true },
+              })
+            : [];
+          const docNameMap = new Map(linkedDocs.map((d) => [d.id, d.name]));
+
+          const enrichedContracts = contracts.map((c) => {
+            const linkedDocumentName = c.documentId ? docNameMap.get(c.documentId) || null : null;
+            const documentDownloadUrl = c.documentId
+              ? `/api/admin/documents/${c.documentId}/download?mode=view`
+              : c.documentUrl || null;
+            if (c.signatureHash) {
+              const verification = verifyContractSignature(c);
+              return {
+                ...c,
+                linkedDocumentName,
+                documentDownloadUrl,
+                signatureVerified: verification.verified,
+                signatureVerificationReason: verification.reason || null,
+              };
+            }
+            return {
+              ...c,
+              linkedDocumentName,
+              documentDownloadUrl,
+              signatureVerified: false,
+              signatureVerificationReason: null,
+            };
+          });
+
           return formatResponse(
             true,
-            { contracts, expiringSoonCount },
+            {
+              contracts: enrichedContracts,
+              expiringSoonCount,
+              meta: {
+                page,
+                limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
+              },
+            },
             "Contracts retrieved",
             200
           );
@@ -73,6 +182,38 @@ const portalPayloadSchema = z.object({}).passthrough();
           const parsed_body = await parseJsonBody(req, portalPayloadSchema);
           if (!parsed_body.success) return parsed_body.response;
           const body = parsed_body.data as any;
+
+          // Cryptographic E-Signature Verification
+          if (body.action === "VERIFY_SIGNATURE") {
+            const contractId = body.contractId;
+            if (!contractId || !isValidObjectId(contractId)) {
+              return formatResponse(false, null, "Valid contractId is required", 400);
+            }
+            const contract = await prisma.legalContract.findFirst({
+              where: { id: contractId, companyId },
+            });
+            if (!contract) {
+              return formatResponse(false, null, "Contract not found", 404);
+            }
+            const verification = verifyContractSignature(contract);
+            return formatResponse(
+              true,
+              {
+                contractId: contract.id,
+                contractNumber: contract.contractNumber,
+                verified: verification.verified,
+                reason: verification.reason || null,
+                documentHash: contract.documentHash || null,
+                currentDocumentHash: verification.currentDocumentHash,
+                signatureHash: contract.signatureHash || null,
+                signerName: contract.signerName || null,
+                signerEmail: contract.signerEmail || null,
+                signedAt: contract.signedAt || null,
+              },
+              verification.verified ? "Cryptographic signature verified" : verification.reason || "Signature not verified",
+              200
+            );
+          }
 
           // Contract-to-Invoice generation
           if (body.action === "GENERATE_INVOICE") {
@@ -157,6 +298,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             endDate,
             renewalDate,
             autoRenew,
+            documentId,
             documentUrl,
             paymentTerms,
             obligationsSummary,
@@ -184,6 +326,17 @@ const portalPayloadSchema = z.object({}).passthrough();
 
           const contractNumber = body.contractNumber?.trim() || `CTR-${Date.now().toString().slice(-8)}`;
 
+          let resolvedDocUrl = documentUrl || null;
+          let resolvedDocFileHash: string | null = null;
+          if (documentId) {
+            const docRes = await resolveVaultDocumentHash(companyId, String(documentId));
+            if ("error" in docRes) {
+              return formatResponse(false, null, docRes.error, docRes.status);
+            }
+            resolvedDocUrl = docRes.viewUrl;
+            resolvedDocFileHash = docRes.fileHash;
+          }
+
           const contract = await prisma.legalContract.create({
             data: {
               companyId,
@@ -200,7 +353,9 @@ const portalPayloadSchema = z.object({}).passthrough();
               ...(endDate && { endDate: new Date(endDate) }),
               ...(renewalDate && { renewalDate: new Date(renewalDate) }),
               autoRenew: Boolean(autoRenew),
-              documentUrl: documentUrl || null,
+              ...(documentId && { documentId: String(documentId) }),
+              ...(resolvedDocFileHash && { documentFileHash: resolvedDocFileHash }),
+              documentUrl: resolvedDocUrl,
               paymentTerms: paymentTerms || null,
               obligationsSummary: obligationsSummary || null,
               notes: notes || null,
@@ -241,7 +396,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             if (!parsed_body.success) return parsed_body.response;
             const body = parsed_body.data as any;
 
-            const { id, status, documentUrl, notes, endDate, renewalDate, bumpVersion } = body;
+            const { id, status, documentId, documentUrl, notes, endDate, renewalDate, bumpVersion, signerName, signerEmail } = body;
             if (!id || !isValidObjectId(id)) {
               return formatResponse(false, null, "Valid contract id is required", 400);
             }
@@ -260,13 +415,79 @@ const portalPayloadSchema = z.object({}).passthrough();
               );
             }
 
+            let docPatchFields: Record<string, any> = {};
+            const targetDocId = documentId ?? existing.documentId;
+            if (documentId) {
+              const docRes = await resolveVaultDocumentHash(companyId, String(documentId));
+              if ("error" in docRes) {
+                return formatResponse(false, null, docRes.error, docRes.status);
+              }
+              docPatchFields = {
+                documentId: String(documentId),
+                documentFileHash: docRes.fileHash,
+                documentUrl: docRes.viewUrl,
+              };
+            } else if (status === "SIGNED" && targetDocId) {
+              const docRes = await resolveVaultDocumentHash(companyId, String(targetDocId));
+              if (!("error" in docRes)) {
+                docPatchFields = {
+                  documentFileHash: docRes.fileHash,
+                  documentUrl: docRes.viewUrl,
+                };
+              }
+            }
+
+            let signatureFields: Record<string, any> = {};
+            if (status === "SIGNED") {
+              const resolvedSignerName = String(signerName || context.user?.name || "").trim();
+              if (!resolvedSignerName) {
+                return formatResponse(
+                  false,
+                  null,
+                  "Signer name is required to execute an electronic signature",
+                  400
+                );
+              }
+              const resolvedSignerEmail = signerEmail
+                ? String(signerEmail).trim()
+                : context.user?.email || null;
+              const signedAt = new Date();
+              const signedIp =
+                req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+                req.headers.get("x-real-ip") ||
+                null;
+              const documentHash = computeContractDocumentHash({
+                ...existing,
+                ...(documentUrl !== undefined && { documentUrl }),
+                ...docPatchFields,
+              });
+              const signatureHash = computeContractSignatureDigest({
+                contractId: existing.id,
+                documentHash,
+                signerName: resolvedSignerName,
+                signerEmail: resolvedSignerEmail,
+                signedAtIso: signedAt.toISOString(),
+              });
+
+              signatureFields = {
+                signedAt,
+                signerName: resolvedSignerName,
+                signerEmail: resolvedSignerEmail,
+                signedById: context.user?.id || null,
+                signedIp,
+                documentHash,
+                signatureHash,
+              };
+            }
+
             const updated = await prisma.legalContract.update({
               where: { id },
               data: {
                 ...(status && { status }),
                 ...(status === "APPROVED" && { approvedById: context.user!.id }),
-                ...(status === "SIGNED" && { signedAt: new Date() }),
+                ...signatureFields,
                 ...(documentUrl !== undefined && { documentUrl }),
+                ...docPatchFields,
                 ...(notes !== undefined && { notes }),
                 ...(endDate && { endDate: new Date(endDate) }),
                 ...(renewalDate && { renewalDate: new Date(renewalDate) }),
@@ -278,13 +499,20 @@ const portalPayloadSchema = z.object({}).passthrough();
               try {
                 await prisma.auditLog.create({
                   data: {
-                    action: `CONTRACT_STATUS_${status}`,
+                    action: status === "SIGNED" ? "CONTRACT_SIGNED_CRYPTOGRAPHICALLY" : `CONTRACT_STATUS_${status}`,
                     userId: context.user!.id,
                     details: JSON.stringify({
                       companyId,
                       contractNumber: existing.contractNumber,
                       previousStatus: existing.status,
                       newStatus: status,
+                      ...(status === "SIGNED" && {
+                        signerName: signatureFields.signerName,
+                        signerEmail: signatureFields.signerEmail,
+                        signedIp: signatureFields.signedIp,
+                        documentHash: signatureFields.documentHash,
+                        signatureHash: signatureFields.signatureHash,
+                      }),
                     }),
                   },
                 });
