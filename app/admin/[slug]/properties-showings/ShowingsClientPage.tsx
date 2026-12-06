@@ -260,7 +260,7 @@ const getStatusBadgeClass = (status: Showing['status']) => {
     case 'Scheduled': return 'bg-blue-100 text-blue-800 ring-blue-600/20';
     case 'Completed': return 'bg-green-100 text-green-800 ring-green-600/20';
     case 'Canceled': return 'bg-red-100 text-red-800 ring-red-600/20';
-    default: return 'bg-gray-100 text-gray-800 ring-gray-600/20';
+    default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20';
   }
 };
 
@@ -281,7 +281,7 @@ return (
 
     {/* Loading and Error Indicators (Client-side) */}
     {isLoading && (
-      <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl shadow-xl border border-blue-200 animate-fade-in-up">
+      <div className="flex flex-col items-center justify-center py-12 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-blue-200 animate-fade-in-up">
         <svg className="animate-spin h-10 w-10 text-blue-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -306,7 +306,7 @@ return (
 
     {/* Search and Filters Section (Client-side interactivity) */}
     {!isLoading && (
-      <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-7 animate-slide-in-up">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200 dark:border-slate-800 p-7 animate-slide-in-up">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-7">
           <div className="relative col-span-full md:col-span-2">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -317,17 +317,17 @@ return (
               placeholder="Search by property, client, agent, or notes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl leading-6 bg-gray-50 placeholder-gray-500
+              className="block w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl leading-6 bg-gray-50 dark:bg-slate-950 placeholder-gray-500
                            focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base shadow-sm transition-all duration-200"
             />
           </div>
           <div>
-            <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 mb-2">Filter by Status</label>
+            <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">Filter by Status</label>
             <select
               id="filterStatus"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="block w-full py-3 px-4 border border-gray-300 bg-white rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base transition-all duration-200"
+              className="block w-full py-3 px-4 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base transition-all duration-200"
             >
               <option value="All">All Statuses</option>
               {uniqueStatuses.map(status => (
@@ -338,41 +338,41 @@ return (
         </div>
 
         {/* Showings Table */}
-        <div className="overflow-x-auto rounded-xl shadow-inner border border-gray-100 bg-gray-50 p-1">
+        <div className="overflow-x-auto rounded-xl shadow-inner border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-950 p-1">
           {filteredShowings.length === 0 ? (
-            <div className="text-center text-gray-500 py-20 bg-white rounded-xl shadow-md border border-gray-200">
+            <div className="text-center text-gray-500 dark:text-slate-400 py-20 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800">
               <CalendarDaysIcon className="mx-auto h-16 w-16 text-gray-300 mb-4 animate-bounce-slight" />
-              <h3 className="mt-3 text-2xl font-semibold text-gray-900">No showings found</h3>
-              <p className="mt-2 text-md text-gray-600">
+              <h3 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">No showings found</h3>
+              <p className="mt-2 text-md text-gray-600 dark:text-slate-400">
                 Adjust your search filters or schedule a new showing.
               </p>
               <SparklesIcon className="mx-auto h-12 w-12 text-yellow-400 mt-6 animate-pulse" />
             </div>
           ) : (
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
               <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
                 <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Property</th>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Client</th>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Agent</th>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Date & Time</th>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 uppercase tracking-wider">Status</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Property</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Client</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Agent</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Date & Time</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Status</th>
                   <th scope="col" className="relative px-6 py-4"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredShowings.map((showing) => (
                   <tr key={showing.id} className="hover:bg-indigo-50 transition-colors duration-200 ease-in-out">
-                    <td className="px-6 py-4 whitespace-nowrap text-md font-medium text-gray-900">
-                      <div className="flex items-center gap-2"><HomeIcon className="h-5 w-5 text-gray-500 flex-shrink-0" /><span className="truncate max-w-[150px]">{showing.propertyName}</span></div>
+                    <td className="px-6 py-4 whitespace-nowrap text-md font-medium text-gray-900 dark:text-white">
+                      <div className="flex items-center gap-2"><HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /><span className="truncate max-w-[150px]">{showing.propertyName}</span></div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="flex items-center gap-2"><UserIcon className="h-5 w-5 text-gray-500 flex-shrink-0" /> {showing.clientName}</div>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
+                      <div className="flex items-center gap-2"><UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.clientName}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="flex items-center gap-2"><BriefcaseIcon className="h-5 w-5 text-gray-500 flex-shrink-0" /> {showing.agentName}</div>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
+                      <div className="flex items-center gap-2"><BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.agentName}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center gap-2"><ClockIcon className="h-4 w-4 text-gray-400 flex-shrink-0" />{new Date(showing.dateTime).toLocaleString()}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -416,7 +416,7 @@ return (
                         )}
                         <button
                           onClick={() => handleDeleteClick(showing)}
-                          className="text-gray-600 hover:text-gray-800 p-2.5 rounded-full hover:bg-gray-50 transition-all duration-200 transform hover:scale-110"
+                          className="text-gray-600 dark:text-slate-400 hover:text-gray-800 p-2.5 rounded-full hover:bg-gray-50 transition-all duration-200 transform hover:scale-110"
                           title="Delete Showing"
                         >
                           <TrashIcon className="h-5 w-5" />
@@ -436,11 +436,11 @@ return (
     {/* Delete Confirmation Modal - (Unchanged) */}
     {showDeleteModal && showingToDelete && (
       <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-        <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md transform transition-all duration-300 scale-100 opacity-100 border border-red-200">
-          <h3 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-md transform transition-all duration-300 scale-100 opacity-100 border border-red-200">
+          <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 flex items-center">
             <ExclamationTriangleIcon className="h-7 w-7 text-red-500 mr-3" /> Confirm Deletion
           </h3>
-          <p className="text-md text-gray-700 mb-6">
+          <p className="text-md text-gray-700 dark:text-slate-300 mb-6">
             Are you sure you want to delete the showing for "<span className="font-semibold">{showingToDelete.propertyName}</span>" with "<span className="font-semibold">{showingToDelete.clientName}</span>" on <span className="font-semibold">{new Date(showingToDelete.dateTime).toLocaleDateString()}</span>?
             This action <span className="font-bold text-red-600">cannot be undone</span>.
           </p>
@@ -450,7 +450,7 @@ return (
                 setShowDeleteModal(false);
                 setShowingToDelete(null);
               }}
-              className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors duration-200 shadow-sm"
+              className="px-5 py-2.5 text-sm font-medium text-gray-700 dark:text-slate-300 bg-gray-100 dark:bg-slate-800 rounded-xl hover:bg-gray-200 transition-colors duration-200 shadow-sm"
               disabled={isLoading}
             >
               Cancel

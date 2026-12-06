@@ -32,7 +32,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
       case 'Accepted': return 'bg-green-100 text-green-800 ring-green-600/20';
       case 'Rejected': return 'bg-red-100 text-red-800 ring-red-600/20';
       case 'Closed': return 'bg-purple-100 text-purple-800 ring-purple-600/20';
-      default: return 'bg-gray-100 text-gray-800 ring-gray-600/20';
+      default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20';
     }
   };
 
@@ -47,22 +47,22 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <DocumentTextIcon className="h-7 w-7 text-green-600 mr-3" />
             Offer Details
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-gray-500 dark:text-slate-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
 
-        <div className="space-y-4 text-gray-700">
+        <div className="space-y-4 text-gray-700 dark:text-slate-300">
           {/* Status Badge */}
           <div className="mb-4">
             <span className={`px-3.5 py-1.5 inline-flex text-sm leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(offer.status)}`}>
@@ -72,38 +72,38 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
 
           {/* Property */}
           <div className="flex items-center">
-            <HomeIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Property:</strong> {offer.propertyName} (ID: {offer.propertyId})</p>
           </div>
 
           {/* Client */}
           <div className="flex items-center">
-            <UserIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Client:</strong> {offer.clientName} (ID: {offer.clientId})</p>
           </div>
 
           {/* Agent */}
           <div className="flex items-center">
-            <BriefcaseIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Agent:</strong> {offer.agentName} (ID: {offer.agentId})</p>
           </div>
 
           {/* Offer Amount */}
           <div className="flex items-center">
-            <BanknotesIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <BanknotesIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Offer Amount:</strong> {formatPrice(offer.offerAmount)}</p>
           </div>
 
           {/* Offer Date */}
           <div className="flex items-center">
-            <CalendarDaysIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Offer Date:</strong> {new Date(offer.offerDate).toLocaleDateString()}</p>
           </div>
 
           {/* Closure Date */}
           {offer.closureDate && (
             <div className="flex items-center">
-              <ClockIcon className="h-5 w-5 text-gray-500 mr-3" />
+              <ClockIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
               <p><strong className="font-semibold">Closure Date:</strong> {new Date(offer.closureDate).toLocaleDateString()}</p>
             </div>
           )}
@@ -111,7 +111,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
           {/* Contract URL */}
           {offer.contractUrl && (
             <div className="flex items-center">
-              <LinkIcon className="h-5 w-5 text-gray-500 mr-3" />
+              <LinkIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
               <p>
                 <strong className="font-semibold">Contract:</strong>{' '}
                 <a href={offer.contractUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
@@ -124,13 +124,13 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
           {/* Notes */}
           <div>
             <div className="flex items-start">
-              <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 mr-3 flex-shrink-0 mt-1" />
+              <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3 flex-shrink-0 mt-1" />
               <p><strong className="font-semibold">Notes:</strong> {offer.notes || 'No notes provided.'}</p>
             </div>
           </div>
 
           {/* Timestamps */}
-          <div className="text-xs text-gray-500 pt-4 border-t border-gray-100 mt-4">
+          <div className="text-xs text-gray-500 dark:text-slate-400 pt-4 border-t border-gray-100 dark:border-slate-800 mt-4">
             <p><strong>Offer ID:</strong> {offer.id}</p>
              <p><strong>Created At:</strong> {new Date(offer.createdAt).toLocaleString()}</p>
              <p><strong>Last Updated:</strong> {new Date(offer.updatedAt).toLocaleString()}</p>

@@ -60,9 +60,39 @@ async function updateLease(req: Request, context: HandlerContext) {
   if (noticeMoveOutDate !== undefined) updateData.noticeMoveOutDate = new Date(noticeMoveOutDate);
   if (terminationReason !== undefined) updateData.terminationReason = terminationReason;
 
-  const updated = await prisma.propertyLease.update({
-    where: { id },
-    data: updateData,
+  const updated = await prisma.$transaction(async (tx) => {
+    const lease = await tx.propertyLease.update({
+      where: { id },
+      data: updateData,
+    });
+
+    if (status === "TERMINATED" || status === "EXPIRED") {
+      const [otherActiveLeases, activeAllocations] = await Promise.all([
+        tx.propertyLease.count({
+          where: {
+            roomId: existing.roomId,
+            id: { not: id },
+            status: { in: ["ACTIVE", "EXPIRING_SOON"] },
+          },
+        }),
+        tx.hostelAllocation.count({
+          where: { roomId: existing.roomId, status: "ACTIVE" },
+        }),
+      ]);
+      if (otherActiveLeases === 0 && activeAllocations === 0) {
+        await tx.hostelRoom.update({
+          where: { id: existing.roomId },
+          data: { isAvailable: true },
+        });
+      }
+    } else if (status === "ACTIVE" || status === "EXPIRING_SOON") {
+      await tx.hostelRoom.update({
+        where: { id: existing.roomId },
+        data: { isAvailable: false },
+      });
+    }
+
+    return lease;
   });
 
   return formatResponse(true, updated, "Lease updated successfully", 200);

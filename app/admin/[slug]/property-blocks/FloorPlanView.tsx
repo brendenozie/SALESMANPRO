@@ -86,7 +86,7 @@ export function FloorPlanView({ rooms, onEditRoom }: { rooms: Room[], onEditRoom
                       <span className="text-2xl font-black text-white italic tracking-tighter group-hover/room:text-purple-400 transition-colors">
                         {room.roomNumber}
                       </span>
-                      <div className={`h-2.5 w-2.5 rounded-full border-2 border-[#05070A] shadow-[0_0_10px_rgba(0,0,0,0.5)]
+                      <div className={`h-2.5 w-2.5 rounded-full border-2 border-white dark:border-slate-950 shadow-[0_0_10px_rgba(0,0,0,0.5)]
                         ${isFull ? 'bg-rose-500' : 'bg-emerald-500'}`} 
                       />
                     </div>

@@ -1,57 +1,54 @@
-import { cookies } from "next/headers";
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import MaintenancePageClient from "./MaintenancePageClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-// app/admin/hostel/maintenance/page.tsx
 export default async function MaintenancePage({ params }: PageProps) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
+  const { slug } = await params;
+  if (!slug) notFound();
 
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  let initialTickets = [];
-  let rooms = [];
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
+  }
 
-  try {
-    // Parallel fetch for better performance
-    const [tktRes, roomRes] = await Promise.all([
-      fetch(`${apiBaseUrl}/admin/property/maintenance?companyId=${companyId}`, { 
-        headers: { cookie: cookieHeader }, cache: 'no-store' 
-      }),
-      fetch(`${apiBaseUrl}/admin/property/rooms?companyId=${companyId}`, { 
-        headers: { cookie: cookieHeader }, cache: 'no-store' 
+  const companyId = company.id;
+
+  const [initialTickets, rooms] = await Promise.all([
+    prisma.hostelMaintenanceRequest
+      .findMany({
+        where: { room: { block: { companyId } } },
+        include: {
+          room: { select: { id: true, roomNumber: true, block: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
       })
-    ]);
-
-    if (tktRes.ok) initialTickets = (await tktRes.json()).data;
-    if (roomRes.ok) rooms = (await roomRes.json()).data;
-  } catch (err) { console.error(err); }
+      .catch(() => []),
+    prisma.hostelRoom
+      .findMany({
+        where: { block: { companyId } },
+        include: { block: { select: { name: true } } },
+        orderBy: { roomNumber: "asc" },
+        take: 200,
+      })
+      .catch(() => []),
+  ]);
 
   return (
-    <MaintenancePageClient 
-      initialTickets={initialTickets} 
-      rooms={rooms} // Passing rooms to the client
-      companyId={companyId} 
+    <MaintenancePageClient
+      initialTickets={JSON.parse(JSON.stringify(initialTickets))}
+      rooms={JSON.parse(JSON.stringify(rooms))}
+      companyId={companyId}
     />
   );
 }

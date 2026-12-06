@@ -1,139 +1,191 @@
 "use client";
 
-import React, { useState } from "react";
-import { 
-  HomeIcon, 
-  MapIcon, 
-  InformationCircleIcon,
-  ExclamationCircleIcon,
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  HomeModernIcon,
+  WrenchScrewdriverIcon,
   CheckCircleIcon,
-  Square3Stack3DIcon,
-  ArrowRightIcon,
-  ExclamationTriangleIcon
+  KeyIcon,
+  CurrencyDollarIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 
-const FloorPlanClient = () => {
-  const [selectedFloor, setSelectedFloor] = useState(1);
-  const [hoveredRoom, setHoveredRoom] = useState<string | null>(null);
+export interface LiveFloorPlanRoom {
+  id: string;
+  roomNumber: string;
+  floor?: number | null;
+  type: string;
+  capacity: number;
+  rentPerMonth: number;
+  isAvailable: boolean;
+  allocations?: { id: string }[];
+  maintenanceRequests?: { id: string; status: string }[];
+}
 
-  const floorPlan = [
-    { id: '101', type: 'Double', x: 'col-start-1', y: 'row-start-1', status: 'Full', maintenance: false },
-    { id: '102', type: 'Single', x: 'col-start-2', y: 'row-start-1', status: 'Available', maintenance: false },
-    { id: '103', type: 'Double', x: 'col-start-3', y: 'row-start-1', status: 'Partial', maintenance: true },
-    { id: '104', type: 'Single', x: 'col-start-4', y: 'row-start-1', status: 'Full', maintenance: false },
-    { id: 'Hallway', type: 'Utility', x: 'col-span-4', y: 'row-start-2', status: 'Transit' },
-    { id: '105', type: 'Suite', x: 'col-start-1', y: 'row-start-3', status: 'Full', maintenance: false },
-    { id: '106', type: 'Double', x: 'col-start-2', y: 'row-start-3', status: 'Available', maintenance: false },
-    { id: 'Washroom', type: 'Utility', x: 'col-span-2', y: 'row-start-3', status: 'Utility' },
-  ];
+interface FloorPlanClientProps {
+  rooms?: LiveFloorPlanRoom[];
+  blockName?: string;
+}
+
+export default function FloorPlanClient({ rooms = [], blockName }: FloorPlanClientProps) {
+  const params = useParams();
+  const slug = String(params?.slug || "property-management");
+  const baseAdmin = `/admin/${slug}`;
+
+  const floors = useMemo(() => {
+    const set = new Set<number>();
+    for (const r of rooms) {
+      set.add(r.floor ?? 1);
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [rooms]);
+
+  const [selectedFloor, setSelectedFloor] = useState<number>(floors[0] ?? 1);
+  const [selectedRoom, setSelectedRoom] = useState<LiveFloorPlanRoom | null>(null);
+
+  const floorRooms = useMemo(
+    () => rooms.filter((r) => (r.floor ?? 1) === selectedFloor),
+    [rooms, selectedFloor]
+  );
+
+  const getStatus = (room: LiveFloorPlanRoom) => {
+    const hasOpenMaint = (room.maintenanceRequests || []).some(
+      (m) => m.status === "PENDING" || m.status === "IN_PROGRESS"
+    );
+    const activeCount = room.allocations?.length || 0;
+    const isOccupied = !room.isAvailable || activeCount > 0;
+    if (hasOpenMaint) return { label: "Maintenance", badge: "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300", border: "border-rose-300 dark:border-rose-800" };
+    if (isOccupied) return { label: "Occupied", badge: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300", border: "border-indigo-300 dark:border-indigo-800" };
+    return { label: "Vacant", badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300", border: "border-emerald-300 dark:border-emerald-800" };
+  };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="h-1 w-10 bg-purple-500 rounded-full" />
-              <span className="text-purple-400 text-[10px] font-black uppercase tracking-[0.2em]">Spatial Mapping</span>
-            </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
-              Interactive <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-400">Blueprint.</span>
-            </h1>
-          </div>
+    <div className="space-y-6">
+      {/* Header & Floor Selector */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <HomeModernIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            {blockName ? `${blockName} · Unit Matrix` : "Live Unit Matrix"}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Click any unit to inspect occupancy, maintenance, or launch lease/billing actions.
+          </p>
+        </div>
 
-          <div className="flex bg-slate-900/50 p-1.5 rounded-2xl border border-slate-800 backdrop-blur-xl">
-            {[1, 2, 3, 4].map(f => (
-              <button 
+        {floors.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            {floors.map((f) => (
+              <button
                 key={f}
                 onClick={() => setSelectedFloor(f)}
-                className={`w-12 h-10 rounded-xl text-xs font-black transition-all ${selectedFloor === f ? 'bg-purple-600 text-white shadow-lg shadow-purple-900/40' : 'text-slate-500 hover:text-white'}`}
-              > F{f} </button>
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  selectedFloor === f
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                Floor {f}
+              </button>
             ))}
           </div>
-        </header>
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Main Floor Plan Area */}
-          <div className="lg:col-span-3 bg-slate-900/20 border border-slate-800 rounded-[3rem] p-12 relative overflow-hidden">
-            {/* Blueprint Grid Lines */}
-            <div className="absolute inset-0 opacity-10 pointer-events-none" 
-                 style={{ backgroundImage: 'linear-gradient(#4f46e5 1px, transparent 1px), linear-gradient(90deg, #4f46e5 1px, transparent 1px)', backgroundSize: '50px 50px' }} />
+      {/* Live Unit Grid */}
+      {floorRooms.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {floorRooms.map((room) => {
+            const st = getStatus(room);
+            return (
+              <button
+                key={room.id}
+                onClick={() => setSelectedRoom(room)}
+                className={`text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border ${st.border} hover:shadow-md transition-all space-y-2`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-extrabold text-slate-900 dark:text-white">
+                    Unit {room.roomNumber}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${st.badge}`}>
+                    {st.label}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {room.type} · Cap {room.capacity}
+                </p>
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  KES {Number(room.rentPerMonth || 0).toLocaleString()}/mo
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="p-10 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800">
+          <CheckCircleIcon className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No units on this floor yet</p>
+        </div>
+      )}
 
-            <div className="grid grid-cols-4 grid-rows-3 gap-4 relative z-10">
-              {floorPlan.map((unit) => (
-                <div 
-                  key={unit.id}
-                  onMouseEnter={() => setHoveredRoom(unit.id)}
-                  className={`${unit.x} ${unit.y} h-32 rounded-2xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-2 group
-                    ${unit.status === 'Full' ? 'bg-slate-900/80 border-slate-800' : 
-                      unit.status === 'Available' ? 'bg-emerald-500/5 border-emerald-500/20 hover:bg-emerald-500/10' :
-                      unit.status === 'Partial' ? 'bg-blue-500/5 border-blue-500/20 hover:bg-blue-500/10' :
-                      'bg-slate-950/40 border-slate-800/50 grayscale'} 
-                    ${unit.maintenance ? 'border-dashed border-rose-500/50' : ''}`}
+      {/* Slide-Over Unit Drawer */}
+      {selectedRoom && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex justify-end">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 h-full p-6 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between overflow-y-auto">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div>
+                  <p className="text-xs font-bold uppercase text-indigo-600 dark:text-indigo-400">Unit Details</p>
+                  <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                    Unit {selectedRoom.roomNumber}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setSelectedRoom(null)}
+                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
                 >
-                  <span className="text-xs font-black text-slate-500 group-hover:text-white transition-colors uppercase tracking-widest">{unit.id}</span>
-                  {unit.status !== 'Transit' && unit.status !== 'Utility' && (
-                    <div className="flex gap-1">
-                      <div className={`h-1.5 w-1.5 rounded-full ${unit.status === 'Full' ? 'bg-slate-700' : 'bg-emerald-400'}`} />
-                      <div className={`h-1.5 w-1.5 rounded-full ${unit.status !== 'Available' ? 'bg-purple-500' : 'bg-slate-800'}`} />
-                    </div>
-                  )}
-                  {unit.maintenance && <ExclamationTriangleIcon className="h-4 w-4 text-rose-500 absolute top-2 right-2 animate-pulse" />}
-                </div>
-              ))}
-            </div>
-            
-            <div className="mt-12 flex justify-center gap-8 border-t border-slate-800 pt-8">
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <div className="h-3 w-3 rounded bg-emerald-500/20 border border-emerald-500" /> Available
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <div className="h-3 w-3 rounded bg-blue-500/20 border border-blue-500" /> Partially Occupied
-              </div>
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                <div className="h-3 w-3 rounded bg-slate-800 border border-slate-700" /> Full
-              </div>
-            </div>
-          </div>
 
-          {/* Contextual Sidebar */}
-          <div className="lg:col-span-1 space-y-6">
-            <div className="bg-slate-900/40 border border-slate-800 rounded-[2rem] p-6">
-              <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                <InformationCircleIcon className="h-5 w-5 text-purple-400" />
-                Room Intelligence
-              </h3>
-              {hoveredRoom ? (
-                <div className="animate-in fade-in slide-in-from-right-4">
-                  <p className="text-[10px] font-black text-purple-500 uppercase">Unit Detail</p>
-                  <h4 className="text-2xl font-black text-white mt-1">Room {hoveredRoom}</h4>
-                  <div className="mt-4 space-y-3 text-xs text-slate-400">
-                    <p className="flex justify-between"><span>Type:</span> <span className="text-white font-bold">Double Executive</span></p>
-                    <p className="flex justify-between"><span>Current Residents:</span> <span className="text-white font-bold">1/2</span></p>
-                    <p className="flex justify-between"><span>Next Cleaning:</span> <span className="text-white font-bold">Tomorrow</span></p>
-                  </div>
-                  <button className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2">
-                    Open Dossier
-                    <ArrowRightIcon className="h-4 w-4" />
-                  </button>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <p className="text-xs text-slate-500">Type &amp; Floor</p>
+                  <p className="font-bold">{selectedRoom.type} · F{selectedRoom.floor ?? 1}</p>
                 </div>
-              ) : (
-                <p className="text-xs text-slate-600 italic">Hover over a room on the floor plan to view live telemetry...</p>
-              )}
-            </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <p className="text-xs text-slate-500">Monthly Rent</p>
+                  <p className="font-bold">KES {Number(selectedRoom.rentPerMonth || 0).toLocaleString()}</p>
+                </div>
+              </div>
 
-            <div className="bg-rose-500/5 border border-rose-500/20 rounded-[2rem] p-6">
-              <h4 className="text-[10px] font-black text-rose-500 uppercase mb-2 tracking-widest">Maintenance Alert</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Room <span className="text-white font-bold">103</span> has a reported plumbing leak. Water main in Wing A restricted.
-              </p>
+              <div className="space-y-2 pt-2">
+                <p className="text-xs font-bold uppercase text-slate-500">Quick Operations</p>
+                <Link
+                  href={`${baseAdmin}/property-leases`}
+                  className="flex items-center gap-2 w-full p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-sm font-bold hover:bg-indigo-100 transition"
+                >
+                  <KeyIcon className="w-4 h-4" /> Create / View Lease
+                </Link>
+                <Link
+                  href={`${baseAdmin}/property-fee-management`}
+                  className="flex items-center gap-2 w-full p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-sm font-bold hover:bg-emerald-100 transition"
+                >
+                  <CurrencyDollarIcon className="w-4 h-4" /> Rent Invoices &amp; Payments
+                </Link>
+                <Link
+                  href={`${baseAdmin}/property-maintenance-requests`}
+                  className="flex items-center gap-2 w-full p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-sm font-bold hover:bg-amber-100 transition"
+                >
+                  <WrenchScrewdriverIcon className="w-4 h-4" /> Log Maintenance Request
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </main>
+      )}
+    </div>
   );
-};
-
-export default FloorPlanClient;
+}

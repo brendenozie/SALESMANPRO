@@ -64,9 +64,12 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
       const fees = await prisma.hostelFee.aggregate({
         where: { companyId },
-        _sum: { totalAmount: true },
+        _sum: { totalAmount: true, amountPaid: true },
       });
-      const revenue = fees._sum.totalAmount || 0;
+      const invoicedRevenue = fees._sum.totalAmount || 0;
+      const collectedRevenue = fees._sum.amountPaid || 0;
+      const outstandingBalance = Math.max(invoicedRevenue - collectedRevenue, 0);
+      const revenue = collectedRevenue;
 
       const blocks = await prisma.hostelBlock.findMany({
         where: { companyId },
@@ -99,6 +102,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
       const analyticsData = {
         occupancy: `${occupancyRate}%`,
         revenue: `${currency} ${revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+        invoicedRevenue,
+        collectedRevenue,
+        outstandingBalance,
+        currency,
         mttr: `${mttr} hrs`,
         visitors: visitorCount,
         activeStaff: onDutyStaff,

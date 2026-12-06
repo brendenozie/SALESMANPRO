@@ -53,7 +53,7 @@ const stats = {
 };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
@@ -62,13 +62,13 @@ const stats = {
               <span className="h-1 w-10 bg-violet-500 rounded-full" />
               <span className="text-violet-400 text-[10px] font-black uppercase tracking-[0.2em]">Personnel & Operations</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Duty <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-500">Roster.</span>
             </h1>
           </div>
 
           <div className="flex gap-3">
-            <button className="flex items-center gap-2 px-6 py-3 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all font-bold text-xs">
+            <button className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all font-bold text-xs">
               <CalendarDaysIcon className="h-4 w-4" /> Manage Schedule
             </button>
             <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 px-6 py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-2xl font-bold text-xs transition-all shadow-lg shadow-violet-900/40">
@@ -79,11 +79,11 @@ const stats = {
 
         {/* Dynamic Status Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] relative overflow-hidden group">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] relative overflow-hidden group">
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Warden Presence</p>
-                <h3 className="text-3xl font-black text-white mt-1">{stats.wardens} / {stats.totalWardens}</h3>
+                <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">{stats.wardens} / {stats.totalWardens}</h3>
               </div>
               <ShieldCheckIcon className={`h-8 w-8 ${stats.wardens > 0 ? 'text-emerald-500' : 'text-rose-500'} opacity-50`} />
             </div>
@@ -92,15 +92,15 @@ const stats = {
             </p>
           </div>
           
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem]">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem]">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Active Cleaners</p>
-            <h3 className="text-3xl font-black text-white mt-1">{stats.cleaners} Staff</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">{stats.cleaners} Staff</h3>
             <p className="text-[10px] text-slate-500 font-medium mt-4 uppercase tracking-tighter italic">Currently patrolling sanitation zones</p>
           </div>
 
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] border-b-4 border-b-violet-500/30">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] border-b-4 border-b-violet-500/30">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">System Handover</p>
-            <h3 className="text-3xl font-black text-white mt-1">Live Sync</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">Live Sync</h3>
             <p className="text-[10px] text-violet-400 font-bold mt-4 uppercase animate-pulse">Tracking {staff.length} personnel</p>
           </div>
         </div>
@@ -116,7 +116,7 @@ const stats = {
                   {member.name.split(' ').map((n: any) => n[0]).join('')}
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">{member.name}</h3>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{member.name}</h3>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-black text-violet-500 uppercase tracking-widest">{member.role}</span>
                     <span className="text-[10px] font-mono text-slate-600">#{member.staffId}</span>
@@ -135,13 +135,13 @@ const stats = {
 
             {/* Map correct fields */}
             <div className="space-y-4 mb-8">
-              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-800/50">
+              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                 <ClockIcon className="h-4 w-4 text-slate-400" />
-                <p className="text-xs text-slate-300 font-medium">{member.shiftLabel}</p>
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">{member.shiftLabel}</p>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-800/50">
+              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                 <PhoneArrowUpRightIcon className="h-4 w-4 text-slate-400" />
-                <p className="text-xs font-mono text-slate-300">{member.phoneNumber}</p>
+                <p className="text-xs font-mono text-slate-700 dark:text-slate-300">{member.phoneNumber}</p>
               </div>
             </div>
             
@@ -152,14 +152,14 @@ const stats = {
           </div>
         ))}
           {/* {staff.map((member) => (
-            <div key={member.id} className="group bg-slate-900/20 border border-slate-800 rounded-[2.5rem] p-6 hover:bg-slate-900/40 transition-all">
+            <div key={member.id} className="group bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-6 hover:bg-white dark:bg-slate-900/60 transition-all">
               <div className="flex items-start justify-between mb-6">
                 <div className="flex items-center gap-4">
                   <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center text-white font-black text-lg">
                     {member.avatar}
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white group-hover:text-violet-300 transition-colors">{member.name}</h3>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-300 transition-colors">{member.name}</h3>
                     <div className="flex items-center gap-2">
                        <span className="text-[10px] font-black text-violet-500 uppercase tracking-widest">{member.role}</span>
                        <span className="text-[10px] font-mono text-slate-600">#{member.id}</span>
@@ -175,13 +175,13 @@ const stats = {
               </div>
 
               <div className="space-y-4 mb-8">
-                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-800/50">
+                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                   <ClockIcon className="h-4 w-4 text-slate-500" />
-                  <p className="text-xs text-slate-300 font-medium">{member.shift}</p>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">{member.shift}</p>
                 </div>
-                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-800/50">
+                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                   <PhoneArrowUpRightIcon className="h-4 w-4 text-slate-500" />
-                  <p className="text-xs font-mono text-slate-300 tracking-wider">{member.contact}</p>
+                  <p className="text-xs font-mono text-slate-700 dark:text-slate-300 tracking-wider">{member.contact}</p>
                 </div>
               </div>
 

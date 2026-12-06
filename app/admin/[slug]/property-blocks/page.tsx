@@ -1,61 +1,66 @@
-import { cookies } from "next/headers";
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import PropertyBlocksPage from "./PropertyBlocksPage";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-export default async function HostelRoomsPage({ params }: PageProps) {
-
+export default async function PropertyBlocksServerPage({ params }: PageProps) {
   const { slug } = await params;
+  if (!slug) notFound();
 
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  let rooms = [];  
-  let blocks = [];
-  let marketPlace = [];
-
-  try {
-    
-    // Fetching both blocks and rooms to feed the client
-    const [roomsRes, blocksRes, marketPlaceRes] = await Promise.all([
-      fetch(`${apiBaseUrl}/admin/property/rooms?companyId=${companyId}`, { headers: { cookie: cookieHeader } }),
-      fetch(`${apiBaseUrl}/admin/property/blocks?companyId=${companyId}`, { headers: { cookie: cookieHeader } }),
-      fetch(`${apiBaseUrl}/admin/my-market-place?companyId=${companyId}`, { headers: { cookie: cookieHeader } }),
-    ]);
-
-    rooms = (await roomsRes.json()).data || [];
-    blocks = (await blocksRes.json()).data || [];
-    marketPlace = (await marketPlaceRes.json()).data.results || [];
-
-  } catch (err) {
-    // console.error("[HostelRoomsPage] Failed to load rooms", err);
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+
+  const companyId = company.id;
+
+  const [blocksRaw, marketPlace] = await Promise.all([
+    prisma.hostelBlock
+      .findMany({
+        where: { companyId },
+        take: 200,
+        include: {
+          _count: { select: { rooms: true } },
+          rooms: {
+            select: {
+              capacity: true,
+              allocations: { where: { status: "ACTIVE" } },
+            },
+          },
+        },
+      })
+      .catch(() => []),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId },
+        select: { id: true, name: true, type: true, sellingPrice: true },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      })
+      .catch(() => []),
+  ]);
+
+  const blocks = blocksRaw.map((block) => ({
+    ...block,
+    roomCount: block._count.rooms,
+    totalCapacity: block.rooms.reduce((acc, room) => acc + room.capacity, 0),
+    totalOccupancy: block.rooms.reduce((acc, room) => acc + room.allocations.length, 0),
+  }));
 
   return (
     <PropertyBlocksPage
-      initialBlocks={blocks}
+      initialBlocks={JSON.parse(JSON.stringify(blocks))}
       companyId={companyId}
-      initialMarketPlace={marketPlace}
+      initialMarketPlace={JSON.parse(JSON.stringify(marketPlace))}
     />
   );
 }

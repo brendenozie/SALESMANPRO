@@ -31,28 +31,28 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
       case 'Scheduled': return 'bg-blue-100 text-blue-800 ring-blue-600/20';
       case 'Completed': return 'bg-green-100 text-green-800 ring-green-600/20';
       case 'Canceled': return 'bg-red-100 text-red-800 ring-red-600/20';
-      default: return 'bg-gray-100 text-gray-800 ring-gray-600/20';
+      default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20';
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <CalendarDaysIcon className="h-7 w-7 text-green-600 mr-3" />
             Showing Details
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-gray-500 dark:text-slate-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
 
-        <div className="space-y-4 text-gray-700">
+        <div className="space-y-4 text-gray-700 dark:text-slate-300">
           {/* Status Badge */}
           <div className="mb-4">
             <span className={`px-3.5 py-1.5 inline-flex text-sm leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(showing.status)}`}>
@@ -62,38 +62,38 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
 
           {/* Property */}
           <div className="flex items-center">
-            <HomeIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Property:</strong> {showing.propertyName} (ID: {showing.propertyId})</p>
           </div>
 
           {/* Client */}
           <div className="flex items-center">
-            <UserIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Client:</strong> {showing.clientName} (ID: {showing.clientId})</p>
           </div>
 
           {/* Agent */}
           <div className="flex items-center">
-            <BriefcaseIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Agent:</strong> {showing.agentName} (ID: {showing.agentId})</p>
           </div>
 
           {/* Date & Time */}
           <div className="flex items-center">
-            <ClockIcon className="h-5 w-5 text-gray-500 mr-3" />
+            <ClockIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
             <p><strong className="font-semibold">Date & Time:</strong> {new Date(showing.dateTime).toLocaleString()}</p>
           </div>
 
           {/* Notes */}
           <div>
             <div className="flex items-start">
-              <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 mr-3 flex-shrink-0 mt-1" />
+              <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3 flex-shrink-0 mt-1" />
               <p><strong className="font-semibold">Notes:</strong> {showing.notes || 'No notes provided.'}</p>
             </div>
           </div>
 
           {/* Timestamps */}
-          <div className="text-xs text-gray-500 pt-4 border-t border-gray-100 mt-4">
+          <div className="text-xs text-gray-500 dark:text-slate-400 pt-4 border-t border-gray-100 dark:border-slate-800 mt-4">
             <p><strong>Created At:</strong> {new Date(showing.createdAt).toLocaleString()}</p>
             <p><strong>Last Updated:</strong> {new Date(showing.updatedAt).toLocaleString()}</p>
           </div>

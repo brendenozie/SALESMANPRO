@@ -44,7 +44,7 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
   // Fallback if data fails to fetch
   if (!initialData) {
     return (
-      <div className="min-h-screen bg-[#05070A] flex items-center justify-center text-slate-500 font-bold">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-slate-500 font-bold">
         Failed to load analytics data. Please refresh.
       </div>
     );
@@ -58,7 +58,7 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
   ];
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
@@ -67,13 +67,13 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
               <span className="h-1 w-10 bg-indigo-500 rounded-full" />
               <span className="text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Data & Intelligence</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Property <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">Analytics.</span>
             </h1>
           </div>
 
           <div className="flex gap-3">
-            <button className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-400 hover:text-white transition-all text-xs font-bold">
+            <button className="flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-400 hover:text-white transition-all text-xs font-bold">
               <CalendarDaysIcon className="h-4 w-4" /> Last 30 Days
             </button>
             <button onClick={handleExport} className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-xs transition-all shadow-lg shadow-indigo-900/40">
@@ -85,13 +85,13 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
         {/* Top-Level KPIs */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
           {kpis.map((stat, i) => (
-            <div key={i} className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] group hover:border-indigo-500/50 transition-all">
+            <div key={i} className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] group hover:border-indigo-500/50 transition-all">
               <div className="flex justify-between items-start mb-4">
                 <stat.icon className={`h-6 w-6 ${stat.color}`} />
                 <span className="text-[10px] font-black text-slate-500">{stat.delta}</span>
               </div>
               <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{stat.label}</p>
-              <h3 className="text-2xl font-black text-white mt-1 italic">{stat.value}</h3>
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-1 italic">{stat.value}</h3>
             </div>
           ))}
         </div>
@@ -100,9 +100,9 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
           {/* Fee Collection Trend */}
-          <div className="lg:col-span-2 bg-slate-900/20 border border-slate-800 rounded-[3rem] p-8">
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[3rem] p-8">
             <div className="flex items-center justify-between mb-8">
-              <h3 className="text-sm font-black uppercase text-white tracking-widest flex items-center gap-2">
+              <h3 className="text-sm font-black uppercase text-slate-900 dark:text-white tracking-widest flex items-center gap-2">
                 <ArrowTrendingUpIcon className="h-4 w-4 text-emerald-400" />
                 Monthly Fee Realization
               </h3>
@@ -126,8 +126,8 @@ const HostelReportsClient: React.FC<HostelReportsClientProps> = ({ schoolId, ini
           </div>
 
           {/* Occupancy Breakdown by Wing */}
-          <div className="bg-slate-900/20 border border-slate-800 rounded-[3rem] p-8">
-            <h3 className="text-sm font-black uppercase text-white tracking-widest mb-8">Live Wing Distribution</h3>
+          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[3rem] p-8">
+            <h3 className="text-sm font-black uppercase text-slate-900 dark:text-white tracking-widest mb-8">Live Wing Distribution</h3>
             <div className="space-y-8">
               {initialData.wingData?.length > 0 ? (
                 initialData.wingData.map((wing: any, i: number) => (

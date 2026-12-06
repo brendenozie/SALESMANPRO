@@ -1,55 +1,70 @@
-// app/admin/[slug]/residents/page.tsx
-import { cookies } from "next/headers";
-import ResidentsPageClient from './ResidentsPageClient'
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import ResidentsPageClient from "./ResidentsPageClient";
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export default async function ResidentsPage({ params }: PageProps) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
+  const { slug } = await params;
+  if (!slug) notFound();
 
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  let initialResidents = [];  
-  try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/property/residents?companyId=${companyId}`,
-      {
-        headers: { cookie: cookieHeader },
-        cache: 'no-store'
-      }
-    );
-
-    if (res.ok) {
-      initialResidents = (await res.json()).data;
-      // console.log("[ResidentsPage] Fetched residents:", initialResidents);
-    }
-  } catch (err) {
-    // console.error("[ResidentsPage] Error:", err);
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+
+  const companyId = company.id;
+
+  const residents = await prisma.hostelAllocation
+    .findMany({
+      where: {
+        status: "ACTIVE",
+        hostelMember: { companyId },
+        room: { block: { companyId } },
+      },
+      take: 200,
+      include: {
+        hostelMember: {
+          include: {
+            student: { include: { user: { select: { name: true } } } },
+            educator: { include: { user: { select: { name: true } } } },
+            consumer: { include: { user: { select: { name: true, email: true, phone: true } } } },
+          },
+        },
+        room: true,
+      },
+    })
+    .catch(() => []);
+
+  const initialResidents = residents
+    .map((res) => {
+      const member = res.hostelMember;
+      if (!member) return null;
+      return {
+        id: member.id,
+        allocationId: res.id,
+        displayId: member.memberId || member.id.slice(-7).toUpperCase(),
+        name: member.student
+          ? `${member.student.firstName} ${member.student.lastName}`
+          : member.educator?.user?.name || member.consumer?.user?.name || member.consumer?.name || "N/A",
+        room: res.room.roomNumber,
+        phone: member.student?.phone || member.educator?.phone || member.consumer?.user?.phone || "No Contact",
+        status: "In-House",
+      };
+    })
+    .filter(Boolean);
 
   return (
     <ResidentsPageClient
-      initialResidents={initialResidents}
+      initialResidents={JSON.parse(JSON.stringify(initialResidents))}
       schoolId={companyId}
     />
   );

@@ -103,6 +103,6 @@ const deleteLocation = async (req: Request, { params }: { params: { id: string }
 };
 
 // Wrap withApiHandler to unify error handling
-export const GET = withApiHandler(getLocation);
-export const PUT = withApiHandler(updateLocation);
-export const DELETE = withApiHandler(deleteLocation);
+export const GET = withApiHandler(getLocation, { requireAuth: true });
+export const PUT = withApiHandler(updateLocation, { requireAuth: true });
+export const DELETE = withApiHandler(deleteLocation, { requireAuth: true });

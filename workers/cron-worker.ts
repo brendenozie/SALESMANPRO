@@ -26,6 +26,7 @@ import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
 import { runFinanceLegalReminderSweep } from "../lib/finance/reminderWorker";
+import { runPropertyRentAutomationSweep } from "../lib/properties/rentAutomationWorker";
 import prisma from "../server/db/prismadb";
 import redisConnection, { isRedisAvailable } from "../lib/redis";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
@@ -59,6 +60,7 @@ let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
 let lastFinanceLegalReminderAt = 0;
+let lastPropertyRentAutomationAt = 0;
 let lastPackageRenewalDateKey = "";
 
 async function runWithLock(
@@ -256,6 +258,31 @@ async function runTick(): Promise<void> {
         if (res.contractsChecked > 0 || res.complianceChecked > 0) {
           console.log(
             `[CronWorker] FinanceLegalReminders: contracts=${res.contractsChecked}, compliance=${res.complianceChecked}, alerts=${res.alertsEmitted}`
+          );
+        }
+      }
+    );
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastPropertyRentAutomationAt >= FITNESS_EXPIRY_INTERVAL_MS) {
+    lastPropertyRentAutomationAt = now;
+    await runWithLock(
+      "cron:property_rent_automation",
+      300,
+      "PropertyRentAutomation",
+      async () => {
+        const res = await runPropertyRentAutomationSweep();
+        if (
+          res.invoicesGenerated > 0 ||
+          res.invoicesMarkedOverdue > 0 ||
+          res.leasesFlaggedExpiring > 0 ||
+          res.remindersSent > 0 ||
+          res.errors.length > 0
+        ) {
+          console.log(
+            `[CronWorker] PropertyRentAutomation: leases=${res.leasesScanned}, generated=${res.invoicesGenerated}, expiring=${res.leasesFlaggedExpiring}, overdue=${res.invoicesMarkedOverdue}, reminders=${res.remindersSent}, errors=${res.errors.length}`
           );
         }
       }

@@ -121,14 +121,14 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
     placeholder: string;
   }> = ({ label, Icon, value, onChange, options, placeholder }) => (
     <div>
-      <label htmlFor={label} className="block text-sm font-medium text-gray-700 mb-1">
-        <Icon className="inline-block h-4 w-4 mr-1 text-gray-500" /> {label} <span className="text-red-500">*</span>
+      <label htmlFor={label} className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+        <Icon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> {label} <span className="text-red-500">*</span>
       </label>
       <select
         id={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white"
+        className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
         required
         disabled={isLoading || options.length === 0} // Disable if loading or no options
       >
@@ -145,15 +145,15 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <CalendarDaysIcon className="h-7 w-7 text-indigo-600 mr-3" />
             {modalTitle}
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-gray-500 dark:text-slate-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
@@ -201,28 +201,28 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
           {/* Date, Time & Status */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700 mb-1">
-                <ClockIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Date & Time <span className="text-red-500">*</span>
+              <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <ClockIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Date & Time <span className="text-red-500">*</span>
               </label>
               <input
                 type="datetime-local"
                 id="dateTime"
                 value={dateTime}
                 onChange={(e) => setDateTime(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                 required
                 disabled={isLoading}
               />
             </div>
             <div>
-              <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Status
+              <label htmlFor="status" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Status
               </label>
               <select
                 id="status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as Showing['status'])}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
                 disabled={isLoading}
               >
                 <option value="Scheduled">Scheduled</option>
@@ -234,15 +234,15 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-1">
-              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Notes
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Notes
             </label>
             <textarea
               id="notes"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
               disabled={isLoading}
             ></textarea>
           </div>

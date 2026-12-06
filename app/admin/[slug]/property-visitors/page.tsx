@@ -1,48 +1,40 @@
-import { cookies } from "next/headers";
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import VisitorsPageClient from "./VisitorsPageClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
 export default async function VisitorsPage({ params }: PageProps) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const { slug } = await params;
+  if (!slug) notFound();
 
-  let initialLogs = [];  
-  try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/property/visitors?companyId=${companyId}`,
-      { headers: { cookie: cookieHeader }, cache: 'no-store' }
-    );
-    if (res.ok) initialLogs = (await res.json()).data;
-  } catch (err) { 
-    // console.error(err); 
-    }
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
+  }
+
+  const companyId = company.id;
+
+  const initialLogs = await prisma.hostelVisitor
+    .findMany({
+      where: { companyId },
+      orderBy: { checkIn: "desc" },
+      take: 200,
+    })
+    .catch(() => []);
 
   return (
-    <VisitorsPageClient 
-      initialLogs={initialLogs} 
-      schoolId={companyId} 
+    <VisitorsPageClient
+      initialLogs={JSON.parse(JSON.stringify(initialLogs))}
+      schoolId={companyId}
     />
   );
 }

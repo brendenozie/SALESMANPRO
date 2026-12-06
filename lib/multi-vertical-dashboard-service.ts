@@ -411,86 +411,390 @@ export async function getBarbershopDashboardData(
 // 4. PROPERTY MANAGEMENT DATA
 // -------------------------------------------------------------
 export async function getPropertyManagementDashboardData(companyId: string) {
+  const now = new Date();
   const monthStart = getMonthStart();
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const in30Days = new Date(now.getTime() + 30 * 86400000);
+  const in60Days = new Date(now.getTime() + 60 * 86400000);
+  const in90Days = new Date(now.getTime() + 90 * 86400000);
 
   const [
-    totalProperties,
-    totalBlocks,
-    totalRooms,
-    occupiedRooms,
-    activeResidents,
-    openMaintenance,
-    collectedRentAggregate,
-    maintenanceListRaw,
+    company,
+    listingsRaw,
+    blocksRaw,
+    roomsRaw,
+    activeAllocationsRaw,
+    leasesRaw,
+    activeResidentsCount,
     residentsListRaw,
+    feesRaw,
+    depositsRaw,
+    expensesRaw,
+    maintenanceAllRaw,
+    ownersCount,
+    scheduledInspectionsCount,
   ] = await Promise.all([
-    prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
-    prisma.hostelBlock.count({ where: { companyId } }).catch(() => 0),
-    prisma.hostelRoom.count({ where: { block: { companyId } } }).catch(() => 0),
-    prisma.hostelRoom.count({ where: { block: { companyId }, isAvailable: false } }).catch(() => 0),
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true, name: true } }).catch(() => null),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId },
+        select: { id: true, name: true, type: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      })
+      .catch(() => []),
+    prisma.hostelBlock
+      .findMany({
+        where: { companyId },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          rooms: { select: { id: true, isAvailable: true, rentPerMonth: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.hostelRoom
+      .findMany({
+        where: { block: { companyId } },
+        select: {
+          id: true,
+          roomNumber: true,
+          isAvailable: true,
+          rentPerMonth: true,
+          capacity: true,
+          block: { select: { id: true, name: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.hostelAllocation
+      .findMany({
+        where: { status: "ACTIVE", room: { block: { companyId } } },
+        select: { roomId: true },
+      })
+      .catch(() => []),
+    prisma.propertyLease
+      .findMany({
+        where: { companyId },
+        include: { owner: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 500,
+      })
+      .catch(() => []),
     prisma.hostelMember.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.hostelMaintenanceRequest.count({
-      where: { room: { block: { companyId } }, status: { in: ["PENDING", "IN_PROGRESS"] } },
-    }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.hostelMaintenanceRequest.findMany({
-      where: { room: { block: { companyId } } },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        category: true,
-        description: true,
-        status: true,
-        priority: true,
-        createdAt: true,
-      },
-    }).catch(() => []),
-    prisma.hostelMember.findMany({
-      where: { companyId, status: "ACTIVE" },
-      take: 5,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        memberId: true,
-        status: true,
-      },
-    }).catch(() => []),
+    prisma.hostelMember
+      .findMany({
+        where: { companyId, status: "ACTIVE" },
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: {
+          consumer: { select: { name: true, email: true, user: { select: { name: true, email: true, phone: true } } } },
+          student: { select: { firstName: true, lastName: true, phone: true, user: { select: { email: true } } } },
+          educator: { select: { phone: true, user: { select: { name: true, email: true } } } },
+        },
+      })
+      .catch(() => []),
+    prisma.hostelFee
+      .findMany({
+        where: { companyId },
+        include: {
+          room: { select: { id: true, roomNumber: true } },
+          hostelMember: {
+            select: {
+              id: true,
+              memberId: true,
+              consumer: { select: { name: true, user: { select: { name: true } } } },
+              student: { select: { firstName: true, lastName: true } },
+            },
+          },
+        },
+        orderBy: { dueDate: "desc" },
+        take: 500,
+      })
+      .catch(() => []),
+    prisma.propertyDeposit
+      .findMany({
+        where: { companyId, status: { in: ["HELD", "PARTIALLY_REFUNDED"] } },
+        select: { amountHeld: true, amountDeducted: true, amountRefunded: true },
+      })
+      .catch(() => []),
+    prisma.propertyExpense
+      .findMany({
+        where: { companyId, status: { in: ["APPROVED", "PAID"] }, incurredAt: { gte: sixMonthsAgo } },
+        select: { id: true, category: true, amount: true, incurredAt: true, description: true, blockId: true, roomId: true },
+      })
+      .catch(() => []),
+    prisma.hostelMaintenanceRequest
+      .findMany({
+        where: { room: { block: { companyId } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: { room: { select: { roomNumber: true } } },
+      })
+      .catch(() => []),
+    prisma.propertyOwner.count({ where: { companyId, isActive: true } }).catch(() => 0),
+    prisma.propertyInspection.count({ where: { companyId, status: "SCHEDULED" } }).catch(() => 0),
   ]);
 
-  const unitsCount = Math.max(totalRooms, totalProperties);
-  const occupancyRate = unitsCount > 0 ? Math.round((occupiedRooms / unitsCount) * 100) : 0;
-  const vacantUnits = Math.max(unitsCount - occupiedRooms, 0);
+  const currency = company?.currency || "KES";
+  const roomMap = new Map(roomsRaw.map((r) => [r.id, r]));
+
+  // Occupancy: unit is occupied if isAvailable === false, OR has active allocation, OR has active lease
+  const occupiedRoomIds = new Set<string>();
+  for (const r of roomsRaw) {
+    if (!r.isAvailable) occupiedRoomIds.add(r.id);
+  }
+  for (const a of activeAllocationsRaw) {
+    occupiedRoomIds.add(a.roomId);
+  }
+  const activeLeases = leasesRaw.filter((l) => l.status === "ACTIVE" || l.status === "EXPIRING_SOON");
+  for (const l of activeLeases) {
+    if (l.endDate >= now) occupiedRoomIds.add(l.roomId);
+  }
+
+  const totalUnits = roomsRaw.length;
+  const occupiedUnits = Math.min(occupiedRoomIds.size, totalUnits);
+  const vacantUnits = Math.max(totalUnits - occupiedUnits, 0);
+  const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
+
+  // Leases & expiry buckets
+  const expiring30 = activeLeases.filter((l) => l.endDate >= now && l.endDate <= in30Days);
+  const expiring60 = activeLeases.filter((l) => l.endDate > in30Days && l.endDate <= in60Days);
+  const expiring90 = activeLeases.filter((l) => l.endDate > in60Days && l.endDate <= in90Days);
+  const expiredActiveLeases = activeLeases.filter((l) => l.endDate < now);
+
+  // Financial Metrics (strictly separated)
+  const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + (l.rentAmount || 0), 0);
+  const unitRentPotential = roomsRaw.reduce((sum, r) => sum + (r.rentPerMonth || 0), 0);
+
+  let invoicedThisMonth = 0;
+  let rentCollectedThisMonth = 0;
+  let outstandingBalance = 0;
+  let overdueBalance = 0;
+  let overdueCount = 0;
+
+  const arrearsItems: any[] = [];
+  for (const fee of feesRaw) {
+    const due = fee.dueDate ? new Date(fee.dueDate) : null;
+    const paid = fee.amountPaid || 0;
+    const total = fee.totalAmount || 0;
+    const balance = Math.max(total - paid, 0);
+
+    if (due && due >= monthStart) {
+      invoicedThisMonth += total;
+    }
+    if (paid > 0 && (fee.updatedAt >= monthStart || (due && due >= monthStart))) {
+      rentCollectedThisMonth += paid;
+    }
+    if (balance > 0 && fee.status !== "PAID") {
+      outstandingBalance += balance;
+      const isOverdue = fee.status === "OVERDUE" || (due !== null && due < now);
+      if (isOverdue) {
+        overdueBalance += balance;
+        overdueCount += 1;
+      }
+      const tenantName =
+        fee.hostelMember?.student
+          ? `${fee.hostelMember.student.firstName} ${fee.hostelMember.student.lastName}`.trim()
+          : fee.hostelMember?.consumer?.user?.name || fee.hostelMember?.consumer?.name || fee.hostelMember?.memberId || "Tenant";
+      arrearsItems.push({
+        id: fee.id,
+        invoiceNumber: fee.invoiceNumber,
+        tenantName,
+        unit: fee.room?.roomNumber || "N/A",
+        totalAmount: total,
+        amountPaid: paid,
+        balance,
+        dueDate: fee.dueDate ? new Date(fee.dueDate).toISOString() : null,
+        status: isOverdue ? "OVERDUE" : fee.status,
+      });
+    }
+  }
+
+  const depositsHeld = depositsRaw.reduce(
+    (sum, d) => sum + Math.max((d.amountHeld || 0) - (d.amountDeducted || 0) - (d.amountRefunded || 0), 0),
+    0
+  );
+
+  let maintenanceExpensesThisMonth = 0;
+  let operatingExpensesThisMonth = 0;
+  for (const exp of expensesRaw) {
+    if (exp.incurredAt >= monthStart) {
+      if (exp.category === "MAINTENANCE") {
+        maintenanceExpensesThisMonth += exp.amount || 0;
+      } else {
+        operatingExpensesThisMonth += exp.amount || 0;
+      }
+    }
+  }
+  const totalExpensesThisMonth = maintenanceExpensesThisMonth + operatingExpensesThisMonth;
+  const netRentalIncomeThisMonth = rentCollectedThisMonth - totalExpensesThisMonth;
+
+  // 6-Month Cashflow Chart Series
+  const monthlySeries: { month: string; invoiced: number; collected: number; expenses: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const nextD = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+    const label = d.toLocaleDateString("en-US", { month: "short" });
+    const monthFees = feesRaw.filter((f) => f.dueDate >= d && f.dueDate < nextD);
+    const monthExps = expensesRaw.filter((e) => e.incurredAt >= d && e.incurredAt < nextD);
+    monthlySeries.push({
+      month: label,
+      invoiced: Math.round(monthFees.reduce((s, f) => s + (f.totalAmount || 0), 0)),
+      collected: Math.round(monthFees.reduce((s, f) => s + (f.amountPaid || 0), 0)),
+      expenses: Math.round(monthExps.reduce((s, e) => s + (e.amount || 0), 0)),
+    });
+  }
+
+  // Maintenance counts
+  const openMaintenance = maintenanceAllRaw.filter((m) => m.status === "PENDING" || m.status === "IN_PROGRESS");
+  const urgentMaintenanceCount = openMaintenance.filter((m) => m.priority === "HIGH" || m.priority === "URGENT").length;
+  const inProgressMaintenanceCount = openMaintenance.filter((m) => m.status === "IN_PROGRESS").length;
+  const completedMaintenanceThisMonth = maintenanceAllRaw.filter(
+    (m) => m.status === "COMPLETED" && m.resolvedDate && m.resolvedDate >= monthStart
+  ).length;
+
+  // Member name lookup for leases
+  const residentNameById = new Map<string, string>();
+  for (const r of residentsListRaw) {
+    const name = r.student
+      ? `${r.student.firstName} ${r.student.lastName}`.trim()
+      : r.consumer?.user?.name || r.consumer?.name || r.educator?.user?.name || r.memberId || "Tenant";
+    residentNameById.set(r.id, name);
+  }
+
+  // Recent Activity Timeline (real DB records)
+  const activityEvents: { id: string; type: string; description: string; status: string; date: Date }[] = [];
+  for (const l of leasesRaw.slice(0, 4)) {
+    const unit = roomMap.get(l.roomId)?.roomNumber || "Unit";
+    activityEvents.push({
+      id: `lease-${l.id}`,
+      type: "Lease",
+      description: `${l.leaseNumber} · Unit ${unit} (${currency} ${l.rentAmount.toLocaleString()})`,
+      status: l.status,
+      date: l.createdAt,
+    });
+  }
+  for (const f of feesRaw.filter((x) => (x.amountPaid || 0) > 0).slice(0, 4)) {
+    activityEvents.push({
+      id: `fee-${f.id}`,
+      type: "Rent Payment",
+      description: `${f.invoiceNumber} · ${currency} ${(f.amountPaid || 0).toLocaleString()} collected`,
+      status: f.status,
+      date: f.updatedAt || f.createdAt,
+    });
+  }
+  for (const m of maintenanceAllRaw.slice(0, 4)) {
+    activityEvents.push({
+      id: `maint-${m.id}`,
+      type: "Maintenance",
+      description: `${m.category} · Unit ${m.room?.roomNumber || "N/A"}`,
+      status: m.status,
+      date: m.createdAt,
+    });
+  }
+  activityEvents.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const rentalListingsCount = listingsRaw.filter((l) => String(l.type || "").toLowerCase().includes("rent")).length;
+  const saleListingsCount = listingsRaw.filter((l) => String(l.type || "").toLowerCase().includes("sale")).length;
 
   return {
+    currency,
+    companyName: company?.name || undefined,
     metrics: {
-      managedProperties: totalProperties,
-      totalBlocks,
-      totalUnits: unitsCount,
-      occupiedUnits: occupiedRooms,
+      managedProperties: listingsRaw.length,
+      totalBlocks: blocksRaw.length,
+      totalUnits,
+      occupiedUnits,
       vacantUnits,
       occupancyRate,
-      activeTenants: activeResidents,
-      openMaintenanceRequests: openMaintenance,
-      rentCollectedThisMonth: collectedRentAggregate._sum?.amount || 0,
+      rentalListingsCount,
+      saleListingsCount,
+      activeTenants: activeResidentsCount,
+      activeLeasesCount: activeLeases.length,
+      expiringIn30Days: expiring30.length,
+      expiringIn60Days: expiring60.length,
+      expiringIn90Days: expiring90.length,
+      expiredActiveLeases: expiredActiveLeases.length,
+      monthlyExpectedRent,
+      unitRentPotential,
+      invoicedThisMonth,
+      rentCollectedThisMonth,
+      outstandingBalance,
+      overdueBalance,
+      overdueCount,
+      depositsHeld,
+      maintenanceExpensesThisMonth,
+      operatingExpensesThisMonth,
+      totalExpensesThisMonth,
+      netRentalIncomeThisMonth,
+      openMaintenanceRequests: openMaintenance.length,
+      urgentMaintenanceCount,
+      inProgressMaintenanceCount,
+      completedMaintenanceThisMonth,
+      ownersCount,
+      scheduledInspectionsCount,
     },
-    maintenanceQueue: maintenanceListRaw.map((m) => ({
+    monthlySeries,
+    blocksSummary: blocksRaw.map((b) => {
+      const blockRoomIds = new Set(b.rooms.map((r) => r.id));
+      const blockCollected = feesRaw
+        .filter((f) => blockRoomIds.has(f.room?.id || ""))
+        .reduce((s, f) => s + (f.amountPaid || 0), 0);
+      const blockExpenses = expensesRaw
+        .filter((e) => e.blockId === b.id || (e.roomId && blockRoomIds.has(e.roomId)))
+        .reduce((s, e) => s + (e.amount || 0), 0);
+      return {
+        id: b.id,
+        name: b.name,
+        type: b.type,
+        totalUnits: b.rooms.length,
+        occupiedUnits: b.rooms.filter((r) => occupiedRoomIds.has(r.id)).length,
+        collectedRent: blockCollected,
+        expenses: blockExpenses,
+        netYield: blockCollected - blockExpenses,
+      };
+    }),
+    expiringLeases: [...expiring30, ...expiring60]
+      .sort((a, b) => a.endDate.getTime() - b.endDate.getTime())
+      .slice(0, 6)
+      .map((l) => ({
+        id: l.id,
+        leaseNumber: l.leaseNumber,
+        unit: roomMap.get(l.roomId)?.roomNumber || "N/A",
+        tenantName: residentNameById.get(l.hostelMemberId) || "Tenant",
+        rentAmount: l.rentAmount,
+        escalationRate: l.escalationRate || 0,
+        endDate: l.endDate.toISOString(),
+        daysLeft: Math.ceil((l.endDate.getTime() - now.getTime()) / 86400000),
+      })),
+    arrearsList: arrearsItems.slice(0, 6),
+    maintenanceQueue: maintenanceAllRaw.slice(0, 6).map((m) => ({
       id: m.id,
       title: m.category || "Facility Issue",
+      unit: m.room?.roomNumber || "N/A",
       description: m.description || "General maintenance report",
       priority: m.priority || "NORMAL",
       status: m.status || "PENDING",
       date: m.createdAt ? new Date(m.createdAt).toLocaleDateString() : "Recent",
     })),
-    recentTenants: residentsListRaw.map((r) => ({
-      id: r.id,
-      name: r.memberId || "Tenant",
-      phone: "On File",
-      email: "Confidential",
-      status: r.status,
+    recentTenants: residentsListRaw.map((r) => {
+      const name = r.student
+        ? `${r.student.firstName} ${r.student.lastName}`.trim()
+        : r.consumer?.user?.name || r.consumer?.name || r.educator?.user?.name || r.memberId || "Tenant";
+      const phone = r.student?.phone || r.consumer?.user?.phone || r.educator?.phone || "—";
+      const email = r.student?.user?.email || r.consumer?.user?.email || r.consumer?.email || r.educator?.user?.email || "—";
+      return {
+        id: r.id,
+        name,
+        phone,
+        email,
+        status: r.status,
+      };
+    }),
+    recentActivities: activityEvents.slice(0, 8).map((a) => ({
+      ...a,
+      date: new Date(a.date).toLocaleDateString(),
     })),
   };
 }

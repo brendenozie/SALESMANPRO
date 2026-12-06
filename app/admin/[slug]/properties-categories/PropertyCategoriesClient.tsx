@@ -79,23 +79,23 @@ export default function PropertyCategoriesClient({ companyId }: PropertyCategori
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-600 font-sans">Loading categories...</div>;
+    return <div className="p-8 text-center text-gray-600 dark:text-slate-400 font-sans">Loading categories...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 p-8 font-sans">
-      <div className="flex items-center space-x-2 text-gray-600 mb-4">
+    <div className="min-h-screen bg-gray-100 dark:bg-slate-800 p-8 font-sans">
+      <div className="flex items-center space-x-2 text-gray-600 dark:text-slate-400 mb-4">
         <HomeIcon className="h-5 w-5" />
         <span>Admin Dashboard</span>
         <span>/</span>
         <span>Real Estate</span>
         <span>/</span>
-        <span className="font-semibold text-gray-900">Categories</span>
+        <span className="font-semibold text-gray-900 dark:text-white">Categories</span>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-lg shadow p-6">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold text-gray-800">Property Categories</h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-slate-100">Property Categories</h1>
           <button
             onClick={handleAddCategory}
             className="flex items-center bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition duration-300 shadow-sm"
@@ -112,38 +112,38 @@ export default function PropertyCategoriesClient({ companyId }: PropertyCategori
         )}
 
         {categories.length === 0 ? (
-          <div className="text-center py-10 text-gray-500">
+          <div className="text-center py-10 text-gray-500 dark:text-slate-400">
             No categories found. Click "Add New Category" to get started.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                     Category Name
                   </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                     Description
                   </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                     Properties
                   </th>
-                  <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {categories.map((category) => (
                   <tr key={category.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                       {category.name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       {category.description || 'N/A'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       {category.propertyCount}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

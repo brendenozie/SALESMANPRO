@@ -35,6 +35,127 @@ export default function PropertyLeasesClient({
   const [inspections, setInspections] = useState<any[]>(initialInspections);
   const [showLeaseModal, setShowLeaseModal] = useState(false);
   const [showOwnerModal, setShowOwnerModal] = useState(false);
+  const [statementData, setStatementData] = useState<any>(null);
+  const [loadingStatement, setLoadingStatement] = useState(false);
+  const [settleTarget, setSettleTarget] = useState<any>(null);
+  const [settleForm, setSettleForm] = useState({
+    amountDeducted: '0',
+    amountRefunded: '0',
+    deductionReason: '',
+    refundReference: '',
+  });
+  const [inspectTarget, setInspectTarget] = useState<any>(null);
+  const [defectItems, setDefectItems] = useState<{ item: string; cost: string }[]>([]);
+  const [inspectNotes, setInspectNotes] = useState('');
+
+  const openInspectionModal = (insp: any) => {
+    setInspectTarget(insp);
+    const existingDefects = Array.isArray(insp.defects) ? insp.defects : [];
+    setDefectItems(
+      existingDefects.length > 0
+        ? existingDefects.map((d: any) => ({ item: String(d.item || ''), cost: String(d.cost || 0) }))
+        : [{ item: '', cost: '0' }]
+    );
+    setInspectNotes(insp.notes || '');
+  };
+
+  const handleSaveInspectionDefects = async (markCompleted = false) => {
+    if (!inspectTarget) return;
+    const cleanDefects = defectItems
+      .filter((d) => d.item.trim())
+      .map((d) => ({ item: d.item.trim(), cost: Number(d.cost) || 0 }));
+    const toastId = toast.loading('Saving inspection defects...');
+    try {
+      const res = await fetch(`/api/admin/property/inspections?companyId=${encodeURIComponent(companyId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: inspectTarget.id,
+          defects: cleanDefects,
+          notes: inspectNotes,
+          ...(markCompleted ? { status: 'COMPLETED' } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Failed to save inspection');
+      setInspections(inspections.map((x) => (x.id === inspectTarget.id ? json.data : x)));
+      setInspectTarget(json.data);
+      toast.success('Inspection saved!', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
+
+  const handleSettleDepositFromInspection = (insp: any, overrideDefects?: { item: string; cost: number }[]) => {
+    const linkedDeposit = deposits.find((d) => d.leaseId === insp.leaseId && (d.status === 'HELD' || d.status === 'PARTIALLY_REFUNDED'));
+    if (!linkedDeposit) {
+      toast.error('No held security deposit found for this lease.');
+      return;
+    }
+    const list = overrideDefects ?? (Array.isArray(insp.defects) ? insp.defects : []);
+    const totalDeduction = list.reduce((s: number, d: any) => s + (Number(d.cost) || 0), 0);
+    const held = Number(linkedDeposit.amountHeld || 0);
+    const cappedDeduction = Math.min(totalDeduction, held);
+    const remainingRefund = Math.max(0, held - cappedDeduction);
+    const reason = list
+      .filter((d: any) => d.item)
+      .map((d: any) => `${d.item} (${currency} ${Number(d.cost || 0).toLocaleString()})`)
+      .join(', ');
+
+    setInspectTarget(null);
+    setSettleTarget(linkedDeposit);
+    setSettleForm({
+      amountDeducted: String(cappedDeduction),
+      amountRefunded: String(remainingRefund),
+      deductionReason: reason || `Move-out inspection (${insp.type})`,
+      refundReference: '',
+    });
+  };
+
+  const handleViewStatement = async (ownerId: string, month?: string) => {
+    setLoadingStatement(true);
+    const toastId = toast.loading('Generating owner statement...');
+    try {
+      const mQuery = month ? `&month=${encodeURIComponent(month)}` : '';
+      const res = await fetch(
+        `/api/admin/property/owners/${encodeURIComponent(ownerId)}/statement?companyId=${encodeURIComponent(companyId)}${mQuery}`
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Failed to load statement');
+      setStatementData(json.data);
+      toast.dismiss(toastId);
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    } finally {
+      setLoadingStatement(false);
+    }
+  };
+
+  const handleSettleDepositSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settleTarget) return;
+    const toastId = toast.loading('Settling security deposit...');
+    try {
+      const res = await fetch(`/api/admin/property/deposits?companyId=${encodeURIComponent(companyId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: settleTarget.id,
+          amountDeducted: Number(settleForm.amountDeducted) || 0,
+          amountRefunded: Number(settleForm.amountRefunded) || 0,
+          deductionReason: settleForm.deductionReason || null,
+          refundReference: settleForm.refundReference || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Settlement failed');
+      setDeposits(deposits.map((x) => (x.id === settleTarget.id ? json.data : x)));
+      setSettleTarget(null);
+      toast.success('Deposit settled!', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
 
   const [leaseForm, setLeaseForm] = useState({
     roomId: rooms[0]?.id || '',
@@ -275,6 +396,15 @@ export default function PropertyLeasesClient({
                 <p className="text-xs font-semibold text-indigo-600">
                   Mgmt Fee: {owner.managementFeePercent}% · Payout: {owner.payoutMethod || 'N/A'}
                 </p>
+                <div className="pt-2 flex justify-end">
+                  <button
+                    onClick={() => handleViewStatement(owner.id)}
+                    disabled={loadingStatement}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition"
+                  >
+                    Generate Statement (PDF)
+                  </button>
+                </div>
               </div>
             ))}
             {owners.length === 0 && (
@@ -307,26 +437,43 @@ export default function PropertyLeasesClient({
                     <td className="p-4">{d.currency || currency} {Number(d.amountRefunded || 0).toLocaleString()}</td>
                     <td className="p-4 font-bold">{d.status}</td>
                     <td className="p-4 text-right">
-                      {d.status === 'HELD' && (
-                        <button
-                          onClick={async () => {
-                            const res = await fetch(`/api/admin/property/deposits?companyId=${encodeURIComponent(companyId)}`, {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ id: d.id, amountDeducted: 0, amountRefunded: d.amountHeld }),
-                            });
-                            const json = await res.json();
-                            if (res.ok && json.success) {
-                              setDeposits(deposits.map((x) => (x.id === d.id ? json.data : x)));
-                              toast.success('Deposit refunded!');
-                            } else {
-                              toast.error(json.message || 'Settlement failed');
-                            }
-                          }}
-                          className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold"
-                        >
-                          Refund Full
-                        </button>
+                      {(d.status === 'HELD' || d.status === 'PARTIALLY_REFUNDED') && (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              const remaining = Math.max(0, Number(d.amountHeld) - Number(d.amountDeducted || 0) - Number(d.amountRefunded || 0));
+                              setSettleTarget(d);
+                              setSettleForm({
+                                amountDeducted: String(d.amountDeducted || 0),
+                                amountRefunded: String(remaining),
+                                deductionReason: d.deductionReason || '',
+                                refundReference: d.refundReference || '',
+                              });
+                            }}
+                            className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold"
+                          >
+                            Settle / Deduct
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const res = await fetch(`/api/admin/property/deposits?companyId=${encodeURIComponent(companyId)}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: d.id, amountDeducted: 0, amountRefunded: d.amountHeld }),
+                              });
+                              const json = await res.json();
+                              if (res.ok && json.success) {
+                                setDeposits(deposits.map((x) => (x.id === d.id ? json.data : x)));
+                                toast.success('Deposit refunded!');
+                              } else {
+                                toast.error(json.message || 'Settlement failed');
+                              }
+                            }}
+                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                          >
+                            Refund Full
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -409,25 +556,41 @@ export default function PropertyLeasesClient({
                     <td className="p-4 text-xs">{new Date(insp.scheduledDate).toLocaleDateString()}</td>
                     <td className="p-4 font-bold">{insp.status}</td>
                     <td className="p-4 text-right">
-                      {insp.status === 'SCHEDULED' && (
+                      <div className="inline-flex items-center gap-2">
                         <button
-                          onClick={async () => {
-                            const res = await fetch(`/api/admin/property/inspections?companyId=${encodeURIComponent(companyId)}`, {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ id: insp.id, status: 'COMPLETED' }),
-                            });
-                            const json = await res.json();
-                            if (res.ok && json.success) {
-                              setInspections(inspections.map((x) => (x.id === insp.id ? json.data : x)));
-                              toast.success('Inspection marked completed!');
-                            }
-                          }}
-                          className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                          onClick={() => openInspectionModal(insp)}
+                          className="px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
                         >
-                          Mark Completed
+                          Checklist / Defects
                         </button>
-                      )}
+                        {insp.leaseId && deposits.some((d) => d.leaseId === insp.leaseId && d.status === 'HELD') && (
+                          <button
+                            onClick={() => handleSettleDepositFromInspection(insp)}
+                            className="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold"
+                          >
+                            Settle Deposit
+                          </button>
+                        )}
+                        {insp.status === 'SCHEDULED' && (
+                          <button
+                            onClick={async () => {
+                              const res = await fetch(`/api/admin/property/inspections?companyId=${encodeURIComponent(companyId)}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: insp.id, status: 'COMPLETED' }),
+                              });
+                              const json = await res.json();
+                              if (res.ok && json.success) {
+                                setInspections(inspections.map((x) => (x.id === insp.id ? json.data : x)));
+                                toast.success('Inspection marked completed!');
+                              }
+                            }}
+                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                          >
+                            Mark Completed
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -579,6 +742,233 @@ export default function PropertyLeasesClient({
                 <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">
                   Save Landlord
                 </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Owner Monthly Statement Printable Modal */}
+        {statementData && (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 space-y-5 border border-slate-200 dark:border-slate-800 shadow-2xl">
+              <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">{statementData.companyName}</p>
+                  <h2 className="text-xl font-extrabold">Owner Income Statement · {statementData.periodLabel}</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {statementData.owner.name} ({statementData.owner.ownerType}) · Payout: {statementData.owner.payoutMethod || 'N/A'} {statementData.owner.payoutAccount || ''}
+                  </p>
+                </div>
+                <div className="flex gap-2 print:hidden">
+                  <button
+                    onClick={() => window.print()}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold"
+                  >
+                    Print / Save PDF
+                  </button>
+                  <button
+                    onClick={() => setStatementData(null)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <p className="text-xs text-slate-500">Gross Collected</p>
+                  <p className="font-bold">{statementData.currency} {statementData.summary.grossCollected.toLocaleString()}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <p className="text-xs text-slate-500">Mgmt Fee ({statementData.owner.managementFeePercent}%)</p>
+                  <p className="font-bold text-rose-600">-{statementData.currency} {statementData.summary.managementFeeAmount.toLocaleString()}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <p className="text-xs text-slate-500">Approved Expenses</p>
+                  <p className="font-bold text-rose-600">-{statementData.currency} {statementData.summary.totalExpenses.toLocaleString()}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">Net Payout Due</p>
+                  <p className="font-extrabold text-emerald-700 dark:text-emerald-300">{statementData.currency} {statementData.summary.netPayoutDue.toLocaleString()}</p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase text-slate-500">Rent Collections ({statementData.rentLines.length})</h3>
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-xs">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-50 dark:bg-slate-800/50">
+                      <tr><th className="p-2.5">Invoice</th><th className="p-2.5">Unit</th><th className="p-2.5">Invoiced</th><th className="p-2.5">Collected</th><th className="p-2.5">Status</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {statementData.rentLines.map((l: any) => (
+                        <tr key={l.id}><td className="p-2.5 font-semibold">{l.invoiceNumber}</td><td className="p-2.5">{l.unit}</td><td className="p-2.5">{statementData.currency} {l.invoiced.toLocaleString()}</td><td className="p-2.5 font-bold">{statementData.currency} {l.collected.toLocaleString()}</td><td className="p-2.5">{l.status}</td></tr>
+                      ))}
+                      {statementData.rentLines.length === 0 && (
+                        <tr><td colSpan={5} className="p-3 text-center text-slate-400">No rent invoices in this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {statementData.expenseLines.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-slate-500">Deducted Expenses ({statementData.expenseLines.length})</h3>
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-xs">
+                    <table className="w-full text-left">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50">
+                        <tr><th className="p-2.5">Category</th><th className="p-2.5">Description</th><th className="p-2.5 text-right">Amount</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {statementData.expenseLines.map((e: any) => (
+                          <tr key={e.id}><td className="p-2.5 font-semibold">{e.category}</td><td className="p-2.5">{e.description}</td><td className="p-2.5 text-right font-bold">{statementData.currency} {e.amount.toLocaleString()}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Inspection Defect & Cost Checklist Modal */}
+        {inspectTarget && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
+              <h2 className="text-lg font-bold">
+                Inspection Checklist &amp; Defects ({inspectTarget.type})
+              </h2>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {defectItems.map((d, idx) => (
+                  <div key={idx} className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Defect / Repair item"
+                      value={d.item}
+                      onChange={(e) => {
+                        const next = [...defectItems];
+                        next[idx] = { ...next[idx], item: e.target.value };
+                        setDefectItems(next);
+                      }}
+                      className="col-span-2 p-2 rounded-xl border dark:bg-slate-800 text-sm"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Cost"
+                      value={d.cost}
+                      onChange={(e) => {
+                        const next = [...defectItems];
+                        next[idx] = { ...next[idx], cost: e.target.value };
+                        setDefectItems(next);
+                      }}
+                      className="p-2 rounded-xl border dark:bg-slate-800 text-sm"
+                    />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDefectItems([...defectItems, { item: '', cost: '0' }])}
+                className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                + Add Defect Item
+              </button>
+              <textarea
+                rows={2}
+                placeholder="Inspector notes..."
+                value={inspectNotes}
+                onChange={(e) => setInspectNotes(e.target.value)}
+                className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
+              />
+              <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
+                {inspectTarget.leaseId ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSettleDepositFromInspection(
+                        inspectTarget,
+                        defectItems
+                          .filter((x) => x.item.trim())
+                          .map((x) => ({ item: x.item.trim(), cost: Number(x.cost) || 0 }))
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold"
+                  >
+                    Settle Deposit from Inspection
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setInspectTarget(null)}
+                    className="px-4 py-2 rounded-xl border text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveInspectionDefects(true)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
+                  >
+                    Save &amp; Complete
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Deposit Settlement / Deduction Modal */}
+        {settleTarget && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <form onSubmit={handleSettleDepositSubmit} className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 dark:border-slate-800">
+              <h2 className="text-lg font-bold">Settle Security Deposit ({settleTarget.lease?.leaseNumber || 'Lease'})</h2>
+              <p className="text-xs text-slate-500">Amount Held: {settleTarget.currency || currency} {Number(settleTarget.amountHeld).toLocaleString()}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-500">Deducted (Damages/Arrears)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settleForm.amountDeducted}
+                    onChange={(e) => setSettleForm({ ...settleForm, amountDeducted: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-500">Refunded to Tenant</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settleForm.amountRefunded}
+                    onChange={(e) => setSettleForm({ ...settleForm, amountRefunded: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm mt-1"
+                  />
+                </div>
+              </div>
+              <input
+                type="text"
+                placeholder="Deduction reason (e.g., Move-out inspection repairs)"
+                value={settleForm.deductionReason}
+                onChange={(e) => setSettleForm({ ...settleForm, deductionReason: e.target.value })}
+                className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Refund reference (e.g., M-Pesa / Bank ref)"
+                value={settleForm.refundReference}
+                onChange={(e) => setSettleForm({ ...settleForm, refundReference: e.target.value })}
+                className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setSettleTarget(null)} className="px-4 py-2 rounded-xl border text-sm font-bold">Cancel</button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Confirm Settlement</button>
               </div>
             </form>
           </div>

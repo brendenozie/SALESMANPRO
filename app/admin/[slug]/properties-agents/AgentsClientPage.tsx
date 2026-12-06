@@ -70,12 +70,12 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children }) => {
       onClick={onClose}
     >
       <div
-        className="relative bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto transform transition-all sm:w-full sm:max-w-xl"
+        className="relative bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto transform transition-all sm:w-full sm:max-w-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition"
+          className="absolute top-4 right-4 text-gray-500 dark:text-slate-400 hover:text-gray-800 transition"
           aria-label="Close modal"
         >
           <XMarkIcon className="h-7 w-7" />
@@ -97,16 +97,16 @@ interface DeleteConfirmationModalProps {
 
 const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpen, onClose, onConfirm, agentName, isSubmitting }) => (
   <Modal isOpen={isOpen} onClose={onClose}>
-    <div className="bg-white rounded-xl shadow-2xl p-8 max-w-md mx-auto text-center border border-gray-200">
+    <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl p-8 max-w-md mx-auto text-center border border-gray-200 dark:border-slate-800">
       <ExclamationTriangleIcon className="h-20 w-20 text-red-500 mx-auto mb-6 animate-pulse" />
-      <h2 className="text-3xl font-bold text-gray-800 mb-4">Confirm Deletion</h2>
-      <p className="text-lg text-gray-600 mb-7">
+      <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100 mb-4">Confirm Deletion</h2>
+      <p className="text-lg text-gray-600 dark:text-slate-400 mb-7">
         Are you sure you want to delete <span className="font-bold text-red-600">"{agentName}"</span>?
       </p>
       <div className="flex justify-center space-x-4">
         <button
           onClick={onClose}
-          className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
+          className="px-6 py-3 bg-gray-200 text-gray-800 dark:text-slate-100 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
           disabled={isSubmitting}
         >
           Cancel
@@ -141,7 +141,7 @@ const AgentProfileCard: React.FC<AgentProfileCardProps> = ({ agent, adminSlug, o
   }, [agent.joinedAt]);
 
   return (
-    <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex flex-col h-full hover:shadow-xl transition-shadow duration-300">
+    <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-gray-200 dark:border-slate-800 p-6 flex flex-col h-full hover:shadow-xl transition-shadow duration-300">
       <div className="flex items-start mb-4">
         <div className="flex-shrink-0 mr-4">
           <Image
@@ -154,11 +154,11 @@ const AgentProfileCard: React.FC<AgentProfileCardProps> = ({ agent, adminSlug, o
           />
         </div>
         <div className="flex-grow">
-          <h3 className="text-2xl font-bold text-gray-900 leading-tight">{agent.name}</h3>
-          <p className="text-xs text-gray-500 flex items-center mt-1">
+          <h3 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">{agent.name}</h3>
+          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center mt-1">
             <EnvelopeIcon className="h-4 w-4 mr-1" /> {agent.email}
           </p>
-          <p className="text-sm text-gray-500 flex items-center mt-0.5">
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex items-center mt-0.5">
             <PhoneIcon className="h-4 w-4 mr-1" /> {agent.phone}
           </p>
           <span className={`inline-flex items-center px-3 py-1 mt-2 rounded-full text-xs font-semibold ${agent.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
@@ -168,31 +168,31 @@ const AgentProfileCard: React.FC<AgentProfileCardProps> = ({ agent, adminSlug, o
         </div>
       </div>
 
-      <p className="text-gray-700 text-sm mb-4 line-clamp-3">{agent.bio}</p>
+      <p className="text-gray-700 dark:text-slate-300 text-sm mb-4 line-clamp-3">{agent.bio}</p>
 
       <div className="mb-4">
-        <div className="flex items-center text-gray-600 text-sm mb-1">
+        <div className="flex items-center text-gray-600 dark:text-slate-400 text-sm mb-1">
           <BriefcaseIcon className="h-4 w-4 mr-2" />
           <span className="font-semibold">Specialties:</span> {agent.specialties.join(', ') || 'N/A'}
         </div>
-        <div className="flex items-center text-gray-600 text-sm">
+        <div className="flex items-center text-gray-600 dark:text-slate-400 text-sm">
           <MapPinIcon className="h-4 w-4 mr-2" />
           <span className="font-semibold">Regions:</span> {agent.regions.join(', ') || 'N/A'}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-y-2 gap-x-4 mb-4 text-sm bg-gray-50 p-3 rounded-lg border border-gray-100">
+      <div className="grid grid-cols-2 gap-y-2 gap-x-4 mb-4 text-sm bg-gray-50 dark:bg-slate-950 p-3 rounded-lg border border-gray-100 dark:border-slate-800">
         <div className="flex flex-col">
-          <span className="text-gray-500 font-medium">Total Listings:</span>
+          <span className="text-gray-500 dark:text-slate-400 font-medium">Total Listings:</span>
           <span className="text-indigo-600 text-lg font-bold">{agent.totalListings}</span>
         </div>
         <div className="flex flex-col">
-          <span className="text-gray-500 font-medium">Closed Deals:</span>
+          <span className="text-gray-500 dark:text-slate-400 font-medium">Closed Deals:</span>
           <span className="text-green-600 text-lg font-bold">{agent.closedDeals}</span>
         </div>
       </div>
 
-      <div className="mt-auto flex justify-end space-x-3 pt-4 border-t border-gray-100">
+      <div className="mt-auto flex justify-end space-x-3 pt-4 border-t border-gray-100 dark:border-slate-800">
         {/* You can keep this link if you still want a dedicated view page */}
         {/* <Link
           href={`/admin/${adminSlug}/agents/${agent.id}`}
@@ -298,14 +298,14 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-xl mx-auto border border-gray-200">
-        <h2 className="text-3xl font-bold text-gray-900 mb-6 text-center">
+      <div className="bg-white dark:bg-slate-900 p-8 rounded-xl shadow-2xl w-full max-w-xl mx-auto border border-gray-200 dark:border-slate-800">
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 text-center">
           {agent ? "Edit Agent Profile" : "Add New Agent"}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Name */}
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">Agent Name</label>
+            <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Agent Name</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <UserCircleIcon className="h-5 w-5 text-gray-400" />
@@ -317,7 +317,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.name || ""}
                 onChange={handleChange}
                 placeholder="John Doe"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -325,7 +325,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
 
           {/* Email */}
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Email Address</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <AtSymbolIcon className="h-5 w-5 text-gray-400" />
@@ -337,7 +337,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.email || ""}
                 onChange={handleChange}
                 placeholder="john.doe@example.com"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -345,7 +345,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
 
           {/* Phone Number */}
           <div>
-            <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+            <label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Phone Number</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <DevicePhoneMobileIcon className="h-5 w-5 text-gray-400" />
@@ -357,7 +357,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.phone || ""}
                 onChange={handleChange}
                 placeholder="+2547XXXXXXXX"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -365,7 +365,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
 
           {/* Profile Image URL */}
           <div>
-            <label htmlFor="profileImageUrl" className="block text-sm font-medium text-gray-700 mb-1">Profile Image URL (Optional)</label>
+            <label htmlFor="profileImageUrl" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Profile Image URL (Optional)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <UserCircleIcon className="h-5 w-5 text-gray-400" />
@@ -377,14 +377,14 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.profileImageUrl || ""}
                 onChange={handleChange}
                 placeholder="https://example.com/profile.jpg"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
           </div>
 
           {/* Bio */}
           <div>
-            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">Bio</label>
+            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Bio</label>
             <div className="relative">
               <div className="absolute top-3 left-3 flex items-center pointer-events-none">
                 <BookOpenIcon className="h-5 w-5 text-gray-400" />
@@ -396,7 +396,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 onChange={handleChange}
                 placeholder="Brief description of the agent's experience and focus areas..."
                 rows={4}
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               ></textarea>
             </div>
@@ -404,7 +404,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
 
           {/* Specialties (comma-separated) */}
           <div>
-            <label htmlFor="specialties" className="block text-sm font-medium text-gray-700 mb-1">Specialties (comma-separated)</label>
+            <label htmlFor="specialties" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Specialties (comma-separated)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <TagIcon className="h-5 w-5 text-gray-400" />
@@ -416,15 +416,15 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.specialties?.join(', ') || ""}
                 onChange={(e) => handleArrayChange(e, 'specialties')}
                 placeholder="e.g., Residential, Commercial, Land"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">Separate multiple specialties with commas.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Separate multiple specialties with commas.</p>
           </div>
 
           {/* Regions (comma-separated) */}
           <div>
-            <label htmlFor="regions" className="block text-sm font-medium text-gray-700 mb-1">Regions (comma-separated)</label>
+            <label htmlFor="regions" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Regions (comma-separated)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <GlobeAltIcon className="h-5 w-5 text-gray-400" />
@@ -436,10 +436,10 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
                 value={formData.regions?.join(', ') || ""}
                 onChange={(e) => handleArrayChange(e, 'regions')}
                 placeholder="e.g., Kilimani, Karen, CBD"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">Separate multiple regions with commas.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Separate multiple regions with commas.</p>
           </div>
 
           {/* Is Active Checkbox */}
@@ -450,9 +450,9 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
               name="isActive"
               checked={formData.isActive ?? true} // Default to true if undefined
               onChange={handleChange}
-              className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+              className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 dark:border-slate-700 rounded"
             />
-            <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
+            <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900 dark:text-white">
               Agent is Active
             </label>
           </div>
@@ -461,7 +461,7 @@ const AddEditAgentModal: React.FC<AddEditAgentModalProps> = ({ isOpen, onClose, 
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
+              className="px-6 py-3 bg-gray-200 text-gray-800 dark:text-slate-100 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
               disabled={isSubmitting}
             >
               Cancel
@@ -678,8 +678,8 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
       )}
 
       {/* Search and Filters (Client-side interaction) */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-8">
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">Filter Agents</h2>
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6 mb-8">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-slate-100 mb-4">Filter Agents</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -690,7 +690,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
               placeholder="Search by name, email, specialty, region..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm shadow-sm"
+              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-900 placeholder-gray-500 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm shadow-sm"
             />
           </div>
           <div>
@@ -699,7 +699,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
               id="status-filter"
               value={filterActive}
               onChange={(e) => setFilterActive(e.target.value)}
-              className="block w-full py-2.5 px-3 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2.5 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Statuses</option>
               <option value="true">Active</option>
@@ -711,10 +711,10 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
 
       {/* Agents List/Grid (Client-side rendering of filtered state) */}
       <section>
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 border-b border-gray-200 pb-3">Agent Directory</h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 border-b border-gray-200 dark:border-slate-800 pb-3">Agent Directory</h2>
         {filteredAgents.length === 0 ? (
-          <div className="bg-white p-16 rounded-xl shadow-md text-center border border-gray-200">
-            <p className="text-2xl text-gray-500 font-semibold">No agents found matching your criteria. 😞</p>
+          <div className="bg-white dark:bg-slate-900 p-16 rounded-xl shadow-md text-center border border-gray-200 dark:border-slate-800">
+            <p className="text-2xl text-gray-500 dark:text-slate-400 font-semibold">No agents found matching your criteria. 😞</p>
             {(searchTerm || filterActive !== 'All') && (
               <button
                 onClick={() => { setSearchTerm(''); setFilterActive('All'); }}

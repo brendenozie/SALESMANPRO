@@ -40,7 +40,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-xl p-4">
-      <div className="bg-[#0A0C10] border border-slate-800 w-full max-w-xl rounded-[3rem] p-10 shadow-2xl relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-xl rounded-[3rem] p-10 shadow-2xl relative overflow-hidden">
         {/* Decorative background glow */}
         <div className="absolute -top-24 -right-24 h-48 w-48 bg-orange-500/10 blur-[80px] rounded-full" />
         
@@ -52,7 +52,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
           <div className="h-12 w-12 bg-orange-500/10 rounded-2xl flex items-center justify-center text-orange-500 mb-4">
             <WrenchScrewdriverIcon className="h-6 w-6" />
           </div>
-          <h2 className="text-3xl font-black text-white italic">Log <span className="text-orange-500">Service.</span></h2>
+          <h2 className="text-3xl font-black text-slate-900 dark:text-white italic">Log <span className="text-orange-500">Service.</span></h2>
           <p className="text-sm text-slate-500 font-medium">Manually filing an issue reported via offline channels.</p>
         </header>
 
@@ -62,7 +62,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Location / Room</label>
               <select 
                 required
-                className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
                 onChange={(e) => setFormData({...formData, roomId: e.target.value})}
               >
                 <option value="">Select Room...</option>
@@ -74,7 +74,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
             <div className="space-y-2">
               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Category</label>
               <select 
-                className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
                 onChange={(e) => setFormData({...formData, category: e.target.value})}
               >
                 <option value="PLUMBING">Plumbing</option>
@@ -96,7 +96,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
                   className={`py-3 rounded-xl text-[10px] font-black transition-all border ${
                     formData.priority === p 
                     ? 'bg-orange-600 border-orange-500 text-white' 
-                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:border-slate-600'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-600'
                   }`}
                 > {p} </button>
               ))}
@@ -109,7 +109,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
               required
               rows={3}
               placeholder="Describe the leak, broken item, or electrical fault..."
-              className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none resize-none"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none resize-none"
               onChange={(e) => setFormData({...formData, description: e.target.value})}
             />
           </div>

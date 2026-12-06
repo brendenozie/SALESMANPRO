@@ -114,7 +114,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
   const totalAvailableBeds = rooms.reduce((acc: number, r: any) => acc + (r.capacity - r.occupancy), 0);
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-6 lg:p-12 font-sans selection:bg-indigo-500/30">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-6 lg:p-12 font-sans selection:bg-indigo-500/30">
       <Toaster position="bottom-right" toastOptions={{ style: { background: '#0F172A', color: '#fff', border: '1px solid #1E293B' }}} />
       
       <div className="max-w-7xl mx-auto h-[85vh] flex flex-col">
@@ -125,7 +125,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
               <span className="h-1 w-10 bg-indigo-500 rounded-full" />
               <span className="text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Deployment Logic</span>
             </div>
-            <h1 className="text-5xl font-black text-white tracking-tighter">
+            <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">
               Room <span className="text-slate-500">Assignments.</span>
             </h1>
           </div>
@@ -142,7 +142,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                 </button>
               )}
 
-              <div className="px-6 py-3 bg-slate-900/50 border border-slate-800 rounded-2xl flex items-center gap-4 backdrop-blur-md">
+              <div className="px-6 py-3 bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center gap-4 backdrop-blur-md">
                 <div className="relative flex items-center justify-center">
                   <div className="h-3 w-3 rounded-full bg-emerald-500 animate-ping absolute" />
                   <div className="h-2 w-2 rounded-full bg-emerald-500 relative" />
@@ -154,20 +154,20 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
 
         <div className="flex-grow grid grid-cols-12 gap-8 overflow-hidden">
           {/* Left Side: Unassigned Residents */}
-          <section className="col-span-12 lg:col-span-4 bg-slate-900/30 border border-slate-800 rounded-[3rem] flex flex-col overflow-hidden backdrop-blur-sm">
-            <div className="p-8 border-b border-slate-800 flex items-center justify-between">
+          <section className="col-span-12 lg:col-span-4 bg-slate-900/30 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden backdrop-blur-sm">
+            <div className="p-8 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-400">
                   <InboxArrowDownIcon className="h-5 w-5" />
                 </div>
-                <h3 className="font-black text-white text-sm uppercase tracking-tight">Pending Residents</h3>
+                <h3 className="font-black text-slate-900 dark:text-white text-sm uppercase tracking-tight">Pending Residents</h3>
               </div>
               <span className="bg-indigo-600 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-lg shadow-indigo-500/20">
                 {unassigned.length}
               </span>
             </div>
 
-            <div className="px-8 py-4 border-b border-slate-800 bg-black/20">
+            <div className="px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-black/20">
                 <div className="relative group">
                   <MagnifyingGlassIcon className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
                   <input 
@@ -191,7 +191,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                   className={`w-full text-left p-5 border rounded-[2rem] transition-all duration-300 relative overflow-hidden group ${
                     selectedStudent?.id === resident.id 
                     ? 'bg-indigo-600 border-indigo-400 shadow-xl shadow-indigo-500/20 scale-[1.02]' 
-                    : 'bg-slate-800/20 border-slate-800 hover:border-indigo-500/40'
+                    : 'bg-slate-800/20 border-slate-200 dark:border-slate-800 hover:border-indigo-500/40'
                   }`}
                 >
                   <div className="flex justify-between items-center relative z-10">
@@ -214,7 +214,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
           </section>
 
           {/* Right Side: Room Grid */}
-          <section className="col-span-12 lg:col-span-8 bg-slate-900/10 border border-slate-800 rounded-[3rem] flex flex-col overflow-hidden">
+          <section className="col-span-12 lg:col-span-8 bg-slate-900/10 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden">
             <div className="flex-grow overflow-y-auto p-10 grid grid-cols-1 md:grid-cols-2 gap-8 custom-scrollbar">
               {rooms.map((room: any) => {
                 const isFull = room.occupancy >= room.capacity;
@@ -223,16 +223,16 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                 return (
                   <div 
                     key={room.id} 
-                    className={`group/room bg-slate-900/40 border-[1px] rounded-[2.5rem] p-8 transition-all duration-500 relative ${
+                    className={`group/room bg-white dark:bg-slate-900/60 border-[1px] rounded-[2.5rem] p-8 transition-all duration-500 relative ${
                       isActiveAction 
                       ? 'border-indigo-500/30 cursor-pointer hover:bg-indigo-500/5 hover:border-indigo-500 hover:shadow-2xl' 
-                      : 'border-slate-800 shadow-inner'
+                      : 'border-slate-200 dark:border-slate-800 shadow-inner'
                     }`}
                     onClick={() => isActiveAction && handleTransferOrAssign(room)}
                   >
                     <div className="flex justify-between items-start mb-8">
                       <div>
-                        <h4 className="text-3xl font-black text-white italic tracking-tighter group-hover/room:text-indigo-400 transition-colors">
+                        <h4 className="text-3xl font-black text-slate-900 dark:text-white italic tracking-tighter group-hover/room:text-indigo-400 transition-colors">
                           {room.roomNumber}
                         </h4>
                         <div className="flex items-center gap-2 mt-1">
@@ -277,7 +277,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
 
                       {/* Ghost Slots */}
                       {Array.from({ length: room.capacity - room.occupancy }).map((_, i) => (
-                        <div key={i} className={`p-4 rounded-2xl border border-dashed flex items-center justify-between transition-colors ${isActiveAction ? 'border-indigo-500/40 bg-indigo-500/5' : 'border-slate-800'}`}>
+                        <div key={i} className={`p-4 rounded-2xl border border-dashed flex items-center justify-between transition-colors ${isActiveAction ? 'border-indigo-500/40 bg-indigo-500/5' : 'border-slate-200 dark:border-slate-800'}`}>
                           <span className={`text-[10px] font-black uppercase tracking-widest italic ${isActiveAction ? 'text-indigo-400 animate-pulse' : 'text-slate-700'}`}>
                             {transferSource ? "Transfer Here" : selectedStudent ? "Deploy Here" : "Vacant Slot"}
                           </span>

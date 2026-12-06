@@ -59,7 +59,7 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: any) => {
   };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
@@ -68,7 +68,7 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: any) => {
               <span className="h-1 w-10 bg-orange-500 rounded-full" />
               <span className="text-orange-500 text-[10px] font-black uppercase tracking-[0.2em]">Facility Upkeep</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Service <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-500">Tickets.</span>
             </h1>
           </div>
@@ -87,7 +87,7 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: any) => {
               key={tab}
               onClick={() => setFilter(tab.toLowerCase())}
               className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
-                filter === tab.toLowerCase() ? 'bg-white text-black border-white' : 'bg-slate-900/50 text-slate-500 border-slate-800'
+                filter === tab.toLowerCase() ? 'bg-white text-black border-white' : 'bg-slate-900/50 text-slate-500 border-slate-200 dark:border-slate-800'
               }`}
             > {tab} </button>
           ))}
@@ -96,7 +96,7 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: any) => {
         {/* Ticket List */}
         <div className="space-y-4">
           {filteredTickets.map((tkt: any) => (
-            <div key={tkt.dbId} className="group bg-slate-900/20 border border-slate-800 rounded-[2.5rem] p-6 border-l-4 transition-all hover:bg-slate-900/40" 
+            <div key={tkt.dbId} className="group bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-6 border-l-4 transition-all hover:bg-white dark:bg-slate-900/60" 
                 style={{ borderLeftColor: tkt.priority === 'HIGH' ? '#ef4444' : tkt.priority === 'MEDIUM' ? '#f59e0b' : '#3b82f6' }}>
               <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
                 <div className="flex items-center gap-6 w-full lg:w-1/2">
@@ -109,7 +109,7 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: any) => {
                       <span className="h-1 w-1 bg-slate-700 rounded-full" />
                       <span className="text-[10px] font-black text-orange-500 uppercase tracking-widest">Room {tkt.room}</span>
                     </div>
-                    <h4 className="text-lg font-bold text-white leading-tight">{tkt.issue}</h4>
+                    <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-tight">{tkt.issue}</h4>
                     <p className="text-[10px] text-slate-500 font-medium mt-1 uppercase tracking-wider">Reported by {tkt.reportedBy.name}</p>
                   </div>
                 </div>

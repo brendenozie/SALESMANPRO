@@ -116,6 +116,13 @@ async function createLease(req: Request, context: HandlerContext) {
       },
     });
 
+    if (status === "ACTIVE" || status === "EXPIRING_SOON") {
+      await tx.hostelRoom.update({
+        where: { id: roomId },
+        data: { isAvailable: false },
+      });
+    }
+
     if (Number(depositAmount) > 0) {
       await tx.propertyDeposit.create({
         data: {

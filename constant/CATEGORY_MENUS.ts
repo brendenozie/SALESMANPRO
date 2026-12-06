@@ -7290,7 +7290,7 @@ export const getCategoryMenus = (
         icon: CubeIcon,
       },
       {
-        label: "Media Library",
+        label: "Property Media",
         href: `/admin/${adminSlug}/properties-media`,
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
@@ -7448,17 +7448,22 @@ export const getCategoryMenus = (
             minTier: "Ghuba Growth",
           },
           {
-            label: "Rooms",
+            label: "Rooms & Units",
             href: `/admin/${adminSlug}/property-rooms`,
             minTier: "Ghuba Growth",
           },
           {
-            label: "Residents",
+            label: "Tenants & Residents",
             href: `/admin/${adminSlug}/property-residents`,
             minTier: "Ghuba Growth",
           },
           {
-            label: "Room Assignments",
+            label: "Leases, Owners & Deposits",
+            href: `/admin/${adminSlug}/property-leases`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Unit Assignments",
             href: `/admin/${adminSlug}/property-room-assignments`,
             minTier: "Ghuba Growth",
           },
@@ -7473,7 +7478,7 @@ export const getCategoryMenus = (
             minTier: "Ghuba Growth",
           },
           {
-            label: "Fee Management",
+            label: "Rent & Fee Ledger",
             href: `/admin/${adminSlug}/property-fee-management`,
             minTier: "Ghuba Growth",
           },
@@ -7484,7 +7489,7 @@ export const getCategoryMenus = (
             minTier: "Ghuba Growth",
           },
           {
-            label: "Reports",
+            label: "Operations Reports",
             href: `/admin/${adminSlug}/property-reports`,
             minTier: "Ghuba Growth",
           },

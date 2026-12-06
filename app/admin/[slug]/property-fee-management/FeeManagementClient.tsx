@@ -93,6 +93,32 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
     }
   };
 
+  // Send 1-Click M-Pesa / Checkout Payment Link
+  const handleSendPaymentLink = async (feeId: string) => {
+    setIsProcessing(true);
+    const toastId = toast.loading("Generating & sending payment link...");
+    try {
+      const res = await fetch(`/api/admin/property/fees/${feeId}/send-payment-link`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to send payment link");
+      if (json.data?.paymentLink && navigator?.clipboard) {
+        await navigator.clipboard.writeText(json.data.paymentLink).catch(() => {});
+      }
+      toast.success(
+        json.data?.emailSent || json.data?.smsSent
+          ? "Payment link sent to tenant & copied to clipboard!"
+          : "Payment link copied to clipboard!",
+        { id: toastId }
+      );
+    } catch (error: any) {
+      toast.error(error.message, { id: toastId });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   // Collect Payment (Existing logic)
   const handleCollectPayment = async (feeId: string, currentTotal: number) => {
     const inputAmount = window.prompt(`Enter amount received for this invoice (Total: $${currentTotal}):`);
@@ -129,7 +155,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
   };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       
       <div className="max-w-7xl mx-auto relative">
@@ -140,13 +166,13 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
               <span className="h-1 w-10 bg-emerald-500 rounded-full" />
               <span className="text-emerald-400 text-[10px] font-black uppercase tracking-[0.2em]">Financial Operations</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Fee <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">Ledger.</span>
             </h1>
           </div>
 
           <div className="flex gap-3">
-            <button className="px-6 py-3 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all font-bold text-xs flex items-center gap-2">
+            <button className="px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all font-bold text-xs flex items-center gap-2">
               <DocumentTextIcon className="h-4 w-4" />
               Monthly Audit
             </button>
@@ -162,18 +188,18 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
 
         {/* Revenue Analytics (Unchanged) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2.5rem]">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem]">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Expected Revenue</p>
-            <h3 className="text-3xl font-black text-white mt-1">${analytics?.expectedRevenue?.toFixed(2) || '0.00'}</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">${analytics?.expectedRevenue?.toFixed(2) || '0.00'}</h3>
           </div>
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2.5rem] relative overflow-hidden group">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem] relative overflow-hidden group">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Outstanding</p>
             <h3 className="text-3xl font-black text-rose-500 mt-1">$3,420.15</h3>
             <p className="mt-4 text-[10px] text-slate-500 font-medium">From 12 Residents</p>
           </div>
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2.5rem] relative overflow-hidden group">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem] relative overflow-hidden group">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Collection Rate</p>
-            <h3 className="text-3xl font-black text-white mt-1">92.4%</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">92.4%</h3>
             <div className="mt-4 h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
               <div className="h-full bg-emerald-500 w-[92%]" />
             </div>
@@ -181,9 +207,9 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
         </div>
 
         {/* Invoices List */}
-        <div className="bg-slate-900/20 border border-slate-800 rounded-[2.5rem] overflow-hidden">
-          <div className="p-6 border-b border-slate-800/50 flex justify-between items-center bg-slate-900/50">
-            <h3 className="text-sm font-bold text-white uppercase tracking-widest flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] overflow-hidden">
+          <div className="p-6 border-b border-slate-200 dark:border-slate-800/50 flex justify-between items-center bg-slate-900/50">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-widest flex items-center gap-2">
               <BanknotesIcon className="h-5 w-5 text-emerald-400" />
               Resident Invoices
             </h3>
@@ -195,7 +221,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b border-slate-800/50">
+                <tr className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b border-slate-200 dark:border-slate-800/50">
                   <th className="p-6">Resident / Invoice</th>
                   <th className="p-6">Hostel Rent</th>
                   <th className="p-6">Mess Bill</th>
@@ -234,13 +260,24 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                       </span>
                     </td>
                     <td className="p-6 text-right">
-                      <button 
-                        onClick={() => handleCollectPayment(inv.id, inv.totalAmount)}
-                        disabled={isProcessing || inv.status === 'PAID'}
-                        className="p-2 text-slate-600 hover:text-emerald-400 transition-colors disabled:opacity-50"
-                      >
-                        <ArrowUpRightIcon className="h-5 w-5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleSendPaymentLink(inv.id)}
+                          disabled={isProcessing || inv.status === 'PAID'}
+                          title="Send 1-click M-Pesa / Card payment link to tenant"
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition-colors disabled:opacity-40"
+                        >
+                          Pay Link
+                        </button>
+                        <button 
+                          onClick={() => handleCollectPayment(inv.id, inv.totalAmount)}
+                          disabled={isProcessing || inv.status === 'PAID'}
+                          title="Record manual payment"
+                          className="p-2 text-slate-600 dark:text-slate-400 hover:text-emerald-500 transition-colors disabled:opacity-50"
+                        >
+                          <ArrowUpRightIcon className="h-5 w-5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -253,7 +290,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
       {/* --- CREATE INVOICE MODAL --- */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm transition-opacity">
-          <div className="bg-[#0A0D14] border border-slate-800 w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl relative">
+          <div className="bg-[#0A0D14] border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl relative">
             <button 
               onClick={() => setIsModalOpen(false)}
               className="absolute top-8 right-8 text-slate-500 hover:text-white transition-colors"
@@ -261,7 +298,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
               <XMarkIcon className="h-6 w-6" />
             </button>
             
-            <h2 className="text-2xl font-bold text-white mb-6">Generate Invoice</h2>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Generate Invoice</h2>
             
             <form onSubmit={handleCreateInvoice} className="space-y-5">
               
@@ -272,7 +309,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                   value={formData.hostelMemberId}
                   onChange={handleInputChange}
                   required
-                  className="w-full bg-slate-900/50 border border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                  className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="" disabled>Select Resident</option>
                   {activeMembers?.map(member => (
@@ -288,7 +325,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                   value={formData.roomId}
                   onChange={handleInputChange}
                   required
-                  className="w-full bg-slate-900/50 border border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                  className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="" disabled>Select Room</option>
                   {rooms?.map(room => (
@@ -308,7 +345,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                     required
                     min="0"
                     placeholder="0.00"
-                    className="w-full bg-slate-900/50 border border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
                 <div className="space-y-2">
@@ -321,7 +358,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                     required
                     min="0"
                     placeholder="0.00"
-                    className="w-full bg-slate-900/50 border border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -334,7 +371,7 @@ const FeeManagementClient: React.FC<FeeManagementClientProps> = ({
                   value={formData.dueDate}
                   onChange={handleInputChange}
                   required
-                  className="w-full bg-slate-900/50 border border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 color-scheme-dark"
+                  className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 color-scheme-dark"
                 />
               </div>
 

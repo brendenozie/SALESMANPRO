@@ -41,7 +41,7 @@ const HostelInventoryClient = ({ initialItems, schoolId }: any) => {
   };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto">
         {/* Header */}
@@ -51,7 +51,7 @@ const HostelInventoryClient = ({ initialItems, schoolId }: any) => {
               <span className="h-1 w-10 bg-teal-500 rounded-full" />
               <span className="text-teal-400 text-[10px] font-black uppercase tracking-[0.2em]">Supply Chain & Assets</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Hostel <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-emerald-400">Stock.</span>
             </h1>
           </div>
@@ -68,17 +68,17 @@ const HostelInventoryClient = ({ initialItems, schoolId }: any) => {
           <StatCard label="Total Items" value={stats?.totalAssets} icon={CubeIcon} color="text-teal-400" />
           <StatCard label="Low Stock" value={stats?.lowStock} icon={ExclamationCircleIcon} color="text-rose-500" />
           <StatCard label="Inventory Value" value={`$${stats?.totalValue?.toLocaleString() || 0}`} icon={TagIcon} color="text-blue-400" />
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-3xl border-b-4 border-b-teal-500/50">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl border-b-4 border-b-teal-500/50">
             <TruckIcon className="h-5 w-5 text-emerald-400 mb-3" />
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Next Delivery</p>
-            <h3 className="text-xl font-black text-white italic">In 2 Days</h3>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white italic">In 2 Days</h3>
           </div>
         </div>
 
         {/* Table */}
-        <div className="bg-slate-900/20 border border-slate-800 rounded-[2.5rem] overflow-hidden">
+        <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] overflow-hidden">
           <table className="w-full text-left">
-            <thead className="bg-slate-900/50 border-b border-slate-800">
+            <thead className="bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
               <tr className="text-[10px] font-black uppercase text-slate-500 tracking-widest">
                 <th className="p-6">Asset / Item Name</th>
                 <th className="p-6">Category</th>
@@ -151,10 +151,10 @@ const HostelInventoryClient = ({ initialItems, schoolId }: any) => {
 
 // Sub-components for cleaner code
 const StatCard = ({ label, value, icon: Icon, color }: any) => (
-  <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-3xl">
+  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl">
     <Icon className={`h-5 w-5 ${color} mb-3`} />
     <p className="text-[10px] font-bold text-slate-500 uppercase">{label}</p>
-    <h3 className="text-2xl font-black text-white">{value}</h3>
+    <h3 className="text-2xl font-black text-slate-900 dark:text-white">{value}</h3>
   </div>
 );
 

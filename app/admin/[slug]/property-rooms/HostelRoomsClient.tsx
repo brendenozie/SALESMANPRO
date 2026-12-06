@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { HomeModernIcon, SquaresPlusIcon } from "@heroicons/react/24/outline";
 import AddRoomModal from "./AddRoomModal"; // We'll extract the modal for cleanliness
 import CheckInForm from "./CheckInForm";
+import FloorPlanClient from "./FloorPlanClient";
 import { toast } from "react-hot-toast";
 
 interface Props {
@@ -19,6 +20,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [blocks, setBlocks] = useState(initiablocks);
   const [properties, setProperties] = useState(initialProperties);
+  const [viewMode, setViewMode] = useState<"grid" | "matrix">("grid");
   
   // 1. Identify which Block (Wing) is active
   const [activeBlockId, setActiveBlockId] = useState(blocks && blocks.length > 0 && blocks[0]?.id || "");
@@ -41,12 +43,28 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
     setRooms(json.data || []);
   };
 
+  const handleListVacantUnit = async (roomId: string) => {
+    const toastId = toast.loading("Syncing vacant unit to storefront...");
+    try {
+      const res = await fetch("/api/admin/properties/sync-vacant-unit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Sync failed");
+      toast.success(json.message || "Vacant unit listed!", { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
+
   useEffect(() => {
     fetchRooms(activeBlockId);
   }, [activeBlockId]);
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <div className="max-w-7xl mx-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
           <div>
@@ -54,13 +72,27 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
               <span className="h-1 w-10 bg-purple-500 rounded-full" />
               <span className="text-purple-400 text-[10px] font-black uppercase tracking-[0.2em]">Live Inventory</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Room <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-500">Inventory.</span>
             </h1>
           </div>
 
-          <div className="flex gap-3">
-             <div className="flex bg-slate-900 p-1 rounded-2xl border border-slate-800">
+          <div className="flex flex-wrap gap-3">
+             <div className="flex bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <button
+                  onClick={() => setViewMode("grid")}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${viewMode === "grid" ? "bg-indigo-600 text-white" : "text-slate-500"}`}
+                >
+                  Grid
+                </button>
+                <button
+                  onClick={() => setViewMode("matrix")}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${viewMode === "matrix" ? "bg-indigo-600 text-white" : "text-slate-500"}`}
+                >
+                  Floor Matrix
+                </button>
+             </div>
+             <div className="flex bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
                 {blocks && blocks.length > 0 && blocks.map(block => (
                   <button 
                     key={block.id}
@@ -68,7 +100,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
                       setActiveBlockId(block.id);
                       setSelectedBlock(block);
                     }}
-                    className={`px-6 py-2 rounded-xl text-xs font-bold transition-all ${activeBlockId === block.id ? 'bg-purple-600 text-white' : 'text-slate-500 hover:text-slate-300'}`}
+                    className={`px-6 py-2 rounded-xl text-xs font-bold transition-all ${activeBlockId === block.id ? 'bg-purple-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300'}`}
                   > {block.name} </button>
                 ))}
              </div>
@@ -93,10 +125,12 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
           </div>
         </header>
 
-        {/* Room Grid */}
+        {viewMode === "matrix" ? (
+          <FloorPlanClient rooms={rooms} blockName={selectedBlock?.name} />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
           {rooms.map((room) => (
-            <div key={room.id} className="group bg-slate-900/40 border border-slate-800 rounded-[2rem] p-6 hover:border-purple-500/30 transition-all relative">
+            <div key={room.id} className="group bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 hover:border-purple-500/30 transition-all relative">
               <div className="flex justify-between items-start mb-6">
                 <div className="h-12 w-12 bg-slate-800 rounded-2xl flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
                   <HomeModernIcon className="h-6 w-6" />
@@ -112,7 +146,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
               </div>
 
               <div className="mb-4">
-                <h3 className="text-2xl font-black text-white italic">Room {room.roomNumber}</h3>
+                <h3 className="text-2xl font-black text-slate-900 dark:text-white italic">Room {room.roomNumber}</h3>
                 <p className="text-xs text-slate-500 font-medium">{room.type} • Floor {room.floor || 'G'}</p>
               </div>
 
@@ -152,9 +186,18 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
                     }}
                   />
                 )}
-            </div>
+                  {room.isAvailable && (
+                    <button
+                      onClick={() => handleListVacantUnit(room.id)}
+                      className="w-full py-2.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all"
+                    >
+                      List Vacant Unit
+                    </button>
+                  )}
+                </div>
           ))}
         </div>
+        )}
       </div>
 
       {/* Modal Integration */}
@@ -168,8 +211,8 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
 
       {isBlockModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-            <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl">
-              <h2 className="text-2xl font-black text-white mb-6">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl">
+              <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-6">
                 {selectedBlock ? "Edit" : "New"} <span className="text-purple-500">Block.</span>
               </h2>
               
@@ -201,7 +244,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
                   <select
                     name="propertyId"
                     defaultValue={selectedBlock?.propertyId || properties[0]?.id || ""}
-                    className="w-full bg-black/50 border border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none"
+                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none"
                   >
                     <option value="">Select Property</option>
                     {properties.map((property) => (
@@ -217,7 +260,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
                     name="name" 
                     defaultValue={selectedBlock?.name}
                     placeholder="e.g., Kilimanjaro Wing"
-                    className="w-full bg-black/50 border border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none" 
+                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none" 
                     required 
                   />
                 </div>
@@ -227,7 +270,7 @@ const HostelRoomsClient = ({ initiablocks, initialProperties, companyId }: Props
                   <select 
                     name="type" 
                     defaultValue={selectedBlock?.type || "STUDIO"}
-                    className="w-full bg-black/50 border border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
+                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
                   >
                     <option value="STUDIO">Studio / Micro-Apartments</option>
                     <option value="STANDARD_RESIDENTIAL">Standard Residential (Mid-Market)</option>

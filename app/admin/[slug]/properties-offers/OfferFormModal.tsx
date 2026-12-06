@@ -43,14 +43,14 @@ const SelectField: React.FC<{
     disabled: boolean;
 }> = ({ label, Icon, value, onChange, options, placeholder, disabled }) => (
     <div>
-        <label htmlFor={label} className="block text-sm font-medium text-gray-700 mb-1">
-            <Icon className="inline-block h-4 w-4 mr-1 text-gray-500" /> {label} <span className="text-red-500">*</span>
+        <label htmlFor={label} className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <Icon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> {label} <span className="text-red-500">*</span>
         </label>
         <select
             id={label}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white"
+            className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
             required
             disabled={disabled || options.length === 0}
         >
@@ -153,15 +153,15 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <DocumentTextIcon className="h-7 w-7 text-indigo-600 mr-3" />
             {modalTitle}
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="text-gray-500 dark:text-slate-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors"
             aria-label="Close modal"
           >
             <XMarkIcon className="h-6 w-6" />
@@ -213,30 +213,30 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
           {/* Offer Amount & Offer Date */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="offerAmount" className="block text-sm font-medium text-gray-700 mb-1">
-                <BanknotesIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Offer Amount (KES) <span className="text-red-500">*</span>
+              <label htmlFor="offerAmount" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <BanknotesIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Offer Amount (KES) <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
                 id="offerAmount"
                 value={offerAmount}
                 onChange={(e) => setOfferAmount(parseFloat(e.target.value) || 0)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                 required
                 min="0"
                 disabled={isLoading}
               />
             </div>
             <div>
-              <label htmlFor="offerDate" className="block text-sm font-medium text-gray-700 mb-1">
-                <CalendarDaysIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Offer Date <span className="text-red-500">*</span>
+              <label htmlFor="offerDate" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <CalendarDaysIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Offer Date <span className="text-red-500">*</span>
               </label>
               <input
                 type="date"
                 id="offerDate"
                 value={offerDate}
                 onChange={(e) => setOfferDate(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                 required
                 disabled={isLoading}
               />
@@ -246,14 +246,14 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
           {/* Status & Closure Date */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Status
+              <label htmlFor="status" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <InformationCircleIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Status
               </label>
               <select
                 id="status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as OfferContract['status'])}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                 disabled={isLoading}
               >
                 <option value="Pending">Pending</option>
@@ -263,15 +263,15 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="closureDate" className="block text-sm font-medium text-gray-700 mb-1">
-                <ClockIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Closure Date (Optional)
+              <label htmlFor="closureDate" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <ClockIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Closure Date (Optional)
               </label>
               <input
                 type="date"
                 id="closureDate"
                 value={closureDate}
                 onChange={(e) => setClosureDate(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                 disabled={isLoading || (status !== 'Closed' && status !== 'Accepted')}
               />
             </div>
@@ -279,30 +279,30 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-1">
-              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Notes
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <ClipboardDocumentListIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Notes
             </label>
             <textarea
               id="notes"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
               disabled={isLoading}
             ></textarea>
           </div>
 
           {/* Contract URL */}
           <div>
-            <label htmlFor="contractUrl" className="block text-sm font-medium text-gray-700 mb-1">
-              <LinkIcon className="inline-block h-4 w-4 mr-1 text-gray-500" /> Contract URL (Optional)
+            <label htmlFor="contractUrl" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <LinkIcon className="inline-block h-4 w-4 mr-1 text-gray-500 dark:text-slate-400" /> Contract URL (Optional)
             </label>
             <input
               type="url"
               id="contractUrl"
               value={contractUrl}
               onChange={(e) => setContractUrl(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
               placeholder="e.g., https://example.com/contract-doc.pdf"
               disabled={isLoading}
             />

@@ -78,7 +78,7 @@ const VisitorsPageClient = ({ initialLogs, schoolId }: any) => {
   }, [logs]);
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       
       <div className="max-w-7xl mx-auto">
@@ -89,7 +89,7 @@ const VisitorsPageClient = ({ initialLogs, schoolId }: any) => {
               <span className="h-1 w-10 bg-blue-500 rounded-full" />
               <span className="text-blue-400 text-[10px] font-black uppercase tracking-[0.2em]">Gatekeeping & Access</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Visitor <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-500">Registry.</span>
             </h1>
           </div>
@@ -102,33 +102,33 @@ const VisitorsPageClient = ({ initialLogs, schoolId }: any) => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-blue-500">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-blue-500">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">In-Premise</p>
-            <h3 className="text-3xl font-black text-white mt-1">{stats.inPremise?.toString().padStart(2, '0')} Guests</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">{stats.inPremise?.toString().padStart(2, '0')} Guests</h3>
           </div>
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-amber-500">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-amber-500">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Overstay Alerts</p>
             <h3 className={`text-3xl font-black mt-1 ${stats.overstayCount > 0 ? 'text-rose-500' : 'text-white'}`}>
               {stats.overstayCount?.toString().padStart(2, '0')} Warnings
             </h3>
           </div>
-          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-emerald-500">
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-6 rounded-[2rem] border-l-4 border-l-emerald-500">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Today's Total</p>
-            <h3 className="text-3xl font-black text-white mt-1">{stats.todayTotal?.toString().padStart(2, '0')} Entries</h3>
+            <h3 className="text-3xl font-black text-slate-900 dark:text-white mt-1">{stats.todayTotal?.toString().padStart(2, '0')} Entries</h3>
           </div>
         </div>
 
         {/* Search & Table */}
-        <div className="bg-slate-900/20 border border-slate-800 rounded-[2.5rem] overflow-hidden backdrop-blur-sm">
-          <div className="p-6 border-b border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-900/50">
+        <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] overflow-hidden backdrop-blur-sm">
+          <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-900/50">
              <div className="flex items-center gap-4">
-               <h3 className="text-sm font-bold text-white uppercase tracking-widest">Live Activity Log</h3>
+               <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-widest">Live Activity Log</h3>
              </div>
              <div className="relative w-full md:w-64">
                <MagnifyingGlassIcon className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                <input 
                  onChange={(e) => setSearchTerm(e.target.value)} 
-                 className="w-full bg-black/40 border border-slate-800 rounded-xl py-2 pl-10 pr-4 text-xs outline-none focus:border-blue-500" 
+                 className="w-full bg-black/40 border border-slate-200 dark:border-slate-800 rounded-xl py-2 pl-10 pr-4 text-xs outline-none focus:border-blue-500" 
                  placeholder="Filter by name..." 
                />
              </div>
@@ -137,7 +137,7 @@ const VisitorsPageClient = ({ initialLogs, schoolId }: any) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b border-slate-800/50">
+                <tr className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b border-slate-200 dark:border-slate-800/50">
                   <th className="p-6">Visitor Details</th>
                   <th className="p-6">Visit Target</th>
                   <th className="p-6">ID / Image</th>
@@ -173,7 +173,7 @@ const VisitorsPageClient = ({ initialLogs, schoolId }: any) => {
 
                         <td className="p-6">
                           <div className="flex flex-col">
-                            <span className="text-xs text-slate-300 font-medium">{log.relation}</span>
+                            <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">{log.relation}</span>
                             <div className="flex items-center gap-1.5 mt-1">
                               {isStaffVisit ? <AcademicCapIcon className="h-3 w-3 text-amber-500" /> : <UserIcon className="h-3 w-3 text-blue-400" />}
                               <span className={`text-[10px] font-bold uppercase ${isStaffVisit ? 'text-amber-500' : 'text-blue-400'}`}>

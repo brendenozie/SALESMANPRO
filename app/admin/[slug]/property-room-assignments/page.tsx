@@ -1,49 +1,62 @@
-import { cookies } from "next/headers";
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import RoomAssignmentsClient from "./RoomAssignmentsClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-
 export default async function RoomAssignmentsPage({ params }: PageProps) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const { slug } = await params;
+  if (!slug) notFound();
 
-  let data = { unassigned: [], rooms: [] };
-  try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/property/room-assignments?companyId=${companyId}`,
-      { headers: { cookie: cookieHeader }, cache: 'no-store' }
-    );
-    if (res.ok) data = (await res.json()).data;
-    console.log(data);
-  } catch (err) { console.error(err); }
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500">Company not found</div>;
+  }
+
+  const companyId = company.id;
+
+  const [unassigned, rooms] = await Promise.all([
+    prisma.hostelMember
+      .findMany({
+        where: {
+          companyId,
+          status: "ACTIVE",
+          allocations: { none: { status: "ACTIVE" } },
+        },
+        include: {
+          student: { select: { firstName: true, lastName: true } },
+          educator: { include: { user: { select: { name: true } } } },
+          consumer: { include: { user: { select: { name: true } } } },
+        },
+        take: 200,
+      })
+      .catch(() => []),
+    prisma.hostelRoom
+      .findMany({
+        where: { block: { companyId } },
+        include: {
+          block: { select: { name: true } },
+          allocations: { where: { status: "ACTIVE" }, select: { id: true } },
+        },
+        orderBy: { roomNumber: "asc" },
+        take: 200,
+      })
+      .catch(() => []),
+  ]);
 
   return (
-    <RoomAssignmentsClient 
-      initialUnassigned={data.unassigned} 
-      initialRooms={data.rooms} 
-      schoolId={companyId} 
+    <RoomAssignmentsClient
+      initialUnassigned={JSON.parse(JSON.stringify(unassigned))}
+      initialRooms={JSON.parse(JSON.stringify(rooms))}
+      schoolId={companyId}
     />
   );
 }

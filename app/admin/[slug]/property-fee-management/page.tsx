@@ -7,8 +7,6 @@ import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -80,29 +78,34 @@ export default async function FeeManagementPage({ params }: PageProps) {
   ]);
 
   // 3. Transform the fees array to match the Client Component's expected shape
-  const initialFees = rawFees.map((fee) => ({
-    id: fee.id,
-    invoiceNumber: fee.invoiceNumber, // Ensure your schema has this, or generate it
-    studentName: fee.hostelMember?.consumer?.user?.name || "N/A",
-    room: fee.room,
-    rentAmount: fee.rentAmount || 0,
-    messAmount: fee.messAmount || 0,
-    totalAmount: fee.totalAmount,
-    amountPaid: fee.amountPaid || 0,
-    dueDate: fee.dueDate,
-    status: fee.status,
-  }));
+  const now = new Date();
+  const initialFees = rawFees.map((fee) => {
+    const isOverdue = fee.status !== "PAID" && fee.dueDate && new Date(fee.dueDate) < now;
+    return {
+      id: fee.id,
+      invoiceNumber: fee.invoiceNumber,
+      studentName: fee.hostelMember?.student
+        ? `${fee.hostelMember.student.firstName} ${fee.hostelMember.student.lastName}`
+        : fee.hostelMember?.consumer?.user?.name || fee.hostelMember?.memberId || "N/A",
+      room: fee.room,
+      rentAmount: fee.rentAmount || 0,
+      messAmount: fee.messAmount || 0,
+      totalAmount: fee.totalAmount,
+      amountPaid: fee.amountPaid || 0,
+      dueDate: fee.dueDate,
+      status: isOverdue ? "OVERDUE" : fee.status,
+    };
+  });
 
   // 4. Calculate Analytics server-side
   const analytics = rawFees.reduce(
     (acc, fee) => {
       acc.expectedRevenue += fee.totalAmount;
-      
+      acc.collectedAmount += fee.amountPaid || 0;
+
       if (fee.status !== "PAID") {
-        acc.totalOutstanding += (fee.totalAmount - fee.amountPaid);
+        acc.totalOutstanding += Math.max(fee.totalAmount - (fee.amountPaid || 0), 0);
         acc.outstandingCount += 1;
-      } else {
-        acc.collectedAmount += fee.totalAmount;
       }
       return acc;
     },
