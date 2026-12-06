@@ -26,6 +26,7 @@ import CtaBoldSection from './components/CtaBoldSection';
 import FAQSection from './components/FAQSection';
 import CallToActionSection from './components/CallToActionSection';
 import FeaturesSection from './components/FeaturesSection';
+import AwardsSection from './components/AwardsSection';
 // Generic fetcher
 
 const fetcher = (url: string) => fetch(url).then(res => res.json());
@@ -54,6 +55,7 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
   const faqNode = <FAQSection pagedata={pageData} />;
   const callToActionNode = <CallToActionSection companyId={companyId} schedulingLink={''} pagedata={pageData} />;
   const eventsNode = <EventsUpdatesSection />;
+  const awardsNode = <AwardsSection awards={(pageData as any).awards} />;
 
   const sectionMap: Record<string, React.ReactNode> = {
     'hero': heroNode,
@@ -94,6 +96,8 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
     'company-portfolio-cta': callToActionNode,
     'events-updates': eventsNode,
     'company-portfolio-events-updates': eventsNode,
+    'awards': awardsNode,
+    'company-portfolio-awards': awardsNode,
   };
 
   const staticFallback = (

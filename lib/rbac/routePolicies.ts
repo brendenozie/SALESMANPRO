@@ -104,6 +104,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "ads", anyOf: ["marketing.view", "marketing.manage"], label: "Ads" },
   { prefix: "social", anyOf: ["marketing.view", "marketing.manage"], label: "Social Media" },
   { prefix: "website-builder", anyOf: ["cms.view", "cms.publish", "settings.store"], label: "Website Builder" },
+  { prefix: "portfolio-profile", anyOf: ["cms.view", "cms.publish", "settings.store"], label: "Leadership, Awards & SEO" },
   { prefix: "blogs", anyOf: ["cms.view", "cms.publish"], label: "Blogs" },
   { prefix: "media-", anyOf: ["cms.view", "cms.publish"], label: "Media" },
 

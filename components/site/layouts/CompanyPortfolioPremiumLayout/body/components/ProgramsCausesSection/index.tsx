@@ -4,6 +4,7 @@ import React from 'react';
 import { EditableElement } from '@/components/site/EditableElement';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
+import { useTenantRouter } from '@/lib/navigation/useTenantRouter';
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -104,7 +105,9 @@ const ProjectCard = ({
   index,
 }: ProjectCardProps) => {
   const router = useRouter();
+  const { buildUrl } = useTenantRouter();
   const projSlug = project.slug || project.id;
+  const isRealProject = /^[0-9a-fA-F]{24}$/.test(project.id);
   const imageUrl =
     project.mediaUrls && Array.isArray(project.mediaUrls) && project.mediaUrls[0]
       ? project.mediaUrls[0]
@@ -113,7 +116,9 @@ const ProjectCard = ({
       : 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=900&q=80';
 
   const handleNavigate = () => {
-    router.push(`/companyprofile/project/${projSlug}?store=${organizationSlug}`);
+    if (isRealProject) {
+      router.push(buildUrl(`/portfolio/projects/${project.id}`));
+    }
   };
 
   return (

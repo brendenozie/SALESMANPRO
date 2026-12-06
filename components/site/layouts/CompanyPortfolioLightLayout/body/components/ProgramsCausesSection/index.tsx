@@ -1,7 +1,9 @@
 "use client";
 
 import React from 'react';
+import Link from 'next/link';
 import { EditableElement } from '@/components/site/EditableElement';
+import { useTenantRouter } from '@/lib/navigation/useTenantRouter';
 import { motion } from 'framer-motion';
 import { 
   ChevronLeftIcon, 
@@ -71,6 +73,9 @@ interface ProjectCardProps {
 }
 
 const ProjectCard = ({ project, index }: ProjectCardProps) => {
+  const { buildUrl } = useTenantRouter();
+  const projSlug = project.id;
+  const isRealProject = /^[0-9a-fA-F]{24}$/.test(project.id);
   const imageUrl = project.mediaUrls && Array.isArray(project.mediaUrls) ? project.mediaUrls[0] : (project.mediaUrls && typeof project.mediaUrls === "string" ? project.mediaUrls : 'https://placehold.co/600x400/18181b/a1a1aa?text=Aurum+Asset');
 
   return (
@@ -115,6 +120,15 @@ const ProjectCard = ({ project, index }: ProjectCardProps) => {
             {project.description}
           </p>
         </div>
+        {isRealProject && (
+          <Link
+            href={buildUrl(`/portfolio/projects/${projSlug}`)}
+            className="mt-4 inline-flex items-center text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 transition-all hover:translate-x-1 duration-300"
+          >
+            View Case Study
+            <ArrowRightIcon className="ml-2 w-4 h-4" />
+          </Link>
+        )}
       </div>
     </motion.div>
   );

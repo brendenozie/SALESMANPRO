@@ -4663,6 +4663,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Leadership, Awards & SEO",
+        href: `/admin/${adminSlug}/portfolio-profile`,
+        icon: UsersIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Media Library",
         href: `/admin/${adminSlug}/media-library`,
         icon: PhotoIcon,
@@ -4862,6 +4868,12 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/revenuereport`,
         icon: ChatBubbleBottomCenterTextIcon,
         minTier: "Ghuba Growth",
+      },
+      {
+        label: "Inquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Starter",
       },
       {
         label: "Messages",
