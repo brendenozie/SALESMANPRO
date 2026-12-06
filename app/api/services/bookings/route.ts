@@ -231,6 +231,8 @@ export const PATCH = withApiHandler(
       assignedStaffId,
       newDate,
       newStartTime,
+      paymentStatus,
+      paymentMethod,
       dispatchStatus,
       serviceLatitude,
       serviceLongitude,
@@ -242,17 +244,53 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Valid booking id is required" }, { status: 400 });
     }
 
-    if (!status && !dispatchStatus && serviceLatitude === undefined && !Array.isArray(crewStaffIds)) {
-      return NextResponse.json({ success: false, error: "Target status or dispatch update is required" }, { status: 400 });
+    const isRescheduleRequest = Boolean(newDate || newStartTime || assignedStaffId !== undefined);
+    const ALLOWED_PAYMENT_STATUSES = new Set([
+      "PENDING",
+      "COMPLETED",
+      "REFUNDED",
+      "PARTIALLY_REFUNDED",
+    ]);
+
+    if (
+      !status &&
+      !isRescheduleRequest &&
+      !paymentStatus &&
+      !dispatchStatus &&
+      serviceLatitude === undefined &&
+      !Array.isArray(crewStaffIds)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Target status, reschedule, paymentStatus, or dispatch update is required" },
+        { status: 400 }
+      );
+    }
+
+    if (paymentStatus && !ALLOWED_PAYMENT_STATUSES.has(String(paymentStatus).toUpperCase())) {
+      return NextResponse.json(
+        { success: false, error: "Invalid paymentStatus value" },
+        { status: 400 }
+      );
     }
 
     try {
       let updated: any = null;
-      if (status) {
+      if (status || isRescheduleRequest) {
+        let targetStatus = status;
+        if (!targetStatus) {
+          const current = await prisma.serviceBooking.findFirst({
+            where: { id, companyId },
+            select: { status: true },
+          });
+          if (!current) {
+            return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+          }
+          targetStatus = current.status;
+        }
         updated = await transitionServiceBookingStatus({
           bookingId: id,
           companyId,
-          toStatus: status,
+          toStatus: targetStatus,
           actorId: context.user?.id || "STAFF",
           actorRole: context.user?.role || "ADMIN",
           reason,
@@ -262,19 +300,54 @@ export const PATCH = withApiHandler(
         });
       }
 
-      if (dispatchStatus || serviceLatitude !== undefined || serviceLongitude !== undefined || Array.isArray(crewStaffIds)) {
-        const existing = await prisma.serviceBooking.findFirst({ where: { id, companyId }, select: { id: true } });
+      if (
+        paymentStatus ||
+        dispatchStatus ||
+        serviceLatitude !== undefined ||
+        serviceLongitude !== undefined ||
+        Array.isArray(crewStaffIds)
+      ) {
+        const existing = await prisma.serviceBooking.findFirst({
+          where: { id, companyId },
+          select: { id: true, status: true, paymentStatus: true, auditHistory: true, notes: true },
+        });
         if (!existing) {
           return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
         }
+        const updatePayload: any = {
+          ...(dispatchStatus ? { dispatchStatus } : {}),
+          ...(serviceLatitude !== undefined ? { serviceLatitude: Number(serviceLatitude) } : {}),
+          ...(serviceLongitude !== undefined ? { serviceLongitude: Number(serviceLongitude) } : {}),
+          ...(Array.isArray(crewStaffIds) ? { crewStaffIds } : {}),
+        };
+        if (paymentStatus) {
+          const normalizedPay = String(paymentStatus).toUpperCase();
+          updatePayload.paymentStatus = normalizedPay;
+          if (normalizedPay === "COMPLETED") {
+            updatePayload.depositPaid = true;
+          }
+          const prevHistory = Array.isArray(existing.auditHistory)
+            ? (existing.auditHistory as any[])
+            : [];
+          updatePayload.auditHistory = [
+            ...prevHistory,
+            {
+              actorId: context.user?.id || "STAFF",
+              actorRole: context.user?.role || "ADMIN",
+              fromStatus: existing.status,
+              toStatus: existing.status,
+              reason: `Payment ${normalizedPay}${paymentMethod ? ` (${paymentMethod})` : ""}${reason ? `: ${reason}` : ""}`,
+              timestamp: new Date().toISOString(),
+            },
+          ];
+        }
         updated = await prisma.serviceBooking.update({
           where: { id },
-          data: {
-            ...(dispatchStatus ? { dispatchStatus } : {}),
-            ...(serviceLatitude !== undefined ? { serviceLatitude: Number(serviceLatitude) } : {}),
-            ...(serviceLongitude !== undefined ? { serviceLongitude: Number(serviceLongitude) } : {}),
-            ...(Array.isArray(crewStaffIds) ? { crewStaffIds } : {}),
-          } as any,
+          data: updatePayload,
+          include: {
+            marketplaceListing: { select: { id: true, name: true, finalPrice: true, images: true } },
+            assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } } },
+          },
         });
       }
 

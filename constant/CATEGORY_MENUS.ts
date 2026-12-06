@@ -2319,12 +2319,12 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
-        label: "POS",
+        label: "Front Desk POS",
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Basic",
         subItems: [
           {
-            label: "Store POS Register",
+            label: "Barber POS Register",
             href: `/admin/${adminSlug}/service-pos`,
             minTier: "Ghuba Basic",
           },
@@ -2339,27 +2339,12 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
           },
           {
-            label: "Customer Credit Accounts",
+            label: "Client Credit Accounts",
             href: `/admin/${adminSlug}/credit-accounts`,
             minTier: "Ghuba Basic",
           },
@@ -2371,9 +2356,78 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Appointments & Bookings",
+        icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Manage Appointments",
+            href: `/admin/${adminSlug}/appointments`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Calendar",
+            href: `/admin/${adminSlug}/calendar`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Clients",
+            href: `/admin/${adminSlug}/consumers`,
+          },
+          {
+            label: "Quotations",
+            href: `/admin/${adminSlug}/quotations`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Invoices",
+            href: `/admin/${adminSlug}/invoices`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Payments",
+            href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+          },
+        ],
+      },
+      {
+        label: "Services & Cuts",
+        href: `/admin/${adminSlug}/services`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
+        label: "Barbers & Staff",
+        icon: UsersIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Staff Members",
+            href: `/admin/${adminSlug}/staff-members`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Staff Schedules",
+            href: `/admin/${adminSlug}/staff-schedules`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Retail & Inventory",
+        href: `/admin/${adminSlug}/inventory`,
+        icon: CubeIcon,
         minTier: "Ghuba Basic",
       },
       {
@@ -2383,116 +2437,19 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Lookbook & Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Media Library",
         href: `/admin/${adminSlug}/media-library`,
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
       },
       {
-        label: "Calendar",
-        href: `/admin/${adminSlug}/calendar`,
-        icon: CalendarIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Work Orders & Job Cards",
-        href: `/admin/${adminSlug}/job-cards`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Quotations",
-        href: `/admin/${adminSlug}/quotations`,
-        icon: DocumentTextIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Invoices",
-        href: `/admin/${adminSlug}/invoices`,
-        icon: DocumentTextIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Staff Schedules",
-        href: `/admin/${adminSlug}/staff-schedules`,
-        icon: CalendarIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Staff Members",
-        href: `/admin/${adminSlug}/staff-members`,
-        icon: UsersIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Services",
-        href: `/admin/${adminSlug}/services`,
-        icon: WrenchScrewdriverIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Packages & Bundles",
-        href: `/admin/${adminSlug}/packages`,
-        icon: CubeIcon,
-      },
-      {
-        label: "Gallery",
-        href: `/admin/${adminSlug}/gallery`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Transport",
-        href: `/admin/${adminSlug}/store-transport-routes`,
-        icon: HomeIcon,
-        minTier: "Ghuba Pro",
-
-        subItems: [
-          {
-            label: "Vehicles",
-            href: `/admin/${adminSlug}/store-transport-vehicles`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Routes",
-            href: `/admin/${adminSlug}/transport-routes`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Drivers",
-            href: `/admin/${adminSlug}/transport-drivers`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Schedules",
-            href: `/admin/${adminSlug}/transport-schedules`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Maintenance Records",
-            href: `/admin/${adminSlug}/transport-maintenance-records`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Fuel Logs",
-            href: `/admin/${adminSlug}/transport-fuel-logs`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Incidents",
-            href: `/admin/${adminSlug}/transport-incidents`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Reports",
-            href: `/admin/${adminSlug}/transport-reports`,
-            minTier: "Ghuba Pro",
-          },
-        ],
-      },
-      {
         label: "WhatsApp Engine",
-        // href: `/admin/${adminSlug}/whatsapp-inbox`,
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Pro",
         subItems: [
@@ -2533,10 +2490,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
-        {
-          label: "Email Usage & Billing",
-          href: `/admin/${adminSlug}/email-billing`,
-        },
+          {
+            label: "Email Usage & Billing",
+            href: `/admin/${adminSlug}/email-billing`,
+          },
         ],
       },
       {
@@ -2567,43 +2524,9 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Bookings",
-        icon: CalendarIcon,
-        minTier: "Ghuba Starter",
-
-        subItems: [
-          {
-            label: "Manage Appointments",
-            href: `/admin/${adminSlug}/appointments`,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Clients",
-            href: `/admin/${adminSlug}/consumers`,
-            // minTier removed: payments dashboard always accessible
-          },
-          {
-            label: "Quotations",
-            href: `/admin/${adminSlug}/quotations`,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Invoices",
-            href: `/admin/${adminSlug}/invoices`,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Payments",
-            href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            // minTier removed: payments dashboard always accessible
-          },
-        ],
-      },
-      {
         label: "Leads",
         icon: UsersIcon,
         minTier: "Ghuba Growth",
-
         subItems: [
           {
             label: "All Leads",
@@ -2615,7 +2538,7 @@ export const getCategoryMenus = (
       {
         label: "Blogs",
         href: `/admin/${adminSlug}/blogs`,
-        icon: WrenchScrewdriverIcon,
+        icon: DocumentTextIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -10517,12 +10440,12 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
-        label: "POS",
+        label: "Front Desk POS",
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Basic",
         subItems: [
           {
-            label: "Store POS Register",
+            label: "Barber POS Register",
             href: `/admin/${adminSlug}/service-pos`,
             minTier: "Ghuba Basic",
           },
@@ -10537,27 +10460,12 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
           },
           {
-            label: "Customer Credit Accounts",
+            label: "Client Credit Accounts",
             href: `/admin/${adminSlug}/credit-accounts`,
             minTier: "Ghuba Basic",
           },
@@ -10569,39 +10477,40 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Categories",
-        href: `/admin/${adminSlug}/categories`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Website Builder",
-        href: `/admin/${adminSlug}/website-builder`,
-        icon: GlobeAltIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
         label: "Appointments & Bookings",
-        href: `/admin/${adminSlug}/appointments`,
         icon: CalendarIcon,
         minTier: "Ghuba Starter",
-      },
-      {
-        label: "Calendar Schedule",
-        href: `/admin/${adminSlug}/calendar`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Manage Appointments",
+            href: `/admin/${adminSlug}/appointments`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Calendar Schedule",
+            href: `/admin/${adminSlug}/calendar`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Clients",
+            href: `/admin/${adminSlug}/consumers`,
+          },
+          {
+            label: "Payments",
+            href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+          },
+        ],
       },
       {
         label: "Services & Cuts",
         href: `/admin/${adminSlug}/services`,
         icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -10611,21 +10520,50 @@ export const getCategoryMenus = (
       },
       {
         label: "Barbers & Staff",
-        href: `/admin/${adminSlug}/staff-members`,
         icon: UsersIcon,
+        minTier: "Ghuba Starter",
+        subItems: [
+          {
+            label: "Staff Members",
+            href: `/admin/${adminSlug}/staff-members`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Staff Schedules",
+            href: `/admin/${adminSlug}/staff-schedules`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Retail & Inventory",
+        href: `/admin/${adminSlug}/inventory`,
+        icon: CubeIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Lookbook & Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Reports",
+        href: `/admin/${adminSlug}/revenuereport`,
+        icon: ChartBarIcon,
         minTier: "Ghuba Growth",
-      },
-      {
-        label: "Clients",
-        href: `/admin/${adminSlug}/consumers`,
-        icon: UserGroupIcon,
-        // minTier removed: payments dashboard always accessible
-      },
-      {
-        label: "Payments",
-        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        icon: CreditCardIcon,
-        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Notifications",

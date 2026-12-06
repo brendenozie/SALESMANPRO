@@ -395,98 +395,16 @@ export async function getBlogDashboardData(companyId: string) {
 // -------------------------------------------------------------
 // 3. BARBERSHOP & GROOMING DATA
 // -------------------------------------------------------------
-export async function getBarbershopDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
-  const last7Days = getLast7DaysRange();
+import {
+  getBarbershopDashboardData as getAuthoritativeBarbershopDashboardData,
+  type BarbershopPeriod,
+} from "@/lib/services/barbershopDashboard";
 
-  const [
-    todayAppointments,
-    confirmedToday,
-    inChairNow,
-    activeBarbers,
-    groomingServices,
-    todayOrdersRevenue,
-    retailProductsCount,
-    upcomingQueueRaw,
-    last7DaysBookings,
-  ] = await Promise.all([
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "CONFIRMED" },
-    }).catch(() => 0),
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "SCHEDULED" },
-    }).catch(() => 0),
-    prisma.staffProfile.count({
-      where: { companyId, employmentStatus: "ACTIVE" },
-    }).catch(() => 0),
-    prisma.marketplaceListings.count({
-      where: { companyId, status: "ACTIVE" },
-    }).catch(() => 0),
-    prisma.customerOrder.aggregate({
-      _sum: { totalFinalPrice: true },
-      where: {
-        companyId,
-        paymentStatus: "COMPLETED",
-        createdAt: { gte: todayStart, lte: todayEnd },
-      },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.product.count({
-      where: { companyId },
-    }).catch(() => 0),
-    prisma.serviceBooking.findMany({
-      where: { companyId, bookingDate: { gte: todayStart, lte: todayEnd } },
-      take: 6,
-      orderBy: { startTime: "asc" },
-      select: {
-        id: true,
-        bookingReference: true,
-        customerName: true,
-        notes: true,
-        startTime: true,
-        status: true,
-        bookingDate: true,
-        marketplaceListing: { select: { name: true } },
-      },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.serviceBooking.count({
-          where: { companyId, bookingDate: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return { name: day.label, appointments: count };
-      })
-    ),
-  ]);
-
-  const dailyRevenue = todayOrdersRevenue._sum?.totalFinalPrice || 0;
-
-  return {
-    metrics: {
-      todayAppointments,
-      confirmedToday,
-      inChairNow,
-      activeBarbers,
-      availableChairs: Math.max(activeBarbers - inChairNow, 0),
-      groomingServices,
-      retailProductsCount,
-      dailyRevenue,
-    },
-    queue: upcomingQueueRaw.map((item: any, idx: number) => ({
-      id: item.id,
-      ticketNumber: item.bookingReference || `#B-${(idx + 1).toString().padStart(2, "0")}`,
-      clientName: item.customerName || "Walk-In Guest",
-      service: item.marketplaceListing?.name || item.notes || "Grooming Service",
-      time: item.startTime || "Next in line",
-      status: item.status || "CONFIRMED",
-    })),
-    charts: {
-      weeklyFootfall: last7DaysBookings,
-    },
-  };
+export async function getBarbershopDashboardData(
+  companyId: string,
+  options?: { period?: BarbershopPeriod },
+) {
+  return getAuthoritativeBarbershopDashboardData(companyId, options);
 }
 
 // -------------------------------------------------------------
