@@ -1,4 +1,5 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 // app/api/admin/projects/[id]/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -28,6 +29,14 @@ interface ProjectUpdateData {
   status?: ProjectStatus;
   budget?: number | null;
   mediaUrls?: string | null;
+  isPublic?: boolean;
+  isFeatured?: boolean;
+  clientName?: string | null;
+  deliverables?: string | null;
+  outcomes?: string | null;
+  documentUrls?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
 }
 
 export const GET = withApiHandler(
@@ -104,6 +113,14 @@ export const PUT = withApiHandler(
       status,
       budget,
       mediaUrls,
+      isPublic,
+      isFeatured,
+      clientName,
+      deliverables,
+      outcomes,
+      documentUrls,
+      seoTitle,
+      seoDescription,
     } = body;
 
     const dataToUpdate: Record<string, any> = {};
@@ -119,6 +136,14 @@ export const PUT = withApiHandler(
     if (status !== undefined) dataToUpdate.status = status;
     if (budget !== undefined) dataToUpdate.budget = budget;
     if (mediaUrls !== undefined) dataToUpdate.mediaUrls = mediaUrls;
+    if (isPublic !== undefined) dataToUpdate.isPublic = Boolean(isPublic);
+    if (isFeatured !== undefined) dataToUpdate.isFeatured = Boolean(isFeatured);
+    if (clientName !== undefined) dataToUpdate.clientName = clientName;
+    if (deliverables !== undefined) dataToUpdate.deliverables = deliverables;
+    if (outcomes !== undefined) dataToUpdate.outcomes = outcomes;
+    if (documentUrls !== undefined) dataToUpdate.documentUrls = documentUrls;
+    if (seoTitle !== undefined) dataToUpdate.seoTitle = seoTitle;
+    if (seoDescription !== undefined) dataToUpdate.seoDescription = seoDescription;
 
     try {
       const updatedProject = await prisma.project.update({
@@ -132,6 +157,7 @@ export const PUT = withApiHandler(
       try {
         await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
+        await revalidateCompanyCache(companyId);
       } catch {}
 
       return formatResponse(
@@ -182,6 +208,7 @@ export const DELETE = withApiHandler(
       try {
         await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
+        await revalidateCompanyCache(companyId);
       } catch {}
       return formatResponse(true, null, "Project deleted successfully", 200);
     } catch (error: any) {

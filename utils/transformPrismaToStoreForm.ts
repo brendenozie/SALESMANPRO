@@ -291,7 +291,38 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     pageSections: Array.isArray(raw.PageSection) ? raw.PageSection : [],
     appPromos: Array.isArray(raw.appPromos) ? raw.appPromos : [],
     events: Array.isArray(raw.events) ? raw.events : [],
-    projects: Array.isArray(raw.projects) ? raw.projects : [],
+    projects: (Array.isArray(raw.Project) ? raw.Project : Array.isArray(raw.projects) ? raw.projects : []).map((p: any) => ({
+      ...p,
+      mediaUrls: (() => {
+        if (Array.isArray(p?.mediaUrls)) return p.mediaUrls;
+        if (typeof p?.mediaUrls === "string") {
+          const t = p.mediaUrls.trim();
+          if (t.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(t);
+              if (Array.isArray(parsed)) return parsed;
+            } catch {}
+          }
+          return t ? [t] : [];
+        }
+        return [];
+      })(),
+      documentUrls: (() => {
+        if (Array.isArray(p?.documentUrls)) return p.documentUrls;
+        if (typeof p?.documentUrls === "string") {
+          const t = p.documentUrls.trim();
+          if (t.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(t);
+              if (Array.isArray(parsed)) return parsed;
+            } catch {}
+          }
+          return t ? [t] : [];
+        }
+        return [];
+      })(),
+    })),
+    seo: raw.SEO ?? null,
 
     awards: Array.isArray(raw.awards)
       ? raw.awards

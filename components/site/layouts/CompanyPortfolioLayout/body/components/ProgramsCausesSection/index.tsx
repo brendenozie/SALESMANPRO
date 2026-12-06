@@ -1,7 +1,9 @@
 "use client";
 
 import React from 'react';
+import Link from 'next/link';
 import { EditableElement } from '@/components/site/EditableElement';
+import { useTenantRouter } from '@/lib/navigation/useTenantRouter';
 import { motion } from 'framer-motion';
 import { 
   ArrowRightIcon, 
@@ -74,7 +76,9 @@ interface ProjectCardProps {
 }
 
 const ProjectCard = ({ project, organizationSlug, mockRouterPush, index }: ProjectCardProps) => {
+  const { buildUrl } = useTenantRouter();
   const projSlug = project.id;
+  const isRealProject = /^[0-9a-fA-F]{24}$/.test(project.id);
   const imageUrl = project.mediaUrls && Array.isArray(project.mediaUrls) ? project.mediaUrls[0] : (project.mediaUrls && typeof project.mediaUrls === "string" ? project.mediaUrls : 'https://placehold.co/600x400/18181b/a1a1aa?text=Aurum+Asset');
 
   return (
@@ -147,18 +151,15 @@ const ProjectCard = ({ project, organizationSlug, mockRouterPush, index }: Proje
           </EditableElement>
         </div>
 
-        {/* Action Link Indicator */}
-        {/* <a
-          href={`/${organizationSlug}/project/${projSlug}`}
-          className="mt-4 inline-flex items-center text-xs font-bold uppercase tracking-wider text-amber-500 transition-all group-hover:text-amber-400 group-hover:translate-x-1 duration-300"
-          onClick={(e) => { 
-            e.stopPropagation(); 
-            mockRouterPush(`/${organizationSlug}/project/${projSlug}`); 
-          }}
-        >
-          Explore Venture
-          <ArrowRightIcon className="ml-2 w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
-        </a> */}
+        {isRealProject && (
+          <Link
+            href={buildUrl(`/portfolio/projects/${projSlug}`)}
+            className="mt-4 inline-flex items-center text-xs font-bold uppercase tracking-wider text-amber-500 transition-all group-hover:text-amber-400 group-hover:translate-x-1 duration-300"
+          >
+            View Case Study
+            <ArrowRightIcon className="ml-2 w-4 h-4 transition-transform duration-300" />
+          </Link>
+        )}
       </div>
     </motion.div>
   );

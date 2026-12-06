@@ -24,6 +24,14 @@ export type Project = {
   objectives?: string | null;
   category?: string | null;
   location?: string | null;
+  clientName?: string | null;
+  deliverables?: string | null;
+  outcomes?: string | null;
+  documentUrls?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  isPublic?: boolean;
+  isFeatured?: boolean;
   startDate: string | null;
   endDate: string | null;
   status: "PLANNING" | "ONGOING" | "COMPLETED" | "ARCHIVED" | "CANCELLED";
@@ -65,20 +73,28 @@ export default async function ProjectsPage({ params }: PageProps) {
     orderBy: { updatedAt: "desc" },
   });
 
-  const projectsData: Project[] = rawProjects.map((p) => ({
+  const projectsData: Project[] = rawProjects.map((p: any) => ({
     id: p.id,
     name: p.name,
     description: p.description ?? null,
     objectives: p.objectives ?? null,
     category: p.category ?? null,
     location: p.location ?? null,
+    clientName: p.clientName ?? null,
+    deliverables: p.deliverables ?? null,
+    outcomes: p.outcomes ?? null,
+    documentUrls: p.documentUrls ?? null,
+    seoTitle: p.seoTitle ?? null,
+    seoDescription: p.seoDescription ?? null,
+    isPublic: Boolean(p.isPublic),
+    isFeatured: Boolean(p.isFeatured),
     startDate: p.startDate ? p.startDate.toISOString() : null,
     endDate: p.endDate ? p.endDate.toISOString() : null,
     status: p.status,
     budget: p.budget ?? null,
     companyId: p.companyId ?? null,
     mediaUrls: p.mediaUrls ?? null,
-    milestones: (p.milestones || []).map((m) => ({
+    milestones: (p.milestones || []).map((m: any) => ({
       id: m.id,
       projectId: m.projectId,
       title: m.title,

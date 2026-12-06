@@ -13,6 +13,7 @@ import {
   PlusIcon,
   TagIcon,
   TrophyIcon,
+  UserGroupIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
 
@@ -23,8 +24,18 @@ interface RecentProject {
   name: string;
   status: ProjectStatus;
   category?: string | null;
+  isPublic?: boolean;
   milestoneCount?: number;
   updatedAt: string;
+}
+
+interface RecentInquiry {
+  id: string;
+  clientName: string;
+  clientEmail: string;
+  subject?: string | null;
+  status: string;
+  receivedAt: string;
 }
 
 interface RecentMilestone {
@@ -54,16 +65,20 @@ interface Props {
     ongoingProjects: number;
     completedProjects: number;
     archivedProjects?: number;
+    publicProjects?: number;
     milestones: number;
     completedMilestones?: number;
     galleries: number;
     galleryItems?: number;
     servicesCount?: number;
     categoriesCount?: number;
+    totalInquiries?: number;
+    newInquiries?: number;
   };
   websiteStatus?: WebsiteStatusInfo | null;
   recentProjects?: RecentProject[];
   recentMilestones?: RecentMilestone[];
+  recentInquiries?: RecentInquiry[];
   loadError?: string;
 }
 
@@ -98,6 +113,7 @@ export default function CompanyPortfolioDashboardClient({
   websiteStatus,
   recentProjects = [],
   recentMilestones = [],
+  recentInquiries = [],
   loadError,
 }: Props) {
   const isPublished = websiteStatus?.status === "PUBLISHED";
@@ -123,6 +139,13 @@ export default function CompanyPortfolioDashboardClient({
       href: `/admin/${slug}/gallery`,
       icon: PhotoIcon,
       meta: metrics ? `${metrics.galleries} galleries · ${metrics.galleryItems ?? 0} items` : undefined,
+    },
+    {
+      title: "Leadership, awards & SEO",
+      description: "Executive team profiles, awards, and search metadata",
+      href: `/admin/${slug}/portfolio-profile`,
+      icon: UserGroupIcon,
+      meta: "Public profile",
     },
     {
       title: "Services and capabilities",
@@ -152,7 +175,7 @@ export default function CompanyPortfolioDashboardClient({
         {
           label: "Total projects",
           value: metrics.projects,
-          subtext: `${metrics.planningProjects ?? 0} planning · ${metrics.archivedProjects ?? 0} archived`,
+          subtext: `${metrics.publicProjects ?? 0} public · ${metrics.archivedProjects ?? 0} archived`,
           icon: FolderOpenIcon,
         },
         {
@@ -303,6 +326,7 @@ export default function CompanyPortfolioDashboardClient({
         </section>
 
         {!loadError && metrics && (
+          <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
@@ -427,6 +451,54 @@ export default function CompanyPortfolioDashboardClient({
                 </div>
               )}
             </section>
+          </div>
+
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-bold">Visitor inquiries &amp; engagement</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {metrics.totalInquiries ?? 0} total inquiries · {metrics.newInquiries ?? 0} new
+                </p>
+              </div>
+              <Link
+                href={`/admin/${slug}/inquiries`}
+                className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+              >
+                Manage inquiries
+              </Link>
+            </div>
+            {recentInquiries.length > 0 ? (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recentInquiries.map((inq) => (
+                  <li key={inq.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{inq.clientName}</p>
+                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                        {inq.clientEmail}
+                        {inq.subject ? ` · ${inq.subject}` : ""}
+                      </p>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {inq.status}
+                      </span>
+                      <time dateTime={inq.receivedAt}>
+                        {new Date(inq.receivedAt).toLocaleDateString()}
+                      </time>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-5 py-8 text-center">
+                <p className="font-medium">No inquiries received yet</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Visitor inquiries submitted through your public portfolio will appear here.
+                </p>
+              </div>
+            )}
+          </section>
           </div>
         )}
       </div>

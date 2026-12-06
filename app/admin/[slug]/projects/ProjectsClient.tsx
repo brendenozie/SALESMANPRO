@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Project, ProjectMilestoneItem } from "./page";
+import MediaLibraryPickerModal, { PickedMediaAsset } from "@/components/admin/MediaLibraryPickerModal";
 import { toast, Toaster } from "react-hot-toast";
 import {
   ArchiveBoxIcon,
@@ -14,16 +15,20 @@ import {
   CheckCircleIcon,
   CloudArrowUpIcon,
   CurrencyDollarIcon,
+  DocumentTextIcon,
   FolderOpenIcon,
+  GlobeAltIcon,
   ListBulletIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
   PlayCircleIcon,
   PlusIcon,
+  StarIcon,
   TrashIcon,
   TrophyIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import { StarIcon as StarSolid } from "@heroicons/react/24/solid";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -52,7 +57,7 @@ function parseMediaUrls(raw?: string | string[] | null): string[] {
 }
 
 function serializeMediaUrls(urls: string[]): string | null {
-  const clean = urls.map((u) => u.trim()).filter(Boolean);
+  const clean = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean)));
   if (clean.length === 0) return null;
   if (clean.length === 1) return clean[0];
   return JSON.stringify(clean);
@@ -108,7 +113,7 @@ const Modal = ({
   isOpen,
   onClose,
   title,
-  maxWidth = "max-w-lg",
+  maxWidth = "max-w-2xl",
 }: {
   children: React.ReactNode;
   isOpen: boolean;
@@ -183,40 +188,101 @@ const StatCard = ({
 
 const ProjectCard = ({
   project,
+  selected,
+  onToggleSelect,
   onEdit,
   onDelete,
   onToggleArchive,
+  onTogglePublic,
+  onToggleFeatured,
   onOpenMilestones,
 }: {
   project: Project;
+  selected: boolean;
+  onToggleSelect: (id: string) => void;
   onEdit: (p: Project) => void;
   onDelete: (id: string) => void;
   onToggleArchive: (p: Project) => void;
+  onTogglePublic: (p: Project) => void;
+  onToggleFeatured: (p: Project) => void;
   onOpenMilestones: (p: Project) => void;
 }) => {
   const media = parseMediaUrls(project.mediaUrls);
+  const docs = parseMediaUrls(project.documentUrls);
   const milestones = project.milestones || [];
   const completedMilestones = milestones.filter((m) => m.status === "COMPLETED").length;
 
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+    <div
+      className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-colors dark:bg-slate-900 ${
+        selected
+          ? "border-indigo-500 ring-2 ring-indigo-500/20 dark:border-indigo-400"
+          : "border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700"
+      }`}
+    >
       <div>
-        <div className="mb-2 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h4 className="line-clamp-1 text-base font-bold text-slate-900 dark:text-slate-100">
-              {project.name}
-            </h4>
-            {(project.category || project.location) && (
-              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                {[project.category, project.location].filter(Boolean).join(" · ")}
-              </p>
-            )}
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={() => onToggleSelect(project.id)}
+              aria-label={`Select ${project.name}`}
+              className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+            />
+            <div className="min-w-0">
+              <h4 className="line-clamp-1 text-base font-bold text-slate-900 dark:text-slate-100">
+                {project.name}
+              </h4>
+              {(project.clientName || project.category || project.location) && (
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                  {[project.clientName, project.category, project.location].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
           </div>
           <span
             className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusStyles[project.status]}`}
           >
             {statusLabels[project.status] || project.status}
           </span>
+        </div>
+
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onTogglePublic(project)}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+              project.isPublic
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+            }`}
+            title="Toggle visibility on public portfolio"
+          >
+            <GlobeAltIcon className="h-3 w-3" />
+            {project.isPublic ? "Public" : "Private"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleFeatured(project)}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+              project.isFeatured
+                ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+            }`}
+            title="Toggle featured status on public portfolio"
+          >
+            {project.isFeatured ? <StarSolid className="h-3 w-3" /> : <StarIcon className="h-3 w-3" />}
+            {project.isFeatured ? "Featured" : "Feature"}
+          </button>
+
+          {docs.length > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <DocumentTextIcon className="h-3 w-3" />
+              {docs.length} PDF{docs.length === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
 
         <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
@@ -314,8 +380,11 @@ const ProjectForm = ({
   project?: Project;
 }) => {
   const [name, setName] = useState(project?.name || "");
+  const [clientName, setClientName] = useState(project?.clientName || "");
   const [description, setDescription] = useState(project?.description || "");
   const [objectives, setObjectives] = useState(project?.objectives || "");
+  const [deliverables, setDeliverables] = useState(project?.deliverables || "");
+  const [outcomes, setOutcomes] = useState(project?.outcomes || "");
   const [category, setCategory] = useState(project?.category || "");
   const [location, setLocation] = useState(project?.location || "");
   const [startDate, setStartDate] = useState(
@@ -328,12 +397,19 @@ const ProjectForm = ({
   const [budget, setBudget] = useState<string>(
     project?.budget !== null && project?.budget !== undefined ? project.budget.toString() : ""
   );
+  const [isPublic, setIsPublic] = useState<boolean>(Boolean(project?.isPublic));
+  const [isFeatured, setIsFeatured] = useState<boolean>(Boolean(project?.isFeatured));
+  const [seoTitle, setSeoTitle] = useState(project?.seoTitle || "");
+  const [seoDescription, setSeoDescription] = useState(project?.seoDescription || "");
   const [mediaUrls, setMediaUrls] = useState<string[]>(() => parseMediaUrls(project?.mediaUrls));
+  const [documentUrls, setDocumentUrls] = useState<string[]>(() => parseMediaUrls(project?.documentUrls));
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [pickerMode, setPickerMode] = useState<"image" | "document" | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -355,6 +431,35 @@ const ProjectForm = ({
     }
   };
 
+  const handleDocumentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    setUploading(true);
+    setFormError(null);
+    try {
+      const results = await uploadFiles(files, "book", (progress, file) => {
+        setUploadProgress((prev) => ({ ...prev, [file.name]: progress }));
+      });
+      setDocumentUrls((prev) => [...prev, ...results.map((r) => r.url)]);
+      toast.success("Documents uploaded");
+    } catch (err: any) {
+      setFormError(`Document upload failed: ${err.message}`);
+    } finally {
+      setUploading(false);
+      setUploadProgress({});
+    }
+  };
+
+  const handlePickedAssets = (assets: PickedMediaAsset[]) => {
+    if (pickerMode === "image") {
+      setMediaUrls((prev) => [...prev, ...assets.map((a) => a.url)]);
+    } else if (pickerMode === "document") {
+      setDocumentUrls((prev) => [...prev, ...assets.map((a) => a.url)]);
+    }
+    setPickerMode(null);
+  };
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setFormError("Project name is required.");
@@ -364,15 +469,23 @@ const ProjectForm = ({
 
     const payload: any = {
       name: name.trim(),
+      clientName: clientName.trim() || null,
       description: description.trim() || null,
       objectives: objectives.trim() || null,
+      deliverables: deliverables.trim() || null,
+      outcomes: outcomes.trim() || null,
       category: category.trim() || null,
       location: location.trim() || null,
       startDate: startDate ? new Date(startDate).toISOString() : null,
       endDate: endDate ? new Date(endDate).toISOString() : null,
       status,
       budget: budget !== "" ? parseFloat(budget) : null,
+      isPublic: isFeatured ? true : isPublic,
+      isFeatured,
+      seoTitle: seoTitle.trim() || null,
+      seoDescription: seoDescription.trim() || null,
       mediaUrls: serializeMediaUrls(mediaUrls),
+      documentUrls: serializeMediaUrls(documentUrls),
     };
 
     if (project?.id) {
@@ -383,28 +496,40 @@ const ProjectForm = ({
   };
 
   const inputCls =
-    "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500";
+    "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500";
   const labelCls =
-    "mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400";
+    "mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400";
 
   return (
-    <form onSubmit={handleFormSubmit} className="max-h-[80vh] space-y-4 overflow-y-auto pr-1">
+    <form onSubmit={handleFormSubmit} className="max-h-[78vh] space-y-4 overflow-y-auto pr-1">
       {formError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
           {formError}
         </div>
       )}
 
-      <div>
-        <label className={labelCls}>Project Name *</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={inputCls}
-          placeholder="e.g. Regional Office Expansion"
-          required
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className={labelCls}>Project Name *</label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputCls}
+            placeholder="e.g. Regional Office Expansion"
+            required
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Client / Partner</label>
+          <input
+            type="text"
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            className={inputCls}
+            placeholder="e.g. Acme Holdings"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -431,28 +556,51 @@ const ProjectForm = ({
       </div>
 
       <div>
-        <label className={labelCls}>Description</label>
+        <label className={labelCls}>Case Study Summary / Description</label>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
           className={inputCls}
-          placeholder="Summarize the project scope, deliverables, and impact..."
+          placeholder="Summarize the project scope and context..."
         />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className={labelCls}>Deliverables</label>
+          <textarea
+            value={deliverables}
+            onChange={(e) => setDeliverables(e.target.value)}
+            rows={2}
+            className={inputCls}
+            placeholder="Key deliverables shipped..."
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Measured Outcomes</label>
+          <textarea
+            value={outcomes}
+            onChange={(e) => setOutcomes(e.target.value)}
+            rows={2}
+            className={inputCls}
+            placeholder="Business results, ROI, or impact..."
+          />
+        </div>
       </div>
 
       <div>
-        <label className={labelCls}>Key Objectives</label>
-        <textarea
+        <label className={labelCls}>Objectives</label>
+        <input
+          type="text"
           value={objectives}
           onChange={(e) => setObjectives(e.target.value)}
-          rows={2}
           className={inputCls}
-          placeholder="Primary goals or client outcomes..."
+          placeholder="Primary goals..."
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div>
           <label className={labelCls}>Start Date</label>
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} />
@@ -461,9 +609,6 @@ const ProjectForm = ({
           <label className={labelCls}>End Date</label>
           <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} />
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
         <div>
           <label className={labelCls}>Status</label>
           <select
@@ -492,11 +637,46 @@ const ProjectForm = ({
         </div>
       </div>
 
-      <div>
-        <label className={labelCls}>Project Images</label>
+      <div className="flex flex-wrap items-center gap-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={isPublic}
+            onChange={(e) => setIsPublic(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>Show on Public Portfolio</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={isFeatured}
+            onChange={(e) => {
+              setIsFeatured(e.target.checked);
+              if (e.target.checked) setIsPublic(true);
+            }}
+            className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+          />
+          <span>Feature in Showcase</span>
+        </label>
+      </div>
+
+      {/* Images */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className={labelCls}>Project Images</label>
+          <button
+            type="button"
+            onClick={() => setPickerMode("image")}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            <FolderOpenIcon className="h-3.5 w-3.5" />
+            Choose from Media Library
+          </button>
+        </div>
         <div
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+          className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-colors ${
             uploading
               ? "pointer-events-none border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
               : "border-slate-200 bg-slate-50 hover:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/50"
@@ -510,36 +690,20 @@ const ProjectForm = ({
             accept="image/*"
             className="hidden"
           />
-          <CloudArrowUpIcon className="mx-auto mb-2 h-7 w-7 text-slate-400" />
+          <CloudArrowUpIcon className="mx-auto mb-1 h-6 w-6 text-slate-400" />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {uploading ? "Uploading images..." : "Click to upload project images"}
+            {uploading ? "Uploading..." : "Click to upload project images"}
           </p>
         </div>
 
-        {Object.keys(uploadProgress).length > 0 && (
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
-            {Object.entries(uploadProgress).map(([filename, progress]) => (
-              <div key={filename} className="text-xs">
-                <div className="mb-1 flex justify-between truncate text-slate-600 dark:text-slate-300">
-                  <span>{filename}</span>
-                  <span>{progress}%</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                  <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
         {mediaUrls.length > 0 && (
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {mediaUrls.map((url, index) => (
               <div
                 key={index}
                 className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
               >
-                <img src={url} alt={`Project attachment ${index + 1}`} className="h-full w-full object-cover" />
+                <img src={url} alt={`Attachment ${index + 1}`} className="h-full w-full object-cover" />
                 <button
                   type="button"
                   onClick={() => setMediaUrls((prev) => prev.filter((_, idx) => idx !== index))}
@@ -552,6 +716,107 @@ const ProjectForm = ({
             ))}
           </div>
         )}
+      </div>
+
+      {/* PDF / Document Attachments */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className={labelCls}>Supporting Documents (PDF Brochures / Case Studies)</label>
+          <button
+            type="button"
+            onClick={() => setPickerMode("document")}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            <FolderOpenIcon className="h-3.5 w-3.5" />
+            Choose from Media Library
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="file"
+            ref={docInputRef}
+            multiple
+            onChange={handleDocumentChange}
+            accept=".pdf,application/pdf"
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => docInputRef.current?.click()}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <DocumentTextIcon className="h-4 w-4" />
+            Upload PDF Document
+          </button>
+        </div>
+        {documentUrls.length > 0 && (
+          <ul className="space-y-1.5">
+            {documentUrls.map((url, idx) => (
+              <li
+                key={idx}
+                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  {url.split("/").pop() || `Document ${idx + 1}`}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setDocumentUrls((prev) => prev.filter((_, i) => i !== idx))}
+                  className="ml-2 text-slate-400 hover:text-rose-600"
+                  aria-label="Remove document"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {Object.keys(uploadProgress).length > 0 && (
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
+          {Object.entries(uploadProgress).map(([filename, progress]) => (
+            <div key={filename} className="text-xs">
+              <div className="mb-1 flex justify-between truncate text-slate-600 dark:text-slate-300">
+                <span>{filename}</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* SEO */}
+      <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 sm:grid-cols-2">
+        <div>
+          <label className={labelCls}>SEO Meta Title</label>
+          <input
+            type="text"
+            value={seoTitle}
+            onChange={(e) => setSeoTitle(e.target.value)}
+            className={inputCls}
+            placeholder="Custom search title (optional)"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>SEO Meta Description</label>
+          <input
+            type="text"
+            value={seoDescription}
+            onChange={(e) => setSeoDescription(e.target.value)}
+            className={inputCls}
+            placeholder="Search snippet description (optional)"
+          />
+        </div>
       </div>
 
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
@@ -571,6 +836,15 @@ const ProjectForm = ({
           {isLoading ? "Saving..." : project?.id ? "Save Changes" : "Create Project"}
         </button>
       </div>
+
+      <MediaLibraryPickerModal
+        isOpen={pickerMode !== null}
+        onClose={() => setPickerMode(null)}
+        companyId={companyId}
+        allowedTypes={pickerMode === "document" ? ["DOCUMENT", "BOOK"] : ["IMAGE"]}
+        multiple={true}
+        onSelect={handlePickedAssets}
+      />
     </form>
   );
 };
@@ -782,6 +1056,7 @@ const ProjectsClient: React.FC<ClientProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<"updated" | "created" | "name" | "budget">("updated");
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [milestonesProjectId, setMilestonesProjectId] = useState<string | null>(null);
@@ -792,7 +1067,6 @@ const ProjectsClient: React.FC<ClientProps> = ({
 
   const itemsPerPage = 6;
 
-  // Inherit global theme class from documentElement without creating any independent toggle
   useEffect(() => {
     const syncTheme = () => {
       setIsDark(document.documentElement.classList.contains("dark"));
@@ -803,14 +1077,11 @@ const ProjectsClient: React.FC<ClientProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  // Support deep link ?projectId=... from dashboard
   useEffect(() => {
     const projectIdParam = searchParams?.get("projectId");
     if (projectIdParam) {
       const target = projectsData.find((p) => p.id === projectIdParam);
-      if (target) {
-        setMilestonesProjectId(target.id);
-      }
+      if (target) setMilestonesProjectId(target.id);
     }
   }, [searchParams]);
 
@@ -840,10 +1111,12 @@ const ProjectsClient: React.FC<ClientProps> = ({
     const query = searchTerm.trim().toLowerCase();
     return (projectsData || [])
       .filter((project) => {
-        if (statusFilter !== "ALL" && project.status !== statusFilter) return false;
+        if (statusFilter === "PUBLIC" && !project.isPublic) return false;
+        if (statusFilter !== "ALL" && statusFilter !== "PUBLIC" && project.status !== statusFilter) return false;
         if (!query) return true;
         return (
           project.name.toLowerCase().includes(query) ||
+          (project.clientName || "").toLowerCase().includes(query) ||
           (project.description || "").toLowerCase().includes(query) ||
           (project.category || "").toLowerCase().includes(query) ||
           (project.location || "").toLowerCase().includes(query)
@@ -860,10 +1133,7 @@ const ProjectsClient: React.FC<ClientProps> = ({
   const totalProjects = projectsData.length;
   const ongoingProjects = projectsData.filter((p) => p.status === "ONGOING").length;
   const completedProjects = projectsData.filter((p) => p.status === "COMPLETED").length;
-  const totalBudget = useMemo(
-    () => projectsData.reduce((sum, project) => sum + (project.budget || 0), 0),
-    [projectsData]
-  );
+  const publicProjects = projectsData.filter((p) => p.isPublic).length;
 
   const totalPages = Math.max(1, Math.ceil(filteredProjects.length / itemsPerPage));
   const paginatedProjects = useMemo(() => {
@@ -953,6 +1223,19 @@ const ProjectsClient: React.FC<ClientProps> = ({
     await handleEditProject({ ...project, status: nextStatus });
   };
 
+  const handleTogglePublic = async (project: Project) => {
+    await handleEditProject({ ...project, isPublic: !project.isPublic });
+  };
+
+  const handleToggleFeatured = async (project: Project) => {
+    const nextFeatured = !project.isFeatured;
+    await handleEditProject({
+      ...project,
+      isFeatured: nextFeatured,
+      isPublic: nextFeatured ? true : project.isPublic,
+    });
+  };
+
   const handleDeleteProject = async (id: string) => {
     if (!confirm("Are you sure you want to delete this project? This action cannot be undone.")) return;
     setLoading(true);
@@ -962,6 +1245,11 @@ const ProjectsClient: React.FC<ClientProps> = ({
         method: "DELETE",
       });
       if (res.ok) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
         await refreshProjects();
         toast.success("Project deleted");
       } else {
@@ -974,6 +1262,55 @@ const ProjectsClient: React.FC<ClientProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleBulkAction = async (
+    action: "PUBLISH" | "UNPUBLISH" | "FEATURE" | "ARCHIVE" | "RESTORE" | "DELETE"
+  ) => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    if (action === "DELETE" && !confirm(`Delete ${ids.length} selected project(s)? This cannot be undone.`)) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/projects/bulk?companyId=${companyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, action }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Bulk action failed");
+      }
+      setSelectedIds(new Set());
+      await refreshProjects();
+      toast.success(json.message || "Bulk action completed");
+    } catch (err: any) {
+      toast.error(err.message || "Bulk action failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = paginatedProjects.map((p) => p.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) visibleIds.forEach((id) => next.delete(id));
+      else visibleIds.forEach((id) => next.add(id));
+      return next;
+    });
   };
 
   const milestonesProject = useMemo(
@@ -997,9 +1334,9 @@ const ProjectsClient: React.FC<ClientProps> = ({
                 Back to Company Portfolio
               </Link>
             )}
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Projects and achievements</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Projects and case studies</h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Create, organize, and track portfolio projects and their delivery milestones.
+              Manage portfolio projects, milestones, case studies, and what appears on your public website.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -1052,9 +1389,9 @@ const ProjectsClient: React.FC<ClientProps> = ({
             accentClass="text-emerald-600 dark:text-emerald-400"
           />
           <StatCard
-            title="Total budget"
-            value={`$${totalBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
-            icon={<CurrencyDollarIcon className="h-5 w-5" />}
+            title="Publicly visible"
+            value={publicProjects}
+            icon={<GlobeAltIcon className="h-5 w-5" />}
             accentClass="text-indigo-600 dark:text-indigo-400"
           />
         </div>
@@ -1064,7 +1401,7 @@ const ProjectsClient: React.FC<ClientProps> = ({
             <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search projects by name, description, category, or location..."
+              placeholder="Search by project name, client, description, category, or location..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -1083,7 +1420,8 @@ const ProjectsClient: React.FC<ClientProps> = ({
               aria-label="Filter by status"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <option value="ALL">All statuses</option>
+              <option value="ALL">All projects</option>
+              <option value="PUBLIC">Publicly visible</option>
               <option value="PLANNING">Planning</option>
               <option value="ONGOING">Active</option>
               <option value="COMPLETED">Completed</option>
@@ -1103,6 +1441,66 @@ const ProjectsClient: React.FC<ClientProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Bulk Action Toolbar */}
+        {paginatedProjects.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={
+                  paginatedProjects.length > 0 &&
+                  paginatedProjects.every((p) => selectedIds.has(p.id))
+                }
+                onChange={toggleSelectAllVisible}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+              />
+              <span>
+                {selectedIds.size > 0 ? `${selectedIds.size} selected` : "Select all on page"}
+              </span>
+            </label>
+
+            {selectedIds.size > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("PUBLISH")}
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  Make Public
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("UNPUBLISH")}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  Make Private
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("FEATURE")}
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
+                >
+                  Feature
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("ARCHIVE")}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  Archive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("DELETE")}
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-1">
@@ -1145,12 +1543,16 @@ const ProjectsClient: React.FC<ClientProps> = ({
                   <ProjectCard
                     key={project.id}
                     project={project}
+                    selected={selectedIds.has(project.id)}
+                    onToggleSelect={toggleSelectId}
                     onEdit={(p) => {
                       setCurrentProject(p);
                       setIsEditModalOpen(true);
                     }}
                     onDelete={handleDeleteProject}
                     onToggleArchive={handleToggleArchive}
+                    onTogglePublic={handleTogglePublic}
+                    onToggleFeatured={handleToggleFeatured}
                     onOpenMilestones={(p) => setMilestonesProjectId(p.id)}
                   />
                 ))}

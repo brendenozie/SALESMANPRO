@@ -5,8 +5,10 @@ import Link from "next/link";
 import { toast, Toaster } from "react-hot-toast";
 import { compressImage, compressVideo } from "@/utils/compressMedia";
 import GalleryReorderGrid from "./GalleryReorderGrid";
+import MediaLibraryPickerModal, { PickedMediaAsset } from "@/components/admin/MediaLibraryPickerModal";
 import {
   ArrowLeftIcon,
+  FolderOpenIcon,
   PencilSquareIcon,
   PlusIcon,
   TrashIcon,
@@ -97,6 +99,7 @@ export default function AdminGalleryManager({
   // New / Edit Gallery Form States
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [isEditingGallery, setIsEditingGallery] = useState(false);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newType, setNewType] = useState("products");
@@ -323,6 +326,37 @@ export default function AdminGalleryManager({
     }
   };
 
+  const handleAttachFromLibrary = async (assets: PickedMediaAsset[]) => {
+    if (!gallery || assets.length === 0) return;
+    setLoading(true);
+    try {
+      const response = await fetch(`/api/admin/galleries-items?companyId=${companyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          galleryId: gallery.id,
+          images: assets.map((a) => ({
+            url: a.url,
+            mediaType: a.type === "VIDEO" ? "VIDEO" : "IMAGE",
+            caption: a.originalName || null,
+            altText: a.originalName || null,
+            featured: false,
+          })),
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(json.message || "Failed to attach media items");
+      }
+      await fetchGalleries(gallery.id);
+      toast.success(`Attached ${assets.length} item${assets.length === 1 ? "" : "s"} from Media Library`);
+    } catch (err: any) {
+      toast.error(err.message || "Could not attach media items");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen w-full bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-6 sm:py-8 lg:px-8">
       <Toaster position="top-right" />
@@ -514,6 +548,15 @@ export default function AdminGalleryManager({
                 </p>
               </div>
 
+              <button
+                type="button"
+                onClick={() => setIsLibraryOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <FolderOpenIcon className="h-4 w-4" />
+                Attach from Media Library
+              </button>
+
               {previews.length > 0 && (
                 <div className="max-h-[320px] space-y-3 overflow-y-auto pr-1">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
@@ -658,6 +701,15 @@ export default function AdminGalleryManager({
           </div>
         )}
       </div>
+
+      <MediaLibraryPickerModal
+        isOpen={isLibraryOpen}
+        onClose={() => setIsLibraryOpen(false)}
+        companyId={companyId}
+        allowedTypes={["IMAGE", "VIDEO"]}
+        multiple={true}
+        onSelect={handleAttachFromLibrary}
+      />
     </div>
   );
 }

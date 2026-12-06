@@ -770,27 +770,34 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
               ongoingProjects,
               completedProjects,
               archivedProjects,
+              publicProjects,
               milestones,
               completedMilestones,
               galleries,
               galleryItems,
               servicesCount,
               categoriesCount,
+              totalInquiries,
+              newInquiries,
               website,
               recentProjects,
               recentMilestones,
+              recentInquiries,
             ] = await Promise.all([
               prisma.project.count({ where: { companyId: portfolioCompanyId } }),
               prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'PLANNING' } }),
               prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ONGOING' } }),
               prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
               prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ARCHIVED' } }),
+              prisma.project.count({ where: { companyId: portfolioCompanyId, isPublic: true } }),
               prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId } }),
               prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
               prisma.gallery.count({ where: { companyId: portfolioCompanyId } }),
               prisma.galleryItem.count({ where: { gallery: { companyId: portfolioCompanyId } } }),
               prisma.marketplaceListings.count({ where: { companyId: portfolioCompanyId, status: 'ACTIVE' } }),
               prisma.storeCategory.count({ where: { companyId: portfolioCompanyId } }),
+              prisma.inquiry.count({ where: { companyId: portfolioCompanyId } }).catch(() => 0),
+              prisma.inquiry.count({ where: { companyId: portfolioCompanyId, status: 'New' } }).catch(() => 0),
               prisma.website.findUnique({
                 where: { companyId: portfolioCompanyId },
                 select: { status: true, publishedAt: true, updatedAt: true },
@@ -804,6 +811,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                   name: true,
                   status: true,
                   category: true,
+                  isPublic: true,
                   updatedAt: true,
                   _count: { select: { milestones: true } },
                 },
@@ -823,6 +831,21 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                   project: { select: { name: true } },
                 },
               }),
+              prisma.inquiry
+                .findMany({
+                  where: { companyId: portfolioCompanyId },
+                  take: 5,
+                  orderBy: { receivedAt: 'desc' },
+                  select: {
+                    id: true,
+                    clientName: true,
+                    clientEmail: true,
+                    propertyName: true,
+                    status: true,
+                    receivedAt: true,
+                  },
+                })
+                .catch(() => []),
             ]);
 
             return {
@@ -832,12 +855,15 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                 ongoingProjects,
                 completedProjects,
                 archivedProjects,
+                publicProjects,
                 milestones,
                 completedMilestones,
                 galleries,
                 galleryItems,
                 servicesCount,
                 categoriesCount,
+                totalInquiries,
+                newInquiries,
               },
               websiteStatus: website
                 ? {
@@ -846,13 +872,22 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                     updatedAt: website.updatedAt.toISOString(),
                   }
                 : null,
-              recentProjects: recentProjects.map((project) => ({
+              recentProjects: recentProjects.map((project: any) => ({
                 id: project.id,
                 name: project.name,
                 status: project.status,
                 category: project.category,
+                isPublic: Boolean(project.isPublic),
                 milestoneCount: project._count.milestones,
                 updatedAt: project.updatedAt.toISOString(),
+              })),
+              recentInquiries: recentInquiries.map((inq: any) => ({
+                id: inq.id,
+                clientName: inq.clientName,
+                clientEmail: inq.clientEmail,
+                subject: inq.propertyName || null,
+                status: inq.status,
+                receivedAt: inq.receivedAt.toISOString(),
               })),
               recentMilestones: recentMilestones.map((m) => ({
                 id: m.id,

@@ -1,4 +1,5 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -19,6 +20,14 @@ const createProjectSchema = z.object({
   status: z.enum(["PLANNING", "ONGOING", "COMPLETED", "ARCHIVED", "CANCELLED"]).default("ONGOING"),
   budget: z.number().nonnegative().optional().nullable(),
   mediaUrls: z.string().optional().nullable(),
+  isPublic: z.boolean().optional().default(false),
+  isFeatured: z.boolean().optional().default(false),
+  clientName: z.string().optional().nullable(),
+  deliverables: z.string().optional().nullable(),
+  outcomes: z.string().optional().nullable(),
+  documentUrls: z.string().optional().nullable(),
+  seoTitle: z.string().optional().nullable(),
+  seoDescription: z.string().optional().nullable(),
 });
 
 export const GET = withApiHandler(
@@ -106,6 +115,17 @@ export const POST = withApiHandler(
         status: data.status,
         budget: data.budget ?? null,
         mediaUrls: data.mediaUrls || null,
+        isPublic: data.isPublic ?? false,
+        isFeatured: data.isFeatured ?? false,
+        clientName: data.clientName || null,
+        deliverables: data.deliverables || null,
+        outcomes: data.outcomes || null,
+        documentUrls: data.documentUrls || null,
+        seoTitle: data.seoTitle || null,
+        seoDescription: data.seoDescription || null,
+      },
+      include: {
+        milestones: { orderBy: { dueDate: "asc" } },
       },
     });
 
@@ -119,6 +139,7 @@ export const POST = withApiHandler(
 
     try {
       await cacheDel(`tenant:${companyId}:projects:*`);
+      await revalidateCompanyCache(companyId);
     } catch { }
 
     return formatResponse(true, newProject, "Project created successfully", 201);

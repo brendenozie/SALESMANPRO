@@ -7627,6 +7627,14 @@ model Project {
   endDate             DateTime?
   status              ProjectStatus @default(ONGOING) // Define ProjectStatus enum below
   budget              Float?
+  isPublic            Boolean       @default(false)
+  isFeatured          Boolean       @default(false)
+  clientName          String?
+  deliverables        String?
+  outcomes            String?
+  documentUrls        String?
+  seoTitle            String?
+  seoDescription      String?
   companyId           String?       @db.ObjectId // Link to Company if projects are company-specific
   company             Company?      @relation(fields: [companyId], references: [id])
   programId           String?       @db.ObjectId
