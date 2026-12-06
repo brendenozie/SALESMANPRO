@@ -68,7 +68,7 @@ export const POST = withApiHandler(
     if (!companyId || !user?.id) {
       return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
     }
-    if (!hasNonprofitCapability(user, "PROJECT_MANAGE")) {
+    if (!hasNonprofitCapability(user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to create projects", 403);
     }
 

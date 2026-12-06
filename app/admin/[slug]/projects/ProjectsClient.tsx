@@ -1,29 +1,28 @@
-// app/admin/[slug]/projects/ProjectsClient.tsx
 "use client";
 
-import React, { useState, useMemo, useCallback, useRef } from "react";
+import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Project } from "./page";
-// import Modal from "@/components/Modal";
+import { useSearchParams } from "next/navigation";
+import { Project, ProjectMilestoneItem } from "./page";
 import { toast, Toaster } from "react-hot-toast";
 import {
-  ArrowsUpDownIcon,
-  CalendarDateRangeIcon,
+  ArchiveBoxIcon,
+  ArrowLeftIcon,
+  ArrowPathIcon,
+  BriefcaseIcon,
   CheckCircleIcon,
+  CloudArrowUpIcon,
   CurrencyDollarIcon,
+  FolderOpenIcon,
   ListBulletIcon,
   MagnifyingGlassIcon,
-  PencilIcon,
+  PencilSquareIcon,
   PlayCircleIcon,
   PlusIcon,
   TrashIcon,
-  RocketLaunchIcon,
-  ClockIcon,
-  CloudArrowUpIcon,
+  TrophyIcon,
   XMarkIcon,
-  ArrowPathIcon,
-  BriefcaseIcon,
-  PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -33,11 +32,30 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 interface ClientProps {
   projectsData: Project[];
   companyId: string;
+  slug?: string;
 }
 
-// Simple internal interface extension to track image/file attachments if your project model supports them
-interface ProjectWithMedia extends Project {
-  mediaUrls?: string[];
+function parseMediaUrls(raw?: string | string[] | null): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+      }
+    } catch {}
+  }
+  return [trimmed];
+}
+
+function serializeMediaUrls(urls: string[]): string | null {
+  const clean = urls.map((u) => u.trim()).filter(Boolean);
+  if (clean.length === 0) return null;
+  if (clean.length === 1) return clean[0];
+  return JSON.stringify(clean);
 }
 
 export async function uploadFiles(
@@ -54,7 +72,7 @@ export async function uploadFiles(
 
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`Failed to get signed URL: ${text}`);
+      throw new Error(`Failed to get upload URL: ${text}`);
     }
 
     const { uploadUrl, publicUrl, key, contentType } = await res.json();
@@ -85,200 +103,232 @@ export async function uploadFiles(
   return Promise.all(uploads);
 }
 
-interface ClientProps {
-  projectsData: Project[];
-  companyId: string;
-}
-
-const Modal = ({ children, isOpen, onClose, title }: any) => isOpen ? (
-  <div className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-sm flex items-center justify-center p-4">
-    <div className="bg-white border border-zinc-200 w-full max-w-lg rounded-2xl p-6 relative shadow-xl">
-      {/* Close button for a more intuitive and engaging user experience */}
-      <button 
-        onClick={onClose}
-        className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 transition-colors"
-        title="Close View"
+const Modal = ({
+  children,
+  isOpen,
+  onClose,
+  title,
+  maxWidth = "max-w-lg",
+}: {
+  children: React.ReactNode;
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  maxWidth?: string;
+}) =>
+  isOpen ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+      <div
+        className={`relative w-full ${maxWidth} rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900`}
       >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          title="Close"
+          aria-label="Close modal"
+        >
+          <XMarkIcon className="h-5 w-5" />
+        </button>
 
-      <h3 className="text-lg font-bold text-zinc-900 tracking-tight mb-4 pr-6">{title}</h3>
-      <div className="text-zinc-700">
-        {children}
+        <h3 className="mb-4 pr-8 text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          {title}
+        </h3>
+        <div className="text-slate-700 dark:text-slate-300">{children}</div>
       </div>
     </div>
-  </div>
-) : null;
+  ) : null;
 
-// --- FLAT DESIGN DATA MATRIX STAT CARDS ---
-interface StatCardProps {
+const statusStyles: Record<Project["status"], string> = {
+  PLANNING: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-300",
+  ONGOING: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300",
+  COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300",
+  ARCHIVED: "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  CANCELLED: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300",
+};
+
+const statusLabels: Record<Project["status"], string> = {
+  PLANNING: "Planning",
+  ONGOING: "Active",
+  COMPLETED: "Completed",
+  ARCHIVED: "Archived",
+  CANCELLED: "Cancelled",
+};
+
+const StatCard = ({
+  title,
+  value,
+  icon,
+  accentClass,
+}: {
   title: string;
   value: string | number;
   icon: React.ReactNode;
   accentClass: string;
-}
-const StatCard = ({ title, value, icon, accentClass }: StatCardProps) => (
-  <div className="bg-white border border-zinc-200/80 rounded-xl p-5 flex items-center justify-between shadow-sm transition-all hover:border-zinc-300">
+}) => (
+  <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div>
-      <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1">{title}</p>
-      <h3 className="text-2xl font-black text-zinc-900 tracking-tight">{value}</h3>
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {title}
+      </p>
+      <h3 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{value}</h3>
     </div>
-    <div className={`w-10 h-10 rounded-lg flex items-center justify-center bg-zinc-50 border border-zinc-200/80 ${accentClass}`}>
+    <div
+      className={`flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 ${accentClass}`}
+    >
       {icon}
     </div>
   </div>
 );
 
-// --- CARD SUB-COMPONENT ---
-interface ProjectCardProps {
+const ProjectCard = ({
+  project,
+  onEdit,
+  onDelete,
+  onToggleArchive,
+  onOpenMilestones,
+}: {
   project: Project;
   onEdit: (p: Project) => void;
   onDelete: (id: string) => void;
-}
-const ProjectCard = ({ project, onEdit, onDelete }: ProjectCardProps) => {
-  const statusConfig: Record<Project["status"], string> = {
-    PLANNING: "text-zinc-500 border-zinc-200 bg-zinc-50",
-    ONGOING: "text-amber-700 border-amber-200 bg-amber-50",
-    COMPLETED: "text-emerald-700 border-emerald-200 bg-emerald-50",
-    ARCHIVED: "text-sky-700 border-sky-200 bg-sky-50",
-    CANCELLED: "text-red-700 border-red-200 bg-red-50",
-  };
+  onToggleArchive: (p: Project) => void;
+  onOpenMilestones: (p: Project) => void;
+}) => {
+  const media = parseMediaUrls(project.mediaUrls);
+  const milestones = project.milestones || [];
+  const completedMilestones = milestones.filter((m) => m.status === "COMPLETED").length;
 
   return (
-    <div className="bg-white border border-zinc-200/80 rounded-xl p-6 flex flex-col justify-between h-[230px] shadow-sm transition-all hover:bg-zinc-50/30 hover:border-zinc-300">
+    <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
       <div>
-        <div className="flex items-start justify-between gap-4 mb-2">
-          <h4 className="text-base font-bold text-zinc-900 tracking-tight line-clamp-1">{project.name}</h4>
-          <span className={`text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 border rounded-md shrink-0 ${statusConfig[project.status]}`}>
-            {project.status}
-          </span>
-        </div>
-        <p className="text-xs text-zinc-500 font-light leading-relaxed line-clamp-4 mb-4">
-          {project.description || "No supplemental engineering metrics or project specs provided for this deployment hub."}
-        </p>
-      </div>
-
-      <div className="flex items-center justify-between pt-3 border-t border-zinc-100 text-xs">
-        <div>
-          <span className="text-zinc-400 block text-[10px] uppercase font-semibold tracking-wider">Allocation</span>
-          <span className="font-bold text-zinc-800">${project.budget?.toLocaleString()}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button 
-            onClick={() => onEdit(project)}
-            className="p-2 rounded-lg bg-white border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition-colors shadow-sm"
-            title="Edit Project Configuration"
+        <div className="mb-2 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="line-clamp-1 text-base font-bold text-slate-900 dark:text-slate-100">
+              {project.name}
+            </h4>
+            {(project.category || project.location) && (
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                {[project.category, project.location].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </div>
+          <span
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusStyles[project.status]}`}
           >
-            <PencilSquareIcon className="w-4 h-4" />
-          </button>
-          <button 
-            onClick={() => onDelete(project.id)}
-            className="p-2 rounded-lg bg-white border border-zinc-200 text-zinc-400 hover:text-red-600 hover:border-red-200 transition-colors shadow-sm"
-            title="Terminate Life-cycle"
-          >
-            <TrashIcon className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ProjectCardd: React.FC<{ project: ProjectWithMedia; onEdit: (p: Project) => void; onDelete: (id: string) => void }> = ({ project, onEdit, onDelete }) => {
-  const getStatusStyle = (status: Project["status"]) => {
-    switch (status) {
-      case "ONGOING": return "bg-indigo-50 text-indigo-700 border-indigo-200";
-      case "COMPLETED": return "bg-emerald-50 text-emerald-700 border-emerald-200";
-      case "PLANNING": return "bg-amber-50 text-amber-700 border-amber-200";
-      case "CANCELLED": return "bg-rose-50 text-rose-700 border-rose-200";
-      default: return "bg-zinc-50 text-zinc-700 border-zinc-200";
-    }
-  };
-
-  return (
-    <div className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group relative overflow-hidden">
-      <div>
-        <div className="flex items-start justify-between gap-2 mb-3">
-          <h4 className="text-lg font-bold text-zinc-800 group-hover:text-indigo-600 transition-colors line-clamp-1 tracking-tight">
-            {project.name}
-          </h4>
-          <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border shrink-0 ${getStatusStyle(project.status)}`}>
-            {project.status}
+            {statusLabels[project.status] || project.status}
           </span>
         </div>
 
-        <p className="text-xs text-zinc-500 line-clamp-2 mb-4 leading-relaxed">
-          {project.description || "No project parameters or documentation tags specified."}
+        <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          {project.description || "No project description added yet."}
         </p>
 
-        {project.mediaUrls && project.mediaUrls.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-3 scrollbar-none">
-            {project.mediaUrls.map((url, i) => (
-              <img key={i} src={url} alt="Attachment thumbnail" className="w-10 h-10 rounded-lg object-cover bg-zinc-50 border border-zinc-200 shrink-0" />
+        {media.length > 0 && (
+          <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
+            {media.slice(0, 4).map((url, idx) => (
+              <img
+                key={idx}
+                src={url}
+                alt={`${project.name} attachment ${idx + 1}`}
+                className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+              />
             ))}
+            {media.length > 4 && (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                +{media.length - 4} more
+              </span>
+            )}
           </div>
         )}
-
-        <div className="space-y-2 border-t border-zinc-100 pt-3 text-[11px] font-medium text-zinc-400">
-          <div className="flex items-center gap-2">
-            <CalendarDateRangeIcon className="w-4 h-4 text-zinc-400" />
-            <span className="text-zinc-600">
-              {project.startDate ? new Date(project.startDate).toLocaleDateString() : "TBD"} — {project.endDate ? new Date(project.endDate).toLocaleDateString() : "TBD"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CurrencyDollarIcon className="w-4 h-4 text-emerald-600" />
-              <span className="text-zinc-800 font-bold">
-                ${project.budget?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-[10px]">
-              <ClockIcon className="w-3.5 h-3.5" />
-              <span>{new Date(project.createdAt).toLocaleDateString()}</span>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <div className="flex gap-2 mt-4 pt-3 border-t border-zinc-100">
-        <button
-          onClick={() => onEdit(project)}
-          className="flex-1 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5"
-        >
-          <PencilIcon className="w-3.5 h-3.5" /> Edit
-        </button>
-        <button
-          onClick={() => onDelete(project.id)}
-          className="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-all inline-flex items-center justify-center"
-          aria-label="Delete node input"
-        >
-          <TrashIcon className="w-3.5 h-3.5" />
-        </button>
+      <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Budget:{" "}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              {project.budget !== null && project.budget !== undefined
+                ? `$${project.budget.toLocaleString()}`
+                : "Not set"}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenMilestones(project)}
+            className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            <TrophyIcon className="h-3.5 w-3.5" />
+            {milestones.length > 0
+              ? `${completedMilestones}/${milestones.length} milestones`
+              : "Add milestones"}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            Updated {new Date(project.updatedAt).toLocaleDateString()}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onToggleArchive(project)}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+              title={project.status === "ARCHIVED" ? "Restore project" : "Archive project"}
+            >
+              <ArchiveBoxIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onEdit(project)}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+              title="Edit project"
+            >
+              <PencilSquareIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(project.id)}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-rose-900 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+              title="Delete project"
+            >
+              <TrashIcon className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
 
-// Unified Lifecycle Form Component Configured for Clear Light Profiles
-interface LifecycleFormProps {
+const ProjectForm = ({
+  onSubmit,
+  onCancel,
+  isLoading,
+  companyId,
+  project,
+}: {
   onSubmit: (project: any) => void;
   onCancel: () => void;
   isLoading: boolean;
   companyId: string;
-  project?: ProjectWithMedia;
-}
-
-const ProjectLifecycleForm: React.FC<LifecycleFormProps> = ({ onSubmit, onCancel, isLoading, companyId, project }) => {
+  project?: Project;
+}) => {
   const [name, setName] = useState(project?.name || "");
   const [description, setDescription] = useState(project?.description || "");
-  const [startDate, setStartDate] = useState(project?.startDate ? new Date(project.startDate).toISOString().split("T")[0] : "");
-  const [endDate, setEndDate] = useState(project?.endDate ? new Date(project.endDate).toISOString().split("T")[0] : "");
+  const [objectives, setObjectives] = useState(project?.objectives || "");
+  const [category, setCategory] = useState(project?.category || "");
+  const [location, setLocation] = useState(project?.location || "");
+  const [startDate, setStartDate] = useState(
+    project?.startDate ? new Date(project.startDate).toISOString().split("T")[0] : ""
+  );
+  const [endDate, setEndDate] = useState(
+    project?.endDate ? new Date(project.endDate).toISOString().split("T")[0] : ""
+  );
   const [status, setStatus] = useState<Project["status"]>(project?.status || "PLANNING");
-  const [budget, setBudget] = useState<string>(project?.budget?.toString() || "");
-  const [mediaUrls, setMediaUrls] = useState<string[]>(project?.mediaUrls && Array.isArray(project.mediaUrls) ? project.mediaUrls : (project?.mediaUrls && typeof project.mediaUrls === "string" ? [project.mediaUrls] : []));
+  const [budget, setBudget] = useState<string>(
+    project?.budget !== null && project?.budget !== undefined ? project.budget.toString() : ""
+  );
+  const [mediaUrls, setMediaUrls] = useState<string[]>(() => parseMediaUrls(project?.mediaUrls));
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -295,34 +345,34 @@ const ProjectLifecycleForm: React.FC<LifecycleFormProps> = ({ onSubmit, onCancel
       const results = await uploadFiles(files, "image", (progress, file) => {
         setUploadProgress((prev) => ({ ...prev, [file.name]: progress }));
       });
-      const extractedUrls = results.map((res) => res.url);
-      setMediaUrls((prev) => [...prev, ...extractedUrls]);
-      toast.success("Media package uploaded and verified!");
+      setMediaUrls((prev) => [...prev, ...results.map((r) => r.url)]);
+      toast.success("Images uploaded");
     } catch (err: any) {
-      setFormError(`Upload stream faulted: ${err.message}`);
+      setFormError(`Upload failed: ${err.message}`);
     } finally {
       setUploading(false);
       setUploadProgress({});
     }
   };
 
-  const removeMedia = (indexToRemove: number) => {
-    setMediaUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-  };
-
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setFormError("Project descriptor name missing.");
-    if (startDate && endDate && new Date(startDate) > new Date(endDate)) return setFormError("End date bounds cannot trigger before start sequence.");
+    if (!name.trim()) return setFormError("Project name is required.");
+    if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+      return setFormError("End date cannot be earlier than start date.");
+    }
 
     const payload: any = {
-      name,
-      description: description || null,
+      name: name.trim(),
+      description: description.trim() || null,
+      objectives: objectives.trim() || null,
+      category: category.trim() || null,
+      location: location.trim() || null,
       startDate: startDate ? new Date(startDate).toISOString() : null,
       endDate: endDate ? new Date(endDate).toISOString() : null,
       status,
-      budget: budget ? parseFloat(budget) : null,
-      mediaUrls:mediaUrls.length > 0 ? mediaUrls[0] : undefined,
+      budget: budget !== "" ? parseFloat(budget) : null,
+      mediaUrls: serializeMediaUrls(mediaUrls),
     };
 
     if (project?.id) {
@@ -332,130 +382,171 @@ const ProjectLifecycleForm: React.FC<LifecycleFormProps> = ({ onSubmit, onCancel
     }
   };
 
+  const inputCls =
+    "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500";
+  const labelCls =
+    "mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400";
+
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-4 max-h-[82vh] overflow-y-auto pr-1 text-zinc-800">
+    <form onSubmit={handleFormSubmit} className="max-h-[80vh] space-y-4 overflow-y-auto pr-1">
       {formError && (
-        <div className="p-3 text-xs font-semibold rounded-xl bg-rose-50 border border-rose-200 text-rose-600">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
           {formError}
         </div>
       )}
 
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Project Cluster Identity *</label>
+        <label className={labelCls}>Project Name *</label>
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none transition-all text-zinc-900 placeholder-zinc-400"
-          placeholder="System name designation"
+          className={inputCls}
+          placeholder="e.g. Regional Office Expansion"
           required
         />
       </div>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className={labelCls}>Category</label>
+          <input
+            type="text"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className={inputCls}
+            placeholder="e.g. Infrastructure, Consulting"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Location</label>
+          <input
+            type="text"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            className={inputCls}
+            placeholder="e.g. Nairobi, Remote"
+          />
+        </div>
+      </div>
+
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Operational Log/Description</label>
+        <label className={labelCls}>Description</label>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
-          className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none transition-all text-zinc-900 placeholder-zinc-400"
-          placeholder="Detailed parameters and criteria objectives..."
+          className={inputCls}
+          placeholder="Summarize the project scope, deliverables, and impact..."
+        />
+      </div>
+
+      <div>
+        <label className={labelCls}>Key Objectives</label>
+        <textarea
+          value={objectives}
+          onChange={(e) => setObjectives(e.target.value)}
+          rows={2}
+          className={inputCls}
+          placeholder="Primary goals or client outcomes..."
         />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Launch Timeline</label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none text-zinc-900"
-          />
+          <label className={labelCls}>Start Date</label>
+          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} />
         </div>
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Termination Cap</label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none text-zinc-900"
-          />
+          <label className={labelCls}>End Date</label>
+          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">State Vector</label>
+          <label className={labelCls}>Status</label>
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as Project["status"])}
-            className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none text-zinc-900"
+            className={inputCls}
           >
             <option value="PLANNING">Planning</option>
-            <option value="ONGOING">Ongoing</option>
+            <option value="ONGOING">Active</option>
             <option value="COMPLETED">Completed</option>
+            <option value="ARCHIVED">Archived</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
         </div>
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Funding Allotment ($)</label>
+          <label className={labelCls}>Budget ($)</label>
           <input
             type="number"
             step="0.01"
+            min="0"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
-            className="w-full px-4 py-2.5 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 focus:outline-none text-zinc-900 placeholder-zinc-400"
+            className={inputCls}
             placeholder="0.00"
           />
         </div>
       </div>
 
-      {/* Dynamic S3 File Dropzone / Attachment Block */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-zinc-400">Media Vault Attachments</label>
+        <label className={labelCls}>Project Images</label>
         <div
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors ${
-            uploading ? "bg-zinc-100 border-zinc-300 pointer-events-none" : "border-zinc-200 hover:border-amber-500 bg-zinc-50"
+          className={`cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+            uploading
+              ? "pointer-events-none border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+              : "border-slate-200 bg-slate-50 hover:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/50"
           }`}
         >
-          <input type="file" ref={fileInputRef} multiple onChange={handleFileChange} accept="image/*" className="hidden" />
-          <CloudArrowUpIcon className="w-7 h-7 mx-auto text-zinc-400 mb-2" />
-          <p className="text-xs text-zinc-500">
-            {uploading ? "Streaming sequence payload to cloud store..." : "Click or drag images to map attachments to project database node."}
+          <input
+            type="file"
+            ref={fileInputRef}
+            multiple
+            onChange={handleFileChange}
+            accept="image/*"
+            className="hidden"
+          />
+          <CloudArrowUpIcon className="mx-auto mb-2 h-7 w-7 text-slate-400" />
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {uploading ? "Uploading images..." : "Click to upload project images"}
           </p>
         </div>
 
-        {/* Live File Upload Progress bars */}
         {Object.keys(uploadProgress).length > 0 && (
-          <div className="mt-3 space-y-2 bg-zinc-50 p-3 rounded-xl border border-zinc-200">
+          <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
             {Object.entries(uploadProgress).map(([filename, progress]) => (
-              <div key={filename} className="text-[11px]">
-                <div className="flex justify-between font-medium mb-1 truncate text-zinc-600">
+              <div key={filename} className="text-xs">
+                <div className="mb-1 flex justify-between truncate text-slate-600 dark:text-slate-300">
                   <span>{filename}</span>
                   <span>{progress}%</span>
                 </div>
-                <div className="w-full bg-zinc-200 h-1 rounded-full overflow-hidden">
-                  <div className="bg-amber-500 h-full transition-all duration-150" style={{ width: `${progress}%` }} />
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                  <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Render Attached Assets Grid */}
         {mediaUrls.length > 0 && (
-          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 mt-3">
+          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
             {mediaUrls.map((url, index) => (
-              <div key={index} className="relative group aspect-square rounded-xl overflow-hidden border border-zinc-200 bg-zinc-50">
-                <img src={url} alt="Project attachment node" className="w-full h-full object-cover" />
+              <div
+                key={index}
+                className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <img src={url} alt={`Project attachment ${index + 1}`} className="h-full w-full object-cover" />
                 <button
                   type="button"
-                  onClick={() => removeMedia(index)}
-                  className="absolute top-1 right-1 p-1 rounded-full bg-rose-600 text-white shadow opacity-0 group-hover:opacity-100 transition-opacity"
+                  onClick={() => setMediaUrls((prev) => prev.filter((_, idx) => idx !== index))}
+                  className="absolute right-1 top-1 rounded-full bg-rose-600 p-1 text-white opacity-0 shadow transition-opacity group-hover:opacity-100"
+                  aria-label="Remove image"
                 >
-                  <XMarkIcon className="w-3 h-3" />
+                  <XMarkIcon className="h-3 w-3" />
                 </button>
               </div>
             ))}
@@ -463,72 +554,308 @@ const ProjectLifecycleForm: React.FC<LifecycleFormProps> = ({ onSubmit, onCancel
         )}
       </div>
 
-      <div className="flex justify-end gap-2 pt-4 border-t border-zinc-100">
+      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition-all active:scale-95"
+          className="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           disabled={isLoading || uploading}
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="px-5 py-2.5 text-xs font-bold text-zinc-950 rounded-xl bg-amber-500 hover:bg-amber-400 transition-all shadow-sm active:scale-95"
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-50"
           disabled={isLoading || uploading}
         >
-          {isLoading ? "Synchronizing Matrix Instance..." : project?.id ? "Commit Mutation Matrix" : "Deploy Project Core Node"}
+          {isLoading ? "Saving..." : project?.id ? "Save Changes" : "Create Project"}
         </button>
       </div>
     </form>
   );
 };
 
-// --- MAIN MASTER ADMINISTRATIVE INTERFACE COMPONENT ---
-const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsData, companyId }) => {
+const MilestonesModalContent = ({
+  project,
+  companyId,
+  onProjectsUpdated,
+}: {
+  project: Project;
+  companyId: string;
+  onProjectsUpdated: () => Promise<void>;
+}) => {
+  const [title, setTitle] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [status, setStatus] = useState<"PENDING" | "IN_PROGRESS" | "COMPLETED" | "DELAYED">("PENDING");
+  const [progress, setProgress] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  const milestones: ProjectMilestoneItem[] = project.milestones || [];
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/project-milestones?companyId=${companyId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          title: title.trim(),
+          dueDate: dueDate || null,
+          status,
+          progress: status === "COMPLETED" ? 100 : progress,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to add milestone");
+      }
+      setTitle("");
+      setDueDate("");
+      setStatus("PENDING");
+      setProgress(0);
+      await onProjectsUpdated();
+      toast.success("Milestone added");
+    } catch (err: any) {
+      toast.error(err.message || "Could not add milestone");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleComplete = async (m: ProjectMilestoneItem) => {
+    const nextStatus = m.status === "COMPLETED" ? "IN_PROGRESS" : "COMPLETED";
+    const nextProgress = nextStatus === "COMPLETED" ? 100 : 50;
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/project-milestones/${m.id}?companyId=${companyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus, progress: nextProgress }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to update milestone");
+      }
+      await onProjectsUpdated();
+      toast.success(nextStatus === "COMPLETED" ? "Milestone marked completed" : "Milestone reopened");
+    } catch (err: any) {
+      toast.error(err.message || "Could not update milestone");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Delete this milestone?")) return;
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/project-milestones/${id}?companyId=${companyId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete milestone");
+      }
+      await onProjectsUpdated();
+      toast.success("Milestone deleted");
+    } catch (err: any) {
+      toast.error(err.message || "Could not delete milestone");
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <form
+        onSubmit={handleCreate}
+        className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50"
+      >
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Add Milestone / Achievement
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <input
+            type="text"
+            required
+            placeholder="Milestone title..."
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as any)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="PENDING">Pending</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="DELAYED">Delayed</option>
+            </select>
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              Progress:
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={status === "COMPLETED" ? 100 : progress}
+                onChange={(e) => setProgress(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+              />
+              %
+            </label>
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {saving ? "Adding..." : "Add Milestone"}
+          </button>
+        </div>
+      </form>
+
+      <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        {milestones.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            No milestones yet for this project.
+          </p>
+        ) : (
+          milestones.map((m) => (
+            <div
+              key={m.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="min-w-0 flex-1">
+                <p
+                  className={`truncate text-sm font-medium ${
+                    m.status === "COMPLETED" ? "line-through text-slate-400" : "text-slate-900 dark:text-slate-100"
+                  }`}
+                >
+                  {m.title}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {m.progress}% · {m.status.toLowerCase().replace("_", " ")}
+                  {m.dueDate ? ` · Due ${new Date(m.dueDate).toLocaleDateString()}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleToggleComplete(m)}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {m.status === "COMPLETED" ? "Reopen" : "Complete"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(m.id)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                  title="Delete milestone"
+                >
+                  <TrashIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ProjectsClient: React.FC<ClientProps> = ({
+  projectsData: initialProjectsData,
+  companyId,
+  slug,
+}) => {
+  const searchParams = useSearchParams();
   const [projectsData, setProjectsData] = useState<Project[]>(initialProjectsData);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<"updated" | "created" | "name" | "budget">("updated");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [milestonesProjectId, setMilestonesProjectId] = useState<string | null>(null);
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isDark, setIsDark] = useState<boolean>(false);
 
   const itemsPerPage = 6;
+
+  // Inherit global theme class from documentElement without creating any independent toggle
+  useEffect(() => {
+    const syncTheme = () => {
+      setIsDark(document.documentElement.classList.contains("dark"));
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  // Support deep link ?projectId=... from dashboard
+  useEffect(() => {
+    const projectIdParam = searchParams?.get("projectId");
+    if (projectIdParam) {
+      const target = projectsData.find((p) => p.id === projectIdParam);
+      if (target) {
+        setMilestonesProjectId(target.id);
+      }
+    }
+  }, [searchParams]);
 
   const refreshProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/projects`);
+      const res = await fetch(`${apiBaseUrl}/admin/projects?companyId=${companyId}`);
       if (res.ok) {
         const response = await res.json();
         if (!response.success || !Array.isArray(response.data)) {
           throw new Error(response.message || "Projects response was invalid.");
         }
         setProjectsData(response.data);
-        toast.success("Projects database synchronized! 🔄");
       } else {
         throw new Error(`Failed to fetch projects: ${res.statusText}`);
       }
     } catch (err: any) {
       setError(err.message || "Failed to refresh projects.");
-      toast.error(`Sync error: ${err.message || "Unknown error"}`);
+      toast.error(err.message || "Failed to refresh projects");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [companyId]);
 
   const filteredProjects = useMemo(() => {
-    return (projectsData && projectsData.length > 0 ? projectsData : [])
-      .filter(
-        (project) =>
-          project.name.toLowerCase().includes(searchTerm) ||
-          project.description?.toLowerCase().includes(searchTerm)
-      )
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [projectsData, searchTerm]);
+    const query = searchTerm.trim().toLowerCase();
+    return (projectsData || [])
+      .filter((project) => {
+        if (statusFilter !== "ALL" && project.status !== statusFilter) return false;
+        if (!query) return true;
+        return (
+          project.name.toLowerCase().includes(query) ||
+          (project.description || "").toLowerCase().includes(query) ||
+          (project.category || "").toLowerCase().includes(query) ||
+          (project.location || "").toLowerCase().includes(query)
+        );
+      })
+      .sort((a, b) => {
+        if (sortBy === "name") return a.name.localeCompare(b.name);
+        if (sortBy === "budget") return (b.budget || 0) - (a.budget || 0);
+        if (sortBy === "created") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+  }, [projectsData, searchTerm, statusFilter, sortBy]);
 
   const totalProjects = projectsData.length;
   const ongoingProjects = projectsData.filter((p) => p.status === "ONGOING").length;
@@ -538,7 +865,7 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
     [projectsData]
   );
 
-  const totalPages = Math.ceil(filteredProjects.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / itemsPerPage));
   const paginatedProjects = useMemo(() => {
     const indexOfFirstItem = (currentPage - 1) * itemsPerPage;
     return filteredProjects.slice(indexOfFirstItem, indexOfFirstItem + itemsPerPage);
@@ -546,9 +873,10 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
 
   const statusCounts = useMemo(() => {
     return projectsData.reduce((acc, project) => {
-      acc[project.status] = (acc[project.status] || 0) + 1;
+      const label = statusLabels[project.status] || project.status;
+      acc[label] = (acc[label] || 0) + 1;
       return acc;
-    }, {} as Record<Project["status"], number>);
+    }, {} as Record<string, number>);
   }, [projectsData]);
 
   const chartSeries = Object.values(statusCounts);
@@ -557,22 +885,22 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
   const chartOptions: any = {
     chart: { type: "donut", background: "transparent" },
     labels: chartLabels,
-    colors: ["#f59e0b", "#10b981", "#3b82f6", "#ef4444"],
+    colors: ["#f59e0b", "#10b981", "#0ea5e9", "#64748b", "#ef4444"],
     legend: {
       position: "bottom" as const,
-      labels: { colors: "#a1a1aa" },
+      labels: { colors: isDark ? "#cbd5e1" : "#475569" },
     },
-    stroke: { show: true, colors: ["#18181b"] },
+    stroke: { show: true, colors: [isDark ? "#0f172a" : "#ffffff"] },
     dataLabels: { enabled: false },
-    plotOptions: { pie: { donut: { size: "80%" } } },
-    tooltip: { theme: "dark" },
+    plotOptions: { pie: { donut: { size: "76%" } } },
+    tooltip: { theme: isDark ? "dark" : "light" },
   };
 
   const handleAddProject = async (newProject: Omit<Project, "id" | "createdAt" | "updatedAt">) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/projects`, {
+      const res = await fetch(`${apiBaseUrl}/admin/projects?companyId=${companyId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newProject),
@@ -581,14 +909,14 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
       if (res.ok) {
         setIsAddModalOpen(false);
         await refreshProjects();
-        toast.success("New structural project established!");
+        toast.success("Project created");
       } else {
         const errorData = await res.json();
         throw new Error(errorData.message || "Failed to add project.");
       }
     } catch (err: any) {
       setError(err.message || "Failed to add project.");
-      toast.error(`Error operationalizing project: ${err.message}`);
+      toast.error(err.message || "Failed to add project");
     } finally {
       setLoading(false);
     }
@@ -598,7 +926,7 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/projects/${updatedProject.id}`, {
+      const res = await fetch(`${apiBaseUrl}/admin/projects/${updatedProject.id}?companyId=${companyId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedProject),
@@ -607,17 +935,22 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
       if (res.ok) {
         setIsEditModalOpen(false);
         await refreshProjects();
-        toast.success("Project architecture mutated safely.");
+        toast.success("Project updated");
       } else {
         const errorData = await res.json();
         throw new Error(errorData.message || "Failed to update project.");
       }
     } catch (err: any) {
       setError(err.message || "Failed to update project.");
-      toast.error(`Modification vector failed: ${err.message}`);
+      toast.error(err.message || "Failed to update project");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleToggleArchive = async (project: Project) => {
+    const nextStatus = project.status === "ARCHIVED" ? "ONGOING" : "ARCHIVED";
+    await handleEditProject({ ...project, status: nextStatus });
   };
 
   const handleDeleteProject = async (id: string) => {
@@ -625,174 +958,223 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/projects/${id}`, { method: "DELETE" });
+      const res = await fetch(`${apiBaseUrl}/admin/projects/${id}?companyId=${companyId}`, {
+        method: "DELETE",
+      });
       if (res.ok) {
         await refreshProjects();
-        toast.success("Project lifecycle terminated.");
+        toast.success("Project deleted");
       } else {
         const errorData = await res.json();
         throw new Error(errorData.message || "Failed to delete project.");
       }
     } catch (err: any) {
       setError(err.message || "Failed to delete project.");
-      toast.error(`Deletion error: ${err.message}`);
+      toast.error(err.message || "Failed to delete project");
     } finally {
       setLoading(false);
     }
   };
 
+  const milestonesProject = useMemo(
+    () => projectsData.find((p) => p.id === milestonesProjectId) || null,
+    [projectsData, milestonesProjectId]
+  );
+
   return (
-      <main className="flex-grow container mx-auto px-6 py-10 bg-zinc-50 text-zinc-900 min-h-screen font-sans antialiased selection:bg-amber-500/20">
+    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-6 sm:py-8 lg:px-8">
       <Toaster position="top-right" reverseOrder={false} />
-      
-      <div className="max-w-7xl mx-auto space-y-10">
-        
-        {/* Institutional Title Header Frame */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-8 gap-4">
+
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800 sm:flex-row sm:items-center">
           <div>
-            <span className="text-[10px] font-bold tracking-[0.2em] text-amber-600 uppercase block mb-1">
-              Internal Control Panel
-            </span>
-            <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">
-              Project Hub Engine
-            </h1>
-            <p className="text-zinc-500 mt-1 text-xs font-light">
-              System monitoring parameters, transaction telemetry, and asset-lifecycle management tracks.
+            {slug && (
+              <Link
+                href={`/admin/${slug}`}
+                className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+              >
+                <ArrowLeftIcon className="h-3.5 w-3.5" />
+                Back to Company Portfolio
+              </Link>
+            )}
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Projects and achievements</h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Create, organize, and track portfolio projects and their delivery milestones.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
+              type="button"
               onClick={refreshProjects}
-              className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-white hover:bg-zinc-100 text-zinc-700 transition-all border border-zinc-200 shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               disabled={loading}
             >
-              <ArrowPathIcon className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              Sync Base
+              <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              Refresh
             </button>
             <button
+              type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold text-zinc-950 rounded-lg bg-amber-500 hover:bg-amber-400 shadow-sm transition-all"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
             >
-              <PlusIcon className="w-3.5 h-3.5 stroke-[3]" />
-              Add Core Ledger
+              <PlusIcon className="h-4 w-4" />
+              Add project
             </button>
           </div>
         </div>
 
-        {/* Operational Overview Block & Live Search Input */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white border border-zinc-200/80 rounded-xl p-6 flex flex-col justify-between shadow-sm">
-            <div>
-              <span className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase block mb-2">
-                Operational Framework Snapshot
-              </span>
-              <p className="text-zinc-600 text-sm font-light leading-relaxed max-w-xl">
-                Active systems register <strong className="text-amber-600 font-semibold">{ongoingProjects} ongoing</strong> distribution hubs executing parallel workflows alongside <strong className="text-zinc-500 font-semibold">{completedProjects} finalized</strong> ledger instances.
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-[11px] text-zinc-400 mt-4 pt-4 border-t border-zinc-100">
-              <span>Tenant Identity: <strong className="text-zinc-700 font-medium">{companyId}</strong></span>
-              <span>•</span>
-              <span>Status Matrix: Fully Calibrated</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-zinc-200/80 rounded-xl p-6 flex flex-col justify-center shadow-sm">
-            <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-              Search Parameters
-            </label>
-            <div className="relative">
-              <MagnifyingGlassIcon className="absolute w-4 h-4 left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                placeholder="Query project records by criteria..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value.toLowerCase());
-                  setCurrentPage(1);
-                }}
-                className="w-full pl-10 pr-4 py-2.5 text-xs rounded-lg bg-zinc-50 text-zinc-800 border border-zinc-200 focus:ring-1 focus:ring-amber-500/50 focus:border-amber-500/60 focus:outline-none transition-all placeholder-zinc-400"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* System Diagnostics Error Alerts */}
         {error && (
-          <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs flex items-center gap-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500 shrink-0" />
-            <span className="font-mono text-red-600/80">[SYSTEM CRISIS VECTOR]:</span> {error}
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            {error}
           </div>
         )}
 
-        {/* Balanced Micro Stat Blocks */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total Modules" value={totalProjects} icon={<ListBulletIcon className="w-5 h-5" />} accentClass="text-zinc-500" />
-          <StatCard title="Active Inbound" value={ongoingProjects} icon={<PlayCircleIcon className="w-5 h-5" />} accentClass="text-amber-600" />
-          <StatCard title="Closed Pipelines" value={completedProjects} icon={<CheckCircleIcon className="w-5 h-5" />} accentClass="text-emerald-600" />
-          <StatCard title="Total Valuation" value={`$${totalBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} icon={<CurrencyDollarIcon className="w-5 h-5" />} accentClass="text-zinc-500" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard
+            title="Total projects"
+            value={totalProjects}
+            icon={<ListBulletIcon className="h-5 w-5" />}
+            accentClass="text-slate-600 dark:text-slate-300"
+          />
+          <StatCard
+            title="Active"
+            value={ongoingProjects}
+            icon={<PlayCircleIcon className="h-5 w-5" />}
+            accentClass="text-amber-600 dark:text-amber-400"
+          />
+          <StatCard
+            title="Completed"
+            value={completedProjects}
+            icon={<CheckCircleIcon className="h-5 w-5" />}
+            accentClass="text-emerald-600 dark:text-emerald-400"
+          />
+          <StatCard
+            title="Total budget"
+            value={`$${totalBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+            icon={<CurrencyDollarIcon className="h-5 w-5" />}
+            accentClass="text-indigo-600 dark:text-indigo-400"
+          />
         </div>
 
-        {/* Structural Presentation Architecture Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          
-          {/* Chart Ring Display Area */}
-          <div className="bg-white border border-zinc-200/80 p-6 rounded-xl lg:col-span-1 shadow-sm">
-            <h3 className="text-xs font-bold text-zinc-400 tracking-wider uppercase mb-6">
-              Density Allocation Distribution
-            </h3>
-            <div className="flex items-center justify-center min-h-[240px]">
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search projects by name, description, category, or location..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              aria-label="Filter by status"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="PLANNING">Planning</option>
+              <option value="ONGOING">Active</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="ARCHIVED">Archived</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              aria-label="Sort projects"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="updated">Recently updated</option>
+              <option value="created">Newest created</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="budget">Budget (high–low)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-1">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Status breakdown
+            </h2>
+            <div className="flex min-h-[240px] items-center justify-center">
               {typeof window !== "undefined" && chartSeries.length > 0 ? (
                 <Chart options={chartOptions} series={chartSeries} type="donut" width="100%" height={240} />
               ) : (
-                <div className="text-zinc-400 text-xs text-center font-light">No explicit allocation arrays documented.</div>
+                <div className="text-center text-sm text-slate-500 dark:text-slate-400">
+                  No project status data yet.
+                </div>
               )}
             </div>
           </div>
 
-          {/* Core Functional List Track */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="space-y-6 lg:col-span-2">
             {paginatedProjects.length === 0 ? (
-              <div className="text-center py-20 bg-white border border-zinc-200 border-dashed rounded-xl shadow-sm">
-                <BriefcaseIcon className="w-8 h-8 text-zinc-300 mx-auto mb-3" />
-                <p className="text-zinc-400 text-xs font-light">No structural asset items correspond to the current parameters.</p>
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <BriefcaseIcon className="mx-auto mb-3 h-8 w-8 text-slate-400" />
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  No projects match your current filters
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Create a new project or adjust your search criteria.
+                </p>
                 <button
+                  type="button"
                   onClick={() => setIsAddModalOpen(true)}
-                  className="mt-4 px-3 py-2 bg-zinc-50 border border-zinc-200 hover:bg-zinc-100 text-zinc-600 text-xs font-semibold rounded-lg transition-all inline-flex items-center gap-2 shadow-sm"
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
                 >
-                  <PlusIcon className="w-3.5 h-3.5" /> Initialize Primary Hub
+                  <PlusIcon className="h-4 w-4" />
+                  Add project
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {paginatedProjects.map((project) => (
-                  <ProjectCard 
-                    key={project.id} 
-                    project={project} 
-                    onEdit={(p) => { setCurrentProject(p); setIsEditModalOpen(true); }} 
-                    onDelete={handleDeleteProject} 
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    onEdit={(p) => {
+                      setCurrentProject(p);
+                      setIsEditModalOpen(true);
+                    }}
+                    onDelete={handleDeleteProject}
+                    onToggleArchive={handleToggleArchive}
+                    onOpenMilestones={(p) => setMilestonesProjectId(p.id)}
                   />
                 ))}
               </div>
             )}
 
-            {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-6">
+              <div className="flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
                 <button
+                  type="button"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-zinc-200 text-zinc-600 disabled:opacity-40 transition-all hover:bg-zinc-50 disabled:hover:bg-white shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   Previous
                 </button>
-                <span className="text-xs font-medium text-zinc-400">
-                  Segment {currentPage} of {totalPages}
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Page {currentPage} of {totalPages}
                 </span>
                 <button
+                  type="button"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-zinc-200 text-zinc-600 disabled:opacity-40 transition-all hover:bg-zinc-50 disabled:hover:bg-white shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   Next
                 </button>
@@ -802,14 +1184,39 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
         </div>
       </div>
 
-      {/* Action Allocation Overlay Systems (Modals) */}
-      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Create Operational Node">
-        <ProjectLifecycleForm companyId={companyId} onSubmit={handleAddProject} onCancel={() => setIsAddModalOpen(false)} isLoading={loading} />
+      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Create Project">
+        <ProjectForm
+          companyId={companyId}
+          onSubmit={handleAddProject}
+          onCancel={() => setIsAddModalOpen(false)}
+          isLoading={loading}
+        />
       </Modal>
 
       {isEditModalOpen && currentProject && (
-        <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Mutate Pipeline Parameters">
-          <ProjectLifecycleForm companyId={companyId} project={currentProject} onSubmit={handleEditProject} onCancel={() => setIsEditModalOpen(false)} isLoading={loading} />
+        <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Edit Project">
+          <ProjectForm
+            companyId={companyId}
+            project={currentProject}
+            onSubmit={handleEditProject}
+            onCancel={() => setIsEditModalOpen(false)}
+            isLoading={loading}
+          />
+        </Modal>
+      )}
+
+      {milestonesProject && (
+        <Modal
+          isOpen={Boolean(milestonesProject)}
+          onClose={() => setMilestonesProjectId(null)}
+          title={`Milestones · ${milestonesProject.name}`}
+          maxWidth="max-w-2xl"
+        >
+          <MilestonesModalContent
+            project={milestonesProject}
+            companyId={companyId}
+            onProjectsUpdated={refreshProjects}
+          />
         </Modal>
       )}
     </main>
@@ -817,29 +1224,3 @@ const ProjectsClient: React.FC<ClientProps> = ({ projectsData: initialProjectsDa
 };
 
 export default ProjectsClient;
-
-// -------------------------------------------------------------------------------------------------------
-// Reusable Subcomponents Redesigned for Contextual Flexibility, light/dark accessibility, and touch screen targets
-// -------------------------------------------------------------------------------------------------------
-
-// const StatCard: React.FC<{ title: string; value: string | number; icon: React.ReactNode; accent: string }> = ({ title, value, icon, accent }) => {
-//   const themes: Record<string, string> = {
-//     indigo: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900/30",
-//     emerald: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-100 dark:border-emerald-900/30",
-//     sky: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/30",
-//     amber: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/30",
-//   };
-
-//   return (
-//     <div className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 flex items-center gap-4`}>
-//       <div className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${themes[accent] || themes.indigo}`}>
-//         {React.cloneElement(icon as React.ReactElement, { className: "w-5 h-5" })}
-//       </div>
-//       <div className="min-w-0">
-//         <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">{title}</p>
-//         <p className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5 tracking-tight truncate">{value}</p>
-//       </div>
-//     </div>
-//   );
-// };
-

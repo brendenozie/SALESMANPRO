@@ -1,18 +1,15 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/projects/[id]/route.ts
-import { NextRequest } from "next/server";
+// app/api/admin/projects/[id]/route.ts
 import prisma from "@/server/db/prismadb";
-import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-// Define the Project type based on your Prisma schema
+
 export type ProjectStatus =
   | "PLANNING"
   | "ONGOING"
@@ -23,6 +20,9 @@ export type ProjectStatus =
 interface ProjectUpdateData {
   name?: string;
   description?: string | null;
+  objectives?: string | null;
+  category?: string | null;
+  location?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   status?: ProjectStatus;
@@ -44,11 +44,12 @@ export const GET = withApiHandler(
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) { }
+    } catch {}
 
     const project = await prisma.project.findFirst({
       where: { id, companyId },
       include: {
+        milestones: { orderBy: { dueDate: "asc" } },
         tasks: true,
         events: true,
         donations: true,
@@ -63,10 +64,8 @@ export const GET = withApiHandler(
     if (!project) return formatResponse(false, null, "Project not found", 404);
 
     try {
-      if (project) {
-        await cacheSet(cacheKey, project, 60);
-      }
-    } catch (e) { }
+      await cacheSet(cacheKey, project, 60);
+    } catch {}
 
     return formatResponse(true, project, "Project fetched successfully", 200);
   },
@@ -81,7 +80,7 @@ export const PUT = withApiHandler(
     }
     const companyId = context.companyId;
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE")) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to update projects", 403);
     }
 
@@ -97,6 +96,9 @@ export const PUT = withApiHandler(
     const {
       name,
       description,
+      objectives,
+      category,
+      location,
       startDate,
       endDate,
       status,
@@ -107,24 +109,30 @@ export const PUT = withApiHandler(
     const dataToUpdate: Record<string, any> = {};
     if (name !== undefined) dataToUpdate.name = name;
     if (description !== undefined) dataToUpdate.description = description;
+    if (objectives !== undefined) dataToUpdate.objectives = objectives;
+    if (category !== undefined) dataToUpdate.category = category;
+    if (location !== undefined) dataToUpdate.location = location;
     if (startDate !== undefined)
       dataToUpdate.startDate = startDate ? new Date(startDate) : null;
     if (endDate !== undefined)
       dataToUpdate.endDate = endDate ? new Date(endDate) : null;
     if (status !== undefined) dataToUpdate.status = status;
     if (budget !== undefined) dataToUpdate.budget = budget;
-    if (mediaUrls != undefined) dataToUpdate.mediaUrls = mediaUrls;
+    if (mediaUrls !== undefined) dataToUpdate.mediaUrls = mediaUrls;
 
     try {
       const updatedProject = await prisma.project.update({
-          where: { id },
+        where: { id },
         data: dataToUpdate,
+        include: {
+          milestones: { orderBy: { dueDate: "asc" } },
+        },
       });
 
       try {
-          await cacheDel(`tenant:${companyId}:projects:*`);
+        await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
-      } catch (e) { }
+      } catch {}
 
       return formatResponse(
         true,
@@ -144,7 +152,7 @@ export const PUT = withApiHandler(
           409,
         );
       }
-      throw error; // handled by withApiHandler
+      throw error;
     }
   },
   { requireAuth: true, requireTenant: true, requireRateLimit: true },
@@ -158,7 +166,7 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE")) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to delete projects", 403);
     }
 
@@ -174,7 +182,7 @@ export const DELETE = withApiHandler(
       try {
         await cacheDel(`tenant:${companyId}:projects:*`);
         await cacheDel(`admin:projects:*`);
-      } catch (e) { }
+      } catch {}
       return formatResponse(true, null, "Project deleted successfully", 200);
     } catch (error: any) {
       if (error.code === "P2025") {

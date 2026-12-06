@@ -764,26 +764,105 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [
           CompanyPortfolioDashboardClient,
           async () => {
-            const [projects, ongoingProjects, completedProjects, milestones, galleries, recentProjects] =
-              await Promise.all([
-                prisma.project.count({ where: { companyId: portfolioCompanyId } }),
-                prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ONGOING' } }),
-                prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
-                prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId } }),
-                prisma.gallery.count({ where: { companyId: portfolioCompanyId } }),
-                prisma.project.findMany({
-                  where: { companyId: portfolioCompanyId },
-                  take: 5,
-                  orderBy: { updatedAt: 'desc' },
-                  select: { id: true, name: true, status: true, updatedAt: true },
-                }),
-              ]);
+            const [
+              projects,
+              planningProjects,
+              ongoingProjects,
+              completedProjects,
+              archivedProjects,
+              milestones,
+              completedMilestones,
+              galleries,
+              galleryItems,
+              servicesCount,
+              categoriesCount,
+              website,
+              recentProjects,
+              recentMilestones,
+            ] = await Promise.all([
+              prisma.project.count({ where: { companyId: portfolioCompanyId } }),
+              prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'PLANNING' } }),
+              prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ONGOING' } }),
+              prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
+              prisma.project.count({ where: { companyId: portfolioCompanyId, status: 'ARCHIVED' } }),
+              prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId } }),
+              prisma.projectMilestone.count({ where: { companyId: portfolioCompanyId, status: 'COMPLETED' } }),
+              prisma.gallery.count({ where: { companyId: portfolioCompanyId } }),
+              prisma.galleryItem.count({ where: { gallery: { companyId: portfolioCompanyId } } }),
+              prisma.marketplaceListings.count({ where: { companyId: portfolioCompanyId, status: 'ACTIVE' } }),
+              prisma.storeCategory.count({ where: { companyId: portfolioCompanyId } }),
+              prisma.website.findUnique({
+                where: { companyId: portfolioCompanyId },
+                select: { status: true, publishedAt: true, updatedAt: true },
+              }),
+              prisma.project.findMany({
+                where: { companyId: portfolioCompanyId },
+                take: 5,
+                orderBy: { updatedAt: 'desc' },
+                select: {
+                  id: true,
+                  name: true,
+                  status: true,
+                  category: true,
+                  updatedAt: true,
+                  _count: { select: { milestones: true } },
+                },
+              }),
+              prisma.projectMilestone.findMany({
+                where: { companyId: portfolioCompanyId },
+                take: 5,
+                orderBy: { updatedAt: 'desc' },
+                select: {
+                  id: true,
+                  projectId: true,
+                  title: true,
+                  status: true,
+                  progress: true,
+                  dueDate: true,
+                  updatedAt: true,
+                  project: { select: { name: true } },
+                },
+              }),
+            ]);
 
             return {
-              metrics: { projects, ongoingProjects, completedProjects, milestones, galleries },
+              metrics: {
+                projects,
+                planningProjects,
+                ongoingProjects,
+                completedProjects,
+                archivedProjects,
+                milestones,
+                completedMilestones,
+                galleries,
+                galleryItems,
+                servicesCount,
+                categoriesCount,
+              },
+              websiteStatus: website
+                ? {
+                    status: website.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+                    publishedAt: website.publishedAt ? website.publishedAt.toISOString() : null,
+                    updatedAt: website.updatedAt.toISOString(),
+                  }
+                : null,
               recentProjects: recentProjects.map((project) => ({
-                ...project,
+                id: project.id,
+                name: project.name,
+                status: project.status,
+                category: project.category,
+                milestoneCount: project._count.milestones,
                 updatedAt: project.updatedAt.toISOString(),
+              })),
+              recentMilestones: recentMilestones.map((m) => ({
+                id: m.id,
+                projectId: m.projectId,
+                projectName: m.project.name,
+                title: m.title,
+                status: m.status,
+                progress: m.progress,
+                dueDate: m.dueDate ? m.dueDate.toISOString() : null,
+                updatedAt: m.updatedAt.toISOString(),
               })),
               companyTagline: company?.tagline || null,
             };

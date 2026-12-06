@@ -1,77 +1,104 @@
-// app/admin/projects/page.tsx
 import React from "react";
 import ProjectsClient from "./ProjectsClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export interface ProjectMilestoneItem {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  dueDate: string | null;
+  completedAt: string | null;
+  progress: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
-// Define the Project type based on your Prisma schema
 export type Project = {
   id: string;
   name: string;
   description: string | null;
-  startDate: string | null; // ISO string
-  endDate: string | null; // ISO string
-  status: 'PLANNING' | 'ONGOING' | 'COMPLETED' | 'ARCHIVED' | 'CANCELLED';
+  objectives?: string | null;
+  category?: string | null;
+  location?: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: "PLANNING" | "ONGOING" | "COMPLETED" | "ARCHIVED" | "CANCELLED";
   budget: number | null;
   companyId: string | null;
-  // Include relations if you want to display them directly, e.g.,
-  // tasks: any[];
-  // events: any[];
-  // donations: any[];
-  // members: any[];
+  mediaUrls?: string | null;
+  milestones?: ProjectMilestoneItem[];
   createdAt: string;
   updatedAt: string;
 };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component: fetches the projects on every request (next: { revalidate: 60 }),
- * then renders the client component with the fetched data.
- */
 export default async function ProjectsPage({ params }: PageProps) {
-  const { slug }  = await params; // Assuming projects are filtered by companyId
-  
-  const cookieHeader = (await cookies()).toString();
-  let projectsData: Project[] = [];
+  const { slug } = await params;
+  const session = await getAuthSession();
 
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  try {
-    // Adjust the API endpoint if your projects API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/admin/projects?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let projectRes = await res.json();
-      // console.log("[ProjectsPage] Fetched projects successfully:", projectRes);
-      projectsData = projectRes.data || [];
-    } else {
-      // console.error(
-      //   "[ProjectsPage] Failed to fetch projects →",
-      //   res.status,
-      //   res.statusText
-      // );
-    }
-  } catch (err: any) {
-    // console.error("[ProjectsPage] Error fetching projects →", err.message);
+  if (!company) {
+    return (
+      <div className="p-8 text-center text-slate-600 dark:text-slate-400">
+        Company not found
+      </div>
+    );
   }
 
-  return <ProjectsClient projectsData={projectsData} companyId={companyId}/>;
+  const companyId = company.id;
+
+  const rawProjects = await prisma.project.findMany({
+    where: { companyId },
+    take: 200,
+    include: {
+      milestones: { orderBy: { dueDate: "asc" } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const projectsData: Project[] = rawProjects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description ?? null,
+    objectives: p.objectives ?? null,
+    category: p.category ?? null,
+    location: p.location ?? null,
+    startDate: p.startDate ? p.startDate.toISOString() : null,
+    endDate: p.endDate ? p.endDate.toISOString() : null,
+    status: p.status,
+    budget: p.budget ?? null,
+    companyId: p.companyId ?? null,
+    mediaUrls: p.mediaUrls ?? null,
+    milestones: (p.milestones || []).map((m) => ({
+      id: m.id,
+      projectId: m.projectId,
+      title: m.title,
+      description: m.description ?? null,
+      dueDate: m.dueDate ? m.dueDate.toISOString() : null,
+      completedAt: m.completedAt ? m.completedAt.toISOString() : null,
+      progress: m.progress,
+      status: m.status,
+      createdAt: m.createdAt.toISOString(),
+      updatedAt: m.updatedAt.toISOString(),
+    })),
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+  }));
+
+  return (
+    <ProjectsClient
+      projectsData={projectsData}
+      companyId={companyId}
+      slug={company.slug || slug}
+    />
+  );
 }
