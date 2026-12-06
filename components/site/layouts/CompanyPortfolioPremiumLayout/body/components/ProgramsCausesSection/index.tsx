@@ -1,10 +1,9 @@
 "use client";
 
 import React from 'react';
-import { EditableElement } from '@/components/site/EditableElement';
+import { EditableElement, useEditableContent } from '@/components/site/EditableElement';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { useTenantRouter } from '@/lib/navigation/useTenantRouter';
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -105,7 +104,7 @@ const ProjectCard = ({
   index,
 }: ProjectCardProps) => {
   const router = useRouter();
-  const { buildUrl } = useTenantRouter();
+  const { buildUrl } = useEditableContent();
   const projSlug = project.slug || project.id;
   const isRealProject = /^[0-9a-fA-F]{24}$/.test(project.id);
   const imageUrl =

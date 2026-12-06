@@ -2,8 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { EditableElement } from '@/components/site/EditableElement';
-import { useTenantRouter } from '@/lib/navigation/useTenantRouter';
+import { EditableElement, useEditableContent } from '@/components/site/EditableElement';
 import { motion } from 'framer-motion';
 import { 
   ChevronLeftIcon, 
@@ -73,7 +72,7 @@ interface ProjectCardProps {
 }
 
 const ProjectCard = ({ project, index }: ProjectCardProps) => {
-  const { buildUrl } = useTenantRouter();
+  const { buildUrl } = useEditableContent();
   const projSlug = project.id;
   const isRealProject = /^[0-9a-fA-F]{24}$/.test(project.id);
   const imageUrl = project.mediaUrls && Array.isArray(project.mediaUrls) ? project.mediaUrls[0] : (project.mediaUrls && typeof project.mediaUrls === "string" ? project.mediaUrls : 'https://placehold.co/600x400/18181b/a1a1aa?text=Aurum+Asset');
