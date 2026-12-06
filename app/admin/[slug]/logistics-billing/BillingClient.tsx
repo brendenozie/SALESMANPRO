@@ -33,9 +33,9 @@ export default function BillingClient({ params }: { params: { companyId: string,
     doc.text(`Service Type: ${inv.serviceType}`, 20, 56);
     doc.text(`Status: ${inv.status}`, 20, 64);
     doc.text(`Due Date: ${new Date(inv.dueDate).toLocaleDateString()}`, 20, 72);
-    doc.text(`Tax: $${inv.tax.toLocaleString()}`, 20, 84);
+    doc.text(`Tax: KES ${inv.tax.toLocaleString()}`, 20, 84);
     doc.setFontSize(14);
-    doc.text(`Total Amount: $${inv.amount.toLocaleString()}`, 20, 96);
+    doc.text(`Total Amount: KES ${inv.amount.toLocaleString()}`, 20, 96);
     doc.save(`${inv.invoiceNumber}.pdf`);
     toast.success(`Downloaded ${inv.invoiceNumber}.pdf`);
   };
@@ -121,19 +121,19 @@ export default function BillingClient({ params }: { params: { companyId: string,
   };
 
   return (
-    <div className="p-8 bg-slate-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-900 dark:text-slate-100 transition-colors">
       <Toaster />
       
       {/* 1. Financial Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-6">
         <div>
-          <h1 className="text-4xl font-black text-slate-900 tracking-tight uppercase italic">Financial Ledger</h1>
-          <p className="text-slate-500 font-medium">Q1 2026 Fiscal Period • {params.companyId}</p>
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight uppercase italic">Financial Ledger</h1>
+          <p className="text-slate-500 dark:text-slate-400 font-medium">Verified Ledger • {params.companyId}</p>
         </div>
         <div className="flex gap-3">
           <button
             onClick={handleOpenPayouts}
-            className="bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-black transition-all"
+            className="bg-slate-900 dark:bg-sky-600 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-black dark:hover:bg-sky-700 transition-all"
           >
             <CreditCardIcon className="h-5 w-5" /> Run Payouts
           </button>
@@ -144,21 +144,21 @@ export default function BillingClient({ params }: { params: { companyId: string,
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <FinanceCard 
           label="Gross Revenue" 
-          value={`$${totalRevenue.toLocaleString()}`} 
+          value={`KES ${totalRevenue.toLocaleString()}`} 
           trend="Verified Ledger" 
           positive={true}
           icon={BanknotesIcon} 
         />
         <FinanceCard 
           label="Pending Receivables" 
-          value={`$${pendingAmount.toLocaleString()}`} 
+          value={`KES ${pendingAmount.toLocaleString()}`} 
           trend={`${invoices.filter(i => i.status === 'Pending' || i.status === 'Overdue').length} open`} 
           positive={pendingAmount === 0}
           icon={DocumentTextIcon} 
         />
         <FinanceCard 
           label="Fleet Fuel & Maint." 
-          value={`$${fuelAndMaintCost.toLocaleString()}`} 
+          value={`KES ${fuelAndMaintCost.toLocaleString()}`} 
           trend="Direct Ops Cost" 
           positive={false}
           icon={ArrowUpIcon} 
@@ -166,9 +166,9 @@ export default function BillingClient({ params }: { params: { companyId: string,
       </div>
 
       {/* 3. Invoicing Ledger */}
-      <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
-          <h2 className="text-xl font-black text-slate-900 uppercase">Recent Transactions</h2>
+      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4">
+          <h2 className="text-xl font-black text-slate-900 dark:text-white uppercase">Recent Transactions</h2>
           <div className="flex gap-4 w-full md:w-auto">
             <div className="relative flex-1 md:w-64">
               <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -201,28 +201,34 @@ export default function BillingClient({ params }: { params: { companyId: string,
                 <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
-              {filteredInvoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+              {filteredInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-8 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                    No invoices match the current filter.
+                  </td>
+                </tr>
+              ) : filteredInvoices.map((inv) => (
+                <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="px-8 py-6">
-                    <p className="font-mono text-xs font-black text-slate-900 mb-1.5">{inv.invoiceNumber}</p>
+                    <p className="font-mono text-xs font-black text-slate-900 dark:text-white mb-1.5">{inv.invoiceNumber}</p>
                     <StatusBadge status={inv.status} />
                   </td>
                   <td className="px-8 py-6">
-                    <p className="text-sm font-black text-slate-800">{inv.clientName}</p>
+                    <p className="text-sm font-black text-slate-800 dark:text-slate-100">{inv.clientName}</p>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{inv.serviceType}</p>
                   </td>
                   <td className="px-8 py-6">
-                    <p className="text-sm font-bold text-slate-600">{new Date(inv.dueDate).toLocaleDateString()}</p>
+                    <p className="text-sm font-bold text-slate-600 dark:text-slate-300">{new Date(inv.dueDate).toLocaleDateString()}</p>
                   </td>
                   <td className="px-8 py-6 text-right">
-                    <p className="text-sm font-black text-slate-900">${inv.amount.toLocaleString()}</p>
+                    <p className="text-sm font-black text-slate-900 dark:text-white">KES {inv.amount.toLocaleString()}</p>
                     <p className="text-[10px] font-medium text-slate-400">Incl. Taxes</p>
                   </td>
                   <td className="px-8 py-6 text-right">
                     <button
                       onClick={() => handleDownloadPdf(inv)}
-                      className="text-indigo-600 font-black text-[10px] uppercase tracking-widest hover:underline"
+                      className="text-indigo-600 dark:text-sky-400 font-black text-[10px] uppercase tracking-widest hover:underline"
                     >
                       View PDF
                     </button>
@@ -236,10 +242,10 @@ export default function BillingClient({ params }: { params: { companyId: string,
 
       {payoutsOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-lg font-black text-slate-900 uppercase">Pending Rider Payouts</h3>
-              <button onClick={() => setPayoutsOpen(false)} className="text-xs font-bold text-slate-500 hover:text-slate-900">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase">Pending Rider Payouts</h3>
+              <button onClick={() => setPayoutsOpen(false)} className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
                 Close
               </button>
             </div>

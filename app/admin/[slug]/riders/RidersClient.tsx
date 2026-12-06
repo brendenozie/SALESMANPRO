@@ -549,7 +549,7 @@ interface RidersPageProps { // Renamed
 
 export default function RidersPage({ params }: RidersPageProps) { // Renamed
   const { companyId, ridersData } = params;
-  const [riders, setRiders] = useState<RiderProfile[]>(ridersData || generateSampleRiders()); // Renamed and initialized
+  const [riders, setRiders] = useState<RiderProfile[]>(Array.isArray(ridersData) ? ridersData : []); // Real data only — no demo fallback
   const [searchTerm, setSearchTerm] = useState('');
   const [filterActive, setFilterActive] = useState('All');
   const [isLoading, setIsLoading] = useState(false);
@@ -573,7 +573,7 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
       let data = Array.isArray(rawData.data) ? rawData.data : [];
       if (data.length === 0) {
         // If no data from API, use sample data for demo purposes
-        data = generateSampleRiders();
+        data = []; // Never inject sample riders into a live admin view
       }
       setRiders(data);
     } catch (err: any) {
@@ -603,7 +603,7 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
     try {
       // await new Promise(resolve => setTimeout(resolve, 1200));
 
-      const res = await fetch(`${apiBaseUrl}/admin/riders`, {
+      const res = await fetch(editingRider ? `${apiBaseUrl}/admin/riders/${editingRider.id}` : `${apiBaseUrl}/admin/riders`, {
         method: editingRider ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -648,7 +648,11 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
     const deleteToastId = toast.loading(`Deleting ${riderToDelete.name}...`);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const delRes = await fetch(`${apiBaseUrl}/admin/riders/${riderToDelete.id}`, { method: 'DELETE', credentials: 'include' });
+      if (!delRes.ok) {
+        const body = await delRes.json().catch(() => ({}));
+        throw new Error(body?.message || `Delete failed (${delRes.status})`);
+      }
       setRiders(prev => prev.filter(r => r.id !== riderToDelete.id));
       toast.success(`${riderToDelete.name} deleted successfully!`, { id: deleteToastId });
       setRiderToDelete(null);
@@ -663,11 +667,12 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
 
   const filteredRiders = useMemo(() => {
     return riders.filter(rider => {
-      const matchesSearch = rider.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            rider.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            rider.phone.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            rider.vehicleType.some((s: any) => s.toLowerCase().includes(searchTerm.toLowerCase())) || // Updated field
-                            rider.serviceArea.some((r: any) => r.toLowerCase().includes(searchTerm.toLowerCase())); // Updated field
+      const q = searchTerm.toLowerCase();
+      const matchesSearch = (rider.name || '').toLowerCase().includes(q) ||
+                            (rider.email || '').toLowerCase().includes(q) ||
+                            (rider.phone || (rider as any).phoneNumber || '').toLowerCase().includes(q) ||
+                            (rider.vehicleType || []).some((s: any) => String(s).toLowerCase().includes(q)) ||
+                            (rider.serviceArea || []).some((r: any) => String(r).toLowerCase().includes(q));
       const matchesActive = filterActive === 'All' ||
                             (filterActive === 'true' && rider.isActive) ||
                             (filterActive === 'false' && !rider.isActive);
@@ -677,7 +682,7 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
 
   const totalRiders = riders.length; // Renamed
   const activeRiders = riders.filter(rider => rider.isActive).length; // Renamed
-  const totalDeliveriesOverall = riders.reduce((sum, rider) => sum + rider.totalDeliveries, 0); // Updated field
+  const totalDeliveriesOverall = riders.reduce((sum, rider) => sum + (Number(rider.totalDeliveries) || 0), 0);
   const successfulDeliveriesOverall = riders.reduce((sum, rider) => sum + rider.successfulDeliveries, 0); // Updated field
 
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import toast, { Toaster } from 'react-hot-toast';
 import {
   PlusCircleIcon,
@@ -99,8 +100,11 @@ interface DeliveriesClientProps {
 }
 
 export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
+  const router = useRouter();
+  const routeParams = useParams<{ slug?: string }>();
+  const effectiveSlug = String(routeParams?.slug || companyId);
   const navigate = (url: string) => {
-    window.location.href = url;
+    router.push(url);
   };
 
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -381,13 +385,13 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   }, [deliveries]);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 lg:p-10 space-y-8 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-10 space-y-8 font-sans transition-colors">
       <Toaster position="bottom-center" />
 
       {/* HERO */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
         <div>
-          <h1 className="text-4xl lg:text-5xl font-black text-indigo-950 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-indigo-950 dark:text-white tracking-tight">
             VelocityHub
           </h1>
           <p className="uppercase tracking-[0.35em] text-xs text-slate-400 font-bold mt-2">
@@ -407,7 +411,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
           <button
             onClick={() => {
               setEditing(null);
-              navigate(`/admin/${companyId}/deliveries-dispatch`);
+              navigate(`/admin/${effectiveSlug}/deliveries-dispatch`);
             }}
             className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 transition"
           >
@@ -417,10 +421,10 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
 
           <button
             onClick={() => setShowSettingsModal(true)}
-            className="p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center border border-slate-200 shadow-sm"
+            className="p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition flex items-center justify-center border border-slate-200 dark:border-slate-700 shadow-sm"
             title="Configure Logistics & Ghuba Rider Settings"
           >
-            <Cog6ToothIcon className="h-5 w-5 text-slate-600" />
+            <Cog6ToothIcon className="h-5 w-5 text-slate-600 dark:text-slate-300" />
           </button>
         </div>
       </div>
@@ -443,7 +447,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
               </span>
             </div>
             <h3 className="text-lg font-black tracking-tight mt-1 flex items-center gap-2">
-              <span>{nearbyRidersData ? nearbyRidersData.count : "8+"} Verified Ghuba Riders Online Nearby</span>
+              <span>{nearbyRidersData ? nearbyRidersData.count : '—'} Verified Ghuba Riders Online Nearby</span>
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
               Average pickup response: <span className="font-bold text-emerald-400">~3 mins</span> • Base delivery fee: <span className="font-bold text-emerald-400">from KES 200</span>

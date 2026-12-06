@@ -483,7 +483,7 @@ export default function VehiclesClient({ companyId }: VehiclesClientProps) {
     const toastId = toast.loading(`Deleting ${vehicleToDelete.plateNumber}...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/vehicles/${vehicleToDelete.id}`, { method: 'DELETE' });
+      const response = await fetch(`${apiBaseUrl}/admin/delivery-vehicles/${vehicleToDelete.id}`, { method: 'DELETE', credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || 'Failed to delete.');

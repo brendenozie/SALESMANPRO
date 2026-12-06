@@ -57,14 +57,12 @@ export default async function BillingPage({ params }: PageProps) {
       prisma.invoice.findMany({
         where: { companyId },
         orderBy: { createdAt: "desc" },
-        include: {
-          client: { select: { name: true } },
-          consumer: { select: { name: true } },
-        },
+        take: 250,
       }),
       prisma.delivery.findMany({
         where: { companyId },
         select: { id: true, totalAmount: true, deliveryFee: true, status: true },
+        take: 1000,
       }),
       prisma.transportFuelLog.aggregate({
         where: { vehicle: { companyId } },
@@ -79,7 +77,7 @@ export default async function BillingPage({ params }: PageProps) {
     billingData = invoices.map((inv) => ({
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
-      clientName: inv.customerName || inv.client?.name || inv.consumer?.name || "Logistics Client",
+      clientName: inv.customerName || "Logistics Client",
       amount: inv.amount,
       dueDate: inv.dueDate.toISOString(),
       status: mapInvoiceStatus(inv.status, inv.dueDate),
@@ -94,7 +92,7 @@ export default async function BillingPage({ params }: PageProps) {
     }));
 
     const deliveryRevenue = deliveries
-      .filter((d) => d.status !== "CANCELLED")
+      .filter((d) => ["DELIVERED", "COMPLETED"].includes(d.status))
       .reduce((acc, curr) => acc + (curr.totalAmount || curr.deliveryFee || 0), 0);
     const paidInvoiceRevenue = invoices
       .filter((i) => i.status === "PAID")

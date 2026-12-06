@@ -65,11 +65,12 @@ export default async function ShipmentsPage({ params }: PageProps) {
         vehicle: { select: { registration: true, type: true } },
         tracking: { orderBy: { recordedAt: "desc" }, take: 1 },
       },
+      take: 250,
     });
 
     shipmentsData = deliveries.map((d) => {
       const mode =
-        d.vehicle?.type === "HEAVY_DUTY"
+        d.vehicle?.type === "TRUCK"
           ? "Sea Freight"
           : d.weightKg && d.weightKg > 100
           ? "Air Freight"

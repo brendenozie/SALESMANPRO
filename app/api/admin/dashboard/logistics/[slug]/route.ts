@@ -4,7 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { getLogisticsDashboardData } from "@/lib/multi-vertical-dashboard-service";
+import { getLogisticsControlCentreData } from "@/lib/logistics/dashboardService";
 
 export const GET = withApiHandler(
   async (_request, { params }) => {
@@ -41,7 +41,7 @@ export const GET = withApiHandler(
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) {}
 
-    const dashboardData = await getLogisticsDashboardData(companyId, companyRecord.category || "");
+    const dashboardData = await getLogisticsControlCentreData(companyId, companyRecord.category || "");
     const responseData = {
       ...dashboardData,
       companyName: companyRecord.name,

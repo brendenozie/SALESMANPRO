@@ -39,6 +39,7 @@ import StaffRoleDashboard from '@/components/admin/StaffRoleDashboard';
 import { getAuthorizedStores, resolveAuthorizationContext } from '@/lib/rbac';
 import { resolveAuthorizedCompany } from '@/lib/auth/tenantScope';
 import LogisticsDashboard from '@/components/admin/LogisticsDashboard';
+import { getLogisticsControlCentreData } from '@/lib/logistics/dashboardService';
 import BarbershopDashboardClient from '@/components/admin/BarbershopDashboardClient';
 import PropertyManagementDashboardClient from '@/components/admin/PropertyManagementDashboardClient';
 import DrycleaningDashboardClient from '@/components/admin/DrycleaningDashboardClient';
@@ -828,7 +829,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [
           LogisticsDashboard,
           () =>
-            getLogisticsDashboardData(
+            getLogisticsControlCentreData(
               companyId,
               taxonomy.isLastMileDelivery ? 'delivery' : 'logistics'
             ),

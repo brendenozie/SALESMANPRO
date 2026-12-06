@@ -73,7 +73,7 @@ export const POST = withApiHandler(
 
       const updated = await transitionDeliveryStatus({
         deliveryId,
-        nextStatus: status,
+        nextStatus: status as DeliveryStatus,
         actorId: context.user!.id,
         actorName: context.user?.name || "Staff",
         note,

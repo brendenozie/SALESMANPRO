@@ -145,21 +145,21 @@ export default function ShipmentsClient({ params }: { params: { companyId: strin
   };
 
   return (
-    <div className="p-8 bg-slate-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-900 dark:text-slate-100 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight uppercase">Inventory & Shipments</h1>
-          <p className="text-slate-500 font-medium tracking-tight">Real-time parcel auditing and freight manifest management</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight uppercase">Inventory & Shipments</h1>
+          <p className="text-slate-500 dark:text-slate-400 font-medium tracking-tight">Real-time parcel auditing and freight manifest management</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button 
             onClick={handleExportManifest}
-            className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all shadow-sm"
+            className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm"
           >
-            <ArrowDownTrayIcon className="h-5 w-5 text-slate-500" /> Export Manifest
+            <ArrowDownTrayIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" /> Export Manifest
           </button>
           <button 
             onClick={() => setIsModalOpen(true)}
@@ -347,7 +347,7 @@ export default function ShipmentsClient({ params }: { params: { companyId: strin
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Value ($)</label>
+                  <label className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block mb-1">Value (KES)</label>
                   <input
                     type="number"
                     value={newShipment.packageValue}

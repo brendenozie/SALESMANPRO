@@ -47,9 +47,9 @@ function json(data: any, status = 200) {
           ]);
 
           const onTimeRate =
-            totalDeliveries > 0 ? Math.round((completedDeliveries / totalDeliveries) * 100) : 96;
+            totalDeliveries > 0 ? `${Math.round((completedDeliveries / totalDeliveries) * 100)}%` : "N/A";
 
-              let avgFuel = "8.4";
+              let avgFuel = "N/A";
               if (fuelLogs.length >= 2) {
                 const totalLiters = fuelLogs.reduce((sum, f) => sum + f.quantity, 0);
                 const minOdo = Math.min(...fuelLogs.map((f) => f.odometer || 0));
@@ -76,11 +76,11 @@ function json(data: any, status = 200) {
             const responseData = {
               metrics: {
                 activeBuses: `${activeVehicles}/${totalVehicles}`,
-                onTimeRate: `${onTimeRate}%`,
+                onTimeRate,
                 avgFuel,
                 safetyIncidents: String(incidents.length),
                 healthRate:
-                  totalVehicles > 0 ? `${Math.round((activeVehicles / totalVehicles) * 100)}%` : "100%",
+                  totalVehicles > 0 ? `${Math.round((activeVehicles / totalVehicles) * 100)}%` : "N/A",
               },
               alerts,
             };
