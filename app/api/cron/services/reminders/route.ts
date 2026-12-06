@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { scanAndSendUpcomingBookingReminders } from "@/lib/services/bookingReminderNotifier";
+import { scanAndSendUnclaimedRackReminders } from "@/lib/services/jobCardNotifier";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -48,12 +49,17 @@ async function handleReminderTrigger(req: Request) {
         : sessionCompanyId || requestedCompanyId;
 
     const hoursAhead = Math.max(1, Math.min(168, parseInt(searchParams.get("hours") || "24", 10) || 24));
-    const report = await scanAndSendUpcomingBookingReminders(hoursAhead, targetCompanyId);
+    const rackDays = Math.max(1, Math.min(30, parseInt(searchParams.get("rackDays") || "3", 10) || 3));
+    const [report, unclaimedRackReport] = await Promise.all([
+      scanAndSendUpcomingBookingReminders(hoursAhead, targetCompanyId),
+      scanAndSendUnclaimedRackReminders(rackDays, targetCompanyId),
+    ]);
 
     return NextResponse.json({
       success: true,
-      message: `Scanned ${report.scanned} bookings within ${hoursAhead}h. Sent ${report.sent} reminders.`,
+      message: `Scanned ${report.scanned} bookings (${report.sent} reminders) and ${unclaimedRackReport.scanned} unclaimed rack tickets (${unclaimedRackReport.sent} reminders).`,
       report,
+      unclaimedRackReport,
     });
   } catch (err: any) {
     console.error("[CRON_SERVICE_BOOKING_REMINDERS_ERROR]", err);

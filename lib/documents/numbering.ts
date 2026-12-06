@@ -29,6 +29,12 @@ const DEFAULT_CONFIGS: Record<DocumentType, NumberingConfig> = {
   CERTIFICATE: { defaultPrefix: "CERT-", padLength: 6 },
   CLASS_BROADSHEET: { defaultPrefix: "BS-", padLength: 6 },
   CLASS_TIMETABLE: { defaultPrefix: "TT-", padLength: 6 },
+  LESSON_PLAN: { defaultPrefix: "LP-", padLength: 6 },
+  SCHEME_OF_WORK: { defaultPrefix: "SOW-", padLength: 6 },
+  EXAM_PAPER: { defaultPrefix: "EX-", padLength: 6 },
+  MARKING_SCHEME: { defaultPrefix: "MS-", padLength: 6 },
+  WORKSHEET: { defaultPrefix: "WS-", padLength: 6 },
+  OFFICIAL_LETTER: { defaultPrefix: "LTR-", padLength: 6 },
 };
 
 /**

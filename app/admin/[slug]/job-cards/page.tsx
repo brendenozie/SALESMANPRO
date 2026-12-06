@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import QRCode from "qrcode";
+import { uploadMediaFile } from "@/lib/media/uploadClient";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
 import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
 import DocumentPdfPreviewModal from "@/components/documents/DocumentPdfPreviewModal";
@@ -18,6 +20,11 @@ import {
   XMarkIcon,
   TrashIcon,
   PrinterIcon,
+  CameraIcon,
+  BellAlertIcon,
+  Squares2X2Icon,
+  ViewColumnsIcon,
+  QrCodeIcon,
 } from "@heroicons/react/24/outline";
 
 const VERTICALS = [
@@ -50,9 +57,58 @@ const IN_PROGRESS_STAGES = new Set([
   "DISPATCHED",
 ]);
 
+interface GarmentItem {
+  id: string;
+  type: string;
+  qty: number;
+  fabric: string;
+  color: string;
+  stains: string;
+  care: string;
+  status: string;
+}
+
+const GARMENT_STATUSES = [
+  "TAGGED",
+  "WASHING",
+  "DRYING",
+  "PRESSING",
+  "QC_PASS",
+  "RECLEAN_REQUIRED",
+  "PACKED",
+  "READY",
+];
+
+function createEmptyGarment(): GarmentItem {
+  return {
+    id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: "",
+    qty: 1,
+    fabric: "",
+    color: "",
+    stains: "",
+    care: "",
+    status: "TAGGED",
+  };
+}
+
+function formatDatetimeLocal(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const DRYCLEANING_BOARD_COLUMNS = [
+  { key: "INTAKE", label: "1. Intake & Tagging", stages: ["INTAKE"], nextStage: "WASHING", nextLabel: "Start Wash" },
+  { key: "WASH_DRY", label: "2. Wash & Dry", stages: ["WASHING", "DRYING"], nextStage: "PRESSING", nextLabel: "To Press" },
+  { key: "PRESS", label: "3. Steam Press", stages: ["PRESSING"], nextStage: "QUALITY_CONTROL", nextLabel: "To QC" },
+  { key: "QC", label: "4. Quality Control", stages: ["QUALITY_CONTROL", "SUPERVISOR_REVIEW"], nextStage: "READY_FOR_COLLECTION", nextLabel: "Mark Ready" },
+  { key: "READY", label: "5. Ready & Dispatch", stages: ["READY_FOR_COLLECTION", "DISPATCHED"], nextStage: "COMPLETED", nextLabel: "Complete" },
+];
+
 export default function AdminJobCardsPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const slug = String(params?.slug || "");
   const [jobCards, setJobCards] = useState<any[]>([]);
   const [companyId, setCompanyId] = useState<string>("");
@@ -79,11 +135,27 @@ export default function AdminJobCardsPage() {
   const [showCreate, setShowCreate] = useState(false);
 
   // Filters & Queue Tabs
+  const [viewMode, setViewMode] = useState<"GRID" | "BOARD">("GRID");
   const [activeTab, setActiveTab] = useState<QueueTab>("ALL");
+  const [stageFilter, setStageFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [verticalFilter, setVerticalFilter] = useState("ALL");
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
+
+  // Pickup Signature Modal & Photo Uploads
+  const [pickupCard, setPickupCard] = useState<any | null>(null);
+  const [pickupNotes, setPickupNotes] = useState("");
+  const [pickupSubmitting, setPickupSubmitting] = useState(false);
+  const [hasSignature, setHasSignature] = useState(false);
+  const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = useRef(false);
+  const [photoUploading, setPhotoUploading] = useState<"before" | "after" | null>(null);
+  const [reminderSendingId, setReminderSendingId] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanAutoAdvance, setScanAutoAdvance] = useState(false);
+  const [manualScanCode, setManualScanCode] = useState("");
+  const [scanStatusMsg, setScanStatusMsg] = useState("");
 
   const [intakePath, setIntakePath] = useState<"WALK_IN" | "BOOKING">("WALK_IN");
   const [bookingSearch, setBookingSearch] = useState("");
@@ -111,8 +183,11 @@ export default function AdminJobCardsPage() {
     vertical: "DRYCLEANING_LAUNDRY",
     summary: "",
     estimatedAmount: "",
+    estimatedReadyDate: "",
+    rackLocation: "",
     servicePayload: {} as Record<string, string>,
   });
+  const [createGarments, setCreateGarments] = useState<GarmentItem[]>([createEmptyGarment()]);
 
   // Detail / Line-Items Drawer
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -125,6 +200,8 @@ export default function AdminJobCardsPage() {
   });
   const [drawerSaving, setDrawerSaving] = useState(false);
   const [payloadDraft, setPayloadDraft] = useState<Record<string, string>>({});
+  const [drawerGarments, setDrawerGarments] = useState<GarmentItem[]>([]);
+  const [drawerRackLocation, setDrawerRackLocation] = useState("");
   const [convertingQuoteId, setConvertingQuoteId] = useState<string | null>(null);
   const [printModal, setPrintModal] = useState<{
     type: DocumentType;
@@ -200,6 +277,27 @@ export default function AdminJobCardsPage() {
     fetchJobCards();
   }, [fetchJobCards]);
 
+  useEffect(() => {
+    if (!searchParams) return;
+    const tabParam = searchParams.get("tab") as QueueTab | null;
+    const stageParam = searchParams.get("stage");
+    const overdueParam = searchParams.get("overdueOnly");
+    const unassignedParam = searchParams.get("unassignedOnly");
+    const searchParam = searchParams.get("search");
+    const newParam = searchParams.get("new");
+    const jobIdParam = searchParams.get("jobId");
+
+    if (tabParam && ["ALL", "INTAKE", "AWAITING_APPROVAL", "IN_PROGRESS", "READY", "COMPLETED", "CANCELLED"].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+    if (stageParam) setStageFilter(stageParam);
+    if (overdueParam === "true") setOverdueOnly(true);
+    if (unassignedParam === "true") setUnassignedOnly(true);
+    if (searchParam) setSearchQuery(searchParam);
+    if (newParam === "1" || newParam === "true") setShowCreate(true);
+    if (jobIdParam) setSelectedCardId(jobIdParam);
+  }, [searchParams]);
+
   const selectedCard = useMemo(
     () => jobCards.find((jc) => jc.id === selectedCardId) || null,
     [jobCards, selectedCardId]
@@ -207,7 +305,18 @@ export default function AdminJobCardsPage() {
 
   useEffect(() => {
     if (selectedCard) {
-      setPayloadDraft((selectedCard.servicePayload as Record<string, string>) || {});
+      const raw = (selectedCard.servicePayload && typeof selectedCard.servicePayload === "object"
+        ? selectedCard.servicePayload
+        : {}) as Record<string, any>;
+      const flatDraft: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (typeof v === "string" || typeof v === "number") {
+          flatDraft[k] = String(v);
+        }
+      }
+      setPayloadDraft(flatDraft);
+      setDrawerGarments(Array.isArray(raw.garments) ? raw.garments : []);
+      setDrawerRackLocation(typeof raw.rackLocation === "string" ? raw.rackLocation : "");
     }
   }, [selectedCard]);
 
@@ -215,6 +324,7 @@ export default function AdminJobCardsPage() {
     const q = searchQuery.trim().toLowerCase();
     return jobCards.filter((jc) => {
       if (verticalFilter !== "ALL" && jc.vertical !== verticalFilter) return false;
+      if (stageFilter !== "ALL" && jc.stage !== stageFilter) return false;
       if (activeTab === "INTAKE" && jc.stage !== "INTAKE") return false;
       if (activeTab === "AWAITING_APPROVAL" && jc.stage !== "AWAITING_APPROVAL") return false;
       if (activeTab === "IN_PROGRESS" && !IN_PROGRESS_STAGES.has(jc.stage)) return false;
@@ -232,7 +342,7 @@ export default function AdminJobCardsPage() {
       }
       return true;
     });
-  }, [jobCards, activeTab, verticalFilter, searchQuery, unassignedOnly, overdueOnly]);
+  }, [jobCards, activeTab, stageFilter, verticalFilter, searchQuery, unassignedOnly, overdueOnly]);
 
   const handleSelectCustomer = (cust: POSCustomerRecord | null) => {
     setSelectedCustomer(cust);
@@ -279,6 +389,22 @@ export default function AdminJobCardsPage() {
       const chosenDeliverable = workspaceMeta.serviceListings.find(
         (s) => s.id === form.marketplaceListingId
       );
+      const validGarments =
+        form.vertical === "DRYCLEANING_LAUNDRY"
+          ? createGarments.filter((g) => g.type.trim() !== "")
+          : [];
+      const totalPieces = validGarments.reduce((sum, g) => sum + Math.max(1, Number(g.qty || 1)), 0);
+      const composedPayload: Record<string, any> = {
+        ...form.servicePayload,
+        ...(form.rackLocation.trim() ? { rackLocation: form.rackLocation.trim() } : {}),
+        ...(validGarments.length > 0
+          ? {
+              garments: validGarments,
+              pieceCount: form.servicePayload.pieceCount || String(totalPieces),
+            }
+          : {}),
+      };
+
       const res = await fetch("/api/services/jobcards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -297,7 +423,8 @@ export default function AdminJobCardsPage() {
           customerPhone: form.customerPhone,
           vertical: form.vertical,
           inspectionNotes: form.summary,
-          servicePayload: Object.keys(form.servicePayload).length > 0 ? form.servicePayload : undefined,
+          estimatedReadyDate: form.estimatedReadyDate || undefined,
+          servicePayload: Object.keys(composedPayload).length > 0 ? composedPayload : undefined,
           estimatedLaborCost: form.estimatedAmount ? Number(form.estimatedAmount) : 0,
           finalAmount: form.estimatedAmount ? Number(form.estimatedAmount) : 0,
           applyPackageOffset: selectedPackageOffset || undefined,
@@ -309,6 +436,7 @@ export default function AdminJobCardsPage() {
       setSelectedCustomer(null);
       setSelectedPackageOffset(null);
       setPackageOffsetSearch("");
+      setCreateGarments([createEmptyGarment()]);
       setForm({
         bookingId: "",
         consumerId: "",
@@ -319,6 +447,8 @@ export default function AdminJobCardsPage() {
         vertical: "DRYCLEANING_LAUNDRY",
         summary: "",
         estimatedAmount: "",
+        estimatedReadyDate: "",
+        rackLocation: "",
         servicePayload: {},
       });
       await fetchJobCards();
@@ -474,13 +604,30 @@ export default function AdminJobCardsPage() {
     setDrawerSaving(true);
     setError("");
     try {
+      const nextPayload: Record<string, any> = {
+        ...payloadDraft,
+      };
+      if (selectedCard.vertical === "DRYCLEANING_LAUNDRY") {
+        const cleanGarments = drawerGarments.filter((g) => g.type.trim() !== "");
+        nextPayload.garments = cleanGarments;
+        if (drawerRackLocation.trim()) {
+          nextPayload.rackLocation = drawerRackLocation.trim();
+        } else {
+          delete nextPayload.rackLocation;
+        }
+        if (cleanGarments.length > 0 && !nextPayload.pieceCount) {
+          nextPayload.pieceCount = String(
+            cleanGarments.reduce((sum, g) => sum + Math.max(1, Number(g.qty || 1)), 0)
+          );
+        }
+      }
       const res = await fetch("/api/services/jobcards", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId: companyId || undefined,
           id: selectedCard.id,
-          servicePayload: payloadDraft,
+          servicePayload: nextPayload,
         }),
       });
       const data = await res.json();
@@ -497,27 +644,229 @@ export default function AdminJobCardsPage() {
     router.push(`/admin/${slug}/service-pos?jobCardId=${encodeURIComponent(jc.id)}&ref=${encodeURIComponent(jc.jobNumber)}`);
   };
 
-  const handlePrintIntakeTag = (jc: any) => {
-    const win = window.open("", "_blank", "width=380,height=520");
+  const handlePrintIntakeTag = async (jc: any) => {
+    const trackLink = `${window.location.origin}/admin/${slug}/job-cards?jobId=${encodeURIComponent(jc.id)}`;
+    let qrDataUrl = "";
+    try {
+      qrDataUrl = await QRCode.toDataURL(trackLink, { width: 140, margin: 1 });
+    } catch {
+      qrDataUrl = "";
+    }
+    const garments = Array.isArray(jc.servicePayload?.garments) ? jc.servicePayload.garments : [];
+    const rack = jc.servicePayload?.rackLocation ? `<div><strong>Rack:</strong> ${jc.servicePayload.rackLocation}</div>` : "";
+    const garmentsHtml =
+      garments.length > 0
+        ? `<div class="garments"><strong>Garments (${garments.length}):</strong><ul>${garments
+            .map((g: any) => `<li>${g.qty || 1}x ${g.type} ${g.color ? `(${g.color})` : ""} ${g.stains ? `- ${g.stains}` : ""}</li>`)
+            .join("")}</ul></div>`
+        : "";
+    const win = window.open("", "_blank", "width=400,height=600");
     if (!win) return;
     win.document.write(`
-      <html><head><title>Job Tag #${jc.jobNumber}</title>
-      <style>body{font-family:monospace;padding:16px;font-size:12px;color:#111} .box{border:2px dashed #111;padding:12px} h2{margin:0 0 6px;font-size:18px} .row{margin:4px 0}</style>
+      <html><head><title>Garment Tag #${jc.jobNumber}</title>
+      <style>body{font-family:monospace;padding:14px;font-size:12px;color:#111} .box{border:2px dashed #111;padding:12px} .hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:8px} h2{margin:0 0 6px;font-size:18px} .row{margin:4px 0} .garments ul{margin:4px 0 0;padding-left:16px} img{border:1px solid #ddd}</style>
       </head><body>
       <div class="box">
-        <h2>#${jc.jobNumber}</h2>
-        <div class="row"><strong>Customer:</strong> ${jc.customerName}</div>
-        <div class="row"><strong>Phone:</strong> ${jc.customerPhone || "N/A"}</div>
+        <div class="hdr">
+          <div>
+            <h2>#${jc.jobNumber}</h2>
+            <div class="row"><strong>Customer:</strong> ${jc.customerName}</div>
+            <div class="row"><strong>Phone:</strong> ${jc.customerPhone || "N/A"}</div>
+            ${rack}
+          </div>
+          ${qrDataUrl ? `<img src="${qrDataUrl}" width="96" height="96" alt="QR" />` : ""}
+        </div>
         <div class="row"><strong>Service:</strong> ${jc.marketplaceListing?.name || jc.vertical?.replace(/_/g, " ")}</div>
         <div class="row"><strong>Stage:</strong> ${jc.stage}</div>
         <div class="row"><strong>Amount:</strong> KES ${Number(jc.finalAmount || 0).toLocaleString()}</div>
-        <div class="row"><strong>Date:</strong> ${new Date(jc.createdAt || Date.now()).toLocaleString()}</div>
+        ${jc.estimatedReadyDate ? `<div class="row"><strong>Ready By:</strong> ${new Date(jc.estimatedReadyDate).toLocaleString()}</div>` : ""}
+        ${garmentsHtml}
+        <div class="row"><strong>Logged:</strong> ${new Date(jc.createdAt || Date.now()).toLocaleString()}</div>
       </div>
       <script>window.print()</script>
       </body></html>
     `);
     win.document.close();
   };
+
+  const handleSendPickupReminder = async (jc: any) => {
+    setReminderSendingId(jc.id);
+    setError("");
+    try {
+      const res = await fetch("/api/services/jobcards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: companyId || undefined,
+          id: jc.id,
+          action: "SEND_PICKUP_REMINDER",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send reminder");
+      setQuoteSuccess(`Pickup reminder sent to ${jc.customerName} (#${jc.jobNumber}).`);
+      setTimeout(() => setQuoteSuccess(""), 4000);
+      await fetchJobCards();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setReminderSendingId(null);
+    }
+  };
+
+  const handleConfirmPickupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pickupCard) return;
+    setPickupSubmitting(true);
+    setError("");
+    try {
+      const signatureData =
+        hasSignature && sigCanvasRef.current ? sigCanvasRef.current.toDataURL("image/png") : undefined;
+      const res = await fetch("/api/services/jobcards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: companyId || undefined,
+          id: pickupCard.id,
+          action: "CONFIRM_PICKUP",
+          customerSignature: signatureData,
+          notes: pickupNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to confirm pickup");
+      setPickupCard(null);
+      setPickupNotes("");
+      setHasSignature(false);
+      setQuoteSuccess(`Pickup confirmed for #${pickupCard.jobNumber}.`);
+      setTimeout(() => setQuoteSuccess(""), 4000);
+      await fetchJobCards();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setPickupSubmitting(false);
+    }
+  };
+
+  const handleUploadCardPhoto = async (
+    jc: any,
+    field: "beforePhotos" | "afterPhotos",
+    file: File
+  ) => {
+    setPhotoUploading(field === "beforePhotos" ? "before" : "after");
+    setError("");
+    try {
+      const cdnUrl = await uploadMediaFile(file, "image", companyId || undefined);
+      const existingPhotos = Array.isArray(jc[field]) ? jc[field] : [];
+      const res = await fetch("/api/services/jobcards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: companyId || undefined,
+          id: jc.id,
+          [field]: [...existingPhotos, cdnUrl],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save photo");
+      await fetchJobCards();
+    } catch (err: any) {
+      setError(err.message || "Photo upload failed");
+    } finally {
+      setPhotoUploading(null);
+    }
+  };
+
+  const handleScannedCode = useCallback(
+    async (rawCode: string) => {
+      const text = String(rawCode || "").trim();
+      if (!text) return;
+
+      // Extract jobId from QR URL (?jobId=...) or match by jobNumber / id
+      let matchedId = "";
+      try {
+        if (text.includes("jobId=")) {
+          const parsedUrl = new URL(text.startsWith("http") ? text : `https://local.host/${text}`);
+          matchedId = parsedUrl.searchParams.get("jobId") || "";
+        }
+      } catch {
+        // ignore URL parse error
+      }
+
+      const cleanUpper = text.replace(/^#/, "").toUpperCase();
+      const target = jobCards.find(
+        (jc) =>
+          (matchedId && jc.id === matchedId) ||
+          jc.id === text ||
+          String(jc.jobNumber || "").toUpperCase() === cleanUpper
+      );
+
+      if (!target) {
+        setScanStatusMsg(`No matching ticket found for "${text}"`);
+        return;
+      }
+
+      if (scanAutoAdvance) {
+        const nextMap: Record<string, string> = {
+          INTAKE: "WASHING",
+          WASHING: "PRESSING",
+          DRYING: "PRESSING",
+          PRESSING: "QUALITY_CONTROL",
+          QUALITY_CONTROL: "READY_FOR_COLLECTION",
+          SUPERVISOR_REVIEW: "READY_FOR_COLLECTION",
+        };
+        const nextStage = nextMap[target.stage];
+        if (nextStage) {
+          await handleStageChange(target.id, nextStage);
+          setQuoteSuccess(`Scanned #${target.jobNumber} → Advanced to ${nextStage.replace(/_/g, " ")}`);
+          setTimeout(() => setQuoteSuccess(""), 4000);
+        }
+      }
+
+      setShowScanner(false);
+      setManualScanCode("");
+      setScanStatusMsg("");
+      setSelectedCardId(target.id);
+    },
+    [jobCards, scanAutoAdvance]
+  );
+
+  useEffect(() => {
+    if (!showScanner) return;
+    let cancelled = false;
+    let html5Qr: any = null;
+
+    (async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const el = document.getElementById("jobcard-qr-reader");
+        if (!el) return;
+        html5Qr = new Html5Qrcode("jobcard-qr-reader");
+        await html5Qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText: string) => {
+            handleScannedCode(decodedText);
+          },
+          () => {}
+        );
+      } catch (err: any) {
+        if (!cancelled) {
+          setScanStatusMsg(
+            "Camera unavailable or permission denied — use USB barcode scanner or type ticket # below."
+          );
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (html5Qr) {
+        html5Qr.stop().catch(() => {});
+      }
+    };
+  }, [showScanner, handleScannedCode]);
 
   const handleRedeemLinkedPackage = async (jc: any) => {
     const cpId = jc?.booking?.customerPackageId;
@@ -618,7 +967,44 @@ export default function AdminJobCardsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border border-gray-300 dark:border-gray-700 p-0.5 bg-white dark:bg-gray-900">
+            <button
+              type="button"
+              onClick={() => setViewMode("GRID")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                viewMode === "GRID"
+                  ? "bg-indigo-600 text-white"
+                  : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              }`}
+            >
+              <Squares2X2Icon className="w-3.5 h-3.5" />
+              Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("BOARD")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                viewMode === "BOARD"
+                  ? "bg-cyan-600 text-white"
+                  : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              }`}
+            >
+              <ViewColumnsIcon className="w-3.5 h-3.5" />
+              Station Board
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setScanStatusMsg("");
+              setShowScanner(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-sm font-semibold"
+          >
+            <QrCodeIcon className="w-4 h-4" />
+            Scan Tag
+          </button>
           <button
             type="button"
             onClick={fetchJobCards}
@@ -701,7 +1087,7 @@ export default function AdminJobCardsPage() {
             aria-label="Filter by vertical"
             value={verticalFilter}
             onChange={(e) => setVerticalFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+            className="px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-xs"
           >
             <option value="ALL">All Verticals</option>
             {VERTICALS.map((v) => (
@@ -710,6 +1096,16 @@ export default function AdminJobCardsPage() {
               </option>
             ))}
           </select>
+          {stageFilter !== "ALL" && (
+            <button
+              type="button"
+              onClick={() => setStageFilter("ALL")}
+              className="px-2.5 py-1.5 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 text-xs font-semibold flex items-center gap-1"
+            >
+              Stage: {stageFilter.replace(/_/g, " ")}
+              <XMarkIcon className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -914,7 +1310,7 @@ export default function AdminJobCardsPage() {
             <select
               value={form.vertical}
               onChange={(e) => setForm({ ...form, vertical: e.target.value, servicePayload: {} })}
-              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
             >
               {VERTICALS.map((v) => (
                 <option key={v} value={v}>
@@ -925,7 +1321,7 @@ export default function AdminJobCardsPage() {
             <select
               value={form.assignedStaffId}
               onChange={(e) => setForm({ ...form, assignedStaffId: e.target.value })}
-              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
             >
               <option value="">-- Assign Technician / Staff (Optional) --</option>
               {workspaceMeta.staffList.map((st) => (
@@ -1203,6 +1599,151 @@ export default function AdminJobCardsPage() {
             </div>
           )}
 
+          {form.vertical === "DRYCLEANING_LAUNDRY" && (
+            <div className="p-4 rounded-xl bg-cyan-50/50 dark:bg-cyan-950/20 border border-cyan-200 dark:border-cyan-800/60 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-cyan-950 dark:text-cyan-200 uppercase tracking-wider">
+                    Garment Registration &amp; Promised Ready Time
+                  </h3>
+                  <p className="text-[11px] text-cyan-700 dark:text-cyan-300">
+                    Log individual garments, fabric, stains/damage, and care instructions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreateGarments((prev) => [...prev, createEmptyGarment()])}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold"
+                >
+                  + Add Garment
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300">
+                      Turnaround SLA &amp; Promised Ready
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: "Express 4h", hours: 4, tier: "EXPRESS_4H" },
+                        { label: "Next-Day 24h", hours: 24, tier: "NEXT_DAY_24H" },
+                        { label: "Standard 48h", hours: 48, tier: "STANDARD_48H" },
+                      ].map((sla) => (
+                        <button
+                          key={sla.tier}
+                          type="button"
+                          onClick={() => {
+                            const target = new Date(Date.now() + sla.hours * 3600000);
+                            setForm((prev) => ({
+                              ...prev,
+                              estimatedReadyDate: formatDatetimeLocal(target),
+                              servicePayload: { ...prev.servicePayload, turnaroundTier: sla.tier },
+                            }));
+                          }}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${
+                            form.servicePayload.turnaroundTier === sla.tier
+                              ? "bg-cyan-600 text-white border-cyan-600"
+                              : "bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-cyan-500"
+                          }`}
+                        >
+                          {sla.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={form.estimatedReadyDate}
+                    onChange={(e) => setForm({ ...form, estimatedReadyDate: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">
+                    Hanger Rack / Bag Location
+                  </label>
+                  <input
+                    placeholder="e.g. Rack A-14"
+                    value={form.rackLocation}
+                    onChange={(e) => setForm({ ...form, rackLocation: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                {createGarments.map((g, idx) => (
+                  <div key={g.id} className="grid grid-cols-2 sm:grid-cols-12 gap-2 p-2.5 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    <input
+                      placeholder="Garment (e.g. Suit)"
+                      value={g.type}
+                      onChange={(e) =>
+                        setCreateGarments((prev) => prev.map((item, i) => (i === idx ? { ...item, type: e.target.value } : item)))
+                      }
+                      className="col-span-2 sm:col-span-3 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Qty"
+                      value={g.qty}
+                      onChange={(e) =>
+                        setCreateGarments((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, qty: Math.max(1, Number(e.target.value || 1)) } : item))
+                        )
+                      }
+                      className="col-span-1 sm:col-span-1 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                    />
+                    <input
+                      placeholder="Fabric (Wool)"
+                      value={g.fabric}
+                      onChange={(e) =>
+                        setCreateGarments((prev) => prev.map((item, i) => (i === idx ? { ...item, fabric: e.target.value } : item)))
+                      }
+                      className="col-span-1 sm:col-span-2 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                    />
+                    <input
+                      placeholder="Color"
+                      value={g.color}
+                      onChange={(e) =>
+                        setCreateGarments((prev) => prev.map((item, i) => (i === idx ? { ...item, color: e.target.value } : item)))
+                      }
+                      className="col-span-1 sm:col-span-2 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                    />
+                    <input
+                      placeholder="Stains / Damage"
+                      value={g.stains}
+                      onChange={(e) =>
+                        setCreateGarments((prev) => prev.map((item, i) => (i === idx ? { ...item, stains: e.target.value } : item)))
+                      }
+                      className="col-span-1 sm:col-span-2 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                    />
+                    <div className="col-span-2 sm:col-span-2 flex items-center gap-1">
+                      <input
+                        placeholder="Care (No bleach)"
+                        value={g.care}
+                        onChange={(e) =>
+                          setCreateGarments((prev) => prev.map((item, i) => (i === idx ? { ...item, care: e.target.value } : item)))
+                        }
+                        className="w-full px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                      />
+                      {createGarments.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setCreateGarments((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-rose-500 hover:text-rose-700 p-1"
+                          title="Remove garment"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {createIntakeFields.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {createIntakeFields.map((field) => (
@@ -1254,6 +1795,101 @@ export default function AdminJobCardsPage() {
       ) : filteredJobCards.length === 0 ? (
         <div className="py-12 text-center border border-dashed border-gray-300 dark:border-gray-700 rounded-xl text-gray-500 text-sm">
           No matching job cards found. Adjust your filters or click &quot;New Job Card&quot; to log an intake ticket.
+        </div>
+      ) : viewMode === "BOARD" ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3 overflow-x-auto pb-2">
+          {DRYCLEANING_BOARD_COLUMNS.map((col) => {
+            const colCards = filteredJobCards.filter((jc) => col.stages.includes(jc.stage));
+            return (
+              <div
+                key={col.key}
+                className="rounded-2xl bg-slate-100/80 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 p-3 space-y-3 min-h-[320px]"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                    {col.label}
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700">
+                    {colCards.length}
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {colCards.map((jc) => {
+                    const isOverdue =
+                      jc.estimatedReadyDate &&
+                      new Date(jc.estimatedReadyDate) < new Date() &&
+                      !["COMPLETED", "CANCELLED", "DELIVERED"].includes(jc.stage);
+                    return (
+                      <div
+                        key={jc.id}
+                        className={`p-3 rounded-xl bg-white dark:bg-gray-900 border shadow-sm space-y-2 ${
+                          isOverdue ? "border-rose-400 dark:border-rose-700" : "border-gray-200 dark:border-gray-800"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCardId(jc.id)}
+                            className="font-mono text-xs font-extrabold text-cyan-600 dark:text-cyan-400 hover:underline"
+                          >
+                            #{jc.jobNumber}
+                          </button>
+                          {jc.servicePayload?.turnaroundTier === "EXPRESS_4H" && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[9px] font-black">
+                              EXPRESS
+                            </span>
+                          )}
+                          {isOverdue && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-[9px] font-black">
+                              OVERDUE
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{jc.customerName}</p>
+                        <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+                          <span>KES {Number(jc.finalAmount || 0).toLocaleString()}</span>
+                          {jc.servicePayload?.rackLocation && (
+                            <span className="font-semibold text-cyan-700 dark:text-cyan-300">
+                              {jc.servicePayload.rackLocation}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 pt-1">
+                          {jc.stage === "READY_FOR_COLLECTION" ? (
+                            <button
+                              type="button"
+                              onClick={() => setPickupCard(jc)}
+                              className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                            >
+                              Confirm Pickup
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleStageChange(jc.id, col.nextStage)}
+                              className="flex-1 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-bold"
+                            >
+                              {col.nextLabel} &rarr;
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCardId(jc.id)}
+                            className="px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-[11px] font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
+                          >
+                            Open
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {colCards.length === 0 && (
+                    <p className="text-[11px] text-gray-400 text-center py-6">Empty</p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1393,7 +2029,29 @@ export default function AdminJobCardsPage() {
                     </option>
                   ))}
                 </select>
-                {jc.stage !== "COMPLETED" && (
+                {jc.stage === "READY_FOR_COLLECTION" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setPickupCard(jc)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                    >
+                      <CheckCircleIcon className="w-3.5 h-3.5" />
+                      Confirm Pickup
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reminderSendingId === jc.id}
+                      onClick={() => handleSendPickupReminder(jc)}
+                      title="Send WhatsApp/SMS Pickup Reminder"
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <BellAlertIcon className="w-3.5 h-3.5" />
+                      {reminderSendingId === jc.id ? "..." : "Remind"}
+                    </button>
+                  </>
+                )}
+                {jc.stage !== "COMPLETED" && jc.stage !== "READY_FOR_COLLECTION" && (
                   <button
                     type="button"
                     onClick={() => handleStageChange(jc.id, "COMPLETED")}
@@ -1576,15 +2234,138 @@ export default function AdminJobCardsPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Vertical Intake Details</h4>
-                <button
-                  type="button"
-                  disabled={drawerSaving}
-                  onClick={handleSavePayload}
-                  className="text-xs font-semibold text-indigo-600 hover:underline disabled:opacity-50"
-                >
-                  Save Details
-                </button>
+                <div className="flex items-center gap-3">
+                  {selectedCard.vertical === "DRYCLEANING_LAUNDRY" &&
+                    ["QUALITY_CONTROL", "PRESSING", "READY_FOR_COLLECTION"].includes(selectedCard.stage) && (
+                      <button
+                        type="button"
+                        disabled={drawerSaving}
+                        onClick={() => handleStageChange(selectedCard.id, "WASHING")}
+                        className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-200 dark:hover:bg-amber-900/60"
+                      >
+                        Flag Re-Clean &rarr; Washing
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    disabled={drawerSaving}
+                    onClick={handleSavePayload}
+                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
+                  >
+                    Save Details
+                  </button>
+                </div>
               </div>
+              {selectedCard.vertical === "DRYCLEANING_LAUNDRY" && (
+                <div className="p-3 rounded-xl bg-cyan-50/50 dark:bg-cyan-950/20 border border-cyan-200 dark:border-cyan-800/60 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-cyan-950 dark:text-cyan-200">Garment-Level Tracking</span>
+                      <input
+                        placeholder="Rack / Bag (e.g. A-14)"
+                        value={drawerRackLocation}
+                        onChange={(e) => setDrawerRackLocation(e.target.value)}
+                        className="px-2 py-1 rounded border border-cyan-200 dark:border-cyan-800 bg-white dark:bg-gray-900 text-xs w-36"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerGarments((prev) => [...prev, createEmptyGarment()])}
+                      className="px-2 py-1 rounded bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-semibold"
+                    >
+                      + Garment
+                    </button>
+                  </div>
+                  {drawerGarments.length > 0 ? (
+                    <div className="space-y-2">
+                      {drawerGarments.map((g, idx) => (
+                        <div key={g.id || idx} className="p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 space-y-1.5 text-xs">
+                          <div className="grid grid-cols-12 gap-1.5 items-center">
+                            <input
+                              placeholder="Type"
+                              value={g.type}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, type: e.target.value } : it)))
+                              }
+                              className="col-span-4 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs font-medium"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              value={g.qty}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) =>
+                                  prev.map((it, i) => (i === idx ? { ...it, qty: Math.max(1, Number(e.target.value || 1)) } : it))
+                                )
+                              }
+                              className="col-span-2 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                            />
+                            <select
+                              value={g.status || "TAGGED"}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, status: e.target.value } : it)))
+                              }
+                              className="col-span-5 px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-xs font-semibold"
+                            >
+                              {GARMENT_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st.replace(/_/g, " ")}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setDrawerGarments((prev) => prev.filter((_, i) => i !== idx))}
+                              className="col-span-1 text-rose-500 hover:text-rose-700 flex justify-center"
+                              title="Remove garment"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <input
+                              placeholder="Fabric"
+                              value={g.fabric}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, fabric: e.target.value } : it)))
+                              }
+                              className="px-2 py-1 rounded border border-gray-200 dark:border-gray-800 bg-transparent text-[11px]"
+                            />
+                            <input
+                              placeholder="Color"
+                              value={g.color}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, color: e.target.value } : it)))
+                              }
+                              className="px-2 py-1 rounded border border-gray-200 dark:border-gray-800 bg-transparent text-[11px]"
+                            />
+                            <input
+                              placeholder="Stains / Damage"
+                              value={g.stains}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, stains: e.target.value } : it)))
+                              }
+                              className="px-2 py-1 rounded border border-gray-200 dark:border-gray-800 bg-transparent text-[11px]"
+                            />
+                            <input
+                              placeholder="Care notes"
+                              value={g.care}
+                              onChange={(e) =>
+                                setDrawerGarments((prev) => prev.map((it, i) => (i === idx ? { ...it, care: e.target.value } : it)))
+                              }
+                              className="px-2 py-1 rounded border border-gray-200 dark:border-gray-800 bg-transparent text-[11px]"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-cyan-800 dark:text-cyan-300">
+                      No individual garments logged yet. Click &quot;+ Garment&quot; to track items, stains, and care per piece.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {getVerticalProfile(selectedCard.vertical).intakeFields.map((field) => (
                   <div key={field.key}>
@@ -1793,6 +2574,76 @@ export default function AdminJobCardsPage() {
               </form>
             </div>
 
+            {/* Before & After Stain / QC Photos */}
+            <div className="space-y-3 border-t border-gray-200 dark:border-gray-800 pt-4">
+              <h4 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                <CameraIcon className="w-4 h-4 text-cyan-500" />
+                Stain &amp; Quality Inspection Photos
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-700 dark:text-gray-200">Intake / Pre-Clean</span>
+                    <label className="cursor-pointer px-2 py-1 rounded bg-cyan-600 hover:bg-cyan-700 text-white text-[10px] font-semibold">
+                      {photoUploading === "before" ? "Uploading..." : "+ Upload"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={photoUploading !== null}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleUploadCardPhoto(selectedCard, "beforePhotos", file);
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.isArray(selectedCard.beforePhotos) && selectedCard.beforePhotos.length > 0 ? (
+                      selectedCard.beforePhotos.map((url: string, i: number) => (
+                        <a key={i} href={url} target="_blank" rel="noreferrer">
+                          <img src={url} alt={`Before ${i + 1}`} className="w-12 h-12 rounded-lg object-cover border border-gray-300 dark:border-gray-600" />
+                        </a>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-gray-400">No intake photos</span>
+                    )}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-700 dark:text-gray-200">Post-Clean / QC</span>
+                    <label className="cursor-pointer px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">
+                      {photoUploading === "after" ? "Uploading..." : "+ Upload"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={photoUploading !== null}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleUploadCardPhoto(selectedCard, "afterPhotos", file);
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.isArray(selectedCard.afterPhotos) && selectedCard.afterPhotos.length > 0 ? (
+                      selectedCard.afterPhotos.map((url: string, i: number) => (
+                        <a key={i} href={url} target="_blank" rel="noreferrer">
+                          <img src={url} alt={`After ${i + 1}`} className="w-12 h-12 rounded-lg object-cover border border-gray-300 dark:border-gray-600" />
+                        </a>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-gray-400">No QC photos</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Documents & PDF Printing */}
             {(() => {
               const { invoiceId, receiptId, latestQuote } = getJobDocumentIds(selectedCard);
@@ -1973,6 +2824,205 @@ export default function AdminJobCardsPage() {
           </form>
         </div>
       )}
+      {/* Counter Pickup & Signature Confirmation Modal */}
+      {pickupCard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleConfirmPickupSubmit}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                  #{pickupCard.jobNumber}
+                </span>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                  Confirm Customer Pickup
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {pickupCard.customerName} · {pickupCard.customerPhone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPickupCard(null);
+                  setHasSignature(false);
+                }}
+                className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!pickupCard.orderId && Number(pickupCard.finalAmount || 0) > 0 && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3">
+                <div className="text-xs">
+                  <p className="font-bold text-amber-900 dark:text-amber-200">
+                    Balance Due: KES {Number(pickupCard.finalAmount || 0).toLocaleString()}
+                  </p>
+                  <p className="text-amber-700 dark:text-amber-300">Collect payment before release or settle in POS.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCollectBalancePOS(pickupCard)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
+                >
+                  Settle in POS
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  Customer Signature (Optional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ctx = sigCanvasRef.current?.getContext("2d");
+                    if (ctx && sigCanvasRef.current) {
+                      ctx.clearRect(0, 0, sigCanvasRef.current.width, sigCanvasRef.current.height);
+                    }
+                    setHasSignature(false);
+                  }}
+                  className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+              <canvas
+                ref={sigCanvasRef}
+                width={380}
+                height={120}
+                onPointerDown={(e) => {
+                  const canvas = sigCanvasRef.current;
+                  const ctx = canvas?.getContext("2d");
+                  if (!canvas || !ctx) return;
+                  const rect = canvas.getBoundingClientRect();
+                  isDrawingRef.current = true;
+                  ctx.strokeStyle = "#0891b2";
+                  ctx.lineWidth = 2;
+                  ctx.lineCap = "round";
+                  ctx.beginPath();
+                  ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+                }}
+                onPointerMove={(e) => {
+                  if (!isDrawingRef.current || !sigCanvasRef.current) return;
+                  const ctx = sigCanvasRef.current.getContext("2d");
+                  if (!ctx) return;
+                  const rect = sigCanvasRef.current.getBoundingClientRect();
+                  ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+                  ctx.stroke();
+                  setHasSignature(true);
+                }}
+                onPointerUp={() => {
+                  isDrawingRef.current = false;
+                }}
+                onPointerLeave={() => {
+                  isDrawingRef.current = false;
+                }}
+                className="w-full h-28 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 touch-none cursor-crosshair"
+              />
+            </div>
+
+            <input
+              placeholder="Collection notes (e.g. Collected by spouse, all 4 garments verified)..."
+              value={pickupNotes}
+              onChange={(e) => setPickupNotes(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+            />
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPickupCard(null)}
+                className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={pickupSubmitting}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {pickupSubmitting ? "Completing..." : "Complete & Notify Customer"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* In-App QR / Barcode Tag Scanner Modal */}
+      {showScanner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <QrCodeIcon className="w-5 h-5 text-cyan-500" />
+                  Scan Garment Tag
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Point camera at QR tag or scan with a USB barcode reader.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowScanner(false)}
+                className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div
+              id="jobcard-qr-reader"
+              className="w-full min-h-[220px] rounded-xl overflow-hidden bg-slate-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+            />
+
+            <label className="flex items-center gap-2 text-xs font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={scanAutoAdvance}
+                onChange={(e) => setScanAutoAdvance(e.target.checked)}
+                className="rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+              />
+              Auto-advance stage on scan (Intake &rarr; Wash &rarr; Press &rarr; QC &rarr; Ready)
+            </label>
+
+            {scanStatusMsg && (
+              <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800">
+                {scanStatusMsg}
+              </p>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleScannedCode(manualScanCode);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                autoFocus
+                placeholder="Or scan / enter ticket # (e.g. DRY-1234)..."
+                value={manualScanCode}
+                onChange={(e) => setManualScanCode(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold"
+              >
+                Lookup
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {printModal && companyId && (
         <DocumentPdfPreviewModal
           isOpen={true}

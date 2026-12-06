@@ -1330,6 +1330,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Deliveries & Dispatch",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: TruckIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Quotations",
         href: `/admin/${adminSlug}/quotations`,
         icon: DocumentTextIcon,
@@ -1599,21 +1605,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -1658,6 +1649,12 @@ export const getCategoryMenus = (
         label: "Work Orders & Job Cards",
         href: `/admin/${adminSlug}/job-cards`,
         icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Deliveries & Dispatch",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: TruckIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -2056,21 +2053,6 @@ export const getCategoryMenus = (
           {
             label: "Hardware Settings",
             href: `/admin/${adminSlug}/settings/pos-hardware`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -2595,21 +2577,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -2654,6 +2621,12 @@ export const getCategoryMenus = (
         label: "Work Orders & Job Cards",
         href: `/admin/${adminSlug}/job-cards`,
         icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Deliveries & Dispatch",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: TruckIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -2928,21 +2901,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -2987,6 +2945,12 @@ export const getCategoryMenus = (
         label: "Work Orders & Job Cards",
         href: `/admin/${adminSlug}/job-cards`,
         icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Deliveries & Dispatch",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: TruckIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -4864,21 +4828,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -5204,21 +5153,6 @@ export const getCategoryMenus = (
           {
             label: "Hardware Settings",
             href: `/admin/${adminSlug}/settings/pos-hardware`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -7558,21 +7492,6 @@ export const getCategoryMenus = (
           {
             label: "Hardware Settings",
             href: `/admin/${adminSlug}/settings/pos-hardware`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -10268,21 +10187,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -10610,21 +10514,6 @@ export const getCategoryMenus = (
           {
             label: "Hardware Settings",
             href: `/admin/${adminSlug}/settings/pos-hardware`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Tables & Floor Plan",
-            href: `/admin/${adminSlug}/settings/tables`,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Table Reservations",
-            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {

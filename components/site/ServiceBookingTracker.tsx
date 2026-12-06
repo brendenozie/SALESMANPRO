@@ -47,6 +47,12 @@ interface LookupResult {
     finalAmount: number;
     isApprovedByCustomer: boolean;
     serviceName: string;
+    estimatedReadyDate?: string | null;
+    servicePayload?: {
+      rackLocation?: string;
+      turnaroundTier?: string;
+      garments?: { id?: string; type?: string; qty?: number; fabric?: string; color?: string; status?: string }[];
+    } | null;
   } | null;
   policies: {
     allowCustomerReschedule: boolean;
@@ -608,6 +614,49 @@ export default function ServiceBookingTracker() {
                   <span className="font-semibold text-slate-800">Diagnostics / Notes: </span>
                   {jobCard.diagnosticFindings}
                 </p>
+              )}
+
+              {jobCard.vertical === 'DRYCLEANING_LAUNDRY' && (
+                <div className="p-4 rounded-xl bg-cyan-50/60 border border-cyan-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-cyan-900">
+                      Garment Care Progress
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {jobCard.servicePayload?.rackLocation && (
+                        <span className="px-2 py-0.5 rounded bg-white border border-cyan-200 font-semibold text-cyan-800">
+                          Rack: {jobCard.servicePayload.rackLocation}
+                        </span>
+                      )}
+                      {jobCard.estimatedReadyDate && (
+                        <span className="text-cyan-800 font-medium">
+                          Ready By: {new Date(jobCard.estimatedReadyDate).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {Array.isArray(jobCard.servicePayload?.garments) && jobCard.servicePayload.garments.length > 0 ? (
+                    <div className="divide-y divide-cyan-100 bg-white rounded-lg border border-cyan-100">
+                      {jobCard.servicePayload.garments.map((g, idx) => (
+                        <div key={g.id || idx} className="px-3 py-2 flex items-center justify-between text-xs">
+                          <div>
+                            <span className="font-bold text-slate-900">{g.qty || 1}× {g.type}</span>
+                            {(g.fabric || g.color) && (
+                              <span className="text-slate-500 ml-1.5">
+                                ({[g.fabric, g.color].filter(Boolean).join(', ')})
+                              </span>
+                            )}
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-cyan-100 text-cyan-900 font-semibold text-[11px]">
+                            {String(g.status || 'TAGGED').replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-cyan-800">Your garments are currently at stage: {jobCard.stage.replace(/_/g, ' ')}.</p>
+                  )}
+                </div>
               )}
 
               <div className="grid grid-cols-3 gap-3 text-sm bg-slate-50 p-3 rounded-xl">

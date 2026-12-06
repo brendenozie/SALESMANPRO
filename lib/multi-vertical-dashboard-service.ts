@@ -482,19 +482,19 @@ export async function getPropertyManagementDashboardData(companyId: string) {
       })
       .catch(() => []),
     prisma.hostelMember.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.hostelMember
+    (prisma.hostelMember
       .findMany({
         where: { companyId, status: "ACTIVE" },
         take: 6,
         orderBy: { createdAt: "desc" },
         include: {
-          consumer: { select: { name: true, email: true, user: { select: { name: true, email: true, phone: true } } } },
+          consumer: { select: { email: true, user: { select: { name: true, email: true, phone: true } } } },
           student: { select: { firstName: true, lastName: true, phone: true, user: { select: { email: true } } } },
           educator: { select: { phone: true, user: { select: { name: true, email: true } } } },
         },
-      })
+      } as any) as Promise<any[]>)
       .catch(() => []),
-    prisma.hostelFee
+    (prisma.hostelFee
       .findMany({
         where: { companyId },
         include: {
@@ -503,14 +503,14 @@ export async function getPropertyManagementDashboardData(companyId: string) {
             select: {
               id: true,
               memberId: true,
-              consumer: { select: { name: true, user: { select: { name: true } } } },
+              consumer: { select: { user: { select: { name: true } } } },
               student: { select: { firstName: true, lastName: true } },
             },
           },
         },
         orderBy: { dueDate: "desc" },
         take: 500,
-      })
+      } as any) as Promise<any[]>)
       .catch(() => []),
     prisma.propertyDeposit
       .findMany({
@@ -803,87 +803,315 @@ export async function getPropertyManagementDashboardData(companyId: string) {
 // 5. DRY CLEANING & GARMENT CARE DATA
 // -------------------------------------------------------------
 export async function getDrycleaningDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
+  const weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - 6);
+  weekStart.setHours(0, 0, 0, 0);
+  const monthStart = getMonthStart(now);
   const last7Days = getLast7DaysRange();
 
-  const [
-    totalOrdersToday,
-    inWashingCount,
-    readyForPickupCount,
-    completedTodayCount,
-    delayedCount,
-    monthRevenueAggregate,
-    activeGarmentOrdersRaw,
-    last7DaysDeliveries,
-  ] = await Promise.all([
-    prisma.serviceJobCard.count({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", createdAt: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
-    prisma.serviceJobCard.count({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: { in: ["INTAKE", "WASHING", "DRYING", "PRESSING"] } },
-    }).catch(() => 0),
-    prisma.serviceJobCard.count({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: "READY_FOR_COLLECTION" },
-    }).catch(() => 0),
-    prisma.serviceJobCard.count({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: { in: ["COMPLETED", "DELIVERED"] }, updatedAt: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
-    prisma.serviceJobCard.count({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: "QUALITY_CONTROL" },
-    }).catch(() => 0),
-    prisma.customerOrder.aggregate({
-      _sum: { totalFinalPrice: true },
-      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.serviceJobCard.findMany({
-      where: { companyId, vertical: "DRYCLEANING_LAUNDRY" },
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        jobNumber: true,
-        customerName: true,
-        stage: true,
-        finalAmount: true,
-        createdAt: true,
-      },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.serviceJobCard.count({
-          where: { companyId, vertical: "DRYCLEANING_LAUNDRY", createdAt: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return { name: day.label, orders: count };
+  const [allJobCards, monthPaidCustomerOrders] = await Promise.all([
+    prisma.serviceJobCard
+      .findMany({
+        where: { companyId, vertical: "DRYCLEANING_LAUNDRY" },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          jobNumber: true,
+          customerName: true,
+          customerPhone: true,
+          consumerId: true,
+          stage: true,
+          finalAmount: true,
+          orderId: true,
+          assignedStaffId: true,
+          assignedStaff: {
+            select: {
+              id: true,
+              jobTitle: true,
+              user: { select: { name: true } },
+            },
+          },
+          booking: {
+            select: { depositPaid: true, depositAmount: true },
+          },
+          servicePayload: true,
+          estimatedReadyDate: true,
+          actualCompletedDate: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       })
-    ),
+      .catch(() => []),
+    prisma.customerOrder
+      .findMany({
+        where: {
+          companyId,
+          paymentStatus: "COMPLETED",
+          createdAt: { gte: monthStart },
+        },
+        select: {
+          id: true,
+          totalFinalPrice: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
   ]);
 
-  return {
-    metrics: {
-      newIntakeToday: totalOrdersToday,
-      inProcessing: inWashingCount,
-      readyForCollection: readyForPickupCount,
-      dispatchedOrDone: completedTodayCount,
-      delayedAlerts: delayedCount,
-      monthRevenue: monthRevenueAggregate._sum?.totalFinalPrice || 0,
-    },
-    pipeline: [
-      { step: "Inspection & Tagging", count: totalOrdersToday },
-      { step: "Delicate Wash & Dry Clean", count: inWashingCount },
-      { step: "Steam Press & Finishing", count: completedTodayCount },
-      { step: "Ready on Hanger Rack", count: readyForPickupCount },
-    ],
-    recentOrders: activeGarmentOrdersRaw.map((o: any) => ({
+  const TERMINAL_STAGES = new Set(["COMPLETED", "CANCELLED", "DELIVERED"]);
+  const linkedOrderIds = new Set<string>();
+  for (const jc of allJobCards) {
+    if (jc.orderId) linkedOrderIds.add(jc.orderId);
+  }
+
+  let newIntakeToday = 0;
+  let intakeStageCount = 0;
+  let washDryCount = 0;
+  let pressQcCount = 0;
+  let awaitingQC = 0;
+  let readyForCollection = 0;
+  let awaitingDelivery = 0;
+  let dispatchedOrDoneToday = 0;
+  let cancelledCount = 0;
+  let delayedAlerts = 0;
+  let unassignedCount = 0;
+  let recleanCount = 0;
+  let unclaimedRackCount = 0;
+  let expressActiveCount = 0;
+  const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
+
+  let paidOrdersCount = 0;
+  let unpaidOrdersCount = 0;
+  let outstandingPayments = 0;
+  let jobRevenueToday = 0;
+  let jobRevenueWeek = 0;
+  let jobRevenueMonth = 0;
+  let totalPaidJobAmount = 0;
+
+  const overdueOrders: {
+    id: string;
+    ticket: string;
+    customer: string;
+    stage: string;
+    promisedDate: string;
+    amount: number;
+  }[] = [];
+
+  const staffMap = new Map<
+    string,
+    { id: string; name: string; role: string; activeCount: number; completedToday: number }
+  >();
+
+  const customerMap = new Map<string, { count: number; firstSeen: Date }>();
+
+  for (const jc of allJobCards) {
+    const stage = String(jc.stage || "INTAKE");
+    const amount = Number(jc.finalAmount || 0);
+    const createdAt = jc.createdAt ? new Date(jc.createdAt) : now;
+    const updatedAt = jc.updatedAt ? new Date(jc.updatedAt) : createdAt;
+    const isTerminal = TERMINAL_STAGES.has(stage);
+    const isPaid = Boolean(jc.orderId) || stage === "COMPLETED" || stage === "DELIVERED";
+    const isOverdue = Boolean(jc.estimatedReadyDate && new Date(jc.estimatedReadyDate) < now && !isTerminal);
+
+    if (createdAt >= todayStart && createdAt <= todayEnd) newIntakeToday++;
+    if (stage === "INTAKE") intakeStageCount++;
+    if (stage === "WASHING" || stage === "DRYING") washDryCount++;
+    if (stage === "PRESSING" || stage === "QUALITY_CONTROL" || stage === "SUPERVISOR_REVIEW") pressQcCount++;
+    if (stage === "QUALITY_CONTROL" || stage === "SUPERVISOR_REVIEW") awaitingQC++;
+    if (stage === "READY_FOR_COLLECTION") readyForCollection++;
+    if (stage === "DISPATCHED") awaitingDelivery++;
+    if ((stage === "COMPLETED" || stage === "DELIVERED") && updatedAt >= todayStart && updatedAt <= todayEnd) {
+      dispatchedOrDoneToday++;
+    }
+    if (stage === "CANCELLED") cancelledCount++;
+    if (!isTerminal && !jc.assignedStaffId) unassignedCount++;
+
+    const payload = (jc.servicePayload && typeof jc.servicePayload === "object" ? jc.servicePayload : {}) as any;
+    if (
+      Array.isArray(payload.garments) &&
+      payload.garments.some((g: any) => String(g?.status || "").toUpperCase() === "RECLEAN_REQUIRED")
+    ) {
+      recleanCount++;
+    }
+    if (stage === "READY_FOR_COLLECTION" && updatedAt < threeDaysAgo) {
+      unclaimedRackCount++;
+    }
+    if (!isTerminal && payload.turnaroundTier === "EXPRESS_4H") {
+      expressActiveCount++;
+    }
+
+    if (isOverdue) {
+      delayedAlerts++;
+      if (overdueOrders.length < 5) {
+        overdueOrders.push({
+          id: jc.id,
+          ticket: `#${jc.jobNumber}`,
+          customer: jc.customerName || "Garment Owner",
+          stage,
+          promisedDate: new Date(jc.estimatedReadyDate!).toLocaleDateString(),
+          amount,
+        });
+      }
+    }
+
+    if (stage !== "CANCELLED") {
+      if (isPaid) {
+        paidOrdersCount++;
+        totalPaidJobAmount += amount;
+        const revDate = jc.actualCompletedDate ? new Date(jc.actualCompletedDate) : updatedAt;
+        if (revDate >= todayStart && revDate <= todayEnd) jobRevenueToday += amount;
+        if (revDate >= weekStart) jobRevenueWeek += amount;
+        if (revDate >= monthStart) jobRevenueMonth += amount;
+      } else {
+        unpaidOrdersCount++;
+        const deposit = jc.booking?.depositPaid ? Number(jc.booking.depositAmount || 0) : 0;
+        outstandingPayments += Math.max(0, amount - deposit);
+      }
+    }
+
+    if (jc.assignedStaffId && jc.assignedStaff) {
+      const staffName = jc.assignedStaff.user?.name || jc.assignedStaff.jobTitle || "Staff";
+      const existing = staffMap.get(jc.assignedStaffId) || {
+        id: jc.assignedStaffId,
+        name: staffName,
+        role: jc.assignedStaff.jobTitle || "Operator",
+        activeCount: 0,
+        completedToday: 0,
+      };
+      if (!isTerminal) existing.activeCount++;
+      if ((stage === "COMPLETED" || stage === "DELIVERED") && updatedAt >= todayStart && updatedAt <= todayEnd) {
+        existing.completedToday++;
+      }
+      staffMap.set(jc.assignedStaffId, existing);
+    }
+
+    const custKey = (jc.consumerId || jc.customerPhone || jc.customerName || jc.id).toLowerCase();
+    const prevCust = customerMap.get(custKey);
+    if (!prevCust) {
+      customerMap.set(custKey, { count: 1, firstSeen: createdAt });
+    } else {
+      prevCust.count += 1;
+      if (createdAt < prevCust.firstSeen) prevCust.firstSeen = createdAt;
+    }
+  }
+
+  // Add standalone POS CustomerOrders not already linked to a ServiceJobCard (prevents double-counting)
+  let standalonePosToday = 0;
+  let standalonePosWeek = 0;
+  let standalonePosMonth = 0;
+  for (const ord of monthPaidCustomerOrders) {
+    if (linkedOrderIds.has(ord.id)) continue;
+    const price = Number(ord.totalFinalPrice || 0);
+    const createdAt = new Date(ord.createdAt);
+    standalonePosMonth += price;
+    if (createdAt >= weekStart) standalonePosWeek += price;
+    if (createdAt >= todayStart && createdAt <= todayEnd) standalonePosToday += price;
+  }
+
+  const revenueToday = Math.round((jobRevenueToday + standalonePosToday + Number.EPSILON) * 100) / 100;
+  const weekRevenue = Math.round((jobRevenueWeek + standalonePosWeek + Number.EPSILON) * 100) / 100;
+  const monthRevenue = Math.round((jobRevenueMonth + standalonePosMonth + Number.EPSILON) * 100) / 100;
+  const averageOrderValue = paidOrdersCount > 0 ? Math.round(totalPaidJobAmount / paidOrdersCount) : 0;
+
+  let repeatCustomers = 0;
+  let newCustomersThisMonth = 0;
+  for (const c of customerMap.values()) {
+    if (c.count >= 2) repeatCustomers++;
+    if (c.firstSeen >= monthStart) newCustomersThisMonth++;
+  }
+
+  const volumeTrend = last7Days.map((day) => {
+    let orders = 0;
+    let revenue = 0;
+    for (const jc of allJobCards) {
+      const cDate = jc.createdAt ? new Date(jc.createdAt) : null;
+      if (cDate && cDate >= day.start && cDate <= day.end) {
+        orders++;
+        if (jc.stage !== "CANCELLED") {
+          revenue += Number(jc.finalAmount || 0);
+        }
+      }
+    }
+    return { name: day.label, orders, revenue: Math.round(revenue) };
+  });
+
+  const recentOrders = allJobCards.slice(0, 8).map((o: any) => {
+    const payload = (o.servicePayload && typeof o.servicePayload === "object" ? o.servicePayload : {}) as any;
+    const garmentsCount = Array.isArray(payload.garments)
+      ? payload.garments.reduce((sum: number, g: any) => sum + Number(g?.qty || 1), 0)
+      : Number(payload.pieceCount || 0) || null;
+    const isPaid = Boolean(o.orderId) || o.stage === "COMPLETED" || o.stage === "DELIVERED";
+    const isOverdue = Boolean(
+      o.estimatedReadyDate &&
+      new Date(o.estimatedReadyDate) < now &&
+      !TERMINAL_STAGES.has(String(o.stage || ""))
+    );
+    return {
       id: o.id,
       ticket: `#${o.jobNumber}`,
       customer: o.customerName || "Garment Owner",
       status: o.stage || "INTAKE",
-      amount: o.finalAmount || 0,
+      amount: Number(o.finalAmount || 0),
+      isPaid,
+      isOverdue,
+      garmentsCount,
+      rackLocation: payload.rackLocation || null,
+      staffName: o.assignedStaff?.user?.name || null,
       received: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Today",
-    })),
+    };
+  });
+
+  const recentActivity = allJobCards.slice(0, 6).map((o: any) => ({
+    id: o.id,
+    ticket: `#${o.jobNumber}`,
+    customer: o.customerName || "Garment Owner",
+    stage: o.stage || "INTAKE",
+    amount: Number(o.finalAmount || 0),
+    time: o.updatedAt ? new Date(o.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Just now",
+  }));
+
+  return {
+    metrics: {
+      totalOrders: allJobCards.length,
+      newIntakeToday,
+      inProcessing: washDryCount + pressQcCount,
+      awaitingQC,
+      readyForCollection,
+      awaitingDelivery,
+      dispatchedOrDone: dispatchedOrDoneToday,
+      cancelledCount,
+      delayedAlerts,
+      unassignedCount,
+      recleanCount,
+      unclaimedRackCount,
+      expressActiveCount,
+      revenueToday,
+      weekRevenue,
+      monthRevenue,
+      outstandingPayments: Math.round(outstandingPayments),
+      paidOrdersCount,
+      unpaidOrdersCount,
+      averageOrderValue,
+    },
+    pipeline: [
+      { step: "Inspection & Tagging", stageKey: "INTAKE", count: intakeStageCount },
+      { step: "Wash & Dry Clean", stageKey: "IN_PROGRESS", count: washDryCount },
+      { step: "Steam Press & QC", stageKey: "QUALITY_CONTROL", count: pressQcCount },
+      { step: "Ready & Dispatch", stageKey: "READY", count: readyForCollection + awaitingDelivery },
+    ],
+    overdueOrders,
+    recentOrders,
+    staffWorkload: Array.from(staffMap.values()).sort((a, b) => b.activeCount - a.activeCount).slice(0, 5),
+    customerInsights: {
+      uniqueCustomers: customerMap.size,
+      repeatCustomers,
+      newCustomersThisMonth,
+    },
+    recentActivity,
     charts: {
-      volumeTrend: last7DaysDeliveries,
+      volumeTrend,
     },
   };
 }

@@ -174,6 +174,40 @@ export const PATCH = withApiHandler(
         },
       });
 
+      // Sync linked ServiceJobCard stage when delivery completes
+      if (nextStatus === "DELIVERED") {
+        const notesText = String(updated.notes || existingDelivery.notes || "");
+        const match = notesText.match(/jobCardId:([0-9a-fA-F]{24})/);
+        if (match && match[1]) {
+          const jc = await prisma.serviceJobCard.findFirst({
+            where: { id: match[1], companyId },
+            select: { id: true, stage: true, auditHistory: true },
+          });
+          if (jc && jc.stage !== "DELIVERED" && jc.stage !== "COMPLETED" && jc.stage !== "CANCELLED") {
+            const prevHist = Array.isArray(jc.auditHistory) ? (jc.auditHistory as any[]) : [];
+            await prisma.serviceJobCard.update({
+              where: { id: jc.id },
+              data: {
+                stage: "DELIVERED",
+                actualCompletedDate: new Date(),
+                auditHistory: [
+                  ...prevHist,
+                  {
+                    actorId: context.user?.id || "SYSTEM",
+                    actorRole: context.user?.role || "ADMIN",
+                    action: "DELIVERY_COMPLETED",
+                    fromStage: jc.stage,
+                    toStage: "DELIVERED",
+                    deliveryId,
+                    timestamp: new Date().toISOString(),
+                  },
+                ],
+              },
+            });
+          }
+        }
+      }
+
       await invalidateLogisticsDashboardCache(companyId);
 
       return json({

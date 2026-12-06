@@ -163,6 +163,8 @@ function serializeLookup(booking: any, jobCard: any) {
         finalAmount: Number(jobCard.finalAmount || 0),
         isApprovedByCustomer: Boolean(jobCard.isApprovedByCustomer),
         serviceName: jobCard.marketplaceListing?.name || "Service Work Order",
+        estimatedReadyDate: jobCard.estimatedReadyDate instanceof Date ? jobCard.estimatedReadyDate.toISOString() : jobCard.estimatedReadyDate || null,
+        servicePayload: jobCard.servicePayload || null,
       }
       : null,
     policies: {

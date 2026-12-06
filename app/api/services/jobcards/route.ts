@@ -593,6 +593,7 @@ export const POST = withApiHandler(
         servicePayload: servicePayload || null,
         diagnosticFindings: diagnosticFindings || null,
         estimatedReadyDate: estimatedReadyDate ? new Date(estimatedReadyDate) : null,
+        beforePhotos: Array.isArray(body.beforePhotos) ? body.beforePhotos : [],
         inspectionNotes: resolvedInspectionNotes,
         estimatedLaborCost: resolvedLabor,
         estimatedPartsCost: resolvedParts,
@@ -640,6 +641,10 @@ export const PATCH = withApiHandler(
       isApprovedByCustomer,
       assignedStaffId,
       actualCompletedDate,
+      estimatedReadyDate,
+      beforePhotos,
+      afterPhotos,
+      customerSignature,
       collectBalance,
     } = body;
     const id = rawId || jobCardId;
@@ -877,6 +882,96 @@ export const PATCH = withApiHandler(
       );
     }
 
+    if (action === "CONFIRM_PICKUP") {
+      if (existing.stage === "CANCELLED") {
+        return NextResponse.json(
+          { success: false, error: "Cannot confirm pickup for a cancelled job card." },
+          { status: 400 }
+        );
+      }
+      const prevHist = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
+      const updated = await prisma.serviceJobCard.update({
+        where: { id: existing.id },
+        data: {
+          stage: "COMPLETED",
+          actualCompletedDate: new Date(),
+          ...(customerSignature ? { customerSignature: String(customerSignature) } : {}),
+          ...(body.notes ? { inspectionNotes: [existing.inspectionNotes || "", String(body.notes)].filter(Boolean).join(" · ") } : {}),
+          auditHistory: [
+            ...prevHist,
+            {
+              actorId: context.user?.id || "STAFF",
+              actorRole: context.user?.role || "STAFF",
+              action: "CONFIRM_PICKUP",
+              fromStage: existing.stage,
+              toStage: "COMPLETED",
+              hasSignature: Boolean(customerSignature),
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
+        include: {
+          booking: true,
+          consumer: { select: { id: true, loginCode: true } },
+          assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+          marketplaceListing: { select: { id: true, name: true } },
+          lineItems: true,
+          quotations: {
+            select: { id: true, quotationNumber: true, version: true, status: true, totalAmount: true, convertedInvoiceId: true },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+      });
+
+      notifyCustomerJobCardStage({ companyId, jobCard: updated }).catch(() => {});
+      return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    }
+
+    if (action === "SEND_PICKUP_REMINDER") {
+      if (existing.stage !== "READY_FOR_COLLECTION") {
+        return NextResponse.json(
+          { success: false, error: "Pickup reminders can only be sent for tickets in READY_FOR_COLLECTION." },
+          { status: 400 }
+        );
+      }
+      const prevHist = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
+      const updated = await prisma.serviceJobCard.update({
+        where: { id: existing.id },
+        data: {
+          auditHistory: [
+            ...prevHist,
+            {
+              actorId: context.user?.id || "STAFF",
+              actorRole: context.user?.role || "STAFF",
+              action: "PICKUP_REMINDER_SENT",
+              fromStage: existing.stage,
+              toStage: existing.stage,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
+        include: {
+          booking: true,
+          consumer: { select: { id: true, loginCode: true } },
+          assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+          marketplaceListing: { select: { id: true, name: true } },
+          lineItems: true,
+          quotations: {
+            select: { id: true, quotationNumber: true, version: true, status: true, totalAmount: true, convertedInvoiceId: true },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+      });
+
+      await notifyCustomerJobCardStage({
+        companyId,
+        jobCard: updated,
+        isReminder: true,
+      }).catch(() => {});
+
+      return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    }
+
     if (action === "CREATE_QUOTATION") {
       if (existing.stage === "COMPLETED" || existing.stage === "CANCELLED") {
         return NextResponse.json(
@@ -1056,6 +1151,10 @@ export const PATCH = withApiHandler(
     if (estimatedPartsCost !== undefined) updateData.estimatedPartsCost = Number(estimatedPartsCost);
     if (finalAmount !== undefined) updateData.finalAmount = Number(finalAmount);
     if (isApprovedByCustomer !== undefined) updateData.isApprovedByCustomer = Boolean(isApprovedByCustomer);
+    if (estimatedReadyDate !== undefined) updateData.estimatedReadyDate = estimatedReadyDate ? new Date(estimatedReadyDate) : null;
+    if (Array.isArray(beforePhotos)) updateData.beforePhotos = beforePhotos;
+    if (Array.isArray(afterPhotos)) updateData.afterPhotos = afterPhotos;
+    if (customerSignature !== undefined) updateData.customerSignature = customerSignature;
     if (stage === "COMPLETED") {
       updateData.actualCompletedDate = actualCompletedDate ? new Date(actualCompletedDate) : new Date();
     }

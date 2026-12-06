@@ -110,8 +110,12 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [riders, setRiders] = useState<Rider[]>([]);
+  const [serviceTickets, setServiceTickets] = useState<any[]>([]);
+  const [dispatchingTicketId, setDispatchingTicketId] = useState<string | null>(null);
+  const [ticketRiderMap, setTicketRiderMap] = useState<Record<string, string>>({});
+  const [ticketAddressMap, setTicketAddressMap] = useState<Record<string, string>>({});
 
-  const [viewMode, setViewMode] = useState<'FLEET' | 'MARKETPLACE'>('FLEET');
+  const [viewMode, setViewMode] = useState<'FLEET' | 'SERVICE_DISPATCH' | 'MARKETPLACE'>('FLEET');
   const [marketplaceRequests, setMarketplaceRequests] = useState<any[]>([]);
   const [showExternalRiderModal, setShowExternalRiderModal] = useState(false);
   const [selectedRequestBids, setSelectedRequestBids] = useState<any | null>(null);
@@ -144,7 +148,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
         ...(filter !== 'ALL' && { status: filter }),
       }).toString();
 
-      const [dRes, rRes, oRes, mRes] = await Promise.all([
+      const [dRes, rRes, oRes, mRes, jcRes] = await Promise.all([
         fetch(`/api/admin/deliveries?${query}`, {
           credentials: 'include',
         }),
@@ -155,18 +159,26 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
           credentials: 'include',
         }),
         fetch(`/api/admin/delivery-requests?companyId=${companyId}`),
+        fetch(`/api/services/jobcards?slug=${encodeURIComponent(effectiveSlug)}&limit=100`, {
+          credentials: 'include',
+        }),
       ]);
 
       const dJson = await dRes.json();
       const rJson = await rRes.json();
       const oJson = await oRes.json();
       const mJson = await mRes.json();
+      const jcJson = await jcRes.json().catch(() => ({ data: [] }));
 
       setDeliveries(dJson.data || []);
       setRiders(rJson.data || []);
       if (mJson.success) {
         setMarketplaceRequests(mJson.data || mJson.requests || []);
       }
+      const dispatchable = (jcJson.data || []).filter((jc: any) =>
+        ['READY_FOR_COLLECTION', 'DISPATCHED'].includes(String(jc.stage || ''))
+      );
+      setServiceTickets(dispatchable);
 
       const mappedOrders =
         (oJson.data?.items || []).map((item: any) => ({
@@ -484,8 +496,8 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
           onClick={() => setViewMode('FLEET')}
           className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 ${
             viewMode === 'FLEET'
-              ? 'bg-white text-indigo-950 shadow-md'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-slate-900 text-indigo-950 dark:text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <TruckIcon className="w-4 h-4" />
@@ -493,17 +505,196 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
         </button>
 
         <button
+          onClick={() => setViewMode('SERVICE_DISPATCH')}
+          className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 ${
+            viewMode === 'SERVICE_DISPATCH'
+              ? 'bg-cyan-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <ArchiveBoxIcon className="w-4 h-4" />
+          Garment &amp; Service Dispatch ({serviceTickets.length})
+        </button>
+
+        <button
           onClick={() => setViewMode('MARKETPLACE')}
           className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 ${
             viewMode === 'MARKETPLACE'
               ? 'bg-emerald-600 text-white shadow-md'
-              : 'text-slate-600 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <UserGroupIcon className="w-4 h-4" />
           External Rider Network ({marketplaceRequests.length})
         </button>
       </div>
+
+      {/* GARMENT & SERVICE JOB CARD DISPATCH VIEW */}
+      {viewMode === 'SERVICE_DISPATCH' && (
+        <div className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                Garment &amp; Service Tickets Ready for Dispatch
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Assign a rider to create a tracked delivery and automatically move the ticket to DISPATCHED.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchData}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Refresh Queue
+            </button>
+          </div>
+          {serviceTickets.length === 0 ? (
+            <div className="py-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-500 dark:text-slate-400">
+              No tickets currently in READY_FOR_COLLECTION or DISPATCHED.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {serviceTickets.map((jc: any) => {
+                const selectedRiderId = ticketRiderMap[jc.id] || '';
+                const deliveryAddress = ticketAddressMap[jc.id] || '';
+                const isDispatched = jc.stage === 'DISPATCHED';
+                return (
+                  <div
+                    key={jc.id}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-xs font-extrabold text-cyan-600 dark:text-cyan-400">
+                          #{jc.jobNumber}
+                        </span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{jc.customerName}</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{jc.customerPhone}</p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                          isDispatched
+                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        }`}
+                      >
+                        {jc.stage.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
+                      <span>Amount: <strong>KES {Number(jc.finalAmount || 0).toLocaleString()}</strong></span>
+                      {jc.servicePayload?.rackLocation && (
+                        <span className="px-2 py-0.5 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-800 dark:text-cyan-300 text-[10px] font-semibold">
+                          Rack {jc.servicePayload.rackLocation}
+                        </span>
+                      )}
+                    </div>
+                    {!isDispatched ? (
+                      <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        <input
+                          type="text"
+                          placeholder="Customer delivery address..."
+                          value={deliveryAddress}
+                          onChange={(e) => setTicketAddressMap((prev) => ({ ...prev, [jc.id]: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={selectedRiderId}
+                            onChange={(e) => setTicketRiderMap((prev) => ({ ...prev, [jc.id]: e.target.value }))}
+                            className="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">-- Select Store Rider (Optional) --</option>
+                            {riders.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={dispatchingTicketId === jc.id}
+                            onClick={async () => {
+                              setDispatchingTicketId(jc.id);
+                              try {
+                                const delRes = await fetch('/api/admin/deliveries', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    companyId,
+                                    riderId: selectedRiderId || null,
+                                    pickupAddress: 'Store Front / Garment Rack',
+                                    deliveryAddress: deliveryAddress.trim() || 'Customer Doorstep',
+                                    customerName: jc.customerName,
+                                    customerContact: jc.customerPhone,
+                                    packageDescription: `Dry Cleaning Ticket #${jc.jobNumber}`,
+                                    packageValue: Number(jc.finalAmount || 0),
+                                    notes: `jobCardId:${jc.id}`,
+                                  }),
+                                });
+                                if (!delRes.ok) {
+                                  const errJson = await delRes.json().catch(() => ({}));
+                                  throw new Error(errJson.message || 'Failed to create delivery');
+                                }
+                                await fetch('/api/services/jobcards', {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    companyId,
+                                    id: jc.id,
+                                    stage: 'DISPATCHED',
+                                  }),
+                                });
+                                toast.success(`Ticket #${jc.jobNumber} dispatched!`);
+                                await fetchData();
+                              } catch (err: any) {
+                                toast.error(err.message || 'Dispatch failed');
+                              } finally {
+                                setDispatchingTicketId(null);
+                              }
+                            }}
+                            className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            {dispatchingTicketId === jc.id ? 'Dispatching...' : 'Assign & Dispatch'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                        <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                          In transit with courier
+                        </span>
+                        <button
+                          type="button"
+                          disabled={dispatchingTicketId === jc.id}
+                          onClick={async () => {
+                            setDispatchingTicketId(jc.id);
+                            try {
+                              await fetch('/api/services/jobcards', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ companyId, id: jc.id, stage: 'DELIVERED' }),
+                              });
+                              toast.success(`Ticket #${jc.jobNumber} marked DELIVERED`);
+                              await fetchData();
+                            } finally {
+                              setDispatchingTicketId(null);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                        >
+                          Mark Delivered
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* FLEET VIEW */}
       {viewMode === 'FLEET' && (
