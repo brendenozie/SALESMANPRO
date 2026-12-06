@@ -81,7 +81,7 @@ export default function IncidentPageClient({
   };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 p-4 sm:p-8 font-sans transition-colors">
       <Toaster position="top-right" />
       
       {/* Emergency Alert Glow */}
@@ -93,10 +93,10 @@ export default function IncidentPageClient({
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />
-              <span className="text-rose-500 text-[10px] font-black uppercase tracking-[0.2em]">Safety & Compliance Watch</span>
+              <span className="text-rose-600 dark:text-rose-500 text-[10px] font-black uppercase tracking-[0.2em]">Safety & Compliance Watch</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
-              Incident <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-orange-500">Reports.</span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Incident <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-orange-500 dark:from-rose-400 dark:to-orange-500">Reports.</span>
             </h1>
           </div>
 
@@ -111,15 +111,15 @@ export default function IncidentPageClient({
 
         {/* Incident Summary Grid */}
         {incidents.length === 0 ? (
-          <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-12 text-center text-slate-500">
-            <CheckCircleIcon className="w-12 h-12 text-emerald-400 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-white">No Incidents Logged</h3>
-            <p className="text-xs text-slate-400 mt-1">Fleet operating within standard safety tolerances.</p>
+          <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-3xl p-12 text-center text-slate-500">
+            <CheckCircleIcon className="w-12 h-12 text-emerald-500 dark:text-emerald-400 mx-auto mb-3" />
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">No Incidents Logged</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Fleet operating within standard safety tolerances.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-10">
             {incidents.map((inc) => (
-              <div key={inc.id} className="bg-slate-900/40 border border-slate-800 rounded-3xl p-6 relative overflow-hidden group hover:border-slate-700 transition-all">
+              <div key={inc.id} className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 transition-all shadow-sm dark:shadow-none">
                 <div className="flex justify-between items-start mb-4">
                   <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border ${getSeverityStyles(inc.severity)}`}>
                     {inc.severity || "MEDIUM"}
@@ -129,13 +129,13 @@ export default function IncidentPageClient({
                   </span>
                 </div>
 
-                <h4 className="text-lg font-bold text-white mb-2">{inc.type?.replace(/_/g, " ")}</h4>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">{inc.description}</p>
+                <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{inc.type?.replace(/_/g, " ")}</h4>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-4">{inc.description || inc.notes}</p>
 
-                <div className="border-t border-slate-800/80 pt-4 flex justify-between items-center text-[10px] text-slate-400">
-                  <span>Status: <strong className="text-white">{inc.status || "OPEN"}</strong></span>
+                <div className="border-t border-slate-100 dark:border-slate-800/80 pt-4 flex justify-between items-center text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>Status: <strong className="text-slate-900 dark:text-white">{inc.status || "OPEN"}</strong></span>
                   {inc.vehicle && (
-                    <span>Unit: <strong className="text-cyan-400">{inc.vehicle.plateNumber}</strong></span>
+                    <span>Unit: <strong className="text-sky-600 dark:text-cyan-400">{inc.vehicle.plateNumber}</strong></span>
                   )}
                 </div>
               </div>

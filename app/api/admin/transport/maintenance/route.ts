@@ -70,6 +70,9 @@ export const POST = withApiHandler(
           status: (status || "SCHEDULED") as any,
           notes,
         },
+        include: {
+          vehicle: { select: { registration: true, make: true, model: true } },
+        },
       });
 
       if (status === "IN_PROGRESS") {

@@ -23,16 +23,38 @@ const Marker = dynamic(
   () => import('react-leaflet').then((mod) => mod.Marker),
   { ssr: false }
 );
+const Polyline = dynamic(
+  () => import('react-leaflet').then((mod) => mod.Polyline),
+  { ssr: false }
+);
+const CircleMarker = dynamic(
+  () => import('react-leaflet').then((mod) => mod.CircleMarker),
+  { ssr: false }
+);
 const Popup = dynamic(
   () => import('react-leaflet').then((mod) => mod.Popup),
   { ssr: false }
 );
 
+function isValidCoord(lat?: number | null, lng?: number | null): boolean {
+  return (
+    lat !== null &&
+    lat !== undefined &&
+    lng !== null &&
+    lng !== undefined &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
 export default function LiveTrackingMap({
   selectedAsset,
+  allAssets = [],
   onRefresh,
 }: {
   selectedAsset: TrackedAsset | null;
+  allAssets?: TrackedAsset[];
   onRefresh?: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -55,17 +77,29 @@ export default function LiveTrackingMap({
     );
   }
 
-  const hasCoords =
-    selectedAsset.hasTelemetry &&
-    selectedAsset.lat !== null &&
-    selectedAsset.lng !== null &&
-    Number.isFinite(selectedAsset.lat) &&
-    Number.isFinite(selectedAsset.lng) &&
-    !(selectedAsset.lat === 0 && selectedAsset.lng === 0);
+  const hasUnitCoords =
+    selectedAsset.hasTelemetry && isValidCoord(selectedAsset.lat, selectedAsset.lng);
 
-  const center: [number, number] = hasCoords
+  const stopsWithCoords = (selectedAsset.stops || []).filter((s) =>
+    isValidCoord(s.lat, s.lng)
+  );
+
+  const otherUnitsWithCoords = allAssets.filter(
+    (a) => a.id !== selectedAsset.id && a.hasTelemetry && isValidCoord(a.lat, a.lng)
+  );
+
+  const hasAnyMapPoint = hasUnitCoords || stopsWithCoords.length > 0;
+
+  const center: [number, number] = hasUnitCoords
     ? [selectedAsset.lat as number, selectedAsset.lng as number]
-    : [0, 0];
+    : stopsWithCoords.length > 0
+      ? [stopsWithCoords[0].lat as number, stopsWithCoords[0].lng as number]
+      : [0, 0];
+
+  const routeLine: [number, number][] = [
+    ...(hasUnitCoords ? ([[selectedAsset.lat as number, selectedAsset.lng as number]] as [number, number][]) : []),
+    ...stopsWithCoords.map((s) => [s.lat as number, s.lng as number] as [number, number]),
+  ];
 
   return (
     <div className="flex h-full min-h-[460px] flex-col bg-slate-100 dark:bg-slate-950">
@@ -74,7 +108,7 @@ export default function LiveTrackingMap({
         <div className="flex items-center gap-3">
           <div
             className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-              hasCoords
+              hasUnitCoords
                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
                 : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
             }`}
@@ -87,6 +121,9 @@ export default function LiveTrackingMap({
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Driver: {selectedAsset.driver} • Status: {selectedAsset.status}
+              {selectedAsset.stops && selectedAsset.stops.length > 0
+                ? ` • ${selectedAsset.stops.length} stop(s)`
+                : ''}
             </p>
           </div>
         </div>
@@ -107,7 +144,7 @@ export default function LiveTrackingMap({
 
       {/* Map or Honest No-GPS State */}
       <div className="relative min-h-[380px] flex-1">
-        {!hasCoords ? (
+        {!hasAnyMapPoint ? (
           <div className="flex h-full min-h-[380px] flex-col items-center justify-center p-8 text-center">
             <ExclamationCircleIcon className="mb-3 h-10 w-10 text-amber-500" />
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -125,26 +162,93 @@ export default function LiveTrackingMap({
           <MapContainer
             key={`${selectedAsset.id}-${center[0]}-${center[1]}`}
             center={center}
-            zoom={14}
+            zoom={13}
             style={{ height: '100%', width: '100%', minHeight: '380px' }}
           >
             <TileLayer
               attribution="&copy; OpenStreetMap contributors"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <Marker position={center}>
-              <Popup>
-                <div className="text-xs">
-                  <p className="font-bold">{selectedAsset.assetName}</p>
-                  <p>Driver: {selectedAsset.driver}</p>
-                  <p>Speed: {selectedAsset.speed} km/h</p>
-                  <p>{selectedAsset.destination}</p>
-                </div>
-              </Popup>
-            </Marker>
+            {hasUnitCoords && (
+              <Marker position={[selectedAsset.lat as number, selectedAsset.lng as number]}>
+                <Popup>
+                  <div className="text-xs">
+                    <p className="font-bold">{selectedAsset.assetName}</p>
+                    <p>Driver: {selectedAsset.driver}</p>
+                    <p>Speed: {selectedAsset.speed} km/h</p>
+                    <p>{selectedAsset.destination}</p>
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+            {otherUnitsWithCoords.map((unit) => (
+              <CircleMarker
+                key={unit.id}
+                center={[unit.lat as number, unit.lng as number]}
+                radius={6}
+                pathOptions={{ color: '#64748b', fillColor: '#94a3b8', fillOpacity: 0.7 }}
+              >
+                <Popup>
+                  <div className="text-xs">
+                    <p className="font-bold">{unit.assetName}</p>
+                    <p>Driver: {unit.driver}</p>
+                    <p>{unit.status}</p>
+                  </div>
+                </Popup>
+              </CircleMarker>
+            ))}
+            {stopsWithCoords.map((stop) => (
+              <CircleMarker
+                key={stop.id}
+                center={[stop.lat as number, stop.lng as number]}
+                radius={8}
+                pathOptions={{
+                  color: stop.status === 'DELIVERED' ? '#10b981' : '#0284c7',
+                  fillColor: stop.status === 'DELIVERED' ? '#10b981' : '#0284c7',
+                  fillOpacity: 0.85,
+                }}
+              >
+                <Popup>
+                  <div className="text-xs">
+                    <p className="font-bold">Stop #{stop.sequence}: {stop.customerName || 'Recipient'}</p>
+                    <p>{stop.address}</p>
+                    <p>Status: {stop.status}</p>
+                  </div>
+                </Popup>
+              </CircleMarker>
+            ))}
+            {routeLine.length >= 2 && (
+              <Polyline
+                positions={routeLine}
+                pathOptions={{ color: '#0284c7', weight: 3, dashArray: '6 6' }}
+              />
+            )}
           </MapContainer>
         )}
       </div>
+
+      {/* Multi-Stop Sequence Strip */}
+      {selectedAsset.stops && selectedAsset.stops.length > 0 && (
+        <div className="border-t border-slate-200 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Route Stops ({selectedAsset.stops.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {selectedAsset.stops.map((s) => (
+              <span
+                key={s.id}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <span className="font-bold text-sky-600 dark:text-sky-400">#{s.sequence}</span>
+                <span className="truncate max-w-[160px] text-slate-700 dark:text-slate-200">
+                  {s.customerName || s.address}
+                </span>
+                <span className="text-[10px] uppercase text-slate-400">{s.status}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bottom Telemetry Strip */}
       <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4">
@@ -164,7 +268,7 @@ export default function LiveTrackingMap({
         <div>
           <p className="text-[10px] font-semibold uppercase text-slate-400">Coordinates</p>
           <p className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-            {hasCoords
+            {hasUnitCoords
               ? `${(selectedAsset.lat as number).toFixed(5)}, ${(selectedAsset.lng as number).toFixed(5)}`
               : 'Unavailable'}
           </p>
@@ -172,7 +276,7 @@ export default function LiveTrackingMap({
         <div>
           <p className="text-[10px] font-semibold uppercase text-slate-400">Telemetry</p>
           <p className="font-semibold text-slate-800 dark:text-slate-100">
-            {hasCoords ? 'GPS Active' : 'Awaiting GPS'}
+            {hasUnitCoords ? 'GPS Active' : 'Awaiting GPS'}
           </p>
         </div>
       </div>

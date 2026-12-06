@@ -31,7 +31,7 @@ async function confirmPaidBooking(trackingNumber: string, providerRef: string) {
     await prisma.customerOrder.update({
       where: { id: order.id },
       data: {
-        paymentStatus: "PAID",
+        paymentStatus: "COMPLETED",
         status: order.status === "PENDING" ? "PROCESSING" : order.status,
         deliveryStatus: "Confirmed",
         transactionId: providerRef,
@@ -40,7 +40,7 @@ async function confirmPaidBooking(trackingNumber: string, providerRef: string) {
 
     await prisma.invoice.updateMany({
       where: { orderId: order.id, status: { not: "PAID" } },
-      data: { status: "PAID", paidAt: new Date() },
+      data: { status: "PAID" },
     });
   }
 
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
         select: { trackingNumber: true, paymentStatus: true, transactionId: true },
       });
 
-      if (order?.paymentStatus === "PAID" && order.trackingNumber) {
+      if (order?.paymentStatus === "COMPLETED" && order.trackingNumber) {
         await confirmPaidBooking(order.trackingNumber, order.transactionId || reference);
         return NextResponse.json({ success: true, paid: true, status: "CONFIRMED" });
       }

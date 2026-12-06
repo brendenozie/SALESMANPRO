@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { amount, payoutMethod = "MPESA", destinationAccount } = body;
+    const { amount, payoutMethod = "MPESA", destinationAccount, phone } = body;
 
     if (!amount || Number(amount) <= 0) {
       return json({ success: false, message: "Valid positive amount required." }, 400);
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
       riderProfileId: rider.id,
       amount: Number(amount),
       payoutMethod,
-      destinationAccount: destinationAccount || rider.mpesaPhone || rider.phone,
+      destinationAccount: destinationAccount || phone || rider.mpesaPhone || rider.phone,
     });
 
     return json({
@@ -92,6 +92,8 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("[RIDER_PAYOUT_REQUEST_ERROR]", error);
-    return json({ success: false, message: "Failed to submit payout request" }, 400);
+    const msg = error?.message || "Failed to submit payout request";
+    const status = msg.toLowerCase().includes("insufficient") ? 409 : 400;
+    return json({ success: false, message: msg }, status);
   }
 }

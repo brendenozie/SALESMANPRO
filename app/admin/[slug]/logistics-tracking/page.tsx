@@ -4,6 +4,16 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
+export type TrackedStop = {
+  id: string;
+  sequence: number;
+  customerName: string | null;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  status: string;
+};
+
 export type TrackedAsset = {
   id: string;
   assetName: string;
@@ -15,6 +25,7 @@ export type TrackedAsset = {
   heading: number;
   speed: number;
   destination: string;
+  stops?: TrackedStop[];
 };
 
 interface PageProps {
@@ -55,6 +66,7 @@ export default async function TrackingPage({ params }: PageProps) {
           vehicle: true,
           rider: { select: { name: true } },
           tracking: { orderBy: { recordedAt: "desc" }, take: 1 },
+          stops: { orderBy: { sequence: "asc" } },
         },
       }),
       prisma.transportVehicle.findMany({
@@ -86,6 +98,15 @@ export default async function TrackingPage({ params }: PageProps) {
         heading: latest?.heading ?? 0,
         speed: isMoving ? latest?.speedKph ?? 0 : 0,
         destination: del.deliveryAddress || "Destination Hub",
+        stops: (del.stops || []).map((s) => ({
+          id: s.id,
+          sequence: s.sequence,
+          customerName: s.customerName,
+          address: s.address,
+          lat: s.lat,
+          lng: s.lng,
+          status: s.status,
+        })),
       });
     }
 

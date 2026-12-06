@@ -129,6 +129,7 @@ export interface LogisticsDashboardPayload {
   } | null;
   trend14d: Array<{ date: string; booked: number; delivered: number; failed: number }> | null;
   routes: Array<{ id: string; name: string; total: number; delivered: number; failed: number; open: number; successRate: number | null }> | null;
+  zones: Array<{ zone: string; total: number; open: number; failed: number; delivered: number; successRate: number | null }> | null;
   activity: Array<{ id: string; trackingNumber: string; status: string | null; note: string | null; at: string }>;
 }
 
@@ -183,6 +184,7 @@ export async function getLogisticsControlCentreData(
     fuel,
     maintenanceCost,
     trendRows,
+    zoneRows,
     routeGroups,
     activityRows,
     marketplaceGroups,
@@ -332,6 +334,14 @@ export async function getLogisticsControlCentreData(
         where: { ...scope, createdAt: { gte: d14 } },
         select: { createdAt: true, status: true },
         take: 20000,
+      })
+    ),
+    safe(
+      "routes",
+      prisma.delivery.findMany({
+        where: { ...scope, createdAt: { gte: d30 }, deliveryAddress: { not: null } },
+        select: { deliveryAddress: true, status: true },
+        take: 5000,
       })
     ),
     safe(
@@ -561,6 +571,29 @@ export async function getLogisticsControlCentreData(
       .slice(0, 6);
   }
 
+  // ---------- Zones / High-demand & Bottleneck Areas (30d) ----------
+  let zones: LogisticsDashboardPayload["zones"] = null;
+  if (zoneRows) {
+    const zAgg = new Map<string, { total: number; open: number; failed: number; delivered: number }>();
+    for (const r of zoneRows) {
+      const raw = (r.deliveryAddress || "").trim();
+      if (!raw) continue;
+      const parts = raw.split(",").map((p) => p.trim()).filter(Boolean);
+      const zoneName = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+      if (!zoneName) continue;
+      const s = zAgg.get(zoneName) || { total: 0, open: 0, failed: 0, delivered: 0 };
+      s.total += 1;
+      if (DELIVERED.includes(r.status)) s.delivered += 1;
+      else if (FAILED.includes(r.status)) s.failed += 1;
+      else if (OPEN.includes(r.status)) s.open += 1;
+      zAgg.set(zoneName, s);
+    }
+    zones = Array.from(zAgg.entries())
+      .map(([zone, s]) => ({ zone, ...s, successRate: successRate(s.delivered, s.failed) }))
+      .sort((a, b) => b.total - a.total || (b.open + b.failed) - (a.open + a.failed))
+      .slice(0, 6);
+  }
+
   return {
     generatedAt: now.toISOString(),
     timeZone,
@@ -585,6 +618,7 @@ export async function getLogisticsControlCentreData(
     finance30d,
     trend14d,
     routes,
+    zones,
     activity: (activityRows || []).map((a) => ({
       id: a.id,
       trackingNumber: a.delivery?.trackingNumber || "—",

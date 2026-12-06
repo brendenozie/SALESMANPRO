@@ -165,7 +165,7 @@ export default function TrackingClient({
 
         {/* 3. Primary Map View */}
         <div className="relative flex-1">
-          <LiveTrackingMap selectedAsset={selectedAsset} onRefresh={refreshAssets} />
+          <LiveTrackingMap selectedAsset={selectedAsset} allAssets={assets} onRefresh={refreshAssets} />
         </div>
       </div>
     </div>

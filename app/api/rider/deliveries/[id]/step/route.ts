@@ -51,11 +51,15 @@ export async function POST(
 
     const rider = await prisma.riderProfile.findUnique({
       where: { userId: session.user.id },
-      select: { id: true, fullName: true, userId: true },
+      select: { id: true, fullName: true, userId: true, verificationStatus: true },
     });
 
     if (!rider) {
       return json({ success: false, message: "Rider profile not found." }, 404);
+    }
+
+    if (rider.verificationStatus !== "APPROVED") {
+      return json({ success: false, message: "Only approved riders can update delivery steps." }, 403);
     }
 
     // Call state machine advance

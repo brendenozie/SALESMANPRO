@@ -170,15 +170,33 @@ export default function RiderDashboardPage() {
       // Available Deliveries
       const availRes = await fetch("/api/rider/deliveries/available");
       const availData = await availRes.json();
-      if (availData?.success && availData?.data) {
-        setAvailableDeliveries(availData.data);
+      const rawAvail = availData?.deliveries || availData?.data;
+      if (availData?.success && Array.isArray(rawAvail)) {
+        setAvailableDeliveries(
+          rawAvail.map((d: any) => ({
+            ...d,
+            offeredFee: d.offeredFee ?? d.offeredRiderFee ?? 0,
+            approxDropoffAddress: d.approxDropoffAddress ?? d.dropoffArea ?? d.dropoffAddress ?? "",
+            distanceKm: d.distanceKm ?? d.distanceToPickupKm ?? 0,
+            allowBidding: d.allowBidding ?? d.biddingEnabled ?? false,
+            packageType: d.packageType ?? d.packageDescription ?? "Parcel",
+          }))
+        );
       }
 
       // Earnings
       const earnRes = await fetch("/api/rider/earnings");
       const earnData = await earnRes.json();
-      if (earnData?.success && earnData?.data) {
-        setEarnings(earnData.data);
+      const rawEarn = earnData?.data || earnData;
+      if (earnData?.success && rawEarn) {
+        setEarnings({
+          ...rawEarn,
+          availableBalance: rawEarn.availableBalance ?? rawEarn.walletBalance ?? 0,
+          totalEarned: rawEarn.totalEarned ?? rawEarn.totalEarnings ?? 0,
+          pendingPayouts: rawEarn.pendingPayouts ?? rawEarn.pendingPayoutsAmount ?? 0,
+          completedDeliveriesCount: rawEarn.completedDeliveriesCount ?? rawEarn.totalCompletedDeliveries ?? 0,
+          recentLedger: rawEarn.recentLedger ?? rawEarn.recentEarnings ?? [],
+        });
       }
     } catch (err) {
       console.error("Failed to load dashboard data:", err);
@@ -328,8 +346,8 @@ export default function RiderDashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          bidAmount: amount,
-          estimatedMinutes: parseInt(bidEta) || 20,
+          proposedFee: amount,
+          estimatedPickupMinutes: parseInt(bidEta) || 20,
         }),
       });
       const data = await res.json();

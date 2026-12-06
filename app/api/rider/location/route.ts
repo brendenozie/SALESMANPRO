@@ -27,7 +27,9 @@ export async function POST(req: NextRequest) {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { lat, lng, heading, speedKph } = body;
+    const { lat, lng, heading, speedKph, speed } = body;
+    const effectiveSpeed =
+      typeof speedKph === "number" ? speedKph : typeof speed === "number" ? speed : null;
 
     if (typeof lat !== "number" || typeof lng !== "number") {
       return json({ success: false, message: "Valid numeric latitude and longitude required." }, 400);
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
         currentLat: lat,
         currentLng: lng,
         heading: typeof heading === "number" ? heading : null,
-        speedKph: typeof speedKph === "number" ? speedKph : null,
+        speedKph: effectiveSpeed,
         locationUpdatedAt: now,
       },
     });
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
             lat,
             lng,
             heading: typeof heading === "number" ? heading : null,
-            speedKph: typeof speedKph === "number" ? speedKph : null,
+            speedKph: effectiveSpeed,
             status: "IN_TRANSIT",
             recordedAt: now,
           },

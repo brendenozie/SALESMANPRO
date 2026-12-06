@@ -12,6 +12,7 @@ import {
   ExclamationTriangleIcon,
   ArrowPathIcon,
   PencilSquareIcon,
+  ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 import type { Driver } from './page';
 
@@ -104,12 +105,45 @@ export default function DriversClient({
             Availability is derived from assigned deliveries — the system does not track live GPS presence for fleet drivers.
           </p>
         </div>
-        <Link
-          href={`/admin/${slug}/store-transport-drivers`}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700"
-        >
-          <PencilSquareIcon className="h-4 w-4" /> Register / edit drivers
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const rows = [
+                ['Driver', 'Email', 'Phone', 'Licence', 'State', 'Active', 'Delivered', 'Failed', 'Success Rate (%)'],
+                ...filtered.map((d) => [
+                  d.name,
+                  d.email || '',
+                  d.phone || '',
+                  d.licenseNo,
+                  STATE_LABEL[workloadState(d)],
+                  String(d.activeDeliveries),
+                  String(d.completedDeliveries),
+                  String(d.failedDeliveries),
+                  d.successRate === null ? '' : String(d.successRate),
+                ]),
+              ];
+              const csv =
+                'data:text/csv;charset=utf-8,' +
+                rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+              const a = document.createElement('a');
+              a.href = encodeURI(csv);
+              a.download = `logistics-drivers-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" /> Export CSV
+          </button>
+          <Link
+            href={`/admin/${slug}/store-transport-drivers`}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700"
+          >
+            <PencilSquareIcon className="h-4 w-4" /> Register / edit drivers
+          </Link>
+        </div>
       </div>
 
       {loadError && (

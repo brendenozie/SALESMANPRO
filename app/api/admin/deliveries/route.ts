@@ -7,11 +7,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { calculateDeliveryQuote } from "@/lib/logistics-pricing";
+import { calculateDeliveryQuote, type LogisticsServiceType, type PricingParams } from "@/lib/logistics-pricing";
 import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
-import { assertTenantAssignees } from "@/lib/logistics/tenantGuards";
+import { assertTenantAssignees, invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -206,8 +206,8 @@ export const POST = withApiHandler(
         pickupAddress,
         deliveryAddress,
         weightKg: parseNumber(weightKg || packageWeightKg || 1),
-        packageType: packageType || "medium",
-        serviceType: serviceType || "STANDARD",
+        packageType: (packageType || "medium") as PricingParams["packageType"],
+        serviceType: (serviceType || "STANDARD") as LogisticsServiceType,
         packageValue: parseNumber(packageValue),
       });
 
@@ -430,6 +430,8 @@ export const POST = withApiHandler(
       } catch (e: any) {
         console.warn("[DELIVERY_CREATE_NOTIF_WARN]", e?.message);
       }
+
+      await invalidateLogisticsDashboardCache(companyId);
 
       return json(
         {

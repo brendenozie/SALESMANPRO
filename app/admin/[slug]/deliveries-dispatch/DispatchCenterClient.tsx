@@ -288,16 +288,16 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
   // ======================================================
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 lg:p-10 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-10 font-sans transition-colors">
       <Toaster position="bottom-center" />
 
       {/* Header */}
       <div className="flex flex-col lg:flex-row gap-6 lg:items-end lg:justify-between mb-10">
         <div>
-          <h1 className="text-5xl font-black tracking-tight text-slate-900">
+          <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
             VelocityHub
           </h1>
-          <p className="uppercase tracking-[0.35em] text-xs font-bold text-indigo-500 mt-2">
+          <p className="uppercase tracking-[0.35em] text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-2">
             Dispatch Center V2
           </p>
         </div>
@@ -315,7 +315,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             <MagnifyingGlassIcon className="h-5 w-5 absolute left-4 top-4 text-slate-400" />
             <input
               placeholder="Search address or customer..."
-              className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 bg-white font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -351,9 +351,9 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
           {/* LEFT PANEL */}
-          <div className="xl:col-span-7 bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="font-black text-xl text-slate-900">
+          <div className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="font-black text-xl text-slate-900 dark:text-white">
                 Delivery Zones
               </h2>
 
@@ -363,15 +363,19 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             </div>
 
             <div className="max-h-[75vh] overflow-y-auto p-6 space-y-6">
-              {clusters.map((cluster) => (
+              {clusters.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  No unassigned orders awaiting dispatch.
+                </div>
+              ) : clusters.map((cluster) => (
                 <div
                   key={cluster.area}
-                  className="rounded-3xl border border-slate-100 overflow-hidden"
+                  className="rounded-3xl border border-slate-100 dark:border-slate-800 overflow-hidden"
                 >
-                  <div className="p-5 bg-slate-50 flex justify-between items-center">
+                  <div className="p-5 bg-slate-50 dark:bg-slate-800/70 flex justify-between items-center">
                     <div>
-                      <h3 className="font-black text-slate-900 text-lg flex items-center gap-2">
-                        <MapPinIcon className="h-5 w-5 text-indigo-600" />
+                      <h3 className="font-black text-slate-900 dark:text-white text-lg flex items-center gap-2">
+                        <MapPinIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                         {cluster.area}
                       </h3>
                       <p className="text-xs font-bold text-slate-400 uppercase mt-1">
@@ -381,13 +385,13 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
 
                     <button
                       onClick={() => selectCluster(cluster)}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase"
+                      className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase hover:bg-indigo-700"
                     >
                       Select Cluster
                     </button>
                   </div>
 
-                  <div className="divide-y divide-slate-100">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {cluster.orders.map((order) => {
                       const active = selected.find((x) => x.id === order.id);
 
@@ -398,16 +402,16 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
                           onClick={() => toggleOrder(order)}
                           className={`w-full text-left p-5 transition ${
                             active
-                              ? "bg-indigo-50"
-                              : "bg-white hover:bg-slate-50"
+                              ? "bg-indigo-50 dark:bg-indigo-500/15"
+                              : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60"
                           }`}
                         >
                           <div className="flex justify-between gap-4">
                             <div>
-                              <h4 className="font-black text-slate-900">
+                              <h4 className="font-black text-slate-900 dark:text-white">
                                 {order.customerName}
                               </h4>
-                              <p className="text-sm text-slate-500 mt-1">
+                              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                                 {order.deliveryAddress}
                               </p>
 
@@ -418,7 +422,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
                             </div>
 
                             <div className="text-right">
-                              <p className="font-black text-indigo-700">
+                              <p className="font-black text-indigo-700 dark:text-indigo-300">
                                 {currency(order.totalFinalPrice)}
                               </p>
 

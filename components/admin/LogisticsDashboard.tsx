@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useTheme } from 'next-themes';
@@ -17,8 +17,10 @@ import {
   QueueListIcon,
   BoltIcon,
   ArrowTopRightOnSquareIcon,
+  ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 import type { LogisticsDashboardPayload } from '@/lib/logistics/dashboardService';
+import QuickActionDrawer, { type QuickActionTarget } from '@/components/admin/deliveries/QuickActionDrawer';
 
 const ApexCharts = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -148,9 +150,12 @@ export default function LogisticsDashboard(props: Props) {
     finance30d: props.finance30d ?? null,
     trend14d: props.trend14d ?? null,
     routes: props.routes ?? null,
+    zones: props.zones ?? null,
     activity: props.activity || [],
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
+  const [drawerTarget, setDrawerTarget] = useState<QuickActionTarget | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(props.loadError || null);
 
   const handleRefresh = useCallback(async () => {
@@ -175,6 +180,43 @@ export default function LogisticsDashboard(props: Props) {
       setRefreshing(false);
     }
   }, [effectiveSlug]);
+
+  // Live Auto-Sync every 30s when enabled and tab is visible
+  useEffect(() => {
+    if (!autoSync) return;
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        handleRefresh();
+      }
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [autoSync, handleRefresh]);
+
+  const handleExportSummaryCsv = useCallback(() => {
+    const rows: string[][] = [
+      ['Section', 'Metric', 'Value'],
+      ['Operations', 'Awaiting Dispatch', String(payload.operations?.awaitingAssignment ?? '')],
+      ['Operations', 'Awaiting Pickup', String(payload.operations?.awaitingPickup ?? '')],
+      ['Operations', 'In Transit', String(payload.operations?.inTransit ?? '')],
+      ['Operations', 'Delivered Today', String(payload.operations?.deliveredToday ?? '')],
+      ['Operations', 'Failed Open', String(payload.operations?.failedOpen ?? '')],
+      ['Operations', 'Overdue Dispatch', String(payload.operations?.overdueDispatch ?? '')],
+      ['Performance 30d', 'Success Rate (%)', String(payload.performance30d?.successRate ?? '')],
+      ['Finance 30d', 'Order Fees Collected', String(payload.finance30d?.orderFeesCollected ?? '')],
+      ['Finance 30d', 'Order Fees Outstanding', String(payload.finance30d?.orderFeesOutstanding ?? '')],
+      ['Finance 30d', 'Marketplace Rider Fees', String(payload.finance30d?.marketplaceRiderFees ?? '')],
+      ['Finance 30d', 'Fuel Cost', String(payload.finance30d?.fuelCost ?? '')],
+      ['Finance 30d', 'Maintenance Cost', String(payload.finance30d?.maintenanceCost ?? '')],
+      ['Finance 30d', 'Net After Direct Costs', String(payload.finance30d?.netAfterDirectCosts ?? '')],
+    ];
+    const csv = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = encodeURI(csv);
+    a.download = `logistics-control-centre-${effectiveSlug}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }, [payload, effectiveSlug]);
 
   const currency = payload.currency || 'KES';
   const ops = payload.operations;
@@ -254,6 +296,26 @@ export default function LogisticsDashboard(props: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoSync((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold shadow-sm transition-colors ${
+              autoSync
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                : 'border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+            }`}
+            title="Automatically refresh every 30 seconds while tab is visible"
+          >
+            <span className={`h-2 w-2 rounded-full ${autoSync ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            {autoSync ? 'Live Sync (30s)' : 'Auto-Sync Off'}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportSummaryCsv}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" /> Export CSV
+          </button>
           <button
             type="button"
             onClick={handleRefresh}
@@ -406,12 +468,31 @@ export default function LogisticsDashboard(props: Props) {
                         {ex.customerName || 'Customer'} • {ex.riderName ? `Driver: ${ex.riderName}` : 'Unassigned'} • {fmtRelative(ex.since)}
                       </p>
                     </div>
-                    <Link
-                      href={`/admin/${effectiveSlug}/deliveries?search=${encodeURIComponent(ex.trackingNumber)}`}
-                      className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      Inspect
-                    </Link>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDrawerTarget({
+                            id: ex.id,
+                            trackingNumber: ex.trackingNumber,
+                            customerName: ex.customerName,
+                            status: ex.status,
+                            riderName: ex.riderName,
+                            mode: 'resolve',
+                            reason: ex.reason,
+                          })
+                        }
+                        className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                      >
+                        Resolve
+                      </button>
+                      <Link
+                        href={`/admin/${effectiveSlug}/deliveries?search=${encodeURIComponent(ex.trackingNumber)}`}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        Details
+                      </Link>
+                    </div>
                   </div>
                 );
               })}
@@ -464,13 +545,31 @@ export default function LogisticsDashboard(props: Props) {
                       {q.customerName || 'Customer'} → {q.deliveryAddress || 'Address not set'}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-xs font-bold tabular-nums text-slate-900 dark:text-white">
-                      {q.deliveryFee !== null ? fmtMoney(q.deliveryFee, currency) : '—'}
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      {q.scheduledFor ? new Date(q.scheduledFor).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : fmtRelative(q.createdAt)}
-                    </p>
+                  <div className="flex shrink-0 items-center gap-2.5 text-right">
+                    <div>
+                      <p className="text-xs font-bold tabular-nums text-slate-900 dark:text-white">
+                        {q.deliveryFee !== null ? fmtMoney(q.deliveryFee, currency) : '—'}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {q.scheduledFor ? new Date(q.scheduledFor).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : fmtRelative(q.createdAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDrawerTarget({
+                          id: q.id,
+                          trackingNumber: q.trackingNumber,
+                          customerName: q.customerName,
+                          deliveryAddress: q.deliveryAddress,
+                          status: q.status,
+                          mode: 'assign',
+                        })
+                      }
+                      className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                    >
+                      Assign
+                    </button>
                   </div>
                 </div>
               ))}
@@ -706,6 +805,37 @@ export default function LogisticsDashboard(props: Props) {
             )}
           </div>
 
+          {/* Zone Demand & Bottlenecks (30d) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+              <MapPinIcon className="h-5 w-5 text-amber-500" /> Zone Demand &amp; Bottlenecks (30d)
+            </h2>
+            {!payload.zones || payload.zones.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No destination zone data recorded in the last 30 days.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {payload.zones.map((z) => (
+                  <div
+                    key={z.zone}
+                    className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">{z.zone}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {z.total} total • {z.open} open • {z.failed} failed
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {z.successRate === null ? '—' : `${z.successRate}%`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Recent Tracking Activity */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex items-center justify-between">
@@ -761,6 +891,12 @@ export default function LogisticsDashboard(props: Props) {
           ))}
         </div>
       </section>
+
+      <QuickActionDrawer
+        target={drawerTarget}
+        onClose={() => setDrawerTarget(null)}
+        onCompleted={handleRefresh}
+      />
     </div>
   );
 }

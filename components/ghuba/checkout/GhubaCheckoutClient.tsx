@@ -57,7 +57,7 @@ const steps = [
 export default function GhubaCheckoutClient() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { cart, clearCart, restoreCart } = useStateContext() as any;
+  const { cart, clearCart, restoreCart, removeFromCart } = useStateContext() as any;
   const { storeFormData } = useStoreContext();
   const { trackCheckoutStarted } = useProductTelemetry();
   const checkoutStartedTrackedRef = React.useRef(false);
@@ -480,8 +480,8 @@ export default function GhubaCheckoutClient() {
       {storeFormData?.slug && (
         <CheckoutPackageGuard
           slug={storeFormData.slug}
-          cart={validCartItems}
-          onRemoveItem={removeFromCart}
+          cart={Array.isArray(cart) ? cart : []}
+          onRemoveItem={removeFromCart || (() => {})}
         />
       )}
 

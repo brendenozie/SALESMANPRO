@@ -290,7 +290,7 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
       <WhatsAppInquiry 
         productName={product.name}
         productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
+        productUrl={typeof window !== "undefined" ? window.location.href : ""}
         phoneNumber = "254712345678"
       />
     </div>

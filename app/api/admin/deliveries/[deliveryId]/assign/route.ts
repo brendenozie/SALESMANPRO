@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { transitionDeliveryStatus, isValidTransition } from "@/lib/delivery-lifecycle";
-import { assertTenantAssignees, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
+import { assertTenantAssignees, invalidateLogisticsDashboardCache, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
@@ -120,6 +120,8 @@ export const POST = withApiHandler(
         actorName: context.user?.name || "Administrator",
         note: note || `Driver ${resolvedRiderName || "assigned"} allocated to delivery.`,
       });
+
+      await invalidateLogisticsDashboardCache(companyId);
 
       return json({
         success: true,

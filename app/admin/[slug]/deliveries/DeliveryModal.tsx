@@ -148,22 +148,22 @@ export default function DeliveryModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 font-sans">
-      <div className="w-full max-w-7xl bg-white rounded-[2rem] shadow-2xl overflow-hidden border border-slate-200">
+      <div className="w-full max-w-7xl bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
         {/* HEADER */}
-        <div className="px-8 py-7 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-8 py-7 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <h2 className="text-3xl font-black text-slate-900">
+            <h2 className="text-3xl font-black text-slate-900 dark:text-white">
               {delivery ? 'Update Dispatch Route' : 'Create Smart Dispatch'}
             </h2>
 
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-indigo-500 mt-2">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-indigo-500 dark:text-indigo-400 mt-2">
               VelocityHub Enterprise Planner
             </p>
           </div>
 
           <button
             onClick={onClose}
-            className="h-12 w-12 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+            className="h-12 w-12 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center"
           >
             <XMarkIcon className="h-6 w-6" />
           </button>
@@ -199,7 +199,11 @@ export default function DeliveryModal({
             </div>
 
             <div className="space-y-5 max-h-[65vh] overflow-y-auto pr-2">
-              {clusteredOrders.map((cluster: any, idx: number) => (
+              {clusteredOrders.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No orders available for dispatch.
+                </div>
+              ) : clusteredOrders.map((cluster: any, idx: number) => (
                 <div
                   key={idx}
                   className="rounded-3xl border border-slate-100 overflow-hidden"

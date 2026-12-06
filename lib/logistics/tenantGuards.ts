@@ -1,4 +1,12 @@
 import prisma from "@/server/db/prismadb";
+import { cacheDel } from "@/lib/cache";
+
+export async function invalidateLogisticsDashboardCache(companyId?: string | null) {
+  if (!companyId) return;
+  try {
+    await cacheDel(`tenant:${companyId}:logistics-dashboard:*`);
+  } catch {}
+}
 
 /**
  * Shared tenant-isolation guards for Delivery & Logistics admin APIs.

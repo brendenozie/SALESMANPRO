@@ -80,7 +80,7 @@ function mapToTransportStatus(status: VehicleData["status"]): TransportVehicleSt
 
 function mapFromTransportStatus(status: TransportVehicleStatus): VehicleData["status"] {
   if (status === "MAINTENANCE") return "Maintenance";
-  if (status === "RETIRED" || status === "OUT_OF_SERVICE") return "Retired";
+  if (status === "RETIRED" || status === "INACTIVE") return "Retired";
   return "Active";
 }
 

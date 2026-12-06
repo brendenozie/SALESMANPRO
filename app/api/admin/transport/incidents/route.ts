@@ -16,6 +16,7 @@ const createIncidentSchema = z.object({
   status: z.string().trim().optional(),
   driverId: objectIdSchema.optional(),
   notes: z.string().optional(),
+  description: z.string().optional(),
 });
 
 const patchIncidentSchema = z.object({
@@ -52,6 +53,9 @@ export const GET = withApiHandler(
         status: r.status,
         driver: r.driver?.user?.name || "Assigned Driver",
         notes: r.notes || "",
+        description: r.notes || "",
+        createdAt: r.date.toISOString(),
+        vehicle: r.vehicle ? { id: r.vehicle.id, plateNumber: r.vehicle.registration } : null,
         hasVideo: r.hasVideo,
         hasPhotos: r.hasPhotos,
       }));
@@ -76,7 +80,8 @@ export const POST = withApiHandler(
       const parsed = await parseJsonBody(req, createIncidentSchema);
       if (!parsed.success) return parsed.response;
 
-      const { bus, vehicleId, type, severity, status, driverId, notes } = parsed.data;
+      const { bus, vehicleId, type, severity, status, driverId, notes, description } = parsed.data;
+      const effectiveNotes = notes ?? description ?? null;
 
       let resolvedVehicleId = vehicleId || null;
       if (!resolvedVehicleId && bus) {
@@ -99,7 +104,7 @@ export const POST = withApiHandler(
           severity: severity || "Medium",
           status: status || "Under Investigation",
           date: new Date(),
-          notes: notes || null,
+          notes: effectiveNotes,
         },
         include: {
           vehicle: { select: { registration: true } },
@@ -120,6 +125,9 @@ export const POST = withApiHandler(
             status: record.status,
             driver: record.driver?.user?.name || "Staff",
             notes: record.notes,
+            description: record.notes || "",
+            createdAt: record.date.toISOString(),
+            vehicle: record.vehicle ? { plateNumber: record.vehicle.registration } : null,
           },
         },
         201,

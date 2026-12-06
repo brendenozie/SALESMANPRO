@@ -39,12 +39,10 @@ export async function GET(
         companyId: company.id,
         OR: [
           { userId },
-          ...(userEmail ? [{ email: userEmail }] : []),
+          ...(userEmail ? [{ user: { email: userEmail } }] : []),
         ],
       },
-      include: {
-        addresses: true,
-      },
+      select: { id: true },
     });
 
     // Query all deliveries for this user
@@ -58,7 +56,6 @@ export async function GET(
             CustomerOrders: {
               some: {
                 OR: [
-                  { userId },
                   ...(consumer ? [{ consumerId: consumer.id }] : []),
                   ...(userEmail ? [{ email: userEmail }] : []),
                 ],
@@ -164,7 +161,7 @@ export async function GET(
         proofRecipient: d.proofs[0]?.recipientName || null,
         proofSignatureUrl: d.proofs[0]?.signatureUrl || null,
       })),
-      savedAddresses: consumer?.addresses || [],
+      savedAddresses: [],
     });
   } catch (error: any) {
     console.error("Error fetching customer logistics data:", error);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards";
 
     const recordPayoutSchema = z.object({
       orderId: objectIdSchema,
@@ -187,28 +188,56 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
               notes: notes || null,
             };
 
-            const updatedOrder = await prisma.customerOrder.update({
-              where: { id: orderId },
-              data: {
-                deliveryPersonName: assignedRiderName,
-                deliveryPersonContact: assignedRiderPhone,
-                notes: `${order.notes || ""} [Rider Paid: KES ${numAmount} via ${method || "MPESA"} Ref: ${refCode}]`.trim(),
-                orderAudits: {
-                  ...audits,
-                  riderPayout: riderPayoutRecord,
+            const expenseId = `RPAY-${orderId}`;
+            const [updatedOrder, expenseRecord] = await prisma.$transaction([
+              prisma.customerOrder.update({
+                where: { id: orderId },
+                data: {
+                  deliveryPersonName: assignedRiderName,
+                  deliveryPersonContact: assignedRiderPhone,
+                  notes: `${order.notes || ""} [Rider Paid: KES ${numAmount} via ${method || "MPESA"} Ref: ${refCode}]`.trim(),
+                  orderAudits: {
+                    ...audits,
+                    riderPayout: { ...riderPayoutRecord, expenseId },
+                  },
                 },
-              },
-            });
+              }),
+              prisma.expense.create({
+                data: {
+                  expenseId,
+                  companyId,
+                  category: "Rider Payouts",
+                  description: `Rider payout for order ${order.trackingNumber || order.id}`,
+                  vendor: assignedRiderName,
+                  amount: numAmount,
+                  paymentMethod: (method || "MPESA").toUpperCase(),
+                  reference: refCode,
+                  costCenter: "Logistics",
+                  approvedBy: user.name || user.email || "Store Admin",
+                  status: "Paid",
+                  notes: notes || null,
+                },
+              }),
+            ]);
+
+            await invalidateLogisticsDashboardCache(companyId);
 
             return NextResponse.json({
               success: true,
               message: `Rider payout of KES ${numAmount} recorded successfully (Ref: ${refCode}).`,
               data: {
                 orderId: updatedOrder.id,
-                payout: riderPayoutRecord,
+                expenseId: expenseRecord.expenseId,
+                payout: { ...riderPayoutRecord, expenseId: expenseRecord.expenseId },
               },
             });
     } catch (err: any) {
+      if (err?.code === "P2002") {
+        return NextResponse.json(
+          { success: false, error: "A payout ledger entry already exists for this order." },
+          { status: 409 }
+        );
+      }
       console.error("[ADMIN_RIDER_PAYOUTS_POST_ERROR]", err);
       return NextResponse.json(
         { success: false, error: "Failed to record rider payout" },

@@ -209,7 +209,7 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
 
 
   return (
-    <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8 bg-gray-900 text-gray-100 min-h-screen">
+    <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-sky-400 mb-8 sm:mb-10 drop-shadow-lg flex items-center justify-center gap-3">
           <RocketLaunchIcon className="h-10 w-10 text-sky-300 animate-bounce" />
@@ -290,8 +290,8 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
         </div>
 
         {/* Chart Section */}
-        <div className="bg-gray-800 p-6 rounded-xl shadow-2xl flex flex-col mb-10 border border-gray-700">
-          <h2 className="text-2xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-xl shadow-sm flex flex-col mb-10 border border-slate-200 dark:border-slate-800">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-gray-100 mb-4 flex items-center gap-2">
             <ChartBarIcon className="h-6 w-6 text-sky-400" /> Delivery Status Breakdown
           </h2>
           <div className="chart-container h-72 sm:h-96">
@@ -346,7 +346,7 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
         </div>
 
         {/* Status Filters */}
-        <div className="flex flex-wrap justify-center gap-3 p-4 bg-gray-800 rounded-full shadow-inner mb-10 border border-gray-700">
+        <div className="flex flex-wrap justify-center gap-3 p-4 bg-white dark:bg-slate-900 rounded-2xl shadow-sm mb-10 border border-slate-200 dark:border-slate-800">
           {['All', 'PENDING', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'ATTEMPTED_DELIVERY', 'RETURNED', 'CANCELLED'].map(status => (
             <button
               key={status}
@@ -365,7 +365,7 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
         {/* Delivery Orders List */}
         <section>
           {paginatedDeliveryOrders.length === 0 && !loading && !error ? (
-            <div className="text-center py-16 bg-gray-800 rounded-xl shadow-lg border border-gray-700">
+            <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800">
               <p className="text-2xl font-semibold text-gray-400 mb-4">
                 No delivery orders found for your criteria.
               </p>
@@ -493,7 +493,7 @@ const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({ order, onViewDeta
   };
 
   return (
-    <div className="bg-gray-800 text-gray-200 p-6 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all duration-300 border border-gray-700 flex flex-col justify-between">
+    <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-gray-200 p-6 rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
       <div>
         <div className="flex justify-between items-start mb-3">
           <h3 className="text-xl font-bold text-sky-400">Delivery #{order.id.slice(-6).toUpperCase()}</h3>
@@ -523,7 +523,7 @@ const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({ order, onViewDeta
             {order.items.slice(0, 2).map(item => (
               <li key={item.id} className="flex justify-between items-center">
                 <span>{item.quantity}x {item.marketplaceListing.name}</span>
-                <span className="font-medium text-gray-300">${item.price.toFixed(2)}</span>
+                <span className="font-medium text-slate-700 dark:text-gray-300">KES {item.price.toFixed(2)}</span>
               </li>
             ))}
             {order.items.length > 2 && (

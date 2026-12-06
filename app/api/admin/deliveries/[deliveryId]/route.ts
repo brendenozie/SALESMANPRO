@@ -4,7 +4,7 @@ import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { assertTenantAssignees, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
+import { assertTenantAssignees, invalidateLogisticsDashboardCache, lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -174,6 +174,8 @@ export const PATCH = withApiHandler(
         },
       });
 
+      await invalidateLogisticsDashboardCache(companyId);
+
       return json({
         success: true,
         message: "Delivery updated successfully",
@@ -253,6 +255,7 @@ export const DELETE = withApiHandler(
         ]);
       }
 
+      await invalidateLogisticsDashboardCache(companyId);
       return json({ success: true, message: "Delivery deleted successfully" });
     } catch (error) {
       console.error("[DELIVERY_DELETE_ID]", error);

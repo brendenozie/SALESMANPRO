@@ -61,7 +61,7 @@ export async function PATCH(
     const consumer = await prisma.consumer.findFirst({
       where: {
         companyId: company.id,
-        OR: [{ userId }, ...(userEmail ? [{ email: userEmail }] : [])],
+        OR: [{ userId }, ...(userEmail ? [{ user: { email: userEmail } }] : [])],
       },
       select: { id: true },
     });
@@ -78,7 +78,6 @@ export async function PATCH(
             CustomerOrders: {
               some: {
                 OR: [
-                  { userId },
                   ...(consumer ? [{ consumerId: consumer.id }] : []),
                   ...(userEmail ? [{ email: userEmail }] : []),
                 ],

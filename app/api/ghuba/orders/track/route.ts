@@ -140,15 +140,17 @@ export async function GET(req: NextRequest) {
         phone: order.Company?.contactPhone || "254706448146",
         verified: true,
       },
-      rider: {
-        id: "rider-101",
-        name: "Juma Mwangi",
-        phone: "254712998877",
-        vehicle: "Boxer 150 (KME 482B)",
-        rating: 4.9,
-        tripsCompleted: 342,
-        currentLocation: isCompleted ? "Delivered at Destination" : "5-10 mins from destination",
-      },
+      rider: order.deliveryPersonName
+        ? {
+            id: order.deliveryId || "assigned-rider",
+            name: order.deliveryPersonName,
+            phone: order.deliveryPersonContact || null,
+            vehicle: order.shippingMethod || "Assigned Courier",
+            rating: null,
+            tripsCompleted: null,
+            currentLocation: isCompleted ? "Delivered at Destination" : "En Route",
+          }
+        : null,
       items: (order.items || []).map((it: any) => ({
         id: it.id,
         title: it.serviceNotes || `Item #${it.marketplaceListingId?.slice(-6) || "Product"}`,

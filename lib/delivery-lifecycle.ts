@@ -1,5 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { DeliveryStatus } from "@prisma/client";
+import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards";
 
 export const VALID_DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   DRAFT: ['REQUESTED', 'QUOTED', 'PENDING_PAYMENT', 'CANCELLED'],
@@ -146,7 +147,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
   }
 
   // Execute in Prisma Transaction for absolute data integrity
-  return await prisma.$transaction(async (tx) => {
+  const updatedDelivery = await prisma.$transaction(async (tx) => {
     // 1. Update Delivery Record
     const updateData: any = {
       status: nextStatus,
@@ -262,4 +263,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
 
     return updatedDelivery;
   });
+
+  await invalidateLogisticsDashboardCache(currentDelivery.companyId);
+  return updatedDelivery;
 }

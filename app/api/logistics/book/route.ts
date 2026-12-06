@@ -137,32 +137,29 @@ export async function POST(req: NextRequest) {
     }
 
     let consumerId: string | null = null;
-    if (customerEmail || customerPhone || loggedInUserId) {
+    if (loggedInUserId) {
       const existingConsumer = await prisma.consumer.findFirst({
-        where: {
-          companyId: targetCompanyId,
-          OR: [
-            ...(loggedInUserId ? [{ userId: loggedInUserId }] : []),
-            ...(customerEmail ? [{ email: customerEmail }] : []),
-            ...(customerPhone ? [{ phone: customerPhone }] : []),
-          ],
-        },
+        where: { companyId: targetCompanyId, userId: loggedInUserId },
+        select: { id: true },
       });
-
       if (existingConsumer) {
         consumerId = existingConsumer.id;
       } else {
-        const newConsumer = await prisma.consumer.create({
-          data: {
-            companyId: targetCompanyId,
-            userId: loggedInUserId,
-            name: customerName,
-            email: customerEmail,
-            phone: customerPhone,
-            address: dropoffAddress,
-          },
+        const anyConsumer = await prisma.consumer.findUnique({
+          where: { userId: loggedInUserId },
+          select: { id: true },
         });
-        consumerId = newConsumer.id;
+        if (anyConsumer) {
+          consumerId = anyConsumer.id;
+        } else {
+          const newConsumer = await prisma.consumer.create({
+            data: {
+              companyId: targetCompanyId,
+              userId: loggedInUserId,
+            },
+          });
+          consumerId = newConsumer.id;
+        }
       }
     }
 

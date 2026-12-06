@@ -170,7 +170,7 @@ const TransportScheduleClient = ({
               <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               
               <div className="col-span-3 mb-4 lg:mb-0 relative">
-                <p className="font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate pr-4">{shift.route.name}</p>
+                <p className="font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate pr-4">{shift.route?.name || 'Unassigned Route'}</p>
                 <div className="flex items-center gap-2 mt-1">
                     <TicketIcon className="h-3 w-3 text-slate-400 dark:text-slate-600" />
                     <p className="text-[9px] font-mono text-slate-500 uppercase">REF: {shift.id.slice(-8)}</p>
@@ -191,14 +191,14 @@ const TransportScheduleClient = ({
                   <UserCircleIcon className="h-6 w-6 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-500" />
                 </div>
                 <div className="flex flex-col">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{shift.driver.name}</span>
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{(shift.driver as any)?.user?.name || shift.driver?.name || 'Unassigned Driver'}</span>
                     <span className="text-[9px] text-slate-400 dark:text-slate-600 font-bold uppercase tracking-tighter">Certified Pilot</span>
                 </div>
               </div>
 
               <div className="col-span-2 flex items-center gap-3 mb-4 lg:mb-0 relative">
                 <TruckIcon className="h-5 w-5 text-slate-400 dark:text-slate-600" />
-                <span className="text-xs font-mono text-slate-600 dark:text-slate-300 tracking-wider">{shift.vehicle.registration}</span>
+                <span className="text-xs font-mono text-slate-600 dark:text-slate-300 tracking-wider">{shift.vehicle?.registration || '—'}</span>
               </div>
 
               <div className="col-span-2 relative">

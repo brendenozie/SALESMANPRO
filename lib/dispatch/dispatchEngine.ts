@@ -712,6 +712,21 @@ export class DispatchEngine {
 
     const assignment = request.assignment;
 
+    // Enforce valid DeliveryRequestStatus progression (prevents skipping or re-completing)
+    const ALLOWED_STEP_TRANSITIONS: Record<string, string[]> = {
+      ASSIGNED: ["RIDER_EN_ROUTE_TO_PICKUP", "ARRIVED_AT_PICKUP", "ORDER_COLLECTED", "IN_TRANSIT"],
+      RIDER_ASSIGNED: ["RIDER_EN_ROUTE_TO_PICKUP", "ARRIVED_AT_PICKUP", "ORDER_COLLECTED", "IN_TRANSIT"],
+      RIDER_EN_ROUTE_TO_PICKUP: ["ARRIVED_AT_PICKUP", "ORDER_COLLECTED", "IN_TRANSIT"],
+      ARRIVED_AT_PICKUP: ["ORDER_COLLECTED", "IN_TRANSIT"],
+      ORDER_COLLECTED: ["IN_TRANSIT", "ARRIVED_AT_DROPOFF", "DELIVERED", "COMPLETED"],
+      IN_TRANSIT: ["ARRIVED_AT_DROPOFF", "DELIVERED", "COMPLETED"],
+      ARRIVED_AT_DROPOFF: ["DELIVERED", "COMPLETED"],
+    };
+    const allowedNext = ALLOWED_STEP_TRANSITIONS[String(request.status)] || [];
+    if (!allowedNext.includes(String(nextStatus))) {
+      throw new Error(`Invalid step transition from ${request.status} to ${nextStatus}.`);
+    }
+
     const updateData: any = {
       status: nextStatus,
     };
@@ -730,10 +745,12 @@ export class DispatchEngine {
           where: { deliveryId: request.deliveryId, otpCode: { not: null } },
         });
 
-        if (existingOtp && existingOtp.otpCode && proof?.type === "OTP") {
-          if (!proof.otpCode || proof.otpCode.trim() !== existingOtp.otpCode.trim()) {
-            throw new Error("Invalid Handover PIN. Please confirm the 4-digit security code with the recipient.");
+        if (existingOtp?.otpCode) {
+          if (!proof?.otpCode || proof.otpCode.trim() !== existingOtp.otpCode.trim()) {
+            throw new Error("Invalid or missing Handover PIN. Please confirm the 4-digit security code with the recipient.");
           }
+        } else if (!proof) {
+          throw new Error("Proof of delivery (OTP, photo, or signature) is required to complete this delivery.");
         }
 
         if (proof) {
@@ -752,17 +769,15 @@ export class DispatchEngine {
         }
       }
 
-      if (proof) {
-        await prisma.deliveryAssignment.update({
-          where: { id: assignment.id },
-          data: {
-            deliveryConfirmedAt: new Date(),
-            proofType: proof.type,
-            proofData: proof as any,
-            status: "COMPLETED",
-          },
-        });
-      }
+      await prisma.deliveryAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          deliveryConfirmedAt: new Date(),
+          proofType: proof?.type || "OTP",
+          proofData: (proof || { type: "OTP", verifiedAt: new Date().toISOString() }) as any,
+          status: "COMPLETED",
+        },
+      });
 
       // Free rider's active delivery slot and update trip stats
       await prisma.riderProfile.update({

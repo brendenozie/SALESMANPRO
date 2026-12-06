@@ -1,13 +1,12 @@
 // app/admin/[slug]/delivery/page.tsx
 import React from "react";
 import DeliveryClient from "./DeliveryClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
-// Re-using CustomerOrder and OrderItem types from Orders module for consistency
 export type OrderItem = {
   id: string;
   marketplaceListingId: string;
@@ -23,71 +22,113 @@ export type OrderItem = {
 export type CustomerOrder = {
   id: string;
   consumerId: string;
-  name: string | null; // Customer name
+  name: string | null;
   email: string | null;
   phone: string | null;
   items: OrderItem[];
   totalPrice: number;
-  orderSource: 'WEBSITE' | 'IN_PERSON' | 'MOBILE';
-  status: 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'SHIPPED' | 'OUT_FOR_DELIVERY' | 'RECURRING';
+  orderSource: "WEBSITE" | "IN_PERSON" | "MOBILE";
+  status: "PENDING" | "COMPLETED" | "CANCELLED" | "SHIPPED" | "OUT_FOR_DELIVERY" | "RECURRING";
   delivery: boolean | null;
   trackingNumber: string | null;
   estimatedArrival: string | null;
-  deliveryStatus: 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED' | 'ATTEMPTED_DELIVERY' | 'RETURNED'; // Added more statuses for delivery
+  deliveryStatus:
+    | "PENDING"
+    | "PROCESSING"
+    | "SHIPPED"
+    | "OUT_FOR_DELIVERY"
+    | "DELIVERED"
+    | "CANCELLED"
+    | "ATTEMPTED_DELIVERY"
+    | "RETURNED";
   deliveryPersonName: string | null;
   deliveryPersonContact: string | null;
   shippingAddress: {
     street: string;
     city: string;
     zip: string;
-    country?: string; // Optional, assuming it might not always be there
-  } | null; // JSON type in Prisma
+    country?: string;
+  } | null;
   shippingMethod: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component: Fetches delivery orders for a specific restaurant.
- */
 export default async function DeliveryPage({ params }: PageProps) {
   const { slug } = await params;
-  const cookieHeader = (await cookies()).toString();
   let deliveryOrdersData: CustomerOrder[] = [];
   let error: string | null = null;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
 
-  try {
-    const ordersRes = await fetch(`${apiBaseUrl}/admin/customer-orders?companyId=${companyId}&delivery=true`, { next: { revalidate: 60 }, headers: { Cookie: cookieHeader } });
-    if (ordersRes.ok) {
-      let data = await ordersRes.json();
-      deliveryOrdersData = data.data.orders || [];
-    } else {
-      error = `Failed to fetch delivery orders: ${ordersRes.status} ${ordersRes.statusText}`;
-      // console.error("[DeliveryPage] Failed to fetch delivery orders →", ordersRes.status, ordersRes.statusText);
-    }
-  } catch (err: any) {
-    error = `Error fetching delivery data: ${err.message}`;
-    // console.error("[DeliveryPage] Error fetching delivery data →", err.message);
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
   }
 
-  return <DeliveryClient deliveryOrdersData={deliveryOrdersData} companyId={companyId} initialError={error} />;
+  const companyId = company.id;
+
+  try {
+    const orders = await prisma.customerOrder.findMany({
+      where: { companyId, delivery: true },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      include: {
+        items: {
+          include: {
+            marketplaceListing: {
+              select: { name: true, images: true, finalPrice: true },
+            },
+          },
+        },
+      },
+    });
+
+    deliveryOrdersData = orders.map((o: any) => ({
+      id: o.id,
+      consumerId: o.consumerId || "",
+      name: o.name ?? null,
+      email: o.email ?? null,
+      phone: o.phone ?? null,
+      items: (o.items || []).map((it: any) => ({
+        id: it.id,
+        marketplaceListingId: it.marketplaceListingId || "",
+        marketplaceListing: {
+          name: it.marketplaceListing?.name || "Item",
+          images: Array.isArray(it.marketplaceListing?.images) ? it.marketplaceListing.images : [],
+          finalPrice: Number(it.marketplaceListing?.finalPrice || it.price || 0),
+        },
+        quantity: Number(it.quantity || 1),
+        price: Number(it.price || 0),
+      })),
+      totalPrice: Number(o.totalFinalPrice ?? o.totalPrice ?? 0),
+      orderSource: (o.orderSource || "WEBSITE") as any,
+      status: (o.status || "PENDING") as any,
+      delivery: o.delivery ?? true,
+      trackingNumber: o.trackingNumber ?? null,
+      estimatedArrival: o.estimatedArrival ? new Date(o.estimatedArrival).toISOString() : null,
+      deliveryStatus: (o.deliveryStatus || "PENDING") as any,
+      deliveryPersonName: o.deliveryPersonName ?? null,
+      deliveryPersonContact: o.deliveryPersonContact ?? null,
+      shippingAddress: o.shippingAddress ?? null,
+      shippingMethod: o.shippingMethod ?? null,
+      createdAt: o.createdAt.toISOString(),
+      updatedAt: o.updatedAt.toISOString(),
+    }));
+  } catch (err: any) {
+    error = `Error loading delivery orders: ${err?.message || "Unknown error"}`;
+  }
+
+  return (
+    <DeliveryClient
+      deliveryOrdersData={deliveryOrdersData}
+      companyId={companyId}
+      initialError={error}
+    />
+  );
 }

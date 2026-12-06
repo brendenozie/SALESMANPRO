@@ -146,13 +146,20 @@ export class RiderLedgerService {
     }
 
     return await prisma.$transaction(async (tx) => {
-      // 1. Deduct requested amount from wallet balance
-      await tx.riderProfile.update({
-        where: { id: riderProfileId },
+      // 1. Atomically deduct requested amount ONLY if balance is still >= amount (prevents concurrent double-withdrawal)
+      const debited = await tx.riderProfile.updateMany({
+        where: {
+          id: riderProfileId,
+          walletBalance: { gte: amount },
+        },
         data: {
           walletBalance: { decrement: amount },
         },
       });
+
+      if (debited.count === 0) {
+        throw new Error("Insufficient wallet balance for this withdrawal.");
+      }
 
       // 2. Create pending payout transaction
       const payout = await tx.riderPayout.create({
