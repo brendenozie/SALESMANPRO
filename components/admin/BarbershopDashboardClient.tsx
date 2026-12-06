@@ -23,10 +23,12 @@ import {
   PlayIcon,
   CheckIcon,
   NoSymbolIcon,
+  ChatBubbleLeftEllipsisIcon,
 } from "@heroicons/react/24/outline";
 import POSWalkInQueuePanel from "@/components/pos/POSWalkInQueueDrawer";
 import type {
   BarbershopBookingItem,
+  BarbershopCustomerItem,
   BarbershopDashboardData,
   BarbershopPeriod,
 } from "@/lib/services/barbershopDashboard";
@@ -91,7 +93,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerEmail, setNewCustomerEmail] = useState("");
-  const [newServiceId, setNewServiceId] = useState("");
+  const [newSelectedServiceIds, setNewSelectedServiceIds] = useState<string[]>([]);
   const [newStaffId, setNewStaffId] = useState("");
   const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newStartTime, setNewStartTime] = useState("09:00");
@@ -110,10 +112,17 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
   const [loadingReschedSlots, setLoadingReschedSlots] = useState(false);
   const [submittingResched, setSubmittingResched] = useState(false);
 
-  // Payment Modal
+  // Payment Modal (with Tip)
   const [paymentTarget, setPaymentTarget] = useState<BarbershopBookingItem | null>(null);
   const [paymentMethod, setPaymentMethod] = useState("MPESA");
+  const [paymentTip, setPaymentTip] = useState("0");
   const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  // Client Cut Card Modal
+  const [cutCardBooking, setCutCardBooking] = useState<BarbershopBookingItem | null>(null);
+  const [cutCardCustomer, setCutCardCustomer] = useState<BarbershopCustomerItem | null>(null);
+  const [cutNotesDraft, setCutNotesDraft] = useState("");
+  const [savingCutNotes, setSavingCutNotes] = useState(false);
 
   const currency = data.currency || "KES";
   const metrics = data.metrics || {
@@ -180,13 +189,33 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     fetchDashboard(next, false);
   };
 
+  const selectedComboServices = useMemo(
+    () => (data.services || []).filter((s) => newSelectedServiceIds.includes(s.id)),
+    [data.services, newSelectedServiceIds],
+  );
+  const comboTotalDuration = useMemo(
+    () =>
+      selectedComboServices.length > 0
+        ? selectedComboServices.reduce((sum, s) => sum + (s.durationMinutes || 30), 0)
+        : 30,
+    [selectedComboServices],
+  );
+  const comboTotalPrice = useMemo(
+    () => selectedComboServices.reduce((sum, s) => sum + (s.price || 0), 0),
+    [selectedComboServices],
+  );
+
   // Fetch availability for New Appointment modal
   useEffect(() => {
     if (!showNewModal || !companyId || !newDate) return;
     let active = true;
     setLoadingSlots(true);
-    const params = new URLSearchParams({ companyId, date: newDate });
-    if (newServiceId) params.set("serviceId", newServiceId);
+    const params = new URLSearchParams({
+      companyId,
+      date: newDate,
+      duration: String(comboTotalDuration),
+    });
+    if (newSelectedServiceIds[0]) params.set("serviceId", newSelectedServiceIds[0]);
     if (newStaffId) params.set("staffId", newStaffId);
     fetch(`/api/services/availability?${params.toString()}`)
       .then((r) => r.json())
@@ -206,7 +235,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     return () => {
       active = false;
     };
-  }, [showNewModal, companyId, newDate, newServiceId, newStaffId]);
+  }, [showNewModal, companyId, newDate, newSelectedServiceIds, comboTotalDuration, newStaffId]);
 
   // Fetch availability for Reschedule modal
   useEffect(() => {
@@ -266,22 +295,29 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     setSubmittingNew(true);
     setBannerMsg(null);
     try {
-      const selectedService = (data.services || []).find((s) => s.id === newServiceId);
+      const itemsPayload = selectedComboServices.map((s) => ({
+        marketplaceListingId: s.id,
+        title: s.name,
+        quantity: 1,
+        unitPrice: s.price,
+        durationMinutes: s.durationMinutes || 30,
+      }));
       const res = await fetch("/api/services/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId,
-          marketplaceListingId: newServiceId || undefined,
+          marketplaceListingId: selectedComboServices[0]?.id || undefined,
+          items: itemsPayload.length > 0 ? itemsPayload : undefined,
           assignedStaffId: newStaffId || undefined,
           customerName: newCustomerName.trim(),
           customerPhone: newCustomerPhone.trim(),
           customerEmail: newCustomerEmail.trim() || undefined,
           bookingDate: newDate,
           startTime: newStartTime,
-          durationMinutes: selectedService?.durationMinutes || 30,
-          basePrice: selectedService?.price || 0,
-          totalAmount: selectedService?.price || 0,
+          durationMinutes: comboTotalDuration,
+          basePrice: comboTotalPrice,
+          totalAmount: comboTotalPrice,
           isWalkIn: newIsWalkIn,
           channel: newIsWalkIn ? "POS" : "WEBSITE",
           notes: newNotes.trim() || undefined,
@@ -296,6 +332,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
       setNewCustomerName("");
       setNewCustomerPhone("");
       setNewCustomerEmail("");
+      setNewSelectedServiceIds([]);
       setNewNotes("");
       setBannerMsg({ type: "success", text: "Appointment booked successfully." });
       await fetchDashboard(period, true);
@@ -304,6 +341,62 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     } finally {
       setSubmittingNew(false);
     }
+  };
+
+  const handleSendReminder = async (bookingId: string) => {
+    setBusyBookingId(bookingId);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/services/bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: bookingId, action: "SEND_REMINDER" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error || "Failed to send reminder");
+      }
+      setBannerMsg({ type: "success", text: "Appointment reminder dispatched & logged." });
+      await fetchDashboard(period, true);
+    } catch (err: any) {
+      setBannerMsg({ type: "error", text: err?.message || "Failed to send reminder." });
+    } finally {
+      setBusyBookingId(null);
+    }
+  };
+
+  const handleSaveCutNotes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cutCardBooking) return;
+    setSavingCutNotes(true);
+    try {
+      const res = await fetch("/api/services/bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cutCardBooking.id, cutNotes: cutNotesDraft }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error || "Failed to save cut notes");
+      }
+      setCutCardBooking(null);
+      setCutCardCustomer(null);
+      setBannerMsg({ type: "success", text: "Client cut notes saved." });
+      await fetchDashboard(period, true);
+    } catch (err: any) {
+      setBannerMsg({ type: "error", text: err?.message || "Failed to save cut notes." });
+    } finally {
+      setSavingCutNotes(false);
+    }
+  };
+
+  const openCutCardForBooking = (b: BarbershopBookingItem) => {
+    const matched = (data.customers || []).find(
+      (c) => (b.customerPhone && c.phone === b.customerPhone) || c.name === b.customerName,
+    ) || null;
+    setCutCardBooking(b);
+    setCutCardCustomer(matched);
+    setCutNotesDraft(b.cutNotes || matched?.cutNotes || b.notes || "");
   };
 
   const handleRescheduleSubmit = async (e: React.FormEvent) => {
@@ -343,6 +436,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     setSubmittingPayment(true);
     setBannerMsg(null);
     try {
+      const tipVal = Math.max(0, Number(paymentTip) || 0);
       const res = await fetch("/api/services/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -350,6 +444,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           id: paymentTarget.id,
           paymentStatus: "COMPLETED",
           paymentMethod,
+          tipAmount: tipVal,
           reason: `Paid via ${paymentMethod}`,
         }),
       });
@@ -358,7 +453,8 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
         throw new Error(json?.error || "Failed to record payment");
       }
       setPaymentTarget(null);
-      setBannerMsg({ type: "success", text: `Payment recorded (${paymentMethod}).` });
+      setPaymentTip("0");
+      setBannerMsg({ type: "success", text: `Payment recorded (${paymentMethod}${tipVal > 0 ? ` + ${formatMoney(tipVal)} tip` : ""}).` });
       await fetchDashboard(period, true);
     } catch (err: any) {
       setBannerMsg({ type: "error", text: err?.message || "Failed to record payment." });
@@ -679,9 +775,14 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          <button
+                            type="button"
+                            onClick={() => openCutCardForBooking(b)}
+                            className="text-sm font-bold text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 underline-offset-2 hover:underline truncate text-left"
+                            title="Open Client Cut Card & History"
+                          >
                             {b.customerName}
-                          </p>
+                          </button>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}`}>
                             {b.status.replace(/_/g, " ")}
                           </span>
@@ -694,12 +795,19 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                           >
                             {b.paymentStatus === "COMPLETED" ? "Paid" : "Unpaid"}
                           </span>
+                          {b.noShowCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                              {b.noShowCount} No-Show · Deposit
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                           {b.serviceName} · {b.assignedStaffName || "Unassigned Barber"} · {formatMoney(b.totalAmount)}
+                          {b.tipAmount > 0 ? ` (+${formatMoney(b.tipAmount)} tip)` : ""}
                         </p>
                         <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                           {b.customerPhone} {b.bookingReference ? `· ${b.bookingReference}` : ""} {b.isWalkIn ? "· Walk-in" : ""}
+                          {b.cutNotes ? ` · Cut: ${b.cutNotes}` : ""}
                         </p>
                       </div>
                     </div>
@@ -749,18 +857,41 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                         </button>
                       )}
                       {canPay && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => setPaymentTarget(b)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 hover:bg-amber-600 text-stone-950 transition flex items-center gap-1 disabled:opacity-50"
-                        >
-                          <BanknotesIcon className="w-3 h-3" />
-                          Pay
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setPaymentTarget(b);
+                              setPaymentTip(String(b.tipAmount || 0));
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 hover:bg-amber-600 text-stone-950 transition flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <BanknotesIcon className="w-3 h-3" />
+                            Pay
+                          </button>
+                          <Link
+                            href={`/admin/${effectiveSlug}/service-pos?bookingId=${b.id}`}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white transition flex items-center gap-1"
+                            title="Open in Barber POS for retail add-ons & receipt"
+                          >
+                            <TicketIcon className="w-3 h-3" />
+                            POS
+                          </Link>
+                        </>
                       )}
                       {!isTerminal && b.status !== "COMPLETED" && (
                         <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleSendReminder(b.id)}
+                            className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 transition flex items-center gap-1"
+                            title={b.reminderSentAt ? `Last sent ${b.reminderSentAt.slice(0, 10)}` : "Send WhatsApp reminder"}
+                          >
+                            <ChatBubbleLeftEllipsisIcon className="w-3 h-3" />
+                            {b.reminderSentAt ? "Sent" : "Remind"}
+                          </button>
                           <button
                             type="button"
                             disabled={isBusy}
@@ -1058,19 +1189,27 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       {statusInfo.label}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
                     <div>
                       <p className="text-[10px] text-slate-400">Today</p>
                       <p className="font-bold text-slate-800 dark:text-slate-100">{barber.todayBookings} appts</p>
                     </div>
                     <div>
-                      <p className="text-[10px] text-slate-400">Completed</p>
-                      <p className="font-bold text-slate-800 dark:text-slate-100">{barber.completedPeriod}</p>
-                    </div>
-                    <div>
                       <p className="text-[10px] text-slate-400">Revenue</p>
                       <p className="font-bold text-emerald-600 dark:text-emerald-400">
                         {formatMoney(barber.revenuePeriod)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-slate-400">Comm ({barber.commissionRate}%)</p>
+                      <p className="font-bold text-amber-600 dark:text-amber-400">
+                        {formatMoney(barber.commissionEarned)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-slate-400">Tips</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-100">
+                        {formatMoney(barber.tipsPeriod)}
                       </p>
                     </div>
                   </div>
@@ -1283,21 +1422,42 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
-                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Service</label>
-                  <select
-                    value={newServiceId}
-                    onChange={(e) => setNewServiceId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  >
-                    <option value="">General Grooming</option>
-                    {(data.services || []).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({formatMoney(s.price)} · {s.durationMinutes}m)
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                    Services &amp; Combos ({selectedComboServices.length} selected · {comboTotalDuration}m · {formatMoney(comboTotalPrice)})
+                  </label>
+                  <div className="max-h-36 overflow-y-auto rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 space-y-1">
+                    {(data.services || []).map((s) => {
+                      const checked = newSelectedServiceIds.includes(s.id);
+                      return (
+                        <label
+                          key={s.id}
+                          className="flex items-center justify-between px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/60 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setNewSelectedServiceIds((prev) =>
+                                  checked ? prev.filter((id) => id !== s.id) : [...prev, s.id],
+                                )
+                              }
+                              className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                            />
+                            {s.name}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatMoney(s.price)} · {s.durationMinutes}m
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {(data.services || []).length === 0 && (
+                      <p className="text-[11px] text-slate-400 px-2 py-1">General Grooming</p>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Barber</label>
@@ -1507,6 +1667,19 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                   <option value="BANK_TRANSFER">Bank Transfer</option>
                 </select>
               </div>
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                  Barber Tip ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={paymentTip}
+                  onChange={(e) => setPaymentTip(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1524,6 +1697,110 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Client Cut Card Modal */}
+      {cutCardBooking && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Cut Card · {cutCardBooking.customerName}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {cutCardBooking.customerPhone}
+                  {cutCardCustomer?.preferredBarber ? ` · Prefers ${cutCardCustomer.preferredBarber}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCutCardBooking(null);
+                  setCutCardCustomer(null);
+                }}
+                className="text-slate-400"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            {cutCardCustomer && (
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                  <p className="text-[10px] text-slate-400">Visits</p>
+                  <p className="font-bold text-slate-900 dark:text-white">{cutCardCustomer.bookingsCount}</p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                  <p className="text-[10px] text-slate-400">Total Spent</p>
+                  <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                    {formatMoney(cutCardCustomer.totalSpent)}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                  <p className="text-[10px] text-slate-400">No-Shows</p>
+                  <p className={`font-bold ${cutCardCustomer.noShowCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white"}`}>
+                    {cutCardCustomer.noShowCount}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCutNotes} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                  Saved Cut / Clipper Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={cutNotesDraft}
+                  onChange={(e) => setCutNotesDraft(e.target.value)}
+                  placeholder="e.g. #1.5 mid-skin fade, razor line-up, beard trim with hot towel"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCutCardBooking(null);
+                    setCutCardCustomer(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCutNotes}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold disabled:opacity-50"
+                >
+                  {savingCutNotes ? "Saving..." : "Save Cut Notes"}
+                </button>
+              </div>
+            </form>
+
+            {cutCardCustomer && cutCardCustomer.recentVisits.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Recent Visits
+                </p>
+                <div className="space-y-1.5 text-xs">
+                  {cutCardCustomer.recentVisits.map((v) => (
+                    <div key={v.id} className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">{v.serviceName}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {v.date} · {v.barberName || "Any Barber"} {v.cutNotes ? `· ${v.cutNotes}` : ""}
+                        </p>
+                      </div>
+                      <span className="font-bold text-slate-700 dark:text-slate-200">{formatMoney(v.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

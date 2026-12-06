@@ -366,7 +366,6 @@ export function pageDataInclude() {
       orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
       take: 12,
     },
-    SEO: true,
     services: { take: 30 },
     CoreValues: { take: 12 },
     CompanyLocation: { take: 20, include: { location: true } },

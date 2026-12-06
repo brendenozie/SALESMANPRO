@@ -16,6 +16,10 @@ import {
   SlotConflictError,
   StateTransitionError,
 } from "@/lib/services/serviceLifecycle";
+import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
+import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
+import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -226,6 +230,7 @@ export const PATCH = withApiHandler(
     const {
       id: rawId,
       bookingId,
+      action,
       status,
       reason,
       assignedStaffId,
@@ -233,6 +238,8 @@ export const PATCH = withApiHandler(
       newStartTime,
       paymentStatus,
       paymentMethod,
+      tipAmount,
+      cutNotes,
       dispatchStatus,
       serviceLatitude,
       serviceLongitude,
@@ -245,6 +252,8 @@ export const PATCH = withApiHandler(
     }
 
     const isRescheduleRequest = Boolean(newDate || newStartTime || assignedStaffId !== undefined);
+    const isReminderAction = action === "SEND_REMINDER";
+    const hasMetaUpdate = tipAmount !== undefined || cutNotes !== undefined;
     const ALLOWED_PAYMENT_STATUSES = new Set([
       "PENDING",
       "COMPLETED",
@@ -255,13 +264,15 @@ export const PATCH = withApiHandler(
     if (
       !status &&
       !isRescheduleRequest &&
+      !isReminderAction &&
+      !hasMetaUpdate &&
       !paymentStatus &&
       !dispatchStatus &&
       serviceLatitude === undefined &&
       !Array.isArray(crewStaffIds)
     ) {
       return NextResponse.json(
-        { success: false, error: "Target status, reschedule, paymentStatus, or dispatch update is required" },
+        { success: false, error: "Target status, reschedule, paymentStatus, reminder, or dispatch update is required" },
         { status: 400 }
       );
     }
@@ -302,6 +313,8 @@ export const PATCH = withApiHandler(
 
       if (
         paymentStatus ||
+        hasMetaUpdate ||
+        isReminderAction ||
         dispatchStatus ||
         serviceLatitude !== undefined ||
         serviceLongitude !== undefined ||
@@ -309,37 +322,108 @@ export const PATCH = withApiHandler(
       ) {
         const existing = await prisma.serviceBooking.findFirst({
           where: { id, companyId },
-          select: { id: true, status: true, paymentStatus: true, auditHistory: true, notes: true },
+          include: {
+            company: { select: { name: true, slug: true } },
+            marketplaceListing: { select: { name: true } },
+            assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
+          },
         });
         if (!existing) {
           return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
         }
+        const prevProps =
+          existing.propertyDetails && typeof existing.propertyDetails === "object"
+            ? { ...(existing.propertyDetails as Record<string, any>) }
+            : {};
+        const prevHistory = Array.isArray(existing.auditHistory)
+          ? [...(existing.auditHistory as any[])]
+          : [];
+
         const updatePayload: any = {
           ...(dispatchStatus ? { dispatchStatus } : {}),
           ...(serviceLatitude !== undefined ? { serviceLatitude: Number(serviceLatitude) } : {}),
           ...(serviceLongitude !== undefined ? { serviceLongitude: Number(serviceLongitude) } : {}),
           ...(Array.isArray(crewStaffIds) ? { crewStaffIds } : {}),
         };
+
+        if (tipAmount !== undefined) {
+          prevProps.tipAmount = Math.max(0, Number(tipAmount) || 0);
+          updatePayload.propertyDetails = prevProps;
+        }
+        if (cutNotes !== undefined) {
+          prevProps.cutNotes = String(cutNotes || "").trim();
+          updatePayload.propertyDetails = prevProps;
+        }
+
+        if (isReminderAction) {
+          let whatsappSent = false;
+          try {
+            const normalized = normalizePhoneNumber(existing.customerPhone);
+            if (normalized && normalized.replace(/\D/g, "").length >= 7) {
+              const account = await prisma.whatsAppAccount.findFirst({
+                where: { companyId, status: "CONNECTED" } as any,
+              });
+              if (account && account.phoneNumberId) {
+                const accessToken = decryptWhatsAppAccessToken(account);
+                if (accessToken) {
+                  const client = new MetaWhatsAppClient({
+                    accessToken,
+                    phoneNumberId: account.phoneNumberId,
+                  });
+                  const dateLabel = existing.bookingDate.toISOString().slice(0, 10);
+                  const serviceLabel = existing.marketplaceListing?.name || existing.notes || "Appointment";
+                  const staffLabel = existing.assignedStaff?.user?.name || existing.assignedStaff?.jobTitle || "our team";
+                  const token = existing.bookingReference
+                    ? buildSignedTrackingToken(companyId, existing.bookingReference)
+                    : "";
+                  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
+                  const trackUrl =
+                    baseUrl && existing.company?.slug && existing.bookingReference
+                      ? `\nManage / Reschedule: ${baseUrl}/site/${existing.company.slug}/bookings?ref=${encodeURIComponent(existing.bookingReference)}${token ? `&token=${encodeURIComponent(token)}` : ""}`
+                      : "";
+                  await client.sendTextMessage({
+                    to: normalized,
+                    body: `Hi ${existing.customerName}, reminder for your ${serviceLabel} at ${existing.company?.name || "our shop"} on ${dateLabel} at ${existing.startTime} with ${staffLabel}. Ref: ${existing.bookingReference || existing.id.slice(-6)}.${trackUrl}`,
+                  });
+                  whatsappSent = true;
+                }
+              }
+            }
+          } catch (waErr) {
+            console.warn("[Booking WhatsApp Reminder] skipped:", waErr);
+          }
+
+          prevProps.reminderSentAt = new Date().toISOString();
+          prevProps.reminderChannel = whatsappSent ? "WHATSAPP" : "LOGGED";
+          updatePayload.propertyDetails = prevProps;
+          prevHistory.push({
+            actorId: context.user?.id || "STAFF",
+            actorRole: context.user?.role || "ADMIN",
+            fromStatus: existing.status,
+            toStatus: existing.status,
+            reason: whatsappSent
+              ? "WhatsApp appointment reminder sent"
+              : "Reminder logged (WhatsApp account not connected)",
+            timestamp: new Date().toISOString(),
+          });
+          updatePayload.auditHistory = prevHistory;
+        }
+
         if (paymentStatus) {
           const normalizedPay = String(paymentStatus).toUpperCase();
           updatePayload.paymentStatus = normalizedPay;
           if (normalizedPay === "COMPLETED") {
             updatePayload.depositPaid = true;
           }
-          const prevHistory = Array.isArray(existing.auditHistory)
-            ? (existing.auditHistory as any[])
-            : [];
-          updatePayload.auditHistory = [
-            ...prevHistory,
-            {
-              actorId: context.user?.id || "STAFF",
-              actorRole: context.user?.role || "ADMIN",
-              fromStatus: existing.status,
-              toStatus: existing.status,
-              reason: `Payment ${normalizedPay}${paymentMethod ? ` (${paymentMethod})` : ""}${reason ? `: ${reason}` : ""}`,
-              timestamp: new Date().toISOString(),
-            },
-          ];
+          prevHistory.push({
+            actorId: context.user?.id || "STAFF",
+            actorRole: context.user?.role || "ADMIN",
+            fromStatus: existing.status,
+            toStatus: existing.status,
+            reason: `Payment ${normalizedPay}${paymentMethod ? ` (${paymentMethod})` : ""}${tipAmount ? ` + Tip ${tipAmount}` : ""}${reason ? `: ${reason}` : ""}`,
+            timestamp: new Date().toISOString(),
+          });
+          updatePayload.auditHistory = prevHistory;
         }
         updated = await prisma.serviceBooking.update({
           where: { id },

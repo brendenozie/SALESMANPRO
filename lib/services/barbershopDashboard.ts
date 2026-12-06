@@ -38,6 +38,10 @@ export interface BarbershopBookingItem {
   isWalkIn: boolean;
   channel: string;
   notes: string | null;
+  tipAmount: number;
+  cutNotes: string | null;
+  reminderSentAt: string | null;
+  noShowCount: number;
 }
 
 export interface BarbershopStaffPerformanceItem {
@@ -55,6 +59,9 @@ export interface BarbershopStaffPerformanceItem {
   periodBookings: number;
   completedPeriod: number;
   revenuePeriod: number;
+  commissionRate: number;
+  commissionEarned: number;
+  tipsPeriod: number;
 }
 
 export interface BarbershopServiceItem {
@@ -67,6 +74,16 @@ export interface BarbershopServiceItem {
   revenue: number;
 }
 
+export interface BarbershopCustomerVisit {
+  id: string;
+  date: string;
+  serviceName: string;
+  barberName: string | null;
+  status: string;
+  amount: number;
+  cutNotes: string | null;
+}
+
 export interface BarbershopCustomerItem {
   id: string;
   name: string;
@@ -75,6 +92,11 @@ export interface BarbershopCustomerItem {
   bookingsCount: number;
   totalSpent: number;
   lastVisit: string | null;
+  noShowCount: number;
+  depositRequiredFlag: boolean;
+  preferredBarber: string | null;
+  cutNotes: string | null;
+  recentVisits: BarbershopCustomerVisit[];
 }
 
 export interface BarbershopInventoryAlertItem {
@@ -121,6 +143,8 @@ export interface BarbershopDashboardData {
     refundedAmount: number;
     cancelledPeriodCount: number;
     noShowPeriodCount: number;
+    totalCommissionPeriod: number;
+    totalTipsPeriod: number;
   };
   todaySchedule: BarbershopBookingItem[];
   upcomingBookings: BarbershopBookingItem[];
@@ -164,14 +188,25 @@ const PENDING_STATUSES = new Set([
 const CANCELLED_STATUSES = new Set(["CANCELLED", "REJECTED", "EXPIRED"]);
 const IN_CHAIR_STATUSES = new Set(["CHECKED_IN", "IN_PROGRESS"]);
 
-function mapBooking(b: any): BarbershopBookingItem {
+function mapBooking(b: any, noShowByPhone?: Map<string, number>): BarbershopBookingItem {
+  const props =
+    b.propertyDetails && typeof b.propertyDetails === "object"
+      ? (b.propertyDetails as Record<string, any>)
+      : {};
+  const comboTitle =
+    Array.isArray(b.items) && b.items.length > 0
+      ? b.items
+          .map((it: any) => `${it.title}${it.quantity > 1 ? ` x${it.quantity}` : ""}`)
+          .join(" + ")
+      : null;
+
   return {
     id: b.id,
     bookingReference: b.bookingReference || null,
     customerName: b.customerName || "Walk-In Guest",
     customerPhone: b.customerPhone || "",
     customerEmail: b.customerEmail || null,
-    serviceName: b.marketplaceListing?.name || b.notes || "Grooming Service",
+    serviceName: comboTitle || b.marketplaceListing?.name || b.notes || "Grooming Service",
     marketplaceListingId: b.marketplaceListingId || null,
     assignedStaffId: b.assignedStaffId || null,
     assignedStaffName: b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle || null,
@@ -185,6 +220,10 @@ function mapBooking(b: any): BarbershopBookingItem {
     isWalkIn: Boolean(b.isWalkIn),
     channel: String(b.channel || "WEBSITE"),
     notes: b.notes || null,
+    tipAmount: Number(props.tipAmount || 0),
+    cutNotes: props.cutNotes ? String(props.cutNotes) : null,
+    reminderSentAt: props.reminderSentAt ? String(props.reminderSentAt) : null,
+    noShowCount: noShowByPhone?.get(b.customerPhone || b.customerName) || 0,
   };
 }
 
@@ -228,7 +267,7 @@ export async function getBarbershopDashboardData(
   ] = await Promise.all([
     prisma.company.findUnique({
       where: { id: companyId },
-      select: { id: true, currency: true },
+      select: { id: true, currency: true, serviceBookingPolicies: true },
     }).catch(() => null),
     prisma.serviceBooking.findMany({
       where: {
@@ -244,6 +283,9 @@ export async function getBarbershopDashboardData(
         assignedStaff: {
           select: { id: true, jobTitle: true, user: { select: { name: true } } },
         },
+        items: {
+          select: { title: true, quantity: true, unitPrice: true, durationMinutes: true },
+        },
       },
     }).catch(() => []),
     prisma.staffProfile.findMany({
@@ -252,6 +294,7 @@ export async function getBarbershopDashboardData(
         id: true,
         userId: true,
         jobTitle: true,
+        permissions: true,
         user: { select: { name: true } },
       },
     }).catch(() => []),
@@ -335,7 +378,23 @@ export async function getBarbershopDashboardData(
   ]);
 
   const currency = company?.currency || "KES";
-  const allBookings: BarbershopBookingItem[] = bookingsRaw.map(mapBooking);
+  const policies =
+    company?.serviceBookingPolicies && typeof company.serviceBookingPolicies === "object"
+      ? (company.serviceBookingPolicies as Record<string, any>)
+      : {};
+  const defaultCommissionRate = Number(policies.defaultBarberCommissionRate ?? 50);
+
+  const noShowByPhone = new Map<string, number>();
+  for (const rawB of bookingsRaw) {
+    if (rawB.status === "NO_SHOW") {
+      const k = rawB.customerPhone || rawB.customerName;
+      if (k) noShowByPhone.set(k, (noShowByPhone.get(k) || 0) + 1);
+    }
+  }
+
+  const allBookings: BarbershopBookingItem[] = bookingsRaw.map((b: any) =>
+    mapBooking(b, noShowByPhone),
+  );
 
   // Deduplicate CustomerOrders already linked to a ServiceBooking
   const linkedOrderIds = new Set(
@@ -462,9 +521,19 @@ export async function getBarbershopDashboardData(
     const staffInChair = staffToday.some((b) => IN_CHAIR_STATUSES.has(b.status));
     const staffPeriod = periodBookings.filter((b) => b.assignedStaffId === st.id);
     const completedPeriod = staffPeriod.filter((b) => b.status === "COMPLETED").length;
+    const paidStaffPeriod = staffPeriod.filter(isRealizedPaidBooking);
     const revenuePeriod = Math.round(
-      staffPeriod.filter(isRealizedPaidBooking).reduce((s, b) => s + b.totalAmount, 0),
+      paidStaffPeriod.reduce((s, b) => s + b.totalAmount, 0),
     );
+    const tipsPeriod = Math.round(
+      paidStaffPeriod.reduce((s, b) => s + (b.tipAmount || 0), 0),
+    );
+    const staffPerms =
+      st.permissions && typeof st.permissions === "object"
+        ? (st.permissions as Record<string, any>)
+        : {};
+    const commissionRate = Number(staffPerms.barberCommissionRate ?? defaultCommissionRate);
+    const commissionEarned = Math.round(revenuePeriod * (commissionRate / 100));
 
     let liveStatus: BarbershopStaffPerformanceItem["liveStatus"] = "AVAILABLE";
     if (onLeaveToday) {
@@ -496,11 +565,16 @@ export async function getBarbershopDashboardData(
       periodBookings: staffPeriod.length,
       completedPeriod,
       revenuePeriod,
+      commissionRate,
+      commissionEarned,
+      tipsPeriod,
     };
   });
 
   const activeBarbers = barbers.length;
   const availableBarbers = barbers.filter((b) => b.liveStatus === "AVAILABLE").length;
+  const totalCommissionPeriod = barbers.reduce((s, b) => s + b.commissionEarned, 0);
+  const totalTipsPeriod = barbers.reduce((s, b) => s + b.tipsPeriod, 0);
 
   // Services & pricing
   const serviceMap = new Map<string, { count: number; revenue: number }>();
@@ -525,16 +599,54 @@ export async function getBarbershopDashboardData(
     };
   });
 
-  // Customer insights
-  const customerBookingStats = new Map<string, { count: number; spent: number; lastVisit: string | null }>();
+  // Customer insights & Cut Cards
+  const customerBookingStats = new Map<
+    string,
+    {
+      count: number;
+      spent: number;
+      lastVisit: string | null;
+      noShowCount: number;
+      barberCounts: Map<string, number>;
+      cutNotes: string | null;
+      recentVisits: BarbershopCustomerVisit[];
+    }
+  >();
   for (const b of allBookings) {
     const key = b.customerPhone || b.customerName;
     if (!key) continue;
-    const cur = customerBookingStats.get(key) || { count: 0, spent: 0, lastVisit: null };
+    const cur = customerBookingStats.get(key) || {
+      count: 0,
+      spent: 0,
+      lastVisit: null,
+      noShowCount: 0,
+      barberCounts: new Map<string, number>(),
+      cutNotes: null,
+      recentVisits: [],
+    };
     cur.count += 1;
+    if (b.status === "NO_SHOW") cur.noShowCount += 1;
     if (isRealizedPaidBooking(b)) cur.spent += b.totalAmount;
     const dStr = b.bookingDate.slice(0, 10);
     if (!cur.lastVisit || dStr > cur.lastVisit) cur.lastVisit = dStr;
+    if (b.assignedStaffName) {
+      cur.barberCounts.set(
+        b.assignedStaffName,
+        (cur.barberCounts.get(b.assignedStaffName) || 0) + 1,
+      );
+    }
+    if (b.cutNotes || b.notes) {
+      cur.cutNotes = b.cutNotes || b.notes;
+    }
+    cur.recentVisits.push({
+      id: b.id,
+      date: dStr,
+      serviceName: b.serviceName,
+      barberName: b.assignedStaffName,
+      status: b.status,
+      amount: b.totalAmount,
+      cutNotes: b.cutNotes || b.notes,
+    });
     customerBookingStats.set(key, cur);
   }
 
@@ -545,15 +657,26 @@ export async function getBarbershopDashboardData(
 
   const customers: BarbershopCustomerItem[] = consumersRaw.slice(0, 12).map((c: any) => {
     const phone = c.user?.phone || "";
-    const stat = customerBookingStats.get(phone) || { count: 0, spent: 0, lastVisit: null };
+    const stat = customerBookingStats.get(phone);
+    let preferredBarber: string | null = null;
+    if (stat && stat.barberCounts.size > 0) {
+      preferredBarber = Array.from(stat.barberCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
+    }
+    const recentVisits = stat ? [...stat.recentVisits].reverse().slice(0, 5) : [];
+    const noShowCount = stat?.noShowCount || 0;
     return {
       id: c.id,
       name: c.user?.name || "Client",
       phone,
       email: c.user?.email || "",
-      bookingsCount: Math.max(stat.count, Number(c.totalOrders || 0)),
-      totalSpent: Math.round(Math.max(stat.spent, Number(c.totalSpent || 0))),
-      lastVisit: stat.lastVisit || (c.lastActive ? c.lastActive.toISOString().slice(0, 10) : null),
+      bookingsCount: Math.max(stat?.count || 0, Number(c.totalOrders || 0)),
+      totalSpent: Math.round(Math.max(stat?.spent || 0, Number(c.totalSpent || 0))),
+      lastVisit: stat?.lastVisit || (c.lastActive ? c.lastActive.toISOString().slice(0, 10) : null),
+      noShowCount,
+      depositRequiredFlag: noShowCount >= 1,
+      preferredBarber,
+      cutNotes: stat?.cutNotes || null,
+      recentVisits,
     };
   });
 
@@ -687,6 +810,8 @@ export async function getBarbershopDashboardData(
       refundedAmount: Math.round(refundedPeriodBookings.reduce((s, b) => s + b.totalAmount, 0)),
       cancelledPeriodCount: periodBookings.filter((b) => CANCELLED_STATUSES.has(b.status)).length,
       noShowPeriodCount: periodBookings.filter((b) => b.status === "NO_SHOW").length,
+      totalCommissionPeriod,
+      totalTipsPeriod,
     },
     todaySchedule: todayBookings,
     upcomingBookings,

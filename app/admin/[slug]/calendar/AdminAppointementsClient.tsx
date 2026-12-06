@@ -577,14 +577,24 @@ export default function AdminAppointmentsClient({ companyId, companySlug, staffM
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-center sm:text-left">
             Manage <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }}>Schedule &amp; Bookings</span>
           </h1>
-          {companyId && (
-            <button
-              onClick={() => setShowNewBooking(true)}
-              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition"
-            >
-              + New Booking / Walk-In
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {companySlug && (
+              <Link
+                href={`/admin/${companySlug}/appointments`}
+                className="px-4 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 font-semibold text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+              >
+                List View
+              </Link>
+            )}
+            {companyId && (
+              <button
+                onClick={() => setShowNewBooking(true)}
+                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition"
+              >
+                + New Booking / Walk-In
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Live Availability Strip */}

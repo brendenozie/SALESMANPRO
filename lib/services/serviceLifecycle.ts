@@ -312,7 +312,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
         },
       });
 
-      const overlapping = sameDayBookings.filter((b) => {
+      const overlapping = sameDayBookings.filter((b: any) => {
         const bStart = timeStringToMinutes(b.startTime);
         const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
         return newStart < bEnd && newEndWithBuffer > bStart;
@@ -616,7 +616,7 @@ export async function transitionServiceBookingStatus(params: {
         },
       });
 
-      const overlapping = sameDayBookings.filter((b) => {
+      const overlapping = sameDayBookings.filter((b: any) => {
         const bStart = timeStringToMinutes(b.startTime);
         const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
         return newStart < bEnd && newEndWithBuffer > bStart;

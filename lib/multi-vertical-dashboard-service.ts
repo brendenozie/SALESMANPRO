@@ -4692,7 +4692,7 @@ export async function getBookingDashboardData(
           startDate: { lte: todayEnd },
           endDate: { gte: todayStart },
         },
-        select: { staffId: true },
+        select: { userId: true },
       })
       .catch(() => []),
   ]);
