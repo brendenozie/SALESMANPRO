@@ -74,6 +74,7 @@ export interface OrderItem {
   createdAt?: string;
   trackingNumber?: string;
   name?: string;
+  phone?: string;
   consumer?: Partial<Client>;
   marketplaceListing?: { id?: string; title?: string; name?: string };
   items?: OrderLineItem[];

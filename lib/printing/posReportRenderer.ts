@@ -80,7 +80,7 @@ export function renderPosReportHtml(
     .join("");
 
   const varianceText =
-    report.drawerReconciliation.variance !== null
+    report.drawerReconciliation.variance != null
       ? `${report.drawerReconciliation.variance >= 0 ? "+" : ""}${currency} ${report.drawerReconciliation.variance.toFixed(2)}`
       : "NOT ENTERED";
 
@@ -229,7 +229,7 @@ export function renderPosReportHtml(
             </td>
           </tr>
           ${
-            report.drawerReconciliation.countedCash !== null
+            report.drawerReconciliation.countedCash != null
               ? `<tr>
                   <td>Physical Counted:</td>
                   <td style="text-align: right; font-weight: bold;">
