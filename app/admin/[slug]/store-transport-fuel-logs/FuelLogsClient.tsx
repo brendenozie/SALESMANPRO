@@ -97,7 +97,30 @@ const FuelLogsClient = ({ initialData, schoolId }: any) => {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <button className="flex items-center gap-2 px-6 py-4 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[1.2rem] text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-white transition-all font-bold text-xs uppercase tracking-widest shadow-sm">
+            <button
+              type="button"
+              onClick={() => {
+                const rows = [
+                  ['Vehicle', 'Date', 'Quantity (L)', 'Cost', 'Odometer', 'Notes'],
+                  ...logs.map((l: any) => [
+                    l.vehicle?.registration || l.vehicleId || '',
+                    l.date ? new Date(l.date).toISOString().slice(0, 10) : '',
+                    String(l.quantity ?? 0),
+                    String(l.cost ?? 0),
+                    String(l.odometer ?? ''),
+                    l.notes || '',
+                  ]),
+                ];
+                const csv = 'data:text/csv;charset=utf-8,' + rows.map((row) => row.map((c: string) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a');
+                a.href = encodeURI(csv);
+                a.download = `fleet-fuel-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+              }}
+              className="flex items-center gap-2 px-6 py-4 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[1.2rem] text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-white transition-all font-bold text-xs uppercase tracking-widest shadow-sm"
+            >
               <DocumentArrowDownIcon className="h-4 w-4" />
               Dataset Export
             </button>

@@ -198,18 +198,18 @@ export default function LogisticsBookingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans transition-colors">
       <Toaster position="top-center" />
       <div className="max-w-3xl mx-auto space-y-10">
         {/* Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-400 text-xs font-bold uppercase tracking-widest">
             <SparklesIcon className="w-4 h-4" /> Seamless Freight & Parcel Booking
           </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight">
+          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
             Schedule a Delivery
           </h1>
-          <p className="text-slate-400 text-sm max-w-lg mx-auto">
+          <p className="text-slate-600 dark:text-slate-400 text-sm max-w-lg mx-auto">
             Book professional dispatch with automated server-side quote calculation, tracking milestones, and verified delivery evidence.
           </p>
         </div>

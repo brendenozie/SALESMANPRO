@@ -81,31 +81,31 @@ export default function TrackOrderPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans transition-colors">
       <div className="max-w-4xl mx-auto space-y-10">
         {/* Header */}
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold tracking-widest uppercase">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-400 text-xs font-bold tracking-widest uppercase">
             <TruckIcon className="w-4 h-4" /> Live Consignment Tracking
           </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight">
+          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
             Track Your Delivery
           </h1>
-          <p className="text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
             Real-time status updates, driver location, and verifiable proof of delivery across the logistics network.
           </p>
         </div>
 
         {/* Search Bar */}
         <form onSubmit={handleSearch} className="max-w-2xl mx-auto">
-          <div className="relative flex items-center bg-slate-900/90 border border-white/10 rounded-2xl p-2 shadow-2xl focus-within:border-cyan-500/60 transition-colors">
+          <div className="relative flex items-center bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-2xl p-2 shadow-lg dark:shadow-2xl focus-within:border-cyan-500/60 transition-colors">
             <MagnifyingGlassIcon className="w-6 h-6 text-slate-400 ml-3" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter Tracking # (e.g. TRK-xxxx) or Order #"
-              className="w-full bg-transparent px-4 py-3 text-white placeholder-slate-500 text-sm focus:outline-none"
+              className="w-full bg-transparent px-4 py-3 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none"
             />
             <button
               type="submit"

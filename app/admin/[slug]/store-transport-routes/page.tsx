@@ -1,50 +1,44 @@
-import { cookies } from "next/headers";
 import TransportRoutesClient from "./TransportRoutesClient";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
-export default async function TransportRoutesPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function TransportRoutesPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
-  let initialRoutes = [];
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
+  }
+
+  const companyId = company.id;
+  let initialRoutes: any[] = [];
+
   try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/transport/routes?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
-
-    if (res.ok) {
-      initialRoutes = (await res.json()).data;
-    }
+    const routes = await prisma.transportRoute.findMany({
+      where: { companyId },
+      include: {
+        vehicle: { select: { id: true, registration: true, make: true, model: true } },
+        _count: { select: { assignments: true, deliveries: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 250,
+    });
+    initialRoutes = routes.map((r) => ({
+      ...r,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    }));
   } catch (err) {
     console.error("[TransportRoutesPage] Failed to load routes", err);
   }
 
-  return (
-    <TransportRoutesClient
-      initialRoutes={initialRoutes}
-      schoolId={companyId}
-    />
-  );
+  return <TransportRoutesClient initialRoutes={initialRoutes} schoolId={companyId} />;
 }

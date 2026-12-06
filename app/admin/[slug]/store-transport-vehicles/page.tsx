@@ -1,55 +1,40 @@
-import { cookies } from "next/headers";
 import TransportFleetClient from "./TransportFleetClient";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
 export default async function TransportVehiclesPage({ params }: PageProps) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
-  let initialVehicles = [];  
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
+  }
+
+  const companyId = company.id;
+  let initialVehicles: any[] = [];
+
   try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/transport/vehicles?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
-
-    if (res.ok) {
-      initialVehicles = (await res.json()).data;
-      // console.log("[TransportVehiclesPage] Loaded vehicles:", initialVehicles);
-    }
+    const vehicles = await prisma.transportVehicle.findMany({
+      where: { companyId },
+      orderBy: { createdAt: "desc" },
+      take: 250,
+    });
+    initialVehicles = vehicles.map((v) => ({
+      ...v,
+      createdAt: v.createdAt.toISOString(),
+      updatedAt: v.updatedAt.toISOString(),
+    }));
   } catch (err) {
     console.error("[TransportVehiclesPage] Failed to load vehicles", err);
   }
 
-  return (
-    <TransportFleetClient
-      initialVehicles={initialVehicles}
-      schoolId={companyId}
-    />
-  );
+  return <TransportFleetClient initialVehicles={initialVehicles} schoolId={companyId} />;
 }

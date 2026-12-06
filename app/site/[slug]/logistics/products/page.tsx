@@ -218,18 +218,16 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     location: null,
   }));
 
-  // Fallback if DB empty
-  const products: MarketListingForm[] =
-    normalizedListings.length > 0 ? normalizedListings : mockProducts;
+  // Real database listings only — no mock shoe/retail fallback
+  const products: MarketListingForm[] = normalizedListings;
 
   // Normalize categories
-  const cats = categories.length
-    ? categories.map((c) => ({ id: c.id, displayName: c.displayName, categoryId: c.categoryId, category: c.category }))
-    : [
-        { id: "cat_1", displayName: "Men's Shoes", categoryId: "cat_1", category: "Shoes" },
-        { id: "cat_2", displayName: "Accessories", categoryId: "cat_2", category: "Accessories" },
-        { id: "cat_3", displayName: "Home Goods", categoryId: "cat_3", category: "Home" },
-      ];
+  const cats = categories.map((c) => ({
+    id: c.id,
+    displayName: c.displayName,
+    categoryId: c.categoryId,
+    category: c.category,
+  }));
 
   return (
     <div className="flex min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 p-8 pt-24">

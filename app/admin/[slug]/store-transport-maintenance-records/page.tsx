@@ -1,43 +1,51 @@
-import { cookies } from "next/headers";
 import MaintenanceRecordsClient from "./MaintenanceRecordsClient";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
-export default async function MaintenancePage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function MaintenancePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
-  let initialData = { records: [], vehicles: [] };
-  
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
+  }
+
+  const companyId = company.id;
+  const initialData: { records: any[]; vehicles: any[] } = { records: [], vehicles: [] };
+
   try {
-    const [maintRes, vehRes] = await Promise.all([
-      fetch(`${apiBaseUrl}/admin/transport/maintenance?companyId=${encodeURIComponent(companyId)}`, { headers: { cookie: cookieHeader } }),
-      fetch(`${apiBaseUrl}/admin/transport/vehicles?companyId=${encodeURIComponent(companyId)}`, { headers: { cookie: cookieHeader } })
+    const [records, vehicles] = await Promise.all([
+      prisma.transportMaintenance.findMany({
+        where: { vehicle: { companyId } },
+        include: { vehicle: { select: { id: true, registration: true, make: true, model: true } } },
+        orderBy: { scheduledDate: "desc" },
+        take: 250,
+      }),
+      prisma.transportVehicle.findMany({
+        where: { companyId },
+        select: { id: true, registration: true, make: true, model: true, status: true },
+        take: 250,
+      }),
     ]);
 
-    if (maintRes.ok && vehRes.ok) {
-      initialData.records = (await maintRes.json()).data;
-      initialData.vehicles = (await vehRes.json()).data;
-    }
+    initialData.records = records.map((r) => ({
+      ...r,
+      scheduledDate: r.scheduledDate.toISOString(),
+      completedDate: r.completedDate ? r.completedDate.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+    initialData.vehicles = vehicles;
   } catch (err) {
-    console.error("Failed to load maintenance data", err);
+    console.error("[MaintenancePage] Failed to load maintenance data", err);
   }
 
   return <MaintenanceRecordsClient initialData={initialData} schoolId={companyId} />;

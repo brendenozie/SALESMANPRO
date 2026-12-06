@@ -1,83 +1,75 @@
-import { cookies } from "next/headers";
 import TransportScheduleClient from "./TransportScheduleClient";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
-export default async function TransportSchedulePage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function TransportSchedulePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
-  let initialShifts = [];  
-  let initialDrivers = [];
-  let initialRoutes = [];
-  let initialVehicles = [];
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
+  }
+
+  const companyId = company.id;
+  let initialShifts: any[] = [];
+  let initialDrivers: any[] = [];
+  let initialRoutes: any[] = [];
+  let initialVehicles: any[] = [];
 
   try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/transport/shifts?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 0 }, // Schedules change often, so no cache
-      }
-    );
+    const [shifts, drivers, routes, vehicles] = await Promise.all([
+      prisma.transportShift.findMany({
+        where: { companyId },
+        include: {
+          route: { select: { id: true, name: true } },
+          driver: { include: { user: { select: { name: true } } } },
+          vehicle: { select: { id: true, registration: true } },
+        },
+        orderBy: { startTime: "desc" },
+        take: 250,
+      }),
+      prisma.transportDriver.findMany({
+        where: { companyId },
+        include: { user: { select: { id: true, name: true, email: true } } },
+        take: 250,
+      }),
+      prisma.transportRoute.findMany({
+        where: { companyId },
+        select: { id: true, name: true, startPoint: true, endPoint: true },
+        take: 250,
+      }),
+      prisma.transportVehicle.findMany({
+        where: { companyId },
+        select: { id: true, registration: true, make: true, model: true, status: true },
+        take: 250,
+      }),
+    ]);
 
-    if (res.ok) {
-      initialShifts = (await res.json()).data;
-    }
-
-    const resDrivers = await fetch(
-      `${apiBaseUrl}/admin/transport/drivers?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
-
-    if (resDrivers.ok) {
-      initialDrivers = (await resDrivers.json()).data;
-    }
-
-    const resRoutes = await fetch(
-      `${apiBaseUrl}/admin/transport/routes?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
-
-    if (resRoutes.ok) {
-      initialRoutes = (await resRoutes.json()).data;
-    }
-
-    const resVehicles = await fetch(
-      `${apiBaseUrl}/admin/transport/vehicles?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
-
-    if (resVehicles.ok) {
-      initialVehicles = (await resVehicles.json()).data;
-    }
-
+    initialShifts = shifts.map((s) => ({
+      ...s,
+      startTime: s.startTime.toISOString(),
+      endTime: s.endTime.toISOString(),
+      createdAt: s.createdAt.toISOString(),
+      updatedAt: s.updatedAt.toISOString(),
+      driver: s.driver
+        ? { ...s.driver, name: s.driver.user?.name || s.driver.licenseNo || "Driver" }
+        : { name: "Unassigned" },
+    }));
+    initialDrivers = drivers.map((d) => ({
+      id: d.id,
+      name: d.user?.name || d.licenseNo || "Driver",
+      status: d.status,
+    }));
+    initialRoutes = routes;
+    initialVehicles = vehicles;
   } catch (err) {
     console.error("[SchedulePage] Failed to load shifts", err);
   }

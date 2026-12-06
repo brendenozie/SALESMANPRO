@@ -1,43 +1,50 @@
-import { cookies } from "next/headers";
 import FuelLogsClient from "./FuelLogsClient";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
-export default async function FuelLogsPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug }  = await params;
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function FuelLogsPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
-  let initialData = { logs: [], vehicles: [] };
-  
+  if (!company) {
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
+  }
+
+  const companyId = company.id;
+  const initialData: { logs: any[]; vehicles: any[] } = { logs: [], vehicles: [] };
+
   try {
-    const [logRes, vehRes] = await Promise.all([
-      fetch(`${apiBaseUrl}/admin/transport/fuel?companyId=${encodeURIComponent(companyId)}`, { headers: { cookie: cookieHeader } }),
-      fetch(`${apiBaseUrl}/admin/transport/vehicles?companyId=${encodeURIComponent(companyId)}`, { headers: { cookie: cookieHeader } })
+    const [logs, vehicles] = await Promise.all([
+      prisma.transportFuelLog.findMany({
+        where: { vehicle: { companyId } },
+        include: { vehicle: { select: { id: true, registration: true, make: true, model: true } } },
+        orderBy: { date: "desc" },
+        take: 250,
+      }),
+      prisma.transportVehicle.findMany({
+        where: { companyId },
+        select: { id: true, registration: true, make: true, model: true, status: true },
+        take: 250,
+      }),
     ]);
 
-    if (logRes.ok && vehRes.ok) {
-      initialData.logs = (await logRes.json()).data;
-      initialData.vehicles = (await vehRes.json()).data;
-    }
+    initialData.logs = logs.map((l) => ({
+      ...l,
+      date: l.date.toISOString(),
+      createdAt: l.createdAt.toISOString(),
+      updatedAt: l.updatedAt.toISOString(),
+    }));
+    initialData.vehicles = vehicles;
   } catch (err) {
-    console.error("Failed to load fuel data", err);
+    console.error("[FuelLogsPage] Failed to load fuel data", err);
   }
 
   return <FuelLogsClient initialData={initialData} schoolId={companyId} />;

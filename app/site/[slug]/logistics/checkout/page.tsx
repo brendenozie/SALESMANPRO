@@ -126,11 +126,11 @@ export default function LogisticsCheckoutPage() {
 
   if (!tracking) {
     return (
-      <div className="min-h-screen bg-[#07090E] text-slate-200 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-slate-900/80 border border-white/10 rounded-3xl p-8 text-center space-y-5">
-          <TruckIcon className="w-14 h-14 text-cyan-400 mx-auto" />
-          <h1 className="text-2xl font-black text-white">Logistics Checkout</h1>
-          <p className="text-sm text-slate-400">
+      <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 flex items-center justify-center p-6 transition-colors">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-3xl p-8 text-center space-y-5 shadow-sm dark:shadow-none">
+          <TruckIcon className="w-14 h-14 text-cyan-600 dark:text-cyan-400 mx-auto" />
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white">Logistics Checkout</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Start a parcel, freight, or moving booking to generate an instant server-verified quote and tracking reference.
           </p>
           <Link
@@ -145,14 +145,14 @@ export default function LogisticsCheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans transition-colors">
       <Toaster position="top-center" />
       <div className="max-w-2xl mx-auto space-y-8">
         <div className="text-center space-y-2">
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold uppercase tracking-widest">
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-400 text-xs font-bold uppercase tracking-widest">
             <CreditCardIcon className="w-4 h-4" /> Booking Checkout
           </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-white">
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">
             Consignment {tracking}
           </h1>
         </div>

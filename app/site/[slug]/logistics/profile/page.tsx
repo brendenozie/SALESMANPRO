@@ -116,11 +116,11 @@ function CustomerLogisticsProfilePage() {
 
   if (status === "unauthenticated") {
     return (
-      <div className="min-h-screen bg-[#07090E] flex items-center justify-center p-6 text-white text-center">
-        <div className="max-w-md w-full bg-slate-900 border border-white/10 rounded-3xl p-8 space-y-6">
-          <TruckIcon className="w-16 h-16 text-cyan-400 mx-auto" />
+      <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] flex items-center justify-center p-6 text-slate-900 dark:text-white text-center transition-colors">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl p-8 space-y-6 shadow-sm dark:shadow-none">
+          <TruckIcon className="w-16 h-16 text-cyan-600 dark:text-cyan-400 mx-auto" />
           <h2 className="text-2xl font-black">Customer Logistics Portal</h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Please sign in to monitor your active consignments, request pickups, and view proof of delivery.
           </p>
           <Link
@@ -135,23 +135,23 @@ function CustomerLogisticsProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-200 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 py-12 px-4 sm:px-6 lg:px-8 font-sans transition-colors">
       <Toaster position="top-center" />
       <div className="max-w-5xl mx-auto space-y-10">
         {/* Top Profile Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-slate-900/60 border border-white/10 p-8 rounded-3xl backdrop-blur-xl">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 p-8 rounded-3xl backdrop-blur-xl shadow-sm dark:shadow-none">
           <div className="flex items-center gap-5">
-            <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black text-2xl">
+            <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-700 dark:text-cyan-400 font-black text-2xl">
               {session?.user?.name?.[0]?.toUpperCase() || "C"}
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
+              <span className="text-[10px] font-black uppercase tracking-widest text-cyan-700 dark:text-cyan-400">
                 Logistics Client
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black text-white">
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {session?.user?.name || "Customer Account"}
               </h1>
-              <p className="text-xs text-slate-400 mt-0.5">{session?.user?.email}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{session?.user?.email}</p>
             </div>
           </div>
 

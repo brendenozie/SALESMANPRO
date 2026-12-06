@@ -1,9 +1,9 @@
-import { cookies } from "next/headers";
 import IncidentPageClient from "./IncidentPageClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -11,39 +11,43 @@ interface PageProps {
 
 export default async function StoreTransportIncidentsPage({ params }: PageProps) {
   const { slug } = await params;
-  const cookieHeader = (await cookies()).toString();
   const session = await getAuthSession();
-
-  const identifier = slug || session?.user?.id || "";
-  const company = await findCompanyCached(identifier, "page");
+  const company = await findCompanyCached(slug || session?.user?.id || "", "page");
 
   if (!company) {
-    return <div>Company not found</div>;
+    return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
   }
 
   const companyId = company.id;
-  let initialIncidents = [];
+  let initialIncidents: any[] = [];
 
   try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/transport/incidents?companyId=${encodeURIComponent(companyId)}`,
-      {
-        headers: { cookie: cookieHeader },
-        next: { revalidate: 60 },
-      }
-    );
+    const records = await prisma.transportIncident.findMany({
+      where: { companyId },
+      include: {
+        vehicle: { select: { id: true, registration: true } },
+        driver: { include: { user: { select: { name: true } } } },
+      },
+      orderBy: { date: "desc" },
+      take: 200,
+    });
 
-    if (res.ok) {
-      initialIncidents = (await res.json()).data || [];
-    }
+    initialIncidents = records.map((r: any) => ({
+      id: r.id,
+      date: r.date.toISOString().split("T")[0],
+      bus: r.vehicle?.registration || "Fleet Vehicle",
+      type: r.type,
+      severity: r.severity,
+      status: r.status,
+      driver: r.driver?.user?.name || "Assigned Driver",
+      notes: r.notes || "",
+      description: r.notes || "",
+      createdAt: r.date.toISOString(),
+      vehicle: r.vehicle ? { id: r.vehicle.id, plateNumber: r.vehicle.registration } : null,
+    }));
   } catch (err) {
     console.error("[StoreTransportIncidentsPage] Failed to load incidents", err);
   }
 
-  return (
-    <IncidentPageClient
-      initialIncidents={initialIncidents}
-      companyId={companyId}
-    />
-  );
+  return <IncidentPageClient initialIncidents={initialIncidents} companyId={companyId} />;
 }

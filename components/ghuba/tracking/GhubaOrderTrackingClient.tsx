@@ -281,13 +281,13 @@ export default function GhubaOrderTrackingClient() {
     : "#";
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white pb-24 transition-colors">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3.5">
+      <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-950/80 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800/80 px-4 py-3.5">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
           <Link
             href="/site/ghuba"
-            className="inline-flex items-center gap-2 text-xs font-bold text-zinc-400 hover:text-white transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
           >
             <HiArrowLeft className="h-4 w-4" />
             <span>Back to Marketplace</span>

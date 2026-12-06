@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { getAuthSession } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(
@@ -12,6 +13,9 @@ export async function GET(
   }
 
   try {
+    const session = await getAuthSession();
+    const isAuthenticated = Boolean(session?.user?.id);
+
     const { trackingNumber } = await params;
     if (!trackingNumber) {
       return NextResponse.json({ error: "Tracking number required" }, { status: 400 });
@@ -113,11 +117,22 @@ export async function GET(
       note: t.note,
     }));
 
+    const maskAddress = (addr?: string | null) => {
+      if (!addr) return null;
+      const parts = addr.split(",").map((p) => p.trim()).filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join(", ") : "Area Verified";
+    };
+    const maskName = (n?: string | null) => {
+      if (!n) return "Recipient";
+      const parts = n.trim().split(/\s+/);
+      return parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : `${parts[0][0]}***`;
+    };
+
     // Sanitized driver info
     const driverInfo = delivery.rider
       ? {
         name: delivery.rider.name,
-        phone: delivery.status === "OUT_FOR_DELIVERY" || delivery.status === "IN_TRANSIT"
+        phone: isAuthenticated && (delivery.status === "OUT_FOR_DELIVERY" || delivery.status === "IN_TRANSIT")
           ? delivery.rider.phone
           : null,
         image: delivery.rider.image,
@@ -131,11 +146,13 @@ export async function GET(
     const proofOfDelivery = delivery.proofs?.[0]
       ? {
         type: delivery.proofs[0].type,
-        recipientName: delivery.proofs[0].recipientName,
-        signatureUrl: delivery.proofs[0].signatureUrl,
-        imageUrl: delivery.proofs[0].imageUrl,
+        recipientName: isAuthenticated
+          ? delivery.proofs[0].recipientName
+          : maskName(delivery.proofs[0].recipientName),
+        signatureUrl: isAuthenticated ? delivery.proofs[0].signatureUrl : null,
+        imageUrl: isAuthenticated ? delivery.proofs[0].imageUrl : null,
         timestamp: delivery.proofs[0].createdAt,
-        notes: delivery.proofs[0].notes,
+        notes: isAuthenticated ? delivery.proofs[0].notes : null,
       }
       : null;
 
@@ -144,8 +161,8 @@ export async function GET(
       data: {
         trackingNumber: delivery.trackingNumber,
         status: delivery.status,
-        pickupAddress: delivery.pickupAddress,
-        deliveryAddress: delivery.deliveryAddress,
+        pickupAddress: isAuthenticated ? delivery.pickupAddress : maskAddress(delivery.pickupAddress),
+        deliveryAddress: isAuthenticated ? delivery.deliveryAddress : maskAddress(delivery.deliveryAddress),
         packageDescription: delivery.packageDescription,
         packageWeightKg: delivery.packageWeightKg || delivery.weightKg,
         totalDistanceKm: delivery.totalDistanceKm,

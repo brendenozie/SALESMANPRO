@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const session = await getAuthSession();
+    const isAuthenticated = Boolean(session?.user?.id);
+
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get("orderId")?.trim();
     const query = searchParams.get("query")?.trim() || orderId;
@@ -31,6 +34,7 @@ export async function GET(req: NextRequest) {
     const isOid = isValidObjectId(clean);
 
     // Attempt to locate order by ID, trackingNumber, or transactionReference
+    // Phone lookup is restricted to authenticated callers to prevent PII enumeration
     let order = await prisma.customerOrder.findFirst({
       where: {
         OR: [
@@ -39,8 +43,7 @@ export async function GET(req: NextRequest) {
           { transactionReference: { equals: clean, mode: "insensitive" } },
           { externalReference: { equals: clean, mode: "insensitive" } },
           { transactionId: { equals: clean, mode: "insensitive" } },
-          { phone: clean },
-          { mpesaPhone: clean },
+          ...(isAuthenticated ? [{ phone: clean }, { mpesaPhone: clean }] : []),
         ].filter(Boolean) as any,
       },
       include: {
@@ -117,6 +120,21 @@ export async function GET(req: NextRequest) {
     const deliveryFee = order.deliveryFee || 200;
     const grandTotal = order.totalFinalPrice || subtotal + deliveryFee;
 
+    const maskPhone = (p?: string | null) => {
+      if (!p) return "N/A";
+      const s = p.trim();
+      return s.length > 4 ? `***${s.slice(-4)}` : "****";
+    };
+    const maskAddress = (addr: string) => {
+      const parts = addr.split(",").map((p) => p.trim()).filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join(", ") : "Masked Address";
+    };
+    const maskName = (n?: string | null) => {
+      if (!n) return "Customer";
+      const parts = n.trim().split(/\s+/);
+      return parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : `${parts[0][0]}***`;
+    };
+
     const formattedOrder = {
       id: order.id,
       trackingNumber: order.trackingNumber || `TRK-${order.id.slice(-6)}`,
@@ -127,9 +145,9 @@ export async function GET(req: NextRequest) {
       escrowStatus: isCompleted ? "RELEASED" : "HELD",
       escrowGuaranteed: true,
       customer: {
-        name: order.name,
-        phone: order.phone || order.mpesaPhone || "N/A",
-        shippingAddress: shippingAddrStr,
+        name: isAuthenticated ? order.name : maskName(order.name),
+        phone: isAuthenticated ? (order.phone || order.mpesaPhone || "N/A") : maskPhone(order.phone || order.mpesaPhone),
+        shippingAddress: isAuthenticated ? shippingAddrStr : maskAddress(shippingAddrStr),
         shippingMethod: order.shippingMethod || "Express Motorbike Rider",
       },
       merchant: {

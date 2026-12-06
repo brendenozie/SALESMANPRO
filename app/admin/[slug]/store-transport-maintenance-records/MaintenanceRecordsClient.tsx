@@ -85,7 +85,29 @@ const MaintenanceRecordsClient = ({ initialData, schoolId }: any) => {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <button className="flex items-center gap-2 px-6 py-4 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[1.2rem] text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white transition-all font-bold text-xs uppercase tracking-widest shadow-sm">
+            <button
+              type="button"
+              onClick={() => {
+                const rows = [
+                  ['Vehicle', 'Description', 'Scheduled Date', 'Status', 'Cost'],
+                  ...records.map((r: any) => [
+                    r.vehicle?.registration || r.vehicleId || '',
+                    r.description || '',
+                    r.scheduledDate ? new Date(r.scheduledDate).toISOString().slice(0, 10) : '',
+                    r.status || '',
+                    String(r.cost ?? 0),
+                  ]),
+                ];
+                const csv = 'data:text/csv;charset=utf-8,' + rows.map((row) => row.map((c: string) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a');
+                a.href = encodeURI(csv);
+                a.download = `fleet-maintenance-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+              }}
+              className="flex items-center gap-2 px-6 py-4 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[1.2rem] text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white transition-all font-bold text-xs uppercase tracking-widest shadow-sm"
+            >
               <ArrowDownTrayIcon className="h-4 w-4" />
               Export
             </button>
@@ -103,7 +125,17 @@ const MaintenanceRecordsClient = ({ initialData, schoolId }: any) => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
           {[
             { label: "Active Workshops", val: activeRepairs.toString().padStart(2, '0'), unit: "Units", icon: CogIcon, color: "text-orange-500", bar: "bg-orange-500", progress: "w-1/3" },
-            { label: "Fleet Readiness", val: "94.2%", unit: "Optimal", icon: CheckBadgeIcon, color: "text-emerald-500", bar: "bg-emerald-500", progress: "w-[94%]" },
+            {
+              label: "Fleet Readiness",
+              val: initialData.vehicles.length > 0
+                ? `${Math.round((initialData.vehicles.filter((v: any) => v.status === "ACTIVE").length / initialData.vehicles.length) * 100)}%`
+                : "N/A",
+              unit: initialData.vehicles.length > 0 ? "Operational" : "No vehicles",
+              icon: CheckBadgeIcon,
+              color: "text-emerald-500",
+              bar: "bg-emerald-500",
+              progress: "w-full",
+            },
             { label: "MTD Opex", val: `$${monthlySpend.toLocaleString(undefined, {minimumFractionDigits: 2})}`, unit: "", icon: CurrencyDollarIcon, color: "text-blue-500", bar: "bg-blue-500", progress: "w-1/2" }
           ].map((kpi, i) => (
             <div key={i} className="bg-white dark:bg-slate-900/30 border border-slate-200 dark:border-slate-800/60 p-6 rounded-[2rem] relative overflow-hidden group shadow-sm">
