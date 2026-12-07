@@ -1,6 +1,8 @@
 import React from "react";
+import Link from "next/link";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import OnlinePaymentsClient from "./OnlinePaymentsClient";
 import prisma from "@/server/db/prismadb";
 
@@ -17,7 +19,37 @@ export default async function AdminFeeTransactionsPage({ params }: Props) {
   if (!company) {
     return (
       <div className="p-8 text-center text-rose-500 font-semibold">
-        School organization not found.
+        Organization not found.
+      </div>
+    );
+  }
+
+  const userRole = (session?.user as any)?.role || "";
+  const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+
+  if (taxonomy.educationModel === "ONLINE_COURSES" && userRole !== "SUPER_ADMIN") {
+    return (
+      <div className="p-8 max-w-2xl mx-auto mt-10 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          School Fee Transactions Not Applicable
+        </h1>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          This workspace is configured as an <strong>Online Courses</strong> academy. Use Payments &amp; Revenue or Invoices to manage course sales and learner billing.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={`/admin/${slug}/companyPaymentsDashboard`}
+            className="inline-block px-4 py-2 rounded-xl bg-purple-600 text-white text-sm font-semibold hover:bg-purple-700"
+          >
+            Go to Payments &amp; Revenue
+          </Link>
+          <Link
+            href={`/admin/${slug}/invoices`}
+            className="inline-block px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700"
+          >
+            Go to Invoices
+          </Link>
+        </div>
       </div>
     );
   }

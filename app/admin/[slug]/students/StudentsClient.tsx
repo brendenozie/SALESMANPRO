@@ -113,9 +113,10 @@ interface StudentsClientProps {
   allStudentLevelStatusOptions: StudentLevelStatusOption[]; // NEW PROP
   companyId: string;
   apiBaseUrl: string;
+  isOnlineCourses?: boolean;
 }
 
-export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, slug, apiBaseUrl }: StudentsClientProps) {
+export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, slug, apiBaseUrl, isOnlineCourses = false }: StudentsClientProps) {
   const routeParams = useParams();
   const effectiveSlug = slug || (routeParams?.slug as string) || '';
   const [students, setStudents] = useState<StudentType[]>(initialStudents || []);
@@ -451,20 +452,22 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
   const avgCertificatesPerStudent = totalStudents > 0 ? (students.reduce((sum, s) => sum + s.certificatesEarned, 0) / totalStudents).toFixed(1) : '0';
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-blue-50 to-indigo-50 min-h-screen font-sans antialiased">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            <AcademicCapIcon className="h-10 w-10 text-blue-600" />
-            Students Management
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+            <AcademicCapIcon className="h-10 w-10 text-blue-600 dark:text-blue-400" />
+            {isOnlineCourses ? "Online Learners" : "Students Management"}
           </h1>
-          <p className="text-lg text-gray-600 mt-2 max-w-2xl">
-            Efficiently manage all student records, academic progress, and contact information.
+          <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            {isOnlineCourses
+              ? "Manage enrolled learners, course completion progress, and earned certificates."
+              : "Efficiently manage all student records, academic progress, and contact information."}
           </p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
@@ -493,63 +496,65 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <UsersIcon className="h-8 w-8 text-blue-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full shadow-sm">
+            <UsersIcon className="h-8 w-8 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Total Students</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalStudents}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{isOnlineCourses ? "Total Learners" : "Total Students"}</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalStudents}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <BookOpenIcon className="h-8 w-8 text-green-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-green-50 dark:bg-green-900/30 rounded-full shadow-sm">
+            <BookOpenIcon className="h-8 w-8 text-green-600 dark:text-green-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Avg. Courses/Student</p>
-            <h2 className="text-3xl font-bold text-gray-800">{avgCoursesPerStudent}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{isOnlineCourses ? "Avg. Courses/Learner" : "Avg. Courses/Student"}</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{avgCoursesPerStudent}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <ChartBarIcon className="h-8 w-8 text-yellow-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 rounded-full shadow-sm">
+            <ChartBarIcon className="h-8 w-8 text-yellow-600 dark:text-yellow-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Avg. Progress</p>
-            <h2 className="text-3xl font-bold text-gray-800">{avgProgressPerStudent}%</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Avg. Progress</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{avgProgressPerStudent}%</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <TrophyIcon className="h-8 w-8 text-purple-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-full shadow-sm">
+            <TrophyIcon className="h-8 w-8 text-purple-600 dark:text-purple-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Avg. Certificates</p>
-            <h2 className="text-3xl font-bold text-gray-800">{avgCertificatesPerStudent}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Avg. Certificates</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{avgCertificatesPerStudent}</h2>
           </div>
         </div>
       </div>
 
       {/* Students List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
-            <UsersIcon className="h-6 w-6 text-indigo-500" /> All Students
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <UsersIcon className="h-6 w-6 text-indigo-500" /> {isOnlineCourses ? "All Learners" : "All Students"}
           </h3>
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`/api/admin/students/nemis-export?companyId=${encodeURIComponent(companyId)}${filterClassRoom && filterClassRoom !== 'All' ? `&class=${encodeURIComponent(filterClassRoom)}` : ''}`}
-              download
-              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg shadow-md hover:bg-emerald-700 transition text-sm font-medium"
-              title="Download official Kenya Ministry of Education & KNEC NEMIS/KPSEA Candidate Registration Broadsheet"
-            >
-              <ClipboardDocumentCheckIcon className="h-5 w-5" /> Export NEMIS / KPSEA
-            </a>
+            {!isOnlineCourses && (
+              <a
+                href={`/api/admin/students/nemis-export?companyId=${encodeURIComponent(companyId)}${filterClassRoom && filterClassRoom !== 'All' ? `&class=${encodeURIComponent(filterClassRoom)}` : ''}`}
+                download
+                className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg shadow-md hover:bg-emerald-700 transition text-sm font-medium"
+                title="Download official Kenya Ministry of Education & KNEC NEMIS/KPSEA Candidate Registration Broadsheet"
+              >
+                <ClipboardDocumentCheckIcon className="h-5 w-5" /> Export NEMIS / KPSEA
+              </a>
+            )}
             <button
               onClick={() => setShowBulkImportModal(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition text-sm font-medium"
-              title="Bulk import students via CSV/Excel with MoE & KNEC fields"
+              title="Bulk import learners via CSV/Excel"
             >
               <UserGroupIcon className="h-5 w-5" /> Bulk Import CSV
             </button>
@@ -558,7 +563,7 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
               className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg shadow-md
                       hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 text-base font-medium"
             >
-              <UserPlusIcon className="h-5 w-5" /> Add New Student
+              <UserPlusIcon className="h-5 w-5" /> {isOnlineCourses ? "Add New Learner" : "Add New Student"}
             </button>
           </div>
         </div>
@@ -571,51 +576,53 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
             </div>
             <input
               type="text"
-              placeholder="Search by name, email, admission #, or parent..."
+              placeholder={isOnlineCourses ? "Search by learner name or email..." : "Search by name, email, admission #, or parent..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500
+              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400
                           focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             />
           </div>
-          <div className="flex-shrink-0">
-            <select
-              value={filterAcademicLevel}
-              onChange={(e) => setFilterAcademicLevel(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
-            >
-              <option value="All">All Academic Levels</option>
-              {/* Categorize options here for filtering */}
-              {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten'))
-                .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
-                  <option key={level.id} value={level.id}>✨ Junior: {level.name}</option>
-                ))}
-              {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
-                .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
-                  <option key={level.id} value={level.id}>🚀 Senior: {level.name}</option>
-                ))}
-              {/* Add any other levels not explicitly categorized */}
-              {academicLevels.filter(level =>
-                  !((level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten') ||
-                    (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
-                ).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
-                  <option key={level.id} value={level.id}>{level.name}</option>
-              ))}
-            </select>
-          </div>
+          {!isOnlineCourses && (
+            <>
+              <div className="flex-shrink-0">
+                <select
+                  value={filterAcademicLevel}
+                  onChange={(e) => setFilterAcademicLevel(e.target.value)}
+                  className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+                >
+                  <option value="All">All Academic Levels</option>
+                  {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten'))
+                    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
+                      <option key={level.id} value={level.id}>✨ Junior: {level.name}</option>
+                    ))}
+                  {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
+                    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
+                      <option key={level.id} value={level.id}>🚀 Senior: {level.name}</option>
+                    ))}
+                  {academicLevels.filter(level =>
+                      !((level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten') ||
+                        (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
+                    ).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
+                      <option key={level.id} value={level.id}>{level.name}</option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="flex-shrink-0">
-            <select
-              value={filterClassRoom}
-              onChange={(e) => setFilterClassRoom(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
-            >
-              <option value="All">All Classrooms</option>
-              {classRooms.filter(cr => cr.academicLevelId === filterAcademicLevel || filterAcademicLevel === 'All').map(cr => (
-                <option key={cr.id} value={cr.id}>{cr.name}</option>
-              ))}
-            </select>
-          </div>
+              <div className="flex-shrink-0">
+                <select
+                  value={filterClassRoom}
+                  onChange={(e) => setFilterClassRoom(e.target.value)}
+                  className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+                >
+                  <option value="All">All Classrooms</option>
+                  {classRooms.filter(cr => cr.academicLevelId === filterAcademicLevel || filterAcademicLevel === 'All').map(cr => (
+                    <option key={cr.id} value={cr.id}>{cr.name}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
 
           {/* NEW: Filter by Level Status */}
           {/* <div className="flex-shrink-0">
@@ -659,32 +666,42 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
         )}
 
         {/* Students Table */}
-        <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">Student</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission #</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Login Code</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Academic Level(s)</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classroom</th> {/* NEW COLUMN */}
-                {/* <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Level</th> NEW COLUMN */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Parent Contact</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Progress</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider rounded-tl-lg">{isOnlineCourses ? "Learner" : "Student"}</th>
+                {!isOnlineCourses && (
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Admission #</th>
+                )}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Login Code</th>
+                {!isOnlineCourses ? (
+                  <>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Academic Level(s)</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Classroom</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Parent Contact</th>
+                  </>
+                ) : (
+                  <>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Enrolled Courses</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Certificates</th>
+                  </>
+                )}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progress</th>
                 <th scope="col" className="relative px-6 py-3 rounded-tr-lg">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
               {filteredStudents.length > 0 ? (
                 filteredStudents.map((student) => (
-                  <tr key={student.id} className="hover:bg-gray-50 transition-colors duration-150">
+                  <tr key={student.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 relative">
                           <Image
-                            className="h-10 w-10 rounded-full object-cover border border-gray-200"
+                            className="h-10 w-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
                             src={student.profilePicture || `https://placehold.co/100x100/E0F2F7/0288D1?text=${student.firstName?.charAt(0) || '?'}`}
                             alt={student.firstName || 'Student Avatar'}
                             width={40}
@@ -702,17 +719,19 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
                           />
                         </div>
                         <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{student.firstName} {student.lastName}</div>
-                          <div className="text-xs text-gray-500">{student.email}</div>
+                          <div className="text-sm font-medium text-slate-900 dark:text-white">{student.firstName} {student.lastName}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{student.email}</div>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-700">
-                      <div className="flex items-center gap-1">
-                        <KeyIcon className="h-4 w-4 text-blue-500" /> {student.admissionNumber || 'N/A'}
-                      </div>
-                    </td>
+                    {!isOnlineCourses && (
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-700 dark:text-blue-400">
+                        <div className="flex items-center gap-1">
+                          <KeyIcon className="h-4 w-4 text-blue-500" /> {student.admissionNumber || 'N/A'}
+                        </div>
+                      </td>
+                    )}
 
                     <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold">
                       {student.loginCode ? (
@@ -736,137 +755,143 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
                       )}
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <div className="font-medium flex items-center gap-1">
-                        <TagIcon className="h-4 w-4 text-gray-500" />
-                        {student.academicRecords && student.academicRecords.length > 0
-                          ? (() => {
-                              const current = getCurrentAcademicRecord(student);
-                              return current ? (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800">
-                                  {current.academicLevelName} ({current.year})
-                                </span>
-                              ) : (
-                                'N/A'
-                              );
-                            })()
-                          : 'N/A'}
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">Enrolled: {new Date(student.createdAt).toLocaleDateString()}</div>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <div className="font-medium flex items-center gap-1">
-                        <BookOpenIcon className="h-4 w-4 text-gray-500" />
-                        {student.academicRecords && student.academicRecords.length > 0
-                          ? (() => {
-                              const current = getCurrentAcademicRecord(student);
-                              return current?.classRoomName ? (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs bg-green-100 text-green-800">
-                                  {current.classRoomName}
-                                </span>
-                              ) : (
-                                'N/A'
-                              );
-                            })()
-                          : 'N/A'}
-                      </div>
-                    </td>
-
-                    {/* <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {student.academicRecords && student.academicRecords.length > 0 ? (
-                        (() => {
-                          const current = getCurrentAcademicRecord(student);
-                          return current?.levelStatus ? (
-                            <span
-                              className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                current.levelStatus === 'JUNIOR' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                              }`}
-                            >
-                              {current.levelStatus}
-                            </span>
-                          ) : (
-                            <span className="text-gray-500">N/A</span>
-                          );
-                        })()
-                      ) : (
-                        <span className="text-gray-500">N/A</span>
-                      )}
-                    </td> */}
-                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {student.parentName ? (
-                        <>
-                          <div className="flex items-center gap-1">
-                            <UserGroupIcon className="h-4 w-4 text-gray-400" /> {student.parentName}
+                    {!isOnlineCourses ? (
+                      <>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-100">
+                          <div className="font-medium flex items-center gap-1">
+                            <TagIcon className="h-4 w-4 text-slate-500" />
+                            {student.academicRecords && student.academicRecords.length > 0
+                              ? (() => {
+                                  const current = getCurrentAcademicRecord(student);
+                                  return current ? (
+                                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">
+                                      {current.academicLevelName} ({current.year})
+                                    </span>
+                                  ) : (
+                                    'N/A'
+                                  );
+                                })()
+                              : 'N/A'}
                           </div>
-                          {student.parentPhone && (
-                            <div className="flex items-center gap-1 mt-1">
-                              <PhoneIcon className="h-4 w-4 text-gray-400" /> {student.parentPhone}
-                            </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Enrolled: {new Date(student.createdAt).toLocaleDateString()}</div>
+                        </td>
+
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-100">
+                          <div className="font-medium flex items-center gap-1">
+                            <BookOpenIcon className="h-4 w-4 text-slate-500" />
+                            {student.academicRecords && student.academicRecords.length > 0
+                              ? (() => {
+                                  const current = getCurrentAcademicRecord(student);
+                                  return current?.classRoomName ? (
+                                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300">
+                                      {current.classRoomName}
+                                    </span>
+                                  ) : (
+                                    'N/A'
+                                  );
+                                })()
+                              : 'N/A'}
+                          </div>
+                        </td>
+
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                          {student.parentName ? (
+                            <>
+                              <div className="flex items-center gap-1">
+                                <UserGroupIcon className="h-4 w-4 text-slate-400" /> {student.parentName}
+                              </div>
+                              {student.parentPhone && (
+                                <div className="flex items-center gap-1 mt-1">
+                                  <PhoneIcon className="h-4 w-4 text-slate-400" /> {student.parentPhone}
+                                </div>
+                              )}
+                              {student.parentEmail && (
+                                <div className="flex items-center gap-1 mt-1">
+                                  <EnvelopeIcon className="h-4 w-4 text-slate-400" /> {student.parentEmail}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-500 dark:text-slate-400">No parent assigned</span>
                           )}
-                          {student.parentEmail && (
-                            <div className="flex items-center gap-1 mt-1">
-                              <EnvelopeIcon className="h-4 w-4 text-gray-400" /> {student.parentEmail}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-gray-500">No parent assigned</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-100">
+                          <span className="font-semibold">{student.totalCourses}</span> enrolled ({student.completedCourses} completed)
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Joined: {new Date(student.createdAt).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-purple-600 dark:text-purple-400">
+                          {student.certificatesEarned}
+                        </td>
+                      </>
+                    )}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-100">
                       <div className="flex items-center">
-                        <div className="relative w-24 h-2 bg-gray-200 rounded-full">
+                        <div className="relative w-24 h-2 bg-slate-200 dark:bg-slate-700 rounded-full">
                           <div
                             className="absolute h-full rounded-full bg-indigo-500"
                             style={{ width: `${student.averageProgress}%` }}
                           ></div>
                         </div>
-                        <span className="ml-2 text-xs font-medium text-gray-700">{student.averageProgress.toFixed(1)}%</span>
+                        <span className="ml-2 text-xs font-medium text-slate-700 dark:text-slate-300">{student.averageProgress.toFixed(1)}%</span>
                       </div>
-                      <div className="text-xs text-gray-500 mt-1">Courses: {student.completedCourses}/{student.totalCourses}</div>
-                      <div className="text-xs text-gray-500">Certificates: {student.certificatesEarned}</div>
+                      {!isOnlineCourses && (
+                        <>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Courses: {student.completedCourses}/{student.totalCourses}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Certificates: {student.certificatesEarned}</div>
+                        </>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-2">
-                        <a
-                          href={`/school/${effectiveSlug}/student-id/${student.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-purple-600 hover:text-purple-900 bg-purple-50 p-2 rounded-full hover:bg-purple-100 transition-colors duration-200"
-                          title="Print Official Student ID Card & Gate Pass"
-                        >
-                          <IdentificationIcon className="h-5 w-5" />
-                        </a>
+                        {!isOnlineCourses && (
+                          <a
+                            href={`/school/${effectiveSlug}/student-id/${student.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-purple-600 hover:text-purple-900 bg-purple-50 dark:bg-purple-900/30 dark:text-purple-300 p-2 rounded-full hover:bg-purple-100 transition-colors duration-200"
+                            title="Print Official Student ID Card & Gate Pass"
+                          >
+                            <IdentificationIcon className="h-5 w-5" />
+                          </a>
+                        )}
                         <button
                           onClick={() => handleShareLoginCode(student)}
                           disabled={sharingId === student.id}
-                          className="text-blue-600 hover:text-blue-900 bg-blue-50 p-2 rounded-full hover:bg-blue-100 transition-colors duration-200 disabled:opacity-50"
-                          title="Email Login PIN to Student and Parent"
+                          className="text-blue-600 hover:text-blue-900 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300 p-2 rounded-full hover:bg-blue-100 transition-colors duration-200 disabled:opacity-50"
+                          title={isOnlineCourses ? "Email Login PIN to Learner" : "Email Login PIN to Student and Parent"}
                         >
                           <EnvelopeIcon className="h-5 w-5" />
                         </button>
                         <button
                           onClick={() => { setEditingStudent(student); setShowFormModal(true); }}
-                          className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 p-2 rounded-full hover:bg-indigo-100 transition-colors duration-200"
-                          title="Edit Student"
+                          className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 dark:bg-indigo-900/30 dark:text-indigo-300 p-2 rounded-full hover:bg-indigo-100 transition-colors duration-200"
+                          title={isOnlineCourses ? "Edit Learner" : "Edit Student"}
                         >
                           <PencilIcon className="h-5 w-5" />
                         </button>
-                        <button
-                          onClick={() => { setSelectedStudent(student); setIsPromoteOpen(true); }}
-                          className="text-emerald-600 bg-emerald-50 p-2 rounded-full hover:bg-emerald-100"
-                          title="Promote Student"
-                        >
-                          <AcademicCapIcon className="h-5 w-5" />
-                        </button>
-                        <button
-                          onClick={() => { setSelectedStudent(student); setIsPromoteOpen(true); }}
-                          className="text-amber-600 bg-amber-50 p-2 rounded-full hover:bg-amber-100"
-                          title="Repeat / Retain Student"
-                        >
-                          <ArrowPathIcon className="h-5 w-5" />
-                        </button>
+                        {!isOnlineCourses && (
+                          <>
+                            <button
+                              onClick={() => { setSelectedStudent(student); setIsPromoteOpen(true); }}
+                              className="text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 dark:text-emerald-300 p-2 rounded-full hover:bg-emerald-100"
+                              title="Promote Student"
+                            >
+                              <AcademicCapIcon className="h-5 w-5" />
+                            </button>
+                            <button
+                              onClick={() => { setSelectedStudent(student); setIsPromoteOpen(true); }}
+                              className="text-amber-600 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-300 p-2 rounded-full hover:bg-amber-100"
+                              title="Repeat / Retain Student"
+                            >
+                              <ArrowPathIcon className="h-5 w-5" />
+                            </button>
+                          </>
+                        )}
 
                         <button
                           onClick={() => handleDeleteStudent(student.id)}
@@ -908,7 +933,7 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
           allStudentLevelStatusOptions={allStudentLevelStatusOptions} // Pass to modal
           companyId={companyId}
           isLoading={isLoading}
-          // error={error}
+          isOnlineCourses={isOnlineCourses}
         />
       )}
 

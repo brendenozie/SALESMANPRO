@@ -106,6 +106,7 @@ interface TeachersClientProps {
   allClassrooms: ClassroomOption[];
   companyId: string;
   apiBaseUrl: string;
+  isOnlineCourses?: boolean;
 }
 
 export default function TeachersClient({ 
@@ -114,7 +115,8 @@ export default function TeachersClient({
   allAcademicLevels, 
   allClassrooms, 
   companyId, 
-  apiBaseUrl 
+  apiBaseUrl,
+  isOnlineCourses = false
 }: TeachersClientProps) {
   const [educators, setEducators] = useState<EducatorType[]>(initialEducators || []);
   const [departments, setDepartments] = useState<DepartmentOption[]>(allDepartments || []);
@@ -282,25 +284,27 @@ export default function TeachersClient({
   const avgStudentsPerTeacher = totalTeachers > 0 ? (educators.reduce((sum, e) => sum + e.totalStudents, 0) / totalTeachers).toFixed(1) : '0';
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50  min-h-screen font-sans antialiased text-slate-800">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans antialiased text-slate-800 dark:text-slate-100 transition-colors">
       
       {/* Header Grid */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-white p-6 sm:p-8 rounded-3xl border border-slate-100 shadow-sm shadow-slate-100/40">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm">
         <div className="space-y-1.5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600">
+            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600 dark:text-indigo-400">
               <AcademicCapIcon className="h-8 w-8" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Teachers Directory
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              {isOnlineCourses ? "Instructors Directory" : "Teachers Directory"}
             </h1>
           </div>
-          <p className="text-sm sm:text-base text-slate-500 max-w-2xl">
-            Streamlined system to look up profiles, manage department alignments, assignments, and check metric performance indicators.
+          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-2xl">
+            {isOnlineCourses
+              ? "Manage course instructors, bio profiles, and assigned online courses."
+              : "Streamlined system to look up profiles, manage department alignments, assignments, and check metric performance indicators."}
           </p>
         </div>
         
-        <div className="inline-flex items-center gap-2.5 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200/60 text-xs sm:text-sm font-semibold text-slate-600 shadow-sm self-stretch md:self-auto justify-center">
+        <div className="inline-flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 px-4 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 shadow-sm self-stretch md:self-auto justify-center">
           <CalendarDaysIcon className="h-4 w-4 text-slate-400" />
           <span>{today}</span>
         </div>
@@ -322,28 +326,28 @@ export default function TeachersClient({
       {/* High-Impact Analytics Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {[
-          { title: "Total Teachers", val: totalTeachers, icon: UsersIcon, color: "indigo" },
+          { title: isOnlineCourses ? "Total Instructors" : "Total Teachers", val: totalTeachers, icon: UsersIcon, color: "indigo" },
           { title: "Active Depts", val: totalDepartments, icon: BriefcaseIcon, color: "emerald" },
-          { title: "Avg Courses", val: `${avgCoursesPerTeacher}/tch`, icon: BookOpenIcon, color: "amber" },
-          { title: "Avg Students", val: avgStudentsPerTeacher, icon: UsersIcon, color: "sky" },
+          { title: "Avg Courses", val: `${avgCoursesPerTeacher}/${isOnlineCourses ? "inst" : "tch"}`, icon: BookOpenIcon, color: "amber" },
+          { title: isOnlineCourses ? "Avg Learners" : "Avg Students", val: avgStudentsPerTeacher, icon: UsersIcon, color: "sky" },
         ].map((stat, idx) => (
-          <div key={idx} className="p-4 sm:p-5 rounded-2xl border border-slate-100 bg-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center gap-4 group hover:border-slate-200 transition-all">
-            <div className={`p-3 rounded-xl bg-${stat.color}-50 text-${stat.color}-600 shrink-0 group-hover:scale-105 transition-transform`}>
+          <div key={idx} className="p-4 sm:p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col sm:flex-row items-start sm:items-center gap-4 group hover:border-slate-200 dark:hover:border-slate-700 transition-all">
+            <div className={`p-3 rounded-xl bg-${stat.color}-50 dark:bg-${stat.color}-900/30 text-${stat.color}-600 dark:text-${stat.color}-400 shrink-0 group-hover:scale-105 transition-transform`}>
               <stat.icon className="h-6 w-6" />
             </div>
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-medium text-slate-400 truncate">{stat.title}</p>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mt-0.5">{stat.val}</h2>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-800 dark:text-white mt-0.5">{stat.val}</h2>
             </div>
           </div>
         ))}
       </div>
 
       {/* Main Filter & Content Block */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
         
         {/* Dynamic Controls Bar */}
-        <div className="p-4 sm:p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+        <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
           <div className="flex flex-col sm:flex-row gap-3 flex-1 max-w-4xl">
             {/* Elegant Search */}
             <div className="relative flex-1">
@@ -353,7 +357,7 @@ export default function TeachersClient({
                 placeholder="Search name, email, code..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all placeholder:text-slate-400"
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
               />
             </div>
             {/* Filter Dropdown */}
@@ -362,7 +366,7 @@ export default function TeachersClient({
               <select
                 value={filterDepartment}
                 onChange={(e) => setFilterDepartment(e.target.value)}
-                className="w-full pl-10 pr-8 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 appearance-none transition-all font-medium text-slate-600"
+                className="w-full pl-10 pr-8 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 appearance-none transition-all font-medium text-slate-600 dark:text-slate-200"
               >
                 <option value="All">All Departments</option>
                 {departments.map((dept) => (
@@ -376,7 +380,7 @@ export default function TeachersClient({
             onClick={() => { setEditingEducator(null); setShowFormModal(true); }}
             className="flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm shadow-indigo-600/10 active:scale-[0.98]"
           >
-            <UserPlusIcon className="h-4 w-4" /> Add Teacher
+            <UserPlusIcon className="h-4 w-4" /> {isOnlineCourses ? "Add Instructor" : "Add Teacher"}
           </button>
         </div>
 
@@ -426,19 +430,19 @@ export default function TeachersClient({
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-50/70 border-b border-slate-100 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                      <th className="px-6 py-4">Teacher</th>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                      <th className="px-6 py-4">{isOnlineCourses ? "Instructor" : "Teacher"}</th>
                       <th className="px-6 py-4">Security Code</th>
                       <th className="px-6 py-4">Contact Info</th>
                       <th className="px-6 py-4">Department</th>
-                      <th className="px-6 py-4">Assignments</th>
-                      <th className="px-6 py-4">Activity Matrix</th>
+                      {!isOnlineCourses && <th className="px-6 py-4">Assignments</th>}
+                      <th className="px-6 py-4">{isOnlineCourses ? "Courses & Learners" : "Activity Matrix"}</th>
                       <th className="px-6 py-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm text-slate-600">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm text-slate-600 dark:text-slate-300">
                     {filteredEducators.map((educator) => (
-                      <tr key={educator.id} className="hover:bg-indigo-50/20 transition-colors">
+                      <tr key={educator.id} className="hover:bg-indigo-50/20 dark:hover:bg-slate-800/40 transition-colors">
                         {/* Profile Block */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
@@ -478,7 +482,7 @@ export default function TeachersClient({
 
                         {/* Contact Meta */}
                         <td className="px-6 py-4 whitespace-nowrap text-xs space-y-1">
-                          <div className="flex items-center gap-1.5 text-slate-600">
+                          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                             <EnvelopeIcon className="h-3.5 w-3.5 text-slate-400" /> {educator.email}
                           </div>
                           {educator.phone && (
@@ -490,29 +494,31 @@ export default function TeachersClient({
 
                         {/* Department Data */}
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <p className="font-medium text-slate-800">{educator.departmentName || 'Unassigned'}</p>
+                          <p className="font-medium text-slate-800 dark:text-white">{educator.departmentName || 'Unassigned'}</p>
                           <p className="text-[11px] text-slate-400 mt-0.5">Since {new Date(educator.createdAt).toLocaleDateString()}</p>
                         </td>
 
                         {/* Assignments Badges */}
-                        <td className="px-6 py-4">
-                          {educator.academicLevelAssignments && educator.academicLevelAssignments.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5 max-w-[220px]">
-                              {educator.academicLevelAssignments.map(asn => {
-                                const lvlName = allAcademicLevels.find(l => l.id === asn.academicLevelId)?.name;
-                                const rmName = allClassrooms.find(r => r.id === asn.classRoomId)?.name;
-                                return (
-                                  <div key={asn.id} className="text-[10px] px-2 py-1 rounded-md bg-slate-100 border border-slate-200/40 text-slate-700 font-medium">
-                                    <span className="font-bold">{lvlName}</span>
-                                    {rmName && <span className="text-slate-400 font-normal block italic">Room: {rmName}</span>}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-400 italic">None</span>
-                          )}
-                        </td>
+                        {!isOnlineCourses && (
+                          <td className="px-6 py-4">
+                            {educator.academicLevelAssignments && educator.academicLevelAssignments.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5 max-w-[220px]">
+                                {educator.academicLevelAssignments.map(asn => {
+                                  const lvlName = allAcademicLevels.find(l => l.id === asn.academicLevelId)?.name;
+                                  const rmName = allClassrooms.find(r => r.id === asn.classRoomId)?.name;
+                                  return (
+                                    <div key={asn.id} className="text-[10px] px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                                      <span className="font-bold">{lvlName}</span>
+                                      {rmName && <span className="text-slate-400 font-normal block italic">Room: {rmName}</span>}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">None</span>
+                            )}
+                          </td>
+                        )}
 
                         {/* Activity Matrix Cell */}
                         <td className="px-6 py-4 whitespace-nowrap text-[11px]">
@@ -558,9 +564,9 @@ export default function TeachersClient({
               </div>
 
               {/* MOBILE RESPONSIVE BENTO-CARD VIEW: Visible on screens up to `md` */}
-              <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-slate-50/50">
+              <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-slate-50/50 dark:bg-slate-900/50">
                 {filteredEducators.map((educator) => (
-                  <div key={educator.id} className="bg-white border border-slate-200/60 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div key={educator.id} className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
                     
                     {/* Top Identity Block */}
                     <div className="flex items-center gap-3">
@@ -664,11 +670,11 @@ export default function TeachersClient({
           ) : (
             /* Clear Empty State Illustration Section */
             <div className="px-6 py-16 text-center text-slate-400 max-w-sm mx-auto">
-              <div className="p-4 bg-slate-50 w-fit rounded-full mx-auto mb-4 border border-slate-100">
-                <UsersIcon className="h-8 w-8 text-slate-300" />
+              <div className="p-4 bg-slate-50 dark:bg-slate-800 w-fit rounded-full mx-auto mb-4 border border-slate-100 dark:border-slate-700">
+                <UsersIcon className="h-8 w-8 text-slate-300 dark:text-slate-500" />
               </div>
-              <h4 className="text-base font-bold text-slate-800">No teachers found</h4>
-              <p className="text-xs text-slate-400 mt-1">We couldn't find any teaching profiles matching that name or selected filters.</p>
+              <h4 className="text-base font-bold text-slate-800 dark:text-white">{isOnlineCourses ? "No instructors found" : "No teachers found"}</h4>
+              <p className="text-xs text-slate-400 mt-1">We couldn't find any {isOnlineCourses ? "instructor" : "teaching"} profiles matching that name or selected filters.</p>
             </div>
           )}
         </div>
@@ -686,6 +692,7 @@ export default function TeachersClient({
           allClassrooms={classrooms}
           isLoading={isLoading}
           companyId={companyId}
+          isOnlineCourses={isOnlineCourses}
         />
       )}
     </div>

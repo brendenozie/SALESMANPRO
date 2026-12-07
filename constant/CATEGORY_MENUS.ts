@@ -4057,6 +4057,11 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
+            label: "Course Categories",
+            href: `/admin/${adminSlug}/categories`,
+            minTier: "Ghuba Starter",
+          },
+          {
             label: "Course Builder",
             href: `/admin/${adminSlug}/course-builder`,
             minTier: "Ghuba Starter",
@@ -4104,13 +4109,28 @@ export const getCategoryMenus = (
         icon: BanknotesIcon,
         subItems: [
           {
-            label: "Course Transactions",
-            href: `/admin/${adminSlug}/fee-transactions`,
+            label: "Payments & Revenue",
+            href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Course Orders",
+            href: `/admin/${adminSlug}/orders`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Invoices",
+            href: `/admin/${adminSlug}/invoices`,
             minTier: "Ghuba Starter",
           },
           {
             label: "Subscriptions",
             href: `/admin/${adminSlug}/subscriptions`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Coupons & Promotions",
+            href: `/admin/${adminSlug}/promotions`,
             minTier: "Ghuba Starter",
           },
           {
@@ -4124,6 +4144,11 @@ export const getCategoryMenus = (
         label: "Packages & Bundles",
         href: `/admin/${adminSlug}/packages`,
         icon: CubeIcon,
+      },
+      {
+        label: "Reviews & Ratings",
+        href: `/admin/${adminSlug}/reviews`,
+        icon: StarIcon,
       },
       {
         label: "AI Studio",
@@ -8085,23 +8110,78 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        // minTier removed: dashboard always accessible
-      }, // Overview of key metrics
+      },
       {
-        label: "Website Builder",
-        href: `/admin/${adminSlug}/website-builder`,
-        icon: GlobeAltIcon,
+        label: "Speaking Events",
+        href: `/admin/${adminSlug}/manage-events`,
+        icon: CalendarDaysIcon,
+      },
+      {
+        label: "Inquiries & Requests",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: MegaphoneIcon,
+      },
+      {
+        label: "Appointments",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Services & Topics",
+        href: `/admin/${adminSlug}/services`,
+        icon: MicrophoneIcon,
         minTier: "Ghuba Starter",
       },
       {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
+        label: "Packages & Bundles",
+        href: `/admin/${adminSlug}/packages`,
+        icon: CubeIcon,
+      },
+      {
+        label: "Proposals & Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+      },
+      {
+        label: "Invoices",
+        href: `/admin/${adminSlug}/invoices`,
+        icon: DocumentChartBarIcon,
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: CurrencyDollarIcon,
+      },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserCircleIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+        ],
+      },
+      {
+        label: "Reviews & Testimonials",
+        href: `/admin/${adminSlug}/reviews`,
+        icon: StarIcon,
       },
       {
         label: "Programs & Courses",
-        icon: BookOpenIcon, // Icon for a book or learning
+        icon: BookOpenIcon,
         subItems: [
           {
             label: "Categories",
@@ -8119,23 +8199,38 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
-            label: "blogs",
+            label: "Blogs",
             href: `/admin/${adminSlug}/blogs`,
             minTier: "Ghuba Starter",
           },
-          // { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
-          // { label: "Content Library", href: `/admin/${adminSlug}/content-library` },
-          // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
         ],
       },
       {
-        label: "Packages & Bundles",
-        href: `/admin/${adminSlug}/packages`,
-        icon: CubeIcon,
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Messaging",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Growth",
       },
       {
         label: "WhatsApp Engine",
-        // href: `/admin/${adminSlug}/whatsapp-inbox`,
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Pro",
         subItems: [
@@ -8176,10 +8271,10 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/email-settings`,
             minTier: "Ghuba Starter",
           },
-        {
-          label: "Email Usage & Billing",
-          href: `/admin/${adminSlug}/email-billing`,
-        },
+          {
+            label: "Email Usage & Billing",
+            href: `/admin/${adminSlug}/email-billing`,
+          },
         ],
       },
       {
@@ -8208,12 +8303,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Pro",
           },
         ],
-      },
-      {
-        label: "Gallery",
-        href: `/admin/${adminSlug}/gallery`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
       },
       {
         label: "Notifications",
@@ -8226,155 +8315,7 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/settings`,
         icon: Cog6ToothIcon,
         minTier: "Ghuba Starter",
-      }, // Icon for gear/settings
-      {
-        label: "Clients",
-        href: `/admin/${adminSlug}/consumers`,
-        icon: UserCircleIcon,
-        minTier: "Ghuba Growth",
       },
-      {
-        label: "Leads",
-        icon: UsersIcon,
-        subItems: [
-          {
-            label: "All Leads",
-            href: `/admin/${adminSlug}/salesleads`,
-            minTier: "Ghuba Growth",
-          },
-          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-          // {
-          //   label: "Lead Statuses",
-          //   href: `/admin/${adminSlug}/saasleadstatuses`,
-          // },
-        ],
-      },
-      {
-        label: "WhatsApp Engine",
-        // href: `/admin/${adminSlug}/whatsapp-inbox`,
-        icon: ChatBubbleLeftRightIcon,
-        minTier: "Ghuba Pro",
-        subItems: [
-          {
-            label: "Live Inbox",
-            href: `/admin/${adminSlug}/whatsapp-inbox`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Conversations & Logs",
-            href: `/admin/${adminSlug}/whatsapp-conversations`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Templates & Broadcasts",
-            href: `/admin/${adminSlug}/whatsapp-templates`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "AI Automation & Rules",
-            href: `/admin/${adminSlug}/whatsapp-settings`,
-            minTier: "Ghuba Pro",
-          },
-        ],
-      },
-      {
-        label: "Business Email",
-        icon: EnvelopeIcon,
-        minTier: "Ghuba Starter",
-        subItems: [
-          {
-            label: "Unified Inbox",
-            href: `/admin/${adminSlug}/email`,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Email Settings & Domains",
-            href: `/admin/${adminSlug}/email-settings`,
-            minTier: "Ghuba Starter",
-          },
-        {
-          label: "Email Usage & Billing",
-          href: `/admin/${adminSlug}/email-billing`,
-        },
-        ],
-      },
-      {
-        label: "AI Media Studio",
-        icon: SparklesIcon,
-        minTier: "Ghuba Pro",
-        subItems: [
-          {
-            label: "Image Generation",
-            href: `/admin/${adminSlug}/ai-images`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Video Generation",
-            href: `/admin/${adminSlug}/ai-videos`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Generated Library",
-            href: `/admin/${adminSlug}/ai-media-library`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Integration Settings",
-            href: `/admin/${adminSlug}/ai-settings`,
-            minTier: "Ghuba Pro",
-          },
-        ],
-      },
-      // {
-      //   label: "Clients",
-      //   icon: UsersIcon, // Icon for people/groups
-      //   subItems: [
-      //     { label: "Client List", href: `/admin/${adminSlug}/clients` },
-      //     // { label: "Leads/Prospects", href: `/admin/${adminSlug}/leads` },
-      //     // { label: "Client History", href: `/admin/${adminSlug}/client-history` },
-      //   ],
-      // },
-      {
-        label: "Messaging",
-        href: `/admin/${adminSlug}/messages`,
-        icon: ChatBubbleBottomCenterTextIcon,
-        minTier: "Ghuba Growth",
-      }, // Icon for chat/messages
-      {
-        label: "Appointments",
-        href: `/admin/${adminSlug}/appointments`,
-        icon: ClipboardDocumentListIcon,
-        // minTier removed: payments dashboard always accessible
-      },
-      {
-        label: "Payments",
-        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        icon: BanknotesIcon,
-        // minTier removed: payments dashboard always accessible
-      },
-      {
-        label: "Financial Hub",
-        href: `/admin/${adminSlug}/finance`,
-        icon: CurrencyDollarIcon,
-      },
-      {
-        label: "Reviews & Testimonials",
-        href: `/admin/${adminSlug}/reviews`,
-        icon: ChatBubbleBottomCenterTextIcon,
-      },
-      // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
-      // {
-      //   label: "Payments & Invoicing",
-      //   icon: CurrencyDollarIcon, // Icon for money/finance
-      //   subItems: [
-      //     { label: "Invoices", href: `/admin/${adminSlug}/invoices` },
-      //     { label: "Subscriptions", href: `/admin/${adminSlug}/subscriptions` },
-      //     { label: "Payment History", href: `/admin/${adminSlug}/payments` },
-      //   ],
-      // },
-      // { label: "Reports & Analytics", href: `/admin/${adminSlug}/analytics`, icon: ChartBarIcon }, // Icon for charts/graphs
     ]),
 
     // "Security Services":[

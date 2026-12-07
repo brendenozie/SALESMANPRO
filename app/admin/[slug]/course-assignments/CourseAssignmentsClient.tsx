@@ -231,20 +231,20 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
 
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-purple-50 to-pink-50 min-h-screen font-sans antialiased">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            <ClipboardDocumentListIcon className="h-10 w-10 text-pink-600" />
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+            <ClipboardDocumentListIcon className="h-10 w-10 text-pink-600 dark:text-pink-400" />
             Course Assignments Management
           </h1>
-          <p className="text-lg text-gray-600 mt-2 max-w-2xl">
+          <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
             Manage all assignments across all courses in your institution.
           </p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
@@ -273,39 +273,39 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <ClipboardDocumentListIcon className="h-8 w-8 text-blue-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full shadow-sm">
+            <ClipboardDocumentListIcon className="h-8 w-8 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Total Assignments</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalAssignments}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Total Assignments</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalAssignments}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <CalendarDaysIcon className="h-8 w-8 text-green-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-green-50 dark:bg-green-900/30 rounded-full shadow-sm">
+            <CalendarDaysIcon className="h-8 w-8 text-green-600 dark:text-green-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Upcoming Assignments</p>
-            <h2 className="text-3xl font-bold text-gray-800">{upcomingAssignments}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Upcoming Assignments</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{upcomingAssignments}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-red-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <ClockIcon className="h-8 w-8 text-red-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-red-50 dark:bg-red-900/30 rounded-full shadow-sm">
+            <ClockIcon className="h-8 w-8 text-red-600 dark:text-red-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Overdue Assignments (No Submissions)</p>
-            <h2 className="text-3xl font-bold text-gray-800">{overdueAssignments}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Overdue Assignments (No Submissions)</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{overdueAssignments}</h2>
           </div>
         </div>
       </div>
 
       {/* Assignments List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
             <ClipboardDocumentListIcon className="h-6 w-6 text-indigo-500" /> All Assignments
           </h3>
           <button
@@ -328,7 +328,7 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
               placeholder="Search by title, description, course, or instructor..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500
+              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             />
           </div>
@@ -336,7 +336,7 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
             <select
               value={filterCourse}
               onChange={(e) => setFilterCourse(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             >
               <option value="All">All Courses</option>
               {courses.map(course => (
@@ -348,7 +348,7 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
             <select
               value={filterAcademicLevel}
               onChange={(e) => setFilterAcademicLevel(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             >
               <option value="All">All Academic Levels</option>
               {academicLevels.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
@@ -359,24 +359,24 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
         </div>
 
         {/* Assignments Table */}
-        <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">Assignment Title</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Course & Level</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Max Grade</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Submissions</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider rounded-tl-lg">Assignment Title</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Course & Level</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Due Date</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Max Grade</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Submissions</th>
                 <th scope="col" className="relative px-6 py-3 rounded-tr-lg">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
               {filteredAssignments.length > 0 ? (
                 filteredAssignments.map((assignment) => (
-                  <tr key={assignment.id} className="hover:bg-gray-50 transition-colors duration-150">
+                  <tr key={assignment.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">{assignment.title}</div>
                       <div className="text-xs text-gray-500 truncate w-64">{assignment.description || 'No description.'}</div>

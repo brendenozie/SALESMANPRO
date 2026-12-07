@@ -3,6 +3,7 @@ import TeachersClient, { EducatorType, DepartmentOption, AcademicLevelOption } f
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { serverFetchJson } from "@/lib/api/serverFetch";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 export interface ClassroomOption {
   id: string;
@@ -32,6 +33,8 @@ export default async function TeachersManagementPage({ params }: PageProps) {
   }
 
   const companyId = company.id;
+  const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");
+  const isOnlineCourses = taxonomy.educationModel === "ONLINE_COURSES";
 
   try {
     const [educatorsRes, departmentsRes, levelsRes, classroomsRes] = await Promise.all([
@@ -65,6 +68,7 @@ export default async function TeachersManagementPage({ params }: PageProps) {
       allClassrooms={allClassrooms}
       companyId={companyId}
       apiBaseUrl="/api"
+      isOnlineCourses={isOnlineCourses}
     />
   );
 }

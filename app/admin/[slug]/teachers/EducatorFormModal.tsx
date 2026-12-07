@@ -26,6 +26,7 @@ interface EducatorFormModalProps {
   allClassrooms: ClassroomOption[];
   isLoading: boolean;
   companyId: string;
+  isOnlineCourses?: boolean;
 }
 
 const EducatorFormModal: React.FC<EducatorFormModalProps> = ({ 
@@ -37,7 +38,8 @@ const EducatorFormModal: React.FC<EducatorFormModalProps> = ({
   allAcademicLevels, 
   allClassrooms,
   isLoading, 
-  companyId 
+  companyId,
+  isOnlineCourses = false
 }) => {
   const [formData, setFormData] = useState({
     id: educatorData?.id || '',
@@ -134,7 +136,7 @@ const EducatorFormModal: React.FC<EducatorFormModalProps> = ({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const assignments = formData.academicLevelIds.flatMap(levelId => {
+    const assignments = formData.academicLevelIds.flatMap((levelId): { academicLevelId: string; classRoomId: string | null }[] => {
       const associatedRooms = formData.classroomIds.filter(roomId => {
         const room = allClassrooms.find(r => String(r.id) === String(roomId));
         const levelIdReference = room?.academicLevelId || room?.academicLevel?.id || (room as any)?.levelId;
@@ -175,37 +177,43 @@ const EducatorFormModal: React.FC<EducatorFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl relative max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-2">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-8 w-full max-w-2xl relative max-h-[90vh] overflow-y-auto">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
           <XMarkIcon className="h-6 w-6" />
         </button>
 
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 border-b pb-4">
-          {educatorData ? `Edit Teacher` : 'Add New Teacher'}
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6 border-b border-slate-200 dark:border-slate-800 pb-4">
+          {educatorData
+            ? isOnlineCourses
+              ? 'Edit Instructor'
+              : 'Edit Teacher'
+            : isOnlineCourses
+            ? 'Add New Instructor'
+            : 'Add New Teacher'}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-6">
         
           {/* Personal Information Section */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+            <h3 className="text-xl font-semibold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
               <UserCircleIcon className="h-6 w-6 text-indigo-500" /> Personal Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">Full Name <span className="text-red-500">*</span></label>
+                <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name <span className="text-red-500">*</span></label>
                 <input type="text" name="name" id="name" value={formData.name} onChange={handleChange} required
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
               </div>
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email Address <span className="text-red-500">*</span></label>
+                <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email Address <span className="text-red-500">*</span></label>
                 <input type="email" name="email" id="email" value={formData.email} onChange={handleChange} required
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
               </div>
               <div className="md:col-span-2">
-                <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">Bio</label>
+                <label htmlFor="bio" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Bio</label>
                 <textarea name="bio" id="bio" value={formData.bio} onChange={handleChange} rows={3}
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
+                  className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
               </div>
               <div className="md:col-span-2 flex items-center gap-4">
                 <div className="flex-shrink-0">
@@ -277,7 +285,8 @@ const EducatorFormModal: React.FC<EducatorFormModalProps> = ({
           </div>
 
           {/* Academic Tier Allocations */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
+          {!isOnlineCourses && (
+          <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
             <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <TagIcon className="h-6 w-6 text-purple-500" /> Matrix Assignments
             </h3>
@@ -341,8 +350,9 @@ const EducatorFormModal: React.FC<EducatorFormModalProps> = ({
               </div>
             </div>
           
-            <p className="mt-3 text-xs text-gray-500">Assign all levels and classrooms this educator balances. Unchecking a level automatically removes nested room filters.</p>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Assign all levels and classrooms this educator balances. Unchecking a level automatically removes nested room filters.</p>
           </div>
+          )}
 
           {/* Core Submit System Buttons */}
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">

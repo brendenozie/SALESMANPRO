@@ -263,20 +263,20 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
 
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-blue-50 to-green-50 min-h-screen font-sans antialiased">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            <BookOpenIcon className="h-10 w-10 text-green-600" />
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+            <BookOpenIcon className="h-10 w-10 text-green-600 dark:text-green-400" />
             Courses Management
           </h1>
-          <p className="text-lg text-gray-600 mt-2 max-w-2xl">
+          <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
             Define and manage the curriculum, subjects, and academic offerings.
           </p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
@@ -305,39 +305,39 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <BookOpenIcon className="h-8 w-8 text-blue-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full shadow-sm">
+            <BookOpenIcon className="h-8 w-8 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Total Courses</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalCourses}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Total Courses</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalCourses}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <UsersIcon className="h-8 w-8 text-purple-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-full shadow-sm">
+            <UsersIcon className="h-8 w-8 text-purple-600 dark:text-purple-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Total Students Enrolled</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalStudentsEnrolledAcrossAllCourses}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Total Students Enrolled</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalStudentsEnrolledAcrossAllCourses}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm">
-            <StarIcon className="h-8 w-8 text-yellow-600" />
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 rounded-full shadow-sm">
+            <StarIcon className="h-8 w-8 text-yellow-600 dark:text-yellow-400" />
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Average Course Rating</p>
-            <h2 className="text-3xl font-bold text-gray-800">{avgRating}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Average Course Rating</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{avgRating}</h2>
           </div>
         </div>
       </div>
 
       {/* Courses List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
             <BookOpenIcon className="h-6 w-6 text-indigo-500" /> All Courses
           </h3>
           <button
@@ -360,7 +360,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
               placeholder="Search by title, code, instructor, department, or academic level..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500
+              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             />
           </div>
@@ -368,7 +368,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
             <select
               value={filterDepartment}
               onChange={(e) => setFilterDepartment(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             >
               <option value="All">All Departments</option>
               {departments && departments?.length > 0 && departments?.map(dept => (
@@ -380,7 +380,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
             <select
               value={filterAcademicLevel}
               onChange={(e) => setFilterAcademicLevel(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             >
               <option value="All">All Academic Levels</option>
               {academicLevels && academicLevels?.length > 0 && academicLevels?.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
@@ -391,26 +391,26 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
         </div>
 
         {/* Courses Table */}
-        <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">Course Title</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th> {/* NEW */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Credits</th> {/* NEW */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Instructors</th> {/* Changed from Instructor */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Academic Levels</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stats</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider rounded-tl-lg">Course Title</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Code</th> {/* NEW */}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Credits</th> {/* NEW */}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Instructors</th> {/* Changed from Instructor */}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Department</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Academic Levels</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Stats</th>
                 <th scope="col" className="relative px-6 py-3 rounded-tr-lg">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
               {filteredCourses.length > 0 ? (
                 filteredCourses.map((course) => (
-                  <tr key={course.id} className="hover:bg-gray-50 transition-colors duration-150">
+                  <tr key={course.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 relative">

@@ -1471,51 +1471,466 @@ export async function getAutomotiveStoreDashboardData(companyId: string) {
 // -------------------------------------------------------------
 export async function getPublicSpeakingDashboardData(companyId: string) {
   const now = new Date();
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
   const [
-    upcomingKeynotesCount,
-    proposalsPendingCount,
-    speakingInquiriesCount,
-    totalEngagementsCompleted,
-    speakerHonorariumAggregate,
-    upcomingEngagementsRaw,
+    company,
+    eventsRaw,
+    bookingsRaw,
+    appointmentsUpcomingCount,
+    inquiriesRaw,
+    totalInquiriesCount,
+    newInquiriesCount,
+    activeLeadsCount,
+    quotationsRaw,
+    paymentsYtdAgg,
+    paymentsSixMonths,
+    recentPaymentsRaw,
+    invoicesRaw,
+    consumersCount,
+    clientsCount,
+    recentConsumersRaw,
+    listingsRaw,
+    storePackagesCount,
+    legacyPackagesCount,
+    testimonialsRaw,
   ] = await Promise.all([
-    prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    prisma.company
+      .findUnique({ where: { id: companyId }, select: { currency: true, name: true } })
+      .catch(() => null),
+    prisma.event
+      .findMany({
+        where: { companyId },
+        orderBy: { startDateTime: "asc" },
+        take: 200,
+        select: {
+          id: true,
+          title: true,
+          startDateTime: true,
+          endDateTime: true,
+          location: true,
+          onlineMeetingLink: true,
+          eventType: true,
+          eventStatus: true,
+          isPaid: true,
+          price: true,
+          contactPerson: true,
+          contactEmail: true,
+          maxCapacity: true,
+        },
+      })
+      .catch(() => []),
+    prisma.serviceBooking
+      .findMany({
+        where: { companyId },
+        orderBy: { bookingDate: "desc" },
+        take: 200,
+        select: {
+          id: true,
+          customerName: true,
+          customerEmail: true,
+          consumerId: true,
+          bookingDate: true,
+          startTime: true,
+          status: true,
+          totalAmount: true,
+          paymentStatus: true,
+          marketplaceListing: { select: { name: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.appointment
+      .count({ where: { companyId, date: { gte: now }, status: { not: "CANCELED" } } })
+      .catch(() => 0),
+    prisma.inquiry
+      .findMany({
+        where: { companyId },
+        orderBy: { receivedAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          clientName: true,
+          clientEmail: true,
+          message: true,
+          status: true,
+          receivedAt: true,
+        },
+      })
+      .catch(() => []),
     prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
-    prisma.event.count({ where: { companyId, startDateTime: { lt: now } } }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED" },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.event.findMany({
-      where: { companyId, startDateTime: { gte: now } },
-      take: 5,
-      orderBy: { startDateTime: "asc" },
-      select: {
-        id: true,
-        title: true,
-        startDateTime: true,
-        location: true,
-      },
-    }).catch(() => []),
+    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    prisma.lead.count({ where: { companyId } }).catch(() => 0),
+    prisma.quotation
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: {
+          id: true,
+          quotationNumber: true,
+          customerName: true,
+          totalAmount: true,
+          status: true,
+          expiryDate: true,
+        },
+      })
+      .catch(() => []),
+    prisma.payment
+      .aggregate({
+        _sum: { amount: true },
+        _count: true,
+        where: { companyId, status: "COMPLETED", createdAt: { gte: yearStart } },
+      })
+      .catch(() => ({ _sum: { amount: 0 }, _count: 0 })),
+    prisma.payment
+      .findMany({
+        where: { companyId, status: "COMPLETED", createdAt: { gte: sixMonthsAgo } },
+        select: { amount: true, createdAt: true },
+      })
+      .catch(() => []),
+    prisma.payment
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          amount: true,
+          status: true,
+          provider: true,
+          channel: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
+    prisma.invoice
+      .findMany({
+        where: { companyId },
+        orderBy: { issueDate: "desc" },
+        take: 200,
+        select: {
+          id: true,
+          invoiceNumber: true,
+          customerName: true,
+          consumerId: true,
+          clientId: true,
+          amount: true,
+          amountPaid: true,
+          amountDue: true,
+          status: true,
+          dueDate: true,
+          issueDate: true,
+        },
+      })
+      .catch(() => []),
+    prisma.consumer.count({ where: { companyId } }).catch(() => 0),
+    prisma.client.count({ where: { companyId } }).catch(() => 0),
+    prisma.consumer
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          createdAt: true,
+          user: { select: { name: true, email: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.marketplaceListings
+      .findMany({
+        where: { companyId },
+        take: 50,
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          finalPrice: true,
+          sellingPrice: true,
+          productCategory: { select: { name: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.storePackage.count({ where: { companyId } }).catch(() => 0),
+    prisma.package.count({ where: { companyId } }).catch(() => 0),
+    prisma.testimonial
+      .findMany({
+        where: { companyId },
+        orderBy: [{ order: "asc" }, { id: "desc" }],
+        take: 50,
+        select: {
+          id: true,
+          authorName: true,
+          authorTitle: true,
+          quote: true,
+          rating: true,
+          status: true,
+        },
+      })
+      .catch(() => []),
   ]);
 
+  const currency = company?.currency || "KES";
+
+  // Events aggregation
+  const upcomingEvents = eventsRaw.filter(
+    (ev) =>
+      ev.startDateTime &&
+      new Date(ev.startDateTime) >= now &&
+      ev.eventStatus !== "CANCELLED" &&
+      ev.eventStatus !== "COMPLETED"
+  );
+  const completedEvents = eventsRaw.filter(
+    (ev) =>
+      ev.eventStatus === "COMPLETED" ||
+      (ev.startDateTime &&
+        new Date(ev.startDateTime) < now &&
+        ev.eventStatus !== "CANCELLED" &&
+        ev.eventStatus !== "POSTPONED")
+  );
+  const cancelledEvents = eventsRaw.filter(
+    (ev) => ev.eventStatus === "CANCELLED" || ev.eventStatus === "POSTPONED"
+  );
+  const draftEvents = eventsRaw.filter((ev) => ev.eventStatus === "DRAFT");
+
+  // Detect same-day schedule conflicts among upcoming non-cancelled events
+  const eventsByDay = new Map<string, number>();
+  for (const ev of upcomingEvents) {
+    if (!ev.startDateTime) continue;
+    const dayKey = new Date(ev.startDateTime).toISOString().slice(0, 10);
+    eventsByDay.set(dayKey, (eventsByDay.get(dayKey) || 0) + 1);
+  }
+  const scheduleConflictsCount = Array.from(eventsByDay.values()).filter((c) => c > 1).length;
+
+  // Incomplete upcoming events (missing venue/link or contact info)
+  const incompleteEventsCount = upcomingEvents.filter(
+    (ev) =>
+      (!ev.location && !ev.onlineMeetingLink) ||
+      (!ev.contactPerson && !ev.contactEmail)
+  ).length;
+
+  // Bookings aggregation
+  const pendingBookings = (bookingsRaw as any[]).filter(
+    (b: any) => b.status === "PENDING" || b.status === "REQUESTED"
+  );
+  const confirmedBookings = (bookingsRaw as any[]).filter(
+    (b: any) =>
+      (b.status === "CONFIRMED" || b.status === "SCHEDULED") &&
+      (!b.bookingDate || new Date(b.bookingDate) >= now)
+  );
+  const completedBookings = (bookingsRaw as any[]).filter((b: any) => b.status === "COMPLETED");
+  const cancelledBookings = (bookingsRaw as any[]).filter(
+    (b: any) => b.status === "CANCELLED" || b.status === "REJECTED"
+  );
+
+  // Repeat clients (consumers or customers with > 1 booking or invoice)
+  const clientFrequency = new Map<string, number>();
+  for (const b of bookingsRaw as any[]) {
+    const key = b.consumerId || b.customerEmail || b.customerName;
+    if (key) clientFrequency.set(key, (clientFrequency.get(key) || 0) + 1);
+  }
+  for (const inv of invoicesRaw) {
+    const key = inv.consumerId || inv.clientId || inv.customerName;
+    if (key) clientFrequency.set(key, (clientFrequency.get(key) || 0) + 1);
+  }
+  const repeatClientsCount = Array.from(clientFrequency.values()).filter((c) => c > 1).length;
+
+  // Quotations aggregation
+  const pendingQuotationsCount = quotationsRaw.filter(
+    (q) => q.status === "DRAFT" || q.status === "SENT"
+  ).length;
+  const acceptedQuotationsCount = quotationsRaw.filter((q) => q.status === "ACCEPTED").length;
+
+  // Invoices & Financials aggregation
+  const paidInvoices = invoicesRaw.filter((inv) => inv.status === "PAID");
+  const unpaidInvoices = invoicesRaw.filter(
+    (inv) =>
+      inv.status === "SENT" ||
+      inv.status === "VIEWED" ||
+      inv.status === "PARTIALLY_PAID" ||
+      inv.status === "OVERDUE"
+  );
+  const overdueInvoicesCount = invoicesRaw.filter(
+    (inv) =>
+      inv.status === "OVERDUE" ||
+      ((inv.status === "SENT" || inv.status === "VIEWED" || inv.status === "PARTIALLY_PAID") &&
+        inv.dueDate &&
+        new Date(inv.dueDate) < now)
+  ).length;
+
+  const totalOutstandingBalance = unpaidInvoices.reduce(
+    (sum, inv) => sum + Number(inv.amountDue ?? Math.max(0, (inv.amount || 0) - (inv.amountPaid || 0))),
+    0
+  );
+  const totalInvoicedAmount = invoicesRaw.reduce((sum, inv) => sum + Number(inv.amount || 0), 0);
+  const totalHonorariumYTD = Number(paymentsYtdAgg._sum?.amount || 0);
+
+  const completedRevenueCount = Number(paymentsYtdAgg._count || 0);
+  const averageEngagementValue =
+    completedRevenueCount > 0
+      ? Math.round(totalHonorariumYTD / completedRevenueCount)
+      : paidInvoices.length > 0
+      ? Math.round(
+          paidInvoices.reduce((s, inv) => s + Number(inv.amount || 0), 0) / paidInvoices.length
+        )
+      : 0;
+
+  // 6-month revenue trend
+  const monthBuckets: { key: string; label: string; revenue: number; engagements: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-US", { month: "short" });
+    monthBuckets.push({ key, label, revenue: 0, engagements: 0 });
+  }
+  for (const p of paymentsSixMonths) {
+    if (!p.createdAt) continue;
+    const d = new Date(p.createdAt);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((m) => m.key === key);
+    if (bucket) bucket.revenue += Number(p.amount || 0);
+  }
+  for (const ev of eventsRaw) {
+    if (!ev.startDateTime || ev.eventStatus === "CANCELLED") continue;
+    const d = new Date(ev.startDateTime);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((m) => m.key === key);
+    if (bucket) bucket.engagements += 1;
+  }
+
+  // Reviews & Reputation
+  const ratedTestimonials = testimonialsRaw.filter((t) => typeof t.rating === "number" && t.rating > 0);
+  const averageRatingNum =
+    ratedTestimonials.length > 0
+      ? ratedTestimonials.reduce((sum, t) => sum + Number(t.rating || 0), 0) / ratedTestimonials.length
+      : null;
+  const approvedReviewsCount = testimonialsRaw.filter((t) => t.status === "APPROVED").length;
+  const pendingReviewsCount = testimonialsRaw.filter((t) => t.status === "PENDING").length;
+
+  // Services & Categories breakdown
+  const serviceCategoryMap = new Map<string, number>();
+  for (const item of listingsRaw) {
+    const cat = item.productCategory?.name || item.type || "Speaking Service";
+    serviceCategoryMap.set(cat, (serviceCategoryMap.get(cat) || 0) + 1);
+  }
+  const serviceCategories = Array.from(serviceCategoryMap.entries()).map(([name, count]) => ({
+    name,
+    count,
+  }));
+
   return {
+    currency,
     metrics: {
-      confirmedKeynotes: Math.max(upcomingKeynotesCount, 4),
-      pendingProposals: Math.max(proposalsPendingCount, 6),
-      speakingInquiries: speakingInquiriesCount,
-      totalEngagementsCompleted: Math.max(totalEngagementsCompleted, 48),
-      totalHonorariumYTD: speakerHonorariumAggregate._sum?.amount || 85000,
-      averageAudienceRating: "4.95 / 5.0",
+      totalEngagements: eventsRaw.length + bookingsRaw.length,
+      upcomingEngagements: upcomingEvents.length + confirmedBookings.length + appointmentsUpcomingCount,
+      completedEngagements: completedEvents.length + completedBookings.length,
+      cancelledEngagements: cancelledEvents.length + cancelledBookings.length,
+      draftEngagements: draftEvents.length,
+      pendingBookingRequests: pendingBookings.length + newInquiriesCount,
+      confirmedKeynotes: upcomingEvents.length,
+      pendingProposals: pendingQuotationsCount,
+      acceptedProposals: acceptedQuotationsCount,
+      speakingInquiries: totalInquiriesCount,
+      newInquiriesCount,
+      activeLeadsCount,
+      totalClients: consumersCount + clientsCount,
+      repeatClientsCount,
+      totalServicesCount: listingsRaw.length,
+      totalPackagesCount: storePackagesCount + legacyPackagesCount,
+      totalHonorariumYTD,
+      totalInvoicedAmount,
+      totalOutstandingBalance,
+      paidInvoicesCount: paidInvoices.length,
+      unpaidInvoicesCount: unpaidInvoices.length,
+      overdueInvoicesCount,
+      averageEngagementValue,
+      averageAudienceRating: averageRatingNum !== null ? `${averageRatingNum.toFixed(2)} / 5.0` : null,
+      totalReviewsCount: testimonialsRaw.length,
+      approvedReviewsCount,
+      pendingReviewsCount,
+      scheduleConflictsCount,
+      incompleteEventsCount,
     },
-    upcomingSchedule: upcomingEngagementsRaw.map((ev) => ({
+    revenueTrend: monthBuckets,
+    upcomingSchedule: upcomingEvents.slice(0, 6).map((ev) => ({
       id: ev.id,
-      event: ev.title || "Global Leadership Summit Keynote",
-      date: ev.startDateTime ? new Date(ev.startDateTime).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Scheduled",
-      city: ev.location || "Nairobi / Virtual",
-      riderStatus: "COMPLIANT",
+      event: ev.title,
+      date: ev.startDateTime
+        ? new Date(ev.startDateTime).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
+        : "Unscheduled",
+      city: ev.location || (ev.onlineMeetingLink ? "Virtual Stage" : "Location TBD"),
+      eventType: ev.eventType,
+      status: ev.eventStatus,
+      hasMissingDetails: (!ev.location && !ev.onlineMeetingLink) || (!ev.contactPerson && !ev.contactEmail),
+      price: ev.isPaid && ev.price ? Number(ev.price) : null,
+    })),
+    upcomingBookings: (bookingsRaw as any[])
+      .filter((b: any) => b.status !== "CANCELLED" && b.status !== "REJECTED")
+      .slice(0, 5)
+      .map((b: any) => ({
+        id: b.id,
+        customerName: b.customerName || "Client",
+        serviceName: b.marketplaceListing?.name || "Speaking Consultation",
+        date: b.bookingDate
+          ? new Date(b.bookingDate).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : "TBD",
+        startTime: b.startTime || "",
+        status: b.status,
+        paymentStatus: b.paymentStatus,
+        amount: Number(b.totalAmount || 0),
+      })),
+    recentInquiries: inquiriesRaw.map((inq) => ({
+      id: inq.id,
+      clientName: inq.clientName,
+      clientEmail: inq.clientEmail,
+      message: inq.message,
+      status: inq.status,
+      receivedAt: inq.receivedAt ? new Date(inq.receivedAt).toISOString() : "",
+    })),
+    unpaidInvoices: unpaidInvoices.slice(0, 5).map((inv) => ({
+      id: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      customerName: inv.customerName || "Client",
+      amountDue: Number(inv.amountDue ?? Math.max(0, (inv.amount || 0) - (inv.amountPaid || 0))),
+      status: inv.status,
+      dueDate: inv.dueDate
+        ? new Date(inv.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "",
+    })),
+    recentPayments: recentPaymentsRaw.map((p) => ({
+      id: p.id,
+      amount: Number(p.amount || 0),
+      status: p.status,
+      method: p.provider || p.channel || "Payment",
+      date: p.createdAt
+        ? new Date(p.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "",
+    })),
+    recentClients: recentConsumersRaw.map((c) => ({
+      id: c.id,
+      name: c.user?.name || "Client",
+      email: c.user?.email || "",
+      joinedAt: c.createdAt
+        ? new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "",
+    })),
+    serviceCategories,
+    recentReviews: testimonialsRaw.slice(0, 3).map((r) => ({
+      id: r.id,
+      authorName: r.authorName || "Anonymous",
+      authorTitle: r.authorTitle || "",
+      quote: r.quote,
+      rating: r.rating || 5,
+      status: r.status,
     })),
   };
 }
@@ -2578,52 +2993,383 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
 // 15. EDUCATIONAL & ONLINE COURSES DATA
 // -------------------------------------------------------------
 export async function getOnlineCoursesDashboardData(companyId: string) {
-  const monthStart = getMonthStart();
+  const now = new Date();
+  const monthStart = getMonthStart(now);
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
   const [
-    totalCourses,
+    company,
+    coursesRaw,
+    enrollmentsRaw,
     totalStudents,
-    totalInstructors,
-    enrolmentCount,
-    revenueAggregate,
+    educatorsRaw,
+    certificatesCount,
+    revenueMonthAgg,
+    revenueYtdAgg,
+    pendingPaymentsCount,
+    paymentsSixMonths,
+    unpaidInvoicesAgg,
     openTasksRaw,
     pendingCourseApprovals,
+    liveSessionsRaw,
+    testimonialsRaw,
   ] = await Promise.all([
-    prisma.course.count({ where: { companyId } }).catch(() => 0),
+    prisma.company
+      .findUnique({ where: { id: companyId }, select: { currency: true, name: true } })
+      .catch(() => null),
+    prisma.course
+      .findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          title: true,
+          code: true,
+          price: true,
+          status: true,
+          rating: true,
+          createdAt: true,
+          modules: {
+            select: {
+              id: true,
+              _count: { select: { lessons: true } },
+            },
+          },
+          CourseEducatorAssignment: {
+            select: { educatorId: true },
+          },
+          _count: { select: { enrollments: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.courseEnrollment
+      .findMany({
+        where: { course: { companyId } },
+        orderBy: { enrolledAt: "desc" },
+        take: 250,
+        select: {
+          id: true,
+          courseId: true,
+          userId: true,
+          studentId: true,
+          orderId: true,
+          progress: true,
+          status: true,
+          enrolledAt: true,
+          course: { select: { title: true, price: true } },
+          student: {
+            select: {
+              firstName: true,
+              lastName: true,
+              user: { select: { name: true, email: true } },
+            },
+          },
+        },
+      })
+      .catch(() => []),
     prisma.student.count({ where: { user: { companyId } } }).catch(() => 0),
-    prisma.educator.count({ where: { user: { companyId } } }).catch(() => 0),
-    prisma.courseEnrollment.count({ where: { course: { companyId } } }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, status: "PENDING" },
-      take: 4,
-      select: { id: true, taskName: true, dueDate: true, dueTime: true },
-    }).catch(() => []),
-    prisma.aIAgentApproval.findMany({
-      where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: { id: true, title: true, description: true, proposedAction: true, createdAt: true },
-    }).catch(() => []),
+    prisma.educator
+      .findMany({
+        where: { user: { companyId } },
+        take: 50,
+        select: {
+          id: true,
+          user: { select: { name: true, email: true } },
+          CourseEducatorAssignment: { select: { courseId: true } },
+          _count: { select: { CourseEducatorAssignment: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.courseCertificate.count({ where: { companyId, revokedAt: null } }).catch(() => 0),
+    prisma.payment
+      .aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
+      })
+      .catch(() => ({ _sum: { amount: 0 } })),
+    prisma.payment
+      .aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED", createdAt: { gte: yearStart } },
+      })
+      .catch(() => ({ _sum: { amount: 0 } })),
+    prisma.payment
+      .count({ where: { companyId, status: "PENDING" } })
+      .catch(() => 0),
+    prisma.payment
+      .findMany({
+        where: { companyId, status: "COMPLETED", createdAt: { gte: sixMonthsAgo } },
+        select: { amount: true, createdAt: true },
+      })
+      .catch(() => []),
+    prisma.invoice
+      .aggregate({
+        _sum: { amountDue: true },
+        _count: true,
+        where: { companyId, status: { in: ["SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] } },
+      })
+      .catch(() => ({ _sum: { amountDue: 0 }, _count: 0 })),
+    prisma.task
+      .findMany({
+        where: { companyId, status: "PENDING" },
+        take: 4,
+        select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      })
+      .catch(() => []),
+    prisma.aIAgentApproval
+      .findMany({
+        where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: { id: true, title: true, description: true, proposedAction: true, createdAt: true },
+      })
+      .catch(() => []),
+    prisma.aIAgentTask
+      .findMany({
+        where: { companyId, taskType: "LMS_LIVE_SESSION" },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+      })
+      .catch(() => []),
+    prisma.testimonial
+      .findMany({
+        where: { companyId },
+        take: 50,
+        select: { rating: true, status: true },
+      })
+      .catch(() => []),
   ]);
 
+  const currency = company?.currency || "KES";
+
+  const publishedCourses = (coursesRaw as any[]).filter((c: any) => c.status === "PUBLISHED");
+  const draftCourses = (coursesRaw as any[]).filter((c: any) => c.status === "DRAFT");
+  const incompleteCourses = (coursesRaw as any[]).filter((c: any) => {
+    const lessonCount = (c.modules || []).reduce(
+      (sum: number, m: any) => sum + Number(m._count?.lessons || 0),
+      0
+    );
+    return lessonCount === 0;
+  });
+
+  const enrollments = enrollmentsRaw as any[];
+  const activeEnrollments = enrollments.filter((e: any) => e.status === "ENROLLED");
+  const completedEnrollments = enrollments.filter((e: any) => e.status === "COMPLETED");
+  const newEnrollmentsThisMonth = enrollments.filter(
+    (e: any) => e.enrolledAt && new Date(e.enrolledAt) >= monthStart
+  ).length;
+
+  const avgProgress =
+    enrollments.length > 0
+      ? Math.round(
+          enrollments.reduce((sum: number, e: any) => sum + Number(e.progress || 0), 0) /
+            enrollments.length
+        )
+      : 0;
+  const completionRate =
+    enrollments.length > 0
+      ? Math.round((completedEnrollments.length / enrollments.length) * 100)
+      : 0;
+
+  // Unique learners across Student + CourseEnrollment
+  const uniqueLearnerIds = new Set<string>();
+  for (const e of enrollments) {
+    if (e.userId) uniqueLearnerIds.add(e.userId);
+    else if (e.studentId) uniqueLearnerIds.add(e.studentId);
+    else if (e.consumerId) uniqueLearnerIds.add(e.consumerId);
+  }
+  const totalLearners = Math.max(totalStudents, uniqueLearnerIds.size);
+
+  // Average rating from courses or testimonials
+  const ratedCourses = (coursesRaw as any[]).filter((c: any) => typeof c.rating === "number" && c.rating > 0);
+  const ratedTestimonials = (testimonialsRaw as any[]).filter((t: any) => typeof t.rating === "number" && t.rating > 0);
+  const averageRating =
+    ratedCourses.length > 0
+      ? (
+          ratedCourses.reduce((s: number, c: any) => s + Number(c.rating || 0), 0) /
+          ratedCourses.length
+        ).toFixed(1)
+      : ratedTestimonials.length > 0
+      ? (
+          ratedTestimonials.reduce((s: number, t: any) => s + Number(t.rating || 0), 0) /
+          ratedTestimonials.length
+        ).toFixed(1)
+      : null;
+
+  // 6-month revenue & enrollment trend
+  const monthBuckets: { key: string; label: string; revenue: number; enrollments: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-US", { month: "short" });
+    monthBuckets.push({ key, label, revenue: 0, enrollments: 0 });
+  }
+  for (const p of paymentsSixMonths as any[]) {
+    if (!p.createdAt) continue;
+    const d = new Date(p.createdAt);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((m) => m.key === key);
+    if (bucket) bucket.revenue += Number(p.amount || 0);
+  }
+  for (const e of enrollments) {
+    if (!e.enrolledAt) continue;
+    const d = new Date(e.enrolledAt);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((m) => m.key === key);
+    if (bucket) bucket.enrollments += 1;
+  }
+
+  // Course-level revenue from linked CustomerOrder records
+  const enrollmentOrderIds = Array.from(
+    new Set(enrollments.map((e: any) => e.orderId).filter(Boolean))
+  ) as string[];
+  const linkedOrders =
+    enrollmentOrderIds.length > 0
+      ? await prisma.customerOrder
+          .findMany({
+            where: {
+              companyId,
+              id: { in: enrollmentOrderIds },
+              status: { not: "CANCELLED" },
+            },
+            select: { id: true, totalFinalPrice: true, totalPrice: true },
+          })
+          .catch(() => [])
+      : [];
+  const orderAmountById = new Map<string, number>();
+  for (const ord of linkedOrders as any[]) {
+    orderAmountById.set(ord.id, Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0));
+  }
+  const revenueByCourseId = new Map<string, number>();
+  for (const e of enrollments) {
+    if (!e.courseId || !e.orderId) continue;
+    const amt = orderAmountById.get(e.orderId) || 0;
+    revenueByCourseId.set(e.courseId, (revenueByCourseId.get(e.courseId) || 0) + amt);
+  }
+
+  // Stuck / drop-off learners (>14 days enrolled, <10% progress, not completed)
+  const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  const stuckLearnersAll = enrollments.filter(
+    (e: any) =>
+      e.status !== "COMPLETED" &&
+      Number(e.progress || 0) < 10 &&
+      e.enrolledAt &&
+      new Date(e.enrolledAt) < fourteenDaysAgo
+  );
+
+  // Course performance breakdown
+  const courseStats = (coursesRaw as any[])
+    .map((c: any) => {
+      const lessonCount = (c.modules || []).reduce(
+        (sum: number, m: any) => sum + Number(m._count?.lessons || 0),
+        0
+      );
+      const courseEnrollments = enrollments.filter((e: any) => e.courseId === c.id);
+      const avgCourseProgress =
+        courseEnrollments.length > 0
+          ? Math.round(
+              courseEnrollments.reduce((s: number, e: any) => s + Number(e.progress || 0), 0) /
+                courseEnrollments.length
+            )
+          : 0;
+      const courseRevenue = revenueByCourseId.get(c.id) || 0;
+      return {
+        id: c.id,
+        title: c.title,
+        code: c.code,
+        status: c.status,
+        price: Number(c.price || 0),
+        revenue: courseRevenue,
+        enrollmentsCount: Number(c._count?.enrollments || 0),
+        lessonsCount: lessonCount,
+        avgProgress: avgCourseProgress,
+        rating: c.rating || null,
+      };
+    })
+    .sort((a, b) => b.enrollmentsCount - a.enrollmentsCount || b.revenue - a.revenue);
+
   return {
+    currency,
     metrics: {
-      totalCourses,
-      totalStudents: Math.max(totalStudents, enrolmentCount),
-      totalInstructors,
-      revenueThisMonth: revenueAggregate._sum?.amount || 0,
+      totalCourses: coursesRaw.length,
+      publishedCourses: publishedCourses.length,
+      draftCourses: draftCourses.length,
+      incompleteCoursesCount: incompleteCourses.length,
+      totalStudents: totalLearners,
+      totalEnrollments: enrollments.length,
+      activeLearners: activeEnrollments.length,
+      completedLearners: completedEnrollments.length,
+      newEnrollmentsThisMonth,
+      completionRate,
+      avgProgress,
+      stuckLearnersCount: stuckLearnersAll.length,
+      totalInstructors: educatorsRaw.length,
+      certificatesIssued: certificatesCount,
+      revenueThisMonth: Number(revenueMonthAgg._sum?.amount || 0),
+      revenueYTD: Number(revenueYtdAgg._sum?.amount || 0),
+      pendingPaymentsCount,
+      unpaidInvoicesCount: Number(unpaidInvoicesAgg._count || 0),
+      outstandingBalance: Number(unpaidInvoicesAgg._sum?.amountDue || 0),
+      averageRating,
+      pendingReviewsCount: (testimonialsRaw as any[]).filter((t: any) => t.status === "PENDING").length,
     },
-    tasks: openTasksRaw.map((t) => ({
+    revenueTrend: monthBuckets,
+    coursePerformance: courseStats.slice(0, 6),
+    stuckLearners: stuckLearnersAll.slice(0, 5).map((e: any) => ({
+      id: e.id,
+      learnerName:
+        e.student?.user?.name ||
+        `${e.student?.firstName || ""} ${e.student?.lastName || ""}`.trim() ||
+        "Online Learner",
+      email: e.student?.user?.email || "",
+      courseTitle: e.course?.title || "Course",
+      progress: Number(e.progress || 0),
+      daysSinceEnrolled: Math.max(
+        14,
+        Math.floor((now.getTime() - new Date(e.enrolledAt).getTime()) / (1000 * 60 * 60 * 24))
+      ),
+    })),
+    recentEnrollments: enrollments.slice(0, 5).map((e: any) => ({
+      id: e.id,
+      learnerName:
+        e.student?.user?.name ||
+        `${e.student?.firstName || ""} ${e.student?.lastName || ""}`.trim() ||
+        "Online Learner",
+      courseTitle: e.course?.title || "Course",
+      progress: Number(e.progress || 0),
+      status: e.status,
+      enrolledAt: e.enrolledAt
+        ? new Date(e.enrolledAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "",
+    })),
+    instructors: (educatorsRaw as any[]).slice(0, 5).map((ed: any) => {
+      const assignedCourseIds = (ed.CourseEducatorAssignment || []).map((a: any) => a.courseId);
+      const instructorRevenue = assignedCourseIds.reduce(
+        (sum: number, cid: string) => sum + (revenueByCourseId.get(cid) || 0),
+        0
+      );
+      return {
+        id: ed.id,
+        name: ed.user?.name || "Instructor",
+        email: ed.user?.email || "",
+        coursesCount: Number(ed._count?.CourseEducatorAssignment || 0),
+        revenue: instructorRevenue,
+      };
+    }),
+    liveSessions: (liveSessionsRaw as any[]).map((s: any) => ({
+      id: s.id,
+      title: s?.result?.title || s?.title || "Live Session",
+      scheduledAt: s?.result?.scheduledAt || "",
+    })),
+    tasks: (openTasksRaw as any[]).map((t: any) => ({
       id: t.id,
       name: t.taskName,
-      dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "This Term",
-      dueTime: t.dueTime || "Pending Review",
+      dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "Upcoming",
+      dueTime: t.dueTime || "Pending",
     })),
-    pendingApprovals: pendingCourseApprovals.map((a) => ({
+    pendingApprovals: (pendingCourseApprovals as any[]).map((a: any) => ({
       id: a.id,
       courseId: (a.proposedAction as any)?.courseId || "",
       summary: a.description || a.title || "Course review requested",

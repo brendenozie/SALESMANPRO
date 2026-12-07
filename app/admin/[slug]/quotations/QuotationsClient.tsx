@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ClipboardDocumentCheckIcon,
   PlusIcon,
@@ -41,6 +42,7 @@ export default function QuotationsClient({
   currency,
   companyName,
 }: Props) {
+  const searchParams = useSearchParams();
   const [quotations, setQuotations] = useState<any[]>([]);
   const [metrics, setMetrics] = useState({ totalQuoted: 0, totalAccepted: 0 });
   const [loading, setLoading] = useState(true);
@@ -127,6 +129,23 @@ export default function QuotationsClient({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConverting, setIsConverting] = useState(false);
+
+  useEffect(() => {
+    if (searchParams?.get("new") === "1") {
+      const clientName = searchParams.get("clientName") || "";
+      const clientEmail = searchParams.get("clientEmail") || "";
+      const itemName = searchParams.get("vehicleName") || "";
+      setForm((prev) => ({
+        ...prev,
+        customerName: clientName || prev.customerName,
+        customerEmail: clientEmail || prev.customerEmail,
+        items: itemName
+          ? [{ ...prev.items[0], description: itemName }]
+          : prev.items,
+      }));
+      setIsCreateModalOpen(true);
+    }
+  }, [searchParams]);
 
   const fetchQuotations = async () => {
     try {

@@ -82,6 +82,7 @@ interface StudentFormModalProps {
   allStudentLevelStatusOptions: StudentLevelStatusOption[];
   companyId: string;
   isLoading: boolean;
+  isOnlineCourses?: boolean;
 }
 
 const StudentFormModal: React.FC<StudentFormModalProps> = ({ 
@@ -94,7 +95,8 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
   allParents, 
   allAcademicLevels, 
   allClassRooms, 
-  allStudentLevelStatusOptions 
+  allStudentLevelStatusOptions,
+  isOnlineCourses = false
 }) => {
   
   const [formData, setFormData] = useState({
@@ -208,45 +210,55 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-8 py-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+        <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/40">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {initialData ? 'Edit Student Profile' : 'Register New Student'}
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+              {initialData
+                ? isOnlineCourses
+                  ? 'Edit Learner Profile'
+                  : 'Edit Student Profile'
+                : isOnlineCourses
+                ? 'Register New Learner'
+                : 'Register New Student'}
             </h2>
-            <p className="text-sm text-gray-500 mt-1">Fill in the details below to manage student information.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {isOnlineCourses
+                ? 'Fill in the details below to manage online learner information.'
+                : 'Fill in the details below to manage student information.'}
+            </p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-            <XMarkIcon className="h-6 w-6 text-gray-400" />
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors">
+            <XMarkIcon className="h-6 w-6 text-slate-400" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-8 space-y-8">
           {/* Section 1: Personal Info */}
           <section className="space-y-4">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <UserCircleIcon className="h-5 w-5 text-indigo-600" /> Personal Details
+            <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
+              <UserCircleIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" /> Personal Details
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">First Name *</label>
-                <input name="firstName" value={formData.firstName} onChange={handleChange} required className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">First Name *</label>
+                <input name="firstName" value={formData.firstName} onChange={handleChange} required className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Last Name *</label>
-                <input name="lastName" value={formData.lastName} onChange={handleChange} required className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Last Name *</label>
+                <input name="lastName" value={formData.lastName} onChange={handleChange} required className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Email Address <span className="text-gray-400 font-normal lowercase">(optional for primary/CBC learners)</span></label>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Email Address {!isOnlineCourses && <span className="text-slate-400 font-normal lowercase">(optional for primary/CBC learners)</span>}</label>
                 <div className="relative">
-                  <EnvelopeIcon className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="student@example.com (optional)" />
+                  <EnvelopeIcon className="absolute left-3 top-3 h-5 w-5 text-slate-400" />
+                  <input type="email" name="email" value={formData.email} onChange={handleChange} required={isOnlineCourses} className="w-full pl-10 pr-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="learner@example.com" />
                 </div>
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Bio / Notes</label>
-                <textarea name="bio" value={formData.bio} onChange={handleChange} rows={3} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none" placeholder="Additional information about the student..." />
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Bio / Notes</label>
+                <textarea name="bio" value={formData.bio} onChange={handleChange} rows={3} className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg outline-none" placeholder="Additional information..." />
               </div>
               <div className="md:col-span-2 flex items-center gap-4">
                 <div className="flex-shrink-0">
@@ -274,7 +286,8 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
           </section>
 
           {/* Section 2: Academic Info (Conditional) */}
-          <section className="space-y-4 bg-indigo-50/50 p-6 rounded-xl border border-indigo-100">
+          {!isOnlineCourses && (
+          <section className="space-y-4 bg-indigo-50/50 dark:bg-indigo-950/20 p-6 rounded-xl border border-indigo-100 dark:border-indigo-900/40">
             <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
               <AcademicCapIcon className="h-5 w-5 text-indigo-600" /> Academic Placement
             </h3>
@@ -327,34 +340,38 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
               </div>
             )}
           </section>
+          )}
 
           {/* Section 3: Contacts & Parent */}
           <section className="space-y-4">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <UserGroupIcon className="h-5 w-5 text-indigo-600" /> Contact & Guardian
+            <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
+              <UserGroupIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" /> {isOnlineCourses ? "Contact Information" : "Contact & Guardian"}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Phone Number</label>
-                <input name="phone" value={formData.phone} onChange={handleChange} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg" placeholder="+1..." />
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Phone Number</label>
+                <input name="phone" value={formData.phone} onChange={handleChange} className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg" placeholder="+1..." />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Assign Parent</label>
-                <select name="parentId" value={formData.parentId} onChange={handleChange} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg bg-white">
-                  <option value="">No Parent Assigned</option>
-                  {allParents.map(parent => (
-                    <option key={parent.id} value={parent.id}>{parent.name}</option>
-                  ))}
-                </select>
-              </div>
+              {!isOnlineCourses && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Assign Parent</label>
+                  <select name="parentId" value={formData.parentId} onChange={handleChange} className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg">
+                    <option value="">No Parent Assigned</option>
+                    {allParents.map(parent => (
+                      <option key={parent.id} value={parent.id}>{parent.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Home Address</label>
-                <textarea name="address" value={formData.address} onChange={handleChange} rows={2} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none" />
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Address</label>
+                <textarea name="address" value={formData.address} onChange={handleChange} rows={2} className="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg outline-none" />
               </div>
             </div>
-          </section>
-
+          </section>
+
           {/* Section 4: Ministry of Education & KNEC Compliance */}
+          {!isOnlineCourses && (
           <section className="space-y-4">
             <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
               <TagIcon className="h-5 w-5 text-indigo-600" /> Kenyan MoE & KNEC Identification
@@ -419,19 +436,20 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
               </div>
             </div>
           </section>
+          )}
         </form>
 
         {/* Footer */}
-        <div className="px-8 py-6 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="px-6 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+        <div className="px-8 py-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="px-6 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
             Cancel
           </button>
           <button 
             onClick={handleSubmit}
             disabled={isLoading}
-            className="px-8 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-lg shadow-lg shadow-indigo-200 hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
+            className="px-8 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-lg shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
           >
-            {isLoading ? 'Processing...' : initialData ? 'Update Student' : 'Create Student'}
+            {isLoading ? 'Processing...' : initialData ? (isOnlineCourses ? 'Update Learner' : 'Update Student') : (isOnlineCourses ? 'Create Learner' : 'Create Student')}
           </button>
         </div>
       </div>

@@ -39,9 +39,11 @@ export type Inquiry = {
 
 interface InquiriesClientProps {
   companyId: string;
+  verticalKey?: string;
 }
 
-export default function InquiriesClient({ companyId }: InquiriesClientProps) {
+export default function InquiriesClient({ companyId, verticalKey }: InquiriesClientProps) {
+  const isPublicSpeaking = verticalKey === "public-speaking";
   const params = useParams();
   const adminSlug = String(params?.slug || companyId);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
@@ -332,43 +334,64 @@ export default function InquiriesClient({ companyId }: InquiriesClientProps) {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-1">
-                          <Link
-                            href={`/admin/${adminSlug}/showings?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
-                            className="text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 p-2 rounded-lg transition-colors"
-                            title="Book Test Drive"
-                          >
-                            <CalendarDaysIcon className="h-5 w-5" />
-                          </Link>
-                          <Link
-                            href={`/admin/${adminSlug}/quotations?new=1&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
-                            className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 p-2 rounded-lg transition-colors"
-                            title="Create Quotation"
-                          >
-                            <DocumentTextIcon className="h-5 w-5" />
-                          </Link>
-                          <Link
-                            href={`/admin/${adminSlug}/offers?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
-                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 p-2 rounded-lg transition-colors"
-                            title="Reserve / Create Offer"
-                          >
-                            <CurrencyDollarIcon className="h-5 w-5" />
-                          </Link>
-                          <button
-                            onClick={() => {
-                              setConvertingInquiry(inquiry);
-                              setDeliveryForm({
-                                pickupAddress: '',
-                                deliveryAddress: '',
-                                packageDescription: inquiry.message || 'Logistics Consignment',
-                                weightKg: '5',
-                                serviceType: 'STANDARD',
-                              });
-                            }}
-                            className="text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-500/10 p-2 rounded-lg transition-colors"
-                            title="Convert to Delivery Dispatch"
-                          >
-                            <TruckIcon className="h-5 w-5" />
-                          </button>
+                          {isPublicSpeaking ? (
+                            <>
+                              <Link
+                                href={`/admin/${adminSlug}/manage-events?new=1&clientName=${encodeURIComponent(inquiry.clientName || '')}&clientEmail=${encodeURIComponent(inquiry.clientEmail || '')}`}
+                                className="text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 p-2 rounded-lg transition-colors"
+                                title="Convert to Speaking Event"
+                              >
+                                <CalendarDaysIcon className="h-5 w-5" />
+                              </Link>
+                              <Link
+                                href={`/admin/${adminSlug}/quotations?new=1&clientName=${encodeURIComponent(inquiry.clientName || '')}&clientEmail=${encodeURIComponent(inquiry.clientEmail || '')}`}
+                                className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 p-2 rounded-lg transition-colors"
+                                title="Create Proposal"
+                              >
+                                <DocumentTextIcon className="h-5 w-5" />
+                              </Link>
+                            </>
+                          ) : (
+                            <>
+                              <Link
+                                href={`/admin/${adminSlug}/showings?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                                className="text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 p-2 rounded-lg transition-colors"
+                                title="Book Test Drive"
+                              >
+                                <CalendarDaysIcon className="h-5 w-5" />
+                              </Link>
+                              <Link
+                                href={`/admin/${adminSlug}/quotations?new=1&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                                className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 p-2 rounded-lg transition-colors"
+                                title="Create Quotation"
+                              >
+                                <DocumentTextIcon className="h-5 w-5" />
+                              </Link>
+                              <Link
+                                href={`/admin/${adminSlug}/offers?new=1&vehicleId=${encodeURIComponent(inquiry.propertyId || '')}&vehicleName=${encodeURIComponent(inquiry.propertyName || '')}&clientName=${encodeURIComponent(inquiry.clientName || '')}`}
+                                className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 p-2 rounded-lg transition-colors"
+                                title="Reserve / Create Offer"
+                              >
+                                <CurrencyDollarIcon className="h-5 w-5" />
+                              </Link>
+                              <button
+                                onClick={() => {
+                                  setConvertingInquiry(inquiry);
+                                  setDeliveryForm({
+                                    pickupAddress: '',
+                                    deliveryAddress: '',
+                                    packageDescription: inquiry.message || 'Logistics Consignment',
+                                    weightKg: '5',
+                                    serviceType: 'STANDARD',
+                                  });
+                                }}
+                                className="text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-500/10 p-2 rounded-lg transition-colors"
+                                title="Convert to Delivery Dispatch"
+                              >
+                                <TruckIcon className="h-5 w-5" />
+                              </button>
+                            </>
+                          )}
                           <Link
                             href={`/admin/${adminSlug}/inquiries/${inquiry.id}`}
                             className="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 p-2 rounded-lg transition-colors"
@@ -410,38 +433,38 @@ export default function InquiriesClient({ companyId }: InquiriesClientProps) {
       {/* Convert to Delivery Modal */}
       {convertingInquiry && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-6">
-            <div className="flex justify-between items-center border-b pb-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-6">
+            <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-4">
               <div>
-                <h3 className="text-xl font-black text-slate-900 uppercase">Convert Inquiry to Delivery</h3>
-                <p className="text-xs text-slate-500">Dispatch order for {convertingInquiry.clientName}</p>
+                <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase">Convert Inquiry to Delivery</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Dispatch order for {convertingInquiry.clientName}</p>
               </div>
-              <button onClick={() => setConvertingInquiry(null)} className="p-2 text-slate-400 hover:text-slate-600">
+              <button onClick={() => setConvertingInquiry(null)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
 
             <form onSubmit={handleConvertToDelivery} className="space-y-4">
               <div>
-                <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Pickup Address *</label>
+                <label className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block mb-1">Pickup Address *</label>
                 <input
                   type="text"
                   required
                   value={deliveryForm.pickupAddress}
                   onChange={(e) => setDeliveryForm({ ...deliveryForm, pickupAddress: e.target.value })}
-                  className="w-full border rounded-xl px-3 py-2.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-cyan-500"
+                  className="w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-cyan-500"
                   placeholder="e.g. Warehouse 1, CBD"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Destination Address *</label>
+                <label className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block mb-1">Destination Address *</label>
                 <input
                   type="text"
                   required
                   value={deliveryForm.deliveryAddress}
                   onChange={(e) => setDeliveryForm({ ...deliveryForm, deliveryAddress: e.target.value })}
-                  className="w-full border rounded-xl px-3 py-2.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-cyan-500"
+                  className="w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-cyan-500"
                   placeholder="e.g. Client Office / Residence"
                 />
               </div>

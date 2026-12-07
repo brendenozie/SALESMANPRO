@@ -3,6 +3,7 @@ import StudentsClient, { StudentType, ParentOption, AcademicLevelOption, Student
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { serverFetchJson } from "@/lib/api/serverFetch";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -25,6 +26,8 @@ export default async function StudentsManagementPage({ params }: PageProps) {
   }
 
   const companyId = company.id;
+  const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");
+  const isOnlineCourses = taxonomy.educationModel === "ONLINE_COURSES";
 
   const allStudentLevelStatusOptions: StudentLevelStatusOption[] = [
     { value: 'JUNIOR', label: 'Junior' },
@@ -71,6 +74,7 @@ export default async function StudentsManagementPage({ params }: PageProps) {
       companyId={companyId}
       slug={slug}
       apiBaseUrl="/api"
+      isOnlineCourses={isOnlineCourses}
     />
   );
 }

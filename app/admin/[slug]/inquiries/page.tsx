@@ -2,6 +2,7 @@
 import React from 'react';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { resolveVerticalTaxonomy } from '@/lib/vertical-dashboard-resolver';
 import InquiriesClient from './InquiriesClient';
 
 interface PageProps {
@@ -22,5 +23,7 @@ export default async function InquiriesPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
 
-  return <InquiriesClient companyId={company.id} />;
+  const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || '');
+
+  return <InquiriesClient companyId={company.id} verticalKey={taxonomy.verticalKey} />;
 }

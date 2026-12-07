@@ -208,20 +208,20 @@ export default function MaterialsGlobalClient({
   const totalLinks = materials.filter(m => m.type === 'LINK').length;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen font-sans antialiased">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            <FolderOpenIcon className="h-10 w-10 text-blue-600" />
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+            <FolderOpenIcon className="h-10 w-10 text-blue-600 dark:text-blue-400" />
             Global Course Materials
           </h1>
-          <p className="text-lg text-gray-600 mt-2 max-w-2xl">
+          <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
             Manage all learning resources across all courses in your institution.
           </p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
@@ -250,40 +250,40 @@ export default function MaterialsGlobalClient({
 
       {/* Counter Dashboard Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm"><FolderOpenIcon className="h-8 w-8 text-blue-600" /></div>
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full shadow-sm"><FolderOpenIcon className="h-8 w-8 text-blue-600 dark:text-blue-400" /></div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Total Materials</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalMaterials}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Total Materials</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalMaterials}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm"><DocumentTextIcon className="h-8 w-8 text-green-600" /></div>
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-green-50 dark:bg-green-900/30 rounded-full shadow-sm"><DocumentTextIcon className="h-8 w-8 text-green-600 dark:text-green-400" /></div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Documents</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalDocuments}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Documents</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalDocuments}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm"><PlayCircleIcon className="h-8 w-8 text-purple-600" /></div>
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-full shadow-sm"><PlayCircleIcon className="h-8 w-8 text-purple-600 dark:text-purple-400" /></div>
           <div>
-            <p className="text-sm font-medium text-gray-600">Videos</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalVideos}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Videos</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalVideos}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50 flex items-center gap-4">
-          <div className="p-3 bg-white rounded-full shadow-sm"><LinkIcon className="h-8 w-8 text-yellow-600" /></div>
+        <div className="p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-4">
+          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 rounded-full shadow-sm"><LinkIcon className="h-8 w-8 text-yellow-600 dark:text-yellow-400" /></div>
           <div>
-            <p className="text-sm font-medium text-gray-600">External Links</p>
-            <h2 className="text-3xl font-bold text-gray-800">{totalLinks}</h2>
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">External Links</p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">{totalLinks}</h2>
           </div>
         </div>
       </div>
 
       {/* Workspace Management List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
             <FolderOpenIcon className="h-6 w-6 text-indigo-500" /> All Materials
           </h3>
           <button
@@ -305,14 +305,14 @@ export default function MaterialsGlobalClient({
               placeholder="Search by title, description, course, or uploader..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg bg-white placeholder-gray-500 text-base focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-base focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
           <div className="flex-shrink-0">
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm text-base focus:outline-none"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm text-base focus:outline-none"
             >
               <option value="All">All Types</option>
               {Object.keys(materialTypeIcons).map(type => (
@@ -347,22 +347,22 @@ export default function MaterialsGlobalClient({
         </div>
 
         {/* Dynamic Materials Data Table Node */}
-        <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">Material</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Course</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Uploader</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Added</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider rounded-tl-lg">Material</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Course</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Type</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Uploader</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Date Added</th>
                 <th scope="col" className="relative px-6 py-3 rounded-tr-lg"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
               {filteredMaterials.length > 0 ? (
                 filteredMaterials.map((material) => (
-                  <tr key={material.id} className="hover:bg-gray-50 transition-colors duration-150">
+                  <tr key={material.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 flex items-center justify-center rounded-lg bg-gray-100 text-gray-600">

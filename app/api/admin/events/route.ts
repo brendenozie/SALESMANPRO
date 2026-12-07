@@ -218,7 +218,15 @@ async function createEvent(request: Request, context: any) {
     contactPhone,
   } = body;
 
-  const companyId = rawCompanyId || context.companyId;
+  if (rawCompanyId && context.companyId && rawCompanyId !== context.companyId) {
+    return formatResponse(
+      false,
+      null,
+      "Forbidden: companyId does not match authorized tenant.",
+      403,
+    );
+  }
+  const companyId = context.companyId || rawCompanyId;
 
   // Basic validation
   if (!companyId || !title || !startDateTime) {
@@ -273,7 +281,7 @@ async function createEvent(request: Request, context: any) {
       if (existingOrganizer?.user?.id) {
         finalOrganizerUserId = existingOrganizer.user.id;
       } else {
-        const staffMember = await prisma.staff.findUnique({
+        const staffMember = await prisma.staffProfile.findUnique({
           where: { id: rawOrganizerId },
           select: { userId: true },
         });

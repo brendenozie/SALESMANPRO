@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CalendarIcon,
@@ -67,7 +68,7 @@ const modalVariants = {
 
 // --- Main AdminEvents Component ---
 export default function AdminEventsClient({ slug, allOrganizers, allEvents }: AdminEventsProps) {
-
+  const searchParams = useSearchParams();
   const [events, setEvents] = useState<IEvent[]>(allEvents || []);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -126,21 +127,37 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
     } finally {
       setIsLoading(false);
     }
-  }, [slug, searchTerm]);
+  }, [slug, searchTerm, statusFilter]);
+
+  // Open Create Event modal pre-filled when navigated from Inquiries (?new=1&clientName=...&clientEmail=...)
+  useEffect(() => {
+    if (searchParams?.get('new') === '1') {
+      const clientName = searchParams.get('clientName') || '';
+      const clientEmail = searchParams.get('clientEmail') || '';
+      setCurrentEvent({
+        title: clientName ? `Speaking Engagement — ${clientName}` : '',
+        contactPerson: clientName,
+        contactEmail: clientEmail,
+      } as Partial<IEvent> as IEvent);
+      setIsModalOpen(true);
+    }
+  }, [searchParams]);
 
   // Synchronize initial prop
   useEffect(() => {
-    if (allEvents && allEvents.length > 0 && events.length === 0 && !searchTerm) {
+    if (allEvents && allEvents.length > 0 && events.length === 0 && !searchTerm && !statusFilter) {
       setEvents(allEvents);
     }
   }, [allEvents]);
 
-  // Re-fetch when search term changes
+  // Re-fetch when search term or status filter changes
   useEffect(() => {
-    if (searchTerm) {
+    if (searchTerm || statusFilter) {
+      fetchEvents();
+    } else if (!allEvents || allEvents.length === 0) {
       fetchEvents();
     }
-  }, [searchTerm, fetchEvents]);
+  }, [searchTerm, statusFilter, fetchEvents]);
 
   // Clear messages after a few seconds
   useEffect(() => {

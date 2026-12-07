@@ -118,9 +118,42 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     }).catch(() => {});
   }
 
+  let issuedCertificate: any = null;
+  if (overallProgress >= 100 && totalLessons > 0) {
+    try {
+      const existingCert = await prisma.courseCertificate.findFirst({
+        where: { companyId, courseId, userId, revokedAt: null },
+      });
+      if (existingCert) {
+        issuedCertificate = existingCert;
+      } else {
+        const [courseRecord, userRecord] = await Promise.all([
+          prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
+          prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+        ]);
+        const certificateNo = `CERT-${courseId.slice(-4).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+        issuedCertificate = await prisma.courseCertificate.create({
+          data: {
+            certificateNo,
+            companyId,
+            courseId,
+            enrollmentId: enrollment?.id || null,
+            userId,
+            studentId: enrollment?.studentId || null,
+            recipientName: userRecord?.name || userRecord?.email || auth.user?.name || "Online Learner",
+            courseTitle: courseRecord?.title || "Online Course",
+            metadata: { autoIssued: true, completedLessons, totalLessons },
+          },
+        });
+      }
+    } catch {
+      // Do not fail lesson progress if certificate creation encounters a transient error
+    }
+  }
+
   return formatResponse(
     true,
-    { progress, overallProgress, completedLessons, totalLessons },
+    { progress, overallProgress, completedLessons, totalLessons, certificate: issuedCertificate },
     "Lesson progress recorded",
     200
   );

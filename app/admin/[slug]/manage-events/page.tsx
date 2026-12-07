@@ -1,117 +1,84 @@
-// app/admin/[slug]/inventory/page.tsx
-
 import React from "react";
 import AdminEventsClient from "./AdminEventsClient";
-import { IStoreCategory, IEvent } from "@/types/typings";
-import { cookies } from "next/headers";
-
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-
-type Tag = {
-  id: string;
-  name: string;
-  image: string;
-  status: string;
-};
-
-type Agent = {
-  id: string;
-  name: string;
-   email: string
-};
+import { IEvent } from "@/types/typings";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
 interface Props {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
 export type OrganizerOption = { id: string; name: string; email: string };
 
-/**
- * This is a **Server Component**. It fetches all the data
- * at request‐time (no caching, just like getServerSideProps),
- * then renders the Client Component below.
- */
-export default async function AdminInventoryPage({ params }: Props) {
-  const { slug }  = await params;
-  const cookiesHeader = (await cookies()).toString  ();
+export default async function AdminEventsPage({ params }: Props) {
+  const { slug } = await params;
+  const session = await getAuthSession();
 
-  let categoriesData: IStoreCategory[] = [];
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div>Company not found</div>;
+  }
+
+  const companyId = company.id;
+
   let allEvents: IEvent[] = [];
-  let allOrganizers: Agent[] = [];
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  let allOrganizers: OrganizerOption[] = [];
 
   try {
-    // Fetch all products for this company
-   
-    // Fetch all categories for this company
-    const categoriesRes = await fetch(`${apiBaseUrl}/admin/get-store-categories?companyId=${encodeURIComponent(companyId )}`,
-      { next: { revalidate: 60 }, headers: { cookie: cookiesHeader } }
-    );
+    const [eventsRaw, staffRaw] = await Promise.all([
+      prisma.event.findMany({
+        where: { companyId },
+        orderBy: { startDateTime: "asc" },
+        take: 100,
+        include: {
+          organizer: { select: { id: true, name: true, email: true } },
+          tickets: true,
+        },
+      }),
+      prisma.staffProfile.findMany({
+        where: { companyId, employmentStatus: "ACTIVE" },
+        select: { user: { select: { id: true, name: true, email: true } } },
+      }),
+    ]);
 
-    if (categoriesRes.ok) {
-      let categoriesJson = await categoriesRes.json();
-      // console.log("Fetched categories:", categoriesJson);
-      categoriesData = categoriesJson.data.results as IStoreCategory[];
-    }
+    allEvents = eventsRaw.map((event) => ({
+      id: event.id,
+      title: event.title,
+      summary: event.summary || "",
+      description: event.description || "",
+      startDateTime: event.startDateTime.toISOString(),
+      endDateTime: event.endDateTime ? event.endDateTime.toISOString() : undefined,
+      location: event.location || "",
+      onlineMeetingLink: event.onlineMeetingLink || "",
+      imageUrl: event.imageUrl || "",
+      videoUrl: event.videoUrl || "",
+      eventType: event.eventType as any,
+      eventStatus: event.eventStatus as any,
+      audience: event.audience as any,
+      organizerId: event.organizerId || undefined,
+      companyId: event.companyId || companyId,
+      isRegistrationRequired: event.isRegistrationRequired,
+      maxCapacity: event.maxCapacity || undefined,
+      isPaid: event.isPaid,
+      price: event.price || undefined,
+      contactPerson: event.contactPerson || "",
+      contactEmail: event.contactEmail || "",
+      contactPhone: event.contactPhone || "",
+      tickets: event.tickets as any,
+    })) as unknown as IEvent[];
 
-    // Fetch all agents for this company
-    const allOrganizersRes = await fetch(
-      `${apiBaseUrl}/admin/agents?companyId=${encodeURIComponent(companyId)}`,
-      { next: { revalidate: 60 }, headers: { cookie: cookiesHeader } }
-    );
-    if (allOrganizersRes.ok) {
-      let organizersJson = await allOrganizersRes.json();
-      allOrganizers = organizersJson.data as Agent[];
-    }
-
-
-    const eventsRes = await fetch(`${apiBaseUrl}/admin/events?companyId=${encodeURIComponent(companyId)}`, { // Assuming /api/users endpoint
-      next: { revalidate: 60 },
-      headers: { cookie: cookiesHeader }
-    });
-
-    if (eventsRes.ok) {
-      let eventsJson = await eventsRes.json();
-      console.log("Fetched events:", eventsJson);
-      allEvents = eventsJson.data as IEvent[];
-    
-    }else {
-      const errorData = await eventsRes.json();
-      throw new Error(errorData.message || `HTTP error! status: ${eventsRes.status}`);
-    }
-
-    // Sanity check: ensure arrays
-   
-    // if (!Array.isArray(categoriesData)) {
-    //   throw new Error("Categories API response is not an array.");
-    // }
-    // if (!Array.isArray(allOrganizers)) {
-    //   throw new Error("Agents API response is not an array.");
-    // }
-    // if (!Array.isArray(allEvents)) {
-    //   throw new Error("Events API response is not an array.");
-    // }
-
-  } catch (err: any) {
-    // console.error("AdminInventoryPage-fetch error:", err.message);
-    // We simply proceed with empty arrays if something fails.
+    allOrganizers = staffRaw
+      .filter((s) => s.user)
+      .map((s) => ({
+        id: s.user!.id,
+        name: s.user!.name || "Staff",
+        email: s.user!.email || "",
+      }));
+  } catch (err) {
+    console.error("AdminEventsPage load error:", err);
   }
 
   return (
