@@ -27,6 +27,7 @@ import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconc
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
 import { runFinanceLegalReminderSweep } from "../lib/finance/reminderWorker";
 import { runPropertyRentAutomationSweep } from "../lib/properties/rentAutomationWorker";
+import { runLmsInactivityNudgeJob } from "../lib/lms/inactivityNudgeService";
 import prisma from "../server/db/prismadb";
 import redisConnection, { isRedisAvailable } from "../lib/redis";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
@@ -40,6 +41,7 @@ const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const AUTOMOTIVE_RETENTION_INTERVAL_MS = 24 * 60 * 60_000; // Daily 90-day service reminder sweep
+const LMS_INACTIVITY_NUDGE_INTERVAL_MS = 24 * 60 * 60_000; // Daily 7d/14d learner inactivity nudge sweep
 const PACKAGE_RENEWAL_CRON_HOUR_UTC = Math.max(
   0,
   Math.min(23, parseInt(process.env.PACKAGE_RENEWAL_CRON_HOUR_UTC || "2", 10) || 2)
@@ -61,6 +63,7 @@ let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
 let lastFinanceLegalReminderAt = 0;
 let lastPropertyRentAutomationAt = 0;
+let lastLmsInactivityNudgeAt = 0;
 let lastPackageRenewalDateKey = "";
 
 async function runWithLock(
@@ -283,6 +286,25 @@ async function runTick(): Promise<void> {
         ) {
           console.log(
             `[CronWorker] PropertyRentAutomation: leases=${res.leasesScanned}, generated=${res.invoicesGenerated}, expiring=${res.leasesFlaggedExpiring}, overdue=${res.invoicesMarkedOverdue}, reminders=${res.remindersSent}, errors=${res.errors.length}`
+          );
+        }
+      }
+    );
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastLmsInactivityNudgeAt >= LMS_INACTIVITY_NUDGE_INTERVAL_MS) {
+    lastLmsInactivityNudgeAt = now;
+    await runWithLock(
+      "cron:lms_inactivity_nudge",
+      600,
+      "LmsInactivityNudge",
+      async () => {
+        const res = await runLmsInactivityNudgeJob({});
+        if (res.scanned > 0 || res.nudged > 0) {
+          console.log(
+            `[CronWorker] LmsInactivityNudge: companies=${res.companiesChecked}, scanned=${res.scanned}, nudged=${res.nudged}, skipped=${res.skippedExisting}`
           );
         }
       }

@@ -4,7 +4,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -24,10 +24,16 @@ export const POST = withApiHandler(
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
     const { action, notes } = body;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
 
-    if (!companyId || !courseId || !action) {
-      return formatResponse(false, null, "companyId, courseId, and action are required", 400);
+    const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+    if (!scope.authorized || !scope.companyId) {
+      return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+    }
+    const companyId = scope.companyId;
+
+    if (!courseId || !action) {
+      return formatResponse(false, null, "courseId and action are required", 400);
     }
 
     try {

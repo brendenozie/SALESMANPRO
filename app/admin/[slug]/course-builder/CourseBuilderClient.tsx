@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import Hls from "hls.js";
 import {
   ArchiveBoxIcon,
   PlusCircleIcon,
@@ -11,8 +12,12 @@ import {
   ClipboardDocumentIcon,
   ArrowDownTrayIcon,
   GlobeAltIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  ClockIcon,
 } from "@heroicons/react/24/outline";
 import LessonActivityAuthoringEditor from "@/components/learning/LessonActivityAuthoringEditor";
+import MediaUploadGateway, { UploadedMediaItem } from "@/components/media/MediaUploadGateway";
 import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
 
 export interface BuilderLesson {
@@ -24,6 +29,8 @@ export interface BuilderLesson {
   type: "Video" | "Text" | "Quiz" | "Download";
   duration: string;
   order?: number;
+  dripDays?: number;
+  objectives?: string[];
   isFreePreview?: boolean;
   isPublished?: boolean;
   activities?: LearningActivityDefinition[];
@@ -85,7 +92,7 @@ export default function CourseBuilderClient({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [newCourseTitle, setNewCourseTitle] = useState("");
   const [newModuleTitle, setNewModuleTitle] = useState("");
-  const [newLessonTitle, setNewLessonTitle] = useState("");
+  const [newLessonTitles, setNewLessonTitles] = useState<Record<string, string>>({});
   const [aiOutlineTopic, setAiOutlineTopic] = useState("");
   const [aiOutlineDraft, setAiOutlineDraft] = useState<string | null>(null);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -160,6 +167,19 @@ export default function CourseBuilderClient({
     }
     return { selectedModule: undefined, selectedLesson: undefined };
   }, [course, selectedLessonId]);
+
+  useEffect(() => {
+    const videoEl = videoPreviewRef.current;
+    const src = selectedLesson?.videoUrl?.trim();
+    if (!videoEl || !src) return;
+    if (src.endsWith(".m3u8") && Hls.isSupported()) {
+      const hls = new Hls();
+      hls.loadSource(src);
+      hls.attachMedia(videoEl);
+      return () => hls.destroy();
+    }
+    videoEl.src = src;
+  }, [selectedLesson?.videoUrl]);
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,7 +266,8 @@ export default function CourseBuilderClient({
   };
 
   const handleAddLesson = async (moduleId: string) => {
-    if (!course || !newLessonTitle.trim()) return;
+    const lessonTitle = (newLessonTitles[moduleId] || "").trim();
+    if (!course || !lessonTitle) return;
     setSaving(true);
     setStatusMessage(null);
     try {
@@ -256,7 +277,7 @@ export default function CourseBuilderClient({
         body: JSON.stringify({
           moduleId,
           companyId,
-          title: newLessonTitle.trim(),
+          title: lessonTitle,
           duration: 10,
         }),
       });
@@ -269,6 +290,8 @@ export default function CourseBuilderClient({
         content: json.data.content || "",
         videoUrl: json.data.videoUrl || "",
         duration: json.data.duration ? `${json.data.duration} min` : "10 min",
+        isFreePreview: Boolean(json.data.isFreePreview),
+        isPublished: Boolean(json.data.isPublished),
         type: json.data.videoUrl ? "Video" : "Text",
       };
       setCourses((prev) =>
@@ -284,7 +307,7 @@ export default function CourseBuilderClient({
         )
       );
       setSelectedLessonId(createdLesson.id);
-      setNewLessonTitle("");
+      setNewLessonTitles((prev) => ({ ...prev, [moduleId]: "" }));
       setStatusMessage("Lesson created.");
     } catch (err: any) {
       setStatusMessage(err.message || "Error adding lesson");
@@ -295,6 +318,7 @@ export default function CourseBuilderClient({
 
   const handleDeleteModule = async (moduleId: string) => {
     if (!course) return;
+    if (!confirm("Delete this module and all its lessons? This cannot be undone.")) return;
     setSaving(true);
     try {
       const res = await fetch(
@@ -316,12 +340,54 @@ export default function CourseBuilderClient({
     }
   };
 
+  const handleDeleteLesson = async (lessonId: string) => {
+    if (!course) return;
+    if (!confirm("Delete this lesson? This cannot be undone.")) return;
+    setSaving(true);
+    try {
+      const res = await fetch(
+        `/api/admin/course-lessons/${lessonId}?companyId=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to delete lesson");
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === course.id
+            ? {
+                ...c,
+                modules: c.modules.map((m) => ({
+                  ...m,
+                  lessons: m.lessons.filter((l) => l.id !== lessonId),
+                })),
+              }
+            : c
+        )
+      );
+      if (selectedLessonId === lessonId) {
+        setSelectedLessonId(null);
+      }
+      setStatusMessage("Lesson deleted.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error deleting lesson");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
+  const [draggedModuleId, setDraggedModuleId] = useState<string | null>(null);
+  const [draggedLesson, setDraggedLesson] = useState<{ moduleId: string; lessonId: string } | null>(null);
+
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!course || !selectedLesson) return;
     setSaving(true);
     try {
       const numericDuration = parseFloat(selectedLesson.duration) || 10;
+      const cleanObjectives = (selectedLesson.objectives || []).filter((o) => !o.startsWith("__dripDays:"));
+      const dripDays = Math.max(0, Number(selectedLesson.dripDays || 0));
+      const objectivesPayload = dripDays > 0 ? [`__dripDays:${dripDays}`, ...cleanObjectives] : cleanObjectives;
       const res = await fetch(`/api/admin/course-lessons/${selectedLesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -334,6 +400,7 @@ export default function CourseBuilderClient({
           duration: numericDuration,
           isPublished: selectedLesson.isPublished,
           isFreePreview: selectedLesson.isFreePreview,
+          objectives: objectivesPayload,
           activities: Array.isArray(selectedLesson.activities) ? selectedLesson.activities : [],
         }),
       });
@@ -344,6 +411,76 @@ export default function CourseBuilderClient({
       setStatusMessage(err.message || "Error saving lesson");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const reorderModules = async (fromId: string, toId: string) => {
+    if (!course || fromId === toId) return;
+    const list = [...course.modules];
+    const fromIdx = list.findIndex((m) => m.id === fromId);
+    const toIdx = list.findIndex((m) => m.id === toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    const reindexed = list.map((m, i) => ({ ...m, order: i + 1 }));
+    setCourses((prev) => prev.map((c) => (c.id === course.id ? { ...c, modules: reindexed } : c)));
+    await Promise.all(
+      reindexed.map((m) =>
+        fetch(`/api/admin/course-modules/${m.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyId, order: m.order }),
+        }).catch(() => null)
+      )
+    );
+    setStatusMessage("Module order saved.");
+  };
+
+  const reorderLessons = async (moduleId: string, fromId: string, toId: string) => {
+    if (!course || fromId === toId) return;
+    const mod = course.modules.find((m) => m.id === moduleId);
+    if (!mod) return;
+    const list = [...mod.lessons];
+    const fromIdx = list.findIndex((l) => l.id === fromId);
+    const toIdx = list.findIndex((l) => l.id === toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    const reindexed = list.map((l, i) => ({ ...l, order: i + 1 }));
+    setCourses((prev) =>
+      prev.map((c) =>
+        c.id === course.id
+          ? { ...c, modules: c.modules.map((m) => (m.id === moduleId ? { ...m, lessons: reindexed } : m)) }
+          : c
+      )
+    );
+    await Promise.all(
+      reindexed.map((l) =>
+        fetch(`/api/admin/course-lessons/${l.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyId, order: l.order }),
+        }).catch(() => null)
+      )
+    );
+    setStatusMessage("Lesson order saved.");
+  };
+
+  const handleVideoUploaded = (uploaded: UploadedMediaItem[]) => {
+    const done = uploaded.find((u) => u.status === "completed" && u.url);
+    if (done?.url) {
+      updateSelectedLessonField({ videoUrl: done.url, type: "Video" });
+      setStatusMessage(`Video "${done.fileName}" uploaded and attached.`);
+    }
+  };
+
+  const handleResourceUploaded = (uploaded: UploadedMediaItem[]) => {
+    const done = uploaded.filter((u) => u.status === "completed" && u.url);
+    if (done.length > 0 && selectedLesson) {
+      const links = done.map((d) => `\n- [${d.fileName}](${d.url})`).join("");
+      const nextContent = `${selectedLesson.content || ""}${links}`.trim();
+      updateSelectedLessonField({ content: nextContent });
+      setStatusMessage(`${done.length} resource file(s) attached to lesson notes.`);
     }
   };
 
@@ -616,22 +753,54 @@ export default function CourseBuilderClient({
                 </form>
 
                 <div className="space-y-3">
-                  {course.modules.map((mod) => (
+                  {course.modules.map((mod, mIdx) => (
                     <div
                       key={mod.id}
-                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2"
+                      draggable
+                      onDragStart={() => setDraggedModuleId(mod.id)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (draggedModuleId && draggedModuleId !== mod.id) {
+                          reorderModules(draggedModuleId, mod.id);
+                        }
+                        setDraggedModuleId(null);
+                      }}
+                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 cursor-grab active:cursor-grabbing"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate">
                           {mod.title}
                         </span>
-                        <button
-                          onClick={() => handleDeleteModule(mod.id)}
-                          className="text-red-500 hover:text-red-600 p-1"
-                          title="Delete module"
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {mIdx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => reorderModules(mod.id, course.modules[mIdx - 1].id)}
+                              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                              title="Move module up"
+                            >
+                              <ArrowUpIcon className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {mIdx < course.modules.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => reorderModules(mod.id, course.modules[mIdx + 1].id)}
+                              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                              title="Move module down"
+                            >
+                              <ArrowDownIcon className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteModule(mod.id)}
+                            className="text-red-500 hover:text-red-600 p-1"
+                            title="Delete module"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-1">
@@ -641,6 +810,20 @@ export default function CourseBuilderClient({
                           return (
                             <button
                               key={lesson.id}
+                              type="button"
+                              draggable
+                              onDragStart={(e) => {
+                                e.stopPropagation();
+                                setDraggedLesson({ moduleId: mod.id, lessonId: lesson.id });
+                              }}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.stopPropagation();
+                                if (draggedLesson && draggedLesson.moduleId === mod.id && draggedLesson.lessonId !== lesson.id) {
+                                  reorderLessons(mod.id, draggedLesson.lessonId, lesson.id);
+                                }
+                                setDraggedLesson(null);
+                              }}
                               onClick={() => setSelectedLessonId(lesson.id)}
                               className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${isSelected
                                   ? "bg-purple-100 text-purple-900 dark:bg-purple-900/40 dark:text-purple-200 font-semibold"
@@ -650,6 +833,11 @@ export default function CourseBuilderClient({
                               <span className="flex items-center gap-1.5 truncate">
                                 <Icon className="w-3.5 h-3.5 shrink-0" />
                                 <span className="truncate">{lesson.title}</span>
+                                {(lesson.dripDays || 0) > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold">
+                                    Day {lesson.dripDays}
+                                  </span>
+                                )}
                               </span>
                               <span className="text-[10px] opacity-70">{lesson.duration}</span>
                             </button>
@@ -660,8 +848,8 @@ export default function CourseBuilderClient({
                       <div className="flex gap-1.5 pt-1">
                         <input
                           type="text"
-                          value={newLessonTitle}
-                          onChange={(e) => setNewLessonTitle(e.target.value)}
+                          value={newLessonTitles[mod.id] || ""}
+                          onChange={(e) => setNewLessonTitles((prev) => ({ ...prev, [mod.id]: e.target.value }))}
                           placeholder="New lesson title..."
                           className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
                         />
@@ -693,13 +881,44 @@ export default function CourseBuilderClient({
                       Edit Lesson
                     </h2>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold"
-                  >
-                    {saving ? "Saving..." : "Save Lesson"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteLesson(selectedLesson.id)}
+                      disabled={saving}
+                      className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold"
+                    >
+                      {saving ? "Saving..." : "Save Lesson"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedLesson.isPublished)}
+                      onChange={(e) => updateSelectedLessonField({ isPublished: e.target.checked })}
+                      className="rounded border-slate-300 dark:border-slate-700"
+                    />
+                    Published to learners
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedLesson.isFreePreview)}
+                      onChange={(e) => updateSelectedLessonField({ isFreePreview: e.target.checked })}
+                      className="rounded border-slate-300 dark:border-slate-700"
+                    />
+                    Free preview lesson
+                  </label>
                 </div>
 
                 <div>
@@ -712,10 +931,10 @@ export default function CourseBuilderClient({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">
-                      Video URL
+                      Video URL (MP4 / HLS .m3u8)
                     </label>
                     <input
                       type="url"
@@ -734,6 +953,57 @@ export default function CourseBuilderClient({
                       value={selectedLesson.duration}
                       onChange={(e) => updateSelectedLessonField({ duration: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 mb-1 flex items-center gap-1">
+                      <ClockIcon className="w-3.5 h-3.5" /> Drip Unlock (Days)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={selectedLesson.dripDays || 0}
+                      onChange={(e) => updateSelectedLessonField({ dripDays: Math.max(0, Number(e.target.value) || 0) })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                    />
+                  </div>
+                </div>
+
+                {selectedLesson.videoUrl && (
+                  <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black">
+                    <video
+                      ref={videoPreviewRef}
+                      controls
+                      className="w-full max-h-56"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-2">
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Upload Lesson Video (S3 / CDN)
+                    </p>
+                    <MediaUploadGateway
+                      companyId={companyId}
+                      mediaType="video"
+                      accept="video/*"
+                      multiple={false}
+                      maxFiles={1}
+                      onMediaChanged={handleVideoUploaded}
+                    />
+                  </div>
+                  <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-2">
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Upload Downloadable PDF / Workbook
+                    </p>
+                    <MediaUploadGateway
+                      companyId={companyId}
+                      mediaType="book"
+                      accept=".pdf,.doc,.docx,.ppt,.pptx,.zip"
+                      multiple
+                      maxFiles={3}
+                      onMediaChanged={handleResourceUploaded}
                     />
                   </div>
                 </div>

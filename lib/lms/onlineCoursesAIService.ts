@@ -4,11 +4,11 @@ import { AICapability, AIExecutionContext } from "@/lib/ai/types";
 
 const LMS_AI_FEATURE = "online_courses_lms";
 
-function buildContext(companyId: string, userId: string, userRole: string): AIExecutionContext {
+function buildContext(companyId: string, userId: string): AIExecutionContext {
   return {
     companyId,
     userId,
-    userRole,
+    source: "WEB",
     feature: LMS_AI_FEATURE,
     capability: AICapability.TEXT,
   };
@@ -67,18 +67,15 @@ export async function askOnlineLearnerTutor(params: {
 
   let answerText = "";
   try {
-    const result = await centralAIService.execute(
-      buildContext(params.companyId, params.userId, params.userRole),
-      async () => ({
+    const result = await centralAIService.generateText(
+      {
         prompt,
         systemPrompt:
           "You are a helpful, accurate online course tutor. Be concise, encouraging, and faithful to the provided course materials.",
-      })
+      },
+      buildContext(params.companyId, params.userId)
     );
-    answerText =
-      typeof result.data === "string"
-        ? result.data
-        : (result.data as any)?.text || String(result.data || "");
+    answerText = result.text || "";
   } catch {
     answerText = activeLesson
       ? `Based on "${activeLesson.title}" in ${course.title}: ${
@@ -114,18 +111,18 @@ export async function generateInstructorCourseOutline(params: {
     .filter(Boolean)
     .join("\n");
 
-  const result = await centralAIService.execute(
-    buildContext(params.companyId, params.userId, params.userRole),
-    async () => ({
+  const result = await centralAIService.generateText(
+    {
       prompt,
       systemPrompt:
         "You are an instructional design assistant for online course creators. Produce structured, practical, editable draft outlines.",
-    })
+    },
+    buildContext(params.companyId, params.userId)
   );
 
   return {
     isDraft: true,
-    outline: typeof result.data === "string" ? result.data : (result.data as any)?.text || String(result.data || ""),
+    outline: result.text || "",
   };
 }
 
@@ -162,16 +159,16 @@ export async function getAcademyAdminQualitySummary(params: {
     `Provide 3 concise, actionable quality recommendations for the Academy Administrator.`,
   ].join("\n");
 
-  const result = await centralAIService.execute(
-    buildContext(params.companyId, params.userId, params.userRole),
-    async () => ({
+  const result = await centralAIService.generateText(
+    {
       prompt,
       systemPrompt: "You are an Online Academy Operations Advisor. Be concise and actionable.",
-    })
+    },
+    buildContext(params.companyId, params.userId)
   );
 
   return {
     metrics: { published, draft, emptyCoursesCount: emptyCourses.length, enrollments: enrollments.length, avgProgress, certificates },
-    summary: typeof result.data === "string" ? result.data : (result.data as any)?.text || String(result.data || ""),
+    summary: result.text || "",
   };
 }

@@ -135,12 +135,12 @@ export const DOCUMENT_PRINTING_SOURCES: Record<DocumentType, DocumentSourceLocat
     endpoint: "/api/documents/statement/[clientId]/pdf",
   },
   CERTIFICATE: {
-    moduleName: "Pupil Honours & Certificates",
-    routePath: "grading-report-card",
-    printActionDescription: "Student profile 'Issue Certificate' & Graduation honours export",
+    moduleName: "Course & Pupil Certificates",
+    routePath: "certificates",
+    printActionDescription: "Online Course Certificates (/certificates) & Student honours PDF export",
     wireMethod: "generateDocument({ type: 'CERTIFICATE' }) -> resolveActiveTemplateId",
     primaryPaper: "A4 Landscape Parchment",
-    endpoint: "/api/documents/certificate/[studentId]/pdf",
+    endpoint: "/api/documents/certificate/[id]/pdf",
   },
   DELIVERY_NOTE: {
     moduleName: "Dispatch & Delivery Notes",

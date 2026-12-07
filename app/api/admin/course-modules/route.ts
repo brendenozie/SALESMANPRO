@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
 import { z } from "zod";
@@ -18,17 +19,29 @@ export const GET = withApiHandler(async (request: Request) => {
 
   const { searchParams } = new URL(request.url);
   const courseId = searchParams.get("courseId");
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
 
-  if (!courseId && !companyId) {
+  if (!courseId && !requestedCompanyId) {
     return formatResponse(false, null, "courseId or companyId is required", 400);
   }
+
+  let effectiveCompanyId = requestedCompanyId;
+  if (!effectiveCompanyId && courseId) {
+    const c = await prisma.course.findUnique({ where: { id: courseId }, select: { companyId: true } });
+    effectiveCompanyId = c?.companyId || null;
+  }
+
+  const scope = await resolveAuthorizedCompany(auth.user, effectiveCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
 
   const modules = await prisma.module.findMany({
     take: 200,
     where: {
       ...(courseId ? { courseId } : {}),
-      ...(companyId ? { companyId } : {}),
+      companyId,
     },
     include: {
       lessons: {
@@ -45,11 +58,17 @@ export const POST = withApiHandler(async (request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
   const { title, description, order, courseId, isPublished, lessons } = body;
 
-  if (!title || !courseId || !companyId) {
-    return formatResponse(false, null, "Missing required Module fields (title, courseId, companyId)", 400);
+  const scope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
+
+  if (!title || !courseId) {
+    return formatResponse(false, null, "Missing required Module fields (title, courseId)", 400);
   }
 
   try {

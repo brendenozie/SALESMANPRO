@@ -30,6 +30,10 @@ export default function CourseCheckoutPage() {
   const [couponCode, setCouponCode] = useState(initialCoupon);
   const [awardCode, setAwardCode] = useState(initialAward);
   const [breakdown, setBreakdown] = useState<EvaluatedBreakdown | null>(null);
+  const [recommendedUpsells, setRecommendedUpsells] = useState<
+    Array<{ id: string; title: string; price: number; imageUrl: string | null; rating: number | null }>
+  >([]);
+  const [selectedBumpIds, setSelectedBumpIds] = useState<string[]>([]);
 
   const [paymentOption, setPaymentOption] = useState<"mpesa" | "paystack">("mpesa");
   const [phone, setPhone] = useState("");
@@ -43,26 +47,27 @@ export default function CourseCheckoutPage() {
       setLoadingCourse(false);
       return;
     }
-    fetch("/api/benefits/evaluate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        resourceType: "COURSE",
-        resourceId: courseId,
-        couponCode: initialCoupon || undefined,
-        awardCode: initialAward || undefined,
-      }),
-    })
+    const qs = new URLSearchParams({ courseId });
+    if (couponCode.trim()) qs.set("couponCode", couponCode.trim());
+    if (selectedBumpIds.length > 0) qs.set("bumpCourseIds", selectedBumpIds.join(","));
+
+    fetch(`/api/lms/checkout?${qs.toString()}`)
       .then((r) => r.json())
       .then((j) => {
-        if (j?.success && j.data?.breakdown) {
-          setBreakdown(j.data.breakdown);
-          setCoursePrice(j.data.breakdown.originalPrice);
+        if (j?.success && j.data) {
+          if (j.data.course?.title) setCourseTitle(j.data.course.title);
+          if (typeof j.data.course?.price === "number") setCoursePrice(j.data.course.price);
+          if (Array.isArray(j.data.recommendedUpsells)) {
+            setRecommendedUpsells(j.data.recommendedUpsells);
+          }
+          if (j.data.breakdown) {
+            setBreakdown(j.data.breakdown);
+          }
         }
       })
       .catch(() => {})
       .finally(() => setLoadingCourse(false));
-  }, [courseId, initialCoupon, initialAward]);
+  }, [courseId, couponCode, selectedBumpIds]);
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -77,6 +82,7 @@ export default function CourseCheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           courseId,
+          bumpCourseIds: selectedBumpIds.length > 0 ? selectedBumpIds : undefined,
           companyId: companyId || undefined,
           paymentOption: isZero ? "benefit_grant" : paymentOption,
           phone: phone.trim() || undefined,
@@ -114,8 +120,18 @@ export default function CourseCheckoutPage() {
     }
   }
 
-  const finalDue = breakdown ? breakdown.finalPayableAmount : coursePrice;
-  const isZero = breakdown ? breakdown.isZeroPayment : coursePrice <= 0;
+  const bumpTotal = recommendedUpsells
+    .filter((u) => selectedBumpIds.includes(u.id))
+    .reduce((s, u) => s + Number(u.price || 0), 0);
+  const currencyCode = breakdown?.currency || "KES";
+  const finalDue = breakdown ? breakdown.finalPayableAmount : coursePrice + bumpTotal;
+  const isZero = breakdown ? breakdown.isZeroPayment : coursePrice + bumpTotal <= 0;
+
+  const toggleBump = (id: string) => {
+    setSelectedBumpIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-10 px-4">
@@ -151,13 +167,56 @@ export default function CourseCheckoutPage() {
               <CheckoutBenefitsPanel
                 resourceType="COURSE"
                 resourceId={courseId}
-                originalPrice={coursePrice}
+                originalPrice={coursePrice + bumpTotal}
                 onBreakdownChange={({ breakdown: bd, couponCode: cp, awardCode: aw }) => {
                   setBreakdown(bd);
                   setCouponCode(cp);
                   setAwardCode(aw);
                 }}
               />
+
+              {recommendedUpsells.length > 0 && (
+                <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-purple-950/20 p-4 space-y-3">
+                  <div>
+                    <h2 className="text-xs font-black uppercase tracking-wider text-purple-800 dark:text-purple-300">
+                      1-Click Order Bumps (Bundle &amp; Save)
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Add companion courses to this enrolment in one click.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    {recommendedUpsells.map((up) => {
+                      const checked = selectedBumpIds.includes(up.id);
+                      return (
+                        <label
+                          key={up.id}
+                          className={`flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                            checked
+                              ? "border-purple-500 bg-white dark:bg-slate-900 shadow-sm"
+                              : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/50"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleBump(up.id)}
+                              className="h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500"
+                            />
+                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                              {up.title}
+                            </span>
+                          </span>
+                          <span className="text-xs font-black text-purple-700 dark:text-purple-300 shrink-0">
+                            {up.price > 0 ? `+${currencyCode} ${up.price.toLocaleString()}` : "Free"}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {!isZero && (
                 <div className="space-y-4">
@@ -244,8 +303,8 @@ export default function CourseCheckoutPage() {
                   {submitting
                     ? "Processing..."
                     : isZero
-                      ? "Complete Fully Funded Enrollment (KES 0)"
-                      : `Pay Co-Payment: KES ${Number(finalDue).toLocaleString()}`}
+                      ? `Complete Fully Funded Enrollment (${currencyCode} 0)`
+                      : `Pay Co-Payment: ${currencyCode} ${Number(finalDue).toLocaleString()}`}
                 </button>
               )}
             </form>

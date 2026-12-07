@@ -242,7 +242,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
             dueDate: true,
             maxGrade: true,
             type: true,
-            questions: {
+            courseAssignmentQuestions: {
               orderBy: { order: "asc" },
               select: {
                 id: true,
@@ -291,31 +291,34 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
   );
   const isFreeCourse = Number(course.price ?? 0) <= 0;
   let hasFullAccess = isEnrolled || isFreeCourse;
+  let isStaffUser = false;
 
-  if (!hasFullAccess && userId) {
+  if (userId) {
     const [dbUser, activeEntitlement] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
         select: { role: true, companyId: true },
       }),
-      prisma.benefitEntitlement.findFirst({
-        where: {
-          userId,
-          resourceId: courseId,
-          resourceType: { in: ["COURSE", "CLASS"] },
-          status: { in: ["ACTIVE", "COMPLETED"] },
-        },
-        select: { id: true, expiresAt: true },
-      }),
+      !hasFullAccess
+        ? prisma.benefitEntitlement.findFirst({
+            where: {
+              userId,
+              resourceId: courseId,
+              resourceType: { in: ["COURSE", "CLASS"] },
+              status: { in: ["ACTIVE", "COMPLETED"] },
+            },
+            select: { id: true, expiresAt: true },
+          })
+        : Promise.resolve(null),
     ]);
     const role = String(dbUser?.role || "").toUpperCase();
-    const isStaff =
+    isStaffUser =
       role === "SUPER_ADMIN" ||
       (dbUser?.companyId === companyId && ["ADMIN", "EDUCATOR", "HEADTEACHER", "STAFF"].includes(role));
     const entitlementValid = Boolean(
       activeEntitlement && (!activeEntitlement.expiresAt || new Date() <= new Date(activeEntitlement.expiresAt))
     );
-    hasFullAccess = isStaff || entitlementValid;
+    hasFullAccess = hasFullAccess || isStaffUser || entitlementValid;
   }
 
   return {
@@ -331,7 +334,15 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         description: m.description || "",
         order: m.order,
         lessons: m.lessons.map((l) => {
-          const canViewLesson = hasFullAccess || Boolean(l.isFreePreview);
+          const dripTag = (l.objectives || []).find((o) => o.startsWith("__dripDays:"));
+          const dripDays = dripTag ? Math.max(0, Number(dripTag.replace("__dripDays:", "")) || 0) : 0;
+          const unlockAt =
+            dripDays > 0 && enrollment?.enrolledAt
+              ? new Date(enrollment.enrolledAt.getTime() + dripDays * 86_400_000)
+              : null;
+          const isDripLocked =
+            dripDays > 0 && !isStaffUser && (!unlockAt || Date.now() < unlockAt.getTime());
+          const canViewLesson = (hasFullAccess || Boolean(l.isFreePreview)) && !isDripLocked;
           return {
             id: l.id,
             title: l.title,
@@ -342,6 +353,8 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
             order: l.order,
             isFreePreview: l.isFreePreview,
             isLocked: !canViewLesson,
+            dripDays,
+            dripUnlockAt: unlockAt ? unlockAt.toISOString() : null,
             progressPercentage: progressByLesson[l.id] ?? 0,
             activities: canViewLesson ? authoredActivitiesMap[l.id] || [] : [],
           };
@@ -363,7 +376,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         dueDate: a.dueDate.toISOString(),
         maxGrade: a.maxGrade ?? 100,
         type: a.type,
-        questions: a.questions.map((q) => ({
+        questions: a.courseAssignmentQuestions.map((q) => ({
           id: q.id,
           questionText: q.questionText,
           questionType: q.questionType,

@@ -4086,12 +4086,22 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/learning-paths`,
             minTier: "Ghuba Starter",
           },
+          {
+            label: "Course Q&A",
+            href: `/admin/${adminSlug}/discussions`,
+            minTier: "Ghuba Starter",
+          },
         ],
       },
       {
         label: "Learners & Instructors",
         icon: UsersIcon,
         subItems: [
+          {
+            label: "Enrolments & Progress",
+            href: `/admin/${adminSlug}/enrollments`,
+            minTier: "Ghuba Starter",
+          },
           {
             label: "Enrolled Learners",
             href: `/admin/${adminSlug}/students`,
@@ -4111,6 +4121,11 @@ export const getCategoryMenus = (
           {
             label: "Payments & Revenue",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Instructor Payouts",
+            href: `/admin/${adminSlug}/payouts`,
             minTier: "Ghuba Starter",
           },
           {

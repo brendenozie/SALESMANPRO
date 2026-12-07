@@ -77,6 +77,9 @@ export type CourseType = {
   credits?: number | null; // NEW
   code: string; // NEW: Required unique code
   rating?: number | null;
+  price?: number | null;
+  status?: string | null;
+  isPublicStorefront?: boolean;
   totalLessons: number; // Calculated on backend
   studentsEnrolled: number; // Calculated on backend
   companyId: string;
@@ -95,10 +98,14 @@ interface CoursesClientProps {
   allDepartments: DepartmentOption[];
   allAcademicLevels: AcademicLevelOption[];
   companyId: string;
+  slug?: string;
+  currency?: string;
+  isOnlineCourses?: boolean;
   apiBaseUrl: string;
 }
 
-export default function CoursesClient({ initialCourses, allEducators, allDepartments, allAcademicLevels, companyId, apiBaseUrl }: CoursesClientProps) {
+export default function CoursesClient({ initialCourses, allEducators, allDepartments, allAcademicLevels, companyId, slug, currency = "KES", isOnlineCourses = false, apiBaseUrl }: CoursesClientProps) {
+  const effectiveSlug = slug || companyId;
   const [courses, setCourses] = useState<CourseType[]>(initialCourses || []);
   const [educators, setEducators] = useState<EducatorOption[]>(allEducators || []);
   const [departments, setDepartments] = useState<DepartmentOption[]>(allDepartments || []);
@@ -106,6 +113,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
   const [searchTerm, setSearchTerm] = useState('');
   const [filterDepartment, setFilterDepartment] = useState('All');
   const [filterAcademicLevel, setFilterAcademicLevel] = useState('All');
+  const [filterStatus, setFilterStatus] = useState('All');
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseType | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -171,31 +179,38 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
 
   useEffect(() => {
     // If initial data from server is empty, try fetching on client side
+    if (isOnlineCourses) {
+      if (!initialCourses?.length) {
+        fetchCoursesAndDependencies();
+      }
+      return;
+    }
     if (!initialCourses?.length || !allEducators?.length || !allDepartments?.length || !allAcademicLevels?.length) {
       fetchCoursesAndDependencies();
     }
-  }, [fetchCoursesAndDependencies, initialCourses, allEducators, allDepartments, allAcademicLevels]);
+  }, [fetchCoursesAndDependencies, initialCourses, allEducators, allDepartments, allAcademicLevels, isOnlineCourses]);
 
 
   const filteredCourses = useMemo(() => {
     return (courses || []).filter(course => {
       const matchesSearch = (course.title?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
                             (course.description?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
-                            (course.code?.toLowerCase().includes(searchTerm.toLowerCase()) || '') || // NEW: Search by code
+                            (course.code?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
                             (course.educators || []).some(e =>
                               (e.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                               (e.email?.toLowerCase().includes(searchTerm.toLowerCase()) || '')
-                            ) || // UPDATED: Search through educators array
-                            (course.departmentName?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
-                            (course.academicLevels || []).some(level => (level.name || '').toLowerCase().includes(searchTerm.toLowerCase()));
+                            ) ||
+                            (!isOnlineCourses && (course.departmentName?.toLowerCase().includes(searchTerm.toLowerCase()) || '')) ||
+                            (!isOnlineCourses && (course.academicLevels || []).some(level => (level.name || '').toLowerCase().includes(searchTerm.toLowerCase())));
 
-      const matchesDepartment = filterDepartment === 'All' || course.departmentId === filterDepartment;
-      const matchesAcademicLevel = filterAcademicLevel === 'All' ||
+      const matchesDepartment = isOnlineCourses || filterDepartment === 'All' || course.departmentId === filterDepartment;
+      const matchesAcademicLevel = isOnlineCourses || filterAcademicLevel === 'All' ||
                                     (course.academicLevels || []).some(level => level.id === filterAcademicLevel);
+      const matchesStatus = !isOnlineCourses || filterStatus === 'All' || (course.status || 'DRAFT').toUpperCase() === filterStatus;
 
-      return matchesSearch && matchesDepartment && matchesAcademicLevel;
-    }).sort((a, b) => (a.title || '').localeCompare(b.title || '')); // Sort alphabetically by title
-  }, [courses, searchTerm, filterDepartment, filterAcademicLevel]);
+      return matchesSearch && matchesDepartment && matchesAcademicLevel && matchesStatus;
+    }).sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  }, [courses, searchTerm, filterDepartment, filterAcademicLevel, filterStatus, isOnlineCourses]);
 
   // --- API Interaction Functions ---
   const handleSaveCourse = async (courseData: Omit<CourseType, 'id' | 'totalLessons' | 'studentsEnrolled' | 'createdAt' | 'updatedAt' | 'departmentName' | 'academicLevels' | 'educators'> & { id?: string; academicLevelIds?: string[] | null; educatorIds?: string[] | null; }) => {
@@ -269,10 +284,12 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
             <BookOpenIcon className="h-10 w-10 text-green-600 dark:text-green-400" />
-            Courses Management
+            {isOnlineCourses ? "Course Catalog" : "Courses Management"}
           </h1>
           <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
-            Define and manage the curriculum, subjects, and academic offerings.
+            {isOnlineCourses
+              ? "Manage your online courses, pricing, publication status, instructors, and curriculum."
+              : "Define and manage the curriculum, subjects, and academic offerings."}
           </p>
         </div>
         <div className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center gap-2">
@@ -357,37 +374,54 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
             </div>
             <input
               type="text"
-              placeholder="Search by title, code, instructor, department, or academic level..."
+              placeholder={isOnlineCourses ? "Search by course title, code, or instructor..." : "Search by title, code, instructor, department, or academic level..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
             />
           </div>
-          <div className="flex-shrink-0">
-            <select
-              value={filterDepartment}
-              onChange={(e) => setFilterDepartment(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
-            >
-              <option value="All">All Departments</option>
-              {departments && departments?.length > 0 && departments?.map(dept => (
-                <option key={dept.id} value={dept.id}>{dept.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex-shrink-0">
-            <select
-              value={filterAcademicLevel}
-              onChange={(e) => setFilterAcademicLevel(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
-            >
-              <option value="All">All Academic Levels</option>
-              {academicLevels && academicLevels?.length > 0 && academicLevels?.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
-                <option key={level.id} value={level.id}>{level.name}</option>
-              ))}
-            </select>
-          </div>
+          {isOnlineCourses ? (
+            <div className="flex-shrink-0">
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+              >
+                <option value="All">All Statuses</option>
+                <option value="PUBLISHED">Published</option>
+                <option value="DRAFT">Draft</option>
+                <option value="ARCHIVED">Archived</option>
+              </select>
+            </div>
+          ) : (
+            <>
+              <div className="flex-shrink-0">
+                <select
+                  value={filterDepartment}
+                  onChange={(e) => setFilterDepartment(e.target.value)}
+                  className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+                >
+                  <option value="All">All Departments</option>
+                  {departments && departments?.length > 0 && departments?.map(dept => (
+                    <option key={dept.id} value={dept.id}>{dept.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex-shrink-0">
+                <select
+                  value={filterAcademicLevel}
+                  onChange={(e) => setFilterAcademicLevel(e.target.value)}
+                  className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-base"
+                >
+                  <option value="All">All Academic Levels</option>
+                  {academicLevels && academicLevels?.length > 0 && academicLevels?.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
+                    <option key={level.id} value={level.id}>{level.name}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Courses Table */}
@@ -396,11 +430,22 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider rounded-tl-lg">Course Title</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Code</th> {/* NEW */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Credits</th> {/* NEW */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Instructors</th> {/* Changed from Instructor */}
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Department</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Academic Levels</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Code</th>
+                {isOnlineCourses ? (
+                  <>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Price</th>
+                  </>
+                ) : (
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Credits</th>
+                )}
+                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Instructors</th>
+                {!isOnlineCourses && (
+                  <>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Department</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Academic Levels</th>
+                  </>
+                )}
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Stats</th>
                 <th scope="col" className="relative px-6 py-3 rounded-tr-lg">
                   <span className="sr-only">Actions</span>
@@ -428,57 +473,80 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
                           />
                         </div>
                         <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{course.title}</div>
-                          <div className="text-xs text-gray-500 truncate w-48">{course.description || 'No description.'}</div>
+                          <div className="text-sm font-medium text-slate-900 dark:text-white">{course.title}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate w-48">{course.description || 'No description.'}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {course.code} {/* NEW */}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-slate-200">
+                      {course.code}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="flex items-center gap-1">
-                        <CreditCardIcon className="h-4 w-4 text-gray-400" /> {course.credits || 'N/A'} {/* NEW */}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {isOnlineCourses ? (
+                      <>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold">
+                          <span className={`px-2.5 py-1 rounded-full ${
+                            (course.status || 'DRAFT').toUpperCase() === 'PUBLISHED'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                              : (course.status || 'DRAFT').toUpperCase() === 'ARCHIVED'
+                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                          }`}>
+                            {course.status || 'DRAFT'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-white">
+                          {Number(course.price || 0) > 0 ? `${currency} ${Number(course.price).toLocaleString()}` : 'Free'}
+                        </td>
+                      </>
+                    ) : (
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-1">
+                          <CreditCardIcon className="h-4 w-4 text-slate-400" /> {course.credits || 'N/A'}
+                        </div>
+                      </td>
+                    )}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-200">
                       {course.educators && course.educators.length > 0 ? (
                         <div className="flex flex-col gap-1">
                           {course.educators.map((edu, index) => (
                             <div key={edu.id || index} className="flex items-center gap-1">
-                              <UserIcon className="h-4 w-4 text-gray-500" /> {edu.name}
-                              {edu.roleInCourse && <span className="text-xs text-gray-500">({edu.roleInCourse})</span>}
+                              <UserIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {edu.name}
+                              {edu.roleInCourse && <span className="text-xs text-slate-500 dark:text-slate-400">({edu.roleInCourse})</span>}
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-gray-400">Unassigned</span>
+                        <span className="text-slate-400">Unassigned</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    {!isOnlineCourses && (
+                      <>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                          <div className="flex items-center gap-1">
+                            <BuildingOffice2Icon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {course.departmentName || 'N/A'}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                          {course.academicLevels && course.academicLevels.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {course.academicLevels.map(level => (
+                                <span key={level.id} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                  <TagIcon className="h-3 w-3 mr-1" /> {level.name}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">N/A</span>
+                          )}
+                        </td>
+                      </>
+                    )}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-1">
-                        <BuildingOffice2Icon className="h-4 w-4 text-gray-500" /> {course.departmentName || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {course.academicLevels && course.academicLevels.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {course.academicLevels.map(level => (
-                            <span key={level.id} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-                              <TagIcon className="h-3 w-3 mr-1" /> {level.name}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-gray-400">N/A</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="flex items-center gap-1">
-                        <BookOpenIcon className="h-4 w-4 text-gray-400" /> Lessons: {course.totalLessons}
+                        <BookOpenIcon className="h-4 w-4 text-slate-400" /> Lessons: {course.totalLessons}
                       </div>
                       <div className="flex items-center gap-1 mt-1">
-                        <UsersIcon className="h-4 w-4 text-gray-400" /> Enrolled: {course.studentsEnrolled}
+                        <UsersIcon className="h-4 w-4 text-slate-400" /> Enrolled: {course.studentsEnrolled}
                       </div>
                       {course.rating !== null && course.rating !== undefined && (
                         <div className="flex items-center gap-1 mt-1">
@@ -488,33 +556,29 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex items-center justify-end space-x-2">
-                        {/* Inside the table row map, next to PencilIcon */}
                         <button
                           onClick={() => {
-                            //navigate to curriculum page
                             setSelectedCourseForCurriculum(course);
-                            router.push(`/admin/${companyId}/courses/${course.id}/courseCurriculum`);
-
+                            router.push(isOnlineCourses ? `/admin/${effectiveSlug}/course-builder` : `/admin/${effectiveSlug}/courses/${course.id}/courseCurriculum`);
                           }}
-                          className="p-2 text-green-600 hover:bg-green-50 rounded-full transition-colors group relative"
-                          title="Manage Curriculum"
+                          className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-full transition-colors group relative"
+                          title={isOnlineCourses ? "Open Course Builder" : "Manage Curriculum"}
                         >
                           <AcademicCapIcon className="h-5 w-5" />
-                          {/* Tooltip for clarity */}
-                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-gray-800 text-white text-xs p-1 rounded">
-                            Curriculum
+                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-slate-800 text-white text-xs p-1 rounded">
+                            {isOnlineCourses ? "Builder" : "Curriculum"}
                           </span>
                         </button>
                         <button
                           onClick={() => { setEditingCourse(course); setShowFormModal(true); }}
-                          className="p-2 rounded-full text-indigo-600 hover:bg-indigo-50 hover:text-indigo-800 transition-colors duration-200"
+                          className="p-2 rounded-full text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-800 transition-colors duration-200"
                           title="Edit Course"
                         >
                           <PencilIcon className="h-5 w-5" />
                         </button>
                         <button
                           onClick={() => handleDeleteCourse(course.id)}
-                          className="p-2 rounded-full text-red-600 hover:bg-red-50 hover:text-red-800 transition-colors duration-200"
+                          className="p-2 rounded-full text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-800 transition-colors duration-200"
                           title="Delete Course"
                         >
                           <TrashIcon className="h-5 w-5" />
@@ -525,8 +589,8 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-gray-500"> {/* Updated colspan */}
-                    <BookOpenIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                  <td colSpan={isOnlineCourses ? 7 : 8} className="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
+                    <BookOpenIcon className="h-16 w-16 mx-auto mb-4 text-slate-300 dark:text-slate-700" />
                     <p className="text-lg">No courses found matching your criteria.</p>
                     <p className="text-sm mt-2">Try adjusting your filters or add a new course.</p>
                   </td>
@@ -549,6 +613,8 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
           allEducators={educators}
           allDepartments={departments}
           allAcademicLevels={academicLevels}
+          isOnlineCourses={isOnlineCourses}
+          currency={currency}
         />
       )}
     </div>

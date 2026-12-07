@@ -3001,7 +3001,9 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
   const [
     company,
     coursesRaw,
+    courseStatusCounts,
     enrollmentsRaw,
+    enrollmentStatusCounts,
     totalStudents,
     educatorsRaw,
     certificatesCount,
@@ -3009,6 +3011,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     revenueYtdAgg,
     pendingPaymentsCount,
     paymentsSixMonths,
+    paymentMethodBreakdownRaw,
     unpaidInvoicesAgg,
     openTasksRaw,
     pendingCourseApprovals,
@@ -3044,6 +3047,13 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
         },
       })
       .catch(() => []),
+    prisma.course
+      .groupBy({
+        by: ["status"],
+        where: { companyId },
+        _count: true,
+      })
+      .catch(() => []),
     prisma.courseEnrollment
       .findMany({
         where: { course: { companyId } },
@@ -3054,6 +3064,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
           courseId: true,
           userId: true,
           studentId: true,
+          consumerId: true,
           orderId: true,
           progress: true,
           status: true,
@@ -3067,6 +3078,13 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
             },
           },
         },
+      })
+      .catch(() => []),
+    prisma.courseEnrollment
+      .groupBy({
+        by: ["status"],
+        where: { course: { companyId } },
+        _count: true,
       })
       .catch(() => []),
     prisma.student.count({ where: { user: { companyId } } }).catch(() => 0),
@@ -3102,6 +3120,14 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       .findMany({
         where: { companyId, status: "COMPLETED", createdAt: { gte: sixMonthsAgo } },
         select: { amount: true, createdAt: true },
+      })
+      .catch(() => []),
+    prisma.payment
+      .groupBy({
+        by: ["provider"],
+        where: { companyId, status: "COMPLETED", createdAt: { gte: yearStart } },
+        _sum: { amount: true },
+        _count: true,
       })
       .catch(() => []),
     prisma.invoice
@@ -3161,6 +3187,14 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     (e: any) => e.enrolledAt && new Date(e.enrolledAt) >= monthStart
   ).length;
 
+  const totalCoursesExact = (courseStatusCounts as any[]).reduce((s, r) => s + Number(r._count || 0), 0);
+  const publishedCoursesExact = (courseStatusCounts as any[]).find((r) => r.status === "PUBLISHED")?._count ?? publishedCourses.length;
+  const draftCoursesExact = (courseStatusCounts as any[]).find((r) => r.status === "DRAFT")?._count ?? draftCourses.length;
+
+  const totalEnrollmentsExact = (enrollmentStatusCounts as any[]).reduce((s, r) => s + Number(r._count || 0), 0);
+  const activeEnrollmentsExact = (enrollmentStatusCounts as any[]).find((r) => r.status === "ENROLLED")?._count ?? activeEnrollments.length;
+  const completedEnrollmentsExact = (enrollmentStatusCounts as any[]).find((r) => r.status === "COMPLETED")?._count ?? completedEnrollments.length;
+
   const avgProgress =
     enrollments.length > 0
       ? Math.round(
@@ -3169,8 +3203,8 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
         )
       : 0;
   const completionRate =
-    enrollments.length > 0
-      ? Math.round((completedEnrollments.length / enrollments.length) * 100)
+    totalEnrollmentsExact > 0
+      ? Math.round((completedEnrollmentsExact / totalEnrollmentsExact) * 100)
       : 0;
 
   // Unique learners across Student + CourseEnrollment
@@ -3290,33 +3324,47 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     })
     .sort((a, b) => b.enrollmentsCount - a.enrollmentsCount || b.revenue - a.revenue);
 
+  const revenueLastMonth = monthBuckets[4]?.revenue || 0;
+  const newEnrollmentsLastMonth = monthBuckets[4]?.enrollments || 0;
+  const paymentMethods = (paymentMethodBreakdownRaw as any[])
+    .map((pm: any) => ({
+      method: pm.provider || "OTHER",
+      amount: Number(pm._sum?.amount || 0),
+      count: Number(pm._count || 0),
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
   return {
     currency,
     metrics: {
-      totalCourses: coursesRaw.length,
-      publishedCourses: publishedCourses.length,
-      draftCourses: draftCourses.length,
+      totalCourses: totalCoursesExact || coursesRaw.length,
+      publishedCourses: publishedCoursesExact,
+      draftCourses: draftCoursesExact,
       incompleteCoursesCount: incompleteCourses.length,
       totalStudents: totalLearners,
-      totalEnrollments: enrollments.length,
-      activeLearners: activeEnrollments.length,
-      completedLearners: completedEnrollments.length,
+      totalEnrollments: totalEnrollmentsExact || enrollments.length,
+      activeLearners: activeEnrollmentsExact,
+      completedLearners: completedEnrollmentsExact,
       newEnrollmentsThisMonth,
+      newEnrollmentsLastMonth,
       completionRate,
       avgProgress,
       stuckLearnersCount: stuckLearnersAll.length,
       totalInstructors: educatorsRaw.length,
       certificatesIssued: certificatesCount,
       revenueThisMonth: Number(revenueMonthAgg._sum?.amount || 0),
+      revenueLastMonth,
       revenueYTD: Number(revenueYtdAgg._sum?.amount || 0),
       pendingPaymentsCount,
       unpaidInvoicesCount: Number(unpaidInvoicesAgg._count || 0),
       outstandingBalance: Number(unpaidInvoicesAgg._sum?.amountDue || 0),
       averageRating,
+      totalReviewsCount: (testimonialsRaw as any[]).length,
       pendingReviewsCount: (testimonialsRaw as any[]).filter((t: any) => t.status === "PENDING").length,
     },
     revenueTrend: monthBuckets,
-    coursePerformance: courseStats.slice(0, 6),
+    paymentMethods,
+    coursePerformance: courseStats.slice(0, 12),
     stuckLearners: stuckLearnersAll.slice(0, 5).map((e: any) => ({
       id: e.id,
       learnerName:
@@ -3360,8 +3408,8 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     }),
     liveSessions: (liveSessionsRaw as any[]).map((s: any) => ({
       id: s.id,
-      title: s?.result?.title || s?.title || "Live Session",
-      scheduledAt: s?.result?.scheduledAt || "",
+      title: s?.output?.title || s?.result?.title || s?.title || "Live Session",
+      scheduledAt: s?.output?.scheduledAt || s?.result?.scheduledAt || "",
     })),
     tasks: (openTasksRaw as any[]).map((t: any) => ({
       id: t.id,

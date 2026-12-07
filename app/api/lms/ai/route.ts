@@ -1,5 +1,6 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import {
@@ -13,15 +14,26 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const payloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (request: Request, context: any) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success || !auth.user?.id) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     action, courseId, lessonId, question, topic, targetAudience, moduleCount } = body;
 
-  if (!companyId || !action) {
-    return formatResponse(false, null, "companyId and action are required", 400);
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
+
+  if (!action) {
+    return formatResponse(false, null, "action is required", 400);
   }
 
   try {

@@ -378,49 +378,49 @@ export default function CourseAssignmentsClient({ initialAssignments, allCourses
                 filteredAssignments.map((assignment) => (
                   <tr key={assignment.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{assignment.title}</div>
-                      <div className="text-xs text-gray-500 truncate w-64">{assignment.description || 'No description.'}</div>
+                      <div className="text-sm font-medium text-slate-900 dark:text-white">{assignment.title}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate w-64">{assignment.description || 'No description.'}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-200">
                       <Link
                         href={`/admin/${companyId}/courses/${assignment.courseId}/materials`} 
                         // {/* Link to course materials for context */}
-                        className="flex items-center gap-1 text-indigo-600 hover:underline font-medium"
+                        className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
                         title={`View materials for ${assignment.courseTitle}`}
                       >
                         <BookOpenIcon className="h-4 w-4" /> {assignment.courseTitle || 'N/A'}
                       </Link>
                       {assignment.courseInstructorName && (
-                        <div className="text-xs text-gray-500 flex items-center gap-1 mt-1">
-                          <UserIcon className="h-3 w-3 text-gray-400" /> {assignment.courseInstructorName}
+                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1">
+                          <UserIcon className="h-3 w-3 text-slate-400" /> {assignment.courseInstructorName}
                         </div>
                       )}
                       {assignment.courseAcademicLevels && assignment.courseAcademicLevels.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {assignment.courseAcademicLevels.map(level => (
-                            <span key={level.id} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                            <span key={level.id} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                               <TagIcon className="h-3 w-3 mr-1" /> {level.name}
                             </span>
                           ))}
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-1">
-                        <ClockIcon className="h-4 w-4 text-gray-500" /> {assignment.dueDate.toLocaleDateString()}
+                        <ClockIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {assignment.dueDate.toLocaleDateString()}
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {assignment.dueDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-200">
                       <div className="flex items-center gap-1">
-                        <ChartBarIcon className="h-4 w-4 text-gray-500" /> {assignment.maxGrade || 'N/A'}
+                        <ChartBarIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {assignment.maxGrade || 'N/A'}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-1">
-                        <DocumentCheckIcon className="h-4 w-4 text-gray-500" /> {assignment.totalSubmissions}
+                        <DocumentCheckIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {assignment.totalSubmissions}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

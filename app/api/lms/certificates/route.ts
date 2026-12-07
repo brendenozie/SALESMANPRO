@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import * as crypto from "crypto";
@@ -30,6 +31,13 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "companyId, userId, or certificateNo is required", 400);
   }
 
+  if (companyId) {
+    const scope = await resolveAuthorizedCompany(auth.user, companyId);
+    if (!scope.authorized) {
+      return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+    }
+  }
+
   const certs = await prisma.courseCertificate.findMany({
     where: {
       ...(companyId ? { companyId } : {}),
@@ -49,15 +57,20 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
   const {
-    courseId, enrollmentId, userId, studentId, recipientName, courseTitle } = body;
+    courseId, enrollmentId, userId, studentId, recipientName, courseTitle, adminOverride } = body;
 
-  if (!companyId || !courseId || !recipientName || !courseTitle) {
+  if (!courseId || !recipientName || !courseTitle) {
     return formatResponse(
       false,
       null,
-      "companyId, courseId, recipientName, and courseTitle are required",
+      "courseId, recipientName, and courseTitle are required",
       400
     );
   }
@@ -113,7 +126,10 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     !!enrollment && (enrollment.status === "COMPLETED" || enrollment.progress >= 100);
   const isCompletedByLessons = totalLessons > 0 && completedLessons >= totalLessons;
 
-  if (!isCompletedByEnrollment && !isCompletedByLessons) {
+  const callerRole = String(auth.user?.role || "").toUpperCase();
+  const canAdminOverride = Boolean(adminOverride) && ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(callerRole);
+
+  if (!isCompletedByEnrollment && !isCompletedByLessons && !canAdminOverride) {
     return formatResponse(
       false,
       { completedLessons, totalLessons, enrollmentProgress: enrollment?.progress ?? 0 },
@@ -198,4 +214,42 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   });
 
   return formatResponse(true, created, "Certificate issued", 201);
+});
+
+export const DELETE = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success || !auth.user?.id) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
+  const callerRole = String(auth.user.role || "").toUpperCase();
+  if (!["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(callerRole)) {
+    return formatResponse(false, null, "Forbidden: Admin or Instructor role required", 403);
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Valid certificate id is required", 400);
+  }
+
+  const existing = await prisma.courseCertificate.findUnique({
+    where: { id: id! },
+    select: { id: true, companyId: true },
+  });
+  if (!existing) {
+    return formatResponse(false, null, "Certificate not found", 404);
+  }
+
+  const scope = await resolveAuthorizedCompany(auth.user, existing.companyId);
+  if (!scope.authorized) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+
+  const revoked = await prisma.courseCertificate.update({
+    where: { id: existing.id },
+    data: { revokedAt: new Date() },
+  });
+
+  return formatResponse(true, revoked, "Certificate revoked", 200);
 });

@@ -31,20 +31,31 @@ export default async function CertificatesPage({ params }: PageProps) {
     "LECTURER",
   ].includes(userRole);
 
-  const certificates = await prisma.courseCertificate.findMany({
-    where: {
-      companyId: company.id,
-      revokedAt: null,
-      ...(isAdminOrInstructor ? {} : { userId: session.user.id }),
-    },
-    orderBy: { issuedAt: "desc" },
-  });
+  const [certificates, courses] = await Promise.all([
+    prisma.courseCertificate.findMany({
+      where: {
+        companyId: company.id,
+        revokedAt: null,
+        ...(isAdminOrInstructor ? {} : { userId: session.user.id }),
+      },
+      orderBy: { issuedAt: "desc" },
+    }),
+    isAdminOrInstructor
+      ? prisma.course.findMany({
+          where: { companyId: company.id },
+          select: { id: true, title: true },
+          orderBy: { title: "asc" },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return (
     <CertificatesClient
       slug={slug}
+      companyId={company.id}
       companyName={company.name}
       isAdminOrInstructor={isAdminOrInstructor}
+      courses={courses}
       certificates={certificates.map((c) => ({
         id: c.id,
         certificateNo: c.certificateNo,

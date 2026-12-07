@@ -3,6 +3,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
@@ -43,30 +44,41 @@ const COURSE_SELECT = {
       },
     },
   },
+  modules: {
+    select: {
+      _count: { select: { lessons: true } },
+    },
+  },
   _count: { select: { enrollments: true, CourseMaterial: true } },
 };
 
-const mapCourse = (course: any) => ({
-  ...course,
-  departmentName: course.department?.name || "N/A",
-  totalLessons: course._count?.CourseMaterial || 0,
-  studentsEnrolled: course._count?.enrollments || 0,
-  academicLevels: (course.academicLevels || [])
-    .map((al: any) => al.academicLevel)
-    .filter(Boolean)
-    .sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0))
-    .map((lvl: any) => ({ id: lvl.id, name: lvl.name })),
-  educators: (course.CourseEducatorAssignment || []).map((a: any) => ({
-    id: a.educator.id,
-    name: a.educator.user?.name || "N/A",
-    email: a.educator.user?.email || "N/A",
-    roleInCourse: a.roleInCourse,
-  })),
-  // Clean up nested objects
-  department: undefined,
-  CourseEducatorAssignment: undefined,
-  _count: undefined,
-});
+const mapCourse = (course: any) => {
+  const moduleLessonsCount = Array.isArray(course.modules)
+    ? course.modules.reduce((sum: number, m: any) => sum + Number(m._count?.lessons || 0), 0)
+    : 0;
+  return {
+    ...course,
+    departmentName: course.department?.name || "N/A",
+    totalLessons: moduleLessonsCount > 0 ? moduleLessonsCount : (course._count?.CourseMaterial || 0),
+    studentsEnrolled: course._count?.enrollments || 0,
+    academicLevels: (course.academicLevels || [])
+      .map((al: any) => al.academicLevel)
+      .filter(Boolean)
+      .sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0))
+      .map((lvl: any) => ({ id: lvl.id, name: lvl.name })),
+    educators: (course.CourseEducatorAssignment || []).map((a: any) => ({
+      id: a.educator.id,
+      name: a.educator.user?.name || "N/A",
+      email: a.educator.user?.email || "N/A",
+      roleInCourse: a.roleInCourse,
+    })),
+    // Clean up nested objects
+    department: undefined,
+    CourseEducatorAssignment: undefined,
+    modules: undefined,
+    _count: undefined,
+  };
+};
 
 
 export const GET = withApiHandler(async (request: Request) => {
@@ -74,9 +86,12 @@ export const GET = withApiHandler(async (request: Request) => {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-
-  if (!companyId) return formatResponse(false, null, "Company ID is required.", 400);
+  const requestedCompanyId = searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
 
   const cacheKey = buildTenantCacheKey(companyId, "courses", {});
 
@@ -108,10 +123,16 @@ export const POST = withApiHandler(async (request: Request) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { title, description, imageUrl, code, credits, rating, price, status, courseType, isPublicStorefront, departmentId, companyId, academicLevelIds, educatorIds } = body;
+  const { title, description, imageUrl, code, credits, rating, price, status, courseType, isPublicStorefront, departmentId, companyId: requestedCompanyId, academicLevelIds, educatorIds } = body;
 
-  if (!title || !companyId || !code) {
-    return formatResponse(false, null, "Title, Company ID, and Code are required.", 400);
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
+
+  if (!title || !code) {
+    return formatResponse(false, null, "Title and Code are required.", 400);
   }
 
   try {

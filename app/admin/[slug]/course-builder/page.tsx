@@ -79,19 +79,25 @@ export default async function CourseBuilderPage({ params }: PageProps) {
       description: m.description || "",
       order: m.order,
       isPublished: m.isPublished,
-      lessons: m.lessons.map((l) => ({
-        id: l.id,
-        title: l.title,
-        description: l.description || "",
-        content: l.content || "",
-        videoUrl: l.videoUrl || "",
-        duration: l.duration ? `${l.duration} min` : "10 min",
-        order: l.order,
-        isFreePreview: l.isFreePreview,
-        isPublished: l.isPublished,
-        type: (l.videoUrl ? "Video" : "Text") as "Video" | "Text" | "Quiz" | "Download",
-        activities: authoredMap[l.id] || [],
-      })),
+      lessons: m.lessons.map((l) => {
+        const dripTag = (l.objectives || []).find((o) => o.startsWith("__dripDays:"));
+        const dripDays = dripTag ? Math.max(0, Number(dripTag.replace("__dripDays:", "")) || 0) : 0;
+        return {
+          id: l.id,
+          title: l.title,
+          description: l.description || "",
+          content: l.content || "",
+          videoUrl: l.videoUrl || "",
+          duration: l.duration ? `${l.duration} min` : "10 min",
+          order: l.order,
+          dripDays,
+          objectives: (l.objectives || []).filter((o) => !o.startsWith("__dripDays:")),
+          isFreePreview: l.isFreePreview,
+          isPublished: l.isPublished,
+          type: (l.videoUrl ? "Video" : "Text") as "Video" | "Text" | "Quiz" | "Download",
+          activities: authoredMap[l.id] || [],
+        };
+      }),
     })),
   }));
 

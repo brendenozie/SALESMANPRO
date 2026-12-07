@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
@@ -24,14 +25,17 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   });
 
   const reviews = rows
-    .filter((r: any) => r.result?.courseId === courseId)
-    .map((r: any) => ({
-      id: r.id,
-      rating: r.result?.rating ?? 5,
-      comment: r.result?.comment || "",
-      reviewerName: r.result?.reviewerName || "Learner",
-      createdAt: r.createdAt,
-    }));
+    .filter((r: any) => (r.output || r.result)?.courseId === courseId)
+    .map((r: any) => {
+      const payload = r.output || r.result || {};
+      return {
+        id: r.id,
+        rating: payload.rating ?? 5,
+        comment: payload.comment || "",
+        reviewerName: payload.reviewerName || "Learner",
+        createdAt: r.createdAt,
+      };
+    });
 
   return formatResponse(true, reviews, "Course reviews fetched", 200);
 });
@@ -42,11 +46,16 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
   const { courseId, rating, comment } = body;
 
-  if (!companyId || !courseId || !rating) {
-    return formatResponse(false, null, "companyId, courseId, and rating are required", 400);
+  if (!courseId || !rating) {
+    return formatResponse(false, null, "courseId and rating are required", 400);
   }
 
   try {
@@ -78,14 +87,32 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
 
   const cleanRating = Math.min(5, Math.max(1, Math.round(Number(rating))));
 
+  const lmsAgent = await prisma.aIAgent.upsert({
+    where: {
+      companyId_agentKey: {
+        companyId,
+        agentKey: "LMS_OPERATIONS_ASSISTANT",
+      },
+    },
+    update: {},
+    create: {
+      companyId,
+      agentKey: "LMS_OPERATIONS_ASSISTANT",
+      name: "LMS Operations Assistant",
+      description: "Tracks LMS reviews, live sessions, and learning paths.",
+    },
+    select: { id: true },
+  });
+
   const created = await prisma.aIAgentTask.create({
     data: {
+      agentId: lmsAgent.id,
       companyId,
       userId: auth.user.id,
       taskType: "LMS_COURSE_REVIEW",
-      prompt: `Course review (${cleanRating}/5)`,
+      title: `Course review (${cleanRating}/5)`,
       status: "COMPLETED",
-      result: {
+      output: {
         courseId,
         rating: cleanRating,
         comment: (comment || "").trim(),
@@ -97,11 +124,11 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   // Update Course.rating average
   const allRows = await prisma.aIAgentTask.findMany({
     where: { companyId, taskType: "LMS_COURSE_REVIEW" },
-    select: { result: true },
+    select: { output: true },
   });
   const courseRatings = allRows
-    .filter((r: any) => r.result?.courseId === courseId && typeof r.result?.rating === "number")
-    .map((r: any) => Number(r.result.rating));
+    .filter((r: any) => r.output?.courseId === courseId && typeof r.output?.rating === "number")
+    .map((r: any) => Number(r.output.rating));
 
   if (courseRatings.length > 0) {
     const avg = Number((courseRatings.reduce((a, b) => a + b, 0) / courseRatings.length).toFixed(2));

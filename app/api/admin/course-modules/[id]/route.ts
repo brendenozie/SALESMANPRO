@@ -13,11 +13,11 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
-export const GET = withApiHandler(async (req, context: { params: Promise<{ id: string }> }) => {
+export const GET = withApiHandler(async (req, context: any) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const { id } = await context.params;
+  const { id } = await Promise.resolve(context.params);
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -33,18 +33,18 @@ export const GET = withApiHandler(async (req, context: { params: Promise<{ id: s
   return formatResponse(true, mod, "Module fetched", 200);
 });
 
-export const PATCH = withApiHandler(async (req, context: { params: Promise<{ id: string }> }) => {
+export const PATCH = withApiHandler(async (req, context: any) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const { id } = await context.params;
+  const { id } = await Promise.resolve(context.params);
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || (context as any)?.user?.companyId || body.companyId;
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const { title, description, order, isPublished } = body;
 
   try {

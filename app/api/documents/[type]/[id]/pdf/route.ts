@@ -187,12 +187,20 @@ export async function GET(
         if (level?.companyId) resolvedCompanyId = level.companyId;
       }
     } else if (docType === "CERTIFICATE") {
-      const studentId = id.includes(":") ? id.split(":")[0] : id;
-      const student = await prisma.student.findUnique({
-        where: { id: studentId },
+      const courseCert = await prisma.courseCertificate.findUnique({
+        where: { id },
         select: { companyId: true },
       });
-      if (student?.companyId) resolvedCompanyId = student.companyId;
+      if (courseCert?.companyId) {
+        resolvedCompanyId = courseCert.companyId;
+      } else {
+        const studentId = id.includes(":") ? id.split(":")[0] : id;
+        const student = await prisma.student.findUnique({
+          where: { id: studentId },
+          select: { companyId: true },
+        });
+        if (student?.companyId) resolvedCompanyId = student.companyId;
+      }
     }
 
     if (!resolvedCompanyId) {

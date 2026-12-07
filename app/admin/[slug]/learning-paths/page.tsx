@@ -69,17 +69,21 @@ export default async function LearningPathsPage({ params }: PageProps) {
       courses={courses}
       initialSessions={sessions.map((s: any) => ({
         id: s.id,
-        title: s.result?.title || s.prompt,
-        courseId: s.result?.courseId || null,
-        scheduledAt: s.result?.scheduledAt || "",
-        meetingUrl: s.result?.meetingUrl || "",
-        hostName: s.result?.hostName || "Instructor",
+        title: s.output?.title || s.result?.title || s.title || s.prompt,
+        courseId: s.output?.courseId || s.result?.courseId || null,
+        scheduledAt: s.output?.scheduledAt || s.result?.scheduledAt || "",
+        meetingUrl: s.output?.meetingUrl || s.result?.meetingUrl || "",
+        hostName: s.output?.hostName || s.result?.hostName || "Instructor",
       }))}
       initialPaths={paths.map((p: any) => ({
         id: p.id,
-        title: p.result?.title || p.prompt,
-        description: p.result?.description || "",
-        courseIds: Array.isArray(p.result?.courseIds) ? p.result.courseIds : [],
+        title: p.output?.title || p.result?.title || p.title || p.prompt,
+        description: p.output?.description || p.result?.description || "",
+        courseIds: Array.isArray(p.output?.courseIds)
+          ? p.output.courseIds
+          : Array.isArray(p.result?.courseIds)
+          ? p.result.courseIds
+          : [],
       }))}
     />
   );

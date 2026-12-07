@@ -1420,6 +1420,64 @@ export async function mapCertificateToDocumentData(
   companyId: string,
   templateId = "certificate-classic"
 ): Promise<CertificateDocumentData> {
+  // Check Online Course Certificate first
+  const courseCert = await prisma.courseCertificate
+    .findFirst({
+      where: { id: studentId, companyId, revokedAt: null },
+    })
+    .catch(() => null);
+
+  if (courseCert) {
+    const [branding, course] = await Promise.all([
+      extractCompanyBranding(companyId),
+      prisma.course.findFirst({
+        where: { id: courseCert.courseId, companyId },
+        include: {
+          CourseEducatorAssignment: {
+            include: { educator: { include: { user: { select: { name: true } } } } },
+            take: 1,
+          },
+        },
+      }),
+    ]);
+
+    const instructorName =
+      course?.CourseEducatorAssignment?.[0]?.educator?.user?.name || "Course Instructor";
+    const yearStr = String(courseCert.issuedAt.getFullYear());
+
+    return {
+      documentType: "CERTIFICATE",
+      templateId,
+      school: {
+        ...branding,
+        motto: branding.tagline || "Excellence in Online Learning",
+        principalName: instructorName,
+      },
+      certificateNumber: courseCert.certificateNo,
+      issueDate: courseCert.issuedAt.toISOString().split("T")[0],
+      recipient: {
+        id: courseCert.userId || courseCert.id,
+        name: courseCert.recipientName,
+        admissionNumber: courseCert.certificateNo,
+        className: courseCert.courseTitle,
+        academicYear: yearStr,
+      },
+      awardTitle: "CERTIFICATE OF COURSE COMPLETION",
+      achievementCitation: `For successfully completing all curriculum requirements of "${courseCert.courseTitle}" at ${branding.name}.`,
+      category: "Online Course Completion",
+      signatoryLeft: {
+        name: instructorName,
+        title: "Lead Course Instructor",
+      },
+      signatoryRight: {
+        name: branding.name,
+        title: "Academy Director",
+      },
+      verificationUrl: `https://salesmanpro.com/verify/certificate/${courseCert.certificateNo}`,
+      footerText: `Official Digital Credential — ${branding.name}`,
+    };
+  }
+
   const [branding, student, headTeacher] = await Promise.all([
     extractCompanyBranding(companyId),
     prisma.student.findFirst({

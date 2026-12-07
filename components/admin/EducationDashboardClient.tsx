@@ -20,39 +20,49 @@ import {
   VideoCameraIcon,
 } from "@heroicons/react/24/outline";
 
+export interface EducationDashboardMetrics {
+  totalCourses: number;
+  publishedCourses: number;
+  draftCourses: number;
+  incompleteCoursesCount: number;
+  totalStudents: number;
+  totalEnrollments: number;
+  activeLearners: number;
+  completedLearners: number;
+  newEnrollmentsThisMonth: number;
+  newEnrollmentsLastMonth?: number;
+  completionRate: number;
+  avgProgress: number;
+  stuckLearnersCount?: number;
+  totalInstructors: number;
+  certificatesIssued: number;
+  revenueThisMonth: number;
+  revenueLastMonth?: number;
+  revenueYTD: number;
+  pendingPaymentsCount: number;
+  unpaidInvoicesCount: number;
+  outstandingBalance: number;
+  averageRating: string | null;
+  totalReviewsCount?: number;
+  pendingReviewsCount: number;
+}
+
 export interface EducationDashboardProps {
   slug: string;
   companyId?: string;
   companyName?: string;
   currency?: string;
-  metrics?: {
-    totalCourses: number;
-    publishedCourses: number;
-    draftCourses: number;
-    incompleteCoursesCount: number;
-    totalStudents: number;
-    totalEnrollments: number;
-    activeLearners: number;
-    completedLearners: number;
-    newEnrollmentsThisMonth: number;
-    completionRate: number;
-    avgProgress: number;
-    stuckLearnersCount?: number;
-    totalInstructors: number;
-    certificatesIssued: number;
-    revenueThisMonth: number;
-    revenueYTD: number;
-    pendingPaymentsCount: number;
-    unpaidInvoicesCount: number;
-    outstandingBalance: number;
-    averageRating: string | null;
-    pendingReviewsCount: number;
-  };
+  metrics?: Partial<EducationDashboardMetrics>;
   revenueTrend?: {
     key: string;
     label: string;
     revenue: number;
     enrollments: number;
+  }[];
+  paymentMethods?: {
+    method: string;
+    amount: number;
+    count: number;
   }[];
   coursePerformance?: {
     id: string;
@@ -108,7 +118,7 @@ export interface EducationDashboardProps {
   }[];
 }
 
-const DEFAULT_METRICS: NonNullable<EducationDashboardProps["metrics"]> = {
+const DEFAULT_METRICS: EducationDashboardMetrics = {
   totalCourses: 0,
   publishedCourses: 0,
   draftCourses: 0,
@@ -152,6 +162,7 @@ export default function EducationDashboardClient({
   currency = "KES",
   metrics: incomingMetrics,
   revenueTrend = [],
+  paymentMethods = [],
   coursePerformance = [],
   recentEnrollments = [],
   stuckLearners = [],
@@ -161,11 +172,31 @@ export default function EducationDashboardClient({
   pendingApprovals = [],
 }: EducationDashboardProps) {
   const effectiveSlug = slug || "online-courses";
-  const m = { ...DEFAULT_METRICS, ...(incomingMetrics || {}) };
+  const m: EducationDashboardMetrics = { ...DEFAULT_METRICS, ...(incomingMetrics || {}) };
 
   const [approvals, setApprovals] = useState(pendingApprovals);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [courseTab, setCourseTab] = useState<"enrolled" | "revenue" | "attention">("enrolled");
+  const [trendMetric, setTrendMetric] = useState<"revenue" | "enrollments">("revenue");
+
+  const revenueMoM =
+    typeof m.revenueLastMonth === "number" && m.revenueLastMonth > 0
+      ? Math.round(((m.revenueThisMonth - m.revenueLastMonth) / m.revenueLastMonth) * 100)
+      : null;
+
+  const displayedCourses = React.useMemo(() => {
+    const list = [...coursePerformance];
+    if (courseTab === "revenue") {
+      return list.sort((a, b) => (b.revenue || 0) - (a.revenue || 0)).slice(0, 6);
+    }
+    if (courseTab === "attention") {
+      return list
+        .filter((c) => c.status !== "PUBLISHED" || c.lessonsCount === 0 || (c.enrollmentsCount > 0 && c.avgProgress < 25))
+        .slice(0, 6);
+    }
+    return list.slice(0, 6);
+  }, [coursePerformance, courseTab]);
 
   const formatMoney = (amount: number) =>
     `${currency} ${Math.round(Number(amount || 0)).toLocaleString()}`;
@@ -257,7 +288,9 @@ export default function EducationDashboardClient({
     {
       title: "Course Revenue (Month)",
       value: formatMoney(m.revenueThisMonth),
-      subtitle: `${formatMoney(m.revenueYTD)} YTD • ${m.newEnrollmentsThisMonth} new enrolments`,
+      subtitle: `${formatMoney(m.revenueYTD)} YTD • ${m.newEnrollmentsThisMonth} new enrolments${
+        revenueMoM !== null ? ` (${revenueMoM >= 0 ? "+" : ""}${revenueMoM}% vs last mo)` : ""
+      }`,
       icon: CurrencyDollarIcon,
       accent: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30",
       href: `/admin/${effectiveSlug}/companyPaymentsDashboard`,
@@ -304,6 +337,7 @@ export default function EducationDashboardClient({
   ];
 
   const maxRevenue = Math.max(...revenueTrend.map((b) => b.revenue), 1);
+  const maxEnrollments = Math.max(...revenueTrend.map((b) => b.enrollments), 1);
   const hasTrendData = revenueTrend.some((b) => b.revenue > 0 || b.enrollments > 0);
 
   return (
@@ -431,24 +465,61 @@ export default function EducationDashboardClient({
       {/* Course Performance & Revenue Trend */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Course Performance
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Top courses by enrolment, lesson readiness, and learner progress
+                Top courses by enrolment, revenue, and curriculum readiness
               </p>
             </div>
-            <Link
-              href={`/admin/${effectiveSlug}/courses`}
-              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline"
-            >
-              View All Courses &rarr;
-            </Link>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setCourseTab("enrolled")}
+                  className={`px-2.5 py-1 rounded-md transition ${
+                    courseTab === "enrolled"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Top Enrolled
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCourseTab("revenue")}
+                  className={`px-2.5 py-1 rounded-md transition ${
+                    courseTab === "revenue"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Top Revenue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCourseTab("attention")}
+                  className={`px-2.5 py-1 rounded-md transition ${
+                    courseTab === "attention"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Needs Attention
+                </button>
+              </div>
+              <Link
+                href={`/admin/${effectiveSlug}/courses`}
+                className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline ml-1"
+              >
+                All &rarr;
+              </Link>
+            </div>
           </div>
 
-          {coursePerformance.length > 0 ? (
+          {displayedCourses.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -463,10 +534,15 @@ export default function EducationDashboardClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {coursePerformance.map((c) => (
+                  {displayedCourses.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                       <td className="py-2.5 pr-3">
-                        <p className="font-bold text-slate-900 dark:text-white">{c.title}</p>
+                        <Link
+                          href={`/admin/${effectiveSlug}/course-builder`}
+                          className="font-bold text-slate-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 transition"
+                        >
+                          {c.title}
+                        </Link>
                         <p className="text-[11px] text-slate-400">{c.code}</p>
                       </td>
                       <td className="py-2.5 px-2">
@@ -512,32 +588,68 @@ export default function EducationDashboardClient({
 
         {/* 6-Month Revenue & Enrolment Trend */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <ChartBarIcon className="w-4 h-4 text-emerald-500" />
               6-Month Trend
             </h2>
-            <Link
-              href={`/admin/${effectiveSlug}/analytics`}
-              className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-            >
-              Analytics &rarr;
-            </Link>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setTrendMetric("revenue")}
+                  className={`px-2 py-0.5 rounded-md transition ${
+                    trendMetric === "revenue"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Revenue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrendMetric("enrollments")}
+                  className={`px-2 py-0.5 rounded-md transition ${
+                    trendMetric === "enrollments"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Enrolments
+                </button>
+              </div>
+              <Link
+                href={`/admin/${effectiveSlug}/analytics`}
+                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                Analytics &rarr;
+              </Link>
+            </div>
           </div>
 
           {hasTrendData ? (
             <div className="grid grid-cols-6 gap-2 pt-2 items-end h-44">
               {revenueTrend.map((b) => {
-                const heightPct = Math.max(8, Math.round((b.revenue / maxRevenue) * 100));
+                const value = trendMetric === "revenue" ? b.revenue : b.enrollments;
+                const maxVal = trendMetric === "revenue" ? maxRevenue : maxEnrollments;
+                const heightPct = value > 0 ? Math.max(10, Math.round((value / maxVal) * 100)) : 4;
                 return (
                   <div key={b.key} className="flex flex-col items-center h-full justify-end gap-1.5">
                     <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
-                      {b.revenue > 0 ? Math.round(b.revenue).toLocaleString() : `${b.enrollments} enr`}
+                      {trendMetric === "revenue"
+                        ? b.revenue > 0
+                          ? Math.round(b.revenue).toLocaleString()
+                          : "0"
+                        : `${b.enrollments}`}
                     </span>
                     <div className="w-full max-w-[36px] bg-slate-100 dark:bg-slate-800 rounded-t-lg h-28 flex items-end overflow-hidden">
                       <div
-                        className="w-full bg-purple-600 dark:bg-purple-500 rounded-t-lg transition-all"
-                        style={{ height: `${b.revenue > 0 ? heightPct : b.enrollments > 0 ? 18 : 4}%` }}
+                        className={`w-full rounded-t-lg transition-all ${
+                          trendMetric === "revenue"
+                            ? "bg-purple-600 dark:bg-purple-500"
+                            : "bg-emerald-600 dark:bg-emerald-500"
+                        }`}
+                        style={{ height: `${heightPct}%` }}
                       />
                     </div>
                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -550,6 +662,26 @@ export default function EducationDashboardClient({
           ) : (
             <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-500 dark:text-slate-400">
               No course payments or enrolments recorded in the last 6 months.
+            </div>
+          )}
+
+          {paymentMethods.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Payment Methods (YTD)
+              </p>
+              <div className="space-y-1">
+                {paymentMethods.slice(0, 4).map((pm) => (
+                  <div key={pm.method} className="flex items-center justify-between text-xs">
+                    <span className="text-slate-600 dark:text-slate-300 font-medium">
+                      {pm.method} ({pm.count})
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {formatMoney(pm.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -631,10 +763,10 @@ export default function EducationDashboardClient({
               Recent Enrolments
             </h2>
             <Link
-              href={`/admin/${effectiveSlug}/students`}
+              href={`/admin/${effectiveSlug}/enrollments`}
               className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
             >
-              All Learners &rarr;
+              Manage Enrolments &rarr;
             </Link>
           </div>
           {recentEnrollments.length > 0 ? (

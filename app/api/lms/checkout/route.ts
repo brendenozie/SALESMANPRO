@@ -22,6 +22,7 @@ import { isObjectId } from "@/lib/benefits/types";
 
 const checkoutSchema = z.object({
   courseId: z.string().min(1),
+  bumpCourseIds: z.array(z.string()).max(5).optional(),
   companyId: z.string().optional().nullable(),
   paymentOption: z.enum(["mpesa", "paystack", "benefit_grant"]).default("mpesa"),
   phone: z.string().max(30).optional().nullable(),
@@ -30,6 +31,83 @@ const checkoutSchema = z.object({
   awardId: z.string().optional().nullable(),
   callbackOrigin: z.string().optional().nullable(),
 });
+
+export const GET = withApiHandler(
+  async (request: Request, context: any) => {
+    const { searchParams } = new URL(request.url);
+    const courseId = searchParams.get("courseId");
+    const couponCode = searchParams.get("couponCode") || undefined;
+    const bumpIdsParam = searchParams.get("bumpCourseIds");
+    const bumpCourseIds = bumpIdsParam ? bumpIdsParam.split(",").filter((id) => isObjectId(id)) : [];
+
+    if (!courseId || !isObjectId(courseId)) {
+      return formatResponse(false, null, "Valid courseId is required", 400);
+    }
+
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, title: true, price: true, status: true, companyId: true },
+    });
+    if (!course || course.status !== "PUBLISHED") {
+      return formatResponse(false, null, "Published course not found", 404);
+    }
+
+    const [bumpCourses, recommendedCourses] = await Promise.all([
+      bumpCourseIds.length > 0
+        ? prisma.course.findMany({
+            where: {
+              companyId: course.companyId,
+              status: "PUBLISHED",
+              id: { in: bumpCourseIds, not: course.id },
+            },
+            select: { id: true, title: true, price: true, imageUrl: true },
+          })
+        : Promise.resolve([]),
+      prisma.course.findMany({
+        where: {
+          companyId: course.companyId,
+          status: "PUBLISHED",
+          id: { not: course.id },
+        },
+        select: { id: true, title: true, price: true, imageUrl: true, rating: true },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+      }),
+    ]);
+
+    const bumpTotal = bumpCourses.reduce((s, c) => s + Math.max(0, Number(c.price ?? 0)), 0);
+    const originalPrice = Math.max(0, Number(course.price ?? 0)) + bumpTotal;
+
+    const breakdown = await evaluateCheckoutBenefits({
+      companyId: course.companyId,
+      resourceType: "COURSE",
+      resourceId: course.id,
+      originalPrice,
+      userId: context?.user?.id || undefined,
+      beneficiaryEmail: context?.user?.email || undefined,
+      couponCode,
+    });
+
+    return formatResponse(
+      true,
+      {
+        course: { id: course.id, title: course.title, price: Number(course.price ?? 0) },
+        selectedBumps: bumpCourses,
+        recommendedUpsells: recommendedCourses.map((c) => ({
+          id: c.id,
+          title: c.title,
+          price: Number(c.price ?? 0),
+          imageUrl: c.imageUrl || null,
+          rating: c.rating || null,
+        })),
+        breakdown,
+      },
+      "Checkout preview calculated",
+      200
+    );
+  },
+  { requireAuth: false, requireTenant: false }
+);
 
 export const POST = withApiHandler(
   async (request: Request, context: any) => {
@@ -64,7 +142,15 @@ export const POST = withApiHandler(
       return formatResponse(true, { completed: true, enrollment: existingEnrollment }, "Already enrolled", 200);
     }
 
-    const coursePrice = Math.max(0, Number(course.price ?? 0));
+    const validBumpIds = (data.bumpCourseIds || []).filter((id) => isObjectId(id) && id !== course.id);
+    const bumpCourses = validBumpIds.length
+      ? await prisma.course.findMany({
+          where: { companyId: course.companyId, status: "PUBLISHED", id: { in: validBumpIds } },
+          select: { id: true, title: true, price: true },
+        })
+      : [];
+    const bumpTotal = bumpCourses.reduce((s, c) => s + Math.max(0, Number(c.price ?? 0)), 0);
+    const coursePrice = Math.max(0, Number(course.price ?? 0)) + bumpTotal;
     const breakdown = await evaluateCheckoutBenefits({
       companyId: course.companyId,
       resourceType: "COURSE",
@@ -170,6 +256,7 @@ export const POST = withApiHandler(
         channelMetadata: {
           courseId: course.id,
           courseTitle: course.title,
+          bumpCourseIds: bumpCourses.map((b) => b.id),
           userId: user.id,
           email: user.email,
           benefitReservationId: reservationId || null,
@@ -180,11 +267,19 @@ export const POST = withApiHandler(
             {
               productId: course.id,
               quantity: 1,
-              price: breakdown.originalPrice,
+              price: Number(course.price ?? 0),
               totalPrice: breakdown.finalPayableAmount,
               discount: breakdown.totalBenefitValue,
               tax: breakdown.taxAmount,
             },
+            ...bumpCourses.map((b) => ({
+              productId: b.id,
+              quantity: 1,
+              price: Math.max(0, Number(b.price ?? 0)),
+              totalPrice: Math.max(0, Number(b.price ?? 0)),
+              discount: 0,
+              tax: 0,
+            })),
           ],
         },
       },
@@ -197,8 +292,9 @@ export const POST = withApiHandler(
 
     const paymentResult = await processOrderPayment({
       order,
-      paymentOption: data.paymentOption,
+      paymentOption: data.paymentOption || "mpesa",
       companyId: course.companyId,
+      email: user.email || "learner@salesmanpro.local",
       paymentData: {
         mpesaPhone: data.phone || undefined,
         email: user.email || undefined,

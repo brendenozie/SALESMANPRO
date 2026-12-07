@@ -51,6 +51,9 @@ export type CourseType = {
   credits?: number | null; // NEW
   code: string; // NEW: Required unique code
   rating?: number | null;
+  price?: number | null;
+  status?: string | null;
+  isPublicStorefront?: boolean;
   totalLessons: number;
   studentsEnrolled: number;
   companyId: string;
@@ -73,20 +76,25 @@ interface CourseFormModalProps {
   allEducators: EducatorOption[];
   allDepartments: DepartmentOption[];
   allAcademicLevels: AcademicLevelOption[];
+  isOnlineCourses?: boolean;
+  currency?: string;
 }
 
-const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, onClose, onSave, isLoading, companyId, allEducators, allDepartments, allAcademicLevels }) => {
+const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, onClose, onSave, isLoading, companyId, allEducators, allDepartments, allAcademicLevels, isOnlineCourses = false, currency = "KES" }) => {
   const [formData, setFormData] = useState({
     id: courseData?.id || '',
     title: courseData?.title || '',
     description: courseData?.description || '',
     imageUrl: courseData?.imageUrl || '',
-    code: courseData?.code || '', // NEW
-    credits: courseData?.credits || 0, // NEW
+    code: courseData?.code || '',
+    credits: courseData?.credits || 0,
     rating: courseData?.rating || 0,
+    price: courseData?.price ?? 0,
+    status: courseData?.status || 'DRAFT',
+    isPublicStorefront: courseData?.isPublicStorefront ?? true,
     departmentId: courseData?.departmentId || '',
     academicLevelIds: courseData?.academicLevels.map(al => al.id) || [],
-    educatorIds: courseData?.educators.map(edu => edu.id) || [], // NEW: Initialize with assigned educator IDs
+    educatorIds: courseData?.educators.map(edu => edu.id) || [],
   });
 
   // Effect to update form data when courseData changes (for editing)
@@ -97,26 +105,34 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
         title: courseData.title,
         description: courseData.description || '',
         imageUrl: courseData.imageUrl || '',
-        code: courseData.code, // NEW
-        credits: courseData.credits || 0, // NEW
+        code: courseData.code,
+        credits: courseData.credits || 0,
         rating: courseData.rating || 0,
+        price: courseData.price ?? 0,
+        status: courseData.status || 'DRAFT',
+        isPublicStorefront: courseData.isPublicStorefront ?? true,
         departmentId: courseData.departmentId || '',
         academicLevelIds: courseData.academicLevels.map(al => al.id),
-        educatorIds: courseData.educators.map(edu => edu.id), // NEW
+        educatorIds: courseData.educators.map(edu => edu.id),
       });
     } else {
       // Reset form for new course
       setFormData({
-        id: '', title: '', description: '', imageUrl: '', code: '', credits: 0, rating: 0, departmentId: '', academicLevelIds: [], educatorIds: []
+        id: '', title: '', description: '', imageUrl: '', code: '', credits: 0, rating: 0, price: 0, status: 'DRAFT', isPublicStorefront: true, departmentId: '', academicLevelIds: [], educatorIds: []
       });
     }
   }, [courseData]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
+    const target = e.target as HTMLInputElement;
+    const { name, value, type } = target;
     setFormData(prev => ({
       ...prev,
-      [name]: (name === 'rating' || name === 'credits') ? parseFloat(value) || 0 : value, // Parse rating and credits to float
+      [name]: type === 'checkbox'
+        ? target.checked
+        : (name === 'rating' || name === 'credits' || name === 'price')
+        ? parseFloat(value) || 0
+        : value,
     }));
   };
 
@@ -162,9 +178,13 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
       delete payload.id;
     }
 
-    // Ensure rating and credits are numbers, even if 0
+    // Ensure rating, price and credits are numbers, even if 0
     payload.rating = parseFloat(payload.rating) || 0;
     payload.credits = parseFloat(payload.credits) || 0;
+    payload.price = parseFloat(payload.price) || 0;
+    if (isOnlineCourses) {
+      payload.courseType = "ONLINE_COURSE";
+    }
 
     await onSave(payload);
   };
@@ -175,72 +195,106 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
   const defaultCourseImage = `https://placehold.co/100x100/E0F2F7/0288D1?text=${formData.title?.charAt(0) || 'C'}`;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-2xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto text-slate-900 dark:text-slate-100">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-2 rounded-full transition-colors duration-200"
+          className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2 rounded-full transition-colors duration-200"
           title="Close"
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
 
-        <h2 className="text-3xl font-bold text-gray-900 mb-6 border-b pb-4 border-gray-200">
+        <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-6 border-b pb-4 border-slate-200 dark:border-slate-800">
           {courseData ? `Edit Course: ${courseData.title}` : 'Add New Course'}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Course Details */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <div className="bg-slate-50 dark:bg-slate-800/50 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800">
+            <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
               <BookOpenIcon className="h-6 w-6 text-indigo-500" /> Course Details
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">Course Title <span className="text-red-500">*</span></label>
+                <label htmlFor="title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Course Title <span className="text-red-500">*</span></label>
                 <input type="text" name="title" id="title" value={formData.title} onChange={handleChange} required
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
               </div>
               <div>
-                <label htmlFor="code" className="block text-sm font-medium text-gray-700 mb-1">Course Code <span className="text-red-500">*</span></label> {/* NEW */}
+                <label htmlFor="code" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Course Code <span className="text-red-500">*</span></label>
                 <div className="relative mt-1">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <HashtagIcon className="h-5 w-5 text-gray-400" />
+                    <HashtagIcon className="h-5 w-5 text-slate-400" />
                   </div>
                   <input type="text" name="code" id="code" value={formData.code} onChange={handleChange} required
-                    className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                    className="block w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
                 </div>
               </div>
-              <div>
-                <label htmlFor="credits" className="block text-sm font-medium text-gray-700 mb-1">Credits</label> {/* NEW */}
-                <div className="relative mt-1">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <CreditCardIcon className="h-5 w-5 text-gray-400" />
+              {isOnlineCourses ? (
+                <>
+                  <div>
+                    <label htmlFor="price" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Course Price ({currency})</label>
+                    <input type="number" name="price" id="price" value={formData.price} onChange={handleChange} step="1" min="0"
+                      className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
                   </div>
-                  <input type="number" name="credits" id="credits" value={formData.credits || ''} onChange={handleChange} step="0.5" min="0"
-                    className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  <div>
+                    <label htmlFor="status" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Publish Status</label>
+                    <select name="status" id="status" value={formData.status} onChange={handleChange}
+                      className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base">
+                      <option value="DRAFT">Draft</option>
+                      <option value="PUBLISHED">Published</option>
+                      <option value="ARCHIVED">Archived</option>
+                    </select>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label htmlFor="credits" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Credits</label>
+                  <div className="relative mt-1">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <CreditCardIcon className="h-5 w-5 text-slate-400" />
+                    </div>
+                    <input type="number" name="credits" id="credits" value={formData.credits || ''} onChange={handleChange} step="0.5" min="0"
+                      className="block w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  </div>
                 </div>
-              </div>
+              )}
               <div>
-                <label htmlFor="rating" className="block text-sm font-medium text-gray-700 mb-1">Rating (0.0 - 5.0)</label>
+                <label htmlFor="rating" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Rating (0.0 - 5.0)</label>
                 <div className="relative mt-1">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <StarIcon className="h-5 w-5 text-gray-400" />
+                    <StarIcon className="h-5 w-5 text-slate-400" />
                   </div>
                   <input type="number" name="rating" id="rating" value={formData.rating} onChange={handleChange} step="0.1" min="0" max="5"
-                    className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                    className="block w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
                 </div>
               </div>
+              {isOnlineCourses && (
+                <div className="flex items-center pt-6">
+                  <input
+                    id="isPublicStorefront"
+                    name="isPublicStorefront"
+                    type="checkbox"
+                    checked={Boolean(formData.isPublicStorefront)}
+                    onChange={handleChange}
+                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700 rounded"
+                  />
+                  <label htmlFor="isPublicStorefront" className="ml-2 block text-sm text-slate-800 dark:text-slate-200">
+                    Visible on public course storefront
+                  </label>
+                </div>
+              )}
               <div className="md:col-span-2">
-                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <label htmlFor="description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
                 <textarea name="description" id="description" value={formData.description} onChange={handleChange} rows={3}
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
+                  className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
               </div>
               <div className="md:col-span-2 flex items-center gap-4">
                 <div className="flex-shrink-0">
                   <Image
-                    className="h-20 w-20 rounded-lg object-cover border-2 border-indigo-200 shadow-md"
+                    className="h-20 w-20 rounded-lg object-cover border-2 border-indigo-200 dark:border-indigo-800 shadow-md"
                     src={formData.imageUrl || defaultCourseImage}
                     alt="Course Image Preview"
                     width={80}
@@ -253,41 +307,43 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
                   />
                 </div>
                 <div className="flex-grow">
-                  <label htmlFor="imageUrl" className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+                  <label htmlFor="imageUrl" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Image URL</label>
                   <input type="url" name="imageUrl" id="imageUrl" value={formData.imageUrl} onChange={handleChange}
                     placeholder="https://example.com/course.jpg"
-                    className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                    className="mt-1 block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Department */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <BuildingOffice2Icon className="h-6 w-6 text-blue-500" /> Department
-            </h3>
-            <div className="relative mt-1">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <BuildingOffice2Icon className="h-5 w-5 text-gray-400" />
+          {/* Department (School only) */}
+          {!isOnlineCourses && (
+            <div className="bg-slate-50 dark:bg-slate-800/50 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                <BuildingOffice2Icon className="h-6 w-6 text-blue-500" /> Department
+              </h3>
+              <div className="relative mt-1">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <BuildingOffice2Icon className="h-5 w-5 text-slate-400" />
+                </div>
+                <label htmlFor="departmentId" className="sr-only">Select Department</label>
+                <select name="departmentId" id="departmentId" value={formData.departmentId} onChange={handleChange}
+                  className="block w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                  <option value="">-- Select Department (Optional) --</option>
+                  {allDepartments.map(department => (
+                    <option key={department.id} value={department.id}>{department.name}</option>
+                  ))}
+                </select>
               </div>
-              <label htmlFor="departmentId" className="sr-only">Select Department</label>
-              <select name="departmentId" id="departmentId" value={formData.departmentId} onChange={handleChange}
-                className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white">
-                <option value="">-- Select Department (Optional) --</option>
-                {allDepartments.map(department => (
-                  <option key={department.id} value={department.id}>{department.name}</option>
-                ))}
-              </select>
             </div>
-          </div>
+          )}
 
-          {/* Assigned Educators */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <UserIcon className="h-6 w-6 text-green-500" /> Assigned Educators
+          {/* Assigned Instructors / Educators */}
+          <div className="bg-slate-50 dark:bg-slate-800/50 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800">
+            <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+              <UserIcon className="h-6 w-6 text-green-500" /> {isOnlineCourses ? 'Assigned Instructors' : 'Assigned Educators'}
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-2 border border-gray-200 rounded-lg">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900">
               {allEducators.length > 0 ? allEducators.map(educator => (
                 <div key={educator.id} className="flex items-center">
                   <input
@@ -297,55 +353,57 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
                     value={educator.id}
                     checked={formData.educatorIds.includes(educator.id)}
                     onChange={handleEducatorChange}
-                    className="h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                    className="h-4 w-4 text-green-600 focus:ring-green-500 border-slate-300 dark:border-slate-700 rounded"
                   />
-                  <label htmlFor={`educator-${educator.id}`} className="ml-2 block text-sm text-gray-900">
+                  <label htmlFor={`educator-${educator.id}`} className="ml-2 block text-sm text-slate-900 dark:text-slate-200">
                     {educator.name} ({educator.email})
                   </label>
                 </div>
               )) : (
-                <p className="text-sm text-gray-500 col-span-2">No educators available. Please add them first.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 col-span-2">No {isOnlineCourses ? 'instructors' : 'educators'} available. Please add them first.</p>
               )}
             </div>
-            <p className="mt-2 text-sm text-gray-600">Select all educators assigned to this course.</p>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Select all {isOnlineCourses ? 'instructors' : 'educators'} assigned to this course.</p>
           </div>
 
-          {/* Academic Level Assignments */}
-          <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <TagIcon className="h-6 w-6 text-purple-500" /> Applicable Academic Levels
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-2 border border-gray-200 rounded-lg">
-              {allAcademicLevels.length > 0 ? allAcademicLevels
-                .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)) // Sort by sortOrder
-                .map(level => (
-                  <div key={level.id} className="flex items-center">
-                    <input
-                      id={`level-${level.id}`}
-                      name="academicLevelIds"
-                      type="checkbox"
-                      value={level.id}
-                      checked={formData.academicLevelIds.includes(level.id)}
-                      onChange={handleAcademicLevelChange}
-                      className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                    />
-                    <label htmlFor={`level-${level.id}`} className="ml-2 block text-sm text-gray-900">
-                      {level.name}
-                    </label>
-                  </div>
-                )) : (
-                  <p className="text-sm text-gray-500 col-span-2">No academic levels available. Please add them first.</p>
-                )}
+          {/* Academic Level Assignments (School only) */}
+          {!isOnlineCourses && (
+            <div className="bg-slate-50 dark:bg-slate-800/50 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                <TagIcon className="h-6 w-6 text-purple-500" /> Applicable Academic Levels
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900">
+                {allAcademicLevels.length > 0 ? allAcademicLevels
+                  .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+                  .map(level => (
+                    <div key={level.id} className="flex items-center">
+                      <input
+                        id={`level-${level.id}`}
+                        name="academicLevelIds"
+                        type="checkbox"
+                        value={level.id}
+                        checked={formData.academicLevelIds.includes(level.id)}
+                        onChange={handleAcademicLevelChange}
+                        className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700 rounded"
+                      />
+                      <label htmlFor={`level-${level.id}`} className="ml-2 block text-sm text-slate-900 dark:text-slate-200">
+                        {level.name}
+                      </label>
+                    </div>
+                  )) : (
+                    <p className="text-sm text-slate-500 dark:text-slate-400 col-span-2">No academic levels available. Please add them first.</p>
+                  )}
+              </div>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Select all academic levels this course is applicable to.</p>
             </div>
-            <p className="mt-2 text-sm text-gray-600">Select all academic levels this course is applicable to.</p>
-          </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex justify-end gap-3 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 border border-gray-300 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="px-6 py-3 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
               disabled={isLoading}
             >
               Cancel

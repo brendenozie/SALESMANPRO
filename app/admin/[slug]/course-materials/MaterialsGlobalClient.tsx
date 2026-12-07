@@ -324,7 +324,7 @@ export default function MaterialsGlobalClient({
             <select
               value={filterCourse}
               onChange={(e) => setFilterCourse(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm text-base focus:outline-none"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm text-base focus:outline-none"
             >
               <option value="All">All Courses</option>
               {courses.map(course => (
@@ -336,7 +336,7 @@ export default function MaterialsGlobalClient({
             <select
               value={filterAcademicLevel}
               onChange={(e) => setFilterAcademicLevel(e.target.value)}
-              className="block w-full py-2.5 px-4 border border-gray-300 bg-white rounded-lg shadow-sm text-base focus:outline-none"
+              className="block w-full py-2.5 px-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm text-base focus:outline-none"
             >
               <option value="All">All Academic Levels</option>
               {academicLevels.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
@@ -365,18 +365,18 @@ export default function MaterialsGlobalClient({
                   <tr key={material.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="flex-shrink-0 h-10 w-10 flex items-center justify-center rounded-lg bg-gray-100 text-gray-600">
+                        <div className="flex-shrink-0 h-10 w-10 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           {materialTypeIcons[material.type as keyof typeof materialTypeIcons]}
                         </div>
                         <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{material.title}</div>
-                          <div className="text-xs text-gray-500 truncate w-48">{material.description || 'No description.'}</div>
+                          <div className="text-sm font-medium text-slate-900 dark:text-white">{material.title}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate w-48">{material.description || 'No description.'}</div>
                           {(material.fileUrl || material.linkUrl) && (
                             <a
                               href={material.fileUrl || material.linkUrl || '#'}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-600 hover:underline text-xs mt-1 flex items-center gap-1"
+                              className="text-blue-600 dark:text-blue-400 hover:underline text-xs mt-1 flex items-center gap-1"
                             >
                               <LinkIcon className="h-3 w-3" /> View Content
                             </a>
@@ -384,10 +384,10 @@ export default function MaterialsGlobalClient({
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-slate-200">
                       <Link
                         href={`/admin/${companyId}/courses/${material.courseId}/materials`}
-                        className="flex items-center gap-1 text-indigo-600 hover:underline font-medium"
+                        className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
                         title={`View all materials for ${material.courseTitle}`}
                       >
                         <BookOpenIcon className="h-4 w-4" /> {material.courseTitle || 'N/A'}
@@ -395,23 +395,23 @@ export default function MaterialsGlobalClient({
                       {courses.find(c => c.id === material.courseId)?.academicLevels && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {courses.find(c => c.id === material.courseId)?.academicLevels.map(level => (
-                            <span key={level.id} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                            <span key={level.id} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                               <TagIcon className="h-3 w-3 mr-1" /> {level.name}
                             </span>
                           ))}
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 capitalize">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 capitalize">
                         {material.type.toLowerCase()}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="font-medium text-gray-900">{material.uploadedByName || 'Institution Staff'}</div>
-                      <div className="text-xs text-gray-400">{material.uploadedByEmail || '-'}</div>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                      <div className="font-medium text-slate-900 dark:text-white">{material.uploadedByName || 'Institution Staff'}</div>
+                      <div className="text-xs text-slate-400">{material.uploadedByEmail || '-'}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
                       {new Date(material.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
@@ -15,10 +16,12 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   }
 
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-  if (!companyId) {
-    return formatResponse(false, null, "companyId is required", 400);
+  const requestedCompanyId = searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
   }
+  const companyId = scope.companyId;
 
   try {
     await assertEducationModel(
@@ -56,11 +59,17 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
   const { action } = body;
 
-  if (!companyId || !action) {
-    return formatResponse(false, null, "companyId and action are required", 400);
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
+
+  if (!action) {
+    return formatResponse(false, null, "action is required", 400);
   }
 
   try {
@@ -77,6 +86,23 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     throw err;
   }
 
+  const lmsAgent = await prisma.aIAgent.upsert({
+    where: {
+      companyId_agentKey: {
+        companyId,
+        agentKey: "LMS_OPERATIONS_ASSISTANT",
+      },
+    },
+    update: {},
+    create: {
+      companyId,
+      agentKey: "LMS_OPERATIONS_ASSISTANT",
+      name: "LMS Operations Assistant",
+      description: "Tracks LMS reviews, live sessions, and learning paths.",
+    },
+    select: { id: true },
+  });
+
   if (action === "CREATE_LIVE_SESSION") {
     const { title, courseId, scheduledAt, meetingUrl } = body;
     if (!title || !scheduledAt) {
@@ -84,12 +110,13 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     }
     const created = await prisma.aIAgentTask.create({
       data: {
+        agentId: lmsAgent.id,
         companyId,
         userId: auth.user.id,
         taskType: "LMS_LIVE_SESSION",
-        prompt: title,
+        title,
         status: "COMPLETED",
-        result: {
+        output: {
           title,
           courseId: courseId || null,
           scheduledAt,
@@ -108,12 +135,13 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     }
     const created = await prisma.aIAgentTask.create({
       data: {
+        agentId: lmsAgent.id,
         companyId,
         userId: auth.user.id,
         taskType: "LMS_LEARNING_PATH",
-        prompt: title,
+        title,
         status: "COMPLETED",
-        result: {
+        output: {
           title,
           description: description || "",
           courseIds,
@@ -124,4 +152,49 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   }
 
   return formatResponse(false, null, "Unsupported action", 400);
+});
+
+export const DELETE = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success || !auth.user?.id) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  const requestedCompanyId = searchParams.get("companyId");
+
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Valid id is required", 400);
+  }
+
+  const existing = await prisma.aIAgentTask.findUnique({
+    where: { id: id! },
+    select: { id: true, companyId: true, taskType: true },
+  });
+
+  if (!existing || !["LMS_LIVE_SESSION", "LMS_LEARNING_PATH"].includes(existing.taskType || "")) {
+    return formatResponse(false, null, "Session or learning path not found", 404);
+  }
+
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId || existing.companyId);
+  if (!scope.authorized || scope.companyId !== existing.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status === 200 ? 403 : scope.status);
+  }
+
+  try {
+    await assertEducationModel(
+      existing.companyId,
+      ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
+      "Live sessions & learning paths"
+    );
+  } catch (err: any) {
+    if (err instanceof EducationModelError) {
+      return formatResponse(false, null, err.message || "Education model restriction", err.statusCode);
+    }
+    throw err;
+  }
+
+  await prisma.aIAgentTask.delete({ where: { id: existing.id } });
+  return formatResponse(true, { id: existing.id }, "Deleted successfully", 200);
 });

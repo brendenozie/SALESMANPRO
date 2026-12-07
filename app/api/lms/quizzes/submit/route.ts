@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMasteryService";
@@ -15,10 +16,15 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
   const { courseId, assignmentId, answers } = body;
 
-  if (!companyId || !courseId || !assignmentId || !answers || typeof answers !== "object") {
+  if (!courseId || !assignmentId || !answers || typeof answers !== "object") {
     return formatResponse(
       false,
       null,
@@ -44,7 +50,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const assignment = await prisma.courseAssignment.findFirst({
     where: { id: assignmentId, courseId, course: { companyId } },
     include: {
-      questions: { orderBy: { order: "asc" } },
+      courseAssignmentQuestions: { orderBy: { order: "asc" } },
     },
   });
 
@@ -79,7 +85,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   let earnedPoints = 0;
   const breakdown: Array<{ questionId: string; correct: boolean; expected?: string }> = [];
 
-  for (const q of assignment.questions) {
+  for (const q of assignment.courseAssignmentQuestions) {
     const pts = q.points ?? 1;
     totalPoints += pts;
     const given = String(answers[q.id] ?? "").trim().toLowerCase();

@@ -4,8 +4,8 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
-
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -21,6 +21,10 @@ const COURSE_SELECT = {
   credits: true,
   code: true,
   rating: true,
+  price: true,
+  status: true,
+  courseType: true,
+  isPublicStorefront: true,
   companyId: true,
   departmentId: true,
   createdAt: true,
@@ -61,24 +65,31 @@ const mapCourseResponse = (course: any) => ({
 });
 
 
-export const GET = withApiHandler(async (_req, { params }) => {
-  
-  const cacheKey = buildTenantCacheKey(params.id, "courses", {});
+export const GET = withApiHandler(async (req, context: any) => {
+  const auth = await verifyAuth(req);
+  if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  const resolvedParams = await Promise.resolve(context.params);
+  const courseId = resolvedParams?.id;
+  if (!isValidObjectId(courseId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
   const course = await prisma.course.findUnique({
-    where: { id: params.id },
+    where: { id: courseId },
     select: COURSE_SELECT,
   });
 
   if (!course) return formatResponse(false, null, "Course not found", 404);
 
+  const scope = await resolveAuthorizedCompany(auth.user, course.companyId);
+  if (!scope.authorized) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+
+  const cacheKey = buildTenantCacheKey(course.companyId, "courses", { courseId });
   try {
-      await cacheSet(cacheKey, mapCourseResponse(course), 60);
+    await cacheSet(cacheKey, mapCourseResponse(course), 60);
   } catch (e) {}
 
   return formatResponse(true, mapCourseResponse(course), null, 200);
@@ -86,16 +97,39 @@ export const GET = withApiHandler(async (_req, { params }) => {
 
 
 export const PATCH = withApiHandler(async (req, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
-  const oldId = context.params?.id;
-    if (!isValidObjectId(oldId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  const auth = await verifyAuth(req);
+  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
+  const resolvedParams = await Promise.resolve(context.params);
+  const oldId = resolvedParams?.id;
+  if (!isValidObjectId(oldId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+
+  const existingCourse = await prisma.course.findUnique({
+    where: { id: oldId },
+    select: { id: true, companyId: true },
+  });
+  if (!existingCourse) {
+    return formatResponse(false, null, "Course not found", 404);
+  }
+  const scope = await resolveAuthorizedCompany(auth.user, existingCourse.companyId);
+  if (!scope.authorized) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { academicLevelIds, educatorIds, id: updatedId, ...data } = body;
-  const targetCourseId = updatedId || oldId;
+  const { academicLevelIds, educatorIds, id: updatedId, companyId: _ignoredCompanyId, ...data } = body;
+  const targetCourseId = oldId;
+
+  if (data.price !== undefined) {
+    data.price = Number(data.price);
+  }
+  if (data.isPublicStorefront !== undefined) {
+    data.isPublicStorefront = Boolean(data.isPublicStorefront);
+  }
 
   try {
     const updatedCourse = await prisma.$transaction(async (tx) => {
@@ -125,7 +159,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     });
 
       try {
-        await cacheDel(`tenant:${updatedId}:courses:*`);
+        await cacheDel(`tenant:${existingCourse.companyId}:courses:*`);
         await cacheDel(`admin:courses:*`);
       } catch (e) {}
 
@@ -140,12 +174,28 @@ export const PATCH = withApiHandler(async (req, context: any) => {
 });
 
 
-export const DELETE = withApiHandler(async (_req, context: any) => {
+export const DELETE = withApiHandler(async (req, context: any) => {
+  const auth = await verifyAuth(req);
+  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
   try {
-    const courseId = context.params?.id;
+    const resolvedParams = await Promise.resolve(context.params);
+    const courseId = resolvedParams?.id;
     if (!isValidObjectId(courseId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+    const existingCourse = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, companyId: true },
+    });
+    if (!existingCourse) {
+      return formatResponse(false, null, "Course not found", 404);
+    }
+    const scope = await resolveAuthorizedCompany(auth.user, existingCourse.companyId);
+    if (!scope.authorized) {
+      return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.courseAcademicLevel.deleteMany({ where: { courseId } });
       await tx.courseEducatorAssignment.deleteMany({ where: { courseId } });
@@ -153,7 +203,7 @@ export const DELETE = withApiHandler(async (_req, context: any) => {
     });
     
     try {
-      await cacheDel(`tenant:${params.id}:courses:*`);
+      await cacheDel(`tenant:${existingCourse.companyId}:courses:*`);
       await cacheDel(`admin:courses:*`);
     } catch (e) {}
     

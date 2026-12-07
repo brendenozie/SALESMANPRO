@@ -4,6 +4,7 @@ import ComplimentaryAccessPanel from "@/components/admin/ComplimentaryAccessPane
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { serverFetchJson } from "@/lib/api/serverFetch";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -26,6 +27,9 @@ export default async function AdminCoursesPage({ params }: PageProps) {
   }
 
   const companyId = company.id;
+  const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");
+  const isOnlineCourses = taxonomy.educationModel === "ONLINE_COURSES" || taxonomy.educationModel === "TRAINING_INSTITUTE";
+  const currency = company.currency || "KES";
 
   try {
     const [coursesRes, educatorsRes, departmentsRes, levelsRes] = await Promise.all([
@@ -63,6 +67,9 @@ export default async function AdminCoursesPage({ params }: PageProps) {
         allDepartments={allDepartments}
         allAcademicLevels={allAcademicLevels}
         companyId={companyId}
+        slug={slug}
+        currency={currency}
+        isOnlineCourses={isOnlineCourses}
         apiBaseUrl="/api"
       />
       <div className="px-4 lg:px-8 pb-8">

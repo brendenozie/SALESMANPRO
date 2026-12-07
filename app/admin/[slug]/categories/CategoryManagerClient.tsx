@@ -285,16 +285,16 @@ export default function CategoryManagerClient({ initialCategories, apiBaseUrl, c
 
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 bg-gradient-to-br from-purple-50 to-indigo-50 min-h-screen font-sans antialiased">
+    <div className="p-4 sm:p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors">
       {/* Header Section */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            <SquaresPlusIcon className="h-10 w-10 text-indigo-600" />
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
+            <SquaresPlusIcon className="h-10 w-10 text-indigo-600 dark:text-indigo-400" />
             Category Manager
           </h1>
-          <p className="text-lg text-gray-600 mt-2 max-w-2xl">
-            Organize and manage your store's product categories and subcategories with ease.
+          <p className="text-lg text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Organize and manage your categories and subcategories with ease.
             Drag-and-drop to reorder, and quickly add, edit, or delete.
           </p>
         </div>
@@ -332,7 +332,7 @@ export default function CategoryManagerClient({ initialCategories, apiBaseUrl, c
         </div>
       )}
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
+        <div className="bg-red-100 dark:bg-red-950/50 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-300 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
           <div>
             <strong className="font-bold">Error!</strong>
             <span className="block sm:inline ml-2">{error}</span>
@@ -361,8 +361,8 @@ export default function CategoryManagerClient({ initialCategories, apiBaseUrl, c
               ))
             ) : (
               !isLoading && (
-                <div className="text-center py-12 bg-white rounded-2xl shadow-inner border border-dashed border-gray-300 text-gray-500 text-lg">
-                  <TagIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl shadow-inner border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-lg">
+                  <TagIcon className="h-16 w-16 mx-auto mb-4 text-slate-300 dark:text-slate-700" />
                   <p>No categories found. Click "Add New Category" to get started!</p>
                 </div>
               )
@@ -373,7 +373,7 @@ export default function CategoryManagerClient({ initialCategories, apiBaseUrl, c
         {/* Drag Overlay for visual feedback */}
         <DragOverlay>
           {activeDragId && activeCategory ? (
-            <div className="flex items-center p-4 bg-indigo-50 border border-indigo-300 rounded-xl shadow-xl transform -rotate-1 text-lg font-semibold text-indigo-800">
+            <div className="flex items-center p-4 bg-indigo-50 dark:bg-indigo-950/90 border border-indigo-300 dark:border-indigo-700 rounded-xl shadow-xl transform -rotate-1 text-lg font-semibold text-indigo-800 dark:text-indigo-200">
               <span className="text-3xl mr-3">{activeCategory.icon}</span>
               {activeCategory.displayName}
             </div>

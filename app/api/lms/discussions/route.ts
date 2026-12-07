@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
@@ -15,19 +16,25 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   }
 
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
   const courseId = searchParams.get("courseId");
 
-  if (!companyId || !courseId) {
-    return formatResponse(false, null, "companyId and courseId are required", 400);
+  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
   }
+  const companyId = scope.companyId;
 
   const topics = await prisma.discussionTopic.findMany({
-    where: { companyId, courseId },
+    where: {
+      companyId,
+      ...(courseId && isValidObjectId(courseId) ? { courseId } : {}),
+    },
     include: {
+      course: { select: { id: true, title: true } },
       posts: {
         orderBy: { createdAt: "desc" },
-        take: 30,
+        take: 50,
         include: {
           createdBy: { select: { id: true, name: true, role: true } },
         },
@@ -40,6 +47,8 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     t.posts.map((p) => ({
       id: p.id,
       topicId: t.id,
+      courseId: t.courseId,
+      courseTitle: (t as any).course?.title || "Course",
       content: p.content,
       authorName: p.createdBy?.name || "Learner",
       authorRole: p.createdBy?.role || "STUDENT",
@@ -133,4 +142,38 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     "Question posted",
     201
   );
+});
+
+export const DELETE = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success || !auth.user?.id) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Valid post id is required", 400);
+  }
+
+  const post = await prisma.discussionPost.findUnique({
+    where: { id: id! },
+    select: { id: true, companyId: true, createdById: true },
+  });
+  if (!post || !post.companyId) {
+    return formatResponse(false, null, "Discussion post not found", 404);
+  }
+
+  const scope = await resolveAuthorizedCompany(auth.user, post.companyId);
+  const userRole = String(auth.user.role || "").toUpperCase();
+  const isAdmin = ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole);
+  if (!scope.authorized && post.createdById !== auth.user.id) {
+    return formatResponse(false, null, "Forbidden", 403);
+  }
+  if (post.createdById !== auth.user.id && !isAdmin) {
+    return formatResponse(false, null, "Forbidden: Admin or Instructor role required", 403);
+  }
+
+  await prisma.discussionPost.delete({ where: { id: post.id } });
+  return formatResponse(true, { id: post.id }, "Discussion post deleted", 200);
 });

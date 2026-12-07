@@ -74,8 +74,8 @@ export default async function GlobalCourseAssignmentsManagementPage({ params }: 
     description: a.description || "",
     dueDate: a.dueDate,
     maxGrade: a.maxGrade ?? 100,
-    assignedAt: a.assignedAt,
-    updatedAt: a.updatedAt,
+    assignedAt: a.createdAt || new Date(),
+    updatedAt: a.updatedAt || a.createdAt || new Date(),
     totalSubmissions: a._count?.submissions ?? 0,
   }));
 

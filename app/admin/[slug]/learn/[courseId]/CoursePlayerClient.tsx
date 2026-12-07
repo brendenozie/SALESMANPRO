@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
+import Hls from "hls.js";
 import {
   CheckCircleIcon,
   PlayCircleIcon,
@@ -13,6 +14,7 @@ import {
   ClipboardDocumentListIcon,
   SparklesIcon,
   ChatBubbleLeftRightIcon,
+  LockClosedIcon,
 } from "@heroicons/react/24/outline";
 import ActivityRenderer from "@/components/learning/ActivityRenderer";
 import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
@@ -26,6 +28,9 @@ interface LessonItem {
   duration: number;
   order: number;
   isFreePreview: boolean;
+  isLocked?: boolean;
+  dripDays?: number;
+  dripUnlockAt?: string | null;
   progressPercentage: number;
   activities?: any[];
 }
@@ -126,6 +131,7 @@ export default function CoursePlayerClient({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     fetch(`/api/lms/reviews?companyId=${encodeURIComponent(companyId)}&courseId=${encodeURIComponent(data.course.id)}`)
@@ -364,12 +370,21 @@ export default function CoursePlayerClient({
                   <CheckBadgeIcon className="w-4 h-4" />
                   Certificate Earned ({certificate.certificateNo})
                 </p>
-                <Link
-                  href={`/admin/${slug}/certificates`}
-                  className="inline-block text-xs font-bold text-amber-700 dark:text-amber-200 underline"
-                >
-                  View in Certificates Wallet &rarr;
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={`/api/documents/CERTIFICATE/${certificate.id}/pdf?download=true&companyId=${encodeURIComponent(companyId)}`}
+                    download={`${certificate.certificateNo}.pdf`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 underline"
+                  >
+                    <ArrowDownTrayIcon className="w-3.5 h-3.5" /> Download PDF
+                  </a>
+                  <Link
+                    href={`/admin/${slug}/certificates`}
+                    className="inline-block text-xs font-bold text-amber-700 dark:text-amber-200 underline"
+                  >
+                    Certificates Wallet &rarr;
+                  </Link>
+                </div>
               </>
             ) : (
               <button
@@ -407,7 +422,9 @@ export default function CoursePlayerClient({
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        {isDone ? (
+                        {lesson.isLocked ? (
+                          <LockClosedIcon className="w-4 h-4 flex-shrink-0 text-amber-500" />
+                        ) : isDone ? (
                           <CheckCircleIcon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-white" : "text-emerald-500"}`} />
                         ) : lesson.videoUrl ? (
                           <PlayCircleIcon className="w-4 h-4 flex-shrink-0 opacity-75" />
@@ -416,7 +433,9 @@ export default function CoursePlayerClient({
                         )}
                         <span className="truncate">{lesson.title}</span>
                       </span>
-                      <span className="text-[10px] opacity-75 flex-shrink-0">{lesson.duration}m</span>
+                      <span className="text-[10px] opacity-75 flex-shrink-0">
+                        {lesson.isLocked && lesson.dripDays ? `Day ${lesson.dripDays}` : `${lesson.duration}m`}
+                      </span>
                     </button>
                   );
                 })}
@@ -438,6 +457,18 @@ export default function CoursePlayerClient({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-10 text-center">
             <p className="font-bold text-slate-700 dark:text-slate-200">No lessons published in this course yet.</p>
           </div>
+        ) : activeLesson.isLocked ? (
+          <div className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 rounded-3xl p-10 text-center space-y-3">
+            <LockClosedIcon className="w-10 h-10 mx-auto text-amber-500" />
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{activeLesson.title}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+              {activeLesson.dripUnlockAt
+                ? `This lesson is scheduled under drip release and unlocks on ${new Date(activeLesson.dripUnlockAt).toLocaleDateString()}.`
+                : activeLesson.dripDays
+                ? `This lesson unlocks ${activeLesson.dripDays} day(s) after your course enrolment.`
+                : "Enrol in this course to unlock this lesson."}
+            </p>
+          </div>
         ) : (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-sm space-y-6">
             <div className="space-y-1">
@@ -452,7 +483,22 @@ export default function CoursePlayerClient({
 
             {activeLesson.videoUrl && (
               <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-800">
-                <video src={activeLesson.videoUrl} controls className="w-full h-full object-contain" />
+                <video
+                  ref={(el) => {
+                    videoRef.current = el;
+                    if (!el) return;
+                    const src = activeLesson.videoUrl;
+                    if (src.endsWith(".m3u8") && Hls.isSupported()) {
+                      const hls = new Hls();
+                      hls.loadSource(src);
+                      hls.attachMedia(el);
+                    } else if (el.src !== src) {
+                      el.src = src;
+                    }
+                  }}
+                  controls
+                  className="w-full h-full object-contain"
+                />
               </div>
             )}
 

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { VideoCameraIcon, MapIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { VideoCameraIcon, MapIcon, ArrowLeftIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 interface LiveSessionItem {
   id: string;
@@ -49,6 +49,7 @@ export default function LearningPathsClient({
   const [pathDesc, setPathDesc] = useState("");
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const courseTitleMap = new Map(courses.map((c) => [c.id, c.title]));
 
@@ -56,6 +57,7 @@ export default function LearningPathsClient({
     e.preventDefault();
     if (!sessionTitle.trim() || !scheduledAt) return;
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await fetch("/api/lms/sessions-paths", {
         method: "POST",
@@ -70,7 +72,11 @@ export default function LearningPathsClient({
         }),
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (!res.ok || !json.success) {
+        setErrorMsg(json.message || "Failed to schedule live session.");
+        return;
+      }
+      if (json.data) {
         setSessions((prev) => [
           {
             id: json.data.id,
@@ -85,6 +91,8 @@ export default function LearningPathsClient({
         setSessionTitle("");
         setMeetingUrl("");
       }
+    } catch {
+      setErrorMsg("Network error scheduling live session.");
     } finally {
       setSaving(false);
     }
@@ -94,6 +102,7 @@ export default function LearningPathsClient({
     e.preventDefault();
     if (!pathTitle.trim() || selectedCourseIds.length === 0) return;
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await fetch("/api/lms/sessions-paths", {
         method: "POST",
@@ -107,7 +116,11 @@ export default function LearningPathsClient({
         }),
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (!res.ok || !json.success) {
+        setErrorMsg(json.message || "Failed to create learning path.");
+        return;
+      }
+      if (json.data) {
         setPaths((prev) => [
           {
             id: json.data.id,
@@ -121,8 +134,33 @@ export default function LearningPathsClient({
         setPathDesc("");
         setSelectedCourseIds([]);
       }
+    } catch {
+      setErrorMsg("Network error creating learning path.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteItem = async (id: string, kind: "session" | "path") => {
+    if (!confirm(`Delete this ${kind === "session" ? "live session" : "learning path"}?`)) return;
+    setErrorMsg(null);
+    try {
+      const res = await fetch(
+        `/api/lms/sessions-paths?id=${encodeURIComponent(id)}&companyId=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setErrorMsg(json.message || "Failed to delete item.");
+        return;
+      }
+      if (kind === "session") {
+        setSessions((prev) => prev.filter((s) => s.id !== id));
+      } else {
+        setPaths((prev) => prev.filter((p) => p.id !== id));
+      }
+    } catch {
+      setErrorMsg("Network error deleting item.");
     }
   };
 
@@ -144,6 +182,12 @@ export default function LearningPathsClient({
         </h1>
         <p className="text-sm text-slate-500">{companyName}</p>
       </div>
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
 
       {canCreate && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -247,16 +291,28 @@ export default function LearningPathsClient({
                     {s.scheduledAt ? new Date(s.scheduledAt).toLocaleString() : "TBD"} &bull; Host: {s.hostName}
                   </p>
                 </div>
-                {s.meetingUrl && (
-                  <a
-                    href={s.meetingUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold flex-shrink-0"
-                  >
-                    Join
-                  </a>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {s.meetingUrl && (
+                    <a
+                      href={s.meetingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold flex-shrink-0"
+                    >
+                      Join
+                    </a>
+                  )}
+                  {canCreate && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteItem(s.id, "session")}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      title="Delete session"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -269,8 +325,22 @@ export default function LearningPathsClient({
           ) : (
             paths.map((p) => (
               <div key={p.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 space-y-2">
-                <p className="text-xs font-bold text-slate-900 dark:text-white">{p.title}</p>
-                {p.description && <p className="text-[11px] text-slate-500">{p.description}</p>}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">{p.title}</p>
+                    {p.description && <p className="text-[11px] text-slate-500">{p.description}</p>}
+                  </div>
+                  {canCreate && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteItem(p.id, "path")}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                      title="Delete learning path"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {p.courseIds.map((cid, idx) => (
                     <Link

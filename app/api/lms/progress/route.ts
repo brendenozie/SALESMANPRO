@@ -48,6 +48,31 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   }
 
   const userId = auth.user.id;
+  const userRole = String(auth.user?.role || "").toUpperCase();
+  const isStaff = ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole);
+  const dripTag = (lesson.objectives || []).find((o) => o.startsWith("__dripDays:"));
+  const dripDays = dripTag ? Math.max(0, Number(dripTag.replace("__dripDays:", "")) || 0) : 0;
+
+  if (dripDays > 0 && !isStaff) {
+    const enrCheck = await prisma.courseEnrollment.findFirst({
+      where: { courseId, companyId, OR: [{ userId }, ...(body.studentId ? [{ studentId: body.studentId }] : [])] },
+      select: { enrolledAt: true },
+    });
+    const unlockAt = enrCheck?.enrolledAt
+      ? new Date(enrCheck.enrolledAt.getTime() + dripDays * 86_400_000)
+      : null;
+    if (!unlockAt || Date.now() < unlockAt.getTime()) {
+      return formatResponse(
+        false,
+        { dripDays, unlockAt: unlockAt?.toISOString() || null },
+        unlockAt
+          ? `This lesson unlocks on ${unlockAt.toLocaleDateString()}.`
+          : `This lesson unlocks ${dripDays} day(s) after enrolment.`,
+        403
+      );
+    }
+  }
+
   const pct = Math.min(100, Math.max(0, Number(progressPercentage)));
 
   const existing = await prisma.userProgress.findFirst({
@@ -145,6 +170,21 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
             metadata: { autoIssued: true, completedLessons, totalLessons },
           },
         });
+        await prisma.notification
+          .create({
+            data: {
+              companyId,
+              eventType: "COURSE_COMPLETED",
+              resourceType: "course",
+              resourceId: courseId,
+              title: `Congratulations! You completed ${courseRecord?.title || "your course"}`,
+              message: `Your certificate (${certificateNo}) has been issued. Share a review to help fellow learners!`,
+              recipients: {
+                create: { userId },
+              },
+            },
+          })
+          .catch(() => null);
       }
     } catch {
       // Do not fail lesson progress if certificate creation encounters a transient error
