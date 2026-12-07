@@ -20,6 +20,7 @@ import {
   WhatsAppReceiptInput,
   normalizeReceiptData,
 } from "@/lib/receipts/whatsappReceiptFormatter";
+import { extractSelectedVariantMeta } from "@/lib/products/variant-engine";
 
 interface OrderReceiptModalProps {
   isOpen: boolean;
@@ -328,13 +329,16 @@ export default function OrderReceiptModal({
                         <tr key={idx} className="align-top">
                           <td className="py-1 pr-1">
                             <div className="font-bold text-slate-900">{item.name}</div>
-                            {item.selectedOptions && (
-                              <div className="text-[9px] text-slate-500">
-                                {typeof item.selectedOptions === "object"
-                                  ? Object.values(item.selectedOptions).join(", ")
-                                  : String(item.selectedOptions)}
-                              </div>
-                            )}
+                            {(() => {
+                              const vMeta = extractSelectedVariantMeta(item.selectedOptions);
+                              if (!vMeta.label && !vMeta.sku) return null;
+                              return (
+                                <div className="text-[9px] text-slate-500">
+                                  {vMeta.label}
+                                  {vMeta.sku ? ` (SKU: ${vMeta.sku})` : ""}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="py-1 text-center font-bold">{item.quantity}</td>
                           <td className="py-1 text-right">{item.price.toLocaleString()}</td>
@@ -512,13 +516,16 @@ export default function OrderReceiptModal({
                         <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
                           <td className="py-2 px-3">
                             <span className="font-semibold text-slate-900 block">{item.name}</span>
-                            {item.selectedOptions && (
-                              <span className="text-[10px] text-slate-500 block">
-                                {typeof item.selectedOptions === "object"
-                                  ? Object.values(item.selectedOptions).join(", ")
-                                  : String(item.selectedOptions)}
-                              </span>
-                            )}
+                            {(() => {
+                              const vMeta = extractSelectedVariantMeta(item.selectedOptions);
+                              if (!vMeta.label && !vMeta.sku) return null;
+                              return (
+                                <span className="text-[10px] text-slate-500 block">
+                                  {vMeta.label}
+                                  {vMeta.sku ? ` • SKU: ${vMeta.sku}` : ""}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-2 px-3 text-center font-mono font-medium">
                             {item.quantity}

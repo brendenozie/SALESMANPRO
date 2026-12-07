@@ -21,6 +21,10 @@ import type {
   PricingItemResult,
 } from "./types";
 
+import {
+  resolveVariantSelection,
+} from "@/lib/products/variant-engine";
+
 export * from "./types";
 export * from "./errors";
 
@@ -70,6 +74,13 @@ type ListingRecord = {
 
   availabilityStart: Date | null;
   availabilityEnd: Date | null;
+
+  color?: string[] | null;
+  size?: string[] | null;
+  weight?: string | null;
+  material?: string[] | null;
+  categoryAttributes?: unknown;
+  images?: unknown;
 };
 
 const DEFAULT_CURRENCY = "KES";
@@ -406,6 +417,13 @@ async function getListings(
 
       availabilityStart: true,
       availabilityEnd: true,
+
+      color: true,
+      size: true,
+      weight: true,
+      material: true,
+      categoryAttributes: true,
+      images: true,
     },
   });
 
@@ -607,6 +625,7 @@ export async function calculateOrderPricing(
   const shippingSettings = await getCompanyShippingSettings(request.companyId);
 
   const resultItems: PricingItemResult[] = [];
+  const requestedVariantQtyTotals = new Map<string, number>();
 
   let subtotal = 0;
   let itemDiscount = 0;
@@ -680,6 +699,84 @@ export async function calculateOrderPricing(
     }
 
     const mode = derivePricingMode(listing);
+
+    if (mode === "PRODUCT" || mode === "VEHICLE" || mode === "DIGITAL") {
+      validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
+
+      const resolved = resolveVariantSelection(
+        listing as any,
+        item.selectedOptions ?? [],
+        item.quantity,
+        {
+          strictApiValidation: true,
+          allowMarketplaceSourcing: Boolean(request.isMarketplace),
+        }
+      );
+
+      if (resolved.validationError) {
+        throw new InvalidOptionError(resolved.validationError);
+      }
+
+      const aggregateKey = `${listing.id}::${resolved.variantId || "base"}`;
+      const nextAggQty = (requestedVariantQtyTotals.get(aggregateKey) || 0) + item.quantity;
+      requestedVariantQtyTotals.set(aggregateKey, nextAggQty);
+
+      const availableForVariant =
+        resolved.stockQuantity !== null ? resolved.stockQuantity : positiveNumber(listing.quantity);
+
+      if (
+        mode === "PRODUCT" &&
+        !request.isMarketplace &&
+        (!resolved.isAvailable || nextAggQty > availableForVariant)
+      ) {
+        throw new PricingError(
+          `"${listing.name}"${resolved.variantLabel ? ` (${resolved.variantLabel})` : ""} only has ${availableForVariant} unit(s) available.`,
+          "INSUFFICIENT_STOCK",
+          409,
+        );
+      }
+
+      const baseUnitPrice = resolved.pricing.baseSellingPrice;
+      const optionsTotal = roundMoney(
+        Math.max(0, resolved.pricing.regularUnitPrice - resolved.pricing.baseSellingPrice)
+      );
+      const unitPriceWithOptions = resolved.pricing.regularUnitPrice;
+      const lineSubtotal = resolved.pricing.lineRegularTotal;
+      const lineDiscount = resolved.pricing.lineDiscountTotal;
+      const taxableAmount = Math.max(0, roundMoney(lineSubtotal - lineDiscount));
+      const lineTax = calculateTax(taxableAmount, positiveNumber(listing.tax));
+      const lineShipping = calculateItemShipping(listing, request.shippingMethod);
+      const lineTotal = roundMoney(taxableAmount + lineTax + lineShipping);
+
+      if (listing.delivery) {
+        requiresDelivery = true;
+      }
+
+      subtotal += lineSubtotal;
+      itemDiscount += lineDiscount;
+      tax += lineTax;
+      rawItemShipping += lineShipping;
+
+      resultItems.push({
+        marketplaceListingId: listing.id,
+        name: listing.name,
+        quantity: item.quantity,
+        unitPrice: roundMoney(baseUnitPrice),
+        optionsTotal,
+        unitPriceWithOptions,
+        subtotal: lineSubtotal,
+        discount: lineDiscount,
+        tax: lineTax,
+        shipping: lineShipping,
+        total: lineTotal,
+        selectedOptions: resolved.selectedOptions as PricingOption[],
+        variantId: resolved.variantId,
+        sku: resolved.sku,
+        variantLabel: resolved.variantLabel,
+        pricingMode: mode,
+      });
+      continue;
+    }
 
     validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
 

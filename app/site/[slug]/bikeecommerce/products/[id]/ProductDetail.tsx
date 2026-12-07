@@ -1,12 +1,11 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  StarIcon, 
   PlusIcon, 
   MinusIcon, 
   BoltIcon,
@@ -17,6 +16,9 @@ import {
 import { useStateContext } from '@/contexts/ContextProvider';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -25,15 +27,41 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
   const [isSpecsOpen, setIsSpecsOpen] = useState(false);  
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Bike Duka Theme: Carbon Black & Racing Red
-  const primary = '#EF4444'; // Red 500
-  const dark = '#09090B'; // Zinc 950
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  const quantity = useMemo(() => cart.find((c: any) => c.id === product.id)?.quantity || 0, [cart, product.id]);
-  const  currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-    const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex] || 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage =
+    (currentImages[mainIndex] as any)?.url ||
+    currentImages[mainIndex] ||
+    resolved.media.imageUrl ||
+    'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
+
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveRegularPrice = resolved.pricing.regularUnitPrice;
+
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
+
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
+  };
 
 
   return (
@@ -118,9 +146,9 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                 {product.name}
               </h1>
               <div className="flex items-center gap-4 py-2">
-                <span className="text-4xl font-black">KSh {product.finalPrice?.toLocaleString()}</span>
-                {product.sellingPrice > product.finalPrice && (
-                  <span className="text-xl text-zinc-400 line-through decoration-red-500/50">KSh {product.sellingPrice}</span>
+                <span className="text-4xl font-black tabular-nums">KSh {liveFinalPrice.toLocaleString()}</span>
+                {liveRegularPrice > liveFinalPrice && (
+                  <span className="text-xl text-zinc-400 line-through decoration-red-500/50 tabular-nums">KSh {liveRegularPrice.toLocaleString()}</span>
                 )}
               </div>
             </div>
@@ -129,28 +157,33 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
               {product.description || "Engineered for maximum velocity. This machine features a lightweight aerodynamic frame and precision-tuned components for competitive racing."}
             </p>
 
-            {/* Configurator Preview */}
-            <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400">Select Frame Size</h3>
-              <div className="flex gap-2">
-                {['S', 'M', 'L', 'XL'].map((size) => (
-                  <button key={size} className="w-12 h-12 flex items-center justify-center rounded-lg border-2 border-zinc-200 dark:border-zinc-800 font-bold hover:border-red-500 transition-colors focus:bg-red-500 focus:text-white focus:border-red-500">
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={selectAttribute}
+              accentColor="#EF4444"
+              showMetaBar={true}
+            />
 
             {/* Action Group */}
             <div className="pt-4 flex flex-col gap-4">
+              <button
+                type="button"
+                disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                onClick={() => setShowQuickBuy(true)}
+                className="w-full py-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl font-black text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all disabled:opacity-45"
+              >
+                <BoltIcon className="w-4 h-4 text-red-500" />
+                Instant Quick Buy
+              </button>
               <div className="flex items-center gap-4">
                 {quantity > 0 ? (
                   <div className="flex items-center gap-4 bg-zinc-100 dark:bg-zinc-900 p-2 rounded-2xl">
-                    <button onClick={() => decreaseQuantity(product.id)} className="w-12 h-12 flex items-center justify-center bg-white dark:bg-zinc-800 rounded-xl shadow-sm">
+                    <button type="button" onClick={handleSubtractVariant} className="w-12 h-12 flex items-center justify-center bg-white dark:bg-zinc-800 rounded-xl shadow-sm">
                       <MinusIcon className="w-5 h-5" />
                     </button>
                     <span className="text-xl font-black w-8 text-center">{quantity}</span>
-                    <button onClick={() => addToCart(product)} className="w-12 h-12 flex items-center justify-center bg-red-500 text-white rounded-xl shadow-lg">
+                    <button type="button" onClick={handleAddVariant} className="w-12 h-12 flex items-center justify-center bg-red-500 text-white rounded-xl shadow-lg">
                       <PlusIcon className="w-5 h-5" />
                     </button>
                   </div>
@@ -158,11 +191,13 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   <motion.button
                     whileHover={{ scale: 1.02, skewX: -3 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => addToCart(product)}
-                    className="flex-1 py-5 bg-red-600 text-white rounded-xl font-black text-sm uppercase tracking-[0.2em] shadow-xl shadow-red-500/30 flex items-center justify-center gap-3 italic"
+                    type="button"
+                    disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                    onClick={handleAddVariant}
+                    className="flex-1 py-5 bg-red-600 text-white rounded-xl font-black text-sm uppercase tracking-[0.2em] shadow-xl shadow-red-500/30 flex items-center justify-center gap-3 italic disabled:opacity-45"
                   >
                     <BoltIcon className="w-5 h-5" />
-                    Secure Yours Now
+                    {resolved.isAvailable ? 'Secure Yours Now' : 'Out of Stock'}
                   </motion.button>
                 )}
               </div>
@@ -287,10 +322,19 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
         </div>
       </section>
       
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="BIKE_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={product.name}
-        productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
+        productPrice={liveFinalPrice}
+        productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber = "254712345678"
       />
     </div>

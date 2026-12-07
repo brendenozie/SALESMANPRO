@@ -26,6 +26,7 @@ import {
   ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import OrderReceiptModal from "./OrderReceiptModal";
+import { extractSelectedVariantMeta } from "@/lib/products/variant-engine";
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import {
   WhatsAppReceiptInput,
@@ -965,6 +966,16 @@ export default function OrderTrackingView({
                           <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">
                             {item.name}
                           </p>
+                          {(() => {
+                            const vMeta = extractSelectedVariantMeta(item.selectedOptions);
+                            if (!vMeta.label && !vMeta.sku) return null;
+                            return (
+                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                                {vMeta.label}
+                                {vMeta.sku ? ` • SKU: ${vMeta.sku}` : ""}
+                              </p>
+                            );
+                          })()}
                           <p className="text-[11px] text-slate-500">
                             Qty: {item.quantity} × KES {item.price.toLocaleString()}
                           </p>

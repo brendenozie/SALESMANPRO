@@ -21,6 +21,9 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import ProductCard from '@/components/site/layouts/EcommerceGamingLayout/body/components/ProductCard';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -36,71 +39,32 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
   const [mainIndex, setMainIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('intel');
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // --- OPTION VARIANT MANAGEMENT ---
-  // Group generic unstructured or structured Json options by category
-  const groupedOptions = useMemo(() => {
-    const groups: Record<string, OptionStructure[]> = {};
-    if (Array.isArray(product.option)) {
-      product.option.forEach((opt: any) => {
-        if (opt && opt.category) {
-          if (!groups[opt.category]) groups[opt.category] = [];
-          groups[opt.category].push(opt as OptionStructure);
-        }
-      });
-    }
-    return groups;
-  }, [product.option]);
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  // Track selected variants by their category key
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, OptionStructure>>(() => {
-    const initial: Record<string, OptionStructure> = {};
-    Object.keys(groupedOptions).forEach((category) => {
-      if (groupedOptions[category].length > 0) {
-        initial[category] = groupedOptions[category][0]; // Default to first available option
-      }
-    });
-    return initial;
-  });
+  const currentVariantPrice = resolved.pricing.finalUnitPrice;
+  const regularVariantPrice = resolved.pricing.regularUnitPrice;
 
-  // Calculate dynamic variant signature/ID for precise isolation inside the cart array
-  const variantCartId = useMemo(() => {
-    const sortedOptionSignatures = Object.keys(selectedOptions)
-      .sort()
-      .map((cat) => `${cat}:${selectedOptions[cat].name}`);
-    
-    return sortedOptionSignatures.length > 0
-      ? `${product.id}_${sortedOptionSignatures.join('|')}`
-      : product.id;
-  }, [product.id, selectedOptions]);
+  const handleAdd = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
 
-  // Compute calculated pricing for the active selection
-  const currentVariantPrice = useMemo(() => {
-    const basePrice = product.finalPrice || product.sellingPrice || 0;
-    const extraPriceSum = Object.values(selectedOptions).reduce((sum, opt) => sum + (opt.extraPrice || 0), 0);
-    return basePrice + extraPriceSum;
-  }, [product.finalPrice, product.sellingPrice, selectedOptions]);
+  const handleDecrease = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
+  };
 
-  // Resolve current configuration quantity accurately from state context
-  const quantity = useMemo(() => {
-    return cart.find((c: any) => c.id === variantCartId)?.quantity || 0;
-  }, [cart, variantCartId]);
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
 
-  // Construct the custom payload for deploy action execution
-  const cartPayload = useMemo(() => {
-    return {
-      ...product,
-      id: variantCartId, // Intercepts item parsing by swapping ID with variant configuration identity
-      baseProductId: product.id,
-      name: `${product.name} (${Object.values(selectedOptions).map(o => o.name).join(', ')})`,
-      finalPrice: currentVariantPrice,
-      selectedOptions: Object.values(selectedOptions),
-    };
-  }, [product, variantCartId, selectedOptions, currentVariantPrice]);
-
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
-
-  const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex] ||  ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage = resolved.media.imageUrl || currentImages[mainIndex]?.url || currentImages[mainIndex] || 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
 
   return (
     <div className="min-h-screen bg-[#030303] text-zinc-100 selection:bg-emerald-500/30 overflow-x-hidden">
@@ -198,88 +162,69 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                 >
                   KSh {currentVariantPrice.toLocaleString()}
                 </motion.div>
-                {product.sellingPrice > currentVariantPrice && (
+                {resolved.pricing.hasDiscount && (
                   <div className="text-xl text-zinc-600 line-through font-bold">
-                    {product.sellingPrice?.toLocaleString()}
+                    KSh {regularVariantPrice.toLocaleString()}
                   </div>
                 )}
               </div>
             </header>
 
-            {/* --- VARIANT OPTION CHIPS (BENTO LAYOUT STYLE) --- */}
-            {Object.keys(groupedOptions).length > 0 && (
-              <div className="space-y-6 p-6 bg-zinc-900/20 backdrop-blur-md rounded-[2rem] border border-white/5">
-                {Object.keys(groupedOptions).map((category) => (
-                  <div key={category} className="space-y-3">
-                    <span className="text-[10px] font-black tracking-widest text-zinc-500 uppercase block">
-                      Select {category}
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {groupedOptions[category].map((opt) => {
-                        const isSelected = selectedOptions[category]?.name === opt.name;
-                        return (
-                          <motion.button
-                            key={opt.name}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => setSelectedOptions(prev => ({ ...prev, [category]: opt }))}
-                            className={`px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 border ${
-                              isSelected
-                                ? 'bg-emerald-500 text-black border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.2)]'
-                                : 'bg-zinc-900/60 text-zinc-400 border-white/5 hover:border-white/10 hover:text-white'
-                            }`}
-                          >
-                            <span>{opt.name}</span>
-                            {opt.extraPrice > 0 && (
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                                isSelected ? 'bg-black/20 text-black' : 'bg-white/5 text-emerald-500'
-                              }`}>
-                                +KSh {opt.extraPrice.toLocaleString()}
-                              </span>
-                            )}
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* --- AUTHORITATIVE SHARED VARIANT SELECTOR --- */}
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={selectAttribute}
+              variant="dark"
+              accentColor="#10b981"
+              showMetaBar={true}
+            />
 
             {/* ACTION CARD */}
-            <div className="p-8 bg-gradient-to-br from-zinc-900 to-black rounded-[2.5rem] border border-white/10 shadow-2xl space-y-8">
+            <div className="p-8 bg-gradient-to-br from-zinc-900 to-black rounded-[2.5rem] border border-white/10 shadow-2xl space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-2xl border border-white/5">
                   <span className="text-[10px] font-black text-zinc-500 uppercase">Availability</span>
-                  <span className="text-sm font-bold text-emerald-500 flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> In Stock
+                  <span className={`text-sm font-bold flex items-center gap-2 ${resolved.isAvailable ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    <div className={`w-1.5 h-1.5 rounded-full ${resolved.isAvailable ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                    {resolved.isAvailable ? 'In Stock' : 'Out of Stock'}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-2xl border border-white/5">
-                  <span className="text-[10px] font-black text-zinc-500 uppercase">Delivery</span>
-                  <span className="text-sm font-bold">24-48 Hours</span>
+                  <span className="text-[10px] font-black text-zinc-500 uppercase">SKU</span>
+                  <span className="text-sm font-bold font-mono">{resolved.sku}</span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                disabled={!resolved.isAvailable}
+                onClick={() => setShowQuickBuy(true)}
+                className="w-full py-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-45"
+              >
+                <BoltIcon className="w-4 h-4" />
+                Instant Quick Buy
+              </button>
 
               <div className="space-y-4">
                 <div className="flex items-center justify-between px-2">
                   <span className="text-xs font-black uppercase tracking-widest text-zinc-400">Tactical Loadout</span>
                   <span className="text-xs font-bold text-emerald-500">{quantity || 0} In Bag</span>
                 </div>
-                
+
                 <div className="flex gap-4">
                   <div className="flex items-center bg-zinc-800/50 rounded-2xl border border-white/10 p-1">
-                    <button 
-                      onClick={() => decreaseQuantity(variantCartId)} 
+                    <button
+                      onClick={handleDecrease}
                       disabled={quantity === 0}
                       className="p-4 hover:bg-white/5 rounded-xl transition-colors disabled:opacity-20"
                     >
                       <MinusIcon className="w-5 h-5 text-zinc-400" />
                     </button>
                     <span className="px-6 font-black text-xl">{quantity || 1}</span>
-                    <button 
-                      onClick={() => addToCart(cartPayload)} 
-                      className="p-4 hover:bg-white/5 rounded-xl transition-colors"
+                    <button
+                      onClick={handleAdd}
+                      disabled={!resolved.isAvailable}
+                      className="p-4 hover:bg-white/5 rounded-xl transition-colors disabled:opacity-30"
                     >
                       <PlusIcon className="w-5 h-5 text-emerald-500" />
                     </button>
@@ -288,8 +233,9 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   <motion.button
                     whileHover={{ scale: 1.02, boxShadow: '0 0 40px rgba(16,185,129,0.3)' }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => addToCart(cartPayload)}
-                    className="flex-1 bg-emerald-500 text-black rounded-2xl font-black text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 group"
+                    disabled={!resolved.isValidSelection || !resolved.isAvailable}
+                    onClick={handleAdd}
+                    className="flex-1 bg-emerald-500 text-black rounded-2xl font-black text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 group disabled:opacity-45"
                   >
                     <ShoppingBagIcon className="w-5 h-5 group-hover:rotate-12 transition-transform" />
                     Deploy Config to Cart
@@ -297,6 +243,14 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                 </div>
               </div>
             </div>
+            <UniversalQuickBuyDrawer
+              isOpen={showQuickBuy}
+              product={product as any}
+              storeId={product.companyId}
+              initialOptions={resolved.selectedAttributes}
+              source="GAMING_PDP"
+              onClose={() => setShowQuickBuy(false)}
+            />
 
             {/* SPECS / INTEL TABS */}
             <div className="space-y-6">

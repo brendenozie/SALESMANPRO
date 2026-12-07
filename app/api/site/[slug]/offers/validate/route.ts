@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 import {
   validateAndPricePromoCode,
   OfferTargetType,
@@ -21,7 +22,10 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
-    const company = await findCompanyCached(slug, "api");
+    let company = await findCompanyCached(slug, "api");
+    if (!company && /^[0-9a-fA-F]{24}$/.test(slug)) {
+      company = await prisma.company.findUnique({ where: { id: slug } }) as any;
+    }
     if (!company) {
       return NextResponse.json({ success: false, message: "Store not found." }, { status: 404 });
     }

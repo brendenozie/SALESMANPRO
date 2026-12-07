@@ -46,6 +46,7 @@ import {
   formatExpirationDate,
   formatCVC,
 } from "@/data/cardFormatter";
+import { toApiSelectedOptionsArray, extractCleanEntityId } from "@/lib/products/variant-engine";
 
 const steps = [
   { id: 0, name: "Billing", desc: "Contact info" },
@@ -237,18 +238,13 @@ export default function GhubaCheckoutClient() {
           companyId: storeFormData?.id || (validCartItems && validCartItems[0]?.companyId) || undefined,
           channel: "GHUBA",
           items: validCartItems.map((i: any) => ({
-            marketplaceListingId: i.marketplaceListingId || i.id,
-            productId: i.productId || (i.isProduct ? i.id : undefined),
+            marketplaceListingId: extractCleanEntityId(i.marketplaceListingId || i.id) || i.id,
+            productId: i.productId || (i.isProduct ? extractCleanEntityId(i.id) || i.id : undefined),
             quantity: i.quantity || 1,
             price: i.finalPrice ?? i.sellingPrice ?? 0,
             totalPrice: (i.finalPrice ?? i.sellingPrice ?? 0) * (i.quantity || 1),
             subtotal: i.subtotal,
-            selectedOptions: i.selectedOptions
-              ? Object.entries(i.selectedOptions).map(([category, name]) => ({
-                  category,
-                  name: String(name),
-                }))
-              : [],
+            selectedOptions: toApiSelectedOptionsArray(i),
             ...(i.itemType === "PACKAGE" || i.storePackageId
               ? {
                   itemType: "PACKAGE",

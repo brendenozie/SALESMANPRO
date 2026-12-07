@@ -14,6 +14,8 @@ export type PricingOption = {
   category: string;
   name: string;
   extraPrice?: number;
+  variantId?: string;
+  sku?: string;
 };
 
 export type PricingItemInput = {
@@ -103,6 +105,10 @@ export type PricingItemResult = {
   total: number;
 
   selectedOptions: PricingOption[];
+
+  variantId?: string | null;
+  sku?: string | null;
+  variantLabel?: string | null;
 
   pricingMode: PricingMode;
 };

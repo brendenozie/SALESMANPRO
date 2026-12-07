@@ -18,6 +18,10 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import { MarketListingForm } from '@/types/typings';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import { BoltIcon } from '@heroicons/react/24/solid';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 interface VariantOption {
   category: string;
@@ -37,81 +41,29 @@ export function ProductDetail({
 }) {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [mounted, setMounted] = useState(false);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Safeguard window access for SSR/Hydration matching
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: variantQuantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 1. Safely parse option array from database schema
-  const productOptions = useMemo<VariantOption[]>(() => {
-    if (!product.option) return [];
-    if (typeof product.option === 'string') {
-      try {
-        return JSON.parse(product.option);
-      } catch {
-        return [];
-      }
-    }
-    return product.option as unknown as VariantOption[];
-  }, [product.option]);
-
-  // 2. Map options into searchable category groups
-  const groupedOptions = useMemo(() => {
-    const groups: Record<string, VariantOption[]> = {};
-    productOptions.forEach((opt) => {
-      if (!groups[opt.category]) groups[opt.category] = [];
-      groups[opt.category].push(opt);
-    });
-    return groups;
-  }, [productOptions]);
-
-  // 3. Set default variant selections on component layout load
   useEffect(() => {
-    const initialSelection: Record<string, string> = {};
-    Object.entries(groupedOptions).forEach(([category, options]) => {
-      if (options.length > 0) {
-        initialSelection[category] = options[0].name;
-      }
-    });
-    setSelectedOptions(initialSelection);
-  }, [groupedOptions]);
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-  // 4. Compute weight-based dynamic surcharges
-  const variantSurcharge = useMemo(() => {
-    let extra = 0;
-    Object.entries(selectedOptions).forEach(([category, chosenValue]) => {
-      const match = productOptions.find(
-        (o) => o.category === category && o.name === chosenValue
-      );
-      if (match?.extraPrice) extra += match.extraPrice;
-    });
-    return extra;
-  }, [selectedOptions, productOptions]);
-
-  const liveFinalPrice = (product.finalPrice || 0) + variantSurcharge;
-  const liveSellingPrice = (product.sellingPrice || 0) + variantSurcharge;
-
-  // 5. Construct a deterministic compound key to uniquely identify this variant configuration
-  const currentCartItemId = useMemo(() => {
-    const sortedString = Object.entries(selectedOptions)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([cat, val]) => `${cat}:${val}`)
-      .join('-');
-    return sortedString ? `${product.id}-${sortedString}` : product.id;
-  }, [product.id, selectedOptions]);
-
-  // 6. Read the quantity specific to this exact variation sequence from the global state
-  const variantQuantity = useMemo(() => {
-    return cart.find((item: any) => {
-      const itemSignature = item.cartItemId || (item.selectedOptions
-        ? `${item.id}-${Object.entries(item.selectedOptions).sort(([a], [b]) => a.localeCompare(b)).map(([cat, val]) => `${cat}:${val}`).join('-')}`
-        : item.id);
-      return itemSignature === currentCartItemId;
-    })?.quantity || 0;
-  }, [cart, currentCartItemId]);
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveSellingPrice = resolved.pricing.regularUnitPrice;
 
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
   const mediaItems = useMemo(() => {
@@ -121,22 +73,14 @@ export function ProductDetail({
 
   const currentMediaItem = mediaItems[mainIndex] || mediaItems[0];
 
-  // Interceptors to pass complete line-item configuration payloads
   const handleAddItem = () => {
-    addToCart({
-      ...product,
-      finalPrice: liveFinalPrice,
-      sellingPrice: liveSellingPrice,
-      cartItemId: currentCartItemId,
-      selectedOptions: { ...selectedOptions },
-    });
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
   };
 
   const handleSubtractItem = () => {
-    // Falls back gracefully regardless of whether context tracks item via compound string or discrete objects
-    if (typeof decreaseQuantity === 'function') {
-      decreaseQuantity(currentCartItemId, selectedOptions);
-    }
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
   };
 
   return (
@@ -253,41 +197,13 @@ export function ProductDetail({
             "Designed with love and safety in mind. Made from 100% hypoallergenic materials to keep your little one cozy and happy all day long."
           </p>
 
-          {/* --- OPTIONS VARIANT SELECTOR GRID --- */}
-          {Object.keys(groupedOptions).length > 0 && (
-            <div className="p-6 bg-white border border-pink-100/60 rounded-[2.5rem] shadow-[0_15px_35px_rgba(249,168,212,0.05)] space-y-6">
-              {Object.entries(groupedOptions).map(([category, options]) => (
-                <div key={category} className="space-y-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                    Choose {category}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {options.map((opt) => {
-                      const isSelected = selectedOptions[category] === opt.name;
-                      return (
-                        <button
-                          key={opt.name}
-                          onClick={() => setSelectedOptions(prev => ({ ...prev, [category]: opt.name }))}
-                          className={`px-5 py-3 rounded-2xl text-xs font-bold transition-all border duration-200 ${
-                            isSelected
-                              ? 'bg-gradient-to-r from-pink-300 to-pink-400 text-white border-transparent shadow-md shadow-pink-300/20 scale-[1.02]'
-                              : 'bg-slate-50/60 text-slate-600 border-slate-100 hover:border-pink-200 hover:bg-white'
-                          }`}
-                        >
-                          <span className="mr-1">{opt.name}</span>
-                          {opt.extraPrice && opt.extraPrice > 0 ? (
-                            <span className={`text-[10px] font-medium tracking-tight ${isSelected ? 'text-pink-100' : 'text-pink-400'}`}>
-                              (+Kes {opt.extraPrice})
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {/* --- AUTHORITATIVE SHARED VARIANT SELECTOR --- */}
+          <ProductVariantSelector
+            resolved={resolved}
+            onSelect={selectAttribute}
+            accentColor="#f472b6"
+            showMetaBar={true}
+          />
 
           {/* --- TRUST BENTO GRID --- */}
           <div className="grid grid-cols-2 gap-4">
@@ -305,7 +221,16 @@ export function ProductDetail({
           </div>
 
           {/* --- CTA METHOD CONTROLS --- */}
-          <div className="pt-4 space-y-6">
+          <div className="pt-4 space-y-4">
+            <button
+              type="button"
+              disabled={!resolved.isAvailable}
+              onClick={() => setShowQuickBuy(true)}
+              className="w-full h-14 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-[2rem] flex items-center justify-center gap-2 text-xs font-black uppercase tracking-wider shadow-lg transition-all disabled:opacity-45"
+            >
+              <BoltIcon className="h-5 w-5" />
+              Instant Quick Buy
+            </button>
             {variantQuantity > 0 ? (
               <div className="flex items-center justify-between bg-white p-3 rounded-[2.5rem] shadow-xl shadow-pink-100 border border-pink-50">
                 <motion.button 
@@ -372,9 +297,18 @@ export function ProductDetail({
         </div>
       </section>
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="BABY_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       {mounted && (
-        <WhatsAppInquiry 
-          productName={`${product.name} (${Object.entries(selectedOptions).map(([k, v]) => `${k}: ${v}`).join(', ') || 'Standard'})`}
+        <WhatsAppInquiry
+          productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
           productPrice={liveFinalPrice}
           productUrl={window.location.href}
           phoneNumber="254712345678"

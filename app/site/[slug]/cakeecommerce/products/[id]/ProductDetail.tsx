@@ -5,12 +5,15 @@ import React, { useMemo, useState, useEffect } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { StarIcon, PlusIcon, MinusIcon, ShoppingBagIcon, SparklesIcon, ShareIcon, HeartIcon } from '@heroicons/react/24/solid';
-import { ChevronRightIcon, XMarkIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { StarIcon, PlusIcon, MinusIcon, ShoppingBagIcon, SparklesIcon, ShareIcon, HeartIcon, BoltIcon } from '@heroicons/react/24/solid';
+import { ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
 import ProductCard from '@/components/site/layouts/EcommerceCakeLayout/body/components/ProductCard';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 type ImageObj = { url: string };
 
@@ -33,102 +36,37 @@ export function ProductDetail({
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [mounted, setMounted] = useState(false);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Guard window/hydration bounds Safely
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: activeVariantQuantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 1. Safely normalize unstructured Json[] data from Prisma schema
-  const productOptions = useMemo<VariantOption[]>(() => {
-    if (!product.option) return [];
-    if (typeof product.option === 'string') {
-      try {
-        return JSON.parse(product.option);
-      } catch {
-        return [];
-      }
-    }
-    return product.option as unknown as VariantOption[];
-  }, [product.option]);
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveSellingPrice = resolved.pricing.regularUnitPrice;
 
-  // 2. Group flat options array by category names dynamically
-  const groupedOptions = useMemo(() => {
-    const groups: Record<string, VariantOption[]> = {};
-    productOptions.forEach((opt) => {
-      if (!groups[opt.category]) groups[opt.category] = [];
-      groups[opt.category].push(opt);
-    });
-    return groups;
-  }, [productOptions]);
-
-  // 3. Pre-populate default configurations on mount
-  useEffect(() => {
-    const initialSelection: Record<string, string> = {};
-    Object.entries(groupedOptions).forEach(([category, options]) => {
-      if (options.length > 0) {
-        initialSelection[category] = options[0].name;
-      }
-    });
-    setSelectedOptions(initialSelection);
-  }, [groupedOptions]);
-
-  // 4. Sum price surcharges derived from current active configuration selections
-  const variantSurcharge = useMemo(() => {
-    let extra = 0;
-    Object.entries(selectedOptions).forEach(([category, chosenValue]) => {
-      const match = productOptions.find(
-        (o) => o.category === category && o.name === chosenValue
-      );
-      if (match?.extraPrice) extra += match.extraPrice;
-    });
-    return extra;
-  }, [selectedOptions, productOptions]);
-
-  const liveFinalPrice = (product.finalPrice || 0) + variantSurcharge;
-  const liveSellingPrice = (product.sellingPrice || 0) + variantSurcharge;
-
-  // 5. Generate a unique key signature matching the chosen attributes
-  const currentCartItemId = useMemo(() => {
-    const sortedString = Object.entries(selectedOptions)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([cat, val]) => `${cat}:${val}`)
-      .join('-');
-    return sortedString ? `${product.id}-${sortedString}` : product.id;
-  }, [product.id, selectedOptions]);
-
-  // 6. Look up line-item counts tied to this exact dynamic configuration
-  const activeVariantQuantity = useMemo(() => {
-    return cart.find((item: any) => {
-      const signature = item.cartItemId || (item.selectedOptions
-        ? `${item.id}-${Object.entries(item.selectedOptions).sort(([a], [b]) => a.localeCompare(b)).map(([cat, val]) => `${cat}:${val}`).join('-')}`
-        : item.id);
-      return signature === currentCartItemId;
-    })?.quantity || 0;
-  }, [cart, currentCartItemId]);
-
-  const currentImages = (product.images as ImageObj[])?.length 
-    ? (product.images as ImageObj[]) 
+  const currentImages = (product.images as ImageObj[])?.length
+    ? (product.images as ImageObj[])
     : [{ url: '/placeholder-image.png' }];
-  const currentImage = currentImages[mainIndex]?.url || (currentImages[mainIndex] as unknown as string);
+  const currentImage = resolved.media.imageUrl || currentImages[mainIndex]?.url || (currentImages[mainIndex] as unknown as string);
 
-  // Context mutations passing configuration records directly downstream
   const handleAddItem = () => {
-    addToCart({
-      ...product,
-      finalPrice: liveFinalPrice,
-      sellingPrice: liveSellingPrice,
-      cartItemId: currentCartItemId,
-      selectedOptions: { ...selectedOptions },
-    });
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
   };
 
   const handleSubtractItem = () => {
-    if (typeof decreaseQuantity === 'function') {
-      decreaseQuantity(currentCartItemId, selectedOptions);
-    }
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
   };
 
   return (
@@ -260,44 +198,25 @@ export function ProductDetail({
                 {product.description || "A symphony of flavors handcrafted with the finest Kenyan ingredients. Perfect for celebrations that demand the extraordinary."}
               </p>
 
-              {/* DYNAMIC VARIANT OPTION GRID */}
-              {Object.keys(groupedOptions).length > 0 && (
-                <div className="space-y-6 pt-2 border-t border-stone-100">
-                  {Object.entries(groupedOptions).map(([category, options]) => (
-                    <div key={category} className="space-y-3">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400 block">
-                        Select {category}
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {options.map((opt) => {
-                          const isSelected = selectedOptions[category] === opt.name;
-                          return (
-                            <button
-                              key={opt.name}
-                              onClick={() => setSelectedOptions(prev => ({ ...prev, [category]: opt.name }))}
-                              className={`px-5 py-3 rounded-2xl text-xs font-bold transition-all border duration-200 ${
-                                isSelected
-                                  ? 'bg-[#3D2B1F] text-white border-transparent shadow-md'
-                                  : 'bg-stone-50/60 text-stone-600 border-stone-200/60 hover:border-[#D4AF37] hover:bg-white'
-                              }`}
-                            >
-                              <span className="mr-1">{opt.name}</span>
-                              {opt.extraPrice && opt.extraPrice > 0 ? (
-                                <span className={`text-[10px] font-medium ${isSelected ? 'text-[#D4AF37]' : 'text-stone-400'}`}>
-                                  (+KSh {opt.extraPrice})
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+              <ProductVariantSelector
+                resolved={resolved}
+                onSelect={selectAttribute}
+                accentColor="#3D2B1F"
+                showMetaBar={true}
+              />
 
               {/* INTERACTION BLOCK */}
               <div className="space-y-4 pt-4">
+                <button
+                  type="button"
+                  disabled={!resolved.isAvailable}
+                  onClick={() => setShowQuickBuy(true)}
+                  className="w-full py-4 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-[1.75rem] font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-45"
+                >
+                  <BoltIcon className="h-4 w-4" />
+                  Instant Quick Buy
+                </button>
                 {activeVariantQuantity > 0 ? (
                   <div className="flex items-center bg-stone-50 rounded-3xl p-2 border border-stone-100">
                     <button 
@@ -383,9 +302,18 @@ export function ProductDetail({
         )}
       </AnimatePresence>
       
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="CAKE_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       {mounted && (
-        <WhatsAppInquiry 
-          productName={`${product.name} (${Object.entries(selectedOptions).map(([k, v]) => `${k}: ${v}`).join(', ') || 'Standard Layout'})`}
+        <WhatsAppInquiry
+          productName={`${product.name} (${resolved.variantLabel || 'Standard Layout'})`}
           productPrice={liveFinalPrice}
           productUrl={window.location.href}
           phoneNumber="254712345678"

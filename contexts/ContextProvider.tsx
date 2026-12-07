@@ -15,6 +15,11 @@ import { Router } from "next/router";
 import { toast } from "react-hot-toast";
 import { tracker } from "@/lib/analytics/tracker";
 import { InteractionEventType, InteractionChannel } from "@/lib/analytics/types";
+import {
+  extractCleanEntityId,
+  normalizeSelectionInputToKeyMap,
+  buildDeterministicCartLineId,
+} from "@/lib/products/variant-engine";
 
 const StateContext = createContext<AppContextType | undefined>(undefined);
 
@@ -39,6 +44,7 @@ interface AppContextType {
   user: any;
   cart: CartItem[];
   addToCart: (product: CartItem) => void;
+  updateCartQuantity: (target: string | CartItem, newQuantity: number, selectedOptions?: any) => void;
   removeFromCart: (target: string | CartItem, selectedOptions?: any) => void;
   decreaseQuantity: (target: string | CartItem, selectedOptions?: any) => void;
   clearCart: (saveBackup?: boolean) => void;
@@ -136,7 +142,31 @@ export const ContextProvider = ({ children }: ProviderProps) => {
   const [cart, setCart] = useState<CartItem[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        return JSON.parse(localStorage.getItem("cart") || "[]");
+        const parsed = JSON.parse(localStorage.getItem("cart") || "[]");
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((rawItem: any) => {
+          if (!rawItem || typeof rawItem !== "object") return rawItem;
+          const cleanId = extractCleanEntityId(
+            rawItem.baseProductId || rawItem.marketplaceListingId || rawItem.id
+          ) || rawItem.id;
+          const normalizedMap = normalizeSelectionInputToKeyMap(
+            rawItem.selectedAttributes ?? rawItem.selectedOptions ?? rawItem.selectedOption
+          );
+          const hasOpts = Object.keys(normalizedMap).length > 0;
+          return {
+            ...rawItem,
+            id: cleanId,
+            marketplaceListingId: rawItem.marketplaceListingId
+              ? extractCleanEntityId(rawItem.marketplaceListingId) || rawItem.marketplaceListingId
+              : cleanId,
+            baseProductId: rawItem.baseProductId || cleanId,
+            selectedOptions: hasOpts ? normalizedMap : rawItem.selectedOptions,
+            selectedAttributes: hasOpts ? normalizedMap : rawItem.selectedAttributes,
+            cartItemId:
+              rawItem.cartItemId ||
+              buildDeterministicCartLineId(cleanId, rawItem.variantId || null, normalizedMap),
+          };
+        });
       } catch {
         return [];
       }
@@ -185,9 +215,12 @@ export const ContextProvider = ({ children }: ProviderProps) => {
 
   // Deterministic identifier string to safely evaluate multi-variant & package line equality
   const getLineHash = (item: CartItem) => {
-    const baseParts = [item.id];
+    const cleanId =
+      extractCleanEntityId(item.baseProductId || item.marketplaceListingId || item.id) ||
+      String(item.id || "");
+    const baseParts = [cleanId];
     if (item.itemType === "PACKAGE" || item.storePackageId) {
-      baseParts.push(`pkg:${item.storePackageId || item.id}`);
+      baseParts.push(`pkg:${item.storePackageId || cleanId}`);
       if (item.tierId) baseParts.push(`tier:${item.tierId}`);
       if (Array.isArray(item.selectedAddons) && item.selectedAddons.length > 0) {
         const addonHash = [...item.selectedAddons]
@@ -198,13 +231,19 @@ export const ContextProvider = ({ children }: ProviderProps) => {
       }
       if (item.bookingDate) baseParts.push(`date:${item.bookingDate}`);
       if (item.timeSlot) baseParts.push(`slot:${item.timeSlot}`);
-    }
-    if (item.selectedOptions && typeof item.selectedOptions === "object") {
-      const sortedOptionsHash = Object.entries(item.selectedOptions)
+    } else {
+      const normalizedOpts = normalizeSelectionInputToKeyMap(
+        item.selectedAttributes ?? item.selectedOptions ?? item.selectedOption
+      );
+      const sortedOptionsHash = Object.entries(normalizedOpts)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => `${k}:${v}`)
+        .map(([k, v]) => `${k.toLowerCase()}:${String(v).toLowerCase()}`)
         .join("|");
-      if (sortedOptionsHash) baseParts.push(sortedOptionsHash);
+      if (sortedOptionsHash) {
+        baseParts.push(sortedOptionsHash);
+      } else if (item.variantId) {
+        baseParts.push(`v:${item.variantId}`);
+      }
     }
     return baseParts.join("-");
   };
@@ -222,23 +261,51 @@ export const ContextProvider = ({ children }: ProviderProps) => {
       return;
     }
 
+    const cleanId =
+      extractCleanEntityId(product.baseProductId || product.marketplaceListingId || product.id) ||
+      product.id;
+    const normalizedOpts = normalizeSelectionInputToKeyMap(
+      product.selectedAttributes ?? product.selectedOptions ?? product.selectedOption
+    );
+    const hasNormalizedOpts = Object.keys(normalizedOpts).length > 0;
+    const normalizedProduct: CartItem = {
+      ...product,
+      id: cleanId,
+      marketplaceListingId: product.marketplaceListingId
+        ? extractCleanEntityId(product.marketplaceListingId) || product.marketplaceListingId
+        : cleanId,
+      baseProductId: product.baseProductId || cleanId,
+      selectedOptions: hasNormalizedOpts ? normalizedOpts : product.selectedOptions,
+      selectedAttributes: hasNormalizedOpts ? normalizedOpts : product.selectedAttributes,
+      cartItemId:
+        product.cartItemId ||
+        buildDeterministicCartLineId(cleanId, product.variantId || null, normalizedOpts),
+    };
+
+    const stockCap =
+      typeof normalizedProduct.maxQuantity === "number" && normalizedProduct.maxQuantity > 0
+        ? normalizedProduct.maxQuantity
+        : null;
+
     setCart((prevCart) => {
-      const targetHash = getLineHash(product);
+      const targetHash = getLineHash(normalizedProduct);
       const exists = prevCart.find((item) => getLineHash(item) === targetHash);
+      const addQty = Math.max(1, Number(normalizedProduct.quantity) || 1);
 
       try {
         tracker.track({
           eventType: InteractionEventType.PRODUCT_ADD_TO_CART,
-          marketplaceListingId: product.marketplaceListingId || product.id,
-          productId: product.productId || undefined,
-          companyId: product.companyId,
-          channel: (product.channel as any) || InteractionChannel.STORE,
-          sourceSection: product.sourceSection || "cart",
+          marketplaceListingId: normalizedProduct.marketplaceListingId || normalizedProduct.id,
+          productId: normalizedProduct.productId || undefined,
+          companyId: normalizedProduct.companyId,
+          channel: (normalizedProduct.channel as any) || InteractionChannel.STORE,
+          sourceSection: normalizedProduct.sourceSection || "cart",
           metadata: {
-            title: product.title || product.name,
-            price: product.finalPrice || product.sellingPrice || product.price,
-            quantity: product.quantity || 1,
-            selectedOptions: product.selectedOptions,
+            title: normalizedProduct.title || normalizedProduct.name,
+            price: normalizedProduct.finalPrice || normalizedProduct.sellingPrice || normalizedProduct.price,
+            quantity: addQty,
+            selectedOptions: normalizedProduct.selectedOptions,
+            variantId: normalizedProduct.variantId,
             isExisting: Boolean(exists),
             success: true,
           },
@@ -246,17 +313,61 @@ export const ContextProvider = ({ children }: ProviderProps) => {
       } catch {}
 
       if (exists) {
+        const nextQty = exists.quantity + addQty;
+        if (stockCap !== null && nextQty > stockCap) {
+          toast.error(`Only ${stockCap} unit(s) available for this configuration.`);
+          return prevCart.map((item) =>
+            getLineHash(item) === targetHash
+              ? { ...item, quantity: stockCap, maxQuantity: stockCap }
+              : item
+          );
+        }
         toast.success("Increased quantity!");
         return prevCart.map((item) =>
           getLineHash(item) === targetHash
-            ? { ...item, quantity: item.quantity + (product.quantity || 1) }
+            ? {
+                ...item,
+                finalPrice: normalizedProduct.finalPrice ?? item.finalPrice,
+                sellingPrice: normalizedProduct.sellingPrice ?? item.sellingPrice,
+                maxQuantity: stockCap ?? item.maxQuantity,
+                quantity: nextQty,
+              }
             : item
         );
       }
 
+      const initialQty = stockCap !== null ? Math.min(addQty, stockCap) : addQty;
       toast.success("Added to cart!");
-      return [...prevCart, { ...product, quantity: product.quantity || 1 }];
+      return [...prevCart, { ...normalizedProduct, quantity: initialQty }];
     });
+  };
+
+  const updateCartQuantity = (target: string | CartItem, newQuantity: number, selectedOptions?: any) => {
+    const qty = Math.floor(Number(newQuantity) || 0);
+    if (qty <= 0) {
+      removeFromCart(target, selectedOptions);
+      return;
+    }
+
+    setCart((prev) =>
+      prev.map((item) => {
+        const matches =
+          typeof target === "string"
+            ? selectedOptions && Object.keys(selectedOptions).length > 0
+              ? getLineHash(item) === getLineHash({ id: target, selectedOptions } as CartItem)
+              : item.cartItemId === target || item.variantId === target || item.id === target
+            : getLineHash(item) === getLineHash(target);
+
+        if (!matches) return item;
+        const cap =
+          typeof item.maxQuantity === "number" && item.maxQuantity > 0 ? item.maxQuantity : null;
+        const clampedQty = cap !== null ? Math.min(qty, cap) : qty;
+        if (cap !== null && qty > cap) {
+          toast.error(`Maximum available stock is ${cap}.`);
+        }
+        return { ...item, quantity: clampedQty };
+      })
+    );
   };
 
   const removeFromCart = (target: string | CartItem, selectedOptions?: any) => {
@@ -276,9 +387,11 @@ export const ContextProvider = ({ children }: ProviderProps) => {
       if (typeof target === "string") {
         if (selectedOptions && Object.keys(selectedOptions).length > 0) {
           const targetHash = getLineHash({ id: target, selectedOptions } as CartItem);
-          return prev.filter((item) => getLineHash(item) !== targetHash && item.id !== target);
+          return prev.filter((item) => getLineHash(item) !== targetHash);
         }
-        return prev.filter((item) => item.id !== target && item.cartItemId !== target);
+        return prev.filter(
+          (item) => item.cartItemId !== target && item.variantId !== target && item.id !== target
+        );
       }
       const targetHash = getLineHash(target);
       return prev.filter((item) => getLineHash(item) !== targetHash);
@@ -311,7 +424,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
           );
         }
         return prev.map((item) =>
-          item.id === target || item.cartItemId === target
+          item.cartItemId === target || item.variantId === target || item.id === target
             ? { ...item, quantity: Math.max(item.quantity - 1, 1) }
             : item
         );
@@ -387,6 +500,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     user,
     cart,
     addToCart,
+    updateCartQuantity,
     removeFromCart,
     decreaseQuantity,
     clearCart,
@@ -440,6 +554,7 @@ const defaultStateContext: AppContextType = {
   user: null,
   cart: [],
   addToCart: () => {},
+  updateCartQuantity: () => {},
   removeFromCart: () => {},
   decreaseQuantity: () => {},
   clearCart: () => {},

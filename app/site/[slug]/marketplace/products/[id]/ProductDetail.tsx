@@ -1,17 +1,20 @@
 // app/[slug]/products/[productId]/page.tsx
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 // import ProductCard from '@/components/shop/ProductCard'; // Assuming ProductCard is the correct component for individual products
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { StarIcon, PlusIcon, MinusIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
+import { StarIcon, PlusIcon, MinusIcon, VideoCameraIcon, BoltIcon } from '@heroicons/react/24/solid';
 import { motion, AnimatePresence } from 'framer-motion'; // Import motion and AnimatePresence
 import { useStateContext } from '@/contexts/ContextProvider';
 import { StoreForm, MarketListingForm } from '@/types/typings'; // Import relevant types
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import ProductCard from '@/components/site/layouts/EcommerceLayout/body/components/ProductCard';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 
 export default function ProductDetail({ product, related, storeData }: {
@@ -21,19 +24,37 @@ export default function ProductDetail({ product, related, storeData }: {
 }) {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
   // Access theme settings from storeData passed from the server
   const primary = storeData.themeSettings?.primaryColor || '#10B981'; // Default: Emerald
   const secondary = storeData.themeSettings?.secondaryColor || '#3B82F6'; // Default: Blue
 
-  const quantity = cart.find((c: any) => c.id === product.id)?.quantity || 0;
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
+
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
+
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveRegularPrice = resolved.pricing.regularUnitPrice;
 
   const handleAddToCart = () => {
-    addToCart(product);
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
   };
 
   const handleDecreaseQuantity = () => {
-    decreaseQuantity(product.id);
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
   };
 
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
@@ -148,17 +169,17 @@ export default function ProductDetail({ product, related, storeData }: {
 
           {/* Price */}
           <div className="flex items-baseline gap-3">
-            <span className="text-5xl font-extrabold" style={{ color: primary }}>
-              ${product.finalPrice?.toFixed(2) || '0.00'}
+            <span className="text-5xl font-extrabold tabular-nums" style={{ color: primary }}>
+              KSh {liveFinalPrice.toLocaleString()}
             </span>
-            {typeof product.sellingPrice === 'number' && typeof product.finalPrice === 'number' && product.sellingPrice > product.finalPrice && (
-              <span className="text-2xl line-through text-gray-500 dark:text-gray-400">
-                ${product.sellingPrice.toFixed(2)}
+            {liveRegularPrice > liveFinalPrice && (
+              <span className="text-2xl line-through text-gray-500 dark:text-gray-400 tabular-nums">
+                KSh {liveRegularPrice.toLocaleString()}
               </span>
             )}
-            {typeof product.sellingPrice === 'number' && typeof product.finalPrice === 'number' && product.sellingPrice > product.finalPrice && (
+            {liveRegularPrice > liveFinalPrice && (
               <span className="ml-3 px-3 py-1 bg-red-500 text-white rounded-full text-lg font-bold">
-                -{Math.round(((product.sellingPrice - product.finalPrice) / product.sellingPrice) * 100)}%
+                -{Math.round(((liveRegularPrice - liveFinalPrice) / liveRegularPrice) * 100)}%
               </span>
             )}
           </div>
@@ -168,39 +189,62 @@ export default function ProductDetail({ product, related, storeData }: {
             {product.description || 'No description available for this product.'}
           </p>
 
+          {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+          <ProductVariantSelector
+            resolved={resolved}
+            onSelect={selectAttribute}
+            accentColor={primary}
+            showMetaBar={true}
+          />
+
           {/* Quantity & Add to Cart */}
-          <div className="flex flex-col sm:flex-row items-center gap-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            {quantity > 0 ? (
-              <div className="flex items-center space-x-4">
+          <div className="flex flex-col gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <button
+              type="button"
+              disabled={!resolved.isAvailable || !resolved.isValidSelection}
+              onClick={() => setShowQuickBuy(true)}
+              className="w-full py-3.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-45"
+            >
+              <BoltIcon className="h-4 w-4 text-amber-400" />
+              Instant Quick Buy
+            </button>
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              {quantity > 0 ? (
+                <div className="flex items-center space-x-4">
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    type="button"
+                    onClick={handleDecreaseQuantity}
+                    className="p-3 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-red-100 dark:hover:bg-red-700 transition-all duration-200 shadow-sm"
+                  >
+                    <MinusIcon className="h-6 w-6 text-gray-600 dark:text-gray-300" />
+                  </motion.button>
+                  <span className="text-xl font-bold text-gray-900 dark:text-white">{quantity}</span>
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    type="button"
+                    onClick={handleAddToCart}
+                    className="p-3 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-green-100 dark:hover:bg-green-700 transition-all duration-200 shadow-sm"
+                  >
+                    <PlusIcon className="h-6 w-6 text-gray-600 dark:text-gray-300" />
+                  </motion.button>
+                </div>
+              ) : (
                 <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  onClick={handleDecreaseQuantity}
-                  className="p-3 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-red-100 dark:hover:bg-red-700 transition-all duration-200 shadow-sm"
-                >
-                  <MinusIcon className="h-6 w-6 text-gray-600 dark:text-gray-300" />
-                </motion.button>
-                <span className="text-xl font-bold text-gray-900 dark:text-white">{quantity}</span>
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="button"
+                  disabled={!resolved.isAvailable || !resolved.isValidSelection}
                   onClick={handleAddToCart}
-                  className="p-3 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-green-100 dark:hover:bg-green-700 transition-all duration-200 shadow-sm"
+                  className="w-full sm:w-auto flex-grow px-8 py-4 rounded-xl text-white font-bold text-xl shadow-lg transition-all duration-300 hover:shadow-xl disabled:opacity-45"
+                  style={{
+                    background: `linear-gradient(135deg, ${primary}, ${secondary})`,
+                  }}
                 >
-                  <PlusIcon className="h-6 w-6 text-gray-600 dark:text-gray-300" />
+                  {resolved.isAvailable ? 'Add to Cart' : 'Out of Stock'}
                 </motion.button>
-              </div>
-            ) : (
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleAddToCart}
-                className="w-full sm:w-auto flex-grow px-8 py-4 rounded-xl text-white font-bold text-xl shadow-lg transition-all duration-300 hover:shadow-xl"
-                style={{
-                  background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                }}
-              >
-                Add to Cart
-              </motion.button>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -219,10 +263,19 @@ export default function ProductDetail({ product, related, storeData }: {
 
       <NewsletterSection />
       
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="MARKETPLACE_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={product.name}
-        productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
+        productPrice={liveFinalPrice}
+        productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber = "254712345678"
       />
     </div>

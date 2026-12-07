@@ -22,6 +22,10 @@ import ProductCard from '@/components/site/layouts/FurnitureLayout/body/componen
 import { MarketListingForm } from '@/types/typings';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import { BoltIcon } from '@heroicons/react/24/solid';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 type ImageObj = { url: string };
 type OptionItem = { category: string; name: string; extraPrice: number };
@@ -40,72 +44,41 @@ export function ProductDetail({
   const [mainIndex, setMainIndex] = useState(0);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [currentUrl, setCurrentUrl] = useState('');
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // 1. Group options into category blocks dynamically
-  const groupedOptions = useMemo(() => {
-    if (!product.option || !Array.isArray(product.option)) return {} as Record<string, OptionItem[]>;
-    return (product.option as unknown as OptionItem[]).reduce((acc, curr) => {
-      if (curr && curr.category) {
-        if (!acc[curr.category]) acc[curr.category] = [];
-        acc[curr.category].push(curr);
-      }
-      return acc;
-    }, {} as Record<string, OptionItem[]>);
-  }, [product.option]);
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  // 2. Local selection state for active option combinations
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, OptionItem>>({});
-
-  // Initialize variant options on load
-  useEffect(() => {
-    const initialSelections: Record<string, OptionItem> = {};
-    Object.keys(groupedOptions).forEach((category) => {
-      if (groupedOptions[category]?.length > 0) {
-        initialSelections[category] = groupedOptions[category][0];
-      }
-    });
-    setSelectedOptions(initialSelections);
-  }, [groupedOptions]);
-
-  // Protect against SSR window hydration runtime crashes
   useEffect(() => {
     setCurrentUrl(window.location.href);
   }, []);
 
-  // 3. Dynamically compute the cumulative listing price using variant extra modifications
-  const dynamicPrice = useMemo(() => {
-    const basePrice = product.finalPrice ?? product.sellingPrice ?? 0;
-    const additionalCost = Object.values(selectedOptions).reduce((sum, option) => sum + (option.extraPrice ?? 0), 0);
-    return basePrice + additionalCost;
-  }, [product.finalPrice, product.sellingPrice, selectedOptions]);
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-  // 4. Generate a unique identity signature for tracking instances of this specific variation pattern
-  const variationCartId = useMemo(() => {
-    const signature = Object.entries(selectedOptions)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([cat, opt]) => `${cat}:${opt.name}`)
-      .join('|');
-    return signature ? `${product.id}-${signature}` : product.id;
-  }, [product.id, selectedOptions]);
+  const dynamicPrice = resolved.pricing.finalUnitPrice;
+  const regularPrice = resolved.pricing.regularUnitPrice;
 
-  // 5. Query active cart to locate item quantity matching this identical option variation
-  const quantity = useMemo(() => {
-    return cart.find((item: any) => item.cartItemId === variationCartId)?.quantity || 0;
-  }, [cart, variationCartId]);
-
-  // 6. Modified operational dispatch payloads
   const handleAddToCart = () => {
-    const customVariantPayload = {
-      ...product,
-      cartItemId: variationCartId, // Unique tracking identifier for contextual matching
-      selectedOptions,
-      finalPrice: dynamicPrice,
-    };
-    addToCart(customVariantPayload);
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) {
+      addToCart(payload as any);
+    }
   };
 
   const handleDecreaseQuantity = () => {
-    decreaseQuantity(variationCartId);
+    if (matchingCartItem) {
+      decreaseQuantity(matchingCartItem as any);
+    }
   };
 
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
@@ -219,9 +192,9 @@ export function ProductDetail({
                 <div className="text-2xl sm:text-3xl font-light tracking-tight text-stone-800 dark:text-stone-200">
                   KES {dynamicPrice.toLocaleString()}
                 </div>
-                {product.sellingPrice > dynamicPrice && (
+                {resolved.pricing.hasDiscount && (
                   <span className="text-sm line-through text-stone-400 dark:text-stone-600 font-medium">
-                    KES {product.sellingPrice.toLocaleString()}
+                    KES {regularPrice.toLocaleString()}
                   </span>
                 )}
                 <div className="h-1.5 w-1.5 bg-stone-300 dark:bg-stone-700 rounded-full" />
@@ -237,41 +210,12 @@ export function ProductDetail({
                 {product.description || "A timeless silhouette crafted from sustainably sourced solid oak. Designed to bring a sense of natural tranquility to your living space."}
               </p>
 
-              {/* Dynamic Option Variant Selection Groups */}
-              {Object.keys(groupedOptions).length > 0 && (
-                <div className="space-y-5 pt-2">
-                  {Object.entries(groupedOptions).map(([category, options]) => (
-                    <div key={category} className="space-y-2.5">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                        Select {category}
-                      </h3>
-                      <div className="flex flex-wrap gap-2.5">
-                        {options.map((opt) => {
-                          const isSelected = selectedOptions[category]?.name === opt.name;
-                          return (
-                            <button
-                              key={opt.name}
-                              onClick={() => setSelectedOptions((prev) => ({ ...prev, [category]: opt }))}
-                              className={`px-4 py-2.5 rounded-xl border text-xs tracking-wide font-medium transition-all duration-300 flex flex-col items-start gap-0.5 ${
-                                isSelected
-                                  ? 'bg-stone-900 border-stone-900 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-950 shadow-sm scale-[1.01]'
-                                  : 'bg-white border-stone-200/80 text-stone-700 hover:border-stone-400 dark:bg-stone-900 dark:border-stone-800 dark:text-stone-300 dark:hover:border-stone-600'
-                              }`}
-                            >
-                              <span>{opt.name}</span>
-                              {opt.extraPrice > 0 && (
-                                <span className={`text-[10px] font-mono ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-400'}`}>
-                                  + KES {opt.extraPrice.toLocaleString()}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Authoritative Shared Variant Selection */}
+              <ProductVariantSelector
+                resolved={resolved}
+                onSelect={selectAttribute}
+                showMetaBar={true}
+              />
 
               {/* Studio Guarantees Ribbon */}
               <div className="flex flex-col gap-3.5 py-6 border-y border-stone-200/70 dark:border-stone-800/80 transition-colors duration-300">
@@ -287,7 +231,17 @@ export function ProductDetail({
             </div>
 
             {/* ACTION INTEGRATION WORKSPACE */}
-            <div className="hidden sm:flex items-center gap-4">
+            <div className="hidden sm:flex flex-col gap-3">
+              <button
+                type="button"
+                disabled={!resolved.isAvailable}
+                onClick={() => setShowQuickBuy(true)}
+                className="w-full h-14 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-full font-black text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-45"
+              >
+                <BoltIcon className="h-4 w-4" />
+                Instant Quick Buy
+              </button>
+              <div className="flex items-center gap-4">
               <div className="flex-1">
                 {quantity > 0 ? (
                   <div className="flex items-center justify-between border-2 border-stone-900 dark:border-stone-100 rounded-full p-1 h-16 bg-white dark:bg-stone-900">
@@ -327,6 +281,7 @@ export function ProductDetail({
               >
                 <HeartIcon className={`h-5 w-5 ${isWishlisted ? 'fill-current' : ''}`} />
               </button>
+              </div>
             </div>
           </div>
         </div>
@@ -347,7 +302,7 @@ export function ProductDetail({
             <div className="sm:col-span-2 lg:col-span-3 lg:row-span-2 relative overflow-hidden rounded-[2rem] border border-stone-200/70 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-sm flex flex-col justify-end p-6 sm:p-10 min-h-[300px] lg:min-h-0">
               <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/30 to-transparent z-10" />
               <Image 
-                src={currentImages[1]?.url || currentImage} 
+                src={mediaItems[1]?.url || currentMediaItem.url} 
                 loader={loader}
                 alt="Material Detail Grain Focus" 
                 fill 
@@ -472,10 +427,19 @@ export function ProductDetail({
         </button>
       </div>
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="FURNITURE_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       {/* Dynamic WhatsApp Communications Relay */}
       {currentUrl && (
-        <WhatsAppInquiry 
-          productName={product.name}
+        <WhatsAppInquiry
+          productName={`${product.name}${resolved.variantLabel ? ` (${resolved.variantLabel})` : ''}`}
           productPrice={dynamicPrice}
           productUrl={currentUrl}
           phoneNumber="254712345678"

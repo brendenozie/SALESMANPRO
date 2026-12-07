@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,27 +14,20 @@ import {
   CheckBadgeIcon,
   ScaleIcon,
   ClockIcon,
-  AdjustmentsHorizontalIcon,
-  CheckIcon,
   ArrowPathIcon
 } from '@heroicons/react/24/outline';
-import { PlusIcon, MinusIcon } from '@heroicons/react/24/solid';
+import { PlusIcon, MinusIcon, BoltIcon } from '@heroicons/react/24/solid';
 import { useStateContext } from '@/contexts/ContextProvider';
 import { MarketListingForm } from '@/types/typings';
 import Link from 'next/link';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
-
-type ImageObj = { url: string };
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
+import { formatSelectedVariantLabel } from '@/lib/products/variant-engine';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
-
-// Theme-appropriate options fallback if product.option is empty in the database
-const DEFAULT_MEAT_OPTIONS = [
-  { category: 'Cut Selection', name: 'Standard 500g Fresh Cut', extraPrice: 0 },
-  { category: 'Cut Selection', name: 'Premium 1kg Master Butcher Cut', extraPrice: 1200 },
-  { category: 'Cut Selection', name: 'Aged 2kg Family Reserve Slab', extraPrice: 3100 },
-];
 
 export function ProductDetail({
   product,
@@ -45,47 +38,42 @@ export function ProductDetail({
 }) {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Safe normalization for flexible option data sets
-  const availableOptions = useMemo(() => {
-    return (product.option && product.option.length > 0) 
-      ? (product.option as any[]) 
-      : DEFAULT_MEAT_OPTIONS;
-  }, [product.option]);
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: currentVariantQuantity,
+    allProductLinesInCart: stagedProductVariants,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  // Track the active variant choice selection
-  const [selectedOption, setSelectedOption] = useState(availableOptions[0]);
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-  // Find quantity for the specific option variation currently selected
-  const currentVariantQuantity = useMemo(() => {
-    return cart.find((item: any) => 
-      item.id === product.id && 
-      item.selectedOption?.name === selectedOption?.name
-    )?.quantity || 0;
-  }, [cart, product.id, selectedOption]);
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage =
+    (currentImages[mainIndex] as any)?.url ||
+    currentImages[mainIndex] ||
+    resolved.media.imageUrl ||
+    'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
 
-  // Gather all variants belonging to this base product model inside the global cart
-  const stagedProductVariants = useMemo(() => {
-    return cart.filter((item: any) => item.id === product.id);
-  }, [cart, product.id]);
+  const variantTotalPrice = resolved.pricing.finalUnitPrice;
+  const regularUnitPrice = resolved.pricing.regularUnitPrice;
 
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
 
-  const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex] || 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
-
-  // Dynamic pricing calculation reflecting variant add-on costs
-  const basePrice = product.finalPrice || product.sellingPrice || 0;
-  const variantTotalPrice = basePrice + (selectedOption?.extraPrice || 0);
-
-  // Structural proxy payload combining base data with variant metadata for precise mutations
-  const variantPayload = useMemo(() => {
-    return {
-      ...product,
-      selectedOption,
-      // unique fingerprint string ensuring separate line items in downstream actions
-      customCartId: `${product.id}-${selectedOption?.name.replace(/\s+/g, '-').toLowerCase() || 'default'}`
-    };
-  }, [product, selectedOption]);
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
+  };
 
   return (
     <div className="bg-white dark:bg-[#080808] text-stone-900 dark:text-stone-100 min-h-screen pb-20 relative overflow-hidden pt-32 transition-colors duration-500">
@@ -168,12 +156,12 @@ export function ProductDetail({
               {product.name}
             </h1>
             <div className="flex items-baseline gap-4">
-              <div className="text-4xl font-black text-red-600 tracking-tighter">
+              <div className="text-4xl font-black text-red-600 tracking-tighter tabular-nums">
                 KES {variantTotalPrice.toLocaleString()}
               </div>
-              {product.sellingPrice && product.sellingPrice > variantTotalPrice && (
-                <span className="text-xl line-through text-stone-300 dark:text-stone-700 font-bold">
-                   KES {product.sellingPrice.toLocaleString()}
+              {regularUnitPrice > variantTotalPrice && (
+                <span className="text-xl line-through text-stone-300 dark:text-stone-700 font-bold tabular-nums">
+                   KES {regularUnitPrice.toLocaleString()}
                 </span>
               )}
             </div>
@@ -188,7 +176,7 @@ export function ProductDetail({
             {[
               { label: 'Maturity', val: '21 Days Aged', icon: ClockIcon },
               { label: 'Cut Type', val: 'Primal Cut', icon: FireIcon },
-              { label: 'Avg Weight', val: selectedOption?.name || 'Per 500g', icon: ScaleIcon },
+              { label: 'Selection', val: resolved.variantLabel || 'Standard', icon: ScaleIcon },
               { label: 'Sourcing', val: product.brand || 'Local Farms', icon: ShieldCheckIcon },
             ].map((spec, i) => (
               <div key={i} className="bg-stone-50 dark:bg-stone-900/50 p-5 rounded-[2rem] border border-stone-200 dark:border-white/5 flex items-center gap-4 transition-colors hover:border-red-600/20">
@@ -203,58 +191,13 @@ export function ProductDetail({
             ))}
           </div>
 
-          {/* --- BENTO VARIANT CHIP SELECTOR --- */}
-          <section className="space-y-3 bg-stone-50 dark:bg-stone-900/40 p-6 rounded-[2.5rem] border border-stone-200 dark:border-white/5">
-            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-stone-400">
-              <div className="flex items-center gap-2">
-                <AdjustmentsHorizontalIcon className="w-4 h-4 text-red-600" />
-                <span>Configure Cut & Weight Variant</span>
-              </div>
-              <span className="text-red-600">Options Matrix</span>
-            </div>
-            
-            <div className="space-y-2.5">
-              {availableOptions.map((opt: any, index: number) => {
-                const isSelected = selectedOption?.name === opt.name;
-                const allocationQty = cart.find((item: any) => 
-                  item.id === product.id && 
-                  item.selectedOption?.name === opt.name
-                )?.quantity || 0;
-
-                return (
-                  <button
-                    key={index}
-                    onClick={() => setSelectedOption(opt)}
-                    className={`w-full flex items-center justify-between p-4 rounded-2xl border text-left transition-all ${
-                      isSelected
-                        ? 'border-red-600 bg-red-50/10 dark:bg-red-950/10 ring-1 ring-red-600'
-                        : 'border-stone-200 dark:border-white/5 bg-white dark:bg-stone-900/60 hover:border-red-600/30'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`p-0.5 rounded-full border ${isSelected ? 'bg-red-600 border-red-600 text-white' : 'border-stone-300 dark:border-stone-700 text-transparent'}`}>
-                        <CheckIcon className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-stone-800 dark:text-stone-200">{opt.name}</span>
-                          {allocationQty > 0 && (
-                            <span className="bg-red-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full">
-                              {allocationQty} Active
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[9px] text-stone-400 font-bold uppercase tracking-tight">{opt.category || 'Specification'}</span>
-                      </div>
-                    </div>
-                    <span className="text-sm font-black text-stone-900 dark:text-white">
-                      {opt.extraPrice === 0 ? 'Base Tier' : `+KES ${opt.extraPrice.toLocaleString()}`}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+          <ProductVariantSelector
+            resolved={resolved}
+            onSelect={selectAttribute}
+            accentColor="#DC2626"
+            showMetaBar={true}
+          />
 
           {/* --- STAGED SELECTION MIX OVERVIEW --- */}
           <AnimatePresence>
@@ -274,19 +217,21 @@ export function ProductDetail({
                 </div>
                 <div className="space-y-2 max-h-[140px] overflow-y-auto pr-1">
                   {stagedProductVariants.map((item: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between bg-stone-900 p-3 rounded-xl border border-stone-800 text-xs">
-                      <span className="font-medium text-stone-300">{item.selectedOption?.name}</span>
+                    <div key={item.cartItemId || idx} className="flex items-center justify-between bg-stone-900 p-3 rounded-xl border border-stone-800 text-xs">
+                      <span className="font-medium text-stone-300">{formatSelectedVariantLabel(item.selectedOptions) || 'Standard'}</span>
                       <div className="flex items-center gap-3">
                         <span className="text-stone-400 font-black text-[10px]">Packs: {item.quantity}</span>
                         <div className="flex items-center gap-1 bg-stone-950 p-0.5 rounded-lg border border-stone-800">
                           <button 
+                            type="button"
                             onClick={() => decreaseQuantity(item)}
                             className="p-1 text-stone-400 hover:text-white hover:bg-stone-800 rounded transition-colors"
                           >
                             <MinusIcon className="w-3.5 h-3.5" />
                           </button>
                           <button 
-                            onClick={() => addToCart(item)}
+                            type="button"
+                            onClick={() => addToCart({ ...item, quantity: 1 })}
                             className="p-1 text-stone-400 hover:text-white hover:bg-stone-800 rounded transition-colors"
                           >
                             <PlusIcon className="w-3.5 h-3.5" />
@@ -302,10 +247,20 @@ export function ProductDetail({
 
           {/* --- ACTION CONTROLS HUB --- */}
           <div className="pt-4 space-y-6">
+            <button
+              type="button"
+              disabled={!resolved.isAvailable || !resolved.isValidSelection}
+              onClick={() => setShowQuickBuy(true)}
+              className="w-full h-12 bg-stone-900 hover:bg-stone-800 text-white rounded-[2rem] flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest transition-all disabled:opacity-45"
+            >
+              <BoltIcon className="h-4 w-4 text-red-500" />
+              Instant Quick Buy
+            </button>
             {currentVariantQuantity > 0 ? (
               <div className="flex items-center justify-between bg-stone-100 dark:bg-stone-900 p-2 rounded-[2rem] border border-stone-200 dark:border-white/5 shadow-inner">
                 <button 
-                  onClick={() => decreaseQuantity(variantPayload)} 
+                  type="button"
+                  onClick={handleSubtractVariant} 
                   className="h-14 w-14 flex items-center justify-center bg-white dark:bg-stone-800 rounded-2xl shadow-sm hover:text-red-600 transition-all active:scale-95 text-stone-700 dark:text-stone-300"
                 >
                   <MinusIcon className="h-5 w-5" />
@@ -315,7 +270,8 @@ export function ProductDetail({
                   <span className="text-[8px] font-black uppercase text-stone-400 tracking-widest block">Active Configuration Cut</span>
                 </div>
                 <button 
-                  onClick={() => addToCart(variantPayload)} 
+                  type="button"
+                  onClick={handleAddVariant} 
                   className="h-14 w-14 flex items-center justify-center bg-white dark:bg-stone-800 rounded-2xl shadow-sm hover:text-red-600 transition-all active:scale-95 text-stone-700 dark:text-stone-300"
                 >
                   <PlusIcon className="h-5 w-5" />
@@ -325,11 +281,13 @@ export function ProductDetail({
               <motion.button
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
-                onClick={() => addToCart(variantPayload)}
-                className="w-full h-20 bg-red-600 text-white rounded-[2rem] flex items-center justify-center gap-4 text-sm font-black tracking-[0.3em] shadow-2xl shadow-red-900/30 hover:bg-red-700 transition-all uppercase"
+                type="button"
+                disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                onClick={handleAddVariant}
+                className="w-full h-20 bg-red-600 text-white rounded-[2rem] flex items-center justify-center gap-4 text-sm font-black tracking-[0.3em] shadow-2xl shadow-red-900/30 hover:bg-red-700 transition-all uppercase disabled:opacity-45"
               >
                 <ShoppingBagIcon className="h-6 w-6" />
-                Add Selection to Order
+                {resolved.isAvailable ? 'Add Selection to Order' : 'Out of Stock'}
               </motion.button>
             )}
             
@@ -375,8 +333,17 @@ export function ProductDetail({
         </div>
       </section>
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="MEAT_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={`${product.name} (${selectedOption?.name})`}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
         productPrice={variantTotalPrice}
         productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber="254712345678"

@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   HiXMark,
   HiShieldCheck,
@@ -17,30 +16,54 @@ import {
   HiCreditCard,
   HiTruck,
   HiDevicePhoneMobile,
+  HiShoppingBag,
 } from "react-icons/hi2";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
 import { tracker } from "@/lib/analytics/tracker";
 import { InteractionEventType, InteractionChannel } from "@/lib/analytics/types";
 import { computeDigitalAwareShipping } from "@/lib/shop/digital-checkout";
+import { useStateContext } from "@/contexts/ContextProvider";
+import { useStoreContext } from "@/contexts/StoreContext";
+import { useProductVariantEngine } from "@/hooks/useProductVariantEngine";
+import { ProductVariantSelector } from "@/components/site/shared/ProductVariantSelector";
 
 export interface UniversalQuickBuyProduct {
   id: string;
+  productId?: string | null;
+  sku?: string | null;
   name: string;
   price?: number;
   finalPrice?: number | null;
   sellingPrice?: number;
+  discount?: number | null;
+  isOnOffer?: boolean;
+  isFlashDeal?: boolean;
+  isDiscounted?: boolean;
+  startDealDate?: Date | string | null;
+  endDealDate?: Date | string | null;
+  pricingTiers?: any[];
   quantity?: number;
+  isAvailable?: boolean;
+  listingMarketStatus?: string;
   option?: any;
-  images?: string[];
+  options?: any;
+  color?: string[];
+  size?: string[];
+  weight?: string[];
+  material?: string[];
+  categoryAttributes?: any;
+  images?: any[];
   media?: any;
   companyId?: string | null;
   company?: {
     id: string;
+    slug?: string;
     name: string;
     contactPhone?: string;
   };
   seller?: {
     id: string;
+    slug?: string;
     name: string;
     contactPhone?: string;
     isVerified?: boolean;
@@ -53,6 +76,7 @@ interface UniversalQuickBuyDrawerProps {
   product: UniversalQuickBuyProduct | null;
   onClose: () => void;
   storeId?: string | null;
+  storeSlug?: string | null;
   isMarketplace?: boolean;
   initialOptions?: Record<string, string>;
   source?: string;
@@ -85,16 +109,33 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
   product,
   onClose,
   storeId,
+  storeSlug,
   isMarketplace = false,
   initialOptions,
   source = "UNIVERSAL_QUICK_BUY",
 }) => {
+  const { cart, addToCart } = useStateContext();
+  const storeCtx = useStoreContext();
+
   const [mounted, setMounted] = useState<boolean>(false);
-  const [quantity, setQuantity] = useState<number>(1);
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("mpesa");
   const [availableMethods, setAvailableMethods] = useState<AvailableMethod[]>([]);
   const [loadingMethods, setLoadingMethods] = useState<boolean>(true);
+
+  // Authoritative shared variant & pricing engine (single source of truth shared with PDP & server)
+  const {
+    resolved,
+    quantity,
+    selectAttribute,
+    setQuantity,
+    activeCartQuantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, {
+    initialOptions,
+    isOpen,
+    allowMarketplaceSourcing: isMarketplace,
+    cart,
+  });
 
   // SSR portal safety
   useEffect(() => {
@@ -141,68 +182,91 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     isFreeOrder: boolean;
   } | null>(null);
 
-  // Determine effective companyId
   const effectiveCompanyId = useMemo(() => {
-    return storeId || product?.companyId || product?.company?.id || product?.seller?.id || null;
-  }, [storeId, product]);
+    return (
+      storeId ||
+      product?.companyId ||
+      product?.company?.id ||
+      product?.seller?.id ||
+      storeCtx?.storeFormData?.id ||
+      null
+    );
+  }, [storeId, product?.companyId, product?.company?.id, product?.seller?.id, storeCtx?.storeFormData?.id]);
 
-  // Parse and group product variants
-  const groupedVariants = useMemo(() => {
-    if (!product?.option) return {};
-    let options: any[] = [];
-    if (typeof product.option === "string") {
-      try {
-        options = JSON.parse(product.option);
-      } catch {
-        options = [];
-      }
-    } else if (Array.isArray(product.option)) {
-      options = product.option;
-    }
+  const effectiveStoreSlugOrId = useMemo(() => {
+    return (
+      storeSlug ||
+      product?.company?.slug ||
+      product?.seller?.slug ||
+      storeCtx?.storeFormData?.slug ||
+      effectiveCompanyId ||
+      null
+    );
+  }, [storeSlug, product?.company?.slug, product?.seller?.slug, storeCtx?.storeFormData?.slug, effectiveCompanyId]);
 
-    return options.reduce((acc: Record<string, any[]>, item: any) => {
-      if (!item.category) return acc;
-      if (!acc[item.category]) acc[item.category] = [];
-      acc[item.category].push(item);
-      return acc;
-    }, {});
-  }, [product?.option]);
+  const currency = product?.currency || storeCtx?.storeFormData?.currency || "KES";
 
-  // Variant Surcharges & Pricing
+  // Authoritative Dynamic Totals derived directly from `resolved.pricing`
   const dynamicPricing = useMemo(() => {
-    const basePrice = Number(product?.finalPrice ?? product?.price ?? product?.sellingPrice ?? 0);
-    let surcharge = 0;
+    const regularUnitPrice = resolved.pricing.regularUnitPrice;
+    const unitPrice = resolved.pricing.finalUnitPrice;
+    const unitDiscount = resolved.pricing.unitDiscount;
+    const discountPercentage = resolved.pricing.discountPercentage;
+    const hasOfferDiscount = resolved.pricing.hasDiscount;
+    const itemsRegularSubtotal = resolved.pricing.lineRegularTotal;
+    const itemsSubtotal = resolved.pricing.lineFinalTotal;
+    const itemsOfferSavings = resolved.pricing.lineDiscountTotal;
 
-    Object.entries(selectedVariants).forEach(([category, name]) => {
-      const match = groupedVariants[category]?.find((v) => v.name === name);
-      if (match?.extraPrice) surcharge += Number(match.extraPrice);
-    });
-
-    const unitPrice = basePrice + surcharge;
-    const itemsSubtotal = unitPrice * quantity;
-    const rawDeliveryFee = deliveryType === "PICKUP" ? 0 : selectedLocation === "Upcountry / Courier" ? 350 : 200;
-    const digitalAnalysis = computeDigitalAwareShipping(product ? [product as any] : [], rawDeliveryFee);
+    const rawDeliveryFee =
+      deliveryType === "PICKUP"
+        ? 0
+        : selectedLocation === "Upcountry / Courier"
+          ? 350
+          : 200;
+    const digitalAnalysis = computeDigitalAwareShipping(
+      product ? [product as any] : [],
+      rawDeliveryFee
+    );
     const deliveryFee = digitalAnalysis.effectiveShippingCost;
     const rawTotal = itemsSubtotal + deliveryFee;
-    const discountAmount = appliedPromo ? Math.min(rawTotal, Number(appliedPromo.discountAmount || 0)) : 0;
-    const grandTotal = Math.max(0, rawTotal - discountAmount);
-    const isFreeCheckout = grandTotal <= 0;
+    const promoDiscountAmount = appliedPromo
+      ? Math.min(itemsSubtotal, Number(appliedPromo.discountAmount || 0))
+      : 0;
+    const grandTotal = Math.max(0, rawTotal - promoDiscountAmount);
+    const isFreeCheckout = grandTotal <= 0 && resolved.isAvailable;
 
     return {
+      regularUnitPrice,
       unitPrice,
+      unitDiscount,
+      discountPercentage,
+      hasOfferDiscount,
+      itemsRegularSubtotal,
       itemsSubtotal,
+      itemsOfferSavings,
       deliveryFee,
-      discountAmount,
+      discountAmount: promoDiscountAmount,
       grandTotal,
       isDigitalOnly: digitalAnalysis.isDigitalOnly,
       isFreeCheckout,
     };
-  }, [product, selectedVariants, groupedVariants, quantity, deliveryType, selectedLocation, appliedPromo]);
+  }, [resolved.pricing, resolved.isAvailable, deliveryType, selectedLocation, product, appliedPromo]);
 
-  // Initialize state when drawer opens
+  // Track session transitions cleanly: ONLY reset transaction/promo state when opening drawer or switching product ID!
+  const wasOpenRef = useRef<boolean>(false);
+  const lastProductIdRef = useRef<string>("");
+
   useEffect(() => {
-    if (isOpen && product) {
-      setQuantity(1);
+    const currentProdId = resolved.productId || product?.id || "";
+    const openedNow = isOpen && !wasOpenRef.current;
+    const switchedProduct = Boolean(isOpen && currentProdId && currentProdId !== lastProductIdRef.current);
+
+    wasOpenRef.current = isOpen;
+    if (isOpen && currentProdId) {
+      lastProductIdRef.current = currentProdId;
+    }
+
+    if ((openedNow || switchedProduct) && isOpen && product) {
       setIsSubmitting(false);
       setPaymentPending(false);
       setPaymentConfirmed(false);
@@ -213,30 +277,22 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       setPromoError(null);
       setAppliedPromo(null);
 
-      // Generate a fresh idempotency key for this session
-      const freshKey = `QB-${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      const freshKey = `QB-${currentProdId}-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
       setIdempotencyKey(freshKey);
 
-      // Pre-select variant attributes
-      const initial: Record<string, string> = { ...(initialOptions || {}) };
-      Object.entries(groupedVariants).forEach(([cat, items]) => {
-        if (!initial[cat] && items.length > 0) {
-          initial[cat] = items[0].name;
-        }
-      });
-      setSelectedVariants(initial);
-
-      // Pre-fill customer details from localStorage if available
       try {
-        const savedPhone = localStorage.getItem("sp_checkout_phone") || localStorage.getItem("ghuba_checkout_phone");
-        const savedName = localStorage.getItem("sp_checkout_name") || localStorage.getItem("ghuba_checkout_name");
+        const savedPhone =
+          localStorage.getItem("sp_checkout_phone") ||
+          localStorage.getItem("ghuba_checkout_phone");
+        const savedName =
+          localStorage.getItem("sp_checkout_name") ||
+          localStorage.getItem("ghuba_checkout_name");
         const savedEmail = localStorage.getItem("sp_checkout_email");
         if (savedPhone) setMpesaPhone(savedPhone);
         if (savedName) setCustomerName(savedName);
         if (savedEmail) setCustomerEmail(savedEmail);
       } catch {}
 
-      // Fetch authoritative payment methods
       setLoadingMethods(true);
       const url = `/api/shop/payment-methods?${new URLSearchParams({
         ...(effectiveCompanyId ? { storeId: effectiveCompanyId } : {}),
@@ -246,12 +302,16 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       fetch(url)
         .then((res) => res.json())
         .then((data) => {
-          if (data.success && Array.isArray(data.availableMethods) && data.availableMethods.length > 0) {
+          if (
+            data.success &&
+            Array.isArray(data.availableMethods) &&
+            data.availableMethods.length > 0
+          ) {
             setAvailableMethods(data.availableMethods);
-            const defaultMethod = data.defaultPaymentMethod || data.availableMethods[0]?.id || "mpesa";
+            const defaultMethod =
+              data.defaultPaymentMethod || data.availableMethods[0]?.id || "mpesa";
             setSelectedPaymentMethod(defaultMethod);
           } else {
-            // Default safe fallback methods
             setAvailableMethods([
               {
                 id: "mpesa",
@@ -283,24 +343,100 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
         })
         .finally(() => setLoadingMethods(false));
 
-      // Track interaction telemetry
       try {
         tracker.track({
           eventType: InteractionEventType.PRODUCT_VIEW,
-          marketplaceListingId: product.id,
-          productId: (product as any).productId || product.id,
+          marketplaceListingId: currentProdId,
+          productId: resolved.sourceProductId || currentProdId,
           companyId: effectiveCompanyId || undefined,
           channel: isMarketplace ? InteractionChannel.REELS : InteractionChannel.STORE,
           sourceSection: source || "universal_quick_buy",
           metadata: {
             productName: product.name,
-            price: dynamicPricing.unitPrice,
+            variantId: resolved.variantId,
+            price: resolved.pricing.finalUnitPrice,
             source,
           },
         });
       } catch {}
     }
-  }, [isOpen, product, effectiveCompanyId, isMarketplace, initialOptions, groupedVariants, source]);
+  }, [
+    isOpen,
+    product,
+    resolved.productId,
+    resolved.sourceProductId,
+    resolved.variantId,
+    resolved.pricing.finalUnitPrice,
+    effectiveCompanyId,
+    isMarketplace,
+    source,
+  ]);
+
+  // Dynamically recalculate applied promo code whenever variant selection or quantity changes!
+  const appliedPromoCode = appliedPromo?.code || null;
+  useEffect(() => {
+    if (!isOpen || !product || !appliedPromoCode || !effectiveStoreSlugOrId) return;
+
+    let active = true;
+    const revalidatePromoForNewSubtotal = async () => {
+      try {
+        const targetType = dynamicPricing.isDigitalOnly ? "DIGITAL" : "PRODUCT";
+        const res = await fetch(
+          `/api/site/${encodeURIComponent(effectiveStoreSlugOrId)}/offers/validate`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              code: appliedPromoCode,
+              subtotal: resolved.pricing.lineFinalTotal,
+              customerEmail: customerEmail.trim() || undefined,
+              targetType,
+              targetId: resolved.productId,
+            }),
+          }
+        );
+        const data = await res.json();
+        if (!active) return;
+        if (res.ok && data?.success && data?.data) {
+          setAppliedPromo({
+            code: data.data.code,
+            name: data.data.name,
+            discountAmount: Number(data.data.discountAmount || 0),
+            finalAmount: Number(data.data.finalAmount || 0),
+            isFreeOrder: Boolean(data.data.isFreeOrder),
+          });
+        } else {
+          setAppliedPromo(null);
+          setPromoError(data?.message || "Promo code no longer eligible for this selection.");
+        }
+      } catch {
+        // Retain current promo on transient network error
+      }
+    };
+
+    revalidatePromoForNewSubtotal();
+    return () => {
+      active = false;
+    };
+  }, [
+    isOpen,
+    product,
+    appliedPromoCode,
+    effectiveStoreSlugOrId,
+    resolved.variantId,
+    resolved.pricing.lineFinalTotal,
+    resolved.productId,
+    dynamicPricing.isDigitalOnly,
+    customerEmail,
+  ]);
+
+  // Refresh idempotency key when variant or quantity changes so a new intentional configuration isn't deduped against an older pending attempt
+  useEffect(() => {
+    if (!isOpen || !resolved.productId || paymentPending || paymentConfirmed) return;
+    setIdempotencyKey(
+      `QB-${resolved.productId}-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`
+    );
+  }, [isOpen, resolved.productId, resolved.variantId, quantity, paymentPending, paymentConfirmed]);
 
   // STK Push Countdown Timer
   useEffect(() => {
@@ -354,10 +490,38 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     return cleaned;
   };
 
+  const handleVariantChange = (category: string, value: string) => {
+    selectAttribute(category, value);
+    try {
+      tracker.track({
+        eventType: InteractionEventType.PRODUCT_VARIANT_SELECT,
+        marketplaceListingId: resolved.productId,
+        productId: resolved.sourceProductId || resolved.productId,
+        companyId: effectiveCompanyId || undefined,
+        channel: isMarketplace ? InteractionChannel.REELS : InteractionChannel.STORE,
+        sourceSection: "quick_buy_drawer",
+        metadata: {
+          category,
+          name: value,
+        },
+      });
+    } catch {}
+  };
+
+  const handleAddToCartFromQuickBuy = () => {
+    if (!product) return;
+    if (!resolved.isValidSelection || !resolved.isAvailable) {
+      toast.error(resolved.validationError || "Selected variant is unavailable.");
+      return;
+    }
+    const payload = buildCartPayload(quantity);
+    if (!payload) return;
+    addToCart(payload as any);
+  };
+
   const handleApplyPromo = async () => {
     if (!product || !promoCodeInput.trim()) return;
-    const slugOrId = effectiveCompanyId;
-    if (!slugOrId) {
+    if (!effectiveStoreSlugOrId) {
       setPromoError("Store context unavailable for promo validation.");
       return;
     }
@@ -365,17 +529,20 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     setPromoError(null);
     try {
       const targetType = dynamicPricing.isDigitalOnly ? "DIGITAL" : "PRODUCT";
-      const res = await fetch(`/api/site/${encodeURIComponent(slugOrId)}/offers/validate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: promoCodeInput.trim(),
-          subtotal: dynamicPricing.itemsSubtotal,
-          customerEmail: customerEmail.trim() || undefined,
-          targetType,
-          targetId: product.id,
-        }),
-      });
+      const res = await fetch(
+        `/api/site/${encodeURIComponent(effectiveStoreSlugOrId)}/offers/validate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: promoCodeInput.trim(),
+            subtotal: dynamicPricing.itemsSubtotal,
+            customerEmail: customerEmail.trim() || undefined,
+            targetType,
+            targetId: resolved.productId,
+          }),
+        }
+      );
       const data = await res.json();
       if (!res.ok || !data.success || !data.data) {
         setAppliedPromo(null);
@@ -401,20 +568,24 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     e.preventDefault();
     if (!product) return;
 
+    if (!resolved.isValidSelection || !resolved.isAvailable) {
+      toast.error(resolved.validationError || "This variant is currently unavailable.");
+      return;
+    }
+
     if (!customerName.trim()) {
       toast.error("Please enter your name");
       return;
     }
 
-    // Phase 6B: Free (price === 0) or 100%-Off Promo Code bypass (no payment gateway required)
+    // Free (price === 0) or 100%-Off Promo Code bypass
     if (dynamicPricing.isFreeCheckout) {
       const emailClean = customerEmail.trim().toLowerCase();
       if (!emailClean || !emailClean.includes("@")) {
         toast.error("Please enter your email address to unlock free access");
         return;
       }
-      const slugOrId = effectiveCompanyId;
-      if (!slugOrId) {
+      if (!effectiveStoreSlugOrId) {
         toast.error("Store context unavailable.");
         return;
       }
@@ -425,17 +596,20 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
           localStorage.setItem("sp_checkout_email", emailClean);
         } catch {}
 
-        const res = await fetch(`/api/site/${encodeURIComponent(slugOrId)}/access/claim`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetType: dynamicPricing.isDigitalOnly ? "DIGITAL" : "DIGITAL",
-            targetId: product.id,
-            promoCode: appliedPromo?.code || undefined,
-            customerEmail: emailClean,
-            customerName: customerName.trim(),
-          }),
-        });
+        const res = await fetch(
+          `/api/site/${encodeURIComponent(effectiveStoreSlugOrId)}/access/claim`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              targetType: "DIGITAL",
+              targetId: resolved.productId,
+              promoCode: appliedPromo?.code || undefined,
+              customerEmail: emailClean,
+              customerName: customerName.trim(),
+            }),
+          }
+        );
         const data = await res.json();
         if (!res.ok || !data.success) {
           throw new Error(data.message || "Unable to claim free access.");
@@ -462,32 +636,27 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     try {
       tracker.track({
         eventType: InteractionEventType.CHECKOUT_STARTED,
-        marketplaceListingId: product?.id,
-        productId: (product as any)?.productId || product?.id,
+        marketplaceListingId: resolved.productId,
+        productId: resolved.sourceProductId || resolved.productId,
         companyId: effectiveCompanyId || undefined,
         channel: isMarketplace ? InteractionChannel.REELS : InteractionChannel.STORE,
         sourceSection: "quick_buy_drawer",
         metadata: {
           orderTotal: dynamicPricing.grandTotal,
           quantity,
-          selectedVariants,
+          variantId: resolved.variantId,
+          sku: resolved.sku,
+          selectedVariants: resolved.selectedAttributes,
         },
       });
     } catch {}
 
     try {
-      // Save details for fast re-entry
       try {
         localStorage.setItem("sp_checkout_phone", mpesaPhone);
         localStorage.setItem("sp_checkout_name", customerName);
         if (customerEmail) localStorage.setItem("sp_checkout_email", customerEmail);
       } catch {}
-
-      // Format selected variant options for authoritative server pricing
-      const selectedOptionsArray = Object.entries(selectedVariants).map(([category, name]) => ({
-        category,
-        name,
-      }));
 
       const shippingAddressText =
         deliveryType === "PICKUP"
@@ -506,20 +675,26 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
         shippingAddress: shippingAddressText,
         shippingMethod: deliveryType === "PICKUP" ? "Shop-Pickup" : "EXPRESS_RIDER",
         delivery: deliveryType === "DELIVERY",
+        promoCode: appliedPromo?.code || undefined,
         idempotencyKey,
         items: [
           {
-            marketplaceListingId: product.id,
+            marketplaceListingId: resolved.productId,
+            ...(resolved.sourceProductId ? { productId: resolved.sourceProductId } : {}),
+            variantId: resolved.variantId,
+            sku: resolved.sku,
             quantity,
             price: dynamicPricing.unitPrice,
             totalPrice: dynamicPricing.itemsSubtotal,
-            selectedOptions: selectedOptionsArray,
+            selectedOptions: resolved.selectedOptions,
           },
         ],
         metadata: {
           channel: isMarketplace ? "REELS_QUICK_BUY" : "UNIVERSAL_QUICK_BUY",
           isMarketplace,
           idempotencyKey,
+          variantId: resolved.variantId,
+          sku: resolved.sku,
           ...(appliedPromo
             ? {
                 promoCode: appliedPromo.code,
@@ -546,12 +721,12 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
 
       const orderData = data.data || data;
       const orderId = orderData.order?.id || orderData.id;
-      const tracking = orderData.trackingNumber || orderData.order?.trackingNumber || orderId;
+      const tracking =
+        orderData.trackingNumber || orderData.order?.trackingNumber || orderId;
 
       setCreatedOrderId(orderId);
       setCreatedTrackingNumber(tracking);
 
-      // Handle Provider Authorization Redirect (Card / PayPal)
       const authUrl =
         orderData.authorizationUrl ||
         orderData.approveLink ||
@@ -562,7 +737,6 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
         return;
       }
 
-      // Handle M-Pesa STK Push
       if (selectedPaymentMethod === "mpesa") {
         setPaymentPending(true);
         setCountdown(60);
@@ -577,7 +751,6 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
           } catch {}
         }
       } else {
-        // Immediate or deferred confirmation (COD / Till / Pickup)
         setPaymentConfirmed(true);
         toast.success("Order placed successfully!", { icon: "✅" });
       }
@@ -592,7 +765,13 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
   if (!isOpen || !product || !mounted) return null;
 
   const resolvedMedia = resolveProductMedia(product as any);
-  const displayImage = resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=300";
+  const displayImage =
+    resolved.media.imageUrl ||
+    resolvedMedia.thumbnailUrl ||
+    resolvedMedia.primaryImageUrl ||
+    "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=300";
+
+  const maxAllowedQty = resolved.maxPurchaseQuantity;
 
   const renderPaymentIcon = (type: string) => {
     switch (type) {
@@ -646,7 +825,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
 
         {/* Scrollable Content */}
         <div className="overflow-y-auto px-5 py-4 space-y-4 scrollbar-none">
-          {/* 1. Product Summary Card */}
+          {/* 1. Product Summary Card (Live Variant Price, Offer Discount, SKU, Stock & Quantity) */}
           <div className="flex gap-3 bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800 items-center">
             <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
               <Image
@@ -656,34 +835,66 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                 sizes="64px"
                 className="object-cover"
               />
+              {dynamicPricing.hasOfferDiscount && (
+                <span className="absolute top-0.5 left-0.5 bg-rose-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase">
+                  -{dynamicPricing.discountPercentage}%
+                </span>
+              )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-bold mb-0.5 truncate">
-                <span>@{product.seller?.name || product.company?.name || "Verified Merchant"}</span>
-                {product.seller?.isVerified && <HiCheckBadge className="h-3.5 w-3.5 text-blue-400 shrink-0" />}
-              </div>
-              <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">{product.name}</h4>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black text-amber-400">
-                  KES {dynamicPricing.unitPrice.toLocaleString()}
+              <div className="flex items-center justify-between gap-1.5 text-[10px] text-zinc-400 font-bold mb-0.5">
+                <span className="truncate flex items-center gap-1">
+                  @{product.seller?.name || product.company?.name || "Verified Merchant"}
+                  {product.seller?.isVerified && (
+                    <HiCheckBadge className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                  )}
                 </span>
+                <span className="font-mono text-[9px] text-zinc-500 shrink-0">
+                  SKU: {resolved.sku}
+                </span>
+              </div>
+              <h4 className="text-xs font-bold text-white line-clamp-1 mb-0.5">{product.name}</h4>
+              {resolved.variantLabel && (
+                <p className="text-[10px] text-amber-300/90 font-semibold truncate mb-1">
+                  {resolved.variantLabel}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-sm font-black text-amber-400 tabular-nums">
+                    {currency} {dynamicPricing.unitPrice.toLocaleString()}
+                  </span>
+                  {dynamicPricing.hasOfferDiscount && (
+                    <span className="text-[11px] line-through text-zinc-500 font-semibold tabular-nums">
+                      {currency} {dynamicPricing.regularUnitPrice.toLocaleString()}
+                    </span>
+                  )}
+                </div>
 
-                {/* Quantity Controls */}
-                <div className="flex items-center gap-2 bg-zinc-800 px-2.5 py-1 rounded-lg border border-zinc-700">
+                {/* Stock-Aware Quantity Controls */}
+                <div className="flex items-center gap-2 bg-zinc-800 px-2.5 py-1 rounded-lg border border-zinc-700 shrink-0">
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    disabled={paymentPending || quantity <= 1}
+                    disabled={paymentPending || !resolved.isAvailable || quantity <= 1}
                     className="text-xs font-black text-zinc-400 hover:text-white disabled:opacity-30 px-1"
+                    aria-label="Decrease quantity"
                   >
                     -
                   </button>
-                  <span className="text-xs font-bold text-white min-w-[14px] text-center">{quantity}</span>
+                  <span className="text-xs font-bold text-white min-w-[14px] text-center tabular-nums">
+                    {quantity}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-                    disabled={paymentPending || quantity >= 10}
+                    onClick={() => setQuantity((q) => q + 1)}
+                    disabled={
+                      paymentPending ||
+                      !resolved.isAvailable ||
+                      (maxAllowedQty > 0 && quantity >= maxAllowedQty)
+                    }
                     className="text-xs font-black text-zinc-400 hover:text-white disabled:opacity-30 px-1"
+                    aria-label="Increase quantity"
                   >
                     +
                   </button>
@@ -692,53 +903,49 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
             </div>
           </div>
 
-          {/* 2. Product Variant Selection (if available) */}
-          {Object.keys(groupedVariants).length > 0 && (
-            <div className="space-y-2 bg-zinc-900/50 p-3 rounded-2xl border border-zinc-800/80">
-              {Object.entries(groupedVariants).map(([category, items]) => (
-                <div key={category} className="space-y-1">
-                  <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
-                    {category}: <span className="text-white font-black">{selectedVariants[category] || "Select"}</span>
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {items.map((opt: any) => {
-                      const isSelected = selectedVariants[category] === opt.name;
-                      return (
-                        <button
-                          key={opt.name}
-                          type="button"
-                          onClick={() => {
-                            setSelectedVariants((prev) => ({ ...prev, [category]: opt.name }));
-                            try {
-                              tracker.track({
-                                eventType: InteractionEventType.PRODUCT_VARIANT_SELECT,
-                                marketplaceListingId: product?.id,
-                                productId: (product as any)?.productId || product?.id,
-                                companyId: effectiveCompanyId || undefined,
-                                channel: isMarketplace ? InteractionChannel.REELS : InteractionChannel.STORE,
-                                sourceSection: "quick_buy_drawer",
-                                metadata: {
-                                  category,
-                                  name: opt.name,
-                                  extraPrice: opt.extraPrice,
-                                },
-                              });
-                            } catch {}
-                          }}
-                          className={`text-xs px-2.5 py-1 rounded-lg font-bold border transition-all ${
-                            isSelected
-                              ? "bg-amber-500 text-black border-amber-400 font-black shadow-sm"
-                              : "bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-500"
-                          }`}
-                        >
-                          {opt.name}
-                          {opt.extraPrice ? ` (+KES ${opt.extraPrice})` : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+          {/* 2. Authoritative Shared Product Variant Selection */}
+          {resolved.hasVariants ? (
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={handleVariantChange}
+              currency={currency}
+              variant="compact-dark"
+              showMetaBar={true}
+            />
+          ) : (
+            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px]">
+              <span className="font-mono text-zinc-400">
+                SKU: <strong className="text-zinc-200">{resolved.sku}</strong>
+              </span>
+              {resolved.isAvailable ? (
+                <span className="font-bold text-emerald-400">
+                  {resolved.stockQuantity !== null
+                    ? `In Stock (${resolved.stockQuantity} available)`
+                    : "In Stock"}
+                </span>
+              ) : (
+                <span className="font-bold text-rose-400">
+                  {resolved.validationError || "Out of Stock"}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Quick Add-to-Cart Action Bar (Shares exact resolved variant with Instant Checkout) */}
+          {!paymentPending && !paymentConfirmed && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!resolved.isValidSelection || !resolved.isAvailable}
+                onClick={handleAddToCartFromQuickBuy}
+                className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <HiShoppingBag className="h-4 w-4 text-amber-400" />
+                <span>
+                  Add Selected to Cart ({quantity})
+                  {activeCartQuantity > 0 ? ` • ${activeCartQuantity} in bag` : ""}
+                </span>
+              </button>
             </div>
           )}
 
@@ -759,7 +966,6 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
 
           {/* 4. Payment States (Pending Verification vs Confirmed vs Form) */}
           {paymentConfirmed ? (
-            /* State A: Verified & Confirmed */
             <div className="bg-emerald-950/40 border border-emerald-500/50 p-6 rounded-2xl text-center space-y-3">
               <div className="mx-auto w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/50 flex items-center justify-center text-emerald-400">
                 <HiCheckCircle className="h-8 w-8" />
@@ -767,7 +973,8 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               <h4 className="text-base font-black text-white">Payment Confirmed & Order Placed</h4>
               <p className="text-xs text-zinc-300 max-w-xs mx-auto">
                 Thank you, <strong className="text-white">{customerName}</strong>! Your order #
-                <span className="font-mono text-emerald-400">{createdTrackingNumber}</span> has been verified.
+                <span className="font-mono text-emerald-400">{createdTrackingNumber}</span>
+                {resolved.variantLabel ? ` (${resolved.variantLabel})` : ""} has been verified.
               </p>
               <div className="pt-2 flex flex-col gap-2">
                 <Link
@@ -786,7 +993,6 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               </div>
             </div>
           ) : paymentPending ? (
-            /* State B: Waiting for Customer PIN */
             <div className="bg-zinc-900 border border-amber-500/40 p-5 rounded-2xl text-center space-y-3">
               <div className="mx-auto w-14 h-14 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
                 <HiArrowPath className="h-7 w-7 text-amber-400 animate-spin" />
@@ -794,7 +1000,10 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               <h4 className="text-base font-bold text-white">M-Pesa STK Prompt Sent</h4>
               <p className="text-xs text-zinc-300 max-w-xs mx-auto">
                 Check your phone for the prompt of{" "}
-                <span className="text-amber-400 font-bold">KES {dynamicPricing.grandTotal.toLocaleString()}</span> and enter your M-Pesa PIN.
+                <span className="text-amber-400 font-bold">
+                  {currency} {dynamicPricing.grandTotal.toLocaleString()}
+                </span>{" "}
+                and enter your M-Pesa PIN.
               </p>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800 text-xs font-bold text-zinc-300">
                 <span>Expires in:</span>
@@ -814,48 +1023,49 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               </div>
             </div>
           ) : (
-            /* State C: Main Checkout Form */
             <form onSubmit={handleSubmitOrder} className="space-y-3.5">
-              {/* Payment Methods Selector (Hidden when Free / 100%-Off Promo) */}
+              {/* Payment Methods Selector */}
               {!dynamicPricing.isFreeCheckout && (
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-                  Select Payment Method
-                </label>
-                {loadingMethods ? (
-                  <div className="h-12 bg-zinc-900 rounded-xl animate-pulse" />
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    {availableMethods.map((m) => {
-                      const isSelected = selectedPaymentMethod === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setSelectedPaymentMethod(m.id)}
-                          className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2 ${
-                            isSelected
-                              ? "bg-amber-500/10 border-amber-500 text-white shadow-sm ring-1 ring-amber-500"
-                              : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700"
-                          }`}
-                        >
-                          <span className="p-1.5 rounded-lg bg-zinc-800 shrink-0">
-                            {renderPaymentIcon(m.iconType)}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-xs font-bold block truncate text-white">{m.name}</span>
-                            {m.badge && (
-                              <span className="text-[9px] font-black text-amber-400 block -mt-0.5 truncate">
-                                {m.badge}
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Select Payment Method
+                  </label>
+                  {loadingMethods ? (
+                    <div className="h-12 bg-zinc-900 rounded-xl animate-pulse" />
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      {availableMethods.map((m) => {
+                        const isSelected = selectedPaymentMethod === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setSelectedPaymentMethod(m.id)}
+                            className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2 ${
+                              isSelected
+                                ? "bg-amber-500/10 border-amber-500 text-white shadow-sm ring-1 ring-amber-500"
+                                : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                            }`}
+                          >
+                            <span className="p-1.5 rounded-lg bg-zinc-800 shrink-0">
+                              {renderPaymentIcon(m.iconType)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <span className="text-xs font-bold block truncate text-white">
+                                {m.name}
                               </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                              {m.badge && (
+                                <span className="text-[9px] font-black text-amber-400 block -mt-0.5 truncate">
+                                  {m.badge}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Customer Contact */}
@@ -956,105 +1166,153 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                     </button>
                   )}
                 </div>
-                {promoError && <p className="text-[11px] text-rose-400 font-medium">{promoError}</p>}
+                {promoError && (
+                  <p className="text-[11px] text-rose-400 font-medium">{promoError}</p>
+                )}
                 {appliedPromo && (
                   <p className="text-[11px] text-emerald-400 font-semibold">
-                    ✓ {appliedPromo.code} applied — saving KES {appliedPromo.discountAmount.toLocaleString()}
+                    ✓ {appliedPromo.code} applied — saving {currency}{" "}
+                    {dynamicPricing.discountAmount.toLocaleString()}
                   </p>
                 )}
               </div>
 
-              {/* Fulfilment Selector (Bypassed automatically for digital-only products) */}
+              {/* Fulfilment Selector */}
               {dynamicPricing.isDigitalOnly ? (
                 <div className="flex items-center gap-2.5 bg-indigo-950/40 border border-indigo-500/30 px-3.5 py-2.5 rounded-xl text-indigo-300">
                   <HiBolt className="h-4 w-4 shrink-0 text-indigo-400" />
                   <div className="text-[11px] leading-tight">
-                    <span className="font-bold text-indigo-200 block">Instant Digital Delivery (Free)</span>
-                    <span className="text-indigo-300/80">No physical shipping required. Download access unlocks immediately after payment.</span>
+                    <span className="font-bold text-indigo-200 block">
+                      Instant Digital Delivery (Free)
+                    </span>
+                    <span className="text-indigo-300/80">
+                      No physical shipping required. Download access unlocks immediately after
+                      payment.
+                    </span>
                   </div>
                 </div>
               ) : (
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-                  Fulfilment Option
-                </label>
-                <div className="grid grid-cols-2 gap-2 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType("DELIVERY")}
-                    className={`py-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      deliveryType === "DELIVERY"
-                        ? "bg-zinc-800 border-amber-500 text-white"
-                        : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    <HiTruck className="h-4 w-4" />
-                    <span>Courier Delivery</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType("PICKUP")}
-                    className={`py-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      deliveryType === "PICKUP"
-                        ? "bg-zinc-800 border-amber-500 text-white"
-                        : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    <HiBuildingStorefront className="h-4 w-4" />
-                    <span>Store Pickup (Free)</span>
-                  </button>
-                </div>
-
-                {deliveryType === "DELIVERY" && (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1">
-                      {DEFAULT_LOCATIONS.map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => setSelectedLocation(loc)}
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all ${
-                            selectedLocation === loc
-                              ? "bg-amber-500 text-black border-amber-400 font-black"
-                              : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700"
-                          }`}
-                        >
-                          {loc}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Building, street, or house notes (optional)"
-                      value={deliveryNotes}
-                      onChange={(e) => setDeliveryNotes(e.target.value)}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
-                    />
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Fulfilment Option
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryType("DELIVERY")}
+                      className={`py-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        deliveryType === "DELIVERY"
+                          ? "bg-zinc-800 border-amber-500 text-white"
+                          : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      <HiTruck className="h-4 w-4" />
+                      <span>Courier Delivery</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryType("PICKUP")}
+                      className={`py-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        deliveryType === "PICKUP"
+                          ? "bg-zinc-800 border-amber-500 text-white"
+                          : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      <HiBuildingStorefront className="h-4 w-4" />
+                      <span>Store Pickup (Free)</span>
+                    </button>
                   </div>
-                )}
-              </div>
+
+                  {deliveryType === "DELIVERY" && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-1">
+                        {DEFAULT_LOCATIONS.map((loc) => (
+                          <button
+                            key={loc}
+                            type="button"
+                            onClick={() => setSelectedLocation(loc)}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all ${
+                              selectedLocation === loc
+                                ? "bg-amber-500 text-black border-amber-400 font-black"
+                                : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700"
+                            }`}
+                          >
+                            {loc}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Building, street, or house notes (optional)"
+                        value={deliveryNotes}
+                        onChange={(e) => setDeliveryNotes(e.target.value)}
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
+                      />
+                    </div>
+                  )}
+                </div>
               )}
 
-              {/* Price Breakdown */}
+              {/* Authoritative Live Price Breakdown */}
               <div className="bg-zinc-900/60 p-3 rounded-xl border border-zinc-800/80 space-y-1 text-xs">
-                <div className="flex justify-between text-zinc-400">
-                  <span>Subtotal ({quantity}x item)</span>
-                  <span>KES {dynamicPricing.itemsSubtotal.toLocaleString()}</span>
+                {dynamicPricing.hasOfferDiscount && (
+                  <>
+                    <div className="flex justify-between text-zinc-500">
+                      <span>Regular Price ({quantity}x)</span>
+                      <span className="line-through tabular-nums">
+                        {currency} {dynamicPricing.itemsRegularSubtotal.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-emerald-400 font-semibold">
+                      <span>Offer Savings ({dynamicPricing.discountPercentage}% OFF)</span>
+                      <span className="tabular-nums">
+                        -{currency} {dynamicPricing.itemsOfferSavings.toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                )}
+                <div className="flex justify-between text-zinc-300">
+                  <span>
+                    Subtotal ({quantity}x{resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    {currency} {dynamicPricing.itemsSubtotal.toLocaleString()}
+                  </span>
                 </div>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Fulfilment ({dynamicPricing.isDigitalOnly ? "Instant Digital" : deliveryType === "PICKUP" ? "Pickup" : selectedLocation})</span>
-                  <span>{dynamicPricing.deliveryFee === 0 ? "Free" : `KES ${dynamicPricing.deliveryFee.toLocaleString()}`}</span>
+                  <span>
+                    Fulfilment (
+                    {dynamicPricing.isDigitalOnly
+                      ? "Instant Digital"
+                      : deliveryType === "PICKUP"
+                        ? "Pickup"
+                        : selectedLocation}
+                    )
+                  </span>
+                  <span>
+                    {dynamicPricing.deliveryFee === 0
+                      ? "Free"
+                      : `${currency} ${dynamicPricing.deliveryFee.toLocaleString()}`}
+                  </span>
                 </div>
                 {dynamicPricing.discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-400 font-semibold">
                     <span>Promo Discount ({appliedPromo?.code})</span>
-                    <span>-KES {dynamicPricing.discountAmount.toLocaleString()}</span>
+                    <span className="tabular-nums">
+                      -{currency} {dynamicPricing.discountAmount.toLocaleString()}
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between font-black text-white text-sm pt-1 border-t border-zinc-800">
                   <span>Total Payable</span>
-                  <span className={dynamicPricing.isFreeCheckout ? "text-emerald-400" : "text-amber-400"}>
-                    {dynamicPricing.isFreeCheckout ? "FREE (KES 0)" : `KES ${dynamicPricing.grandTotal.toLocaleString()}`}
+                  <span
+                    className={
+                      dynamicPricing.isFreeCheckout ? "text-emerald-400" : "text-amber-400"
+                    }
+                  >
+                    {dynamicPricing.isFreeCheckout
+                      ? `FREE (${currency} 0)`
+                      : `${currency} ${dynamicPricing.grandTotal.toLocaleString()}`}
                   </span>
                 </div>
               </div>
@@ -1062,17 +1320,23 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
               {/* Submit CTA */}
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 ${
+                disabled={isSubmitting || !resolved.isValidSelection || !resolved.isAvailable}
+                className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed ${
                   dynamicPricing.isFreeCheckout
                     ? "bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-zinc-950 shadow-emerald-500/20"
                     : "bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 shadow-amber-500/20"
                 }`}
               >
-                {isSubmitting ? (
+                {!resolved.isAvailable ? (
+                  <span>{resolved.validationError || "Selected Variant Out of Stock"}</span>
+                ) : isSubmitting ? (
                   <>
                     <div className="h-4 w-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
-                    <span>{dynamicPricing.isFreeCheckout ? "Unlocking Access..." : "Preparing Secure Checkout..."}</span>
+                    <span>
+                      {dynamicPricing.isFreeCheckout
+                        ? "Unlocking Access..."
+                        : "Preparing Secure Checkout..."}
+                    </span>
                   </>
                 ) : dynamicPricing.isFreeCheckout ? (
                   <>
@@ -1082,7 +1346,10 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                 ) : (
                   <>
                     <HiBolt className="h-4 w-4" />
-                    <span>Pay KES {dynamicPricing.grandTotal.toLocaleString()} via {selectedPaymentMethod.toUpperCase()}</span>
+                    <span>
+                      Pay {currency} {dynamicPricing.grandTotal.toLocaleString()} via{" "}
+                      {selectedPaymentMethod.toUpperCase()}
+                    </span>
                   </>
                 )}
               </button>

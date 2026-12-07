@@ -1,31 +1,24 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { StarIcon, PlusIcon, MinusIcon, EyeIcon, ShoppingBagIcon } from '@heroicons/react/24/solid';
+import { StarIcon, PlusIcon, MinusIcon, EyeIcon, ShoppingBagIcon, BoltIcon } from '@heroicons/react/24/solid';
 import { 
   CheckBadgeIcon, 
   ArrowsPointingOutIcon, 
-  SunIcon, 
-  BeakerIcon,
-  SparklesIcon, 
   HashtagIcon,
-  CheckIcon,
-  InformationCircleIcon,
   ChevronRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
 import ProductCard from '@/components/site/layouts/EcommerceGlassesLayout/body/components/ProductCard';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
-
-const LENS_OPTIONS = [
-  { id: 'clear', name: 'Standard Clear', price: 0, description: 'Anti-reflective coating included.', icon: <BeakerIcon className="w-5 h-5" /> },
-  { id: 'blue', name: 'Blue Light Shield', price: 1500, description: 'Protects against digital eye strain.', icon: <SparklesIcon className="w-5 h-5" /> },
-  { id: 'sun', name: 'Photochromic', price: 3500, description: 'Transitions to dark in sunlight.', icon: <SunIcon className="w-5 h-5" /> },
-];
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
+import { formatSelectedVariantLabel } from '@/lib/products/variant-engine';
 
 const loader = ({ src }: { src: string }) => src;
 
@@ -33,30 +26,35 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
   const [showSpecs, setShowSpecs] = useState(false);
-  const [selectedLens, setSelectedLens] = useState(LENS_OPTIONS[0]);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Track quantity for the currently active variant combination
-  const currentVariantQuantity = useMemo(() => {
-    return cart.find(
-      (item: any) => item.id === product.id && item.selectedLens?.id === selectedLens.id
-    )?.quantity || 0;
-  }, [cart, product.id, selectedLens.id]);
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: currentVariantQuantity,
+    allProductLinesInCart: activeProductVariants,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  // Aggregate all configurations of this product currently in the selection list
-  const activeProductVariants = useMemo(() => {
-    return cart.filter((item: any) => item.id === product.id);
-  }, [cart, product.id]);
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const totalPrice = resolved.pricing.finalUnitPrice;
+  const regularUnitPrice = resolved.pricing.regularUnitPrice;
 
-  const totalPrice = (product.finalPrice || 0) + selectedLens.price;
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
 
-  // Build a distinct payload ensuring mutation checks read both properties
-  const variantPayload = {
-    ...product,
-    selectedLens,
-    // Add a unique identifier combining properties if context requires a fallback match key
-    customCartId: `${product.id}-${selectedLens.id}`
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
   };
 
   return (
@@ -158,67 +156,32 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                 {product.name}
               </h1>
               <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-medium dark:text-zinc-100">KSh {totalPrice.toLocaleString()}</span>
+                <span className="text-3xl font-medium dark:text-zinc-100 tabular-nums">KSh {totalPrice.toLocaleString()}</span>
+                {regularUnitPrice > totalPrice && (
+                  <span className="text-base line-through text-zinc-400 tabular-nums">KSh {regularUnitPrice.toLocaleString()}</span>
+                )}
                 <span className="text-xs text-zinc-400 uppercase tracking-widest">Pricing in KES</span>
               </div>
             </header>
 
-            {/* LENS SELECTION (The Experience) */}
-            <section className="mb-12">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">01. Lens Customization</h3>
-                <InformationCircleIcon className="w-4 h-4 text-zinc-300" />
-              </div>
-              <div className="space-y-3">
-                {LENS_OPTIONS.map((opt) => {
-                  // Figure out if this specific option has been chosen already
-                  const optionQty = cart.find(
-                    (item: any) => item.id === product.id && item.selectedLens?.id === opt.id
-                  )?.quantity || 0;
-
-                  return (
-                    <button
-                      key={opt.id}
-                      onClick={() => setSelectedLens(opt)}
-                      className={`w-full group relative flex items-center p-5 rounded-[2rem] border transition-all duration-500 overflow-hidden ${
-                        selectedLens.id === opt.id 
-                        ? 'border-zinc-900 dark:border-white bg-zinc-900 dark:bg-white text-white dark:text-black shadow-xl shadow-zinc-200 dark:shadow-none translate-x-2' 
-                        : 'border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:border-zinc-300 dark:hover:border-zinc-700'
-                      }`}
-                    >
-                      <div className={`p-2.5 rounded-2xl mr-4 transition-colors ${selectedLens.id === opt.id ? 'bg-white/10 dark:bg-black/10' : 'bg-white dark:bg-zinc-800 shadow-sm'}`}>
-                        {opt.icon}
-                      </div>
-                      <div className="flex-1 text-left">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-bold tracking-tight">{opt.name}</p>
-                          {optionQty > 0 && (
-                            <span className={`text-[9px] px-2 py-0.5 rounded-full font-black tracking-wide ${selectedLens.id === opt.id ? 'bg-white text-black' : 'bg-zinc-900 text-white dark:bg-white dark:text-black'}`}>
-                              {optionQty} Added
-                            </span>
-                          )}
-                        </div>
-                        <p className={`text-[10px] font-medium leading-relaxed ${selectedLens.id === opt.id ? 'text-zinc-300 dark:text-zinc-500' : 'text-zinc-500'}`}>
-                          {opt.description}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="text-xs font-black tracking-tighter">{opt.price === 0 ? 'INCL' : `+${opt.price}`}</span>
-                        {selectedLens.id === opt.id && <CheckIcon className="w-4 h-4" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+            <div className="mb-10">
+              <ProductVariantSelector
+                resolved={resolved}
+                onSelect={selectAttribute}
+                accentColor="#2563EB"
+                showMetaBar={true}
+              />
+            </div>
 
             {/* CURATED FRAME COLOR */}
             <section className="mb-12">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6">02. Frame Finish</h3>
+              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6">Gallery Views</h3>
               <div className="flex gap-4">
                 {currentImages.map((img: any, i: number) => (
                   <button
                     key={i}
+                    type="button"
                     onClick={() => setMainIndex(i)}
                     className={`relative w-20 h-20 rounded-[1.5rem] overflow-hidden border-2 transition-all duration-500 group ${
                       mainIndex === i ? 'border-zinc-900 dark:border-white scale-110 shadow-lg' : 'border-transparent opacity-40 grayscale hover:grayscale-0 hover:opacity-100'
@@ -245,22 +208,24 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   </h3>
                   <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
                     {activeProductVariants.map((item: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between text-xs bg-white dark:bg-zinc-900 p-3 rounded-xl border border-zinc-100 dark:border-zinc-800">
+                      <div key={item.cartItemId || idx} className="flex items-center justify-between text-xs bg-white dark:bg-zinc-900 p-3 rounded-xl border border-zinc-100 dark:border-zinc-800">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-blue-500" />
-                          <span className="font-medium dark:text-zinc-200">{item.selectedLens?.name || 'Base Config'}</span>
+                          <span className="font-medium dark:text-zinc-200">{formatSelectedVariantLabel(item.selectedOptions) || 'Base Config'}</span>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-400 font-bold">Qty: {item.quantity}</span>
                           <div className="flex gap-1">
                             <button 
+                              type="button"
                               onClick={() => decreaseQuantity(item)}
                               className="p-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 rounded-md transition-colors"
                             >
                               <MinusIcon className="w-3 h-3 text-zinc-600 dark:text-zinc-400" />
                             </button>
                             <button 
-                              onClick={() => addToCart(item)}
+                              type="button"
+                              onClick={() => addToCart({ ...item, quantity: 1 })}
                               className="p-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 rounded-md transition-colors"
                             >
                               <PlusIcon className="w-3 h-3 text-zinc-600 dark:text-zinc-400" />
@@ -276,19 +241,30 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
 
             {/* FLOATING ACTION AREA */}
             <footer className="sticky bottom-8 lg:static">
-              <div className="p-2 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border border-zinc-100 dark:border-zinc-800 rounded-[2.5rem] shadow-2xl lg:shadow-none lg:bg-transparent lg:border-none lg:p-0">
+              <div className="p-2 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border border-zinc-100 dark:border-zinc-800 rounded-[2.5rem] shadow-2xl lg:shadow-none lg:bg-transparent lg:border-none lg:p-0 space-y-3">
+                <button
+                  type="button"
+                  disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                  onClick={() => setShowQuickBuy(true)}
+                  className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-[2rem] font-black uppercase text-[10px] tracking-[0.2em] flex items-center justify-center gap-2 transition-all disabled:opacity-45"
+                >
+                  <BoltIcon className="w-4 h-4" />
+                  Instant Quick Buy
+                </button>
                 <div className="flex gap-3">
                   {currentVariantQuantity > 0 ? (
                     <div className="flex-[4] h-16 bg-zinc-950 dark:bg-white text-white dark:text-black rounded-[2rem] flex items-center justify-between px-6 font-black uppercase text-[10px] tracking-[0.2em] shadow-xl">
                       <button 
-                        onClick={() => decreaseQuantity(variantPayload)}
+                        type="button"
+                        onClick={handleSubtractVariant}
                         className="w-10 h-10 rounded-full bg-white/10 dark:bg-black/5 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
                       >
                         <MinusIcon className="w-4 h-4" />
                       </button>
                       <span className="text-sm tracking-widest">{currentVariantQuantity} Staged Pair{currentVariantQuantity > 1 ? 's' : ''}</span>
                       <button 
-                        onClick={() => addToCart(variantPayload)}
+                        type="button"
+                        onClick={handleAddVariant}
                         className="w-10 h-10 rounded-full bg-white/10 dark:bg-black/5 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
                       >
                         <PlusIcon className="w-4 h-4" />
@@ -298,15 +274,17 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                     <motion.button
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
-                      onClick={() => addToCart(variantPayload)}
-                      className="flex-[4] h-16 bg-zinc-900 dark:bg-white text-white dark:text-black rounded-[2rem] font-black uppercase text-[10px] tracking-[0.2em] flex items-center justify-center gap-3"
+                      type="button"
+                      disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                      onClick={handleAddVariant}
+                      className="flex-[4] h-16 bg-zinc-900 dark:bg-white text-white dark:text-black rounded-[2rem] font-black uppercase text-[10px] tracking-[0.2em] flex items-center justify-center gap-3 disabled:opacity-45"
                     >
                       <ShoppingBagIcon className="w-5 h-5" />
-                      Reserve Configuration
+                      {resolved.isAvailable ? 'Reserve Configuration' : 'Out of Stock'}
                     </motion.button>
                   )}
                   
-                  <button className="flex-1 h-16 bg-zinc-100 dark:bg-zinc-800 rounded-[2rem] flex items-center justify-center group">
+                  <button type="button" className="flex-1 h-16 bg-zinc-100 dark:bg-zinc-800 rounded-[2rem] flex items-center justify-center group">
                     <EyeIcon className="w-6 h-6 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
                   </button>
                 </div>
@@ -344,8 +322,17 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
         </div>
       </section>
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="GLASSES_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={`${product.name} (${selectedLens.name})`}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
         productPrice={totalPrice}
         productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber="254712345678"

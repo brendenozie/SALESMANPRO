@@ -1,85 +1,71 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  StarIcon, 
   PlusIcon, 
   MinusIcon, 
   ShoppingBagIcon,
   CheckBadgeIcon,
   ClockIcon,
-  MapPinIcon
+  MapPinIcon,
+  BoltIcon
 } from '@heroicons/react/24/solid';
-import { 
-  SparklesIcon, 
-  AdjustmentsHorizontalIcon,
-  CheckIcon,
-  ChevronRightIcon
-} from '@heroicons/react/24/outline';
+import { SparklesIcon } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
 import { MarketListingForm } from '@/types/typings';
 
 import ProductCard from '@/components/site/layouts/EcommerceGroceriesLayout/body/components/ProductCard';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
+import { formatSelectedVariantLabel } from '@/lib/products/variant-engine';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
 
-// Fallback configuration options if product.option is not supplied from MongoDB
-const DEFAULT_GROWER_OPTIONS = [
-  { category: 'Preparation', name: 'Standard Pack', extraPrice: 0 },
-  { category: 'Preparation', name: 'Pre-washed & Chopped', extraPrice: 150 },
-  { category: 'Preparation', name: 'Organic Certified', extraPrice: 300 },
-];
-
 export function ProductDetail({ product, related }: { product: MarketListingForm; related: MarketListingForm[] }) {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  // Extract structured options from the schema model, fallback if undefined
-  const availableOptions = useMemo(() => {
-    return (product.option && product.option.length > 0) 
-      ? (product.option as any[]) 
-      : DEFAULT_GROWER_OPTIONS;
-  }, [product.option]);
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: currentVariantQuantity,
+    allProductLinesInCart: stagedProductVariants,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-  // Set initial selected variant config state
-  const [selectedOption, setSelectedOption] = useState(availableOptions[0]);
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
-  const primary = '#059669'; // Emerald 600
-  const accent = '#F59E0B'; // Amber 500
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage =
+    (currentImages[mainIndex] as any)?.url ||
+    currentImages[mainIndex] ||
+    resolved.media.imageUrl ||
+    'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
 
-  // Identify state quantity for this unique composite variant combination
-  const currentVariantQuantity = useMemo(() => {
-    return cart.find((item: any) => 
-      item.id === product.id && 
-      item.selectedOption?.name === selectedOption?.name
-    )?.quantity || 0;
-  }, [cart, product.id, selectedOption]);
+  const variantTotalPrice = resolved.pricing.finalUnitPrice;
+  const regularUnitPrice = resolved.pricing.regularUnitPrice;
 
-  // Track all variants of this single base item currently sitting inside the user's cart
-  const stagedProductVariants = useMemo(() => {
-    return cart.filter((item: any) => item.id === product.id);
-  }, [cart, product.id]);
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
 
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
-
-  const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex];
-
-  // Calculate distinct configuration price string
-  const basePrice = product.finalPrice || product.sellingPrice || 0;
-  const variantTotalPrice = basePrice + (selectedOption?.extraPrice || 0);
-
-  // Generate unique payload containing custom fingerprint signatures for cart verification
-  const variantPayload = {
-    ...product,
-    selectedOption,
-    // Formulates a clean index string matching standard multi-tenant cart layouts
-    customCartId: `${product.id}-${selectedOption?.name.replace(/\s+/g, '-').toLowerCase()}`
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
   };
 
   return (
@@ -154,14 +140,19 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
 
               <div className="flex items-center gap-6">
                 <div className="flex flex-col">
-                  <span className="text-4xl font-black text-emerald-600 dark:text-emerald-400">
+                  <span className="text-4xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                     KSh {variantTotalPrice.toLocaleString()}
                   </span>
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Price per Selected Customization</span>
+                  {regularUnitPrice > variantTotalPrice && (
+                    <span className="text-sm line-through text-slate-400 font-semibold tabular-nums">
+                      KSh {regularUnitPrice.toLocaleString()}
+                    </span>
+                  )}
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Price per Selected Configuration</span>
                 </div>
-                {product.sellingPrice > product.finalPrice && (
+                {regularUnitPrice > variantTotalPrice && (
                   <div className="px-3 py-2 bg-rose-500 text-white rounded-2xl text-sm font-black shadow-lg shadow-rose-500/20">
-                    SAVE {Math.round(((product.sellingPrice - product.finalPrice)/product.sellingPrice)*100)}%
+                    SAVE {Math.round(((regularUnitPrice - variantTotalPrice) / regularUnitPrice) * 100)}%
                   </div>
                 )}
               </div>
@@ -181,55 +172,13 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
               </div>
             </div>
 
-            {/* DYNAMIC VARIANT VARIATION OPTIONS SELECTOR */}
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <AdjustmentsHorizontalIcon className="w-4 h-4" />
-                <span>Select Product Variation</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5">
-                {availableOptions.map((opt: any, index: number) => {
-                  const specificOptionQty = cart.find((item: any) => 
-                    item.id === product.id && 
-                    item.selectedOption?.name === opt.name
-                  )?.quantity || 0;
-
-                  const isSelected = selectedOption?.name === opt.name;
-
-                  return (
-                    <button
-                      key={index}
-                      onClick={() => setSelectedOption(opt)}
-                      className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all duration-300 ${
-                        isSelected
-                          ? 'border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20 ring-1 ring-emerald-600'
-                          : 'border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 text-left">
-                        <div className={`p-1.5 rounded-lg ${isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'}`}>
-                          <CheckIcon className={`w-3 h-3 transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold">{opt.name}</span>
-                            {specificOptionQty > 0 && (
-                              <span className="bg-emerald-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">
-                                {specificOptionQty} staged
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-slate-400 font-medium">{opt.category || 'Variant Option'}</span>
-                        </div>
-                      </div>
-                      <span className="text-xs font-black tracking-tight text-emerald-600 dark:text-emerald-400">
-                        {opt.extraPrice === 0 ? 'Base Price' : `+KSh ${opt.extraPrice}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={selectAttribute}
+              accentColor="#059669"
+              showMetaBar={true}
+            />
 
             {/* STAGED LISTING MATRIX - COMPONENT VIEW FOR MULTIPLE DISTINCT VARIATIONS */}
             <AnimatePresence>
@@ -246,22 +195,24 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   </div>
                   <div className="space-y-2 max-h-[150px] overflow-y-auto pr-1">
                     {stagedProductVariants.map((item: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-slate-800/60 text-xs shadow-sm">
+                      <div key={item.cartItemId || idx} className="flex items-center justify-between bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-slate-800/60 text-xs shadow-sm">
                         <div className="flex items-center gap-2">
                           <SparklesIcon className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-                          <span className="font-bold">{item.selectedOption?.name || 'Standard Setup'}</span>
+                          <span className="font-bold">{formatSelectedVariantLabel(item.selectedOptions) || 'Standard Setup'}</span>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="text-slate-400 font-bold">Qty: {item.quantity}</span>
                           <div className="flex items-center gap-1">
                             <button 
+                              type="button"
                               onClick={() => decreaseQuantity(item)}
                               className="p-1 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 rounded transition-colors"
                             >
                               <MinusIcon className="w-3 h-3 text-slate-500" />
                             </button>
                             <button 
-                              onClick={() => addToCart(item)}
+                              type="button"
+                              onClick={() => addToCart({ ...item, quantity: 1 })}
                               className="p-1 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 rounded transition-colors"
                             >
                               <PlusIcon className="w-3 h-3 text-slate-500" />
@@ -282,12 +233,22 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
             </div>
 
             {/* ACTION FOOTER */}
-            <div className="p-6 bg-emerald-50 dark:bg-zinc-900/80 backdrop-blur-xl rounded-[2.5rem] border border-emerald-100 dark:border-emerald-900/30">
+            <div className="p-6 bg-emerald-50 dark:bg-zinc-900/80 backdrop-blur-xl rounded-[2.5rem] border border-emerald-100 dark:border-emerald-900/30 space-y-3">
+              <button
+                type="button"
+                disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                onClick={() => setShowQuickBuy(true)}
+                className="w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-45"
+              >
+                <BoltIcon className="w-4 h-4" />
+                Instant Quick Buy
+              </button>
               <div className="flex items-center gap-6">
                 {currentVariantQuantity > 0 ? (
                   <div className="flex-1 flex items-center justify-between bg-white dark:bg-zinc-800 p-2 rounded-2xl border border-emerald-200 shadow-sm h-[60px]">
                     <button 
-                      onClick={() => decreaseQuantity(variantPayload)} 
+                      type="button"
+                      onClick={handleSubtractVariant} 
                       className="p-3 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors"
                     >
                       <MinusIcon className="w-5 h-5" />
@@ -296,7 +257,8 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                       {currentVariantQuantity} Selected Variant
                     </span>
                     <button 
-                      onClick={() => addToCart(variantPayload)} 
+                      type="button"
+                      onClick={handleAddVariant} 
                       className="p-3 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors"
                     >
                       <PlusIcon className="w-5 h-5" />
@@ -306,11 +268,13 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => addToCart(variantPayload)}
-                    className="flex-1 py-5 bg-emerald-600 text-white rounded-3xl font-black text-sm uppercase tracking-[0.2em] shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-3"
+                    type="button"
+                    disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                    onClick={handleAddVariant}
+                    className="flex-1 py-5 bg-emerald-600 text-white rounded-3xl font-black text-sm uppercase tracking-[0.2em] shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-3 disabled:opacity-45"
                   >
                     <ShoppingBagIcon className="w-5 h-5" />
-                    Add Configuration To Basket
+                    {resolved.isAvailable ? 'Add Configuration To Basket' : 'Out of Stock'}
                   </motion.button>
                 )}
               </div>
@@ -343,8 +307,17 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
         </div>
       </section>
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="GROCERIES_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={`${product.name} (${selectedOption?.name})`}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
         productPrice={variantTotalPrice}
         productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber="254712345678"

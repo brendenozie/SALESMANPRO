@@ -25,6 +25,8 @@ import { resolveProductType } from '@/lib/ghuba-product-type';
 import { getListingPublicUrl } from '@/lib/ghuba-slug';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24">
@@ -42,9 +44,20 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isQuickBuyOpen, setIsQuickBuyOpen] = useState(false);
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [isSaved, setIsSaved] = useState(Boolean(product.isSaved));
+
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity,
+    allProductLinesInCart,
+    buildCartPayload,
+  } = useProductVariantEngine(product, {
+    allowMarketplaceSourcing: true,
+    cart,
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -104,18 +117,11 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
   const primaryImage = resolvedMedia.primaryImageUrl;
 
   const canAddToCart = itemType === "ECOMMERCE" || itemType === "AUTO";
-  const hasOptions = canAddToCart && (product.hasOptions || (product.options && product.options.length > 0));
+  const hasOptions = canAddToCart && resolved.hasVariants;
 
-  const currentItemSignature = hasOptions && Object.keys(selectedOptions).length > 0
-    ? `${product.id}-${JSON.stringify(selectedOptions)}`
-    : product.id;
-
-  const quantity = cart.find((item: any) => {
-    const matchId = item.selectedOptions
-      ? `${item.id}-${JSON.stringify(item.selectedOptions)}`
-      : item.id;
-    return matchId === product.id || matchId === currentItemSignature;
-  })?.quantity || 0;
+  const quantity = hasOptions
+    ? allProductLinesInCart.reduce((sum: number, line: any) => sum + (line.quantity || 0), 0)
+    : activeCartQuantity;
 
   const handleActionClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -126,25 +132,21 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
     }
 
     if (hasOptions) {
-      const initialOptions: Record<string, string> = {};
-      product.options.forEach((opt: any) => {
-        initialOptions[opt.name] = opt.values?.[0] || '';
-      });
-      setSelectedOptions(initialOptions);
       setFormError('');
       setIsModalOpen(true);
     } else {
-      addToCart({ ...product });
+      const payload = buildCartPayload(1);
+      if (payload) addToCart(payload as any);
     }
   };
 
   const handleConfirmOptions = () => {
-    const missingOption = product.options.find((opt: any) => !selectedOptions[opt.name]);
-    if (missingOption) {
-      setFormError(`Please select an option for ${missingOption.name}`);
+    if (!resolved.isValidSelection) {
+      setFormError(resolved.validationError || 'Please select a valid configuration.');
       return;
     }
-    addToCart({ ...product, selectedOptions: { ...selectedOptions } });
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
     setIsModalOpen(false);
   };
 
@@ -196,10 +198,10 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
         </div>
       );
     }
-    if (product.discount > 0) {
+    if (resolved.pricing.hasDiscount && resolved.pricing.discountPercentage > 0) {
       return (
         <div className="absolute top-3 left-0 z-20 bg-[#E63946] text-white text-[10px] font-black px-3 py-1 rounded-r-full shadow-md">
-          {product.discount}% OFF
+          {resolved.pricing.discountPercentage}% OFF
         </div>
       );
     }
@@ -418,7 +420,12 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
                   <span className="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">Price</span>
                   <span className="text-sm sm:text-base font-black text-zinc-900 dark:text-white leading-tight">
                     <span className="text-[9px] mr-0.5 font-bold text-zinc-400">KES</span>
-                    {(product.finalPrice || product.sellingPrice || 0).toLocaleString()}
+                    {resolved.pricing.finalUnitPrice.toLocaleString()}
+                    {resolved.pricing.hasDiscount && (
+                      <span className="text-[10px] ml-1.5 line-through text-zinc-400 font-medium">
+                        {resolved.pricing.regularUnitPrice.toLocaleString()}
+                      </span>
+                    )}
                   </span>
                 </div>
 
@@ -452,16 +459,16 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
                   <div />
                 )}
 
-                {canAddToCart && quantity > 0 ? (
+                {canAddToCart && quantity > 0 && !hasOptions ? (
                   <div
                     className="flex items-center justify-between bg-zinc-900 dark:bg-zinc-100 rounded-xl px-1 shadow-sm h-8 sm:h-9"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button onClick={() => decreaseQuantity(currentItemSignature)} className="p-1 text-white dark:text-zinc-900 hover:bg-white/20 rounded-lg">
+                    <button onClick={() => matchingCartItem && decreaseQuantity(matchingCartItem as any)} className="p-1 text-white dark:text-zinc-900 hover:bg-white/20 rounded-lg">
                       {quantity === 1 ? <TrashIcon className="w-3 h-3 text-red-400" /> : <MinusIcon className="w-3 h-3" />}
                     </button>
                     <span className="text-white dark:text-zinc-900 font-black text-xs">{quantity}</span>
-                    <button onClick={() => addToCart({ ...product, selectedOptions })} className="p-1 text-white dark:text-zinc-900 hover:bg-white/20 rounded-lg">
+                    <button onClick={() => { const p = buildCartPayload(1); if (p) addToCart(p as any); }} className="p-1 text-white dark:text-zinc-900 hover:bg-white/20 rounded-lg">
                       <PlusIcon className="w-3 h-3 text-emerald-400" />
                     </button>
                   </div>
@@ -540,43 +547,36 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
                 </div>
               )}
 
-              <div className="space-y-5">
-                {product.options?.map((option: any) => (
-                  <div key={option.name} className="space-y-3">
-                    <label className="text-xs font-bold uppercase text-zinc-500 dark:text-zinc-400 tracking-wider">
-                      {option.name} <span className="text-[#E63946]">*</span>
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {option.values?.map((val: string) => {
-                        const isSelected = selectedOptions[option.name] === val;
-                        return (
-                          <button
-                            key={val}
-                            onClick={() => {
-                              setSelectedOptions(prev => ({ ...prev, [option.name]: val }));
-                              setFormError('');
-                            }}
-                            className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                              isSelected
-                                ? 'bg-zinc-900 dark:bg-zinc-100 border-zinc-900 dark:border-zinc-100 text-white dark:text-zinc-900 shadow-md'
-                                : 'bg-transparent border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-500'
-                            }`}
-                          >
-                            {val}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+              <ProductVariantSelector
+                resolved={resolved}
+                onSelect={(cat, val) => {
+                  selectAttribute(cat, val);
+                  setFormError('');
+                }}
+                accentColor="#E63946"
+              />
+
+              <div className="flex items-baseline justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                <span className="text-xs font-bold uppercase text-zinc-400">Selected Price</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xl font-black text-zinc-900 dark:text-white">
+                    KES {resolved.pricing.finalUnitPrice.toLocaleString()}
+                  </span>
+                  {resolved.pricing.hasDiscount && (
+                    <span className="text-xs line-through text-zinc-400">
+                      KES {resolved.pricing.regularUnitPrice.toLocaleString()}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2">
                 <button
                   onClick={handleConfirmOptions}
-                  className="w-full bg-[#E63946] hover:bg-[#d62d3a] text-white py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider transition-colors shadow-lg shadow-[#E63946]/20"
+                  disabled={!resolved.isValidSelection}
+                  className="w-full bg-[#E63946] hover:bg-[#d62d3a] text-white py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider transition-colors shadow-lg shadow-[#E63946]/20 disabled:opacity-45"
                 >
-                  Confirm Configuration
+                  Confirm Configuration (KES {resolved.pricing.finalUnitPrice.toLocaleString()})
                 </button>
               </div>
             </motion.div>
@@ -590,7 +590,7 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
         product={product}
         storeId={product?.companyId || product?.company?.id}
         isMarketplace={true}
-        initialOptions={selectedOptions}
+        initialOptions={resolved.selectedAttributes}
         source="ghuba_card"
         onClose={() => setIsQuickBuyOpen(false)}
       />

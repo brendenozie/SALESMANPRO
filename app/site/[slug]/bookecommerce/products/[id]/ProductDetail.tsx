@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,12 +15,15 @@ import {
   BookOpenIcon,
   ArrowUturnLeftIcon
 } from '@heroicons/react/24/solid'; // Solid Icons per instruction
-import { StarIcon, PlusIcon, MinusIcon, CheckCircleIcon } from '@heroicons/react/24/solid';
+import { StarIcon, PlusIcon, MinusIcon, CheckCircleIcon, BoltIcon } from '@heroicons/react/24/solid';
 import { useStateContext } from '@/contexts/ContextProvider';
 import { MarketListingForm } from '@/types/typings';
 import Link from 'next/link';
 import ProductCard from '@/components/site/layouts/EcommerceBookLayout/body/components/ProductCard';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -34,11 +37,41 @@ export function ProductDetail({
 }) {
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  const quantity = useMemo(() => cart.find((c: any) => c.id === product.id)?.quantity || 0, [cart, product.id]);
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-    const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex] || 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
+
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage =
+    (currentImages[mainIndex] as any)?.url ||
+    currentImages[mainIndex] ||
+    resolved.media.imageUrl ||
+    'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
+
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveRegularPrice = resolved.pricing.regularUnitPrice;
+
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
+
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
+  };
 
 
   return (
@@ -122,21 +155,29 @@ export function ProductDetail({
             </h1>
 
             <div className="flex items-center gap-6 pt-2">
-              <span className="text-5xl font-black text-zinc-900 dark:text-white tracking-tighter">
-                KES {product.finalPrice?.toLocaleString()}
+              <span className="text-5xl font-black text-zinc-900 dark:text-white tracking-tighter tabular-nums">
+                KES {liveFinalPrice.toLocaleString()}
               </span>
-              {product.sellingPrice > (product.finalPrice || 0) && (
+              {liveRegularPrice > liveFinalPrice && (
                 <div className="flex flex-col">
-                  <span className="text-sm line-through text-zinc-400 font-bold">KES {product.sellingPrice?.toLocaleString()}</span>
-                  <span className="text-xs font-black text-teal-600 uppercase">Save {Math.round(((product.sellingPrice - (product.finalPrice || 0)) / product.sellingPrice) * 100)}%</span>
+                  <span className="text-sm line-through text-zinc-400 font-bold tabular-nums">KES {liveRegularPrice.toLocaleString()}</span>
+                  <span className="text-xs font-black text-teal-600 uppercase">Save {Math.round(((liveRegularPrice - liveFinalPrice) / liveRegularPrice) * 100)}%</span>
                 </div>
               )}
             </div>
           </div>
 
           <p className="text-zinc-500 dark:text-zinc-400 text-xl leading-relaxed font-medium">
-            A masterwork of modern storytelling, presented in a premium matte finish with archival-grade paper. A true collector's essential.
+            {product.description || "A masterwork of modern storytelling, presented in a premium matte finish with archival-grade paper. A true collector's essential."}
           </p>
+
+          {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+          <ProductVariantSelector
+            resolved={resolved}
+            onSelect={selectAttribute}
+            accentColor="#14B8A6"
+            showMetaBar={true}
+          />
 
           {/* --- BENTO METADATA GRID --- */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -146,13 +187,23 @@ export function ProductDetail({
           </div>
 
           {/* --- CTA SECTION --- */}
-          <div className="p-2 bg-zinc-50 dark:bg-zinc-900/50 rounded-[3rem] border border-zinc-100 dark:border-zinc-800">
+          <div className="p-2 bg-zinc-50 dark:bg-zinc-900/50 rounded-[3rem] border border-zinc-100 dark:border-zinc-800 space-y-2">
+            <button
+              type="button"
+              disabled={!resolved.isAvailable || !resolved.isValidSelection}
+              onClick={() => setShowQuickBuy(true)}
+              className="w-full h-12 bg-teal-600 hover:bg-teal-500 text-white rounded-[2.5rem] flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest transition-all disabled:opacity-45"
+            >
+              <BoltIcon className="h-4 w-4" />
+              Instant Quick Buy
+            </button>
             <div className="flex flex-col sm:flex-row gap-4">
               {quantity > 0 ? (
                 <div className="flex-1 flex items-center justify-between bg-white dark:bg-zinc-800 p-2 rounded-[2.5rem] shadow-sm">
                   <motion.button 
                     whileTap={{ scale: 0.95 }} 
-                    onClick={() => decreaseQuantity(product.id)} 
+                    type="button"
+                    onClick={handleSubtractVariant} 
                     className="h-14 w-14 flex items-center justify-center bg-zinc-100 dark:bg-zinc-700 rounded-full hover:bg-teal-500 hover:text-white transition-all"
                   >
                     <MinusIcon className="h-6 w-6" />
@@ -160,7 +211,8 @@ export function ProductDetail({
                   <span className="text-2xl font-black">{quantity}</span>
                   <motion.button 
                     whileTap={{ scale: 0.95 }} 
-                    onClick={() => addToCart(product)} 
+                    type="button"
+                    onClick={handleAddVariant} 
                     className="h-14 w-14 flex items-center justify-center bg-teal-500 text-white rounded-full hover:bg-teal-600 transition-all"
                   >
                     <PlusIcon className="h-6 w-6" />
@@ -170,11 +222,13 @@ export function ProductDetail({
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => addToCart(product)}
-                  className="flex-1 h-20 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-[2.5rem] flex items-center justify-center gap-4 text-xl font-black shadow-2xl transition-all"
+                  type="button"
+                  disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                  onClick={handleAddVariant}
+                  className="flex-1 h-20 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-[2.5rem] flex items-center justify-center gap-4 text-xl font-black shadow-2xl transition-all disabled:opacity-45"
                 >
                   <ShoppingBagIcon className="h-6 w-6" />
-                  Reserve Copy
+                  {resolved.isAvailable ? 'Reserve Copy' : 'Out of Stock'}
                 </motion.button>
               )}
             </div>
@@ -245,10 +299,19 @@ export function ProductDetail({
         </div>
       </section>
       
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="BOOK_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={product.name}
-        productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
+        productPrice={liveFinalPrice}
+        productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber = "254712345678"
       />
       

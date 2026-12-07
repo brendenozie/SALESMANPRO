@@ -51,6 +51,22 @@ export interface GhubaFeedItem {
   title: string;
   description: string;
   price: number;
+  sellingPrice?: number;
+  finalPrice?: number | null;
+  discount?: number | null;
+  isOnOffer?: boolean;
+  isFlashDeal?: boolean;
+  isDiscounted?: boolean;
+  startDealDate?: string | null;
+  endDealDate?: string | null;
+  pricingTiers?: unknown[];
+  option?: unknown[];
+  color?: string[];
+  size?: string[];
+  weight?: string[];
+  material?: string[];
+  quantity?: number;
+  isAvailable?: boolean;
   originalPrice?: number;
   discountPercentage?: number;
   currency: string;
@@ -259,9 +275,20 @@ const listingSelectFields = {
   images: true,
   videos: true,
   isFeatured: true,
+  isOnOffer: true,
   isFlashDeal: true,
   isDiscounted: true,
   isNewArrival: true,
+  startDealDate: true,
+  endDealDate: true,
+  pricingTiers: true,
+  option: true,
+  color: true,
+  size: true,
+  weight: true,
+  material: true,
+  quantity: true,
+  isAvailable: true,
   brand: true,
   productCategoryId: true,
   category: true,
@@ -798,6 +825,22 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
       title: raw.name || "Featured Listing",
       description: raw.description || raw.longDescription || "",
       price,
+      sellingPrice: raw.sellingPrice ?? price,
+      finalPrice: raw.finalPrice ?? null,
+      discount: raw.discount ?? 0,
+      isOnOffer: Boolean(raw.isOnOffer),
+      isFlashDeal: Boolean(raw.isFlashDeal),
+      isDiscounted: Boolean(raw.isDiscounted),
+      startDealDate: raw.startDealDate instanceof Date ? raw.startDealDate.toISOString() : (raw.startDealDate as any) ?? null,
+      endDealDate: raw.endDealDate instanceof Date ? raw.endDealDate.toISOString() : (raw.endDealDate as any) ?? null,
+      pricingTiers: Array.isArray(raw.pricingTiers) ? raw.pricingTiers : [],
+      option: Array.isArray(raw.option) ? raw.option : [],
+      color: Array.isArray(raw.color) ? raw.color : [],
+      size: Array.isArray(raw.size) ? raw.size : [],
+      weight: Array.isArray(raw.weight) ? raw.weight : [],
+      material: Array.isArray(raw.material) ? raw.material : [],
+      quantity: typeof raw.quantity === "number" ? raw.quantity : 1,
+      isAvailable: raw.isAvailable !== false,
       originalPrice,
       discountPercentage,
       currency: "KES",

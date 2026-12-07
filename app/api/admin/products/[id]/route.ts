@@ -25,7 +25,22 @@ const updateProductSchema = z.object({
     category: z.string().min(1),
     name: z.string().min(1),
     extraPrice: z.coerce.number().min(0).default(0),
-  })).optional(),
+    id: z.string().optional(),
+    variantId: z.string().optional(),
+    sku: z.string().optional(),
+    quantity: z.coerce.number().int().min(0).optional(),
+    price: z.coerce.number().min(0).optional(),
+    priceOverride: z.coerce.number().min(0).optional(),
+    offerPrice: z.coerce.number().min(0).optional(),
+    discount: z.coerce.number().min(0).max(100).optional(),
+    discountPercent: z.coerce.number().min(0).max(100).optional(),
+    discountAmount: z.coerce.number().min(0).optional(),
+    image: z.string().optional().nullable(),
+    imageUrl: z.string().optional().nullable(),
+    isAvailable: z.boolean().optional(),
+    kind: z.string().optional(),
+    attributes: z.record(z.string(), z.string()).optional(),
+  }).passthrough()).optional(),
   publishToMarketplace: z.boolean().optional(),
 });
 
@@ -164,7 +179,7 @@ export const PUT = withApiHandler(
     });
 
     if (data.publishToMarketplace) {
-      await publishProductToMarketplace(id, companyId, { syncFields: true }).catch((err) =>
+      await publishProductToMarketplace(id, { actorId: context?.user?.id }).catch((err) =>
         console.warn("[PRODUCT_PUBLISH_WARN]", err),
       );
     }

@@ -29,6 +29,11 @@ import { formatCreditCardNumber, formatExpirationDate, formatCVC } from '@/data/
 import { useStoreContext } from '@/contexts/StoreContext';
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import CheckoutPackageGuard from "@/components/site/shared/CheckoutPackageGuard";
+import {
+  toApiSelectedOptionsArray,
+  formatSelectedVariantLabel,
+  extractCleanEntityId,
+} from "@/lib/products/variant-engine";
 
 // --- CONFIGURATION MAPPING ---
 const METHOD_CONFIG: Record<string, { label: string; Icon: any; colorClass: string }> = {
@@ -133,19 +138,26 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
     }
   }, []);
 
-  // Live Server Pricing
+  // Live Server Pricing & Price/Stock Change Guard
   const [serverPricing, setServerPricing] = useState<any>(null);
   const [isPricingLoading, setIsPricingLoading] = useState<boolean>(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
+  const [priceChangeNotice, setPriceChangeNotice] = useState<string | null>(null);
+  const [priceChangeAccepted, setPriceChangeAccepted] = useState<boolean>(true);
 
   useEffect(() => {
     if (!storeFormData?.id || cart.length === 0) {
       setServerPricing(null);
+      setPricingError(null);
+      setPriceChangeNotice(null);
+      setPriceChangeAccepted(true);
       return;
     }
 
     let isMounted = true;
     const fetchPricing = async () => {
       setIsPricingLoading(true);
+      setPricingError(null);
       try {
         const res = await fetch('/api/shop/pricing', {
           method: 'POST',
@@ -153,10 +165,10 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
           body: JSON.stringify({
             companyId: storeFormData.id,
             items: cart.map((i: any) => ({
-              marketplaceListingId: i.marketplaceListingId || i.id,
+              marketplaceListingId: extractCleanEntityId(i.marketplaceListingId || i.id) || i.id,
               quantity: i.quantity,
               price: i.finalPrice || i.sellingPrice,
-              selectedOptions: i.selectedOptions || [],
+              selectedOptions: toApiSelectedOptionsArray(i),
               ...(i.itemType === "PACKAGE" || i.storePackageId
                 ? {
                     itemType: "PACKAGE",
@@ -172,16 +184,42 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
             promoCode: promoCode ? promoCode.trim() : undefined,
           }),
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data?.data) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.data) {
+          if (isMounted) {
             setServerPricing(data.data);
+            // Detect whether any cart item unit price changed since cart addition
+            const serverItems: any[] = Array.isArray(data.data.items) ? data.data.items : [];
+            const changedLines: string[] = [];
+            cart.forEach((cItem: any, idx: number) => {
+              const sItem = serverItems[idx];
+              if (!sItem || (cItem.itemType === "PACKAGE" || cItem.storePackageId)) return;
+              const serverUnit = Number(sItem.total) / Math.max(1, Number(sItem.quantity || cItem.quantity || 1));
+              const cartUnit = Number(cItem.finalPrice ?? cItem.sellingPrice ?? 0);
+              if (Math.abs(serverUnit - cartUnit) >= 0.5) {
+                changedLines.push(
+                  `${cItem.title || cItem.name}: KES ${cartUnit.toLocaleString()} → KES ${serverUnit.toLocaleString()}`
+                );
+              }
+            });
+            if (changedLines.length > 0) {
+              setPriceChangeNotice(
+                `Pricing updated for ${changedLines.length} item(s) since added to cart (${changedLines.join('; ')}). Please review and confirm.`
+              );
+              setPriceChangeAccepted(false);
+            } else {
+              setPriceChangeNotice(null);
+              setPriceChangeAccepted(true);
+            }
+
             if (promoCode && data.data.totalDiscount > 0) {
               setPromoMessage('🎉 Promo code discount applied!');
             } else if (promoCode) {
               setPromoMessage('ℹ️ Promo code recorded for this order.');
             }
           }
+        } else if (isMounted) {
+          setPricingError(data?.message || 'Unable to verify cart availability or variant pricing.');
         }
       } catch (err) {
         console.warn('Live pricing query failed, using local estimate', err);
@@ -220,12 +258,11 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
     setErrors((e) => ({ ...e, shippingAddress: '' }));
   };
 
-  const handleQuantityChange = (itemId: string, delta: number) => {
-    const item = cart.find((i: any) => i.id === itemId);
-    if (!item) return;
-    const newQty = item.quantity + delta;
-    if (newQty <= 0) removeFromCart?.(itemId);
-    else updateCartQuantity?.(itemId, newQty);
+  const handleQuantityChange = (targetItem: any, delta: number) => {
+    if (!targetItem) return;
+    const newQty = (targetItem.quantity || 1) + delta;
+    if (newQty <= 0) removeFromCart?.(targetItem);
+    else updateCartQuantity?.(targetItem, newQty);
   };
 
   const onInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -287,6 +324,15 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
       }
     }
 
+    if (pricingError) {
+      setSubmitError(pricingError);
+      return;
+    }
+    if (priceChangeNotice && !priceChangeAccepted) {
+      setSubmitError('Please review and accept the updated pricing before placing your order.');
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError('');
 
@@ -299,11 +345,11 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
         phone: billing.phone,
         promoCode,
         items: cart.map((i: any) => ({
-          marketplaceListingId: i.marketplaceListingId || i.id,
+          marketplaceListingId: extractCleanEntityId(i.marketplaceListingId || i.id) || i.id,
           quantity: i.quantity,
           price: i.finalPrice,
           totalPrice: i.finalPrice * i.quantity,
-          selectedOptions: i.selectedOptions || [],
+          selectedOptions: toApiSelectedOptionsArray(i),
           ...(i.itemType === "PACKAGE" || i.storePackageId
             ? {
                 itemType: "PACKAGE",
@@ -454,6 +500,25 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
             />
           )}
 
+          {pricingError && (
+            <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+              {pricingError}
+            </div>
+          )}
+
+          {priceChangeNotice && !priceChangeAccepted && (
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              <span>{priceChangeNotice}</span>
+              <button
+                type="button"
+                onClick={() => setPriceChangeAccepted(true)}
+                className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700"
+              >
+                Review &amp; Accept Updated Pricing
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-8 space-y-6">
               <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 shadow-lg border border-gray-100 space-y-6" onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}>
@@ -527,9 +592,9 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
                 discountAmount={discountAmount}
                 total={total}
                 estimatedDelivery={estimateDeliveryText(shipping.method)}
-                onInc={(id: string) => handleQuantityChange(id, 1)}
-                onDec={(id: string) => handleQuantityChange(id, -1)}
-                onRemove={(id: string) => removeFromCart?.(id)}
+                onInc={(item: any) => handleQuantityChange(item, 1)}
+                onDec={(item: any) => handleQuantityChange(item, -1)}
+                onRemove={(item: any) => removeFromCart?.(item)}
               />
             </div>
           </div>
@@ -730,23 +795,32 @@ const MemoizedOrderSummary = React.memo(({ cart, subtotal, shippingCost, discoun
     <div className="bg-white rounded-3xl p-5 shadow-lg border border-gray-100 sticky top-20">
       <h4 className="text-lg font-extrabold mb-4">Your Cart</h4>
       <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
-        {cart.length === 0 ? <div className="text-gray-500 italic py-8 text-center">Cart is empty</div> : cart.map((item: any) => (
-            <div key={item.id} className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-50">
-              <div className="flex-1">
-                <div className="font-semibold text-gray-800">{item.title || item.name}</div>
+        {cart.length === 0 ? <div className="text-gray-500 italic py-8 text-center">Cart is empty</div> : cart.map((item: any, idx: number) => {
+            const variantLabel = formatSelectedVariantLabel(item.selectedOptions);
+            return (
+            <div key={item.cartItemId || `${item.id}-${variantLabel || idx}`} className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-50">
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-gray-800 truncate">{item.title || item.name}</div>
+                {variantLabel && (
+                  <div className="text-[11px] font-semibold text-indigo-600 mt-0.5">{variantLabel}</div>
+                )}
+                {item.sku && (
+                  <div className="text-[10px] font-mono text-gray-400">SKU: {item.sku}</div>
+                )}
                 <div className="text-sm text-gray-500">KES {((item.finalPrice || 0)).toFixed(2)} • Qty: {item.quantity}</div>
               </div>
               <div className="flex flex-col items-end gap-2">
                 <div className="font-extrabold">KES {(((item.finalPrice || 0) * item.quantity)).toFixed(2)}</div>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => onDec(item.id)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><MinusIcon className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => onDec(item)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><MinusIcon className="w-4 h-4" /></button>
                   <div className="text-sm font-semibold">{item.quantity}</div>
-                  <button onClick={() => onInc(item.id)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><PlusIcon className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => onInc(item)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><PlusIcon className="w-4 h-4" /></button>
                 </div>
-                <button onClick={() => onRemove(item.id)} className="text-sm text-red-500 mt-1">Remove</button>
+                <button type="button" onClick={() => onRemove(item)} className="text-sm text-red-500 mt-1">Remove</button>
               </div>
             </div>
-          ))}
+            );
+          })}
       </div>
       <div className="mt-4 border-t pt-4 space-y-2 text-gray-600">
         <div className="flex justify-between"><span>Subtotal</span><span>KES {subtotal.toFixed(2)}</span></div>

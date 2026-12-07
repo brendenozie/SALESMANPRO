@@ -554,10 +554,13 @@ export async function createOrder(
           isWalkIn,
           customerType: input.customerType || (isWalkIn ? "WALK_IN" : "REGISTERED"),
           items: {
-            create: pricing.items.map((pItem) => {
-              const origItem = input.items.find(
-                (i) => i.marketplaceListingId === pItem.marketplaceListingId,
-              );
+            create: pricing.items.map((pItem, idx) => {
+              const origItem =
+                input.items[idx]?.marketplaceListingId === pItem.marketplaceListingId
+                  ? input.items[idx]
+                  : input.items.find(
+                      (i) => i.marketplaceListingId === pItem.marketplaceListingId,
+                    );
               const isSourced = isMarketplaceOrder && marketplaceSourcedItems.some((s) => s.listingId === pItem.marketplaceListingId);
               return {
                 marketplaceListingId: /^[0-9a-fA-F]{24}$/.test(pItem.marketplaceListingId)
@@ -617,7 +620,7 @@ export async function createOrder(
           const currentListing = isValidOid
             ? await tx.marketplaceListings.findUnique({
                 where: { id: pItem.marketplaceListingId },
-                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
+                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true, option: true },
               })
             : null;
 
@@ -652,6 +655,24 @@ export async function createOrder(
             });
           }
 
+          const { decrementVariantStockInOptions } = await import(
+            "@/lib/products/variant-engine"
+          );
+          const variantStockUpdate = decrementVariantStockInOptions(
+            currentListing.option,
+            pItem.selectedOptions,
+            pItem.quantity
+          );
+
+          if (variantStockUpdate.matchedVariant && variantStockUpdate.variantStockExceeded) {
+            if (!isMarketplaceOrder && (!isOfflineSync || offlinePolicy === "STRICT")) {
+              throw new Error(
+                variantStockUpdate.insufficientDetail ||
+                  `Insufficient stock for "${currentListing.name}"${pItem.variantLabel ? ` (${pItem.variantLabel})` : ""}.`,
+              );
+            }
+          }
+
           // 1. Update MarketplaceListing (clamp display quantity >= 0 while preserving movement delta in ledger)
           await tx.marketplaceListings.update({
             where: { id: pItem.marketplaceListingId },
@@ -661,6 +682,9 @@ export async function createOrder(
                 : {
                     decrement: pItem.quantity,
                   },
+              ...(variantStockUpdate.matchedVariant
+                ? { option: variantStockUpdate.updatedOption as any }
+                : {}),
               ...(remainingQty <= 0 && !isMarketplaceOrder
                 ? { isAvailable: false }
                 : {}),
@@ -674,6 +698,9 @@ export async function createOrder(
               data: {
                 quantity: remainingQty,
                 isAvailable: remainingQty > 0,
+                ...(variantStockUpdate.matchedVariant
+                  ? { option: variantStockUpdate.updatedOption as any }
+                  : {}),
               },
             }).catch(() => null);
 
@@ -716,6 +743,9 @@ export async function createOrder(
                       delta: -pItem.quantity,
                       relatedOrderId: createdOrder.id,
                       referenceId: createdOrder.trackingNumber || createdOrder.id,
+                      variantId: pItem.variantId || null,
+                      sku: pItem.sku || null,
+                      variantLabel: pItem.variantLabel || null,
                       actorId: input.operatorId || null,
                       reason: isOversold
                         ? `Offline sale #${createdOrder.id} oversold by ${oversoldUnits} unit(s) on device ${syncDeviceId}`

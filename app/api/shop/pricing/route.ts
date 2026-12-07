@@ -6,12 +6,15 @@ import { z } from "zod";
 import { getCorsHeaders } from "@/lib/cors";
 
 import { calculateOrderPricing, PricingError } from "@/lib/pricing";
+import { toApiSelectedOptionsArray } from "@/lib/products/variant-engine";
 
 const optionSchema = z.object({
   category: z.string().min(1),
   name: z.string().min(1),
   extraPrice: z.number().nonnegative().optional(),
-});
+  variantId: z.string().optional(),
+  sku: z.string().optional(),
+}).passthrough();
 
 const itemSchema = z.object({
   marketplaceListingId: z.string().min(1),
@@ -22,7 +25,7 @@ const itemSchema = z.object({
 
   timeSlot: z.string().nullable().optional(),
 
-  selectedOptions: z.array(optionSchema).optional(),
+  selectedOptions: z.union([z.array(optionSchema), z.record(z.string(), z.any())]).optional(),
 
   serviceNotes: z.string().nullable().optional(),
 
@@ -85,7 +88,17 @@ const pricingSchema = z.object({
         );
       }
 
-      const pricing = await calculateOrderPricing(parsed.data);
+      const normalizedPayload = {
+        ...parsed.data,
+        items: parsed.data.items.map((item) => ({
+          ...item,
+          selectedOptions: Array.isArray(item.selectedOptions)
+            ? item.selectedOptions
+            : toApiSelectedOptionsArray({ selectedOptions: item.selectedOptions }),
+        })),
+      };
+
+      const pricing = await calculateOrderPricing(normalizedPayload);
 
       return NextResponse.json(
         {

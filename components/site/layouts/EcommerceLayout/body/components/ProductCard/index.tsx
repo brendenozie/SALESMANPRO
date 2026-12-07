@@ -14,6 +14,7 @@ import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyD
 import { useThemeProductTelemetry } from '@/components/site/shared/useThemeProductTelemetry';
 import { BoltIcon } from '@heroicons/react/24/solid';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
+import { resolveVariantSelection, extractCleanEntityId } from '@/lib/products/variant-engine';
 
 interface ProductCardProps {
   product: MarketListingForm;
@@ -39,32 +40,29 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
   const primary = storeFormData?.themeSettings?.primaryColor || '#6366f1';
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#f43f5e';
 
-  const { name, images, finalPrice, sellingPrice } = product;
+  const { name } = product;
 
-  // Verify options array integrity
-  const hasVariants = useMemo(() => {
-    return product.option && Array.isArray(product.option) && product.option.length > 0;
-  }, [product.option]);
+  // Authoritative variant & active-deal resolution (shared with PDP, Quick Buy & server)
+  const resolvedBase = useMemo(() => resolveVariantSelection(product), [product]);
+  const hasVariants = resolvedBase.hasVariants;
+  const displayPrice = resolvedBase.pricing.finalUnitPrice;
+  const sellingPrice = resolvedBase.pricing.regularUnitPrice;
 
   // Aggregate item quantity safely across plain items vs multifaceted variants
   const totalQuantityInCart = useMemo(() => {
+    const cleanProdId = extractCleanEntityId(product.id);
     return cart
-      .filter((item) => item.id === product.id)
+      .filter((item) => extractCleanEntityId(item.baseProductId || item.id) === cleanProdId)
       .reduce((total, item) => total + (item.quantity || 0), 0);
   }, [cart, product.id]);
-
-  // Pricing presentation logic (shows base starting price)
-  const displayPrice = useMemo(() => {
-    return finalPrice ?? sellingPrice ?? 0;
-  }, [finalPrice, sellingPrice]);
 
   const rawPhone = storeFormData?.contactPhone || "254732771353";
   const whatsappNumber = rawPhone.replace(/\D/g, '');
   const message = encodeURIComponent(`Hello! I'm interested in looking at your options for: ${name} (Base Price: KES ${displayPrice.toLocaleString()})`);
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
 
-  const discount = sellingPrice && finalPrice && sellingPrice > finalPrice
-    ? Math.round(((sellingPrice - finalPrice) / sellingPrice) * 100)
+  const discount = resolvedBase.pricing.hasDiscount && resolvedBase.pricing.discountPercentage > 0
+    ? resolvedBase.pricing.discountPercentage
     : null;
     
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);

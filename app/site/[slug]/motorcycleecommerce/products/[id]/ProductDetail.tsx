@@ -1,18 +1,18 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  StarIcon, 
   PlusIcon, 
   MinusIcon, 
   ChevronRightIcon, 
   ChevronLeftIcon,
   ShieldCheckIcon,
-  MapPinIcon
+  MapPinIcon,
+  BoltIcon
 } from '@heroicons/react/24/solid';
 import { 
   CpuChipIcon, 
@@ -21,9 +21,11 @@ import {
   WrenchIcon 
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-// import ProductCard from '@/components/site/layouts/EcommerceMotorcycleLayout/body/components/ProductCard';
 import { MarketListingForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
+import { useProductVariantEngine } from '@/hooks/useProductVariantEngine';
+import { ProductVariantSelector } from '@/components/site/shared/ProductVariantSelector';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -32,22 +34,50 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
   const [isSpecsOpen, setIsSpecsOpen] = useState(true);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
 
-  const accentColor = '#F97316'; // Heavy Hazard Orange
-  const quantity = useMemo(() => cart.find((c: any) => c.id === product.id)?.quantity || 0, [cart, product.id]);
-    const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const {
+    resolved,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: quantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product, { cart });
 
-    const currentImage = currentImages[mainIndex]?.url || currentImages[mainIndex] || 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
+  useEffect(() => {
+    if (resolved.media.imageIndex !== null && resolved.media.imageIndex >= 0) {
+      setMainIndex(resolved.media.imageIndex);
+    }
+  }, [resolved.variantId, resolved.media.imageIndex]);
 
+  const currentImages = product.images?.length ? product.images : ['https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80'];
+  const currentImage =
+    (currentImages[mainIndex] as any)?.url ||
+    currentImages[mainIndex] ||
+    resolved.media.imageUrl ||
+    'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80';
 
-  const [deposit, setDeposit] = useState((product.finalPrice || 0) * 0.3);
+  const liveFinalPrice = resolved.pricing.finalUnitPrice;
+  const liveRegularPrice = resolved.pricing.regularUnitPrice;
+
+  const [deposit, setDeposit] = useState(liveFinalPrice * 0.3);
   const [months, setMonths] = useState(18);
 
   const monthlyPayment = useMemo(() => {
-    const principal = (product.finalPrice || 0) - deposit;
-    const interest = 1.15; // 15% flat interest for example
+    const principal = Math.max(0, liveFinalPrice - deposit);
+    const interest = 1.15;
     return (principal * interest) / months;
-  }, [deposit, months, product.finalPrice]);
+  }, [deposit, months, liveFinalPrice]);
+
+  const handleAddVariant = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) return;
+    const payload = buildCartPayload(1);
+    if (payload) addToCart(payload as any);
+  };
+
+  const handleSubtractVariant = () => {
+    if (matchingCartItem) decreaseQuantity(matchingCartItem as any);
+  };
 
   return (
     <div className="bg-[#0A0A0A] text-zinc-100 min-h-screen font-sans selection:bg-orange-500">
@@ -126,14 +156,23 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                 {product.name}
               </h1>
               <div className="flex items-center gap-6">
-                <div className="text-5xl font-black text-white">
-                  KSh {product.finalPrice?.toLocaleString()}
+                <div className="text-5xl font-black text-white tabular-nums">
+                  KSh {liveFinalPrice.toLocaleString()}
                 </div>
-                {product.sellingPrice > product.finalPrice && (
-                  <div className="text-xl text-zinc-500 line-through">KSh {product.sellingPrice}</div>
+                {liveRegularPrice > liveFinalPrice && (
+                  <div className="text-xl text-zinc-500 line-through tabular-nums">KSh {liveRegularPrice.toLocaleString()}</div>
                 )}
               </div>
             </div>
+
+            {/* AUTHORITATIVE SHARED VARIANT SELECTOR */}
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={selectAttribute}
+              variant="dark"
+              accentColor="#F97316"
+              showMetaBar={true}
+            />
 
             {/* Tech Specs Bento Grid */}
             <div className="grid grid-cols-2 gap-px bg-zinc-800 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
@@ -156,17 +195,27 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
             <div className="p-8 bg-gradient-to-br from-zinc-900 to-black rounded-[2.5rem] border border-zinc-800 space-y-6">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-zinc-400">Monthly Installments from</span>
-                <span className="text-xl font-black text-orange-500 underline decoration-2 underline-offset-4 cursor-pointer">KSh 4,500/mo</span>
+                <span className="text-xl font-black text-orange-500 underline decoration-2 underline-offset-4 cursor-pointer">KSh {Math.round(monthlyPayment).toLocaleString()}/mo</span>
               </div>
+
+              <button
+                type="button"
+                disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                onClick={() => setShowQuickBuy(true)}
+                className="w-full h-12 bg-orange-500 hover:bg-orange-400 text-black rounded-2xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-45"
+              >
+                <BoltIcon className="w-4 h-4" />
+                Instant Quick Buy
+              </button>
 
               <div className="flex gap-4">
                 {quantity > 0 ? (
                   <div className="flex-1 flex items-center justify-between bg-zinc-800 p-2 rounded-2xl h-16">
-                    <button onClick={() => decreaseQuantity(product.id)} className="w-12 h-12 bg-zinc-700 rounded-xl flex items-center justify-center hover:bg-zinc-600">
+                    <button type="button" onClick={handleSubtractVariant} className="w-12 h-12 bg-zinc-700 rounded-xl flex items-center justify-center hover:bg-zinc-600">
                       <MinusIcon className="w-5 h-5" />
                     </button>
                     <span className="text-2xl font-black italic">{quantity}</span>
-                    <button onClick={() => addToCart(product)} className="w-12 h-12 bg-orange-600 rounded-xl flex items-center justify-center hover:bg-orange-500">
+                    <button type="button" onClick={handleAddVariant} className="w-12 h-12 bg-orange-600 rounded-xl flex items-center justify-center hover:bg-orange-500">
                       <PlusIcon className="w-5 h-5" />
                     </button>
                   </div>
@@ -174,10 +223,12 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
                   <motion.button
                     whileHover={{ scale: 1.02, x: 5 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => addToCart(product)}
-                    className="flex-1 h-16 bg-white text-black rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-3 transition-colors hover:bg-orange-500 hover:text-white"
+                    type="button"
+                    disabled={!resolved.isAvailable || !resolved.isValidSelection}
+                    onClick={handleAddVariant}
+                    className="flex-1 h-16 bg-white text-black rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-3 transition-colors hover:bg-orange-500 hover:text-white disabled:opacity-45"
                   >
-                    Take it Home
+                    {resolved.isAvailable ? 'Take it Home' : 'Out of Stock'}
                     <ChevronRightIcon className="w-5 h-5" />
                   </motion.button>
                 )}
@@ -366,10 +417,19 @@ export function ProductDetail({ product, related }: { product: MarketListingForm
         </section>
       )}
 
+      <UniversalQuickBuyDrawer
+        isOpen={showQuickBuy}
+        product={product as any}
+        storeId={product.companyId}
+        initialOptions={resolved.selectedAttributes}
+        source="MOTORCYCLE_PDP"
+        onClose={() => setShowQuickBuy(false)}
+      />
+
       <WhatsAppInquiry 
-        productName={product.name}
-        productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
+        productName={`${product.name} (${resolved.variantLabel || 'Standard'})`}
+        productPrice={liveFinalPrice}
+        productUrl={typeof window !== 'undefined' ? window.location.href : ''}
         phoneNumber = "254712345678"
       />
     </div>

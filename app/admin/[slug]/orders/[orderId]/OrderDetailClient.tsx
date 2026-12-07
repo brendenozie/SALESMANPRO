@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { extractSelectedVariantMeta } from "@/lib/products/variant-engine";
 import {
   ArrowLeftIcon,
   PrinterIcon,
@@ -472,7 +473,7 @@ export default function OrderDetailClient({
                         : listing.images[0]?.url
                       : null;
 
-                  return (
+                      return (
                     <div key={item.id || idx} className="py-4 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-4">
                         <div className="w-14 h-14 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
@@ -486,6 +487,24 @@ export default function OrderDetailClient({
                           <p className="text-sm font-bold text-slate-900 dark:text-white uppercase">
                             {listing?.name || "Custom Line Item"}
                           </p>
+                          {(() => {
+                            const vMeta = extractSelectedVariantMeta(item.selectedOptions);
+                            if (!vMeta.label && !vMeta.sku) return null;
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {vMeta.label && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                    {vMeta.label}
+                                  </span>
+                                )}
+                                {vMeta.sku && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                    SKU: {vMeta.sku}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                           <div className="flex flex-wrap gap-2 text-xs text-slate-500 mt-1">
                             <span>Qty: <strong className="text-slate-800 dark:text-slate-200">{item.quantity}</strong></span>
                             <span>•</span>

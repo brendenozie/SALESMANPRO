@@ -64,6 +64,9 @@ import {
   withCapabilities,
 } from "@/lib/ghuba-product-type";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
+import { useProductVariantEngine } from "@/hooks/useProductVariantEngine";
+import { ProductVariantSelector } from "@/components/site/shared/ProductVariantSelector";
+import UniversalQuickBuyDrawer from "@/components/site/shared/UniversalQuickBuyDrawer";
 import {
   resolveCategoryAttributes,
   extractUnifiedAttributesFromRecord,
@@ -247,9 +250,9 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
   });
 
   // Dynamic Options & Cart State
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [likedItems, setLikedItems] = useState<Record<string, boolean>>({});
   const [justAddedToCart, setJustAddedToCart] = useState(false);
+  const [showQuickBuy, setShowQuickBuy] = useState(false);
   const { trackProductView, trackAddToCart: trackCartAction, trackWhatsAppClick } = useProductTelemetry();
 
   // Infinite Discovery / Similar Listings State
@@ -382,82 +385,50 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     setLikedItems((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  // Variant resolution logic
-  const normalizedOptions = useMemo<OptionItem[]>(() => {
-    if (!product.capabilities.canAddToCart || !listing.option) return [];
-    try {
-      return typeof listing.option === "string" ? JSON.parse(listing.option) : listing.option;
-    } catch {
-      return [];
-    }
-  }, [listing.option, product.capabilities.canAddToCart]);
-
-  const groupedOptions = useMemo(() => {
-    const groups: Record<string, OptionItem[]> = {};
-    normalizedOptions.forEach((opt) => {
-      if (!groups[opt.category]) groups[opt.category] = [];
-      groups[opt.category].push(opt);
-    });
-    return groups;
-  }, [normalizedOptions]);
+  // Authoritative Shared Variant & Pricing Engine
+  const {
+    resolved: resolvedVariant,
+    selectAttribute,
+    matchingCartItem,
+    activeCartQuantity: activeVariantQuantity,
+    buildCartPayload,
+  } = useProductVariantEngine(product.capabilities.canAddToCart ? listing : null, {
+    allowMarketplaceSourcing: true,
+    cart,
+  });
 
   useEffect(() => {
-    if (product.capabilities.canAddToCart && Object.keys(groupedOptions).length > 0) {
-      const initialSelection: Record<string, string> = {};
-      Object.entries(groupedOptions).forEach(([category, options]) => {
-        if (options.length > 0) {
-          initialSelection[category] = options[0].name;
-        }
-      });
-      setSelectedOptions(initialSelection);
+    if (resolvedVariant.media.imageIndex !== null && resolvedVariant.media.imageIndex >= 0) {
+      setCurrentImageIndex(resolvedVariant.media.imageIndex);
     }
-  }, [groupedOptions, product.capabilities.canAddToCart]);
+  }, [resolvedVariant.variantId, resolvedVariant.media.imageIndex]);
 
-  const livePriceSurcharge = useMemo(() => {
-    if (!product.capabilities.canAddToCart) return 0;
-    let extra = 0;
-    Object.entries(selectedOptions).forEach(([category, selectedValue]) => {
-      const match = normalizedOptions.find((o) => o.category === category && o.name === selectedValue);
-      if (match?.extraPrice) extra += match.extraPrice;
-    });
-    return extra;
-  }, [selectedOptions, normalizedOptions, product.capabilities.canAddToCart]);
-
-  const liveFinalPrice = (listing.finalPrice || listing.sellingPrice || listing.buyingPrice || 0) + livePriceSurcharge;
-  const liveSellingPrice = (listing.finalPrice || listing.sellingPrice || listing.buyingPrice || 0) + livePriceSurcharge;
+  const liveFinalPrice = product.capabilities.canAddToCart
+    ? resolvedVariant.pricing.finalUnitPrice
+    : Number(listing.finalPrice || listing.sellingPrice || listing.buyingPrice || 0);
+  const liveSellingPrice = product.capabilities.canAddToCart
+    ? resolvedVariant.pricing.regularUnitPrice
+    : Number(listing.sellingPrice || listing.finalPrice || 0);
   const hasDiscount = liveSellingPrice > liveFinalPrice;
 
-  const currentCartItemId = useMemo(() => {
-    const optionSignature = Object.entries(selectedOptions)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([cat, val]) => `${cat}:${val}`)
-      .join("-");
-    return optionSignature ? `${listing.id}-${optionSignature}` : listing.id;
-  }, [listing.id, selectedOptions]);
-
-  const activeVariantQuantity = useMemo(() => {
-    const found = cart.find((item: any) => item.cartItemId === currentCartItemId || item.id === currentCartItemId);
-    return found?.quantity || 0;
-  }, [cart, currentCartItemId]);
-
   const handleAddToCart = () => {
+    if (!resolvedVariant.isValidSelection) return;
+    const payload = buildCartPayload(1);
+    if (!payload) return;
     addToCart({
-      ...listing,
-      id: listing.id,
+      ...payload,
       title: displayTitle || listing.name,
       name: listing.name || displayTitle,
-      finalPrice: liveFinalPrice,
-      sellingPrice: liveSellingPrice,
-      cartItemId: currentCartItemId,
-      selectedOptions: { ...selectedOptions },
-    });
+    } as any);
 
     setJustAddedToCart(true);
     setTimeout(() => setJustAddedToCart(false), 1500);
   };
 
   const handleDecreaseQuantity = () => {
-    decreaseQuantity(currentCartItemId, selectedOptions);
+    if (matchingCartItem) {
+      decreaseQuantity(matchingCartItem as any);
+    }
   };
 
   // Lightbox Hotkeys
@@ -660,39 +631,34 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             </p>
           </div>
 
-          {/* Variants selector */}
-          {Object.keys(groupedOptions).length > 0 && (
-            <div className="space-y-5">
-              {Object.entries(groupedOptions).map(([category, options]) => (
-                <div key={category} className="space-y-3">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 block">
-                    Select {category}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {options.map((opt) => {
-                      const isSelected = selectedOptions[category] === opt.name;
-                      return (
-                        <button
-                          key={opt.name}
-                          type="button"
-                          onClick={() => setSelectedOptions((prev) => ({ ...prev, [category]: opt.name }))}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-all duration-200 ${isSelected
-                            ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 scale-[1.02]"
-                            : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-amber-500"
-                            }`}
-                        >
-                          {opt.name} {opt.extraPrice ? `(+KES ${opt.extraPrice.toLocaleString()})` : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Variants selector (Authoritative Shared Engine) */}
+          {resolvedVariant.hasVariants && (
+            <ProductVariantSelector
+              resolved={resolvedVariant}
+              onSelect={selectAttribute}
+              accentColor="#f59e0b"
+            />
           )}
 
-          {/* Cart Buttons with Ghuba Gold Branding */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-zinc-800">
+          {/* Quick Buy + Cart Buttons with Ghuba Gold Branding */}
+          <div className="pt-4 border-t border-slate-200/80 dark:border-zinc-800 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setShowQuickBuy(true)}
+              className="w-full py-4 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-zinc-950 font-black uppercase text-xs tracking-widest shadow-lg flex items-center justify-center gap-2 hover:opacity-90 transition-all"
+            >
+              <BoltIcon className="w-4 h-4 text-amber-400 dark:text-amber-600" />
+              <span>Instant Quick Buy</span>
+            </button>
+            <UniversalQuickBuyDrawer
+              isOpen={showQuickBuy}
+              product={listing as any}
+              storeId={listing.companyId}
+              isMarketplace={true}
+              initialOptions={resolvedVariant.selectedAttributes}
+              source="GHUBA_PDP"
+              onClose={() => setShowQuickBuy(false)}
+            />
             {activeVariantQuantity > 0 ? (
               <div className="flex items-center justify-between p-2 bg-slate-100 dark:bg-zinc-800/60 rounded-2xl border border-slate-200 dark:border-zinc-700">
                 <motion.button

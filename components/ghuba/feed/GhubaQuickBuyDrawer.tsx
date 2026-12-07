@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
@@ -9,7 +9,6 @@ import {
   HiShieldCheck,
   HiBolt,
   HiCheckBadge,
-  HiMapPin,
   HiChatBubbleLeftRight,
   HiShoppingBag,
   HiCheckCircle,
@@ -18,6 +17,9 @@ import {
 import { GhubaFeedItem } from "@/lib/ghuba-feed-service";
 import { tracker } from "@/lib/analytics/tracker";
 import { InteractionEventType, InteractionChannel } from "@/lib/analytics/types";
+import { useStateContext } from "@/contexts/ContextProvider";
+import { useProductVariantEngine } from "@/hooks/useProductVariantEngine";
+import { ProductVariantSelector } from "@/components/site/shared/ProductVariantSelector";
 
 interface GhubaQuickBuyDrawerProps {
   isOpen: boolean;
@@ -41,8 +43,8 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
   item,
   onClose,
 }) => {
+  const { cart, addToCart } = useStateContext();
   const [activeTab, setActiveTab] = useState<"MPESA" | "WHATSAPP">("MPESA");
-  const [quantity, setQuantity] = useState<number>(1);
   const [customerName, setCustomerName] = useState<string>("");
   const [mpesaPhone, setMpesaPhone] = useState<string>("");
   const [selectedLocation, setSelectedLocation] = useState<string>("Nairobi CBD");
@@ -53,17 +55,68 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState<boolean>(false);
 
-  // Reset state when drawer opens with new item
+  const normalizedProduct = useMemo(() => {
+    if (!item) return null;
+    return {
+      id: item.listingId,
+      marketplaceListingId: item.listingId,
+      name: item.title,
+      title: item.title,
+      sellingPrice: item.sellingPrice ?? item.originalPrice ?? item.price,
+      finalPrice: item.finalPrice ?? item.price,
+      price: item.price,
+      discount: item.discount ?? item.discountPercentage ?? 0,
+      isOnOffer: item.isOnOffer ?? Boolean(item.originalPrice && item.originalPrice > item.price),
+      isFlashDeal: item.isFlashDeal ?? false,
+      isDiscounted: item.isDiscounted ?? Boolean(item.discountPercentage && item.discountPercentage > 0),
+      startDealDate: item.startDealDate ?? null,
+      endDealDate: item.endDealDate ?? null,
+      pricingTiers: item.pricingTiers ?? [],
+      option: item.option ?? [],
+      color: item.color ?? [],
+      size: item.size ?? [],
+      weight: item.weight ?? [],
+      material: item.material ?? [],
+      quantity: item.quantity ?? 10,
+      isAvailable: item.isAvailable ?? true,
+      images: item.media?.images || [item.media?.thumbnail].filter(Boolean),
+      companyId: item.seller?.id,
+    };
+  }, [item]);
+
+  const {
+    resolved,
+    quantity,
+    selectAttribute,
+    setQuantity,
+    activeCartQuantity,
+    buildCartPayload,
+  } = useProductVariantEngine(normalizedProduct, {
+    isOpen,
+    allowMarketplaceSourcing: true,
+    cart,
+  });
+
+  const wasOpenRef = useRef<boolean>(false);
+  const lastListingIdRef = useRef<string>("");
+
   useEffect(() => {
-    if (isOpen && item) {
-      setQuantity(1);
+    const currentId = item?.listingId || "";
+    const openedNow = isOpen && !wasOpenRef.current;
+    const switchedItem = Boolean(isOpen && currentId && currentId !== lastListingIdRef.current);
+
+    wasOpenRef.current = isOpen;
+    if (isOpen && currentId) {
+      lastListingIdRef.current = currentId;
+    }
+
+    if ((openedNow || switchedItem) && isOpen && item) {
       setIsSubmitting(false);
       setStkPending(false);
       setPaymentSuccess(false);
       setCountdown(60);
       setCreatedOrderId(null);
 
-      // Pre-fill phone or name from local storage if previously used
       try {
         const savedPhone = localStorage.getItem("ghuba_checkout_phone");
         const savedName = localStorage.getItem("ghuba_checkout_name");
@@ -77,13 +130,14 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         metadata: {
           listingId: item.listingId,
           title: item.title,
-          price: item.price,
+          price: resolved.pricing.finalUnitPrice,
+          variantId: resolved.variantId,
           seller: item.seller.name,
           source: "reels_quick_buy_drawer",
         },
       });
     }
-  }, [isOpen, item]);
+  }, [isOpen, item, resolved.pricing.finalUnitPrice, resolved.variantId]);
 
   // STK Push Countdown Timer
   useEffect(() => {
@@ -107,23 +161,21 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         if (res.ok) {
           const statusData = await res.json();
           const isPaid = Boolean(statusData?.order?.isPaid ?? statusData?.isPaid);
-          if (isPaid) {
-            if (isPolling) {
-              setPaymentSuccess(true);
-              setStkPending(false);
-              toast.success("Payment confirmed! Your order is being prepared.", {
-                icon: "🎉",
-                duration: 6000,
-              });
-              if (typeof navigator !== "undefined" && navigator.vibrate) {
-                try {
-                  navigator.vibrate([100, 50, 100, 50, 200]);
-                } catch {}
-              }
+          if (isPaid && isPolling) {
+            setPaymentSuccess(true);
+            setStkPending(false);
+            toast.success("Payment confirmed! Your order is being prepared.", {
+              icon: "🎉",
+              duration: 6000,
+            });
+            if (typeof navigator !== "undefined" && navigator.vibrate) {
+              try {
+                navigator.vibrate([100, 50, 100, 50, 200]);
+              } catch {}
             }
           }
         }
-      } catch (err) {
+      } catch {
         // Silent poll error handling
       }
     }, 2500);
@@ -136,10 +188,20 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
 
   if (!isOpen || !item) return null;
 
-  const itemPrice = item.price || 0;
+  const currency = item.currency || "KES";
+  const unitPrice = resolved.pricing.finalUnitPrice;
+  const regularUnitPrice = resolved.pricing.regularUnitPrice;
+  const hasDiscount = resolved.pricing.hasDiscount;
   const deliveryFee = selectedLocation === "Upcountry / Courier" ? 350 : 200;
-  const subtotal = itemPrice * quantity;
+  const subtotal = resolved.pricing.lineFinalTotal;
   const grandTotal = subtotal + deliveryFee;
+
+  const displayImage =
+    resolved.media.imageUrl ||
+    item.media.thumbnail ||
+    item.media.poster ||
+    (item.media.images && item.media.images[0]) ||
+    "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=300";
 
   const sanitizePhone = (val: string) => {
     let cleaned = val.replace(/\D/g, "");
@@ -151,8 +213,24 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
     return cleaned;
   };
 
+  const handleAddToCart = () => {
+    if (!resolved.isValidSelection) {
+      toast.error(resolved.validationError || "Please select a valid configuration.");
+      return;
+    }
+    const payload = buildCartPayload(quantity);
+    if (payload) {
+      addToCart(payload as any);
+    }
+  };
+
   const handleMpesaCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!resolved.isValidSelection) {
+      toast.error(resolved.validationError || "Please select a valid product variant.");
+      return;
+    }
 
     const formattedPhone = sanitizePhone(mpesaPhone);
     if (formattedPhone.length !== 12 || !formattedPhone.startsWith("254")) {
@@ -168,13 +246,11 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Save credentials for fast 1-tap checkout next time
       try {
         localStorage.setItem("ghuba_checkout_phone", mpesaPhone);
         localStorage.setItem("ghuba_checkout_name", customerName);
       } catch {}
 
-      // Call the centralized order endpoint with M-Pesa escrow payment
       const orderPayload = {
         companyId: item.seller.id,
         orderType: "PRODUCT",
@@ -200,14 +276,19 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         items: [
           {
             marketplaceListingId: item.listingId,
-            quantity: quantity,
-            price: item.price,
+            variantId: resolved.variantId,
+            sku: resolved.sku,
+            quantity,
+            price: unitPrice,
             totalPrice: subtotal,
+            selectedOptions: resolved.selectedOptions,
           },
         ],
         metadata: {
           channel: "REELS_QUICK_BUY",
           listingId: item.listingId,
+          variantId: resolved.variantId,
+          sku: resolved.sku,
           sellerName: item.seller.name,
           escrowGuaranteed: true,
           isMarketplace: true,
@@ -226,7 +307,8 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         throw new Error(data.message || data.error || "Failed to initiate M-Pesa payment");
       }
 
-      const orderId = data.order?.id || data.id || `GHUBA-${Date.now()}`;
+      const orderData = data.data || data;
+      const orderId = orderData.order?.id || orderData.id || `GHUBA-${Date.now()}`;
       setCreatedOrderId(orderId);
       setStkPending(true);
       setCountdown(60);
@@ -249,9 +331,10 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
     }
   };
 
-  const sellerPhone = item.seller.contactPhone || "254706448146";
+  const sellerPhone = (item.seller as any).contactPhone || item.seller.phone || "254706448146";
+  const variantInfo = resolved.variantLabel ? ` [${resolved.variantLabel}]` : "";
   const whatsappUrl = `https://wa.me/${sanitizePhone(sellerPhone)}?text=${encodeURIComponent(
-    `Hello ${item.seller.name}, I am watching your reel on Ghuba for "${item.title}" (KES ${item.price.toLocaleString()}). I would like to order ${quantity} unit(s) delivered to ${selectedLocation}. Is this available? Link: ${item.publicUrl}`
+    `Hello ${item.seller.name}, I am watching your reel on Ghuba for "${item.title}"${variantInfo} (${currency} ${unitPrice.toLocaleString()}). I would like to order ${quantity} unit(s) delivered to ${selectedLocation}. Is this available? Link: ${item.publicUrl}`
   )}`;
 
   return (
@@ -267,14 +350,16 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         {/* Drawer Drag Bar & Header */}
         <div className="relative pt-3 pb-2 px-5 border-b border-zinc-800/80 flex items-center justify-between shrink-0">
           <div className="absolute top-2 left-1/2 -translate-x-1/2 w-12 h-1.5 rounded-full bg-zinc-700" />
-          
+
           <div className="flex items-center gap-2 mt-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
               <HiBolt className="h-4 w-4" />
             </span>
             <div>
               <h3 className="text-sm font-black text-white tracking-wide">Instant Quick-Buy</h3>
-              <span className="text-[10px] font-bold text-zinc-400 block -mt-0.5">Stay on video while ordering</span>
+              <span className="text-[10px] font-bold text-zinc-400 block -mt-0.5">
+                Stay on video while ordering
+              </span>
             </div>
           </div>
 
@@ -294,12 +379,7 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
           <div className="flex gap-3 bg-zinc-900/80 p-3 rounded-2xl border border-zinc-800/80 items-center">
             <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
               <Image
-                src={
-                  item.media.thumbnail ||
-                  item.media.poster ||
-                  (item.media.images && item.media.images[0]) ||
-                  "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=300"
-                }
+                src={displayImage}
                 alt={item.title}
                 fill
                 sizes="64px"
@@ -307,17 +387,35 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-bold mb-0.5 truncate">
-                <span>@{item.seller.name}</span>
-                {item.seller.isVerified && <HiCheckBadge className="h-3.5 w-3.5 text-blue-400 shrink-0" />}
-                {item.location && <span>• 📍 {item.location}</span>}
-              </div>
-              <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">{item.title}</h4>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black text-amber-400">
-                  {item.currency} {item.price.toLocaleString()}
+              <div className="flex items-center justify-between gap-1.5 text-[11px] text-zinc-400 font-bold mb-0.5">
+                <span className="truncate flex items-center gap-1">
+                  @{item.seller.name}
+                  {item.seller.isVerified && (
+                    <HiCheckBadge className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                  )}
                 </span>
-                
+                <span className="font-mono text-[9px] text-zinc-500 shrink-0">
+                  SKU: {resolved.sku}
+                </span>
+              </div>
+              <h4 className="text-xs font-bold text-white line-clamp-1 mb-0.5">{item.title}</h4>
+              {resolved.variantLabel && (
+                <p className="text-[10px] text-amber-300/90 font-semibold truncate mb-1">
+                  {resolved.variantLabel}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-black text-amber-400 tabular-nums">
+                    {currency} {unitPrice.toLocaleString()}
+                  </span>
+                  {hasDiscount && (
+                    <span className="text-[11px] line-through text-zinc-500 font-semibold tabular-nums">
+                      {currency} {regularUnitPrice.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+
                 {/* Quantity Selector */}
                 <div className="flex items-center gap-2 bg-zinc-800 px-2 py-1 rounded-lg border border-zinc-700">
                   <button
@@ -328,11 +426,17 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
                   >
                     -
                   </button>
-                  <span className="text-xs font-bold text-white min-w-[14px] text-center">{quantity}</span>
+                  <span className="text-xs font-bold text-white min-w-[14px] text-center">
+                    {quantity}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-                    disabled={stkPending || quantity >= 10}
+                    onClick={() => setQuantity((q) => q + 1)}
+                    disabled={
+                      stkPending ||
+                      (resolved.maxPurchaseQuantity > 0 &&
+                        quantity >= resolved.maxPurchaseQuantity)
+                    }
                     className="text-xs font-black text-zinc-400 hover:text-white disabled:opacity-30 px-1"
                   >
                     +
@@ -342,12 +446,42 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
             </div>
           </div>
 
+          {/* Variant Selector (Shared Engine) */}
+          {resolved.hasVariants && (
+            <ProductVariantSelector
+              resolved={resolved}
+              onSelect={selectAttribute}
+              currency={currency}
+              variant="compact-dark"
+              showMetaBar={true}
+            />
+          )}
+
+          {!stkPending && !paymentSuccess && (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!resolved.isValidSelection}
+              className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-40"
+            >
+              <HiShoppingBag className="h-4 w-4 text-amber-400" />
+              <span>
+                Add Selected to Cart ({quantity})
+                {activeCartQuantity > 0 ? ` • ${activeCartQuantity} in bag` : ""}
+              </span>
+            </button>
+          )}
+
           {/* 2. Ghuba M-Pesa Escrow Trust Assurance */}
           <div className="flex items-center gap-2.5 bg-emerald-950/40 border border-emerald-500/30 px-3.5 py-2.5 rounded-xl text-emerald-400">
             <HiShieldCheck className="h-5 w-5 shrink-0 text-emerald-400" />
             <div className="text-[11px] leading-tight">
-              <span className="font-bold text-emerald-300 block">Ghuba M-Pesa Escrow Guaranteed</span>
-              <span className="text-emerald-400/80">Funds held safely in escrow until you receive and inspect your order.</span>
+              <span className="font-bold text-emerald-300 block">
+                Ghuba M-Pesa Escrow Guaranteed
+              </span>
+              <span className="text-emerald-400/80">
+                Funds held safely in escrow until you receive and inspect your order.
+              </span>
             </div>
           </div>
 
@@ -359,9 +493,13 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
               </div>
               <h4 className="text-lg font-black text-white">Payment Confirmed!</h4>
               <p className="text-xs text-emerald-300 max-w-xs mx-auto">
-                Your payment of <span className="font-bold text-white">KES {grandTotal.toLocaleString()}</span> has been safely deposited in Ghuba Escrow. The merchant is preparing your package.
+                Your payment of{" "}
+                <span className="font-bold text-white">
+                  {currency} {grandTotal.toLocaleString()}
+                </span>{" "}
+                has been safely deposited in Ghuba Escrow. The merchant is preparing your package.
               </p>
-              
+
               <div className="pt-2 flex flex-col gap-2">
                 {createdOrderId && (
                   <Link
@@ -388,9 +526,12 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
               <h4 className="text-base font-bold text-white">M-Pesa STK Prompt Sent</h4>
               <p className="text-xs text-zinc-400 max-w-xs mx-auto">
                 Check your phone for the STK push of{" "}
-                <span className="text-emerald-400 font-bold">KES {grandTotal.toLocaleString()}</span> and enter your M-Pesa PIN.
+                <span className="text-emerald-400 font-bold">
+                  {currency} {grandTotal.toLocaleString()}
+                </span>{" "}
+                and enter your M-Pesa PIN.
               </p>
-              
+
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800 text-xs font-bold text-zinc-300">
                 <span>Prompt expires in:</span>
                 <span className="text-amber-400">{countdown}s</span>
@@ -445,7 +586,6 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
               </div>
 
               {activeTab === "MPESA" ? (
-                /* Tab 1: M-Pesa Quick Checkout Form */
                 <form onSubmit={handleMpesaCheckout} className="space-y-3.5">
                   <div>
                     <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
@@ -506,25 +646,42 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
 
                   {/* Pricing Breakdown */}
                   <div className="bg-zinc-900/60 p-3 rounded-xl border border-zinc-800/80 space-y-1.5 text-xs">
+                    {hasDiscount && (
+                      <div className="flex justify-between text-emerald-400 font-semibold">
+                        <span>Offer Savings ({resolved.pricing.discountPercentage}% OFF)</span>
+                        <span>
+                          -{currency} {resolved.pricing.lineDiscountTotal.toLocaleString()}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-zinc-400">
-                      <span>Items Subtotal ({quantity}x)</span>
-                      <span>KES {subtotal.toLocaleString()}</span>
+                      <span>
+                        Items Subtotal ({quantity}x
+                        {resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})
+                      </span>
+                      <span>
+                        {currency} {subtotal.toLocaleString()}
+                      </span>
                     </div>
                     <div className="flex justify-between text-zinc-400">
                       <span>Express Rider Delivery ({selectedLocation})</span>
-                      <span>KES {deliveryFee.toLocaleString()}</span>
+                      <span>
+                        {currency} {deliveryFee.toLocaleString()}
+                      </span>
                     </div>
                     <div className="flex justify-between font-black text-white text-sm pt-1 border-t border-zinc-800">
                       <span>Total Payable</span>
-                      <span className="text-amber-400">KES {grandTotal.toLocaleString()}</span>
+                      <span className="text-amber-400">
+                        {currency} {grandTotal.toLocaleString()}
+                      </span>
                     </div>
                   </div>
 
                   {/* Submit CTA */}
                   <button
                     type="submit"
-                    disabled={isSubmitting}
-                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+                    disabled={isSubmitting || !resolved.isValidSelection}
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-45"
                   >
                     {isSubmitting ? (
                       <>
@@ -534,13 +691,14 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
                     ) : (
                       <>
                         <HiBolt className="h-4 w-4" />
-                        <span>Pay KES {grandTotal.toLocaleString()} via M-Pesa</span>
+                        <span>
+                          Pay {currency} {grandTotal.toLocaleString()} via M-Pesa
+                        </span>
                       </>
                     )}
                   </button>
                 </form>
               ) : (
-                /* Tab 2: WhatsApp Direct Merchant Inquiry */
                 <div className="space-y-4 pt-1">
                   <div className="p-4 rounded-2xl bg-emerald-950/20 border border-emerald-500/20 text-xs space-y-2">
                     <div className="flex items-center gap-2 font-bold text-emerald-400">
@@ -548,7 +706,8 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
                       <span>Verified Kenyan Merchant Direct Line</span>
                     </div>
                     <p className="text-zinc-300 leading-relaxed">
-                      Prefer to chat, negotiate, or ask custom questions directly? Open WhatsApp with @{item.seller.name} to confirm instant pickup or custom delivery.
+                      Prefer to chat, negotiate, or ask custom questions directly? Open WhatsApp
+                      with @{item.seller.name} to confirm instant pickup or custom delivery.
                     </p>
                     <div className="text-[11px] text-zinc-400 pt-1">
                       <span>Contact: </span>
