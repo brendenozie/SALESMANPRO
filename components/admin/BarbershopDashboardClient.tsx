@@ -24,8 +24,10 @@ import {
   CheckIcon,
   NoSymbolIcon,
   ChatBubbleLeftEllipsisIcon,
+  StarIcon,
 } from "@heroicons/react/24/outline";
 import POSWalkInQueuePanel from "@/components/pos/POSWalkInQueueDrawer";
+import SalonTimelineGrid from "@/components/admin/SalonTimelineGrid";
 import type {
   BarbershopBookingItem,
   BarbershopCustomerItem,
@@ -37,6 +39,9 @@ export interface BarbershopDashboardProps extends Partial<BarbershopDashboardDat
   slug: string;
   companyId?: string;
   companyName?: string;
+  verticalKey?: string;
+  category?: string;
+  variant?: string;
 }
 
 const PERIOD_OPTIONS: { value: BarbershopPeriod; label: string }[] = [
@@ -73,6 +78,85 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
   const companyId = initialProps.companyId || "";
   const companyName = initialProps.companyName;
 
+  const isSalonSpa = useMemo(() => {
+    const vk = (initialProps.verticalKey || "").toLowerCase();
+    const cat = (initialProps.category || "").toLowerCase();
+    const varStr = (initialProps.variant || "").toLowerCase();
+    return (
+      vk === "salon-spa" ||
+      cat.includes("salon") ||
+      cat === "spa" ||
+      varStr.includes("salon") ||
+      varStr === "spa"
+    );
+  }, [initialProps.verticalKey, initialProps.category, initialProps.variant]);
+
+  const copy = useMemo(
+    () =>
+      isSalonSpa
+        ? {
+            overviewBadge: "Salon & Spa Overview",
+            defaultTitle: "Salon & Spa Command Center",
+            subtitle:
+              "Daily treatment schedule, stylist & therapist utilization, realized revenue, and walk-in operations.",
+            staffSingular: "Stylist",
+            staffPlural: "Stylists",
+            staffActiveLabel: "Active Stylists",
+            inSessionLabel: "in session",
+            inSessionBadge: "In Session",
+            posLabel: "Salon POS",
+            notesLabel: "Treatment Notes",
+            notesModalTitle: "Client Treatment & Formula Card",
+            saveNotesLabel: "Save Treatment Notes",
+            verticalCode: "SALON_BEAUTY",
+            queueTitle: "Walk-In Reception Queue",
+            scheduleTitle: "Appointment Schedule & Treatment Queue",
+            staffSectionTitle: "Stylists & Therapists Performance",
+            staffSectionSub:
+              "Live availability, daily shift hours, completed treatments, utilization, and realized revenue",
+            manageStaffLabel: "Manage Team",
+            servicesEmpty: "No salon or spa treatments configured yet.",
+            inventoryEmpty: "All beauty & retail products are adequately stocked.",
+            lowStockAlert: "Low-stock beauty & retail products",
+            tipLabel: "Stylist / Therapist Tip",
+            unassignedLabel: "Unassigned Stylist",
+            anyStaffOption: "Any Available Stylist",
+            allStaffOption: "All Stylists",
+            noStaffEmpty: "No active stylists or therapists found. Add staff members to assign rooms and schedules.",
+          }
+        : {
+            overviewBadge: "Barbershop Overview",
+            defaultTitle: "Barbershop Command Center",
+            subtitle:
+              "Daily chair schedule, barber utilization, realized revenue, and walk-in operations.",
+            staffSingular: "Barber",
+            staffPlural: "Barbers",
+            staffActiveLabel: "Active Barbers",
+            inSessionLabel: "in chair",
+            inSessionBadge: "In Chair",
+            posLabel: "Barber POS",
+            notesLabel: "Cut Notes",
+            notesModalTitle: "Client Cut Card & History",
+            saveNotesLabel: "Save Cut Notes",
+            verticalCode: "BARBERSHOP",
+            queueTitle: "Walk-In Chair Queue",
+            scheduleTitle: "Appointment Schedule & Chair Queue",
+            staffSectionTitle: "Barbers & Chair Performance",
+            staffSectionSub:
+              "Live availability, daily shift hours, completed cuts, utilization, and realized revenue",
+            manageStaffLabel: "Manage Barbers",
+            servicesEmpty: "No grooming services configured yet.",
+            inventoryEmpty: "All retail grooming products are adequately stocked.",
+            lowStockAlert: "Low-stock grooming products",
+            tipLabel: "Barber Tip",
+            unassignedLabel: "Unassigned Barber",
+            anyStaffOption: "Any Available Barber",
+            allStaffOption: "All Barbers",
+            noStaffEmpty: "No active barbers found. Add staff members to assign chairs and schedules.",
+          },
+    [isSalonSpa],
+  );
+
   const [data, setData] = useState<BarbershopDashboardProps>(initialProps);
   const [period, setPeriod] = useState<BarbershopPeriod>(initialProps.period || "30d");
   const [refreshing, setRefreshing] = useState(false);
@@ -80,10 +164,17 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
 
   // Schedule filters
   const [scheduleTab, setScheduleTab] = useState<"today" | "upcoming" | "pending" | "unpaid">("today");
+  const [scheduleViewMode, setScheduleViewMode] = useState<"list" | "timeline">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [barberFilter, setBarberFilter] = useState("ALL");
   const [trendMode, setTrendMode] = useState<"daily" | "weekly" | "monthly">("daily");
-  const [bottomTab, setBottomTab] = useState<"services" | "customers" | "inventory">("services");
+  const [bottomTab, setBottomTab] = useState<"services" | "customers" | "inventory" | "reviews">("services");
+
+  // Confirmation modal for Cancel / No-Show
+  const [statusConfirmTarget, setStatusConfirmTarget] = useState<{
+    booking: BarbershopBookingItem;
+    nextStatus: "CANCELLED" | "NO_SHOW";
+  } | null>(null);
 
   // Action states
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
@@ -95,9 +186,11 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
   const [newCustomerEmail, setNewCustomerEmail] = useState("");
   const [newSelectedServiceIds, setNewSelectedServiceIds] = useState<string[]>([]);
   const [newStaffId, setNewStaffId] = useState("");
+  const [newResourceId, setNewResourceId] = useState("");
   const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newStartTime, setNewStartTime] = useState("09:00");
   const [newIsWalkIn, setNewIsWalkIn] = useState(false);
+  const [newRecurrence, setNewRecurrence] = useState<"NONE" | "WEEKLY" | "BI_WEEKLY" | "MONTHLY">("NONE");
   const [newNotes, setNewNotes] = useState("");
   const [availableSlots, setAvailableSlots] = useState<{ startTime: string; endTime: string; available: boolean }[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -122,6 +215,16 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
   const [cutCardBooking, setCutCardBooking] = useState<BarbershopBookingItem | null>(null);
   const [cutCardCustomer, setCutCardCustomer] = useState<BarbershopCustomerItem | null>(null);
   const [cutNotesDraft, setCutNotesDraft] = useState("");
+  const [beautyProfileDraft, setBeautyProfileDraft] = useState({
+    hairOrSkinType: "",
+    allergies: "",
+    formulaBrand: "",
+    formulaShade: "",
+    developerVolume: "",
+    processingMinutes: "",
+    beforePhotoUrl: "",
+    afterPhotoUrl: "",
+  });
   const [savingCutNotes, setSavingCutNotes] = useState(false);
 
   const currency = data.currency || "KES";
@@ -134,11 +237,15 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     inChairNow: 0,
     cancelledToday: 0,
     noShowsToday: 0,
+    walkInsToday: 0,
     todayRevenue: 0,
     dailyRevenue: 0,
     weeklyRevenue: 0,
     monthlyRevenue: 0,
     periodRevenue: 0,
+    serviceRevenuePeriod: 0,
+    productSalesPeriod: 0,
+    discountsPeriod: 0,
     outstandingPaymentsCount: 0,
     outstandingPaymentsAmount: 0,
     activeBarbers: 0,
@@ -151,12 +258,16 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     groomingServices: 0,
     retailProductsCount: 0,
     lowStockCount: 0,
+    outOfStockCount: 0,
+    inventoryValuation: 0,
     paidAppointmentsCount: 0,
     unpaidAppointmentsCount: 0,
     refundedCount: 0,
     refundedAmount: 0,
     cancelledPeriodCount: 0,
     noShowPeriodCount: 0,
+    reviewsCount: 0,
+    averageRating: 0,
   };
 
   const formatMoney = useCallback(
@@ -217,6 +328,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     });
     if (newSelectedServiceIds[0]) params.set("serviceId", newSelectedServiceIds[0]);
     if (newStaffId) params.set("staffId", newStaffId);
+    if (newResourceId) params.set("resourceId", newResourceId);
     fetch(`/api/services/availability?${params.toString()}`)
       .then((r) => r.json())
       .then((json) => {
@@ -235,7 +347,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     return () => {
       active = false;
     };
-  }, [showNewModal, companyId, newDate, newSelectedServiceIds, comboTotalDuration, newStaffId]);
+  }, [showNewModal, companyId, newDate, newSelectedServiceIds, comboTotalDuration, newStaffId, newResourceId]);
 
   // Fetch availability for Reschedule modal
   useEffect(() => {
@@ -302,27 +414,46 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
         unitPrice: s.price,
         durationMinutes: s.durationMinutes || 30,
       }));
-      const res = await fetch("/api/services/bookings", {
+      const isRecurring = newRecurrence !== "NONE" && !newIsWalkIn;
+      const res = await fetch(isRecurring ? "/api/services/recurring" : "/api/services/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId,
-          marketplaceListingId: selectedComboServices[0]?.id || undefined,
-          items: itemsPayload.length > 0 ? itemsPayload : undefined,
-          assignedStaffId: newStaffId || undefined,
-          customerName: newCustomerName.trim(),
-          customerPhone: newCustomerPhone.trim(),
-          customerEmail: newCustomerEmail.trim() || undefined,
-          bookingDate: newDate,
-          startTime: newStartTime,
-          durationMinutes: comboTotalDuration,
-          basePrice: comboTotalPrice,
-          totalAmount: comboTotalPrice,
-          isWalkIn: newIsWalkIn,
-          channel: newIsWalkIn ? "POS" : "WEBSITE",
-          notes: newNotes.trim() || undefined,
-          vertical: "BARBERSHOP",
-        }),
+        body: JSON.stringify(
+          isRecurring
+            ? {
+                companyId,
+                marketplaceListingId: selectedComboServices[0]?.id || undefined,
+                assignedStaffId: newStaffId || undefined,
+                resourceId: newResourceId || undefined,
+                customerName: newCustomerName.trim(),
+                customerPhone: newCustomerPhone.trim(),
+                customerEmail: newCustomerEmail.trim() || undefined,
+                firstDate: newDate,
+                startTime: newStartTime,
+                durationMinutes: comboTotalDuration,
+                frequency: newRecurrence,
+                vertical: copy.verticalCode,
+              }
+            : {
+                companyId,
+                marketplaceListingId: selectedComboServices[0]?.id || undefined,
+                items: itemsPayload.length > 0 ? itemsPayload : undefined,
+                assignedStaffId: newStaffId || undefined,
+                resourceId: newResourceId || undefined,
+                customerName: newCustomerName.trim(),
+                customerPhone: newCustomerPhone.trim(),
+                customerEmail: newCustomerEmail.trim() || undefined,
+                bookingDate: newDate,
+                startTime: newStartTime,
+                durationMinutes: comboTotalDuration,
+                basePrice: comboTotalPrice,
+                totalAmount: comboTotalPrice,
+                isWalkIn: newIsWalkIn,
+                channel: newIsWalkIn ? "POS" : "WEBSITE",
+                notes: newNotes.trim() || undefined,
+                vertical: copy.verticalCode,
+              },
+        ),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -333,6 +464,8 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
       setNewCustomerPhone("");
       setNewCustomerEmail("");
       setNewSelectedServiceIds([]);
+      setNewResourceId("");
+      setNewRecurrence("NONE");
       setNewNotes("");
       setBannerMsg({ type: "success", text: "Appointment booked successfully." });
       await fetchDashboard(period, true);
@@ -365,6 +498,35 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     }
   };
 
+  const [uploadingPhotoField, setUploadingPhotoField] = useState<"beforePhotoUrl" | "afterPhotoUrl" | null>(null);
+
+  const handleUploadTreatmentPhoto = async (
+    file: File | undefined,
+    field: "beforePhotoUrl" | "afterPhotoUrl",
+  ) => {
+    if (!file) return;
+    setUploadingPhotoField(field);
+    try {
+      const sessRes = await fetch(
+        `/api/media/upload-session?filename=${encodeURIComponent(file.name)}&type=image&contentType=${encodeURIComponent(file.type || "image/jpeg")}`,
+      );
+      if (!sessRes.ok) throw new Error("Failed to get upload session");
+      const { uploadUrl, publicUrl } = await sessRes.json();
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "image/jpeg" },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Failed to upload photo");
+      setBeautyProfileDraft((p) => ({ ...p, [field]: publicUrl }));
+      setBannerMsg({ type: "success", text: "Photo uploaded to Media Library." });
+    } catch (err: any) {
+      setBannerMsg({ type: "error", text: err?.message || "Photo upload failed." });
+    } finally {
+      setUploadingPhotoField(null);
+    }
+  };
+
   const handleSaveCutNotes = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cutCardBooking) return;
@@ -373,7 +535,24 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
       const res = await fetch("/api/services/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: cutCardBooking.id, cutNotes: cutNotesDraft }),
+        body: JSON.stringify({
+          id: cutCardBooking.id,
+          cutNotes: cutNotesDraft,
+          beautyProfile: isSalonSpa
+            ? {
+                hairOrSkinType: beautyProfileDraft.hairOrSkinType,
+                allergies: beautyProfileDraft.allergies,
+                formulaBrand: beautyProfileDraft.formulaBrand,
+                formulaShade: beautyProfileDraft.formulaShade,
+                developerVolume: beautyProfileDraft.developerVolume,
+                processingMinutes: beautyProfileDraft.processingMinutes
+                  ? Number(beautyProfileDraft.processingMinutes)
+                  : undefined,
+                beforePhotoUrl: beautyProfileDraft.beforePhotoUrl,
+                afterPhotoUrl: beautyProfileDraft.afterPhotoUrl,
+              }
+            : undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -381,7 +560,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
       }
       setCutCardBooking(null);
       setCutCardCustomer(null);
-      setBannerMsg({ type: "success", text: "Client cut notes saved." });
+      setBannerMsg({ type: "success", text: `Client ${copy.notesLabel.toLowerCase()} saved.` });
       await fetchDashboard(period, true);
     } catch (err: any) {
       setBannerMsg({ type: "error", text: err?.message || "Failed to save cut notes." });
@@ -397,6 +576,17 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     setCutCardBooking(b);
     setCutCardCustomer(matched);
     setCutNotesDraft(b.cutNotes || matched?.cutNotes || b.notes || "");
+    const bp = b.beautyProfile || {};
+    setBeautyProfileDraft({
+      hairOrSkinType: bp.hairOrSkinType || "",
+      allergies: bp.allergies || "",
+      formulaBrand: bp.formulaBrand || "",
+      formulaShade: bp.formulaShade || "",
+      developerVolume: bp.developerVolume || "",
+      processingMinutes: bp.processingMinutes ? String(bp.processingMinutes) : "",
+      beforePhotoUrl: bp.beforePhotoUrl || "",
+      afterPhotoUrl: bp.afterPhotoUrl || "",
+    });
   };
 
   const handleRescheduleSubmit = async (e: React.FormEvent) => {
@@ -413,7 +603,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           newDate: reschedDate,
           newStartTime: reschedTime,
           assignedStaffId: reschedStaffId || undefined,
-          reason: "Rescheduled from Barbershop Dashboard",
+          reason: isSalonSpa ? "Rescheduled from Salon & Spa Dashboard" : "Rescheduled from Barbershop Dashboard",
         }),
       });
       const json = await res.json();
@@ -497,11 +687,16 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
 
   const maxTrendRevenue = Math.max(1, ...trendSeries.map((t) => t.revenue || 0));
 
+  const retentionPct =
+    metrics.totalCustomers > 0
+      ? Math.min(100, Math.round((metrics.returningCustomers / metrics.totalCustomers) * 100))
+      : 0;
+
   const primaryKpis = [
     {
       title: "Today's Appointments",
       value: metrics.todayAppointments,
-      subtitle: `${metrics.completedToday} completed · ${metrics.upcomingToday} upcoming`,
+      subtitle: `${metrics.completedToday} completed · ${metrics.upcomingToday} upcoming · ${metrics.walkInsToday ?? 0} walk-ins`,
       icon: CalendarDaysIcon,
       accent: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50",
       href: `/admin/${effectiveSlug}/appointments`,
@@ -509,15 +704,15 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
     {
       title: "Today's Revenue",
       value: formatMoney(metrics.todayRevenue),
-      subtitle: `Weekly: ${formatMoney(metrics.weeklyRevenue)}`,
+      subtitle: `Weekly: ${formatMoney(metrics.weeklyRevenue)} · Monthly: ${formatMoney(metrics.monthlyRevenue)}`,
       icon: CurrencyDollarIcon,
       accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50",
       href: `/admin/${effectiveSlug}/revenuereport`,
     },
     {
-      title: "Active Barbers",
+      title: copy.staffActiveLabel,
       value: metrics.activeBarbers,
-      subtitle: `${metrics.availableBarbers} available · ${metrics.inChairNow} in chair`,
+      subtitle: `${metrics.availableBarbers} available · ${metrics.inChairNow} ${copy.inSessionLabel}`,
       icon: UsersIcon,
       accent: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50",
       href: `/admin/${effectiveSlug}/staff-members`,
@@ -534,24 +729,24 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
 
   const secondaryKpis = [
     {
-      label: "Monthly Revenue",
-      value: formatMoney(metrics.monthlyRevenue),
-      sub: `Avg ticket: ${formatMoney(metrics.averageAppointmentValue)}`,
+      label: "Service vs Retail Sales",
+      value: formatMoney(metrics.periodRevenue),
+      sub: `Services: ${formatMoney(metrics.serviceRevenuePeriod ?? 0)} · Retail: ${formatMoney(metrics.productSalesPeriod ?? 0)}`,
     },
     {
       label: "Outstanding Payments",
       value: formatMoney(metrics.outstandingPaymentsAmount),
-      sub: `${metrics.outstandingPaymentsCount} unpaid completed`,
+      sub: `${metrics.outstandingPaymentsCount} unpaid completed · Avg ${formatMoney(metrics.averageAppointmentValue)}`,
     },
     {
-      label: "Total Customers",
+      label: "Customer Insights",
       value: metrics.totalCustomers,
-      sub: `${metrics.newCustomersMonth} new this mo · ${metrics.returningCustomers} returning`,
+      sub: `${metrics.newCustomersMonth} new this mo · ${metrics.returningCustomers} returning (${retentionPct}%)`,
     },
     {
-      label: "Services & Retail",
+      label: "Services & Inventory",
       value: `${metrics.groomingServices} services`,
-      sub: `${metrics.retailProductsCount} products · ${metrics.lowStockCount} low stock`,
+      sub: `${metrics.retailProductsCount} products · ${metrics.outOfStockCount ?? 0} out · ${metrics.lowStockCount} low`,
     },
   ];
 
@@ -569,8 +764,8 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <ScissorsIcon className="w-3.5 h-3.5" />
-                Barbershop Overview
+                {isSalonSpa ? <SparklesIcon className="w-3.5 h-3.5" /> : <ScissorsIcon className="w-3.5 h-3.5" />}
+                {copy.overviewBadge}
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -578,10 +773,10 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               </span>
             </div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {companyName || "Barbershop Command Center"}
+              {companyName || copy.defaultTitle}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Daily chair schedule, barber utilization, realized revenue, and walk-in operations.
+              {copy.subtitle}
             </p>
           </div>
 
@@ -623,7 +818,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
             >
               <TicketIcon className="w-4 h-4" />
-              Barber POS
+              {copy.posLabel}
             </Link>
 
             <Link
@@ -695,13 +890,37 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                Appointment Schedule &amp; Chair Queue
+                {copy.scheduleTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Confirm, check-in, start, complete, reschedule, or record payment
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => setScheduleViewMode("list")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                    scheduleViewMode === "list"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleViewMode("timeline")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                    scheduleViewMode === "timeline"
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Timeline
+                </button>
+              </div>
               {[
                 { key: "today", label: `Today (${(data.todaySchedule || []).length})` },
                 { key: "upcoming", label: `Upcoming (${(data.upcomingBookings || []).length})` },
@@ -737,12 +956,12 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               />
             </div>
             <select
-              aria-label="Filter by barber"
+              aria-label={`Filter by ${copy.staffSingular.toLowerCase()}`}
               value={barberFilter}
               onChange={(e) => setBarberFilter(e.target.value)}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
-              <option value="ALL">All Barbers</option>
+              <option value="ALL">{copy.allStaffOption}</option>
               {(data.barbers || []).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -751,8 +970,56 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
             </select>
           </div>
 
-          {/* Appointment List */}
-          {activeBookingList.length > 0 ? (
+          {/* Appointment List or Multi-Stylist Timeline Grid */}
+          {scheduleViewMode === "timeline" ? (
+            <SalonTimelineGrid
+              bookings={data.todaySchedule || []}
+              staff={data.barbers || []}
+              resources={data.resources || []}
+              staffSingular={copy.staffSingular}
+              currency={currency}
+              onSelectBooking={(b) => openCutCardForBooking(b)}
+              onBookSlot={(staffId, startTime) => {
+                setNewStaffId(staffId);
+                setNewDate(new Date().toISOString().slice(0, 10));
+                setNewStartTime(startTime);
+                setShowNewModal(true);
+              }}
+              onRescheduleDrop={async (booking, targetStaffId, targetStartTime) => {
+                setBusyBookingId(booking.id);
+                setBannerMsg(null);
+                try {
+                  const res = await fetch("/api/services/bookings", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      id: booking.id,
+                      newDate: booking.bookingDate.slice(0, 10),
+                      newStartTime: targetStartTime,
+                      assignedStaffId: targetStaffId || undefined,
+                      reason: "Drag-and-drop rescheduled on timeline",
+                    }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json.success) {
+                    throw new Error(json?.error || "Slot conflict while rescheduling");
+                  }
+                  setBannerMsg({
+                    type: "success",
+                    text: `Moved ${booking.customerName} to ${targetStartTime}.`,
+                  });
+                  await fetchDashboard(period, true);
+                } catch (err: any) {
+                  setBannerMsg({
+                    type: "error",
+                    text: err?.message || "Could not move appointment to that slot.",
+                  });
+                } finally {
+                  setBusyBookingId(null);
+                }
+              }}
+            />
+          ) : activeBookingList.length > 0 ? (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto pr-1">
               {activeBookingList.map((b) => {
                 const isBusy = busyBookingId === b.id;
@@ -800,14 +1067,23 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                               {b.noShowCount} No-Show · Deposit
                             </span>
                           )}
+                          {b.activePackageSessionsRemaining && b.activePackageSessionsRemaining > 0 && (
+                            <Link
+                              href={`/admin/${effectiveSlug}/service-pos?bookingId=${b.id}`}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 hover:bg-purple-200 transition"
+                              title={`Active ${b.activePackageLabel || "Package"} — click to redeem in POS`}
+                            >
+                              {b.activePackageSessionsRemaining} pkg left · Redeem
+                            </Link>
+                          )}
                         </div>
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                          {b.serviceName} · {b.assignedStaffName || "Unassigned Barber"} · {formatMoney(b.totalAmount)}
+                          {b.serviceName} · {b.assignedStaffName || copy.unassignedLabel} · {formatMoney(b.totalAmount)}
                           {b.tipAmount > 0 ? ` (+${formatMoney(b.tipAmount)} tip)` : ""}
                         </p>
                         <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                          {b.customerPhone} {b.bookingReference ? `· ${b.bookingReference}` : ""} {b.isWalkIn ? "· Walk-in" : ""}
-                          {b.cutNotes ? ` · Cut: ${b.cutNotes}` : ""}
+                          {b.customerPhone} {b.bookingReference ? `· ${b.bookingReference}` : ""} {b.isWalkIn ? "· Walk-in" : `· ${b.channel}`}
+                          {b.cutNotes ? ` · ${copy.notesLabel}: ${b.cutNotes}` : ""}
                         </p>
                       </div>
                     </div>
@@ -873,7 +1149,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                           <Link
                             href={`/admin/${effectiveSlug}/service-pos?bookingId=${b.id}`}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white transition flex items-center gap-1"
-                            title="Open in Barber POS for retail add-ons & receipt"
+                            title={`Open in ${copy.posLabel} for retail add-ons & receipt`}
                           >
                             <TicketIcon className="w-3 h-3" />
                             POS
@@ -908,7 +1184,16 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => handleBookingTransition(b.id, "CANCELLED", "Cancelled by admin")}
+                            onClick={() => setStatusConfirmTarget({ booking: b, nextStatus: "NO_SHOW" })}
+                            className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+                            title="Mark client as no-show"
+                          >
+                            No-Show
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setStatusConfirmTarget({ booking: b, nextStatus: "CANCELLED" })}
                             className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 transition"
                             title="Cancel appointment"
                           >
@@ -971,7 +1256,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
                 <span className="font-medium text-slate-700 dark:text-slate-200">
-                  Barbers with schedule conflicts
+                  {copy.staffPlural} with schedule conflicts
                 </span>
                 <span
                   className={`font-bold ${
@@ -1002,7 +1287,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 className="w-full flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               >
                 <span className="font-medium text-slate-700 dark:text-slate-200">
-                  Low-stock grooming products
+                  {copy.lowStockAlert}
                 </span>
                 <span
                   className={`font-bold ${
@@ -1021,7 +1306,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <UserPlusIcon className="w-5 h-5 text-amber-500" />
-              Walk-In Chair Queue
+              {copy.queueTitle}
             </h3>
             <POSWalkInQueuePanel
               companyId={companyId}
@@ -1109,9 +1394,9 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-              <p className="text-slate-500 dark:text-slate-400 font-medium">Refunds</p>
+              <p className="text-slate-500 dark:text-slate-400 font-medium">Refunds &amp; Discounts</p>
               <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-                {metrics.refundedCount} ({formatMoney(metrics.refundedAmount)})
+                {metrics.refundedCount} ref ({formatMoney(metrics.refundedAmount)}) · Disc {formatMoney(metrics.discountsPeriod ?? 0)}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
@@ -1141,6 +1426,22 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               <p className="text-xs text-slate-400">No paid service transactions in this period.</p>
             )}
           </div>
+
+          {(data.charts?.paymentMethods || []).length > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Payment Methods
+              </p>
+              {(data.charts?.paymentMethods || []).map((pm) => (
+                <div key={pm.method} className="flex items-center justify-between text-xs">
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {pm.method} ({pm.count})
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">{formatMoney(pm.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1149,13 +1450,42 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Barbers &amp; Chair Performance
+              {copy.staffSectionTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Live availability, daily shift hours, completed cuts, and realized revenue
+              {copy.staffSectionSub}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const rows = [
+                  ["Staff Name", "Role", "Completed", `Revenue (${currency})`, "Commission %", `Commission (${currency})`, `Tips (${currency})`, `Total Payout (${currency})`],
+                  ...(data.barbers || []).map((b) => [
+                    `"${b.name.replace(/"/g, '""')}"`,
+                    `"${b.jobTitle.replace(/"/g, '""')}"`,
+                    String(b.completedPeriod),
+                    String(b.revenuePeriod),
+                    String(b.commissionRate),
+                    String(b.commissionEarned),
+                    String(b.tipsPeriod),
+                    String(b.commissionEarned + b.tipsPeriod),
+                  ]),
+                ];
+                const csv = rows.map((r) => r.join(",")).join("\n");
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${effectiveSlug}-payout-sheet-${period}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 transition"
+            >
+              Export Payout Sheet ({formatMoney((metrics.totalCommissionPeriod ?? 0) + (metrics.totalTipsPeriod ?? 0))})
+            </button>
             <Link
               href={`/admin/${effectiveSlug}/staff-schedules`}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
@@ -1166,7 +1496,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               href={`/admin/${effectiveSlug}/staff-members`}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
             >
-              Manage Barbers
+              {copy.manageStaffLabel}
             </Link>
           </div>
         </div>
@@ -1175,6 +1505,8 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(data.barbers || []).map((barber) => {
               const statusInfo = BARBER_STATUS_BADGE[barber.liveStatus] || BARBER_STATUS_BADGE.AVAILABLE;
+              const statusLabel =
+                barber.liveStatus === "IN_CHAIR" ? copy.inSessionBadge : statusInfo.label;
               return (
                 <div
                   key={barber.id}
@@ -1186,13 +1518,15 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       <p className="text-xs text-slate-500 dark:text-slate-400">{barber.jobTitle}</p>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusInfo.cls}`}>
-                      {statusInfo.label}
+                      {statusLabel}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
                     <div>
                       <p className="text-[10px] text-slate-400">Today</p>
-                      <p className="font-bold text-slate-800 dark:text-slate-100">{barber.todayBookings} appts</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-100">
+                        {barber.todayBookings} appts · {barber.utilizationPct ?? 0}% util
+                      </p>
                     </div>
                     <div>
                       <p className="text-[10px] text-slate-400">Revenue</p>
@@ -1232,7 +1566,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
           </div>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            No active barbers found. Add staff members to assign chairs and schedules.
+            {copy.noStaffEmpty}
           </p>
         )}
       </section>
@@ -1245,6 +1579,11 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               { key: "services", label: "Services & Pricing", icon: SparklesIcon },
               { key: "customers", label: "Customer Insights", icon: UsersIcon },
               { key: "inventory", label: "Retail & Inventory", icon: ShoppingBagIcon },
+              {
+                key: "reviews",
+                label: `Reviews (${metrics.reviewsCount ?? 0})`,
+                icon: StarIcon,
+              },
             ].map((tab) => (
               <button
                 key={tab.key}
@@ -1267,6 +1606,8 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 ? `/admin/${effectiveSlug}/services`
                 : bottomTab === "customers"
                 ? `/admin/${effectiveSlug}/consumers`
+                : bottomTab === "reviews"
+                ? `/admin/${effectiveSlug}/reviews`
                 : `/admin/${effectiveSlug}/inventory`
             }
             className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
@@ -1291,7 +1632,14 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {(data.services || []).slice(0, 10).map((s) => (
                   <tr key={s.id}>
-                    <td className="py-2.5 pr-4 font-semibold text-slate-900 dark:text-white">{s.name}</td>
+                    <td className="py-2.5 pr-4 font-semibold text-slate-900 dark:text-white">
+                      <span>{s.name}</span>
+                      {s.category && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          {s.category}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{s.durationMinutes} min</td>
                     <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white">{formatMoney(s.price)}</td>
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{s.bookingsCount}</td>
@@ -1312,7 +1660,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 {(data.services || []).length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-6 text-center text-slate-400">
-                      No grooming services configured yet.
+                      {copy.servicesEmpty}
                     </td>
                   </tr>
                 )}
@@ -1340,7 +1688,26 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{c.phone || c.email || "—"}</td>
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{c.bookingsCount}</td>
                     <td className="py-2.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(c.totalSpent)}</td>
-                    <td className="py-2.5 pl-4 text-slate-500 dark:text-slate-400">{c.lastVisit || "—"}</td>
+                    <td className="py-2.5 pl-4 text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center gap-2">
+                        <span>{c.lastVisit || "—"}</span>
+                        {c.isOverdueRebook && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewCustomerName(c.name);
+                              setNewCustomerPhone(c.phone);
+                              setNewCustomerEmail(c.email);
+                              setShowNewModal(true);
+                            }}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 hover:bg-amber-200 transition"
+                            title={`Last visited ${c.daysSinceLastVisit} days ago — click to rebook`}
+                          >
+                            Rebook ({c.daysSinceLastVisit}d)
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 {(data.customers || []).length === 0 && (
@@ -1358,7 +1725,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
         {bottomTab === "inventory" && (
           <div className="space-y-3">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Integrated with SalesmanPro shared inventory ({metrics.retailProductsCount} total products, {metrics.lowStockCount} low-stock alerts).
+              Integrated with SalesmanPro shared inventory ({metrics.retailProductsCount} products · {metrics.outOfStockCount ?? 0} out of stock · {metrics.lowStockCount} low-stock · Est. valuation {formatMoney(metrics.inventoryValuation ?? 0)}).
             </p>
             {(data.lowStockProducts || []).length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1374,14 +1741,52 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       </p>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300">
-                      {item.quantity} left
+                      {item.quantity <= 0 ? "Out of stock" : `${item.quantity} left`}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                All retail grooming products are adequately stocked.
+                {copy.inventoryEmpty}
+              </p>
+            )}
+          </div>
+        )}
+
+        {bottomTab === "reviews" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Average rating:{" "}
+                <strong className="text-slate-900 dark:text-white">
+                  {metrics.reviewsCount ? `${metrics.averageRating} / 5.0` : "No ratings yet"}
+                </strong>{" "}
+                ({metrics.reviewsCount ?? 0} verified reviews)
+              </p>
+            </div>
+            {(data.recentReviews || []).length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(data.recentReviews || []).map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-900 dark:text-white">{rev.authorName}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-bold">
+                        ★ {rev.rating}/5
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{rev.itemName}</p>
+                    {rev.title && <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{rev.title}</p>}
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{rev.body}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                No customer reviews recorded yet. Reviews submitted on your storefront will appear here.
               </p>
             )}
           </div>
@@ -1455,18 +1860,20 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       );
                     })}
                     {(data.services || []).length === 0 && (
-                      <p className="text-[11px] text-slate-400 px-2 py-1">General Grooming</p>
+                      <p className="text-[11px] text-slate-400 px-2 py-1">
+                        {isSalonSpa ? "General Salon / Spa Treatment" : "General Grooming"}
+                      </p>
                     )}
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Barber</label>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">{copy.staffSingular}</label>
                   <select
                     value={newStaffId}
                     onChange={(e) => setNewStaffId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
-                    <option value="">Any Available Barber</option>
+                    <option value="">{copy.anyStaffOption}</option>
                     {(data.barbers || []).map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}
@@ -1475,6 +1882,27 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                   </select>
                 </div>
               </div>
+
+              {(data.resources || []).length > 0 && (
+                <div>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                    Treatment Room / Chair (Optional)
+                  </label>
+                  <select
+                    aria-label="Treatment room or chair"
+                    value={newResourceId}
+                    onChange={(e) => setNewResourceId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  >
+                    <option value="">Auto-assign / Any Available Station</option>
+                    {(data.resources || []).map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.resourceType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -1515,15 +1943,33 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={newIsWalkIn}
-                  onChange={(e) => setNewIsWalkIn(e.target.checked)}
-                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                />
-                Walk-in client
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={newIsWalkIn}
+                    onChange={(e) => setNewIsWalkIn(e.target.checked)}
+                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Walk-In Client</span>
+                </label>
+                {!newIsWalkIn && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-500 dark:text-slate-400 font-semibold">Repeat:</span>
+                    <select
+                      aria-label="Repeat frequency"
+                      value={newRecurrence}
+                      onChange={(e) => setNewRecurrence(e.target.value as any)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                    >
+                      <option value="NONE">One-time</option>
+                      <option value="WEEKLY">Weekly</option>
+                      <option value="BI_WEEKLY">Every 2 Weeks</option>
+                      <option value="MONTHLY">Monthly</option>
+                    </select>
+                  </div>
+                )}
+              </div>
 
               <div>
                 <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Notes</label>
@@ -1570,13 +2016,13 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
             </div>
             <form onSubmit={handleRescheduleSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Barber</label>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">{copy.staffSingular}</label>
                 <select
                   value={reschedStaffId}
                   onChange={(e) => setReschedStaffId(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                 >
-                  <option value="">Any Available Barber</option>
+                  <option value="">{copy.anyStaffOption}</option>
                   {(data.barbers || []).map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
@@ -1669,7 +2115,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
-                  Barber Tip ({currency})
+                  {copy.tipLabel} ({currency})
                 </label>
                 <input
                   type="number"
@@ -1707,7 +2153,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Cut Card · {cutCardBooking.customerName}
+                  {copy.notesLabel} · {cutCardBooking.customerName}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {cutCardBooking.customerPhone}
@@ -1748,15 +2194,124 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
             )}
 
             <form onSubmit={handleSaveCutNotes} className="space-y-3 text-xs">
+              {isSalonSpa && (
+                <div className="space-y-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Beauty &amp; Formula Profile
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={beautyProfileDraft.hairOrSkinType}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, hairOrSkinType: e.target.value }))
+                      }
+                      placeholder="Hair / Skin Type (e.g. 4C, Dry)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={beautyProfileDraft.allergies}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, allergies: e.target.value }))
+                      }
+                      placeholder="Allergies / Sensitivities"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={beautyProfileDraft.formulaBrand}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, formulaBrand: e.target.value }))
+                      }
+                      placeholder="Color Brand (e.g. Wella)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={beautyProfileDraft.formulaShade}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, formulaShade: e.target.value }))
+                      }
+                      placeholder="Shade / Mix (e.g. 7/1 + 8/0)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={beautyProfileDraft.developerVolume}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, developerVolume: e.target.value }))
+                      }
+                      placeholder="Developer Vol (e.g. 20 vol)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={beautyProfileDraft.processingMinutes}
+                      onChange={(e) =>
+                        setBeautyProfileDraft((p) => ({ ...p, processingMinutes: e.target.value }))
+                      }
+                      placeholder="Process mins (e.g. 35)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                    <div className="space-y-1">
+                      <input
+                        type="url"
+                        value={beautyProfileDraft.beforePhotoUrl}
+                        onChange={(e) =>
+                          setBeautyProfileDraft((p) => ({ ...p, beforePhotoUrl: e.target.value }))
+                        }
+                        placeholder="Before Photo URL"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                      />
+                      <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:underline">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadTreatmentPhoto(e.target.files?.[0], "beforePhotoUrl")}
+                        />
+                        {uploadingPhotoField === "beforePhotoUrl" ? "Uploading..." : "Upload Before Photo"}
+                      </label>
+                    </div>
+                    <div className="space-y-1">
+                      <input
+                        type="url"
+                        value={beautyProfileDraft.afterPhotoUrl}
+                        onChange={(e) =>
+                          setBeautyProfileDraft((p) => ({ ...p, afterPhotoUrl: e.target.value }))
+                        }
+                        placeholder="After Photo URL"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                      />
+                      <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:underline">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadTreatmentPhoto(e.target.files?.[0], "afterPhotoUrl")}
+                        />
+                        {uploadingPhotoField === "afterPhotoUrl" ? "Uploading..." : "Upload After Photo"}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
-                  Saved Cut / Clipper Notes
+                  {isSalonSpa ? "Saved Formula / Treatment Preferences" : "Saved Cut / Clipper Notes"}
                 </label>
                 <textarea
                   rows={3}
                   value={cutNotesDraft}
                   onChange={(e) => setCutNotesDraft(e.target.value)}
-                  placeholder="e.g. #1.5 mid-skin fade, razor line-up, beard trim with hot towel"
+                  placeholder={
+                    isSalonSpa
+                      ? "e.g. Balayage 20vol developer, sensitive scalp, lavender oil massage"
+                      : "e.g. #1.5 mid-skin fade, razor line-up, beard trim with hot towel"
+                  }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                 />
               </div>
@@ -1776,7 +2331,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                   disabled={savingCutNotes}
                   className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold disabled:opacity-50"
                 >
-                  {savingCutNotes ? "Saving..." : "Save Cut Notes"}
+                  {savingCutNotes ? "Saving..." : copy.saveNotesLabel}
                 </button>
               </div>
             </form>
@@ -1792,7 +2347,7 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                       <div>
                         <p className="font-semibold text-slate-800 dark:text-slate-200">{v.serviceName}</p>
                         <p className="text-[11px] text-slate-400">
-                          {v.date} · {v.barberName || "Any Barber"} {v.cutNotes ? `· ${v.cutNotes}` : ""}
+                          {v.date} · {v.barberName || copy.anyStaffOption} {v.cutNotes ? `· ${v.cutNotes}` : ""}
                         </p>
                       </div>
                       <span className="font-bold text-slate-700 dark:text-slate-200">{formatMoney(v.amount)}</span>
@@ -1801,6 +2356,64 @@ export default function BarbershopDashboardClient(initialProps: BarbershopDashbo
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Cancel / No-Show Confirmation Modal */}
+      {statusConfirmTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {statusConfirmTarget.nextStatus === "CANCELLED"
+                  ? "Cancel Appointment?"
+                  : "Mark as No-Show?"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setStatusConfirmTarget(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Are you sure you want to mark{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {statusConfirmTarget.booking.customerName}
+              </strong>{" "}
+              ({statusConfirmTarget.booking.serviceName} at{" "}
+              {statusConfirmTarget.booking.startTime}) as{" "}
+              <strong>
+                {statusConfirmTarget.nextStatus === "CANCELLED" ? "Cancelled" : "No-Show"}
+              </strong>
+              ? This will release the slot.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setStatusConfirmTarget(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+              >
+                Keep Booking
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { booking, nextStatus } = statusConfirmTarget;
+                  setStatusConfirmTarget(null);
+                  await handleBookingTransition(
+                    booking.id,
+                    nextStatus,
+                    nextStatus === "CANCELLED" ? "Cancelled by admin" : "Marked no-show by admin",
+                  );
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                {statusConfirmTarget.nextStatus === "CANCELLED" ? "Confirm Cancel" : "Confirm No-Show"}
+              </button>
+            </div>
           </div>
         </div>
       )}

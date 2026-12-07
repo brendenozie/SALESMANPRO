@@ -194,6 +194,7 @@ export const POST = withApiHandler(
           ? String(incoming.jobCardId)
           : null;
       let existingJobCardToSettle: any = null;
+      let existingBookingToSettle: any = null;
       if (settleJobCardId && data.companyId) {
         existingJobCardToSettle = await prisma.serviceJobCard.findFirst({
           where: { id: settleJobCardId, companyId: data.companyId },
@@ -204,7 +205,18 @@ export const POST = withApiHandler(
           },
         });
         if (!existingJobCardToSettle) {
-          return response({ success: false, error: "Job card not found for this store" }, 404);
+          existingBookingToSettle = await prisma.serviceBooking.findFirst({
+            where: { id: settleJobCardId, companyId: data.companyId },
+          });
+          if (!existingBookingToSettle) {
+            return response({ success: false, error: "Job card or booking not found for this store" }, 404);
+          }
+          if (existingBookingToSettle.paymentStatus === "COMPLETED" || existingBookingToSettle.orderId) {
+            return response(
+              { success: false, error: "This appointment has already been settled and paid." },
+              409
+            );
+          }
         }
         if (existingJobCardToSettle.stage === "COMPLETED" || existingJobCardToSettle.orderId) {
           return response(
@@ -430,6 +442,37 @@ export const POST = withApiHandler(
         } catch (settleErr: any) {
           bookingWarning = settleErr?.message || "Job card POS settlement update failed";
           console.warn("[SERVICE_ORDER_JOBCARD_SETTLE]", bookingWarning);
+        }
+      } else if (existingBookingToSettle && !result.alreadyExists && data.companyId) {
+        // Settlement Mode: link CustomerOrder to existing ServiceBooking without duplicating the appointment
+        try {
+          const existingAudit = Array.isArray(existingBookingToSettle.auditHistory)
+            ? existingBookingToSettle.auditHistory
+            : [];
+          serviceBooking = await prisma.serviceBooking.update({
+            where: { id: existingBookingToSettle.id },
+            data: {
+              orderId: result.order.id,
+              consumerId: resolvedConsumerId || existingBookingToSettle.consumerId || null,
+              paymentStatus: "COMPLETED",
+              depositPaid: true,
+              auditHistory: [
+                ...existingAudit,
+                {
+                  actorId: data.operatorId || "POS",
+                  actorRole: "STAFF",
+                  fromStatus: existingBookingToSettle.status,
+                  toStatus: existingBookingToSettle.status,
+                  orderId: result.order.id,
+                  reason: "Settled in Service POS",
+                  timestamp: new Date().toISOString(),
+                },
+              ],
+            },
+          });
+        } catch (settleErr: any) {
+          bookingWarning = settleErr?.message || "Booking POS settlement update failed";
+          console.warn("[SERVICE_ORDER_BOOKING_SETTLE]", bookingWarning);
         }
       } else if (!result.alreadyExists && data.companyId && firstItem) {
         try {

@@ -390,66 +390,7 @@ export default async function PosPage({ params, searchParams }: PageProps) {
         const serviceSummary =
           booking.items && booking.items.length > 0
             ? booking.items.map((it: any) => `${it.title}${it.quantity > 1 ? ` x${it.quantity}` : ""}`).join(" + ")
-            : booking.marketplaceListing?.name || booking.notes || "Grooming Service";
-
-        initialJobCardSettlement = {
-          jobCardId: booking.id,
-          jobNumber: booking.bookingReference || booking.id.slice(-6).toUpperCase(),
-          customerName: booking.customerName,
-          customerPhone: booking.customerPhone,
-          consumerId: booking.consumerId || null,
-          assignedStaffId: booking.assignedStaffId || null,
-          totalAmount,
-          depositPaid,
-          balanceDue,
-          alreadySettled,
-        };
-
-        if (!alreadySettled) {
-          initialProducts = [
-            {
-              id: booking.id,
-              name: `${serviceSummary} (${booking.customerName})`,
-              sellingPrice: balanceDue,
-              finalPrice: balanceDue,
-              quantity: 1,
-              isAvailable: true,
-              images: [],
-              category: "Booking Checkout",
-              description: `Appointment ${booking.bookingReference || ""} · ${booking.startTime}–${booking.endTime}`,
-              barcode: booking.bookingReference || booking.id,
-              sku: booking.bookingReference || booking.id,
-              categoryId: "booking-settlement",
-            } as any,
-            ...initialProducts,
-          ];
-        }
-      }
-    } catch (bErr) {
-      console.warn("[SERVICE_POS_BOOKING_PRELOAD]", bErr);
-    }
-  }
-
-  if (bookingId && /^[0-9a-fA-F]{24}$/.test(bookingId) && !initialJobCardSettlement) {
-    try {
-      const booking = await prisma.serviceBooking.findFirst({
-        where: { id: bookingId, companyId },
-        include: {
-          marketplaceListing: { select: { id: true, name: true } },
-          items: { select: { title: true, quantity: true, unitPrice: true } },
-        },
-      });
-      if (booking) {
-        const totalAmount = Number(booking.totalAmount || booking.basePrice || 0);
-        const depositPaid = booking.depositPaid ? Number(booking.depositAmount || 0) : 0;
-        const balanceDue = Math.max(0, totalAmount - depositPaid);
-        const alreadySettled =
-          booking.paymentStatus === "COMPLETED" || Boolean(booking.orderId) || balanceDue <= 0;
-
-        const serviceSummary =
-          booking.items && booking.items.length > 0
-            ? booking.items.map((it: any) => `${it.title}${it.quantity > 1 ? ` x${it.quantity}` : ""}`).join(" + ")
-            : booking.marketplaceListing?.name || booking.notes || "Grooming Service";
+            : booking.marketplaceListing?.name || booking.notes || "Service Appointment";
 
         initialJobCardSettlement = {
           jobCardId: booking.id,

@@ -75,6 +75,8 @@ export type CartItem = MarketListingForm & {
     quantity: number;
     subtotal: number;
     selectedOptions?: VariantOptionItem[];
+    assignedStaffId?: string;
+    assignedStaffName?: string;
 };
 
 export type Agent = {
@@ -818,7 +820,9 @@ const AdminServicePOSClient: React.FC<{
                 quantity: item.quantity,
                 price: item.finalPrice || item.price || 0,
                 subtotal: item.subtotal,
-                variants: item.selectedOptions || []
+                variants: item.selectedOptions || [],
+                assignedStaffId: item.assignedStaffId || selectedStaffId || undefined,
+                assignedStaffName: item.assignedStaffName || activeStaffName,
             }));
 
             const response = await fetch(`${apiBaseUrl}/shop/serviceOrders`, {
@@ -1563,8 +1567,33 @@ const AdminServicePOSClient: React.FC<{
                                                     <p className="font-black text-xs md:text-sm whitespace-nowrap ml-2">{currencySymbol} {item.subtotal.toFixed(2)}</p>
                                                 </div>
 
-                                                <div className="flex items-center justify-between mt-0.5">
+                                                <div className="flex items-center justify-between mt-0.5 gap-2">
                                                     <span className="text-[11px] text-gray-500 font-semibold">{currencySymbol} {(item.finalPrice || item.price || 0).toFixed(2)} each</span>
+                                                    {initialStaff.length > 0 && (
+                                                        <select
+                                                            aria-label={`Assign staff for ${item.name}`}
+                                                            value={item.assignedStaffId ?? selectedStaffId ?? ''}
+                                                            onChange={(e) => {
+                                                                const stId = e.target.value;
+                                                                const stName = initialStaff.find((s) => s.id === stId)?.name || '';
+                                                                setCart((prev) =>
+                                                                    prev.map((c) =>
+                                                                        c.cartItemId === item.cartItemId
+                                                                            ? { ...c, assignedStaffId: stId, assignedStaffName: stName }
+                                                                            : c
+                                                                    )
+                                                                );
+                                                            }}
+                                                            className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 max-w-[120px] truncate"
+                                                        >
+                                                            <option value="">Default Staff</option>
+                                                            {initialStaff.map((s) => (
+                                                                <option key={s.id} value={s.id}>
+                                                                    {s.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
                                                     <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-900 rounded-lg p-0.5">
                                                         <button onClick={() => updateQuantity(item.cartItemId, -1)} className="p-1 hover:bg-white dark:hover:bg-gray-700 rounded transition-colors text-gray-600 dark:text-gray-300">
                                                             <MinusIcon className="w-3.5 h-3.5" />

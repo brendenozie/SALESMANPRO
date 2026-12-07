@@ -120,6 +120,7 @@ interface AdminAppointmentsClientProps {
   totalPages?: number;
   totalItems?: number;
   limit?: number;
+  defaultVertical?: string;
 }
 
 export default function AdminAppointmentsClient({
@@ -130,7 +131,8 @@ export default function AdminAppointmentsClient({
   currentPage = 1,
   totalPages = 1,
   totalItems = 0,
-  limit = 10
+  limit = 10,
+  defaultVertical = "GENERAL_SERVICE",
 }: AdminAppointmentsClientProps) {
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#6366f1';
@@ -1145,6 +1147,7 @@ export default function AdminAppointmentsClient({
           staffList={staffList}
           initialDate={scheduleInitialDate}
           initialTime={scheduleInitialTime}
+          defaultVertical={defaultVertical}
           onCreated={() => router.refresh()}
         />
       )}

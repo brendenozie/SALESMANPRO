@@ -17,7 +17,10 @@
 
 import "./resolve-alias";
 import { executeScheduledPublications } from "../lib/blog/lifecycle";
-import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
+import {
+  scanAndSendUpcomingBookingReminders,
+  scanAndSendOverdueRebookingNudges,
+} from "../lib/services/bookingReminderNotifier";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
@@ -41,6 +44,7 @@ const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const AUTOMOTIVE_RETENTION_INTERVAL_MS = 24 * 60 * 60_000; // Daily 90-day service reminder sweep
+const SALON_REBOOK_NUDGE_INTERVAL_MS = 24 * 60 * 60_000; // Daily 28-45d salon/spa overdue rebooking sweep
 const LMS_INACTIVITY_NUDGE_INTERVAL_MS = 24 * 60 * 60_000; // Daily 7d/14d learner inactivity nudge sweep
 const PACKAGE_RENEWAL_CRON_HOUR_UTC = Math.max(
   0,
@@ -61,6 +65,7 @@ let lastTravelReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
+let lastSalonRebookNudgeAt = 0;
 let lastFinanceLegalReminderAt = 0;
 let lastPropertyRentAutomationAt = 0;
 let lastLmsInactivityNudgeAt = 0;
@@ -143,14 +148,31 @@ async function runTick(): Promise<void> {
       1500,
       "BookingReminders",
       async () => {
-        const report = await scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD);
-        if (report.scanned > 0 || report.sent > 0 || report.failed > 0) {
-          console.log(
-            `[CronWorker] BookingReminders (${BOOKING_REMINDER_HOURS_AHEAD}h): scanned=${report.scanned}, sent=${report.sent}, skipped=${report.skippedAlreadySent + report.skippedNoPhone}, failed=${report.failed}`
-          );
+        const [report24h, report2h] = await Promise.all([
+          scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD),
+          scanAndSendUpcomingBookingReminders(2),
+        ]);
+        for (const report of [report24h, report2h]) {
+          if (report.scanned > 0 || report.sent > 0 || report.failed > 0) {
+            console.log(
+              `[CronWorker] BookingReminders (${report.hoursAhead}h): scanned=${report.scanned}, sent=${report.sent}, skipped=${report.skippedAlreadySent + report.skippedNoPhone}, failed=${report.failed}`
+            );
+          }
         }
       }
     );
+  }
+
+  if (now - lastSalonRebookNudgeAt >= SALON_REBOOK_NUDGE_INTERVAL_MS) {
+    lastSalonRebookNudgeAt = now;
+    await runWithLock("cron:salon_rebook_nudge", 1800, "SalonRebookNudge", async () => {
+      const rebook = await scanAndSendOverdueRebookingNudges(28, 45);
+      if (rebook.sent > 0 || rebook.failed > 0) {
+        console.log(
+          `[CronWorker] SalonRebookNudge: scanned=${rebook.scanned}, sent=${rebook.sent}, skipped=${rebook.skipped}, failed=${rebook.failed}`
+        );
+      }
+    });
   }
 
   if (!isRunning) return;

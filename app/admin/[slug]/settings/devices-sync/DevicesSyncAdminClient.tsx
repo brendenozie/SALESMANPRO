@@ -11,8 +11,6 @@ import {
   NoSymbolIcon,
   AdjustmentsHorizontalIcon,
   ClockIcon,
-  SunIcon,
-  MoonIcon,
 } from '@heroicons/react/24/outline';
 
 interface RegisteredDeviceItem {
@@ -67,7 +65,6 @@ export default function DevicesSyncAdminClient({
   const [devices, setDevices] = useState<RegisteredDeviceItem[]>([]);
   const [conflicts, setConflicts] = useState<SyncConflictItem[]>([]);
   const [latestSequence, setLatestSequence] = useState(0);
-  const [darkMode, setDarkMode] = useState(true);
   const [summary, setSummary] = useState({
     totalDevices: 0,
     activeDevices: 0,
@@ -218,7 +215,7 @@ export default function DevicesSyncAdminClient({
   };
 
   return (
-    <div className={`${darkMode ? 'dark' : ''} min-h-screen font-sans select-none transition-colors duration-200`}>
+    <div className="min-h-screen font-sans select-none transition-colors duration-200">
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-4 sm:p-8 space-y-8">
         
         {/* Header */}
@@ -238,15 +235,6 @@ export default function DevicesSyncAdminClient({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Toggle Theme"
-            >
-              {darkMode ? <SunIcon className="w-4 h-4 text-amber-400" /> : <MoonIcon className="w-4 h-4 text-indigo-600" />}
-            </button>
-
             <button
               type="button"
               onClick={loadData}

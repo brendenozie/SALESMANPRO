@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -158,6 +159,16 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
     jobTitle: st.jobTitle || null,
   }));
 
+  const taxonomy = resolveVerticalTaxonomy(company as any, slug);
+  const defaultVertical =
+    taxonomy.verticalKey === "salon-spa"
+      ? "SALON_BEAUTY"
+      : taxonomy.verticalKey === "barbershop"
+      ? "BARBERSHOP"
+      : taxonomy.verticalKey === "drycleaning"
+      ? "DRYCLEANING_LAUNDRY"
+      : "GENERAL_SERVICE";
+
   return (
     <AdminAppointmentsClient
       initialData={initialData}
@@ -168,6 +179,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
       totalPages={totalPages}
       totalItems={totalItems}
       limit={parseInt(limit, 10)}
+      defaultVertical={defaultVertical}
     />
   );
 }

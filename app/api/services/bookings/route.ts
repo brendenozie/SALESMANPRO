@@ -20,6 +20,7 @@ import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
+import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -240,6 +241,7 @@ export const PATCH = withApiHandler(
       paymentMethod,
       tipAmount,
       cutNotes,
+      beautyProfile,
       dispatchStatus,
       serviceLatitude,
       serviceLongitude,
@@ -253,7 +255,7 @@ export const PATCH = withApiHandler(
 
     const isRescheduleRequest = Boolean(newDate || newStartTime || assignedStaffId !== undefined);
     const isReminderAction = action === "SEND_REMINDER";
-    const hasMetaUpdate = tipAmount !== undefined || cutNotes !== undefined;
+    const hasMetaUpdate = tipAmount !== undefined || cutNotes !== undefined || beautyProfile !== undefined;
     const ALLOWED_PAYMENT_STATUSES = new Set([
       "PENDING",
       "COMPLETED",
@@ -354,6 +356,33 @@ export const PATCH = withApiHandler(
           prevProps.cutNotes = String(cutNotes || "").trim();
           updatePayload.propertyDetails = prevProps;
         }
+        if (beautyProfile && typeof beautyProfile === "object") {
+          prevProps.beautyProfile = {
+            ...(prevProps.beautyProfile || {}),
+            hairOrSkinType: beautyProfile.hairOrSkinType ? String(beautyProfile.hairOrSkinType).trim() : undefined,
+            allergies: beautyProfile.allergies ? String(beautyProfile.allergies).trim() : undefined,
+            formulaBrand: beautyProfile.formulaBrand ? String(beautyProfile.formulaBrand).trim() : undefined,
+            formulaShade: beautyProfile.formulaShade ? String(beautyProfile.formulaShade).trim() : undefined,
+            developerVolume: beautyProfile.developerVolume ? String(beautyProfile.developerVolume).trim() : undefined,
+            processingMinutes: beautyProfile.processingMinutes ? Number(beautyProfile.processingMinutes) : undefined,
+            beforePhotoUrl: beautyProfile.beforePhotoUrl ? String(beautyProfile.beforePhotoUrl).trim() : undefined,
+            afterPhotoUrl: beautyProfile.afterPhotoUrl ? String(beautyProfile.afterPhotoUrl).trim() : undefined,
+          };
+          if (beautyProfile.formulaBrand || beautyProfile.formulaShade) {
+            const history = Array.isArray(prevProps.formulaHistory) ? [...prevProps.formulaHistory] : [];
+            history.unshift({
+              date: existing.bookingDate.toISOString().slice(0, 10),
+              serviceName: existing.marketplaceListing?.name || existing.notes || "Treatment",
+              formulaBrand: prevProps.beautyProfile.formulaBrand || "",
+              formulaShade: prevProps.beautyProfile.formulaShade || "",
+              developerVolume: prevProps.beautyProfile.developerVolume || "",
+              processingMinutes: prevProps.beautyProfile.processingMinutes || null,
+              notes: prevProps.cutNotes || "",
+            });
+            prevProps.formulaHistory = history.slice(0, 10);
+          }
+          updatePayload.propertyDetails = prevProps;
+        }
 
         if (isReminderAction) {
           let whatsappSent = false;
@@ -414,6 +443,82 @@ export const PATCH = withApiHandler(
           updatePayload.paymentStatus = normalizedPay;
           if (normalizedPay === "COMPLETED") {
             updatePayload.depositPaid = true;
+
+            // Synchronize CustomerOrder + Payment so payment method breakdowns & financial reports reconcile
+            try {
+              const serviceTotal = Number(existing.totalAmount || existing.basePrice || 0);
+              const tipVal = Math.max(0, Number(tipAmount ?? prevProps.tipAmount ?? 0) || 0);
+              const grossPaid = Math.max(0, serviceTotal + tipVal);
+              const methodNorm = String(paymentMethod || "CASH").toUpperCase();
+
+              let targetOrderId = existing.orderId;
+              if (!targetOrderId) {
+                const createdOrder = await prisma.customerOrder.create({
+                  data: {
+                    companyId,
+                    consumerId: existing.consumerId || null,
+                    name: existing.customerName,
+                    email: existing.customerEmail || null,
+                    phone: existing.customerPhone,
+                    orderType: "SERVICE",
+                    channel: (existing.channel as any) || "POS",
+                    paymentStatus: "COMPLETED",
+                    paymentMethod: (["MPESA", "CASH", "CARD", "BANK_TRANSFER", "PAYSTACK", "STRIPE", "PAYPAL"].includes(methodNorm)
+                      ? methodNorm
+                      : "CASH") as any,
+                    totalPrice: serviceTotal,
+                    totalFinalPrice: grossPaid,
+                    status: "COMPLETED",
+                    notes: `Appointment ${existing.bookingReference || existing.id.slice(-6)}`,
+                    items: existing.marketplaceListingId
+                      ? {
+                          create: [
+                            {
+                              marketplaceListingId: existing.marketplaceListingId,
+                              companyId,
+                              quantity: 1,
+                              price: serviceTotal,
+                              totalPrice: serviceTotal,
+                              name: existing.marketplaceListing?.name || "Service Appointment",
+                            },
+                          ],
+                        }
+                      : undefined,
+                  } as any,
+                });
+                targetOrderId = createdOrder.id;
+                updatePayload.orderId = targetOrderId;
+              } else {
+                await prisma.customerOrder.update({
+                  where: { id: targetOrderId },
+                  data: {
+                    paymentStatus: "COMPLETED",
+                    paymentMethod: (["MPESA", "CASH", "CARD", "BANK_TRANSFER", "PAYSTACK", "STRIPE", "PAYPAL"].includes(methodNorm)
+                      ? methodNorm
+                      : "CASH") as any,
+                  },
+                });
+              }
+
+              await syncAuthoritativePayment({
+                orderId: targetOrderId,
+                companyId,
+                transactionId: `BK-${existing.id}-${Date.now()}`,
+                amount: grossPaid,
+                provider: methodNorm,
+                channel: (existing.channel as any) || "POS",
+                status: "COMPLETED",
+                paidAt: new Date(),
+                metadata: {
+                  bookingId: existing.id,
+                  bookingReference: existing.bookingReference,
+                  tipAmount: tipVal,
+                  source: "ADMIN_BOOKING_PAYMENT",
+                },
+              });
+            } catch (syncErr) {
+              console.warn("[BOOKING_PAYMENT_SYNC_WARN]", syncErr);
+            }
           }
           prevHistory.push({
             actorId: context.user?.id || "STAFF",

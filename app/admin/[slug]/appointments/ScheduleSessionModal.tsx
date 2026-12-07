@@ -23,6 +23,7 @@ interface ScheduleSessionModalProps {
   staffList: StaffOption[];
   initialDate?: string;
   initialTime?: string;
+  defaultVertical?: string;
   onCreated: () => void;
 }
 
@@ -34,6 +35,7 @@ export default function ScheduleSessionModal({
   staffList,
   initialDate,
   initialTime,
+  defaultVertical = "GENERAL_SERVICE",
   onCreated,
 }: ScheduleSessionModalProps) {
   const [customerName, setCustomerName] = useState("");
@@ -80,7 +82,7 @@ export default function ScheduleSessionModal({
           basePrice: selectedService?.price ?? undefined,
           totalAmount: selectedService?.price ?? undefined,
           notes: notes.trim() || undefined,
-          vertical: "CONSULTANCY",
+          vertical: defaultVertical,
           channel: "ADMIN",
         }),
       });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   XMarkIcon as X,
   ShieldCheckIcon as ShieldCheck,
@@ -49,7 +49,33 @@ export default function StaffAccessDrawer({
   const [revokedPermissions, setRevokedPermissions] = useState<string[]>(
     Array.isArray(staff.revokedPermissions) ? staff.revokedPermissions : [],
   );
+  const [qualifiedServiceIds, setQualifiedServiceIds] = useState<string[]>(
+    Array.isArray(staff.staffProfile?.permissions?.qualifiedServiceIds)
+      ? staff.staffProfile.permissions.qualifiedServiceIds
+      : [],
+  );
+  const [companyServices, setCompanyServices] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!companyId) return;
+    fetch(`/api/admin/pos-marketplace-listings?companyId=${encodeURIComponent(companyId)}&itemType=SERVICE&limit=100`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        const rows = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.listings)
+          ? json.listings
+          : [];
+        setCompanyServices(rows.map((s: any) => ({ id: s.id, name: s.name || "Service" })));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Read-only Staff Access Simulator state
@@ -116,6 +142,7 @@ export default function StaffAccessDrawer({
           assignedLocationIds,
           grantedPermissions,
           revokedPermissions,
+          qualifiedServiceIds,
           ...extraPayload,
         }),
       });
@@ -267,6 +294,49 @@ export default function StaffAccessDrawer({
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Service Qualifications (Skill Matrix) */}
+          {companyServices.length > 0 && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Service Qualifications (Skill Matrix)
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {qualifiedServiceIds.length === 0
+                    ? "All services (Generalist)"
+                    : `${qualifiedServiceIds.length} qualified`}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
+                {companyServices.map((svc) => {
+                  const checked = qualifiedServiceIds.includes(svc.id);
+                  return (
+                    <label
+                      key={svc.id}
+                      className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer ${
+                        checked
+                          ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700 font-semibold"
+                          : "border-slate-200 dark:border-slate-800"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setQualifiedServiceIds((prev) =>
+                            checked ? prev.filter((id) => id !== svc.id) : [...prev, svc.id],
+                          )
+                        }
+                        className="rounded text-emerald-600"
+                      />
+                      <span className="truncate">{svc.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           )}
 

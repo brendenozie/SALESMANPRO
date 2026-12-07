@@ -256,6 +256,16 @@ async function updateStaff(req: Request, context: any) {
     if (revokedPermissions !== undefined) staffUpdate.revokedPermissions = revokedPermissions;
     if (body.posRole !== undefined) staffUpdate.posRole = body.posRole;
     if (body.isPosActive !== undefined) staffUpdate.isPosActive = body.isPosActive;
+    if (Array.isArray(body.qualifiedServiceIds)) {
+      const prevPerms =
+        existingStaff.permissions && typeof existingStaff.permissions === "object"
+          ? { ...(existingStaff.permissions as Record<string, any>) }
+          : {};
+      prevPerms.qualifiedServiceIds = body.qualifiedServiceIds.filter(
+        (id: any) => typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id),
+      );
+      staffUpdate.permissions = prevPerms;
+    }
 
     if (body.suspend === true) {
       staffUpdate.suspendedAt = new Date();

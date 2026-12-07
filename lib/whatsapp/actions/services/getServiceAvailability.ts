@@ -19,20 +19,36 @@ import { z } from "zod";
 type GetServiceAvailabilityArgs = z.infer<typeof getServiceAvailabilityActionSchema>["arguments"];
 
 export async function getServiceAvailability(
-  args: GetServiceAvailabilityArgs,
+  args: GetServiceAvailabilityArgs & { staffId?: string; staffName?: string },
   context: WhatsAppActionContext,
 ): Promise<WhatsAppActionResult> {
   const targetDateStr = args.date || new Date().toISOString().split("T")[0];
+  let resolvedStaffId = args.staffId;
+  if (!resolvedStaffId && args.staffName) {
+    const matched = await prisma.staffProfile.findFirst({
+      where: {
+        companyId: context.companyId,
+        employmentStatus: "ACTIVE",
+        user: { name: { contains: args.staffName, mode: "insensitive" } },
+      },
+      select: { id: true },
+    });
+    if (matched) resolvedStaffId = matched.id;
+  }
 
   // Call authoritative availability engine
   const availability = await calculateServiceAvailability({
     companyId: context.companyId,
     serviceId: args.serviceId,
+    staffId: resolvedStaffId,
     date: targetDateStr,
     durationMinutes: 30,
   });
 
   const availableSlots = availability.slots.filter((s) => s.available).map((s) => s.startTime);
+  const staffSummary = availability.staffMembers.length > 0
+    ? `\n*Available Specialists:* ${availability.staffMembers.map((s) => s.name).join(", ")}`
+    : "";
   const targetDate = new Date(targetDateStr);
   const dateString = isNaN(targetDate.getTime())
     ? targetDateStr
@@ -44,7 +60,7 @@ export async function getServiceAvailability(
       });
 
   const formattedMessage = availableSlots.length > 0
-    ? `🕒 *Available Times for ${dateString}:*\n\n${availableSlots.slice(0, 8).map((s) => `• ${s}`).join("\n")}\n\nReply with your preferred time slot to book!`
+    ? `🕒 *Available Times for ${dateString}:*${staffSummary}\n\n${availableSlots.slice(0, 8).map((s) => `• ${s}`).join("\n")}\n\nReply with your preferred time slot to book!`
     : `⚠️ *No slots currently available for ${dateString}.*\nPlease reply with another date (e.g. tomorrow).`;
 
   return {
@@ -59,12 +75,25 @@ export async function getServiceAvailability(
 }
 
 export async function bookService(
-  args: { serviceId?: string; listingId?: string; date: string; timeSlot: string; notes?: string },
+  args: { serviceId?: string; listingId?: string; staffId?: string; staffName?: string; date: string; timeSlot: string; notes?: string },
   context: WhatsAppActionContext,
 ): Promise<WhatsAppActionResult> {
   const [hour, minute] = args.timeSlot.split(":").map(Number);
   const appointmentDate = new Date(args.date);
   appointmentDate.setHours(hour ?? 9, minute ?? 0, 0, 0);
+
+  let resolvedStaffId = args.staffId;
+  if (!resolvedStaffId && args.staffName) {
+    const matched = await prisma.staffProfile.findFirst({
+      where: {
+        companyId: context.companyId,
+        employmentStatus: "ACTIVE",
+        user: { name: { contains: args.staffName, mode: "insensitive" } },
+      },
+      select: { id: true },
+    });
+    if (matched) resolvedStaffId = matched.id;
+  }
 
   const idempotencyKey = `wa-${context.conversationId || context.waId}-${args.date}-${args.timeSlot}`;
 
@@ -72,6 +101,7 @@ export async function bookService(
     const { booking: newBooking, alreadyExists } = await createAuthoritativeServiceBooking({
       companyId: context.companyId,
       marketplaceListingId: args.listingId || args.serviceId || null,
+      assignedStaffId: resolvedStaffId || null,
       customerName: context.customerName ?? "WhatsApp Client",
       customerPhone: context.phoneNumber,
       bookingDate: args.date,

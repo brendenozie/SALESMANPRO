@@ -255,14 +255,33 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     }
   }
 
-  // Validate assignedStaffId belongs to company if provided
+  // Validate assignedStaffId belongs to company & is qualified for the requested service
   if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
     const staff = await prisma.staffProfile.findFirst({
       where: { id: assignedStaffId, companyId, employmentStatus: "ACTIVE" },
-      select: { id: true },
+      select: { id: true, permissions: true },
     });
     if (!staff) {
       throw new Error("Assigned staff member is not active in this company");
+    }
+    if (marketplaceListingId && staff.permissions && typeof staff.permissions === "object") {
+      const qualified = (staff.permissions as any).qualifiedServiceIds;
+      if (Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(marketplaceListingId)) {
+        throw new SlotConflictError("Selected staff member is not qualified for this service.");
+      }
+    }
+  }
+
+  // Enforce no-show deposit protection for repeat no-show storefront clients
+  let effectiveDepositRequired = Boolean(depositRequired);
+  if (!effectiveDepositRequired && !isWalkIn && !depositPaid && customerPhone && channel !== "ADMIN" && channel !== "POS") {
+    const priorNoShows = await prisma.serviceBooking
+      .count({
+        where: { companyId, customerPhone, status: "NO_SHOW" },
+      })
+      .catch(() => 0);
+    if (priorNoShows >= 1) {
+      effectiveDepositRequired = true;
     }
   }
 
@@ -276,7 +295,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     const policies = (company?.serviceBookingPolicies as any) || {};
     if (policies.confirmationMode === "MANUAL" && !isWalkIn) {
       targetStatus = "PENDING_APPROVAL";
-    } else if (depositRequired && !depositPaid) {
+    } else if (effectiveDepositRequired && !depositPaid) {
       targetStatus = "AWAITING_DEPOSIT";
     } else {
       targetStatus = "CONFIRMED";
@@ -643,10 +662,60 @@ export async function transitionServiceBookingStatus(params: {
     where: { id: existing.id },
     data: updateData,
     include: {
-      marketplaceListing: { select: { id: true, name: true } },
+      marketplaceListing: { select: { id: true, name: true, categoryAttributes: true } },
       assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
     },
   });
+
+  // Backbar / consumable auto-deduction when treatment is completed (idempotent)
+  if (
+    toStatus === "COMPLETED" &&
+    !prevHistory.some((h: any) => h?.reason === "BACKBAR_DEDUCTED")
+  ) {
+    try {
+      const props =
+        existing.propertyDetails && typeof existing.propertyDetails === "object"
+          ? (existing.propertyDetails as Record<string, any>)
+          : {};
+      const listingAttrs =
+        updated.marketplaceListing?.categoryAttributes &&
+        typeof updated.marketplaceListing.categoryAttributes === "object"
+          ? (updated.marketplaceListing.categoryAttributes as Record<string, any>)
+          : {};
+      const consumables: Array<{ productId: string; quantity: number }> = [
+        ...(Array.isArray(props.backbarConsumables) ? props.backbarConsumables : []),
+        ...(Array.isArray(listingAttrs.backbarConsumables) ? listingAttrs.backbarConsumables : []),
+      ].filter((c) => c?.productId && Number(c.quantity) > 0);
+
+      if (consumables.length > 0) {
+        for (const item of consumables) {
+          await prisma.inventoryItem.updateMany({
+            where: { companyId, productId: item.productId, quantity: { gte: Number(item.quantity) } },
+            data: { quantity: { decrement: Number(item.quantity) } },
+          });
+        }
+        await prisma.serviceBooking.update({
+          where: { id: existing.id },
+          data: {
+            auditHistory: [
+              ...((updated.auditHistory as any[]) || []),
+              {
+                actorId: "SYSTEM",
+                actorRole: "SYSTEM",
+                fromStatus: toStatus,
+                toStatus,
+                reason: "BACKBAR_DEDUCTED",
+                consumablesCount: consumables.length,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          },
+        });
+      }
+    } catch (backbarErr) {
+      console.warn("[BACKBAR_AUTO_DEDUCT_WARN]", backbarErr);
+    }
+  }
 
   // Notify staff / consumer
   NotificationService.publishEvent({

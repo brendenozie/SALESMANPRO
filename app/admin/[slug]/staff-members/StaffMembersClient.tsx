@@ -7,8 +7,6 @@ import {
   BriefcaseIcon, 
   EnvelopeIcon, 
   EllipsisHorizontalIcon,
-  SunIcon,
-  MoonIcon,
   InboxIcon,
   BuildingOfficeIcon,
   KeyIcon,
@@ -66,20 +64,9 @@ const StaffMembersClient = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [managingStaff, setManagingStaff] = useState<StaffMember | null>(null);
-  const [darkMode, setDarkMode] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  // Sync structural theme wrappers with system DOM
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   const handleCopyCode = (id: string, code: string) => {
     navigator.clipboard.writeText(code);
@@ -160,14 +147,6 @@ const StaffMembersClient = ({
               Identity & Directory Operations
             </span>
           </div>
-          
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-blue-500 transition-all shadow-sm"
-            aria-label="Toggle structural dark/light layouts"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button>
         </div>
 
         {/* Header Action Section */}

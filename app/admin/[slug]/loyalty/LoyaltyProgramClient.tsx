@@ -13,8 +13,6 @@ import {
   SparklesIcon,
   BoltIcon,
   StarIcon,
-  SunIcon,
-  MoonIcon,
 } from "@heroicons/react/24/outline";
 
 interface LoyaltyProgram {
@@ -67,7 +65,6 @@ export default function LoyaltyProgramClient({ companyId, slug }: { companyId: s
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<LoyaltyProgram>(DEFAULTS);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [darkMode, setDarkMode] = useState(true);
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -126,7 +123,7 @@ export default function LoyaltyProgramClient({ companyId, slug }: { companyId: s
   }
 
   return (
-    <div className={`${darkMode ? "dark" : ""} min-h-screen font-sans select-none transition-colors duration-200`}>
+    <div className="min-h-screen font-sans select-none transition-colors duration-200">
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-4 sm:p-6 lg:p-8">
         
         {/* Toast Notification */}
@@ -156,15 +153,6 @@ export default function LoyaltyProgramClient({ companyId, slug }: { companyId: s
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Toggle Theme"
-            >
-              {darkMode ? <SunIcon className="w-4 h-4 text-amber-400" /> : <MoonIcon className="w-4 h-4 text-indigo-600" />}
-            </button>
-
             <button
               onClick={startEdit}
               className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white font-semibold text-sm transition-all shadow-lg shadow-violet-600/25 flex-1 sm:flex-none"

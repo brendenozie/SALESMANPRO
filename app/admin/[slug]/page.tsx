@@ -756,6 +756,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         companyName: company?.name || undefined,
         variant: company?.variant || undefined,
         category: company?.category || undefined,
+        verticalKey: taxonomy.verticalKey,
         isCommoditiesMode: taxonomy.isCommoditiesDesk,
         isLastMileDelivery: taxonomy.isLastMileDelivery,
       };

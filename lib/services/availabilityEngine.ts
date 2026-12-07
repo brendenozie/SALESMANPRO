@@ -197,6 +197,7 @@ export async function calculateServiceAvailability({
         id: true,
         userId: true,
         jobTitle: true,
+        permissions: true,
         user: { select: { name: true } }, // Never select PII like email/phone here
       },
     }),
@@ -265,7 +266,16 @@ export async function calculateServiceAvailability({
     ...approvedLeaves.map((l) => l.userId),
     ...approvedLeaveRequests.map((l) => l.userId),
   ]);
-  const activeBookableStaff = staffMembers.filter((s) => !s.userId || !leaveUserIds.has(s.userId));
+  const activeBookableStaff = staffMembers.filter((s: any) => {
+    if (s.userId && leaveUserIds.has(s.userId)) return false;
+    if (serviceId && s.permissions && typeof s.permissions === "object") {
+      const qualified = (s.permissions as any).qualifiedServiceIds;
+      if (Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(serviceId)) {
+        return false;
+      }
+    }
+    return true;
+  });
 
   const staffList = activeBookableStaff.map((s) => ({
     id: s.id,

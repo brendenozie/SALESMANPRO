@@ -10707,6 +10707,24 @@ export const getCategoryMenus = (
       ],
     },
     {
+      label: "Retail & Inventory",
+      href: `/admin/${adminSlug}/inventory`,
+      icon: CubeIcon,
+      minTier: "Ghuba Basic",
+    },
+    {
+      label: "Promotions & Discounts",
+      href: `/admin/${adminSlug}/promotions`,
+      icon: TagIcon,
+      minTier: "Ghuba Basic",
+    },
+    {
+      label: "Customer Reviews",
+      href: `/admin/${adminSlug}/reviews`,
+      icon: StarIcon,
+      minTier: "Ghuba Starter",
+    },
+    {
       label: "Website Builder",
       href: `/admin/${adminSlug}/website-builder`,
       icon: GlobeAltIcon,
@@ -10806,9 +10824,10 @@ export const getCategoryMenus = (
       ],
     },
     {
-      label: "Packages & Bundles",
-      href: `/admin/${adminSlug}/packages`,
-      icon: CubeIcon,
+      label: "Reports & Analytics",
+      href: `/admin/${adminSlug}/revenuereport`,
+      icon: ChartBarIcon,
+      minTier: "Ghuba Growth",
     },
     {
       label: "Notifications",
