@@ -58,7 +58,18 @@ type TabKey =
   | "diagnostics";
 
 export default function ObservabilityPortalClient() {
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab") as TabKey | null;
+      const validTabs: TabKey[] = [
+        "overview", "traffic", "performance", "slow-requests", "servers",
+        "database", "workers", "errors", "auth", "payments", "storage",
+        "dependencies", "alerts", "diagnostics",
+      ];
+      if (tabParam && validTabs.includes(tabParam)) return tabParam;
+    }
+    return "overview";
+  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(15);

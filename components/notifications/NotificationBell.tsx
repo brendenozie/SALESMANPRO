@@ -15,6 +15,7 @@ import {
   SpeakerXMarkIcon,
 } from "@heroicons/react/24/outline";
 import { ClientNotificationBridge } from "@/lib/notifications/clientBridge";
+import { resolveNotificationActionUrl } from "@/lib/notifications/resolveActionUrl";
 
 export interface NotificationItem {
   id: string;
@@ -153,7 +154,7 @@ export default function NotificationBell({
               title: notif.title,
               message: notif.message,
               severity: notif.severity,
-              actionUrl: notif.actionUrl || undefined,
+              actionUrl: resolveNotificationActionUrl(notif.actionUrl) || undefined,
               eventType: notif.eventType || undefined,
             });
 
@@ -294,8 +295,9 @@ export default function NotificationBell({
       // Ignore
     }
 
-    if (actionUrl) {
-      window.location.href = actionUrl;
+    const resolvedUrl = resolveNotificationActionUrl(actionUrl);
+    if (resolvedUrl) {
+      window.location.href = resolvedUrl;
     }
   };
 

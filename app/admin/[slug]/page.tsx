@@ -45,7 +45,6 @@ import PropertyManagementDashboardClient from '@/components/admin/PropertyManage
 import DrycleaningDashboardClient from '@/components/admin/DrycleaningDashboardClient';
 import SecurityDashboardClient from '@/components/admin/SecurityDashboardClient';
 import AurumCommoditiesDashboardClient from '@/components/admin/AurumCommoditiesDashboardClient';
-import Automotive2DashboardClient from '@/components/admin/Automotive2DashboardClient';
 import AutomotiveStoreDashboardClient from '@/components/admin/AutomotiveStoreDashboardClient';
 import PublicSpeakingDashboardClient from '@/components/admin/PublicSpeakingDashboardClient';
 import ExecutiveCoachDashboardClient from '@/components/admin/ExecutiveCoachDashboardClient';
@@ -65,7 +64,6 @@ import {
   getDrycleaningDashboardData,
   getSecurityServicesDashboardData,
   getAurumCommoditiesDashboardData,
-  getAutomotive2DashboardData,
   getAutomotiveStoreDashboardData,
   getPublicSpeakingDashboardData,
   getExecutiveCoachingDashboardData,
@@ -180,8 +178,8 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'company portfolio': CompanyPortfolioDashboardClient,
   'public speaking': PublicSpeakingDashboardClient,
   'automotive store': AutomotiveStoreDashboardClient,
-  'automotive-2': Automotive2DashboardClient,
-  'car dealership 2': Automotive2DashboardClient,
+  'automotive-2': AutomotiveDashboardClient,
+  'car dealership 2': AutomotiveDashboardClient,
   'executive coach': ExecutiveCoachDashboardClient,
   'school': PrincipalDashboard,
   'schools': PrincipalDashboard,
@@ -724,7 +722,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       'media-entertainment': MediaDashboardClient,
       'finance-legal': FinanceDashboardClient,
       'automotive': AutomotiveDashboardClient,
-      'automotive-2': Automotive2DashboardClient,
+      'automotive-2': AutomotiveDashboardClient,
       'automotive-store': AutomotiveStoreDashboardClient,
       'travel-tourism': TravelDashboardClient,
       'fitness-wellness': FitnessDashboardClient,
@@ -910,7 +908,6 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [DrycleaningDashboardClient, () => getDrycleaningDashboardData(companyId)],
         [SecurityDashboardClient, () => getSecurityServicesDashboardData(companyId)],
         [AurumCommoditiesDashboardClient, () => getAurumCommoditiesDashboardData(companyId)],
-        [Automotive2DashboardClient, () => getAutomotive2DashboardData(companyId)],
         [AutomotiveStoreDashboardClient, () => getAutomotiveStoreDashboardData(companyId)],
         [PublicSpeakingDashboardClient, () => getPublicSpeakingDashboardData(companyId)],
         [ExecutiveCoachDashboardClient, () => getExecutiveCoachingDashboardData(companyId)],

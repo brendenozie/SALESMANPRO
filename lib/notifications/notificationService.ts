@@ -18,6 +18,7 @@ import { enqueueNotificationJob, NotificationJobData } from "./queue/notificatio
 import { EmailChannelAdapter } from "./channels/emailChannel";
 import { PushChannelAdapter } from "./channels/pushChannel";
 import { WhatsAppChannelAdapter } from "./channels/whatsappChannel";
+import { resolveNotificationActionUrl } from "./resolveActionUrl";
 import { getRedisClient, isRedisAvailable } from "@/lib/redis";
 
 export class NotificationService {
@@ -80,7 +81,23 @@ export class NotificationService {
         channels.push("EMAIL");
       }
 
-      // 5. Persist canonical Notification record
+      // 5. Resolve actionUrl with company slug if applicable before persisting
+      let resolvedActionUrl = event.actionUrl || undefined;
+      if (resolvedActionUrl) {
+        let companySlug: string | null = null;
+        if (event.companyId && resolvedActionUrl.startsWith("/admin/")) {
+          try {
+            const comp = await (prisma as any).company.findUnique({
+              where: { id: event.companyId },
+              select: { slug: true },
+            });
+            companySlug = comp?.slug || null;
+          } catch {}
+        }
+        resolvedActionUrl = resolveNotificationActionUrl(resolvedActionUrl, companySlug) || resolvedActionUrl;
+      }
+
+      // 6. Persist canonical Notification record
       const notification = await (prisma as any).notification.create({
         data: {
           title: event.title,
@@ -89,7 +106,7 @@ export class NotificationService {
           storeId: event.storeId || undefined,
           eventType: event.eventType,
           severity: event.severity || "INFO",
-          actionUrl: event.actionUrl || undefined,
+          actionUrl: resolvedActionUrl,
           resourceType: event.resourceType || undefined,
           resourceId: event.resourceId || undefined,
           idempotencyKey: event.idempotencyKey || undefined,

@@ -95,7 +95,10 @@ self.addEventListener("fetch", (event) => {
           .then((response) => {
             if (response && response.status === 200) {
               const copy = response.clone();
-              caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
+              caches
+                .open(STATIC_CACHE)
+                .then((c) => c.put(request, copy).catch(() => {}))
+                .catch(() => {});
             }
             return response;
           })
@@ -119,10 +122,13 @@ self.addEventListener("fetch", (event) => {
           if (response && response.status === 200) {
             const clone1 = response.clone();
             const clone2 = response.clone();
-            caches.open(RSC_CACHE).then((c) => {
-              c.put(request, clone1);
-              c.put(normalizedKey, clone2);
-            });
+            caches
+              .open(RSC_CACHE)
+              .then((c) => {
+                c.put(request, clone1).catch(() => {});
+                c.put(normalizedKey, clone2).catch(() => {});
+              })
+              .catch(() => {});
           }
           return response;
         })
@@ -162,10 +168,13 @@ self.addEventListener("fetch", (event) => {
           ) {
             const clone1 = response.clone();
             const clone2 = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => {
-              cache.put(request, clone1);
-              cache.put(normalizedKey, clone2);
-            });
+            caches
+              .open(SHELL_CACHE)
+              .then((cache) => {
+                cache.put(request, clone1).catch(() => {});
+                cache.put(normalizedKey, clone2).catch(() => {});
+              })
+              .catch(() => {});
           }
           return response;
         })

@@ -192,7 +192,7 @@ export async function evaluateAlertRules(snapshot: MetricSnapshotForAlerts): Pro
             message: `${rule.description || rule.name}. Current value: ${metricValue} (Threshold: ${rule.threshold}). Immediate inspection advised.`,
             eventType: "OBSERVABILITY_ALERT",
             severity: rule.severity === "CRITICAL" ? "CRITICAL" : "WARNING",
-            actionUrl: `/admin/observability/alerts?alertId=${rule.id}`,
+            actionUrl: `/super-admin/observability?tab=alerts&alertId=${rule.id}`,
             resourceType: "alert",
             resourceId: rule.id,
             recipientPolicy: {

@@ -20,7 +20,12 @@ export const POST = withApiHandler(
       const result = await prisma.$transaction(async (tx) => {
         const sub = await tx.subscriptionCompany.findUnique({
           where: { id: subscriptionId },
-          include: { payments: { where: { status: "PENDING" } } },
+          include: {
+            payments: {
+              where: { status: { in: ["PENDING", "AWAITING_CONFIRMATION"] } },
+              orderBy: { createdAt: "desc" },
+            },
+          },
         });
 
         if (!sub) throw new Error("NOT_FOUND");

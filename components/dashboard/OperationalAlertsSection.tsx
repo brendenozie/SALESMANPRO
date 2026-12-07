@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { resolveNotificationActionUrl } from "@/lib/notifications/resolveActionUrl";
 import {
   ExclamationTriangleIcon,
   ShieldCheckIcon,
@@ -146,7 +147,7 @@ export default function OperationalAlertsSection({
 
               <div className="mt-4 pt-2.5 border-t border-slate-200/50 dark:border-slate-800 flex justify-end">
                 <Link
-                  href={alert.actionUrl}
+                  href={resolveNotificationActionUrl(alert.actionUrl) || alert.actionUrl}
                   className="text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 inline-flex items-center gap-1 transition-colors"
                 >
                   <span>Resolve in Module</span>

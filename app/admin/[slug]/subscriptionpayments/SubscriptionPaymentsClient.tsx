@@ -8,6 +8,14 @@ import {
 import React, { useState, useMemo } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 
+function getApiErrorMessage(result: any, fallback: string): string {
+  if (!result) return fallback;
+  if (typeof result.error === "string" && result.error.trim()) return result.error;
+  if (typeof result.error?.message === "string" && result.error.message.trim()) return result.error.message;
+  if (typeof result.message === "string" && result.message.trim()) return result.message;
+  return fallback;
+}
+
 export default function SubscriptionPaymentsClient({ paymentsData }: { paymentsData: any[] }) {
   const [subscriptions, setSubscriptions] = useState(paymentsData);
   const [searchTerm, setSearchTerm] = useState('');
@@ -52,16 +60,28 @@ export default function SubscriptionPaymentsClient({ paymentsData }: { paymentsD
     try {
       const res = await fetch(`/api/admin/subscriptions-payments/${subId}/approve`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
       });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "Failed to approve");
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok || result?.success === false) {
+        throw new Error(getApiErrorMessage(result, "Failed to approve subscription"));
+      }
 
       setSubscriptions(prev => prev.map(s => 
-        s.id === subId ? { ...s, status: "ACTIVE" } : s
+        s.id === subId
+          ? {
+              ...s,
+              status: "ACTIVE",
+              payments: Array.isArray(s.payments)
+                ? s.payments.map((p: any, idx: number) => idx === 0 ? { ...p, status: "SUCCESS" } : p)
+                : s.payments,
+            }
+          : s
       ));
       toast.success("Subscription Active!", { id: toastId });
     } catch (err: any) {
-      toast.error(err.message, { id: toastId });
+      toast.error(err?.message || "Failed to approve subscription", { id: toastId });
     }
   };
 
@@ -78,15 +98,17 @@ const handleReject = async (subId: string) => {
       body: JSON.stringify({ reason }),
     });
 
-    const result = await res.json();
-    if (!res.ok) throw new Error(result.error || "Failed to reject");
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || result?.success === false) {
+      throw new Error(getApiErrorMessage(result, "Failed to reject"));
+    }
 
     setSubscriptions(prev => prev.map(s => 
       s.id === subId ? { ...s, status: "CANCELLED" } : s
     ));
     toast.success("Transaction Rejected", { id: toastId });
   } catch (err: any) {
-    toast.error(err.message, { id: toastId });
+    toast.error(err?.message || "Failed to reject", { id: toastId });
   }
 };
 
@@ -95,14 +117,16 @@ const handleSendWhatsAppReminder = async (subId: string) => {
   try {
     const res = await fetch(`/api/admin/subscriptions-payments/${subId}/whatsapp-reminder`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
     if (!res.ok || !result.success) {
-      throw new Error(result.error || "Failed to send reminder");
+      throw new Error(getApiErrorMessage(result, "Failed to send reminder"));
     }
     toast.success(result.message || "WhatsApp reminder sent!", { id: toastId });
   } catch (err: any) {
-    toast.error(err.message, { id: toastId });
+    toast.error(err?.message || "Failed to send reminder", { id: toastId });
   }
 };
 
@@ -111,14 +135,16 @@ const handleTriggerAllReminders = async () => {
   try {
     const res = await fetch(`/api/cron/subscriptions/reminders?days=3`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
     if (!res.ok || !result.success) {
-      throw new Error(result.error || "Failed to scan reminders");
+      throw new Error(getApiErrorMessage(result, "Failed to scan reminders"));
     }
     toast.success(result.message || "Scanned & dispatched reminders", { id: toastId });
   } catch (err: any) {
-    toast.error(err.message, { id: toastId });
+    toast.error(err?.message || "Failed to scan reminders", { id: toastId });
   }
 };
 
@@ -126,7 +152,6 @@ const handleTriggerAllReminders = async () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-4 md:p-8">
-      <Toaster position="top-center" />
 
       {/* --- KPI Cards --- */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
@@ -237,7 +262,7 @@ const handleTriggerAllReminders = async () => {
                 </td>
                 {/* // 2. Update the Action Column in your Table */}
                 <td className="px-8 py-6 text-right">
-                  {sub.status === "AWAITING_CONFIRMATION" ? (
+                  {sub.status === "AWAITING_CONFIRMATION" || sub.status === "PENDING" ? (
                     <div className="flex justify-end gap-2">
                       <button 
                         onClick={() => handleApprove(sub.id)}

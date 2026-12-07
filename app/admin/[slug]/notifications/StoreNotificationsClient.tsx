@@ -15,6 +15,7 @@ import {
   MagnifyingGlassIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
+import { resolveNotificationActionUrl } from "@/lib/notifications/resolveActionUrl";
 
 interface StoreNotificationsClientProps {
   company: {
@@ -113,8 +114,9 @@ export default function StoreNotificationsClient({ company }: StoreNotifications
     } catch {
       // Ignore
     }
-    if (actionUrl) {
-      window.location.href = actionUrl;
+    const resolvedUrl = resolveNotificationActionUrl(actionUrl, company?.slug);
+    if (resolvedUrl) {
+      window.location.href = resolvedUrl;
     }
   };
 
@@ -399,7 +401,7 @@ export default function StoreNotificationsClient({ company }: StoreNotifications
                         )}
                         {notif.actionUrl && (
                           <a
-                            href={notif.actionUrl}
+                            href={resolveNotificationActionUrl(notif.actionUrl, company?.slug) || notif.actionUrl}
                             className="px-2.5 py-1 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-colors"
                           >
                             View
