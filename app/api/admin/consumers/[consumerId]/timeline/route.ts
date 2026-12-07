@@ -5,7 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 export const GET = withApiHandler(
   async (_req, context) => {
     const companyId = context.companyId;
-    const consumerId = context.params?.id as string;
+    const consumerId = context.params?.consumerId as string;
 
     if (!companyId) {
       return formatResponse(false, null, "Authorized companyId required", 403);
