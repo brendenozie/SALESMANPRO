@@ -173,7 +173,7 @@ export const PUT = withApiHandler(
         isDiscounted: data.isDiscounted ?? newDiscount > 0,
         isFeatured: data.isFeatured,
         ingredients: data.ingredients || undefined,
-        option: data.option !== undefined ? data.option : undefined,
+        option: data.option !== undefined ? (data.option as any) : undefined,
         updatedAt: new Date(),
       },
     });

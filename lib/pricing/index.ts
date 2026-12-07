@@ -428,7 +428,7 @@ async function getListings(
   });
 
   const byId = new Map(
-    listings.map((listing) => [listing.id, listing as ListingRecord]),
+    listings.map((listing) => [listing.id, listing as unknown as ListingRecord]),
   );
 
   for (const item of items) {

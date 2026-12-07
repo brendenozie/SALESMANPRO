@@ -229,7 +229,7 @@ export const POST = withApiHandler(
         isFlashDeal,
         isNewArrival,
         isDiscounted: isDiscounted ?? discount > 0,
-        option: option || [],
+        option: (option || []) as any,
         isFeatured,
         ingredients: ingredients || null,
         model: null,

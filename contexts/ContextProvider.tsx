@@ -164,7 +164,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
             selectedAttributes: hasOpts ? normalizedMap : rawItem.selectedAttributes,
             cartItemId:
               rawItem.cartItemId ||
-              buildDeterministicCartLineId(cleanId, rawItem.variantId || null, normalizedMap),
+              buildDeterministicCartLineId(cleanId, normalizedMap),
           };
         });
       } catch {
@@ -279,7 +279,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
       selectedAttributes: hasNormalizedOpts ? normalizedOpts : product.selectedAttributes,
       cartItemId:
         product.cartItemId ||
-        buildDeterministicCartLineId(cleanId, product.variantId || null, normalizedOpts),
+        buildDeterministicCartLineId(cleanId, normalizedOpts),
     };
 
     const stockCap =

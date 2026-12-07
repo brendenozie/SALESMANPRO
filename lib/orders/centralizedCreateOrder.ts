@@ -743,13 +743,10 @@ export async function createOrder(
                       delta: -pItem.quantity,
                       relatedOrderId: createdOrder.id,
                       referenceId: createdOrder.trackingNumber || createdOrder.id,
-                      variantId: pItem.variantId || null,
-                      sku: pItem.sku || null,
-                      variantLabel: pItem.variantLabel || null,
                       actorId: input.operatorId || null,
                       reason: isOversold
                         ? `Offline sale #${createdOrder.id} oversold by ${oversoldUnits} unit(s) on device ${syncDeviceId}`
-                        : `Order #${createdOrder.id}`,
+                        : `Order #${createdOrder.id}${pItem.variantLabel ? ` (${pItem.variantLabel})` : ""}${pItem.sku ? ` [${pItem.sku}]` : ""}`,
                     },
                   ),
                   ...(input.operatorId && /^[0-9a-fA-F]{24}$/.test(input.operatorId)
