@@ -20,6 +20,8 @@ import { DashboardStats, RecentActivity, LatestReview } from "./page"; // Import
 
 interface DashboardClientProps {
   companyId: string;
+  companyName?: string;
+  currency?: string;
   stats: DashboardStats;
   recentActivities: RecentActivity[];
   latestReviews: LatestReview[];
@@ -38,6 +40,8 @@ const itemVariants = {
 
 export default function DashboardClient({
   companyId,
+  companyName,
+  currency = "KES",
   stats,
   recentActivities,
   latestReviews,
@@ -51,10 +55,10 @@ export default function DashboardClient({
         transition={{ duration: 0.5 }}
       >
         <h1 className="text-4xl md:text-5xl font-extrabold text-indigo-700 dark:text-indigo-400 mb-2">
-          Admin Dashboard
+          SaaS Status & Activity
         </h1>
         <p className="text-lg text-gray-600 dark:text-gray-300">
-          Welcome back, {companyId}! Here's a quick overview of your SaaS product.
+          Welcome back, {companyName || "Workspace"}! Here is a live overview of your SaaS workspace.
         </p>
       </motion.div>
 
@@ -69,15 +73,15 @@ export default function DashboardClient({
           icon={UsersIcon}
           title="Total Users"
           value={stats.totalUsers.toLocaleString()}
-          change="+23 today"
+          change={`+${stats.newSignupsToday} today`}
           changeType="positive"
         />
         <StatCard
           icon={CreditCardIcon}
           title="Monthly Revenue"
-          value={`$${stats.monthlyRevenue.toLocaleString()}`}
-          change={`+${stats.mrrGrowth}% MRR`}
-          changeType="positive"
+          value={`${currency} ${stats.monthlyRevenue.toLocaleString()}`}
+          change={`${stats.mrrGrowth >= 0 ? "+" : ""}${stats.mrrGrowth}% MRR`}
+          changeType={stats.mrrGrowth >= 0 ? "positive" : "negative"}
         />
         <StatCard
           icon={ChartBarIcon}

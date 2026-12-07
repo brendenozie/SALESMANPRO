@@ -2,10 +2,16 @@ import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { getSaaSDashboardData, SaaSPeriod } from "@/lib/saas/saasDashboardService";
 
 export const GET = withApiHandler(
-  async (_request, { params }) => {
-    const rawCompanyIdentifier = params?.slug as string;
+  async (request, context) => {
+    const rawCompanyIdentifier = context.params?.slug as string;
+    const { searchParams } = new URL(request.url);
+    const rawPeriod = searchParams.get("period") || "30d";
+    const period: SaaSPeriod = (["7d", "30d", "90d", "12m"].includes(rawPeriod)
+      ? rawPeriod
+      : "30d") as SaaSPeriod;
 
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
     const companyRecord = await prisma.company.findFirst({
@@ -22,81 +28,38 @@ export const GET = withApiHandler(
       return formatResponse(false, { message: "Company not found" }, "Not found", 404);
     }
 
-    const companyId = companyRecord.id;
-    const resolvedCompanyId = companyRecord.id;
-    if (!companyId) {
-      return formatResponse(false, null, "Company identifier required", 400);
+    const role = String(context.user?.role || "").toUpperCase();
+    if (role !== "SUPER_ADMIN" && context.companyId && companyRecord.id !== context.companyId) {
+      return formatResponse(false, null, "Forbidden: Tenant access denied", 403);
     }
 
-    const cacheKey = buildTenantCacheKey(companyId, "saas-dashboard", {});
+    const companyId = companyRecord.id;
+    const cacheKey = buildTenantCacheKey(companyId, "saas-dashboard-v2", { period });
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch {}
 
-    const company = await prisma.company.findFirst({
-      where: { OR: [{ id: companyId }, { slug: companyId }] },
-      select: { id: true, name: true },
-    });
-
-    if (!company) {
-      return formatResponse(false, null, "Company not found", 404);
-    }
-
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const [activeUsersCount, plansCount, monthlyOrders, recentTasks] = await Promise.all([
-      prisma.client.count({ where: { companyId: company.id } }),
-      prisma.marketplaceListings.count({ where: { companyId: company.id } }),
-      prisma.customerOrder.aggregate({
-        where: {
-          companyId: company.id,
-          createdAt: { gte: monthStart },
-          status: { not: "CANCELLED" },
-        },
-        _sum: { totalFinalPrice: true, totalPrice: true },
-      }),
-      prisma.task.findMany({
-        where: { companyId: company.id },
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          taskName: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-
-    const monthlyRevenue = monthlyOrders._sum.totalFinalPrice || monthlyOrders._sum.totalPrice || 0;
-
-    const formattedTasks = recentTasks.map((t) => ({
-      id: t.id,
-      name: t.taskName,
-      dueDate: (t.createdAt || now).toISOString().split("T")[0],
-      dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    }));
-
-    const responseData = {
-      metrics: {
-        activeUsers: activeUsersCount || 1,
-        totalPlans: plansCount || 1,
-        monthlyRevenue: Math.round(monthlyRevenue),
-        uptimePercentage: 99.98,
-      },
-      tasks: formattedTasks.length > 0 ? formattedTasks : [
-        { id: "1", name: "Review infrastructure logs", dueDate: now.toISOString().split("T")[0], dueTime: "09:00 AM" },
-        { id: "2", name: "Audit tenant API webhooks", dueDate: now.toISOString().split("T")[0], dueTime: "02:00 PM" },
-      ],
-    };
+    const responseData = await getSaaSDashboardData(companyId, period);
 
     try {
       await cacheSet(cacheKey, responseData, 60);
-    } catch (e) {}
+    } catch {}
 
     return formatResponse(true, responseData, "SaaS dashboard data loaded", 200);
   },
-  { requireAuth: true },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+    allowedRoles: [
+      "SUPER_ADMIN",
+      "ADMIN",
+      "STAFF",
+      "MANAGER",
+      "FINANCE",
+      "FINANCE_OFFICER",
+      "ANALYST",
+    ],
+  },
 );

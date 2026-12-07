@@ -92,6 +92,7 @@ import {
 import { z } from 'zod';
 import StoreDriverDashboard from '@/components/admin/StoreDriverDashboard';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { getSaaSDashboardData } from '@/lib/saas/saasDashboardService';
 import { resolveVerticalTaxonomy, CanonicalVerticalKey } from '@/lib/vertical-dashboard-resolver';
 
 // --- Loading/Error Boundary Components ---
@@ -955,39 +956,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         ],
         [
           SaaSDashboardClient,
-          async () => {
-            const now = new Date();
-            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-            const [activeUsersCount, plansCount, monthlyOrders, recentTasks] = await Promise.all([
-              prisma.client.count({ where: { companyId } }).catch(() => 0),
-              prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
-              prisma.customerOrder.aggregate({
-                where: { companyId, createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
-                _sum: { totalFinalPrice: true, totalPrice: true },
-              }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
-              prisma.task.findMany({
-                where: { companyId },
-                take: 5,
-                orderBy: { createdAt: 'desc' },
-                select: { id: true, taskName: true, createdAt: true },
-              }).catch(() => []),
-            ]);
-            const monthlyRevenue = monthlyOrders._sum.totalFinalPrice || monthlyOrders._sum.totalPrice || 0;
-            return {
-              metrics: {
-                activeUsers: activeUsersCount,
-                totalPlans: plansCount,
-                monthlyRevenue: Math.round(Number(monthlyRevenue || 0)),
-                uptimePercentage: 99.98,
-              },
-              tasks: recentTasks.map((t) => ({
-                id: t.id,
-                name: t.taskName,
-                dueDate: (t.createdAt || now).toISOString().split('T')[0],
-                dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              })),
-            };
-          },
+          () => getSaaSDashboardData(companyId, '30d'),
         ],
         [
           EcomDashboardClient,

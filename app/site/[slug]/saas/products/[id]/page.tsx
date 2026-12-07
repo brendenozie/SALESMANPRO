@@ -8,6 +8,7 @@ import prisma from '@/server/db/prismadb'; // This import is for server-side
 // import ProductCard from '@/components/shop/ProductCard'; // Assuming ProductCard is the correct component for individual products
 import { StoreForm, MarketListingForm } from '@/types/typings'; // Import relevant types
 import { findCompanyCached } from '@/lib/company-fetcher';
+import ProductDetail from './ProductDetail';
 
 interface PageProps {
   params: Promise<{ slug: string; productId: string }>;

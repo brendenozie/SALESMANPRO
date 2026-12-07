@@ -1,45 +1,57 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/plan/route.ts
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { PlanStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
-
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
-// =================================================================================================
-// PLANS API ROUTES
-// These routes handle fetching, creating, updating, and deleting plans.
-// =================================================================================================
+const createPlanSchema = z.object({
+  name: z.string().trim().min(1, "Plan name is required"),
+  description: z.string().trim().optional().default(""),
+  priceMonthly: z.coerce.number().min(0).optional().default(0),
+  priceAnnually: z.coerce.number().min(0).optional().default(0),
+  features: z.any().optional().default([]),
+  isPopular: z.boolean().optional().default(false),
+  status: z.enum(["ACTIVE", "ARCHIVED"]).optional().default("ACTIVE"),
+  currency: z.string().trim().optional(),
+  siteTypePrices: z.any().optional(),
+  companyId: z.string().optional(),
+});
 
 const DEFAULT_PLATFORM_COMPANY_ID =
   process.env.NEXT_PUBLIC_DEFAULT_COMPANY_ID || "68a4420ea20efd318d51db70";
 
-const getHandler = async (request: Request) => {
+const getHandler = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
+  const role = String(context.user?.role || "").toUpperCase();
 
-  // Pagination params
   const parsedPage = parseInt(searchParams.get("page") || "1", 10);
-  const parsedPerPage = parseInt(searchParams.get("perPage") || "10", 10);
+  const parsedPerPage = parseInt(searchParams.get("perPage") || "20", 10);
   const page = Math.max(1, Number.isFinite(parsedPage) ? parsedPage : 1);
-  const perPage = Math.min(Math.max(1, Number.isFinite(parsedPerPage) ? parsedPerPage : 10), 100);
+  const perPage = Math.min(Math.max(1, Number.isFinite(parsedPerPage) ? parsedPerPage : 20), 100);
   const skip = (page - 1) * perPage;
 
-  // Filters
-  const companyId = searchParams.get("companyId");
-  const where: any = {};
-  if (companyId && companyId !== String(undefined) && companyId !== String(null) && /^[0-9a-fA-F]{24}$/.test(companyId.trim())) where.companyId = companyId.trim();
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId =
+    role === "SUPER_ADMIN"
+      ? requestedCompanyId && /^[0-9a-fA-F]{24}$/.test(requestedCompanyId.trim())
+        ? requestedCompanyId.trim()
+        : context.companyId
+      : context.companyId;
 
-  // Caching
-  const cacheKey = buildTenantCacheKey(companyId, "plan", { page });
+  const where: any = {};
+  if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    where.companyId = companyId;
+  }
+
+  const cacheKey = buildTenantCacheKey(companyId || "platform", "plan", { page, perPage });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return NextResponse.json(cached, { status: 200 });
-  } catch (e) { }
+  } catch {}
 
   let totalItems = await prisma.plan.count({ where });
   let plans = await prisma.plan.findMany({
@@ -49,8 +61,8 @@ const getHandler = async (request: Request) => {
     orderBy: { priceMonthly: "asc" },
   });
 
-  // If filtered by tenant companyId and no custom plans found, return platform plans
-  if (plans.length === 0) {
+  // Optional platform fallback ONLY when explicitly requested (?includePlatformFallback=true)
+  if (plans.length === 0 && searchParams.get("includePlatformFallback") === "true") {
     plans = await prisma.plan.findMany({
       skip,
       take: perPage,
@@ -63,32 +75,29 @@ const getHandler = async (request: Request) => {
       orderBy: { priceMonthly: "asc" },
     });
     totalItems = plans.length;
-  }
 
-  // Authoritative fallback if still empty
-  if (plans.length === 0) {
-    plans = AUTHORITATIVE_PLANS.map((ap) => ({
-      id: ap.id,
-      name: ap.name,
-      description: ap.tagline,
-      priceMonthly: ap.priceMonthly,
-      priceAnnually: ap.priceAnnually,
-      features: ap.featureGroups.map((g) => g.items).flat(),
-      isPopular: ap.isPopular,
-      status: PlanStatus.ACTIVE,
-      currency: "KES",
-      companyId: DEFAULT_PLATFORM_COMPANY_ID,
-    })) as any;
-    totalItems = plans.length;
+    if (plans.length === 0) {
+      plans = AUTHORITATIVE_PLANS.map((ap) => ({
+        id: ap.id,
+        name: ap.name,
+        description: ap.tagline,
+        priceMonthly: ap.priceMonthly,
+        priceAnnually: ap.priceAnnually,
+        features: ap.featureGroups.map((g) => g.items).flat(),
+        isPopular: ap.isPopular,
+        status: PlanStatus.ACTIVE,
+        currency: "KES",
+        companyId: DEFAULT_PLATFORM_COMPANY_ID,
+      })) as any;
+      totalItems = plans.length;
+    }
   }
 
   const totalPages = Math.ceil(totalItems / perPage) || 1;
 
   try {
-    if (plans && plans.length > 0) {
-      await cacheSet(cacheKey, { plans, totalItems, totalPages, currentPage: page, perPage }, 60);
-    }
-  } catch (e) { }
+    await cacheSet(cacheKey, { plans, totalItems, totalPages, currentPage: page, perPage }, 60);
+  } catch {}
 
   return NextResponse.json(
     {
@@ -98,44 +107,46 @@ const getHandler = async (request: Request) => {
       currentPage: page,
       perPage,
     },
-    { status: 200 }
+    { status: 200 },
   );
 };
 
 const postHandler = async (request: Request, context: any) => {
-  const parsed_data = await parseJsonBody(request, portalPayloadSchema);
+  const parsed_data = await parseJsonBody(request, createPlanSchema);
   if (!parsed_data.success) return parsed_data.response;
-  const data = parsed_data.data as any;
-  const companyId = context.companyId || context.user?.companyId || data.companyId;
-  const {
-    name,
-    description,
-    priceMonthly,
-    priceAnnually,
-    features,
-    isPopular,
-    status,
-    siteTypePrices,
-  } = data;
+  const data = parsed_data.data;
+  const role = String(context.user?.role || "").toUpperCase();
+  const companyId =
+    role === "SUPER_ADMIN" ? data.companyId || context.companyId : context.companyId;
 
-  if (!companyId || !name || !description || !features) {
+  if (!companyId) {
+    return NextResponse.json({ message: "Company scope is required." }, { status: 400 });
+  }
+
+  const existing = await prisma.plan.findUnique({ where: { name: data.name } });
+  if (existing) {
     return NextResponse.json(
-      { message: "Missing required fields for plan creation." },
-      { status: 400 }
+      { message: `A plan named "${data.name}" already exists.` },
+      { status: 409 },
     );
   }
 
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { currency: true },
+  });
+
   const newPlan = await prisma.plan.create({
     data: {
-      name,
-      description,
-      priceMonthly,
-      priceAnnually,
-      features,
-      isPopular,
-      status: status ?? PlanStatus.ACTIVE,
-      currency: "KES",
-      siteTypePrices: siteTypePrices ?? {},
+      name: data.name,
+      description: data.description,
+      priceMonthly: data.priceMonthly,
+      priceAnnually: data.priceAnnually,
+      features: data.features,
+      isPopular: data.isPopular,
+      status: data.status as PlanStatus,
+      currency: data.currency || company?.currency || "KES",
+      siteTypePrices: data.siteTypePrices ?? {},
       company: { connect: { id: companyId } },
     },
   });
@@ -143,9 +154,20 @@ const postHandler = async (request: Request, context: any) => {
   try {
     await cacheDel(`tenant:${companyId}:plan:*`);
     await cacheDel(`admin:plan:*`);
-  } catch (e) { }
+  } catch {}
+
   return NextResponse.json(newPlan, { status: 201 });
 };
 
-export const GET = withApiHandler(getHandler, { requireAuth: true, requireRateLimit: true });
-export const POST = withApiHandler(postHandler, { requireAuth: true, requireRateLimit: true });
+export const GET = withApiHandler(getHandler, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});
+
+export const POST = withApiHandler(postHandler, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+});

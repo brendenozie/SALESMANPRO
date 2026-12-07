@@ -23,7 +23,18 @@ export default async function SubscriptionPaymentsPage({ params }: PageProps) {
 
   let paymentsData: any[] = [];
   try {
+    const isSuperAdmin = String((session?.user as any)?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const where: any = isSuperAdmin
+      ? {}
+      : {
+          OR: [
+            { companyId: company.id },
+            { plan: { is: { companyId: company.id } } },
+          ],
+        };
+
     const rawSubs = await prisma.subscriptionCompany.findMany({
+      where,
       include: {
         user: { select: { id: true, name: true, email: true } },
         company: { select: { id: true, name: true, slug: true } },

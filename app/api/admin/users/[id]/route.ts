@@ -148,5 +148,15 @@ async function handleDELETE(_request: Request, context: any) {
   }
 }
 
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const PUT = withApiHandler(handlePUT, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+});
+export const DELETE = withApiHandler(handleDELETE, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+});

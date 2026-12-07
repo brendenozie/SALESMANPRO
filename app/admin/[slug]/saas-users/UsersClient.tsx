@@ -561,7 +561,7 @@ const AddEditUserModal: React.FC<{
     // Fetch available plans from the server
     const fetchPlans = async () => {
       try {
-        const response = await fetch(`${apiBaseUrl}/admin/plans?companyId=${companyId}`);
+        const response = await fetch(`${apiBaseUrl}/admin/plan?companyId=${companyId}`);
         if (!response.ok) {
           throw new Error("Failed to fetch plans.");
         }

@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
+import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { sendWhatsApp } from "@/lib/whatsapp";
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       include: {
         subscription: {
           include: {
-            company: { select: { id: true, name: true, slug: true, phone: true } },
+            company: { select: { id: true, name: true, slug: true } },
             plan: { select: { id: true, name: true, priceMonthly: true } },
             user: { select: { id: true, name: true, email: true, phone: true } },
           },
@@ -126,6 +127,8 @@ export async function POST(req: Request) {
               gateway: "MPESA",
               amountPaid: amountPaid > 0 ? amountPaid : sub.amountPaid,
               renewalDate,
+              gracePeriodEndsAt: null,
+              meta: applyLicenseStatusSync(sub.meta, "RESTORE_ACTIVE"),
             },
           });
 
@@ -145,7 +148,6 @@ export async function POST(req: Request) {
         // Send Instant WhatsApp Payment Receipt to customer
         const recipientPhone =
           normalizedPhone ||
-          normalizePhoneNumber(sub.company?.phone || "") ||
           normalizePhoneNumber(sub.user?.phone || "");
 
         if (recipientPhone) {

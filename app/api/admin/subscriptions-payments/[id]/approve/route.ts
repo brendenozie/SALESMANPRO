@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
+import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
@@ -37,6 +38,8 @@ export const POST = withApiHandler(
             status: "ACTIVE",
             startedAt: now,
             renewalDate,
+            gracePeriodEndsAt: null,
+            meta: applyLicenseStatusSync(sub.meta, "RESTORE_ACTIVE"),
           },
         });
 

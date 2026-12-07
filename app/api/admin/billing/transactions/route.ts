@@ -1,38 +1,64 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // app/api/admin/[slug]/billing/transactions/route.ts
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { TransactionStatus, TransactionType, Prisma } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
 import { clampLimit } from "@/lib/api/pagination";
-const getTransactions = async (request: Request, context: { params: any; user?: any }) => {
-  const companyId = context.params.slug;
-  const user = context.user;
-  const { searchParams } = new URL(request.url);
 
-  // Parse and validate pagination
+const getTransactions = async (request: Request, context: any) => {
+  const role = String(context.user?.role || "").toUpperCase();
+  const { searchParams } = new URL(request.url);
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId =
+    role === "SUPER_ADMIN" ? requestedCompanyId || context.companyId : context.companyId;
+
+  if (!companyId) {
+    return formatResponse(false, null, "Company scope is required", 400);
+  }
+
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
-  const status = searchParams.get("status")?.toUpperCase() as TransactionStatus;
-  const type = searchParams.get("type")?.toUpperCase() as TransactionType;
+  const rawStatus = searchParams.get("status")?.toUpperCase();
+  const rawType = searchParams.get("type")?.toUpperCase();
 
-  // ✅ Optimized Filtering
+  // Map UI-friendly labels to Prisma enums
+  const statusMap: Record<string, TransactionStatus> = {
+    COMPLETED: TransactionStatus.SUCCESS,
+    SUCCESS: TransactionStatus.SUCCESS,
+    PENDING: TransactionStatus.PENDING,
+    FAILED: TransactionStatus.FAILED,
+    REFUNDED: TransactionStatus.REFUNDED,
+  };
+  const typeMap: Record<string, TransactionType> = {
+    SUBSCRIPTION: TransactionType.SUBSCRIPTION,
+    REFUND: TransactionType.REFUND,
+    "ADD-ON PURCHASE": TransactionType.ADD_ON_PURCHASE,
+    ADDON_PURCHASE: TransactionType.ADD_ON_PURCHASE,
+    ADD_ON_PURCHASE: TransactionType.ADD_ON_PURCHASE,
+  };
+
+  const status = rawStatus ? statusMap[rawStatus] : undefined;
+  const type = rawType ? typeMap[rawType] : undefined;
+
+  const isPrivileged = ["SUPER_ADMIN", "ADMIN", "FINANCE", "FINANCE_OFFICER"].includes(role);
   const whereClause: Prisma.BillingTransactionWhereInput = {
     companyId,
     ...(status && { status }),
     ...(type && { type }),
-    ...(user?.role !== "ADMIN" && { userId: user?.id }),
+    ...(!isPrivileged && context.user?.id ? { userId: context.user.id } : {}),
   };
 
-  // ✅ OPTIMIZATION: Parallel execution to eliminate Query Waterfall
-  
-  const cacheKey = buildTenantCacheKey(companyId, "transactions", { limit, page, status, type });
+  const cacheKey = buildTenantCacheKey(companyId, "billing-transactions", {
+    limit,
+    page,
+    status: status || "all",
+    type: type || "all",
+  });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch {}
 
   const [totalItems, transactions] = await Promise.all([
     prisma.billingTransaction.count({ where: whereClause }),
@@ -57,113 +83,43 @@ const getTransactions = async (request: Request, context: { params: any; user?: 
     }),
   ]);
 
-  // ✅ OPTIMIZATION: Leaner Mapping
   const transactionsData = transactions.map((t) => ({
-    ...t,
-    userName: t.user?.name ?? "N/A",
+    id: t.id,
+    userId: t.userId,
+    userName: t.user?.name ?? "Customer",
     userEmail: t.user?.email ?? "N/A",
-    user: undefined, // Remove nested user object
-    type: t.type.charAt(0) + t.type.slice(1).toLowerCase(),
-    status: t.status.charAt(0) + t.status.slice(1).toLowerCase(),
+    amount: t.amount,
+    currency: t.currency || "KES",
+    type:
+      t.type === "ADD_ON_PURCHASE"
+        ? "Add-on Purchase"
+        : t.type.charAt(0) + t.type.slice(1).toLowerCase(),
+    status:
+      t.status === "SUCCESS"
+        ? "Completed"
+        : t.status.charAt(0) + t.status.slice(1).toLowerCase(),
+    paymentMethod: t.paymentMethod,
     transactionDate: t.transactionDate.toISOString(),
+    invoiceId: t.invoiceId || null,
+    description: t.description,
   }));
 
-  try {
-    await cacheSet(cacheKey, {
-      transactionsData,
-      totalTransactionItems: totalItems,
-      totalTransactionPages: Math.ceil(totalItems / limit),
-    }, 60); // Cache for 60 seconds
-  } catch (e) {}
+  const payload = {
+    transactionsData,
+    totalTransactionItems: totalItems,
+    totalTransactionPages: Math.ceil(totalItems / limit) || 1,
+  };
 
-  return formatResponse(
-    true,
-    {
-      transactionsData,
-      totalTransactionItems: totalItems,
-      totalTransactionPages: Math.ceil(totalItems / limit),
-    },
-    "Transactions fetched successfully",
-    200
-  );
+  try {
+    await cacheSet(cacheKey, payload, 60);
+  } catch {}
+
+  return formatResponse(true, payload, "Transactions fetched successfully", 200);
 };
 
-export const GET = withApiHandler(getTransactions);
-// import { NextRequest } from "next/server";
-  // => {
-//   const companyId = context.params.slug;
-//   const user = context.user;
-//   const { searchParams } = new URL(request.url);
-
-//   const page = parseInt(searchParams.get("page") || "1");
-//   const limit = clampLimit(searchParams.get("limit"), 10, 100);
-//   const status = searchParams.get("status")?.toUpperCase() as TransactionStatus;
-//   const type = searchParams.get("type")?.toUpperCase() as TransactionType;
-
-//   const startIndex = (page - 1) * limit;
-
-//   // ✅ Filtering
-//   const whereClause: any = { companyId };
-//   if (status) whereClause.status = status;
-//   if (type) whereClause.type = type;
-
-//   // If user is not admin, restrict to their own transactions
-//   if (user?.role !== "ADMIN") {
-//     whereClause.userId = user?.id;
-//   }
-
-//   // ✅ Count
-//   const totalTransactionItems = await prisma.billingTransaction.count({
-//     where: whereClause,
-//   });
-
-//   // ✅ Query
-//   const transactions = await prisma.billingTransaction.findMany({
-//     where: whereClause,
-//     take: limit,
-//     skip: startIndex,
-//     orderBy: { transactionDate: "desc" },
-//     include: {
-//       user: {
-//         select: { name: true, email: true },
-//       },
-//     },
-//   });
-
-//   // ✅ Map response
-//   const transactionsData = transactions.map((t) => ({
-//     id: t.id,
-//     userId: t.userId,
-//     userName: t.user?.name || "N/A",
-//     userEmail: t.user?.email || "N/A",
-//     amount: t.amount,
-//     currency: t.currency,
-//     type: (t.type.charAt(0) + t.type.slice(1).toLowerCase()) as
-//       | "Subscription"
-//       | "Refund"
-//       | "Add-on purchase",
-//     status: (t.status.charAt(0) + t.status.slice(1).toLowerCase()) as
-//       | "Completed"
-//       | "Pending"
-//       | "Failed"
-//       | "Refunded",
-//     paymentMethod: t.paymentMethod,
-//     transactionDate: t.transactionDate.toISOString(),
-//     invoiceId: t.invoiceId,
-//     description: t.description,
-//   }));
-
-//   const totalTransactionPages = Math.ceil(totalTransactionItems / limit);
-
-//   return new Response(
-//     JSON.stringify({
-//       transactionsData,
-//       totalTransactionItems,
-//       totalTransactionPages,
-//     }),
-//     { status: 200, headers: { "Content-Type": "application/json" } }
-//   );
-// };
-
-// // ✅ Export wrapped handler
-// export const GET = withApiHandler(getTransactions);
+export const GET = withApiHandler(getTransactions, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN", "FINANCE", "FINANCE_OFFICER", "STAFF"],
+});

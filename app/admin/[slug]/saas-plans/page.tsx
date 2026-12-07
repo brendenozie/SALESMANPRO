@@ -62,12 +62,15 @@ export default async function DashboardPage({ params }: PageProps) {
   const companyId = company.id;
 
   try {
-    // 1. Fetch Plans directly from Prisma
+    const isSuperAdmin = String((session?.user as any)?.role || "").toUpperCase() === "SUPER_ADMIN";
+
+    // 1. Fetch Plans scoped to this company
     let dbPlans = await prisma.plan.findMany({
+      where: { companyId },
       orderBy: { priceMonthly: "asc" },
     });
 
-    if (dbPlans.length === 0) {
+    if (dbPlans.length === 0 && isSuperAdmin) {
       dbPlans = AUTHORITATIVE_PLANS.map((ap) => ({
         id: ap.id,
         name: ap.name,
@@ -77,7 +80,7 @@ export default async function DashboardPage({ params }: PageProps) {
         features: ap.featureGroups.map((g) => g.items).flat(),
         isPopular: ap.isPopular,
         status: PlanStatus.ACTIVE,
-        currency: "KES",
+        currency: company.currency || "KES",
         companyId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -92,7 +95,7 @@ export default async function DashboardPage({ params }: PageProps) {
       price: p.price ?? p.priceMonthly ?? 0,
       priceMonthly: p.priceMonthly ?? p.price ?? 0,
       priceAnnually: p.priceAnnually ?? (p.priceMonthly ? p.priceMonthly * 10 : 0),
-      currency: p.currency || "KES",
+      currency: p.currency || company.currency || "KES",
       features: p.features || [],
       isPopular: Boolean(p.isPopular),
       status: (p.status as any) || "ACTIVE",
@@ -100,10 +103,15 @@ export default async function DashboardPage({ params }: PageProps) {
       updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
     }));
 
-    // 2. Fetch Subscriptions directly from SubscriptionCompany
+    // 2. Fetch Subscriptions scoped to this company (either subscriber company or plan owner)
+    const subWhere = {
+      OR: [{ companyId }, { plan: { is: { companyId } } }],
+    };
+
     const [totalSubscriptions, companySubs] = await Promise.all([
-      prisma.subscriptionCompany.count(),
+      prisma.subscriptionCompany.count({ where: subWhere }),
       prisma.subscriptionCompany.findMany({
+        where: subWhere,
         take: subscriptionsPerPage,
         include: {
           user: { select: { id: true, name: true, email: true } },

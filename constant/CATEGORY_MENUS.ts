@@ -5554,6 +5554,12 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "SaaS Products",
+        href: `/admin/${adminSlug}/listings`,
+        icon: CubeTransparentIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,

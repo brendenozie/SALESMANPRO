@@ -25,6 +25,7 @@ import { format } from "date-fns";
 import { toast, Toaster } from "react-hot-toast";
 import { PlanItem } from "./page"; // Assuming PlanItem is imported correctly
 import { SITE_TYPES } from "@/constant/SITE_TYPES"; // Assuming SITE_TYPES is an array of strings
+import Subscriber360Drawer from "@/components/admin/Subscriber360Drawer";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -521,7 +522,7 @@ const PlanCard = ({ p, setEditPlan, setShowPlanModal, deletePlan }: { p: PlanIte
 // SUBSCRIPTION ROW COMPONENT (New and improved for table/list view)
 // =================================================================================================
 
-const SubscriptionRow = ({ s, openPaymentHistory, setSelectedSub, setShowSubModal }: { s: SubscriptionItem, openPaymentHistory: any, setSelectedSub: any, setShowSubModal: any }) => {
+const SubscriptionRow = ({ s, openPaymentHistory, setSelectedSub, setShowSubModal, onOpen360 }: { s: SubscriptionItem, openPaymentHistory: any, setSelectedSub: any, setShowSubModal: any, onOpen360: (id: string) => void }) => {
     return (
         <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -567,6 +568,14 @@ const SubscriptionRow = ({ s, openPaymentHistory, setSelectedSub, setShowSubModa
                 >
                     <CreditCardIcon className="w-5 h-5" />
                 </button>
+
+                <button
+                    className="px-3 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-lg transition duration-150"
+                    onClick={() => onOpen360(s.id)}
+                    title="Open Subscriber 360° Control"
+                >
+                    360°
+                </button>
             </div>
         </motion.div>
     );
@@ -605,6 +614,7 @@ export function PlansClient({
 
     const [showPaymentsModal, setShowPaymentsModal] = useState(false);
     const [paymentHistory, setPaymentHistory] = useState<PaymentHistoryItem[]>([]);
+    const [drawerSubId, setDrawerSubId] = useState<string | null>(null);
 
     // ... (All fetch/CRUD functions are the same, just using the new helpers in the render)
     const fetchSubscriptions = useCallback( // ...
@@ -626,13 +636,15 @@ export function PlansClient({
               });
       
               const data = await res.json();
-              
-            //   console.log("Fetched subscriptions data:", data.data);
-              setSubscriptions(data.data.subscriptions);
-              setCurrentPage(data.data.page);
-              setTotalPages(data.data.totalPages);
-            } catch (error) {
-              toast.error("Failed to fetch subscriptions.");
+              if (!res.ok || !data?.success) {
+                throw new Error(data?.message || "Failed to fetch subscriptions");
+              }
+
+              setSubscriptions(data.data?.subscriptions || []);
+              setCurrentPage(data.data?.currentPage || data.data?.page || page);
+              setTotalPages(data.data?.totalPages || 1);
+            } catch (error: any) {
+              toast.error(error?.message || "Failed to fetch subscriptions.");
             } finally {
               setLoading(false);
             }
@@ -644,36 +656,37 @@ export function PlansClient({
         if (activeTab === "subscriptions") fetchSubscriptions(1);
     }, [activeTab, filterStatus, filterPlanId, fetchSubscriptions]);
 
-    const savePlan = async (plan: any) => { /* ... */
+    const savePlan = async (plan: any) => {
         try {
             setLoading(true);
-      
+
             if (editPlan) {
-              const res = await fetch(`${apiBaseUrl}/plans/${editPlan.id}`, {
+              const res = await fetch(`${apiBaseUrl}/admin/plan/${editPlan.id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ ...plan, companyId }),
               });
-      
-              if (!res.ok) throw new Error();
-      
-              // Update the specific plan in the state
-              setPlans(plans.map(p => p.id === editPlan.id ? {...p, ...plan} : p));
 
+              const payload = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(payload?.message || "Failed to update plan.");
+
+              setPlans(plans.map(p => p.id === editPlan.id ? { ...p, ...payload } : p));
               toast.success("Plan updated!");
             } else {
-              const res = await fetch(`${apiBaseUrl}/plans`, {
+              const res = await fetch(`${apiBaseUrl}/admin/plan`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ ...plan, companyId }),
               });
-      
-              const created = await res.json();
+
+              const created = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(created?.message || "Failed to create plan.");
+
               setPlans([...plans, created]);
               toast.success("Plan created!");
             }
-          } catch {
-            toast.error("Failed to save plan.");
+          } catch (error: any) {
+            toast.error(error?.message || "Failed to save plan.");
           } finally {
             setLoading(false);
             setShowPlanModal(false);
@@ -681,38 +694,44 @@ export function PlansClient({
           }
     };
 
-    const deletePlan = async () => { /* ... */
+    const deletePlan = async () => {
         if (!editPlan) return;
-    
+
         try {
           setLoading(true);
-          await fetch(`${apiBaseUrl}/plans/${editPlan.id}`, { method: "DELETE" });
-    
+          const res = await fetch(`${apiBaseUrl}/admin/plan/${editPlan.id}`, { method: "DELETE" });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(payload?.message || "Failed to delete plan.");
+
           setPlans(plans.filter((p) => p.id !== editPlan.id));
           toast.success("Plan deleted!");
-        } catch {
-          toast.error("Failed to delete plan.");
+        } catch (error: any) {
+          toast.error(error?.message || "Failed to delete plan.");
         } finally {
           setEditPlan(null);
           setLoading(false);
         }
     };
 
-    const updateSubscription = async (data: any) => { /* ... */
+    const updateSubscription = async (data: any) => {
         if (!selectedSub) return;
-    
+
         try {
           setLoading(true);
-          await fetch(`${apiBaseUrl}/admin/subscriptions-companies/${selectedSub.id}`, {
+          const res = await fetch(`${apiBaseUrl}/admin/subscriptions-companies/${selectedSub.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(data),
           });
-    
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || payload?.success === false) {
+            throw new Error(payload?.message || "Failed to update subscription.");
+          }
+
           toast.success("Subscription updated!");
-          fetchSubscriptions(currentPage); // Refresh current page
-        } catch {
-          toast.error("Failed to update subscription.");
+          fetchSubscriptions(currentPage);
+        } catch (error: any) {
+          toast.error(error?.message || "Failed to update subscription.");
         } finally {
           setShowSubModal(false);
           setSelectedSub(null);
@@ -720,17 +739,32 @@ export function PlansClient({
         }
     };
 
-    const openPaymentHistory = async (subscription: SubscriptionItem) => { /* ... */
+    const openPaymentHistory = async (subscription: SubscriptionItem) => {
         setSelectedSub(subscription);
         setShowPaymentsModal(true);
         setPaymentHistory([]);
-    
+
         try {
-          const params = new URLSearchParams({ subscriptionId: subscription.id });
+          const params = new URLSearchParams({
+            subscriptionId: subscription.id,
+            companyId,
+          });
           const res = await fetch(`${apiBaseUrl}/admin/payments-companies?${params}`);
-    
           const data = await res.json();
-          setPaymentHistory(data.items || []);
+          if (!res.ok) throw new Error(data?.message || "Failed to load payments");
+
+          const rawPayments = data?.data?.payments || data?.payments || data?.items || [];
+          setPaymentHistory(
+            rawPayments.map((p: any) => ({
+              id: p.id,
+              subscriptionId: p.subscriptionId,
+              amount: p.amount || 0,
+              method: p.gateway || p.method || "M-Pesa / Card",
+              status: p.status || "PENDING",
+              currency: p.currency || "KES",
+              paidAt: p.paidAt || p.createdAt,
+            }))
+          );
         } catch {
           toast.error("Failed to load payments.");
         }
@@ -865,7 +899,8 @@ export function PlansClient({
                                     s={s} 
                                     openPaymentHistory={openPaymentHistory} 
                                     setSelectedSub={setSelectedSub} 
-                                    setShowSubModal={setShowSubModal} 
+                                    setShowSubModal={setShowSubModal}
+                                    onOpen360={(id: string) => setDrawerSubId(id)}
                                 />
                             ))
                         ) : (
@@ -934,6 +969,12 @@ export function PlansClient({
                     />
                 )}
             </AnimatePresence>
+
+            <Subscriber360Drawer
+                subscriptionId={drawerSubId}
+                onClose={() => setDrawerSubId(null)}
+                onActionSuccess={() => fetchSubscriptions(currentPage)}
+            />
         </div>
     );
 }

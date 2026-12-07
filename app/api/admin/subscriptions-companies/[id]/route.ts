@@ -61,9 +61,20 @@ async function handlePUT(request: Request, context: any) {
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
 
-    const subscription = await prisma.subscriptionCompany.findUnique({ where: { id } });
+    const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+    const subscription = await prisma.subscriptionCompany.findUnique({
+      where: { id },
+      include: { plan: { select: { companyId: true } } },
+    });
     if (!subscription) {
       return formatResponse(false, null, "Subscription not found.", 404);
+    }
+    if (
+      !isSuperAdmin &&
+      subscription.companyId !== context.companyId &&
+      subscription.plan?.companyId !== context.companyId
+    ) {
+      return formatResponse(false, null, "Access denied: Subscription belongs to another company", 403);
     }
 
     const updated = await prisma.subscriptionCompany.update({

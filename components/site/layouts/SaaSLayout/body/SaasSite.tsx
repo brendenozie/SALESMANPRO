@@ -3,7 +3,7 @@
 import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
 // File: components/site/SaasSite.tsx
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 // Assuming useStoreContext might still be used elsewhere, keeping it,
 // but for the sake of this component, we'll define store data directly.
@@ -235,20 +235,56 @@ const loader = ({
 
 export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm, companyId: string }) {
   const router = useRouter();
-  // Using useStoreContext for global theme settings only
   const { storeFormData } = useStoreContext();
-  
-  // Use pageData or fallback to siteStoreData
-  const siteData = pageData || siteStoreData;
+  const siteData = pageData || storeFormData || (siteStoreData as any);
+  const effectiveCompanyId = companyId || (siteData as any)?.id || (storeFormData as any)?.id;
+
+  const [livePlans, setLivePlans] = useState<typeof siteStoreData.plans | null>(null);
+
+  useEffect(() => {
+    if (!effectiveCompanyId) return;
+    let cancelled = false;
+    fetch(`/api/plans?companyId=${encodeURIComponent(effectiveCompanyId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.plans || !Array.isArray(data.plans) || data.plans.length === 0) return;
+        const mapped = data.plans.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          tagline: p.description || "Flexible subscription tier",
+          price: p.priceMonthly > 0 ? `${p.currency || "KES"} ${Number(p.priceMonthly).toLocaleString()}` : "Custom",
+          perks: Array.isArray(p.features) ? p.features : [],
+          popular: Boolean(p.isPopular),
+          contact: (p.priceMonthly ?? 0) === 0,
+        }));
+        setLivePlans(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveCompanyId]);
+
+  const resolvedHeroStore = {
+    ...siteStoreData,
+    name: siteData?.name || siteStoreData.name,
+    slug: siteData?.slug || siteStoreData.slug,
+    description: siteData?.description || siteStoreData.description,
+    tagline: siteData?.tagline || siteStoreData.tagline,
+    bannerUrl: (siteData as any)?.bannerUrl || siteStoreData.bannerUrl,
+    logoUrl: (siteData as any)?.logoUrl || siteStoreData.logoUrl,
+  };
+
+  const resolvedPlans = livePlans && livePlans.length > 0 ? livePlans : siteStoreData.plans;
 
   const handleSignup = (planId?: string) => {
-    // Modify this if your signup page handles specific plan IDs
+    const targetSlug = siteData?.slug || siteStoreData.slug;
     if (planId && planId !== "enterprise") {
-      router.push(`/${siteData.slug}/signup?plan=${planId}`);
+      router.push(`/site/${targetSlug}/saas/checkout?plan=${encodeURIComponent(planId)}`);
     } else if (planId === "enterprise") {
-      router.push(`/${siteData.slug}/contact`); // Direct to contact for enterprise
+      router.push(`/site/${targetSlug}/saas/contact`);
     } else {
-      router.push(`/${siteData.slug}/signup`);
+      router.push(`/site/${targetSlug}/saas/products`);
     }
   };
 
@@ -256,21 +292,21 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
   const sectionMap: Record<string, React.ReactNode> = {
     'hero': (
       <EnhancedHeroSection
-        store={siteStoreData}
+        store={resolvedHeroStore}
         loader={loader}
         handleSignup={handleSignup}
       />
     ),
     'enhanced-hero': (
       <EnhancedHeroSection
-        store={siteStoreData}
+        store={resolvedHeroStore}
         loader={loader}
         handleSignup={handleSignup}
       />
     ),
     'saas-enhancedherosection': (
       <EnhancedHeroSection
-        store={siteStoreData}
+        store={resolvedHeroStore}
         loader={loader}
         handleSignup={handleSignup}
       />
@@ -279,7 +315,7 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
     'saas-featuressection': <FeaturesSection features={siteStoreData.features} />,
     'enhanced-pricing': (
       <EnhancedPricingSection
-        plans={siteStoreData.plans}
+        plans={resolvedPlans}
         handleSignup={handleSignup}
       />
     ),
@@ -291,7 +327,7 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
     <>
       <div id="section-hero" data-editor-section="hero" data-editor-component="EnhancedHeroSection">
         <EnhancedHeroSection
-          store={siteStoreData}
+          store={resolvedHeroStore}
           loader={loader}
           handleSignup={handleSignup}
         />
@@ -301,7 +337,7 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
       </div>
       <div id="section-enhanced-pricing" data-editor-section="enhanced-pricing" data-editor-component="EnhancedPricingSection">
         <EnhancedPricingSection
-          plans={siteStoreData.plans}
+          plans={resolvedPlans}
           handleSignup={handleSignup}
         />
       </div>
@@ -316,7 +352,7 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
 
   return (
     <div className="space-y-28 font-sans">
-      <ThemeSectionContainer sections={pageData?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
+      <ThemeSectionContainer sections={(pageData as any)?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
     </div>
   );
 }

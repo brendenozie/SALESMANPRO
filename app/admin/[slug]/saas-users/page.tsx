@@ -59,8 +59,10 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
   const limit = parseInt(limitStr || "15", 10);
   const skip = (page - 1) * limit;
 
-  // Build the WHERE clause for the Prisma query
-  const where: any = {};
+  // Build the WHERE clause for the Prisma query (strictly tenant-scoped)
+  const where: any = {
+    companyId,
+  };
 
   if (searchTerm.trim()) {
     where.OR = [
@@ -73,17 +75,11 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
     where.role = filterRole;
   }
 
-  if (filterStatus) {
-    where.subscription = {
-      status: filterStatus,
-    };
-  }
-
-  if (filterPlan) {
-    where.subscription = {
-      ...(where.subscription || {}),
-      plan: {
-        name: filterPlan,
+  if (filterStatus || filterPlan) {
+    where.Subscription = {
+      some: {
+        ...(filterStatus ? { status: filterStatus } : {}),
+        ...(filterPlan ? { plan: { is: { name: filterPlan } } } : {}),
       },
     };
   }

@@ -108,38 +108,69 @@ export default function BillingClient({
   const [selectedTransactionForRefund, setSelectedTransactionForRefund] = useState<TransactionItem | null>(null);
 
   // --- Transaction Refetch ---
-  // const handleRefetchTransactions = useCallback(async (pageToFetch: number = currentTransactionPage) => {
-  //   setLoadingTransactions(true);
-  //   try {
-  //     const { transactionsData, totalTransactionItems: newTotalItems, totalTransactionPages: newTotalPages } = await refetchTransactions(pageToFetch, transactionsPerPage, transactionStatusFilter, transactionTypeFilter);
-  //     setTransactions(transactionsData);
-  //     setTotalTransactionItems(newTotalItems);
-  //     setTotalTransactionPages(newTotalPages);
-  //     setCurrentTransactionPage(pageToFetch);
-  //   } catch (error) {
-  //     console.error("Failed to refetch transactions:", error);
-  //     toast.error("Failed to load transactions.");
-  //   } finally {
-  //     setLoadingTransactions(false);
-  //   }
-  // }, [refetchTransactions, transactionsPerPage, transactionStatusFilter, transactionTypeFilter, currentTransactionPage]);
+  const handleRefetchTransactions = useCallback(
+    async (pageToFetch: number = currentTransactionPage) => {
+      setLoadingTransactions(true);
+      try {
+        const params = new URLSearchParams({
+          companyId,
+          page: String(pageToFetch),
+          limit: String(transactionsPerPage),
+        });
+        if (transactionStatusFilter) params.set("status", transactionStatusFilter);
+        if (transactionTypeFilter) params.set("type", transactionTypeFilter);
+
+        const res = await fetch(`/api/admin/billing/transactions?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.success) throw new Error(json?.message || "Failed to load transactions");
+        const payload = json.data || {};
+        setTransactions(payload.transactionsData || []);
+        setTotalTransactionItems(payload.totalTransactionItems || 0);
+        setTotalTransactionPages(payload.totalTransactionPages || 1);
+        setCurrentTransactionPage(pageToFetch);
+      } catch (error) {
+        console.error("Failed to refetch transactions:", error);
+        toast.error("Failed to load transactions.");
+      } finally {
+        setLoadingTransactions(false);
+      }
+    },
+    [companyId, transactionsPerPage, transactionStatusFilter, transactionTypeFilter, currentTransactionPage],
+  );
 
   // --- Invoice Refetch ---
-  // const handleRefetchInvoices = useCallback(async (pageToFetch: number = currentInvoicePage) => {
-  //   setLoadingInvoices(true);
-  //   try {
-  //     const { invoicesData, totalInvoiceItems: newTotalItems, totalInvoicePages: newTotalPages } = await refetchInvoices(pageToFetch, invoicesPerPage, invoiceStatusFilter);
-  //     setInvoices(invoicesData);
-  //     setTotalInvoiceItems(newTotalItems);
-  //     setTotalInvoicePages(newTotalPages);
-  //     setCurrentInvoicePage(pageToFetch);
-  //   } catch (error) {
-  //     console.error("Failed to refetch invoices:", error);
-  //     toast.error("Failed to load invoices.");
-  //   } finally {
-  //     setLoadingInvoices(false);
-  //   }
-  // }, [refetchInvoices, invoicesPerPage, invoiceStatusFilter, currentInvoicePage]);
+  const handleRefetchInvoices = useCallback(
+    async (pageToFetch: number = currentInvoicePage) => {
+      setLoadingInvoices(true);
+      try {
+        const params = new URLSearchParams({
+          companyId,
+          page: String(pageToFetch),
+          limit: String(invoicesPerPage),
+        });
+        if (invoiceStatusFilter) params.set("status", invoiceStatusFilter);
+
+        const res = await fetch(`/api/admin/billing/invoices?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.success) throw new Error(json?.message || "Failed to load invoices");
+        const payload = json.data || {};
+        setInvoices(payload.invoicesData || []);
+        setTotalInvoiceItems(payload.totalInvoiceItems || 0);
+        setTotalInvoicePages(payload.totalInvoicePages || 1);
+        setCurrentInvoicePage(pageToFetch);
+      } catch (error) {
+        console.error("Failed to refetch invoices:", error);
+        toast.error("Failed to load invoices.");
+      } finally {
+        setLoadingInvoices(false);
+      }
+    },
+    [companyId, invoicesPerPage, invoiceStatusFilter, currentInvoicePage],
+  );
 
   // Effect to update local state if props change (e.g., initial load or navigation)
   useEffect(() => {
@@ -168,13 +199,13 @@ export default function BillingClient({
 
   const handleTransactionPageChange = (newPage: number) => {
     if (newPage > 0 && newPage <= totalTransactionPages) {
-      setCurrentTransactionPage(newPage);
+      handleRefetchTransactions(newPage);
     }
   };
 
   const handleInvoicePageChange = (newPage: number) => {
     if (newPage > 0 && newPage <= totalInvoicePages) {
-      setCurrentInvoicePage(newPage);
+      handleRefetchInvoices(newPage);
     }
   };
 
@@ -267,8 +298,9 @@ export default function BillingClient({
                 <option value="Add-on Purchase">Add-on Purchase</option>
               </select>
               <button
-                // onClick={() => handleRefetchTransactions(1)}
-                className="ml-2 bg-indigo-500 text-white p-2 rounded-md hover:bg-indigo-600 transition-colors"
+                onClick={() => handleRefetchTransactions(1)}
+                disabled={loadingTransactions}
+                className="ml-2 bg-indigo-500 text-white px-4 py-2 rounded-md hover:bg-indigo-600 transition-colors disabled:opacity-50"
               >
                 Apply
               </button>
@@ -433,8 +465,9 @@ export default function BillingClient({
                 <option value="Overdue">Overdue</option>
               </select>
               <button
-                // onClick={() => handleRefetchInvoices(1)}
-                className="ml-2 bg-indigo-500 text-white p-2 rounded-md hover:bg-indigo-600 transition-colors"
+                onClick={() => handleRefetchInvoices(1)}
+                disabled={loadingInvoices}
+                className="ml-2 bg-indigo-500 text-white px-4 py-2 rounded-md hover:bg-indigo-600 transition-colors disabled:opacity-50"
               >
                 Apply
               </button>

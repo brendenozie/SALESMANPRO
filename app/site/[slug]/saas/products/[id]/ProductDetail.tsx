@@ -13,7 +13,7 @@ import ProductCard from '@/components/site/layouts/EcommerceLayout/body/componen
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
 
 
-export default async function ProductDetail({ product, related, storeData }: {
+export default function ProductDetail({ product, related, storeData }: {
   product: MarketListingForm;
   related: MarketListingForm[];
   storeData: StoreForm;
@@ -28,7 +28,13 @@ export default async function ProductDetail({ product, related, storeData }: {
   const quantity = cart.find((c: any) => c.id === product.id)?.quantity || 0;
 
   const handleAddToCart = () => {
-    addToCart(product);
+    addToCart({
+      id: product.id,
+      name: product.name,
+      price: Number(product.finalPrice ?? product.sellingPrice ?? 0),
+      quantity: 1,
+      image: product.images?.[0]?.url || "/placeholder-image.png",
+    } as any);
   };
 
   const handleDecreaseQuantity = () => {

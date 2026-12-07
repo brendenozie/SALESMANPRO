@@ -1,254 +1,199 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import prisma from '@/server/db/prismadb';
-import { BillingCycle, SubscriptionStatus } from '@prisma/client';
+import prisma from "@/server/db/prismadb";
+import { SubscriptionStatus } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
-// ============================================================================
-// GET /api/subscriptions 
-// List subscriptions with pagination + filters
-// ============================================================================
-async function handleGETV1(request: Request) {
+const createSubscriptionSchema = z.object({
+  userId: objectIdSchema,
+  companyId: objectIdSchema.optional(),
+  planId: objectIdSchema,
+  billingCycle: z.enum(["MONTHLY", "ANNUALLY"]).default("MONTHLY"),
+  amountPaid: z.coerce.number().min(0),
+  currency: z.string().trim().optional(),
+  gateway: z.string().trim().optional().nullable(),
+  gatewayRef: z.string().trim().optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  renewalDate: z.string().optional().nullable(),
+  trialEndsAt: z.string().optional().nullable(),
+  status: z.string().optional(),
+  metadata: z.any().optional(),
+});
+
+async function handleGET(request: Request, context: any) {
   try {
-    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
+    const role = String(context.user?.role || "").toUpperCase();
 
-    // Pagination
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const perPage = clampLimit(searchParams.get('perPage'), 10, 100);
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+    const perPage = clampLimit(searchParams.get("perPage"), 10, 100);
     const skip = (page - 1) * perPage;
 
-    // Filters
-    const companyId = searchParams.get('companyId');
-    const planId = searchParams.get('planId');
-    const status = searchParams.get('status');
+    const requestedCompanyId = searchParams.get("companyId");
+    const effectiveCompanyId =
+      role === "SUPER_ADMIN" ? requestedCompanyId || undefined : context.companyId;
+
+    if (role !== "SUPER_ADMIN" && !effectiveCompanyId) {
+      return formatResponse(false, null, "Company scope is required", 400);
+    }
+
+    const planId = searchParams.get("planId");
+    const status = searchParams.get("status");
 
     const where: any = {};
-
-    if (companyId) where.companyId = companyId;
+    if (effectiveCompanyId) {
+      where.OR = [
+        { companyId: effectiveCompanyId },
+        { plan: { is: { companyId: effectiveCompanyId } } },
+      ];
+    }
     if (planId) where.planId = planId;
     if (status) where.status = status;
 
-    const totalItems = await prisma.subscriptionCompany.count({ where });
-
-    const subscriptions = await prisma.subscriptionCompany.findMany({
-      skip,
-      take: perPage,
-      where,
-      include: {
-        user: { select: { id: true, name: true, email: true } },
-        plan: { select: { id: true, name: true, priceMonthly: true, priceAnnually: true } },
-        payments: {
-          select: {
-            id: true,
-            amount: true,
-            currency: true,
-            status: true,
-            type: true,
-            paidAt: true,
-          },
-          orderBy: { paidAt: 'desc' }
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const totalPages = Math.ceil(totalItems / perPage);
-
-    return formatResponse(true, {
-      subscriptions,
-      totalItems,
-      totalPages,
-      currentPage: page,
+    const cacheKey = buildTenantCacheKey(effectiveCompanyId || "all", "subscriptions-companies", {
+      page,
       perPage,
-    });
-
-  } catch (error: any) {
-    console.error('Error fetching subscriptions:', error);
-    return formatResponse(false, null, "Failed to process subscription request", 500);
-  }
-}
-async function handleGET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-
-    // Pagination
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const perPage = clampLimit(searchParams.get('perPage'), 10, 100);
-    const skip = (page - 1) * perPage;
-
-    // Filters
-    const companyId = searchParams.get('companyId');
-    const planId = searchParams.get('planId');
-    const status = searchParams.get('status');
-
-    const where: any = {};
-
-    // --- CHANGE START ---
-    // Instead of filtering the subscriber (where.companyId), 
-    // we filter the plan's owner (where.plan.companyId)
-    if (companyId) {
-      where.plan = {
-        companyId: companyId
-      };
-    }
-    // --- CHANGE END ---
-
-    if (planId) where.planId = planId;
-    if (status) where.status = status;
-
-    
-    const cacheKey = buildTenantCacheKey(companyId, "subscriptions-companies", { page, status });
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  const totalItems = await prisma.subscriptionCompany.count({ where });
-
-  try {
-    if (totalItems) {
-      await cacheSet(cacheKey, totalItems, 60);
-    }
-  } catch (e) {}
-
-    const subscriptions = await prisma.subscriptionCompany.findMany({
-      skip,
-      take: perPage,
-      where,
-      include: {
-        // company: { select: { id: true, name: true, email: true } }, // Added company to see who subscribed
-        user: { select: { id: true, name: true, email: true } },
-        plan: { select: { id: true, name: true, priceMonthly: true, priceAnnually: true } },
-        payments: {
-          select: {
-            id: true,
-            amount: true,
-            currency: true,
-            status: true,
-            type: true,
-            paidAt: true,
-          },
-          orderBy: { paidAt: 'desc' }
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const totalPages = Math.ceil(totalItems / perPage);
-
-    try{
-      if (subscriptions) {
-        await cacheSet(cacheKey, {
-        subscriptions,
-        totalItems,
-        totalPages,
-        currentPage: page,
-        perPage,
-      }, 60);
-      }
-    } catch (e) {
-      console.error("Error caching subscriptions data:", e);
-    }
-
-    return formatResponse(true, {
-      subscriptions,
-      totalItems,
-      totalPages,
-      currentPage: page,
-      perPage,
-    });
-
-  } catch (error: any) {
-    console.error('Error fetching subscriptions:', error);
-    return formatResponse(false, null, "Failed to process subscription request", 500);
-  }
-}
-
-// ============================================================================
-// POST /api/subscriptions
-// Create a new subscription + first payment record
-// ============================================================================
-async function handlePOST(request: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
-  try {
-    const {
-      userId,
-      companyId,
-      planId,
-      billingCycle,
-      amountPaid,
-      currency,
-      gateway,
-      gatewayRef,
-      startDate,
-      renewalDate,
       status,
-      metadata,
-    } = parsedBody.data as any;
+      planId,
+    });
 
-    // Required fields
-    if (!userId || !companyId || !planId || !billingCycle || amountPaid === undefined) {
-      return formatResponse(
-        false,
-        null,
-        "Missing required fields: userId, companyId, planId, billingCycle, amountPaid.",
-        400
-      );
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch {}
+
+    const [totalItems, subscriptions] = await Promise.all([
+      prisma.subscriptionCompany.count({ where }),
+      prisma.subscriptionCompany.findMany({
+        skip,
+        take: perPage,
+        where,
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          company: { select: { id: true, name: true, slug: true } },
+          plan: { select: { id: true, name: true, priceMonthly: true, priceAnnually: true } },
+          payments: {
+            select: {
+              id: true,
+              amount: true,
+              currency: true,
+              status: true,
+              type: true,
+              paidAt: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    const totalPages = Math.ceil(totalItems / perPage) || 1;
+    const payload = {
+      subscriptions,
+      totalItems,
+      totalPages,
+      currentPage: page,
+      perPage,
+    };
+
+    try {
+      await cacheSet(cacheKey, payload, 60);
+    } catch {}
+
+    return formatResponse(true, payload, "Subscriptions fetched successfully", 200);
+  } catch (error: any) {
+    console.error("Error fetching subscriptions:", error);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
+  }
+}
+
+async function handlePOST(request: Request, context: any) {
+  try {
+    const parsedBody = await parseJsonBody(request, createSubscriptionSchema);
+    if (!parsedBody.success) return parsedBody.response;
+
+    const role = String(context.user?.role || "").toUpperCase();
+    const data = parsedBody.data;
+    const effectiveCompanyId =
+      role === "SUPER_ADMIN" ? data.companyId || context.companyId : context.companyId;
+
+    if (!effectiveCompanyId) {
+      return formatResponse(false, null, "Company scope is required", 400);
     }
 
-    // Create subscription first
+    const plan = await prisma.plan.findUnique({
+      where: { id: data.planId },
+      select: { id: true, companyId: true, currency: true },
+    });
+    if (!plan) {
+      return formatResponse(false, null, "Plan not found", 404);
+    }
+
+    const initialStatus = data.status || SubscriptionStatus.ACTIVE;
+    const isPaidInitial = initialStatus === "ACTIVE" && data.amountPaid > 0;
+
     const subscription = await prisma.subscriptionCompany.create({
       data: {
-        userId,
-        companyId,
-        planId,
-        billingCycle,
-        amountPaid,
-        currency: currency || "USD",
-        status: status || SubscriptionStatus.ACTIVE,
-        startedAt: startDate ? new Date(startDate) : new Date(),
-        renewalDate: renewalDate ? new Date(renewalDate) : null,
-        gateway,
-        gatewaySubscriptionId: gatewayRef || null,
-        meta: metadata || null
-      }
+        userId: data.userId,
+        companyId: effectiveCompanyId,
+        planId: data.planId,
+        billingCycle: data.billingCycle,
+        amountPaid: data.amountPaid,
+        currency: data.currency || plan.currency || "KES",
+        status: initialStatus,
+        startedAt: data.startDate ? new Date(data.startDate) : new Date(),
+        renewalDate: data.renewalDate ? new Date(data.renewalDate) : null,
+        trialEndsAt: data.trialEndsAt ? new Date(data.trialEndsAt) : null,
+        gateway: data.gateway || null,
+        gatewaySubscriptionId: data.gatewayRef || null,
+        meta: data.metadata || null,
+      },
     });
 
-    // Create first payment history entry
-    await prisma.subscriptionPayment.create({
-      data: {
-        subscriptionId: subscription.id,
-        amount: amountPaid,
-        currency: currency || "USD",
-        status: "SUCCESS",
-        type: "INITIAL",
-        gateway,
-        gatewayRef,
-        paidAt: new Date(),
-        meta: metadata || null
-      }
-    });
+    if (data.amountPaid > 0) {
+      await prisma.subscriptionPayment.create({
+        data: {
+          subscriptionId: subscription.id,
+          amount: data.amountPaid,
+          currency: data.currency || plan.currency || "KES",
+          status: isPaidInitial ? "SUCCESS" : "PENDING",
+          type: "INITIAL",
+          gateway: data.gateway || "MANUAL",
+          gatewayRef: data.gatewayRef || null,
+          paidAt: isPaidInitial ? new Date() : null,
+          meta: data.metadata || null,
+        },
+      });
+    }
 
-    
     try {
-      await cacheDel(`tenant:${companyId}:subscriptions-companies:*`);
-      await cacheDel(`admin:subscriptions-companies:*`);
-    } catch (e) {}
-    return formatResponse(true, subscription, "Subscription created successfully.");
+      await cacheDel(`tenant:${effectiveCompanyId}:subscriptions-companies:*`);
+      await cacheDel(`tenant:${effectiveCompanyId}:subscriptions:*`);
+      await cacheDel(`tenant:${effectiveCompanyId}:saas-dashboard-v2:*`);
+    } catch {}
 
+    return formatResponse(true, subscription, "Subscription created successfully.", 201);
   } catch (error: any) {
-    console.error('Error creating subscription:', error);
+    console.error("Error creating subscription:", error);
     return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 
-// Export with middleware
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+export const GET = withApiHandler(handleGET, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN", "FINANCE", "FINANCE_OFFICER"],
+});
+
+export const POST = withApiHandler(handlePOST, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+});
