@@ -3,6 +3,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { canUserManageCompany } from "@/lib/stores/store-domain";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -138,14 +139,30 @@ async function postStoreCategory(req: Request, context: any) {
 }
 
 // DELETE - Delete a store category by ID
-async function deleteStoreCategory(req: Request) {
+async function deleteStoreCategory(req: Request, context: any) {
   try {
+    const actor = context?.user;
+    if (!actor?.id) {
+      return formatResponse(false, null, "Unauthorized", 401);
+    }
+
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const id = context?.params?.id || searchParams.get("id");
     if (!id) return formatResponse(false, null, "Store category ID is required", 400);
 
-    const existingStoreCategory = await prisma.storeCategory.findUnique({ where: { id } });
+    const existingStoreCategory = await prisma.storeCategory.findUnique({
+      where: { id },
+      include: { company: { select: { id: true, userId: true } } },
+    });
     if (!existingStoreCategory) return formatResponse(false, null, "Store category not found", 404);
+
+    if (
+      !canUserManageCompany(actor, existingStoreCategory.company, {
+        allowAffiliated: true,
+      })
+    ) {
+      return formatResponse(false, null, "Forbidden", 403);
+    }
 
     await prisma.storeCategory.delete({ where: { id } });
 

@@ -18,6 +18,8 @@ import {
   removeCustomDomain,
 } from "@/lib/tenant/domain-service";
 import { enforceCustomDomain } from "@/lib/subscriptions/enforce-limits";
+import { canUserManageCompany } from "@/lib/stores/store-domain";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 const DomainSchema = z.object({
   domain: z
@@ -33,7 +35,12 @@ const DeleteDomainSchema = z.object({
 });
 
 // POST: Register and verify custom domain
-export const POST = withApiHandler(async (req: Request) => {
+export const POST = withApiHandler(async (req: Request, context: any) => {
+  const actor = context?.user;
+  if (!actor?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const body = await req.json();
   const parsed = DomainSchema.safeParse(body);
 
@@ -45,7 +52,18 @@ export const POST = withApiHandler(async (req: Request) => {
   }
 
   const { domain } = parsed.data;
-      const companyId = context.companyId || context.user?.companyId || parsed.data.companyId;
+  const companyId = parsed.data.companyId || context.companyId || actor.companyId;
+  if (!companyId || !isValidObjectId(companyId)) {
+    return NextResponse.json({ error: "Invalid companyId" }, { status: 400 });
+  }
+
+  const targetCompany = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { id: true, userId: true },
+  });
+  if (!canUserManageCompany(actor, targetCompany, { allowAffiliated: true })) {
+    return NextResponse.json({ error: "Company not found or unauthorized" }, { status: 403 });
+  }
 
   // --- Subscription Plan Enforcement: Custom Domain Gate ---
   const domainCheck = await enforceCustomDomain(companyId);
@@ -68,18 +86,24 @@ export const POST = withApiHandler(async (req: Request) => {
 });
 
 // GET: Retrieve company domain & SSL status
-export const GET = withApiHandler(async (req: Request) => {
+export const GET = withApiHandler(async (req: Request, context: any) => {
+  const actor = context?.user;
+  if (!actor?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get("companyId");
 
-  if (!companyId) {
-    return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+  if (!companyId || !isValidObjectId(companyId)) {
+    return NextResponse.json({ error: "Valid companyId is required" }, { status: 400 });
   }
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
     select: {
       id: true,
+      userId: true,
       slug: true,
       domain: true,
       hasWebsite: true,
@@ -93,14 +117,24 @@ export const GET = withApiHandler(async (req: Request) => {
     return NextResponse.json({ error: "Company not found" }, { status: 404 });
   }
 
+  if (!canUserManageCompany(actor, company, { allowAffiliated: true })) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { userId: _ownerId, ...safeCompany } = company;
   return NextResponse.json({
     success: true,
-    ...company,
+    ...safeCompany,
   });
 });
 
 // DELETE: Safely remove domain from company and purge cache
-export const DELETE = withApiHandler(async (req: Request) => {
+export const DELETE = withApiHandler(async (req: Request, context: any) => {
+  const actor = context?.user;
+  if (!actor?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(req.url);
   let companyId = searchParams.get("companyId");
 
@@ -111,8 +145,16 @@ export const DELETE = withApiHandler(async (req: Request) => {
     } catch {}
   }
 
-  if (!companyId) {
-    return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+  if (!companyId || !isValidObjectId(companyId)) {
+    return NextResponse.json({ error: "Valid companyId is required" }, { status: 400 });
+  }
+
+  const targetCompany = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { id: true, userId: true },
+  });
+  if (!canUserManageCompany(actor, targetCompany, { allowAffiliated: true })) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const result = await removeCustomDomain(companyId);

@@ -15,6 +15,8 @@ import {
   CheckCircleIcon,
   ClockIcon,
   SparklesIcon,
+  DocumentDuplicateIcon,
+  QrCodeIcon,
 } from "@heroicons/react/24/outline";
 
 interface StoreData {
@@ -29,6 +31,9 @@ interface StoreData {
   bannerUrl?: string;
   contactEmail?: string;
   contactPhone?: string;
+  isTrial?: boolean;
+  isTrialExpired?: boolean;
+  trialEndsAt?: string | null;
 }
 
 interface StoreCardProps extends StoreData {
@@ -36,6 +41,9 @@ interface StoreCardProps extends StoreData {
   onEdit?: (id: string) => void;
   onDelete?: () => void;
   onManageSubscription?: () => void;
+  onDuplicate?: () => void;
+  onShareQr?: () => void;
+  isDuplicating?: boolean;
 }
 
 export default function StoreCard({
@@ -49,10 +57,16 @@ export default function StoreCard({
   contactEmail,
   contactPhone,
   subscriptionStatus,
+  isTrial,
+  isTrialExpired,
+  trialEndsAt,
   isActive,
   onEdit,
   onDelete,
   onManageSubscription,
+  onDuplicate,
+  onShareQr,
+  isDuplicating = false,
 }: StoreCardProps) {
   const navigate = (path: string) => {
     window.location.href = path;
@@ -75,7 +89,23 @@ export default function StoreCard({
     subscriptionStatus?.toUpperCase() ||
     (isActive ? "ACTIVE" : "INACTIVE");
 
+  const trialHoursLeft = React.useMemo(() => {
+    if (!isTrial || !trialEndsAt) return null;
+    const diff = new Date(trialEndsAt).getTime() - Date.now();
+    if (isNaN(diff) || diff <= 0) return null;
+    return Math.max(1, Math.ceil(diff / (1000 * 60 * 60)));
+  }, [isTrial, trialEndsAt]);
+
   const getStatusBadge = () => {
+    if (isActive && trialHoursLeft !== null) {
+      return (
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/95 px-3 py-1 text-xs font-bold text-white backdrop-blur-md shadow-lg shadow-amber-500/20">
+          <ClockIcon className="h-3.5 w-3.5" />
+          <span>Trial • {trialHoursLeft}h left</span>
+        </div>
+      );
+    }
+
     switch (status) {
       case "ACTIVE":
         return (
@@ -90,6 +120,15 @@ export default function StoreCard({
           <div className="inline-flex items-center gap-1 rounded-full bg-amber-500/90 px-3 py-1 text-xs font-bold text-white backdrop-blur-md animate-pulse shadow-lg shadow-amber-500/20">
             <ClockIcon className="h-3.5 w-3.5" />
             Verifying
+          </div>
+        );
+
+      case "TRIAL_EXPIRED":
+      case "EXPIRED":
+        return (
+          <div className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-3 py-1 text-xs font-bold text-white backdrop-blur-md shadow-lg shadow-rose-500/20">
+            <LockClosedIcon className="h-3.5 w-3.5" />
+            Trial Ended
           </div>
         );
 
@@ -150,17 +189,48 @@ export default function StoreCard({
           {getStatusBadge()}
         </div>
 
-        {/* Edit and Delete Icons (Now available regardless of Active state) */}
+        {/* Edit, Share/QR, Duplicate and Delete Icons */}
         <div className="absolute top-4 right-4 flex items-center gap-2 opacity-0 translate-y-2 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+          {onShareQr && (
+            <button
+              type="button"
+              onClick={onShareQr}
+              title="Share & QR Code"
+              aria-label="Share store and download QR code"
+              className="rounded-full bg-white/95 p-2 text-slate-700 shadow-lg backdrop-blur-md hover:bg-indigo-50 hover:text-indigo-600 transition"
+            >
+              <QrCodeIcon className="h-5 w-5" />
+            </button>
+          )}
+
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={onDuplicate}
+              disabled={isDuplicating}
+              title="Duplicate Store"
+              aria-label="Duplicate store"
+              className="rounded-full bg-white/95 p-2 text-slate-700 shadow-lg backdrop-blur-md hover:bg-violet-50 hover:text-violet-600 transition disabled:opacity-50"
+            >
+              <DocumentDuplicateIcon className="h-5 w-5" />
+            </button>
+          )}
+
           <button
+            type="button"
             onClick={() => onEdit?.(slug)}
+            title="Edit Store"
+            aria-label="Edit store"
             className="rounded-full bg-white/95 p-2 text-slate-700 shadow-lg backdrop-blur-md hover:bg-orange-50 hover:text-orange-600 transition"
           >
             <PencilIcon className="h-5 w-5" />
           </button>
 
           <button
+            type="button"
             onClick={onDelete}
+            title="Delete Store"
+            aria-label="Delete store"
             className="rounded-full bg-white/95 p-2 text-rose-600 shadow-lg backdrop-blur-md hover:bg-rose-50 transition"
           >
             <TrashIcon className="h-5 w-5" />
@@ -247,8 +317,20 @@ export default function StoreCard({
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-red-500 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-orange-500/20 transition-all hover:shadow-orange-500/40"
             >
               <CreditCardIcon className="h-5 w-5" />
-              Activate Website
+              {isTrialExpired ? "Trial Ended — Activate Website" : "Activate Website"}
             </motion.button>
+          )}
+
+          {/* Trial Upgrade Shortcut (Shown while store is in active 2-day trial) */}
+          {isActive && trialHoursLeft !== null && onManageSubscription && (
+            <button
+              type="button"
+              onClick={onManageSubscription}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
+            >
+              <CreditCardIcon className="h-4 w-4" />
+              <span>Upgrade Plan ({trialHoursLeft}h trial left)</span>
+            </button>
           )}
 
           {/* Manage Store (Always available, styling dims slightly if inactive) */}
@@ -284,6 +366,34 @@ export default function StoreCard({
               Edit Site
             </button>
           </div>
+
+          {/* Utility Row: Share / QR & Duplicate Store */}
+          {(onShareQr || onDuplicate) && (
+            <div className="grid grid-cols-2 gap-3">
+              {onShareQr && (
+                <button
+                  type="button"
+                  onClick={onShareQr}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <QrCodeIcon className="h-4 w-4" />
+                  <span>Share / QR</span>
+                </button>
+              )}
+
+              {onDuplicate && (
+                <button
+                  type="button"
+                  onClick={onDuplicate}
+                  disabled={isDuplicating}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <DocumentDuplicateIcon className="h-4 w-4" />
+                  <span>{isDuplicating ? "Cloning..." : "Duplicate"}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </motion.div>

@@ -310,6 +310,17 @@ export const companySchema = z.object({
   // -- Many-to-Many through explicit join table --
   StoreCategory: z.array(storeCategorySchema).nullable().optional(),
   CompanyLocation: z.array(companyLocationSchema).nullable().optional(),
+  CoreValues: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        title: z.string().min(1).max(150),
+        description: z.string().max(1000).optional().default(""),
+        icon: z.string().max(255).nullable().optional(),
+      })
+    )
+    .nullable()
+    .optional(),
 
   addresses: z.array(companyAddressSchema).nullable().optional(),
 

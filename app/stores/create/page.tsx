@@ -1,6 +1,8 @@
 /* File: app/stores/create/page.tsx */
 import React, { Suspense } from 'react';
 import nextDynamic from 'next/dynamic';
+import { redirect } from 'next/navigation';
+import { getAuthSession } from '@/lib/auth';
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,11 @@ const CreateStoreForm = nextDynamic(
 );
 
 export default async function CreateStorePage() {
+  const session = await getAuthSession();
+  if (!session?.user?.id) {
+    redirect('/auth/signin?callbackUrl=/stores/create');
+  }
+
   // Parallel Execution Matrix - executes purely on local memory/DB level inside the data center
   const [categories, locations, siteCategories] = await Promise.all([
     getCachedAdminCategories(100),

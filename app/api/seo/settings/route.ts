@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { evaluateTenantStoreSEO } from "@/lib/seo/seo-validation";
 import { buildCanonicalUrl } from "@/lib/seo/canonical-builder";
+import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
 import { notifySearchEnginesOfUpdate } from "@/lib/seo/update-notifier";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -174,6 +175,13 @@ export async function POST(req: Request) {
       url: canonicalUrl,
       siteType: "TENANT_STORE",
     }).catch((err) => console.warn("IndexNow notification deferred:", err));
+
+    // Purge storefront & store-details caches so updated SEO immediately takes effect
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId: company.id,
+      slug: company.slug,
+      domain: company.domain,
+    }).catch(() => {});
 
     const updatedReadiness = evaluateTenantStoreSEO({
       id: company.id,

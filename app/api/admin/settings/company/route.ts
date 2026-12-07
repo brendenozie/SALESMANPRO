@@ -6,6 +6,12 @@ import prisma from "@/server/db/prismadb"; // Use your Prisma instance
 
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { syncCompanyToWebsiteConfig } from "@/lib/website-builder/store-website-sync";
+import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
+import {
+  computeTrackedStoreDiffs,
+  recordStoreChangeAudit,
+} from "@/lib/stores/store-change-audit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -60,6 +66,10 @@ async function updateCompanySettings(req: Request, context: any) {
     const body = parsed_body.data as any;
     const { name, contactEmail, contactPhone, address, logoUrl, currency } = body;
 
+    const existingCompany = await prisma.company.findUnique({
+      where: { id: companyId },
+    });
+
     const updatedSettings = await prisma.company.update({
       where: { id: companyId },
       data: {
@@ -72,12 +82,68 @@ async function updateCompanySettings(req: Request, context: any) {
       },
     });
 
+    // Record concise audit trail
+    recordStoreChangeAudit({
+      companyId,
+      actorUserId: context.user?.id || "unknown",
+      origin: "MANUAL",
+      source: "ADMIN_COMPANY_SETTINGS",
+      diffs: computeTrackedStoreDiffs(existingCompany, updatedSettings),
+    });
+
+    // Keep Website Builder draft + published configs in sync with Admin Settings edits
     try {
+      const existingWebsite = await prisma.website.findUnique({
+        where: { companyId },
+      });
+      if (existingWebsite && existingCompany) {
+        const nextDraft = existingWebsite.draftConfig
+          ? syncCompanyToWebsiteConfig(
+              existingWebsite.draftConfig as any,
+              updatedSettings as any,
+              existingCompany as any,
+            )
+          : undefined;
+        const nextPublished = existingWebsite.publishedConfig
+          ? syncCompanyToWebsiteConfig(
+              existingWebsite.publishedConfig as any,
+              updatedSettings as any,
+              existingCompany as any,
+            )
+          : undefined;
+
+        await prisma.website.update({
+          where: { id: existingWebsite.id },
+          data: {
+            name: updatedSettings.name || existingWebsite.name,
+            ...(nextDraft
+              ? {
+                  draftConfig: nextDraft as any,
+                  theme: nextDraft.theme as any,
+                  navigation: nextDraft.navigation as any,
+                }
+              : {}),
+            ...(nextPublished ? { publishedConfig: nextPublished as any } : {}),
+            updatedAt: new Date(),
+          },
+        });
+      }
+    } catch (syncErr) {
+      console.warn("Failed to sync Admin Company Settings to Website:", syncErr);
+    }
+
+    try {
+      await invalidateAllStoreAndWebsiteCaches({
+        companyId,
+        slug: updatedSettings.slug,
+        domain: updatedSettings.domain,
+        userId: updatedSettings.userId || context.user?.id,
+      });
       await cacheDel(`tenant:${companyId}:company:*`);
       await cacheDel(`tenant:${companyId}:company_details:*`);
       await cacheDel(`tenant:${companyId}:storefront:*`);
       await cacheDel(`admin:company:*`);
-      await revalidateCompanyCache(companyId);
+      if (updatedSettings.slug) await revalidateCompanyCache(updatedSettings.slug);
     } catch (e) { }
 
     return formatResponse(true, updatedSettings, "Company settings updated successfully", 200);

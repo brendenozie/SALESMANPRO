@@ -1,22 +1,31 @@
-import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { companySchema } from "@/lib/validations/company";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { revalidateCompanyCache, revalidateStore } from "@/lib/company-fetcher"; // 👈 Imported revalidateStore
-import { encrypt } from "@/lib/crypto/aes";
+import { revalidateCompanyCache, revalidateStore } from "@/lib/company-fetcher";
 import { cacheDel, cacheGet, cacheSet, buildTenantCacheKey } from "@/lib/cache";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
+import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 import {
   syncCompanyToWebsiteConfig,
   migrateWebsiteConfigToTemplate,
   hasUnpublishedDraftChanges,
 } from "@/lib/website-builder/store-website-sync";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
-
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import {
+  buildStoreOwnershipWhere,
+  encryptPaymentSettingsSecrets,
+  isSuperAdminUser,
+  normalizeOptionalDomain,
+} from "@/lib/stores/store-domain";
+import {
+  computeTrackedStoreDiffs,
+  recordStoreChangeAudit,
+} from "@/lib/stores/store-change-audit";
+
 export const dynamic = "force-dynamic";
 
 // =======================
@@ -24,18 +33,26 @@ export const dynamic = "force-dynamic";
 // =======================
 async function getCompany(
   req: Request,
-  { params }: { params: { id: string } },
+  context: { params: { id: string }; user?: any },
 ) {
-  const session = await getAuthSession();
-  if (!session?.user) {
+  const { params } = context;
+  const session = context.user ? null : await getAuthSession();
+  const actor = context.user || session?.user;
+  if (!actor?.id) {
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const cacheKey = buildTenantCacheKey(params.id, "store_details", { userId: session.user.id });
+  if (!isValidObjectId(params.id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+
+  const cacheKey = buildTenantCacheKey(params.id, "store_details", {
+    userId: actor.id,
+  });
 
   try {
     const cached = await cacheGet<any>(cacheKey);
-    if (cached && cached.userId === session.user.id) {
+    if (cached && (cached.userId === actor.id || isSuperAdminUser(actor))) {
       return formatResponse(true, cached, "Company retrieved from cache");
     }
   } catch (e) {
@@ -43,10 +60,7 @@ async function getCompany(
   }
 
   const company = await prisma.company.findFirst({
-    where: {
-      id: params.id,
-      userId: session.user.id,
-    },
+    where: buildStoreOwnershipWhere(params.id, actor),
     include: {
       SEO: true,
       AnalyticsConfig: true,
@@ -90,7 +104,7 @@ async function getCompany(
           updatedAt: company.website.updatedAt,
           hasUnpublishedDraft: hasUnpublishedDraftChanges(
             company.website.draftConfig,
-            company.website.publishedConfig
+            company.website.publishedConfig,
           ),
         }
       : null,
@@ -109,21 +123,17 @@ async function getCompany(
   return formatResponse(true, responseCompany, "Company fetched successfully");
 }
 
-
 // =======================
 // PUT: Update a company
 // =======================
-async function updateCompany(
-  req: Request,
-  context: any,
-) {
+async function updateCompany(req: Request, context: any) {
   const { id } = context.params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-  const companyId = context.companyId || context.user?.companyId;
-  const session = await getAuthSession();
-  if (!session?.user?.id) {
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
+  const session = context.user ? null : await getAuthSession();
+  const actor = context.user || session?.user;
+  if (!actor?.id) {
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
@@ -155,14 +165,18 @@ async function updateCompany(
     heroSlides,
     promotions,
     CompanyLocation,
+    CoreValues,
     StoreCategory,
     addresses,
+    domain: rawDomain,
     ...companyData
   } = parseResult.data;
 
-  // ⚡ Get old values + relations first for diff-based Website sync & optimistic concurrency check
+  const normalizedDomain = normalizeOptionalDomain(rawDomain);
+
+  // Get old values + relations first for diff-based Website sync & optimistic concurrency check
   const companyToUpdate = await prisma.company.findFirst({
-    where: { id, userId: session.user.id },
+    where: buildStoreOwnershipWhere(id, actor),
     include: {
       heroSlides: { orderBy: { order: "asc" } },
       CoreValues: true,
@@ -207,206 +221,183 @@ async function updateCompany(
   const oldSlug = companyToUpdate.slug;
   const oldDomain = companyToUpdate.domain;
 
-  // Remove `id` from the nested PaymentSettings payload
-  const paymentSettingsData = paymentSettings
-    ? (({ id, ...rest }: any) => rest)(paymentSettings)
-    : undefined;
+  // Prepare encrypted payment settings via shared domain helper
+  const encryptedPaymentSettings = encryptPaymentSettingsSecrets(paymentSettings);
 
-  // =========================
-  // 🔐 PREPARE ENCRYPTED PAYMENT SETTINGS
-  // =========================
-  let encryptedPaymentSettings: any = null;
+  let updatedCompany: any;
+  try {
+    updatedCompany = await prisma.company.update({
+      where: { id },
+      data: {
+        ...companyData,
+        ...(rawDomain !== undefined ? { domain: normalizedDomain ?? null } : {}),
+        CompanyLocation: CompanyLocation
+          ? {
+              deleteMany: {},
+              create: CompanyLocation.map((cl: any) => ({
+                locationId: cl.locationId,
+                visible: cl.visible ?? true,
+                sortOrder: cl.sortOrder ?? 0,
+                displayName: cl.displayName ?? null,
+                addressLine1Override: cl.addressLine1Override ?? null,
+                addressLine2Override: cl.addressLine2Override ?? null,
+                cityOverride: cl.cityOverride ?? null,
+                stateOverride: cl.stateOverride ?? null,
+                postalCodeOverride: cl.postalCodeOverride ?? null,
+                countryOverride: cl.countryOverride ?? null,
+                latitudeOverride: cl.latitudeOverride ?? null,
+                longitudeOverride: cl.longitudeOverride ?? null,
+              })),
+            }
+          : undefined,
 
-  if (paymentSettingsData) {
-    encryptedPaymentSettings = { ...paymentSettingsData };
+        CoreValues: CoreValues
+          ? {
+              deleteMany: {},
+              create: CoreValues.map((cv) => ({
+                title: cv.title,
+                description: cv.description || "",
+                icon: cv.icon || "",
+              })),
+            }
+          : undefined,
 
-    if (paymentSettingsData.mpesaConsumerSecret) {
-      const encrypted = encrypt(paymentSettingsData.mpesaConsumerSecret);
-      encryptedPaymentSettings.mpesaSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.mpesaSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.mpesaSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.mpesaConsumerSecret = null;
+        SEO: seo
+          ? {
+              upsert: { create: seo, update: seo },
+            }
+          : undefined,
+
+        AnalyticsConfig: analyticsConfig
+          ? {
+              upsert: { create: analyticsConfig, update: analyticsConfig },
+            }
+          : undefined,
+
+        PaymentSettings: encryptedPaymentSettings
+          ? existingPaymentSettingsId
+            ? { update: encryptedPaymentSettings }
+            : { create: encryptedPaymentSettings }
+          : undefined,
+
+        ShippingSettings: shippingSettings
+          ? {
+              upsert: { create: shippingSettings, update: shippingSettings },
+            }
+          : undefined,
+
+        socialLinks: socialLinks
+          ? { deleteMany: {}, create: socialLinks }
+          : undefined,
+        policies: policies ? { deleteMany: {}, create: policies } : undefined,
+        faqs: faqs ? { deleteMany: {}, create: faqs } : undefined,
+        testimonials: testimonials
+          ? { deleteMany: {}, create: testimonials }
+          : undefined,
+
+        heroSlides: heroSlides
+          ? {
+              deleteMany: {},
+              create: heroSlides.map((h) => {
+                const { id: _id, companyId: _cid, ...rest } = h as any;
+                let parsedEndsAt: Date | undefined = undefined;
+                if (h.endsAt) {
+                  const d = new Date(h.endsAt);
+                  if (!isNaN(d.getTime())) parsedEndsAt = d;
+                }
+                return {
+                  ...rest,
+                  endsAt: parsedEndsAt,
+                };
+              }),
+            }
+          : undefined,
+
+        promotions: promotions
+          ? {
+              deleteMany: {},
+              create: promotions.map((p) => ({
+                ...p,
+                title: p.title || "Untitled",
+                perks: p.perks
+                  ? p.perks.map((perk: any) => ({
+                      ...perk,
+                      id: perk.id || undefined,
+                    }))
+                  : [],
+                trustLogos: p.trustLogos
+                  ? p.trustLogos.map((logo: any) => ({
+                      ...logo,
+                      id: logo.id || undefined,
+                    }))
+                  : [],
+                startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
+                endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
+              })),
+            }
+          : undefined,
+
+        StoreCategory: StoreCategory
+          ? {
+              deleteMany: {},
+              create: StoreCategory.map((sc: any) => ({
+                displayName: sc.displayName,
+                icon: sc.icon,
+                image: sc.image,
+                sortOrder: sc.sortOrder ?? 0,
+                visible: sc.visible ?? true,
+                categoryId: sc.categoryId,
+                subcategories: sc.subcategories,
+                allBrands: sc.allBrands,
+              })),
+            }
+          : undefined,
+
+        addresses:
+          addresses !== undefined && addresses !== null
+            ? {
+                deleteMany: {},
+                create: addresses.map((addr) => ({
+                  isMain: addr.isMain ?? false,
+                  address: addr.address ?? null,
+                  lat: addr.lat ?? null,
+                  lng: addr.lng ?? null,
+                  contactName: addr.contactName ?? null,
+                  contactPhone: addr.contactPhone ?? null,
+                  contactEmail: addr.contactEmail ?? null,
+                  label: addr.label ?? null,
+                  instructions: addr.instructions ?? null,
+                })),
+              }
+            : undefined,
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return formatResponse(
+        false,
+        null,
+        "The slug or domain is already taken.",
+        409,
+      );
     }
-
-    if (paymentSettingsData.stripeSecretKey) {
-      const encrypted = encrypt(paymentSettingsData.stripeSecretKey);
-      encryptedPaymentSettings.stripeSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.stripeSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.stripeSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.stripeSecretKey = null;
-    }
-
-    if (paymentSettingsData.paypalClientSecret) {
-      const encrypted = encrypt(paymentSettingsData.paypalClientSecret);
-      encryptedPaymentSettings.paypalSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.paypalSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.paypalSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.paypalClientSecret = null;
-    }
-
-    if (paymentSettingsData.paystackSecretKey) {
-      const encrypted = encrypt(paymentSettingsData.paystackSecretKey);
-      encryptedPaymentSettings.paystackSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.paystackSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.paystackSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.paystackSecretKey = null;
-    }
-
-    if (paymentSettingsData.ghubaApiKey) {
-      const encrypted = encrypt(paymentSettingsData.ghubaApiKey);
-      encryptedPaymentSettings.ghubaSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.ghubaSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.ghubaSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.ghubaApiKey = null;
-    }
+    throw error;
   }
 
-  const updatedCompany = await prisma.company.update({
-    where: { id },
-    data: {
-      ...companyData,
-      CompanyLocation: CompanyLocation
-        ? {
-          deleteMany: {},
-          create: CompanyLocation.map((cl: any) => ({
-            locationId: cl.locationId,
-            visible: cl.visible ?? true,
-            sortOrder: cl.sortOrder ?? 0,
-            displayName: cl.displayName ?? null,
-            addressLine1Override: cl.addressLine1Override ?? null,
-            addressLine2Override: cl.addressLine2Override ?? null,
-            cityOverride: cl.cityOverride ?? null,
-            stateOverride: cl.stateOverride ?? null,
-            postalCodeOverride: cl.postalCodeOverride ?? null,
-            countryOverride: cl.countryOverride ?? null,
-            latitudeOverride: cl.latitudeOverride ?? null,
-            longitudeOverride: cl.longitudeOverride ?? null,
-          })),
-        }
-        : undefined,
-
-      CoreValues: body.CoreValues
-        ? {
-          deleteMany: {},
-          create: body.CoreValues.map((cv: any) => ({
-            title: cv.title,
-            description: cv.description,
-            icon: cv.icon || "",
-          })),
-        }
-        : undefined,
-
-      SEO: seo
-        ? {
-          upsert: { create: seo, update: seo },
-        }
-        : undefined,
-
-      AnalyticsConfig: analyticsConfig
-        ? { update: analyticsConfig }
-        : undefined,
-
-      PaymentSettings: paymentSettings
-        ? {
-          upsert: {
-            where: {
-              id: existingPaymentSettingsId || "non-existent-id",
-            },
-            update: encryptedPaymentSettings,
-            create: encryptedPaymentSettings,
-          },
-        }
-        : undefined,
-
-      ShippingSettings: shippingSettings
-        ? { update: shippingSettings }
-        : undefined,
-
-      socialLinks: socialLinks
-        ? { deleteMany: {}, create: socialLinks }
-        : undefined,
-      policies: policies ? { deleteMany: {}, create: policies } : undefined,
-      faqs: faqs ? { deleteMany: {}, create: faqs } : undefined,
-      testimonials: testimonials
-        ? { deleteMany: {}, create: testimonials }
-        : undefined,
-
-      heroSlides: heroSlides
-        ? {
-          deleteMany: {},
-          create: heroSlides.map((h) => {
-            const { id: _id, companyId: _cid, ...rest } = h as any;
-            let parsedEndsAt: Date | undefined = undefined;
-            if (h.endsAt) {
-              const d = new Date(h.endsAt);
-              if (!isNaN(d.getTime())) parsedEndsAt = d;
-            }
-            return {
-              ...rest,
-              endsAt: parsedEndsAt,
-            };
-          }),
-        }
-        : undefined,
-
-      promotions: promotions
-        ? {
-          deleteMany: {},
-          create: promotions.map((p) => ({
-            ...p,
-            title: p.title || "Untitled",
-            perks: p.perks
-              ? p.perks.map((perk: any) => ({
-                ...perk,
-                id: perk.id || undefined,
-              }))
-              : [],
-            trustLogos: p.trustLogos
-              ? p.trustLogos.map((logo: any) => ({
-                ...logo,
-                id: logo.id || undefined,
-              }))
-              : [],
-            startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
-            endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
-          })),
-        }
-        : undefined,
-
-      StoreCategory: StoreCategory
-        ? {
-          deleteMany: {},
-          create: StoreCategory.map((sc: any) => ({
-            displayName: sc.displayName,
-            icon: sc.icon,
-            image: sc.image,
-            sortOrder: sc.sortOrder ?? 0,
-            categoryId: sc.categoryId,
-            subcategories: sc.subcategories,
-            allBrands: sc.allBrands,
-          })),
-        }
-        : undefined,
-
-      addresses: {
-        deleteMany: {},
-        create: addresses?.map((addr) => ({
-          isMain: addr.isMain ?? false,
-          address: addr.address ?? null,
-          lat: addr.lat ?? null,
-          lng: addr.lng ?? null,
-          contactName: addr.contactName ?? null,
-          contactPhone: addr.contactPhone ?? null,
-          contactEmail: addr.contactEmail ?? null,
-          label: addr.label ?? null,
-          instructions: addr.instructions ?? null,
-        })),
-      },
-    },
+  // Record structured change audit trail (secrets redacted)
+  recordStoreChangeAudit({
+    companyId: updatedCompany.id,
+    actorUserId: actor.id,
+    origin: "MANUAL",
+    source: "STORE_EDIT_WIZARD",
+    diffs: computeTrackedStoreDiffs(companyToUpdate, updatedCompany),
   });
 
   // ==========================================
-  // 🔄 BIDIRECTIONAL SYNC: COMPANY -> WEBSITE (DRAFT + PUBLISHED)
+  // BIDIRECTIONAL SYNC: COMPANY -> WEBSITE (DRAFT + PUBLISHED)
   // ==========================================
   try {
     const existingWebsite = await prisma.website.findUnique({
@@ -419,109 +410,173 @@ async function updateCompany(
       },
     });
 
-    if (existingWebsite) {
-      const fullUpdatedCompany = await prisma.company.findUnique({
-        where: { id },
-        include: {
-          heroSlides: { orderBy: { order: "asc" } },
-          CoreValues: true,
-          faqs: { orderBy: { order: "asc" } },
-          testimonials: { orderBy: { order: "asc" } },
-          promotions: true,
-          socialLinks: true,
-          policies: true,
-          addresses: true,
-          SEO: true,
-          StoreCategory: { include: { category: true } },
-          CompanyLocation: { include: { location: true } },
-        },
-      });
+    const fullUpdatedCompany = await prisma.company.findUnique({
+      where: { id },
+      include: {
+        heroSlides: { orderBy: { order: "asc" } },
+        CoreValues: true,
+        faqs: { orderBy: { order: "asc" } },
+        testimonials: { orderBy: { order: "asc" } },
+        promotions: true,
+        socialLinks: true,
+        policies: true,
+        addresses: true,
+        SEO: true,
+        StoreCategory: { include: { category: true } },
+        CompanyLocation: { include: { location: true } },
+      },
+    });
 
-      if (fullUpdatedCompany) {
-        const newCanonical = resolveCanonicalTemplate(
-          fullUpdatedCompany.category,
-          fullUpdatedCompany.variant
-        );
-        const categoryOrVariantChanged =
-          fullUpdatedCompany.category !== companyToUpdate.category ||
-          fullUpdatedCompany.variant !== companyToUpdate.variant;
-        const templateChanged =
-          categoryOrVariantChanged && existingWebsite.templateKey !== newCanonical.id;
+    if (existingWebsite && fullUpdatedCompany) {
+      const newCanonical = resolveCanonicalTemplate(
+        fullUpdatedCompany.category,
+        fullUpdatedCompany.variant,
+      );
+      const categoryOrVariantChanged =
+        fullUpdatedCompany.category !== companyToUpdate.category ||
+        fullUpdatedCompany.variant !== companyToUpdate.variant;
+      const templateChanged =
+        categoryOrVariantChanged &&
+        existingWebsite.templateKey !== newCanonical.id;
 
-        const nextDraft = existingWebsite.draftConfig
-          ? templateChanged
-            ? migrateWebsiteConfigToTemplate(
-                existingWebsite.draftConfig as any,
-                fullUpdatedCompany,
-                newCanonical
-              )
-            : syncCompanyToWebsiteConfig(
-                existingWebsite.draftConfig as any,
-                fullUpdatedCompany,
-                companyToUpdate
-              )
-          : undefined;
+      const nextDraft = existingWebsite.draftConfig
+        ? templateChanged
+          ? migrateWebsiteConfigToTemplate(
+              existingWebsite.draftConfig as any,
+              fullUpdatedCompany,
+              newCanonical,
+            )
+          : syncCompanyToWebsiteConfig(
+              existingWebsite.draftConfig as any,
+              fullUpdatedCompany,
+              companyToUpdate,
+            )
+        : undefined;
 
-        const nextPublished = existingWebsite.publishedConfig
-          ? templateChanged
-            ? migrateWebsiteConfigToTemplate(
-                existingWebsite.publishedConfig as any,
-                fullUpdatedCompany,
-                newCanonical
-              )
-            : syncCompanyToWebsiteConfig(
-                existingWebsite.publishedConfig as any,
-                fullUpdatedCompany,
-                companyToUpdate
-              )
-          : undefined;
+      const nextPublished = existingWebsite.publishedConfig
+        ? templateChanged
+          ? migrateWebsiteConfigToTemplate(
+              existingWebsite.publishedConfig as any,
+              fullUpdatedCompany,
+              newCanonical,
+            )
+          : syncCompanyToWebsiteConfig(
+              existingWebsite.publishedConfig as any,
+              fullUpdatedCompany,
+              companyToUpdate,
+            )
+        : undefined;
 
-        const nextVersion = (existingWebsite.revisions?.[0]?.versionNumber || 0) + 1;
-        const snapshotConfig = nextPublished || nextDraft;
+      const nextVersion =
+        (existingWebsite.revisions?.[0]?.versionNumber || 0) + 1;
+      const snapshotConfig = nextPublished || nextDraft;
 
-        await prisma.$transaction([
-          prisma.website.update({
-            where: { id: existingWebsite.id },
-            data: {
-              name: fullUpdatedCompany.name || existingWebsite.name,
-              ...(templateChanged ? { templateKey: newCanonical.id } : {}),
-              ...(nextDraft
-                ? {
-                    draftConfig: nextDraft as any,
-                    theme: nextDraft.theme as any,
-                    navigation: nextDraft.navigation as any,
-                  }
-                : {}),
-              ...(nextPublished ? { publishedConfig: nextPublished as any } : {}),
-              updatedAt: new Date(),
+      await prisma.$transaction([
+        prisma.website.update({
+          where: { id: existingWebsite.id },
+          data: {
+            name: fullUpdatedCompany.name || existingWebsite.name,
+            ...(templateChanged ? { templateKey: newCanonical.id } : {}),
+            ...(nextDraft
+              ? {
+                  draftConfig: nextDraft as any,
+                  theme: nextDraft.theme as any,
+                  navigation: nextDraft.navigation as any,
+                }
+              : {}),
+            ...(nextPublished
+              ? { publishedConfig: nextPublished as any }
+              : {}),
+            updatedAt: new Date(),
+          },
+        }),
+        ...(snapshotConfig
+          ? [
+              prisma.websiteRevision.create({
+                data: {
+                  websiteId: existingWebsite.id,
+                  companyId: id,
+                  versionNumber: nextVersion,
+                  changeSummary: templateChanged
+                    ? `Store profile & template (${newCanonical.name}) updated via Store Edit`
+                    : "Store profile content synced via Store Edit",
+                  source: "STORE_EDIT",
+                  snapshot: snapshotConfig as any,
+                  publishedBy: actor.id,
+                },
+              }),
+            ]
+          : []),
+      ]);
+    } else if (!existingWebsite && fullUpdatedCompany) {
+      // Legacy store without a Website record: deterministically initialize it now
+      const canonical = resolveCanonicalTemplate(
+        fullUpdatedCompany.category,
+        fullUpdatedCompany.variant,
+      );
+      const compiledConfig = compileWebsiteFromCompany(fullUpdatedCompany);
+      compiledConfig.templateKey = canonical.id;
+      await prisma.website.upsert({
+        where: { companyId: id },
+        create: {
+          companyId: id,
+          name: fullUpdatedCompany.name || "Store Website",
+          templateKey: canonical.id,
+          theme: compiledConfig.theme as any,
+          navigation: compiledConfig.navigation as any,
+          draftConfig: compiledConfig as any,
+          publishedConfig: compiledConfig as any,
+          status: "PUBLISHED",
+          publishedAt: new Date(),
+          revisions: {
+            create: {
+              companyId: id,
+              versionNumber: 1,
+              changeSummary: "Website initialized during Store Edit",
+              source: "STORE_EDIT",
+              snapshot: compiledConfig as any,
+              publishedBy: actor.id,
             },
-          }),
-          ...(snapshotConfig
-            ? [
-                prisma.websiteRevision.create({
-                  data: {
-                    websiteId: existingWebsite.id,
-                    companyId: id,
-                    versionNumber: nextVersion,
-                    changeSummary: templateChanged
-                      ? `Store profile & template (${newCanonical.name}) updated via Store Edit`
-                      : "Store profile content synced via Store Edit",
-                    source: "STORE_EDIT",
-                    snapshot: snapshotConfig as any,
-                    publishedBy: session.user.id,
-                  },
-                }),
-              ]
-            : []),
-        ]);
-      }
+          },
+        },
+        update: {},
+      });
     }
   } catch (e) {
-    console.error("Failed to synchronize Website config on Store Edit update:", e);
+    console.error(
+      "Failed to synchronize Website config on Store Edit update:",
+      e,
+    );
+  }
+
+  // Keep StorePackage records in sync with pricingTiers on edit (parity with POST)
+  if (
+    Array.isArray(companyData.pricingTiers) &&
+    companyData.pricingTiers.length > 0
+  ) {
+    try {
+      const { syncCompanyPricingTiersToStorePackages } = await import(
+        "@/lib/packages/packageService"
+      );
+      await syncCompanyPricingTiersToStorePackages(
+        updatedCompany.id,
+        companyData.pricingTiers,
+        {
+          currency: updatedCompany.currency || "KES",
+          vertical: updatedCompany.category || undefined,
+          actorUserId: actor.id,
+        },
+      );
+    } catch (pkgSyncErr) {
+      console.warn(
+        "⚠️ Failed to sync updated pricingTiers to StorePackages:",
+        pkgSyncErr,
+      );
+    }
   }
 
   // ==========================================
-  // ♻️ UNIFIED CACHE INVALIDATION (ALL LAYERS)
+  // UNIFIED CACHE INVALIDATION (ALL LAYERS)
   // ==========================================
   try {
     await invalidateAllStoreAndWebsiteCaches({
@@ -530,7 +585,7 @@ async function updateCompany(
       domain: updatedCompany.domain,
       oldSlug,
       oldDomain,
-      userId: session.user.id,
+      userId: companyToUpdate.userId || actor.id,
     });
     await cacheDel(cacheKey);
   } catch (e) {
@@ -545,22 +600,25 @@ async function updateCompany(
 // =======================
 async function deleteCompany(
   req: Request,
-  { params }: { params: { id: string } }, // 👈 FIXED: Changed parameter key from companyId to 'id' to map path matching
+  context: { params: { id: string }; user?: any },
 ) {
-  const session = await getAuthSession();
-  if (!session?.user?.id) {
+  const { params } = context;
+  const session = context.user ? null : await getAuthSession();
+  const actor = context.user || session?.user;
+  if (!actor?.id) {
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
   const { id } = params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
   const companyToDelete = await prisma.company.findFirst({
-    where: { id: id, userId: session.user.id },
+    where: buildStoreOwnershipWhere(id, actor),
     select: {
       id: true,
+      userId: true,
       slug: true,
       domain: true,
       sEOId: true,
@@ -599,9 +657,15 @@ async function deleteCompany(
   });
 
   // ==========================================
-  // ♻️ REMOVE ALL TRACES ON DELETION
+  // REMOVE ALL TRACES ON DELETION
   // ==========================================
   try {
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId: companyToDelete.id,
+      slug: companyToDelete.slug,
+      domain: companyToDelete.domain,
+      userId: companyToDelete.userId || actor.id,
+    });
     if (companyToDelete.slug)
       await revalidateCompanyCache(companyToDelete.slug);
     if (companyToDelete.domain)
@@ -609,9 +673,13 @@ async function deleteCompany(
 
     revalidateStore(companyToDelete.id);
 
-    await cacheDel(`user:${session.user.id}:companies`);
+    await cacheDel(`user:${actor.id}:companies`);
+    await cacheDel(`user:${actor.id}:companies:v2`);
+    if (companyToDelete.userId && companyToDelete.userId !== actor.id) {
+      await cacheDel(`user:${companyToDelete.userId}:companies:v2`);
+    }
     await cacheDel(`company:${id}`);
-  } catch { }
+  } catch {}
 
   return formatResponse(true, null, "Company deleted successfully");
 }

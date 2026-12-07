@@ -18623,3 +18623,25 @@ model PackageAuditLog {
 
 
 
+
+model StoreDraft {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  companyId      String?  @db.ObjectId
+  name           String?
+  slug           String?
+  category       String?
+  variant        String?
+  setupMode      String   @default("EXPRESS")
+  currentStep    Int      @default(0)
+  completedSteps String[] @default([])
+  payload        Json
+  version        Int      @default(1)
+  deviceOrigin   String?
+  lastSavedAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([userId, companyId])
+}

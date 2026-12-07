@@ -204,8 +204,10 @@ SAFETY RULES:
       console.warn("Central AI website design call failed, attempting heuristic fallback...", aiErr);
     }
 
-    // Heuristic fallback if AI keys are not configured in dev
+    // Heuristic fallback if AI keys are not configured or provider failed
+    let usedHeuristicFallback = false;
     if (!aiResponseText || aiResponseText === "{}") {
+      usedHeuristicFallback = true;
       const p = prompt.toLowerCase();
       const actions: any[] = [];
       let explanation = "I've updated your website based on your instructions.";
@@ -424,25 +426,37 @@ SAFETY RULES:
     // 6. Save updated draft to MongoDB before finalizing charge
     await saveWebsiteDraft(company.id, updatedDraft, reservedUserId);
 
-    // 7. Finalize credit charge
-    await creditLedger.finalizeCharge({
-      companyId: company.id,
-      userId: reservedUserId,
-      reservedAmount: CREDIT_COST,
-      actualAmount: CREDIT_COST,
-      description: "AI Website Assistant Execution",
-      referenceId: reservationId,
-      reservationId,
-      usageData: {
-        capability: "AGENT",
-        provider: usedProvider,
-        model: usedModel,
-        feature: "website_assistant",
-      },
-    });
+    // 7. Finalize credit charge only when an actual AI provider executed (refund on heuristic fallback)
+    if (usedHeuristicFallback) {
+      await creditLedger.refundCredits({
+        companyId: company.id,
+        userId: reservedUserId,
+        amount: CREDIT_COST,
+        reservationId,
+        referenceId: reservationId,
+        reason: "AI provider unavailable; applied deterministic fallback without charging credits",
+      });
+    } else {
+      await creditLedger.finalizeCharge({
+        companyId: company.id,
+        userId: reservedUserId,
+        reservedAmount: CREDIT_COST,
+        actualAmount: CREDIT_COST,
+        description: "AI Website Assistant Execution",
+        referenceId: reservationId,
+        reservationId,
+        usageData: {
+          capability: "AGENT",
+          provider: usedProvider,
+          model: usedModel,
+          feature: "website_assistant",
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,
+      isFallback: usedHeuristicFallback,
       data: {
         explanation: parsedPlan.explanation || "Changes successfully applied to draft.",
         appliedActions: appliedSummaries,

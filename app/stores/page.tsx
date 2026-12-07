@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import useSWR, { mutate } from 'swr';
+import toast from 'react-hot-toast';
 import {
   BuildingStorefrontIcon,
   ArrowLeftIcon,
@@ -18,6 +19,7 @@ import {
 // Assuming these are imported from your components directory
 import PricingSection from './PricingSection';
 import StoreCard from '@/components/stores/StoreCard';
+import StoreLaunchKitModal from '@/components/stores/StoreLaunchKitModal';
 
 // --- Fetcher Definition ---
 const fetcher = async (url: string) => {
@@ -40,6 +42,9 @@ interface Store {
   contactEmail?: string;
   contactPhone?: string;
   category?: string;
+  isTrial?: boolean;
+  isTrialExpired?: boolean;
+  trialEndsAt?: string | null;
 }
 
 // ------------------------------------------------------------------
@@ -305,6 +310,12 @@ export default function StoresPage() {
   const [isSubscriptionActive, setIsSubscriptionActive] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
+  const [duplicatingStoreId, setDuplicatingStoreId] = useState<string | null>(null);
+  const [launchKitStore, setLaunchKitStore] = useState<{
+    slug: string;
+    name?: string;
+    credits?: number;
+  } | null>(null);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -322,20 +333,20 @@ export default function StoresPage() {
   
   // 1. If loading natively OR if we are unauthenticated but currently processing a token, show loading.
   const isAuthLoading = status === 'loading' || (status === 'unauthenticated' && isProcessingToken);
+  const shouldRedirectToSignIn = status === 'unauthenticated' && !isProcessingToken;
 
-  // 2. Only redirect if genuinely unauthenticated AND no token is present
-  if (status === 'unauthenticated' && !isProcessingToken) {
-    if (typeof window !== 'undefined') {
+  // 2. Redirect unauthenticated users inside useEffect (preserving React Rules of Hooks)
+  useEffect(() => {
+    if (shouldRedirectToSignIn && typeof window !== 'undefined') {
       const queryString = searchParams.toString() ? `?${searchParams.toString()}` : '';
       const callbackUrl = `${window.location.origin}${pathname}${queryString}`;
-      
+
       const authUrl = new URL("https://auth.salesmanpro.store/signin");
       authUrl.searchParams.set("callbackUrl", callbackUrl);
-      
+
       window.location.href = authUrl.toString();
     }
-    return null;
-  }
+  }, [shouldRedirectToSignIn, pathname, searchParams]);
 
   useEffect(() => {
     // If the user navigates here without a page parameter, check if they had one previously
@@ -352,6 +363,11 @@ export default function StoresPage() {
 
   useEffect(() => {
     if (searchParams.get('welcome') === 'true') {
+      const slug = searchParams.get('slug') || '';
+      const credits = parseInt(searchParams.get('credits') || '50', 10);
+      if (slug) {
+        setLaunchKitStore({ slug, credits });
+      }
       setIsWelcomeModalOpen(true);
     }
   }, [searchParams]);
@@ -366,6 +382,43 @@ export default function StoresPage() {
     session?.user?.id ? `/api/stores` : null,
     fetcher
   );
+
+  // Fetch server-side cross-device onboarding draft (Desktop <-> Mobile <-> Android)
+  const {
+    data: serverDraft,
+    mutate: mutateDraft,
+  } = useSWR<any>(
+    session?.user?.id ? `/api/stores/drafts` : null,
+    fetcher
+  );
+
+  const [localDraftPreview, setLocalDraftPreview] = useState<{ name?: string; category?: string } | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem('salesmanpro_store_draft');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.name || parsed.category || parsed.slug)) {
+          setLocalDraftPreview({ name: parsed.name, category: parsed.category });
+        }
+      }
+    } catch {}
+  }, []);
+
+  const resumableDraft = serverDraft || localDraftPreview;
+
+  const handleDiscardDraft = async () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('salesmanpro_store_draft');
+      localStorage.removeItem('storeForm');
+    }
+    setLocalDraftPreview(null);
+    if (serverDraft?.id) {
+      await fetch(`/api/stores/drafts?id=${encodeURIComponent(serverDraft.id)}`, { method: 'DELETE' }).catch(() => {});
+      await mutateDraft(null, false);
+    }
+  };
 
   // --- Restore Scroll Position after Data Load ---
   useLayoutEffect(() => {
@@ -441,6 +494,34 @@ export default function StoresPage() {
 
   const handleCreate = () => router.push(`/stores/create`);
 
+  const handleDuplicateStore = async (store: Store) => {
+    if (duplicatingStoreId) return;
+    setDuplicatingStoreId(store.id);
+    const toastId = toast.loading(`Duplicating "${store.name}"...`);
+    try {
+      const res = await fetch(`/api/stores/${store.id}/duplicate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        toast.error(json?.message || 'Failed to duplicate store.', { id: toastId });
+        return;
+      }
+      toast.success(`Created "${json.data?.name || `${store.name} (Copy)`}"!`, { id: toastId });
+      await mutate('/api/stores');
+    } catch {
+      toast.error('Network error while duplicating store.', { id: toastId });
+    } finally {
+      setDuplicatingStoreId(null);
+    }
+  };
+
+  if (shouldRedirectToSignIn) {
+    return null;
+  }
+
   const isLoading = isAuthLoading || isStoresLoading;
 
   if (isLoading) {
@@ -498,6 +579,47 @@ export default function StoresPage() {
             </button>
           </header>
 
+          {/* Cross-Device Resumable Onboarding Draft Banner */}
+          {resumableDraft && (
+            <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/30 border border-indigo-200/80 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <SparklesIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Continue Your Draft
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    {resumableDraft.name || resumableDraft.category || 'Untitled Store Setup'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {serverDraft?.lastSavedAt
+                      ? `Synced across devices • Last saved ${new Date(serverDraft.lastSavedAt).toLocaleString()}`
+                      : 'Saved locally on this device — pick up right where you left off.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreate}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition"
+                >
+                  <span>Resume Setup</span>
+                  <ArrowRightIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Core Content Layout Grid */}
           <motion.div
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:grid-cols-2 lg:gap-8"
@@ -529,9 +651,19 @@ export default function StoresPage() {
                     <StoreCard
                       {...store}
                       isActive={isActive}
-                      onEdit={isActive ? () => handleEdit(store.slug) : undefined}
-                      onDelete={isActive ? () => handleDeleteClick(store) : undefined}
-                      onManageSubscription={!isActive ? () => handleManageSubscription(store.id || store.slug, store.category || '', isActive) : undefined}
+                      onEdit={() => handleEdit(store.slug)}
+                      onDelete={() => handleDeleteClick(store)}
+                      onDuplicate={() => handleDuplicateStore(store)}
+                      isDuplicating={duplicatingStoreId === store.id}
+                      onShareQr={() => {
+                        setLaunchKitStore({ slug: store.slug, name: store.name, credits: 0 });
+                        setIsWelcomeModalOpen(true);
+                      }}
+                      onManageSubscription={
+                        !isActive || store.isTrial
+                          ? () => handleManageSubscription(store.id || store.slug, store.category || '', isActive)
+                          : undefined
+                      }
                     />
                   </motion.div>
                 );
@@ -571,12 +703,16 @@ export default function StoresPage() {
         isSubscriptionActive={false}
       />
 
-      {/* Introductory AI Credits Onboarding Modal */}
-      <WelcomeCreditsModal
+      {/* Day-1 "Share Your Store" Launch Kit (QR Code + WhatsApp Share + Copy URL) */}
+      <StoreLaunchKitModal
         isOpen={isWelcomeModalOpen}
-        onClose={() => setIsWelcomeModalOpen(false)}
-        credits={parseInt(searchParams.get('credits') || '50', 10)}
-        storeSlug={searchParams.get('slug') || undefined}
+        onClose={() => {
+          setIsWelcomeModalOpen(false);
+          setLaunchKitStore(null);
+        }}
+        welcomeCredits={launchKitStore?.credits ?? parseInt(searchParams.get('credits') || '0', 10)}
+        storeSlug={launchKitStore?.slug || searchParams.get('slug') || ''}
+        storeName={launchKitStore?.name}
       />
     </>
   );

@@ -102,7 +102,7 @@ export async function GET(req: Request) {
     domain = `${slug}.salesmanpro.store`;
   }
 
-  const isCustomDomain = domain?.endsWith(".salesmanpro.store");
+  const isCustomDomain = Boolean(domain && !domain.endsWith(".salesmanpro.store"));
 
   // Check potential conflicts
   const orConditions: any[] = [];

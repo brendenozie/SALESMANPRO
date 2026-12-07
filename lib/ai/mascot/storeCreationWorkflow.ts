@@ -395,16 +395,30 @@ export class StoreCreationWorkflow {
       } as any,
     });
 
-    // Promote creator to ADMIN & associate if first store
-    await prisma.user
-      .update({
+    // Safely promote standard users to ADMIN while preserving SUPER_ADMIN / GHUBA_ADMIN
+    try {
+      const { resolvePostStoreCreationRole } = await import("@/lib/stores/store-domain");
+      const existingUser = await prisma.user.findUnique({
         where: { id: context.userId },
-        data: {
-          role: "ADMIN",
-          ...(context.companyId === "onboarding" ? { companyId: newCompany.id } : {}),
-        },
-      })
-      .catch(() => null);
+        select: { role: true, companyId: true },
+      });
+      const promotedRole = resolvePostStoreCreationRole(existingUser?.role);
+      const userUpdateData: Record<string, any> = {};
+      if (promotedRole) {
+        userUpdateData.role = promotedRole;
+      }
+      if (context.companyId === "onboarding" && !existingUser?.companyId) {
+        userUpdateData.companyId = newCompany.id;
+      }
+      if (Object.keys(userUpdateData).length > 0) {
+        await prisma.user.update({
+          where: { id: context.userId },
+          data: userUpdateData,
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
 
     // Grant introductory AI credits
     const welcome = await creditLedger

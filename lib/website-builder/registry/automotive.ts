@@ -136,7 +136,7 @@ export const AUTOMOTIVE_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: [
       { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
       { id: "p-inventory", slug: "inventory", title: "Vehicle Inventory", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/products" },
-      { id: "p-inventory", slug: "inventory", title: "Vehicle Inventory", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/listings" },
+      { id: "p-listings", slug: "listings", title: "Vehicle Listings", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/listings" },
       { id: "p-about", slug: "about", title: "About Us", pageType: "ABOUT", nativeSubpath: "automotive/about" },
       { id: "p-contact", slug: "contact", title: "Contact Dealership", pageType: "CONTACT", nativeSubpath: "automotive/contact" },
     ],
@@ -170,7 +170,7 @@ export const AUTOMOTIVE_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: [
       { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
       { id: "p-inventory", slug: "inventory", title: "Showroom", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/products" },
-      { id: "p-inventory", slug: "inventory", title: "Showroom", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/listings" },
+      { id: "p-listings", slug: "listings", title: "Listings", pageType: "PRODUCT_LIST", nativeSubpath: "automotive/listings" },
       { id: "p-about", slug: "about", title: "About", pageType: "ABOUT", nativeSubpath: "automotive/about" },
       { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: "automotive/contact" },
     ],

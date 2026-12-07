@@ -3,7 +3,7 @@ import { getMediaS3Client } from "@/lib/media-optimizer";
 
 export const dynamic = "force-dynamic";
 
-const DESKTOP_BUNDLE_VERSION = "2.7.6";
+const DESKTOP_BUNDLE_VERSION = "2.7.7";
 const DESKTOP_BUNDLE_FILENAME = `SalesmanProDesktop-${DESKTOP_BUNDLE_VERSION}-win-x64-OfflineUSB.zip`;
 const DESKTOP_BUNDLE_S3_KEY = `downloads/desktop/${DESKTOP_BUNDLE_FILENAME}`;
 

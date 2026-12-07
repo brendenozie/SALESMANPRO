@@ -92,6 +92,7 @@ import StoreDriverDashboard from '@/components/admin/StoreDriverDashboard';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { getSaaSDashboardData } from '@/lib/saas/saasDashboardService';
 import { resolveVerticalTaxonomy, CanonicalVerticalKey } from '@/lib/vertical-dashboard-resolver';
+import StoreLaunchReadinessCard from '@/components/stores/StoreLaunchReadinessCard';
 
 // --- Loading/Error Boundary Components ---
 function LoadingDashboard() {
@@ -990,11 +991,58 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
 
       const DashboardStream = StreamedDashboard as unknown as React.ComponentType;
+      const readinessSnapshot = {
+        name: company?.name ?? '',
+        slug: company?.slug ?? slug,
+        category: company?.category ?? '',
+        variant: company?.variant ?? '',
+        tagline: company?.tagline ?? '',
+        description: company?.description ?? '',
+        logoUrl: company?.logoUrl ?? '',
+        contactEmail: company?.contactEmail ?? '',
+        contactPhone: company?.contactPhone ?? '',
+        address: company?.address ?? '',
+        SEO: (company as any)?.SEO ?? null,
+        PaymentSettings: (company as any)?.PaymentSettings ?? null,
+        policies: Array.isArray((company as any)?.policies) ? (company as any).policies : [],
+        socialLinks: Array.isArray((company as any)?.socialLinks) ? (company as any).socialLinks : [],
+        addresses: Array.isArray((company as any)?.addresses) ? (company as any).addresses : [],
+      };
+
+      let activeTrialEndsAt: string | null = null;
+      let isTrialingStore = false;
+      try {
+        const trialSub = await prisma.subscriptionCompany.findFirst({
+          where: {
+            companyId,
+            status: 'TRIALING',
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { trialEndsAt: true, renewalDate: true, status: true },
+        });
+        if (trialSub) {
+          const endDate = trialSub.trialEndsAt || trialSub.renewalDate;
+          if (endDate && new Date(endDate) > new Date()) {
+            isTrialingStore = true;
+            activeTrialEndsAt = new Date(endDate).toISOString();
+          }
+        }
+      } catch {}
 
       return (
-        <Suspense fallback={<LoadingDashboard />}>
-          <DashboardStream />
-        </Suspense>
+        <div className="space-y-4">
+          <div className="px-4 sm:px-6 pt-4">
+            <StoreLaunchReadinessCard
+              store={readinessSnapshot}
+              compact
+              isTrialing={isTrialingStore}
+              trialEndsAt={activeTrialEndsAt}
+            />
+          </div>
+          <Suspense fallback={<LoadingDashboard />}>
+            <DashboardStream />
+          </Suspense>
+        </div>
       );
     }
 

@@ -12,6 +12,12 @@ import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
 import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
+import {
+  encryptPaymentSettingsSecrets,
+  isSuperAdminUser,
+  normalizeOptionalDomain,
+  resolvePostStoreCreationRole,
+} from "@/lib/stores/store-domain";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +66,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
     }
 
     const url = new URL(req.url);
-    const isSuperAdmin = (user.role || "").toUpperCase() === "SUPER_ADMIN" || user.email === "brendenozie@gmail.com";
+    const isSuperAdmin = isSuperAdminUser(user);
     const wantAll = isSuperAdmin && url.searchParams.get("all") === "true";
 
     const cacheKey = wantAll ? `platform:all:companies:v2` : `user:${user.id}:companies:v2`;
@@ -123,6 +129,9 @@ async function getCompanies(req: Request, context: HandlerContext) {
           contactPhone: c.contactPhone || "",
           category: c.category || "",
           showOnGhuba: c.showOnGhuba,
+          trialEndsAt: sub?.trialEndsAt || (sub?.meta as any)?.trialEndsAt || null,
+          isTrial,
+          isTrialExpired,
         };
       });
 
@@ -350,100 +359,79 @@ async function createCompany(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const data = parseResult.data;
+  // Optional idempotency deduplication (prevents duplicate store creation on retries / double-clicks)
+  const idempotencyKey =
+    req.headers.get("idempotency-key")?.trim() ||
+    req.headers.get("x-idempotency-key")?.trim();
+  const idempotencyCacheKey = idempotencyKey
+    ? `idempotency:store:create:${user.id}:${idempotencyKey}`
+    : null;
 
-  const paymentSettingsData = data.paymentSettings
-    ? (({ id, ...rest }: any) => rest)({
-        ...data.paymentSettings,
-      })
-    : undefined;
-
-  let encryptedPaymentSettings: any = undefined;
-
-  if (paymentSettingsData) {
-    encryptedPaymentSettings = { ...paymentSettingsData };
-
-    // Stripe Secret
-    if (paymentSettingsData.stripeSecretKey) {
-      const encrypted = encrypt(paymentSettingsData.stripeSecretKey);
-      encryptedPaymentSettings.stripeSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.stripeSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.stripeSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.stripeSecretKey = null;
-    }
-
-    // PayPal Secret
-    if (paymentSettingsData.paypalClientSecret) {
-      const encrypted = encrypt(paymentSettingsData.paypalClientSecret);
-      encryptedPaymentSettings.paypalSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.paypalSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.paypalSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.paypalClientSecret = null;
-    }
-
-    // Paystack Secret
-    if (paymentSettingsData.paystackSecretKey) {
-      const encrypted = encrypt(paymentSettingsData.paystackSecretKey);
-      encryptedPaymentSettings.paystackSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.paystackSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.paystackSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.paystackSecretKey = null;
-    }
-
-    // Ghuba API Secret
-    if (paymentSettingsData.ghubaApiKey) {
-      const encrypted = encrypt(paymentSettingsData.ghubaApiKey);
-      encryptedPaymentSettings.ghubaSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.ghubaSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.ghubaSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.ghubaApiKey = null;
-    }
-
-    // Mpesa Secret
-    if (paymentSettingsData.mpesaConsumerSecret) {
-      const encrypted = encrypt(paymentSettingsData.mpesaConsumerSecret);
-      encryptedPaymentSettings.mpesaSecret_encrypted = encrypted.value;
-      encryptedPaymentSettings.mpesaSecret_iv = encrypted.iv;
-      encryptedPaymentSettings.mpesaSecret_tag = encrypted.tag;
-      encryptedPaymentSettings.mpesaConsumerSecret = null;
+  if (idempotencyCacheKey) {
+    try {
+      const existingResult = await cacheGet<any>(idempotencyCacheKey);
+      if (existingResult) {
+        return formatResponse(
+          true,
+          existingResult,
+          "Store already created for this idempotency key.",
+          200,
+        );
+      }
+    } catch (e) {
+      console.warn("Idempotency cache lookup failed:", e);
     }
   }
 
+  const data = parseResult.data;
+  const normalizedDomain = normalizeOptionalDomain(data.domain);
+  const encryptedPaymentSettings = encryptPaymentSettingsSecrets(
+    data.paymentSettings,
+  );
+
   try {
-    // 1. Fetch Plan for Trial Subscription (Prioritize Starter tier for full trial experience)
-    // let trialPlan = await prisma.plan.findFirst({
-    //   where: {
-    //     OR: [
-    //       { name: { contains: "Trial", mode: "insensitive" } },
-    //       { name: { contains: "Free", mode: "insensitive" } },
-    //       { name: "Ghuba Starter" },
-    //       { name: "Ghuba Basic" },
-    //     ],
-    //     status: "ACTIVE",
-    //   },
-    //   orderBy: { priceMonthly: "desc" },
-    // });
+    // 1. Fetch Plan for 2-Day Trial Subscription (Prioritize Starter tier for full trial experience)
+    let trialPlan = await prisma.plan.findFirst({
+      where: {
+        OR: [
+          { name: { contains: "Trial", mode: "insensitive" } },
+          { name: { contains: "Free", mode: "insensitive" } },
+          { name: "Ghuba Starter" },
+          { name: "Ghuba Basic" },
+        ],
+        status: "ACTIVE",
+      },
+      orderBy: { priceMonthly: "desc" },
+      select: { id: true, name: true },
+    });
 
-    // If still null, fallback to the first authoritative plan ID
-    // const planIdToUse = trialPlan?.id || AUTHORITATIVE_PLANS[1].id;
+    let verifiedTrialPlanId: string | null = trialPlan?.id ?? null;
+    if (!verifiedTrialPlanId && AUTHORITATIVE_PLANS[1]?.id) {
+      const fallbackPlan = await prisma.plan.findUnique({
+        where: { id: AUTHORITATIVE_PLANS[1].id },
+        select: { id: true, name: true },
+      });
+      if (fallbackPlan) {
+        trialPlan = fallbackPlan;
+        verifiedTrialPlanId = fallbackPlan.id;
+      } else {
+        console.warn(
+          `⚠️ Trial plan not found in DB (fallback=${AUTHORITATIVE_PLANS[1].id}). Store creation will proceed without a trial subscription.`,
+        );
+      }
+    }
 
-    // Validate the resolved plan actually exists in DB to prevent FK error on company create
-    // if (!trialPlan) {
-    //   const planExists = await prisma.plan.findUnique({ where: { id: planIdToUse }, select: { id: true } });
-    //   if (!planExists) {
-    //     console.error(`⚠️ Trial plan not found in DB. planIdToUse=${planIdToUse}. Store creation will proceed without a subscription.`);
-    //   }
-    // }
-
-    // const now = new Date();
-    // 14 Days Free Trial
-    // const fourteenDaysFromNow = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const TRIAL_DAYS = 2;
+    const now = new Date();
+    const twoDaysFromNow = new Date(
+      now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000,
+    );
 
     const newCompany = await prisma.company.create({
       data: {
         name: data.name,
         slug: data.slug,
-        domain: data.domain,
+        ...(normalizedDomain ? { domain: normalizedDomain } : {}),
         tagline: data.tagline,
         description: data.description,
         category: data.category,
@@ -469,26 +457,30 @@ async function createCompany(req: Request, context: HandlerContext) {
         // User link
         user: { connect: { id: user.id } },
 
-        // Automatically create 14-Day Full-Featured Trial Subscription
-        // subscriptionCompanies: {
-        //   create: {
-        //     userId: user.id,
-        //     planId: planIdToUse,
-        //     status: "TRIALING",
-        //     billingCycle: "TRIAL",
-        //     amountPaid: 0,
-        //     currency: data.currency || "KES",
-        //     startedAt: now,
-        //     renewalDate: fourteenDaysFromNow,
-        //     trialEndsAt: fourteenDaysFromNow,
-        //     meta: {
-        //       isTrial: true,
-        //       trialDays: 14,
-        //       trialEndsAt: fourteenDaysFromNow.toISOString(),
-        //       planName: trialPlan?.name || "Ghuba Starter",
-        //     },
-        //   },
-        // },
+        // Automatically create 2-Day Full-Featured Trial Subscription when a valid plan exists
+        ...(verifiedTrialPlanId
+          ? {
+              subscriptionCompanies: {
+                create: {
+                  userId: user.id,
+                  planId: verifiedTrialPlanId,
+                  status: "TRIALING",
+                  billingCycle: "TRIAL",
+                  amountPaid: 0,
+                  currency: data.currency || "KES",
+                  startedAt: now,
+                  renewalDate: twoDaysFromNow,
+                  trialEndsAt: twoDaysFromNow,
+                  meta: {
+                    isTrial: true,
+                    trialDays: TRIAL_DAYS,
+                    trialEndsAt: twoDaysFromNow.toISOString(),
+                    planName: trialPlan?.name || "Ghuba Starter",
+                  },
+                },
+              },
+            }
+          : {}),
 
         // Nested One-to-One
         SEO: data.seo ? { create: data.seo } : undefined,
@@ -555,6 +547,35 @@ async function createCompany(req: Request, context: HandlerContext) {
             }
           : undefined,
 
+        CompanyLocation: data.CompanyLocation?.length
+          ? {
+              create: data.CompanyLocation.map((cl) => ({
+                locationId: cl.locationId,
+                visible: cl.visible ?? true,
+                sortOrder: cl.sortOrder ?? 0,
+                displayName: cl.displayName ?? null,
+                addressLine1Override: cl.addressLine1Override ?? null,
+                addressLine2Override: cl.addressLine2Override ?? null,
+                cityOverride: cl.cityOverride ?? null,
+                stateOverride: cl.stateOverride ?? null,
+                postalCodeOverride: cl.postalCodeOverride ?? null,
+                countryOverride: cl.countryOverride ?? null,
+                latitudeOverride: cl.latitudeOverride ?? null,
+                longitudeOverride: cl.longitudeOverride ?? null,
+              })),
+            }
+          : undefined,
+
+        CoreValues: data.CoreValues?.length
+          ? {
+              create: data.CoreValues.map((cv) => ({
+                title: cv.title,
+                description: cv.description || "",
+                icon: cv.icon || "",
+              })),
+            }
+          : undefined,
+
         partnerLogos: data.partnerLogos,
         founderImage: data.founderImage,
         founderName: data.founderName,
@@ -583,17 +604,24 @@ async function createCompany(req: Request, context: HandlerContext) {
       },
     });
 
-    // Promote creator to ADMIN for their newly created store and associate companyId
+    // Safely promote standard users to ADMIN while preserving SUPER_ADMIN / GHUBA_ADMIN
     try {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          role: "ADMIN",
-          ...(user.companyId ? {} : { companyId: newCompany.id }),
-        },
-      });
+      const promotedRole = resolvePostStoreCreationRole(user.role);
+      const userUpdateData: Record<string, any> = {};
+      if (promotedRole) {
+        userUpdateData.role = promotedRole;
+      }
+      if (!user.companyId) {
+        userUpdateData.companyId = newCompany.id;
+      }
+      if (Object.keys(userUpdateData).length > 0) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: userUpdateData,
+        });
+      }
     } catch (roleErr) {
-      console.error("⚠️ Failed to update user role to ADMIN upon store creation:", roleErr);
+      console.error("⚠️ Failed to update user role/companyId upon store creation:", roleErr);
     }
 
     // Automatic introductory AI credit grant for new store onboarding
@@ -692,19 +720,45 @@ async function createCompany(req: Request, context: HandlerContext) {
       userId: user.id,
     });
 
+    // Clear any server-side onboarding drafts for this user now that the store is created
+    try {
+      if ((prisma as any).storeDraft) {
+        await (prisma as any).storeDraft.deleteMany({
+          where: { userId: user.id, companyId: null },
+        });
+      }
+    } catch (draftCleanErr) {
+      console.warn("⚠️ Failed to clear StoreDraft after store creation:", draftCleanErr);
+    }
+
     const responsePayload = {
       ...newCompany,
+      trialActivated: Boolean(verifiedTrialPlanId),
+      trialDays: verifiedTrialPlanId ? TRIAL_DAYS : 0,
+      trialEndsAt: verifiedTrialPlanId ? twoDaysFromNow.toISOString() : null,
       aiCreditBalance: welcomeCreditsInfo.balance,
       welcomeCreditsGranted: welcomeCreditsInfo.granted,
       welcomeCreditsAmount: welcomeCreditsInfo.amount,
     };
 
+    if (idempotencyCacheKey) {
+      try {
+        await cacheSet(idempotencyCacheKey, responsePayload, 900);
+      } catch (e) {
+        console.warn("Failed to persist idempotency cache entry:", e);
+      }
+    }
+
+    const trialSuffix = verifiedTrialPlanId
+      ? ` ${TRIAL_DAYS}-day full trial activated.`
+      : "";
+
     return formatResponse(
       true,
       responsePayload,
       welcomeCreditsInfo.granted
-        ? `Company created successfully! 14-day full trial activated with ${welcomeCreditsInfo.amount} introductory AI credits.`
-        : "Company created successfully! 14-day trial activated.",
+        ? `Store created successfully!${trialSuffix} You received ${welcomeCreditsInfo.amount} introductory AI credits.`
+        : `Store created successfully!${trialSuffix}`,
       201,
     );
   } catch (error) {

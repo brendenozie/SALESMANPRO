@@ -4,51 +4,43 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
  *
  * POST /api/ai/generate
  * Unified AI Generation Endpoint.
- * Supports legacy formats as well as modern unified structured payloads with full credit accounting.
+ * Supports section-scoped store onboarding & editing assistance with strict
+ * Zod output normalization, first-store onboarding support, and deterministic
+ * non-AI fallback when AI providers are unavailable.
  */
 
 import { NextResponse } from "next/server";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { aiService } from "@/lib/ai/aiService";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
-import { getCategoryDefaultData } from "@/lib/defaultStoreData";
-
+import {
+  buildDeterministicSectionFallback,
+  normalizeAiSectionOutput,
+  SUPPORTED_AI_SECTIONS,
+} from "@/lib/stores/ai-section-normalizer";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const payloadSchema = z.object({}).passthrough();
+
 export async function POST(req: Request) {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  const _clientIp =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (
+    !rateLimit(
+      `rl:ai:${_clientIp}`,
+      TIER_LIMITS.standard.limit,
+      TIER_LIMITS.standard.windowMs
+    )
+  ) {
+    return NextResponse.json(
+      { success: false, error: "Too many requests. Please slow down." },
+      { status: 429 }
+    );
   }
 
   try {
     const auth = await resolveAIAuth(req);
-
-    // Free first-store onboarding is strictly restricted to /api/ai/store-setup.
-    if (auth.isFirstStore || auth.companyId === "first_store_onboarding" || !/^[0-9a-fA-F]{24}$/.test(auth.companyId)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Please create or select a store before using AI generation.",
-        },
-        { status: 403 }
-      );
-    }
-
-    // --- Subscription Plan Enforcement: AI Studio Feature Gate ---
-    const aiCheck = await enforceAiStudioAccess(auth.companyId);
-    if (!aiCheck.allowed) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: aiCheck.message,
-          upgradeRequired: aiCheck.upgradeRequired,
-        },
-        { status: 403 }
-      );
-    }
 
     const parsedBody = await parseJsonBody(req, payloadSchema);
     if (!parsedBody.success) return parsedBody.response;
@@ -68,35 +60,88 @@ export async function POST(req: Request) {
       section,
       name,
       category,
+      variant,
       currentDescription,
+      contactEmail,
+      tone = "professional",
     } = body;
 
-    // Handle section-based store creation copilot calls from CreateStoreForm
+    const isSafeOnboardingSection =
+      typeof section === "string" && SUPPORTED_AI_SECTIONS.has(section);
+
+    // Non-section raw prompt generation requires an existing store & AI Studio plan.
+    // Section-scoped onboarding assistance is allowed for first-time store creators.
+    if (
+      auth.isFirstStore ||
+      auth.companyId === "first_store_onboarding" ||
+      !/^[0-9a-fA-F]{24}$/.test(auth.companyId)
+    ) {
+      if (!isSafeOnboardingSection) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Please create or select a store before using AI generation.",
+          },
+          { status: 403 }
+        );
+      }
+    } else {
+      // --- Subscription Plan Enforcement: AI Studio Feature Gate ---
+      const aiCheck = await enforceAiStudioAccess(auth.companyId);
+      if (!aiCheck.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: aiCheck.message,
+            upgradeRequired: aiCheck.upgradeRequired,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Handle section-based store creation & editing copilot calls from CreateStoreForm
     if (!prompt && section) {
       feature = `store_create_${section}`;
-      systemPrompt = `You are SalesmanPro's Master eCommerce & Retail Business Architect. Generate high-converting, professional, tailored store content for the requested section. Return strictly valid JSON with no markdown wrapping.`;
+      jsonSchema = true;
+      const toneGuidance: Record<string, string> = {
+        professional: "Use a clear, trustworthy, modern business tone.",
+        luxury: "Use an elevated, refined, premium editorial tone.",
+        friendly: "Use a warm, approachable, conversational tone.",
+        local_kenyan: "Use an authentic, welcoming Kenyan/East African business tone (mentioning M-Pesa/local convenience naturally where appropriate).",
+      };
+      const resolvedToneInstruction =
+        toneGuidance[String(tone || "professional").toLowerCase()] ||
+        toneGuidance.professional;
+      systemPrompt = `You are SalesmanPro's Business Onboarding Architect. ${resolvedToneInstruction} Generate accurate, tailored store content strictly for the requested section. Do not invent fake addresses, phone numbers, or unrelated business details. Return strictly valid JSON with no markdown wrapping.`;
 
-      const storeName = name?.trim() || "My Store";
+      const storeName = name?.trim() || "this business";
       const storeCat = category?.trim() || "Retail";
+      const storeVariant = variant?.trim() ? ` (${variant.trim()})` : "";
       const currDesc = currentDescription?.trim() || "";
 
       if (section === "basic") {
-        prompt = `Generate a compelling brand tagline (under 12 words) and an engaging, professional business description (2-3 paragraphs) for "${storeName}", an online store in the "${storeCat}" industry. ${currDesc ? `Additional Context: ${currDesc}` : ""}\nReturn JSON with keys: {"tagline": "...", "description": "..."}`;
+        prompt = `Generate a concise brand tagline (under 12 words, plain text without markdown asterisks) and a professional business description (2 concise paragraphs, plain text) for "${storeName}" in the "${storeCat}${storeVariant}" industry. ${currDesc ? `Existing context to preserve and refine: ${currDesc}` : ""}\nReturn JSON with exact keys: {"tagline": "...", "description": "..."}`;
       } else if (section === "seo") {
-        prompt = `Generate high-ranking SEO metadata for "${storeName}" in the "${storeCat}" industry. Return JSON with keys: {"seoTitle": "...", "seoDescription": "...", "keywords": ["...", "..."]}`;
+        prompt = `Generate practical SEO metadata for "${storeName}" in the "${storeCat}${storeVariant}" industry. ${currDesc ? `Business description: ${currDesc}` : ""}\nReturn JSON with exact keys: {"title": "...", "description": "...", "keywords": ["...", "..."]}`;
       } else if (section === "pricing") {
-        prompt = `Generate 3 competitive retail pricing tiers for "${storeName}" in the "${storeCat}" industry. Return JSON with key: {"pricingTiers": [{"name": "Basic", "price": 1000, "description": "...", "features": ["..."], "duration": "monthly"}, {"name": "Pro", "price": 2500, "description": "...", "features": ["..."], "duration": "monthly"}, {"name": "Premium", "price": 5000, "description": "...", "features": ["..."], "duration": "monthly"}]}`;
+        prompt = `Generate 3 realistic pricing tiers for "${storeName}" in the "${storeCat}${storeVariant}" industry. Return JSON with exact key: {"pricingTiers": [{"name": "Standard", "price": 1500, "description": "...", "features": ["..."], "duration": "monthly"}]}`;
       } else if (section === "marketing") {
-        prompt = `Generate 2 marketing hero slides (title, subtitle, description) and 2 promotional campaigns (title, description) for "${storeName}" in "${storeCat}".\nReturn JSON with keys: {"heroSlides": [{"title": "...", "subtitle": "...", "description": "..."}], "promotions": [{"title": "...", "description": "..."}]}`;
+        prompt = `Generate 2 marketing hero slides and 2 promotional offers for "${storeName}" in "${storeCat}${storeVariant}".\nReturn JSON with exact keys: {"heroSlides": [{"headline": "...", "subline": "...", "ctaText": "..."}], "promotions": [{"title": "...", "description": "..."}]}`;
       } else if (section === "faqs") {
-        prompt = `Generate 4 frequently asked questions with clear, reassuring answers for "${storeName}" in "${storeCat}".\nReturn JSON with key: {"faqs": [{"question": "...", "answer": "..."}]}`;
+        prompt = `Generate 4 frequently asked questions with clear, helpful answers for "${storeName}" in "${storeCat}${storeVariant}".\nReturn JSON with exact key: {"faqs": [{"question": "...", "answer": "..."}]}`;
+      } else if (section === "policies") {
+        prompt = `Draft concise, editable policy templates for "${storeName}" in "${storeCat}${storeVariant}". Return JSON with exact key: {"policies": [{"type": "TERMS", "title": "Terms & Conditions", "content": "..."}]}`;
       } else {
         prompt = `Generate store content for "${storeName}" in "${storeCat}" for section ${section}.\nReturn JSON format.`;
       }
     }
 
     if (!prompt) {
-      return NextResponse.json({ success: false, error: "Prompt is required" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Prompt is required" },
+        { status: 400 }
+      );
     }
 
     let actionId = body.actionId;
@@ -108,6 +153,15 @@ export async function POST(req: Request) {
 
     let result: any = null;
     let parsedSectionData: Record<string, any> = {};
+    let isFallback = false;
+
+    const sectionCtx = {
+      name,
+      category,
+      variant,
+      currentDescription,
+      contactEmail,
+    };
 
     try {
       result = await aiService.generateText(
@@ -126,33 +180,65 @@ export async function POST(req: Request) {
           feature,
           actionId: actionId || "GENERAL_TEXT",
           idempotencyKey,
-        },
+          bypassCredits: auth.isFirstStore && isSafeOnboardingSection,
+        }
       );
 
-      // If this was a structured section request, extract JSON fields directly
+      // Strictly validate and normalize structured section responses
       if (section) {
         try {
-          const cleanText = result.text.replace(/```json\n?|\n?```/g, "").trim();
-          parsedSectionData = JSON.parse(cleanText);
+          const rawCandidate =
+            result.json && typeof result.json === "object"
+              ? result.json
+              : JSON.parse(
+                  (result.text || "").replace(/```json\n?|\n?```/g, "").trim()
+                );
+          const normalized = normalizeAiSectionOutput(section, rawCandidate);
+          if (normalized) {
+            parsedSectionData = normalized;
+          } else {
+            console.warn(
+              "[SECTION_SCHEMA_WARN] AI output failed strict schema validation; using deterministic fallback"
+            );
+            parsedSectionData = buildDeterministicSectionFallback(
+              section,
+              sectionCtx
+            );
+            isFallback = true;
+          }
         } catch (err) {
-          console.warn("[SECTION_JSON_PARSE_WARN] Falling back to category sample data", err);
-          parsedSectionData = getSectionSampleFallback(section, category);
+          console.warn(
+            "[SECTION_JSON_PARSE_WARN] Falling back to deterministic category defaults",
+            err
+          );
+          parsedSectionData = buildDeterministicSectionFallback(
+            section,
+            sectionCtx
+          );
+          isFallback = true;
         }
       }
     } catch (aiErr: any) {
-      console.warn("[AI_GENERATE_ERROR] AI service failed, attempting sample fallback:", aiErr?.message || aiErr);
+      console.warn(
+        "[AI_GENERATE_ERROR] AI service unavailable; using deterministic fallback:",
+        aiErr?.message || aiErr
+      );
       if (section) {
-        parsedSectionData = getSectionSampleFallback(section, category);
+        parsedSectionData = buildDeterministicSectionFallback(
+          section,
+          sectionCtx
+        );
+        isFallback = true;
         result = {
           text: JSON.stringify(parsedSectionData),
           json: parsedSectionData,
-          model: "salesmanpro-sample-fallback",
+          model: "salesmanpro-deterministic-fallback",
           provider: "PLATFORM",
           promptTokens: 0,
           completionTokens: 0,
           totalTokens: 0,
           creditsConsumed: 0,
-          executionTimeMs: 10,
+          executionTimeMs: 5,
         };
       } else {
         throw aiErr;
@@ -161,8 +247,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
+      isFallback,
+      source: isFallback ? "FALLBACK" : "AI",
       text: result.text,
-      json: result.json || parsedSectionData,
+      json: isFallback ? parsedSectionData : result.json || parsedSectionData,
       ...parsedSectionData,
       data: result,
       creditsConsumed: result.creditsConsumed,
@@ -176,47 +264,7 @@ export async function POST(req: Request) {
         error: "AI generation failed",
         code: error.code || "GENERATION_FAILED",
       },
-      { status: error.statusCode || 500 },
+      { status: error.statusCode || 500 }
     );
   }
-}
-
-function getSectionSampleFallback(section: string, category?: string): Record<string, any> {
-  const sample = getCategoryDefaultData(category || "Retail");
-  if (section === "basic") {
-    return {
-      tagline: sample?.tagline || "Discover Premium Quality & Fast Delivery",
-      description: sample?.description || "Curated collections with exceptional craft, direct from top creators.",
-    };
-  }
-  if (section === "seo") {
-    return {
-      seoTitle: sample?.seo?.title || `${sample?.name || "Store"} | Online Shopping Experience`,
-      seoDescription: sample?.seo?.description || "Browse our catalog for best prices, secure checkout, and fast shipping.",
-      keywords: sample?.seo?.keywords || ["shopping", "online store", "fast shipping"],
-    };
-  }
-  if (section === "pricing") {
-    return {
-      pricingTiers: sample?.pricingTiers || [
-        { name: "Basic", price: 1000, description: "Essential starter package", features: ["Standard access", "Email support"], duration: "monthly" },
-        { name: "Pro", price: 2500, description: "Most popular tier", features: ["Full catalog access", "Priority delivery", "24/7 support"], duration: "monthly" },
-      ],
-    };
-  }
-  if (section === "marketing") {
-    return {
-      heroSlides: sample?.heroSlides || [{ title: "Welcome to our store", subtitle: "Best Quality Assured", description: "Shop now for exclusive deals." }],
-      promotions: sample?.promotions || [{ title: "Grand Opening Discount", description: "Get 15% off on all first-time purchases!" }],
-    };
-  }
-  if (section === "faqs") {
-    return {
-      faqs: (sample?.faqs || [
-        { question: "What are your delivery options?", answer: "We deliver countrywide within 1 to 3 business days." },
-        { question: "Can I return an item?", answer: "Yes, we offer hassle-free 30-day returns on unworn items." },
-      ]).map((f: any) => ({ question: f.question, answer: f.answer })),
-    };
-  }
-  return {};
 }

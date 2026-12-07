@@ -35,6 +35,8 @@ import {
 } from "@/constant/STORE_SITE_STEPS";
 import { useSession } from 'next-auth/react';
 import { getCategoryDefaultData } from "@/lib/defaultStoreData";
+import { sanitizeCategorySampleData } from "@/lib/stores/category-onboarding-registry";
+import { isSafeRelativeReturnUrl } from "@/lib/stores/store-domain";
 import { STORE_CATEGORY_MAP } from "@/constant/STORE_CATEGORY_MAP";
 import { CompanyLocation } from "@prisma/client";
 import { categoryReducer } from "@/hooks/categoryReducer";
@@ -42,8 +44,12 @@ import toast from "react-hot-toast";
 import { PaymentSettings } from "../PaymentAccordion/PaymentAccordion";
 import SetupWizardLayout from "./SetupWizardLayout";
 import FastSetupAIModal from "../FastSetupAIModal";
+import PrePublishAuditCard from "../PrePublishAuditCard";
+import ImportBusinessModal from "../ImportBusinessModal";
+import { ExtractedBusinessProfile } from "@/lib/stores/business-import-extractor";
+import { emitOnboardingTelemetry } from "@/lib/stores/store-change-audit";
 import { uploadSingleMedia } from "@/lib/media/unifiedUploadEngine";
-import { SparklesIcon } from "@heroicons/react/24/outline";
+import { SparklesIcon, ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 
 const SITE_CATEGORIES_WITH_PRICING = [
   "service provider",
@@ -382,8 +388,42 @@ export default function CreateStoreForm({
   });
 
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
+  const [draftSyncState, setDraftSyncState] = useState<
+    "idle" | "saving" | "saved" | "offline" | "conflict"
+  >("idle");
+  const [lastServerSavedAt, setLastServerSavedAt] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [pendingAiProposal, setPendingAiProposal] = useState<{
+    section: string;
+    data: Record<string, any>;
+    isFallback: boolean;
+    generatedAt: number;
+  } | null>(null);
+  const [aiTone, setAiTone] = useState<"professional" | "luxury" | "friendly" | "local_kenyan">("professional");
+  const [proposalFields, setProposalFields] = useState<Record<string, boolean>>({
+    tagline: true,
+    description: true,
+    seoTitle: true,
+    seoDescription: true,
+    keywords: true,
+  });
+  const [showImportModal, setShowImportModal] = useState(false);
+  const initialSnapshotRef = useRef<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const draftIdRef = useRef<string | null>(null);
+  const draftVersionRef = useRef<number | null>(null);
+  const hasHydratedServerDraftRef = useRef(false);
   const prevCategoryRef = useRef<string | undefined>(undefined);
   const prevVariantRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (initialSnapshotRef.current === null) {
+      initialSnapshotRef.current = JSON.stringify(form);
+      return;
+    }
+    const currentSnapshot = JSON.stringify(form);
+    setIsDirty(currentSnapshot !== initialSnapshotRef.current);
+  }, [form]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && !initialData?.id) {
@@ -394,11 +434,68 @@ export default function CreateStoreForm({
     }
   }, [initialData?.id]);
 
+  // Cross-device server draft hydration (Desktop <-> Mobile Web <-> Android)
+  useEffect(() => {
+    if (initialData?.id || !session?.user?.id || hasHydratedServerDraftRef.current) return;
+    hasHydratedServerDraftRef.current = true;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/stores/drafts", { method: "GET" });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const serverDraft = json?.data;
+        if (!serverDraft || !serverDraft.payload || cancelled) return;
+
+        draftIdRef.current = serverDraft.id || null;
+        draftVersionRef.current = typeof serverDraft.version === "number" ? serverDraft.version : 1;
+        setLastServerSavedAt(serverDraft.lastSavedAt || serverDraft.updatedAt || null);
+        setDraftSyncState("saved");
+        setHasSavedDraft(true);
+
+        // Only hydrate form from server if user hasn't already edited locally
+        setForm((prev) => {
+          const hasLocalInput = Boolean(prev.name || prev.slug || prev.category);
+          if (hasLocalInput) return prev;
+          const hydrated = { ...defaultForm, ...serverDraft.payload };
+          hydrated.CompanyLocation = hydrated.CompanyLocation || [];
+          initialSnapshotRef.current = JSON.stringify(hydrated);
+          return hydrated;
+        });
+
+        if (serverDraft.setupMode === "FULL" || serverDraft.setupMode === "EXPRESS") {
+          setSetupMode(serverDraft.setupMode);
+        }
+        if (typeof serverDraft.currentStep === "number" && serverDraft.currentStep >= 0) {
+          setStepIndex(serverDraft.currentStep);
+        }
+      } catch {
+        // Offline or network error: local draft fallback remains intact
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData?.id, session?.user?.id]);
+
   const handleClearDraft = () => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("salesmanpro_store_draft");
       localStorage.removeItem("storeForm");
     }
+    const draftIdToDelete = draftIdRef.current;
+    draftIdRef.current = null;
+    draftVersionRef.current = null;
+    setLastServerSavedAt(null);
+    setDraftSyncState("idle");
+
+    if (session?.user?.id) {
+      const qs = draftIdToDelete ? `?id=${encodeURIComponent(draftIdToDelete)}` : "";
+      fetch(`/api/stores/drafts${qs}`, { method: "DELETE" }).catch(() => {});
+    }
+
     setForm(defaultForm);
     setHasSavedDraft(false);
     setStepIndex(0);
@@ -407,7 +504,7 @@ export default function CreateStoreForm({
     toast.success("Draft discarded. Starting fresh!");
   };
 
-  // Client-side draft persistence
+  // Client-side local recovery backup (600ms debounce)
   useEffect(() => {
     if (initialData?.id) return;
     if (!form.name && !form.category && !form.slug) return;
@@ -421,6 +518,60 @@ export default function CreateStoreForm({
     }, 600);
     return () => clearTimeout(timeout);
   }, [form, initialData?.id]);
+
+  // Server-side cross-device draft persistence (2000ms debounce)
+  useEffect(() => {
+    if (initialData?.id || !session?.user?.id) return;
+    if (!form.name && !form.category && !form.slug) return;
+
+    const timeout = setTimeout(async () => {
+      setDraftSyncState("saving");
+      try {
+        const res = await fetch("/api/stores/drafts", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: draftIdRef.current || undefined,
+            setupMode,
+            currentStep: stepIndex,
+            deviceOrigin:
+              typeof window !== "undefined" && window.innerWidth < 768
+                ? "MOBILE"
+                : "WEB",
+            expectedVersion: draftVersionRef.current ?? undefined,
+            payload: form,
+          }),
+        });
+
+        if (res.status === 409) {
+          setDraftSyncState("conflict");
+          toast(
+            "This draft was updated more recently on another device. Refresh to load the latest cloud draft.",
+            { icon: "⚠️" },
+          );
+          return;
+        }
+
+        if (!res.ok) {
+          setDraftSyncState("offline");
+          return;
+        }
+
+        const json = await res.json();
+        if (json?.data) {
+          draftIdRef.current = json.data.id || draftIdRef.current;
+          draftVersionRef.current = json.data.version ?? draftVersionRef.current;
+          setLastServerSavedAt(json.data.lastSavedAt || new Date().toISOString());
+          setDraftSyncState("saved");
+          setHasSavedDraft(true);
+        }
+      } catch {
+        setDraftSyncState("offline");
+      }
+    }, 2000);
+
+    return () => clearTimeout(timeout);
+  }, [form, stepIndex, setupMode, initialData?.id, session?.user?.id]);
 
   // NEW: State for all available locations
   const [showFastSetupModal, setShowFastSetupModal] = useState(false);
@@ -481,11 +632,27 @@ export default function CreateStoreForm({
     setForm((prev) => ({
       ...prev,
       name: blueprint.name || prev.name,
+      tagline: blueprint.tagline || prev.tagline,
       description: blueprint.description || prev.description,
       currency: blueprint.currency || prev.currency,
       category: resolvedIndustryName,
       companyCategoryId: matchedCat?.id || prev.companyCategoryId,
       StoreCategory: updatedStoreCategories,
+      themeSettings: blueprint.theme
+        ? {
+            ...prev.themeSettings,
+            primaryColor: blueprint.theme.primaryColor || prev.themeSettings?.primaryColor || "#0F172A",
+            secondaryColor: blueprint.theme.secondaryColor || prev.themeSettings?.secondaryColor || "#3B82F6",
+            fontFamily: blueprint.theme.fontFamily || prev.themeSettings?.fontFamily || "Inter, sans-serif",
+          }
+        : prev.themeSettings,
+      faqs:
+        Array.isArray(blueprint.faq) && blueprint.faq.length > 0 && (!prev.faqs || prev.faqs.length === 0)
+          ? blueprint.faq.map((f: any) => ({
+              question: f.question || "",
+              answer: f.answer || "",
+            }))
+          : prev.faqs,
       shippingSettings: blueprint.shipping
         ? {
           id: prev.shippingSettings?.id || "",
@@ -551,7 +718,8 @@ export default function CreateStoreForm({
       prevCategoryRef.current = form.category;
       prevVariantRef.current = form.variant;
 
-      const sampleData = getCategoryDefaultData(form.category, form.variant);
+      const rawSampleData = getCategoryDefaultData(form.category, form.variant);
+      const sampleData = sanitizeCategorySampleData(rawSampleData, form.category, form.variant);
       const targetCatName = form.category.toLowerCase().trim();
       const matchedDbCat = availableCategories.find(c =>
         c.name.toLowerCase().trim() === targetCatName ||
@@ -565,6 +733,9 @@ export default function CreateStoreForm({
         const shouldReplaceSlides = !prevForm.heroSlides?.length || (variantChanged && isDefaultDealershipSlides);
         const shouldReplaceDesc = !prevForm.description || (variantChanged && prevForm.description.includes("car dealership"));
         const shouldReplaceTagline = !prevForm.tagline || (variantChanged && prevForm.tagline.includes("Dream Car"));
+        const isDefaultOrangeTheme =
+          !prevForm.themeSettings?.primaryColor ||
+          prevForm.themeSettings.primaryColor === "#EA580C";
 
         return {
           ...prevForm,
@@ -583,9 +754,9 @@ export default function CreateStoreForm({
           pricingTiers: (prevForm.pricingTiers && prevForm.pricingTiers.length > 0 && prevForm.pricingTiers[0]?.name !== "Basic")
             ? prevForm.pricingTiers
             : (sampleData?.pricingTiers || prevForm.pricingTiers),
-          themeSettings: (prevForm.themeSettings && Object.keys(prevForm.themeSettings).length > 2)
-            ? prevForm.themeSettings
-            : { ...sampleData?.themeSettings, ...prevForm.themeSettings },
+          themeSettings: isDefaultOrangeTheme
+            ? { ...prevForm.themeSettings, ...sampleData?.themeSettings }
+            : prevForm.themeSettings,
           seo: (prevForm.seo?.title || prevForm.seo?.description)
             ? prevForm.seo
             : (sampleData?.seo || prevForm.seo),
@@ -1188,81 +1359,6 @@ export default function CreateStoreForm({
     });
   }, [form.name, form.slug]);
 
-  // the locations below are for the selection of locations for items like travel and vehicle 
-  // the map is for physical location
-  // LocalStorage
-  useEffect(() => {
-    if (!initialData) return;
-    const saved = localStorage.getItem("storeForm");
-    if (saved && initialData) {
-      try {
-        const parsedForm: StoreForm = JSON.parse(saved);
-        if (parsedForm.id == initialData.id) {
-          setForm(parsedForm);
-          // Restore selected locations from companyLocations
-          if (parsedForm.CompanyLocation) {
-            setCurrentSelectedLocationIds(flattenCompanyLocationsToIds(parsedForm.CompanyLocation));
-          }
-        }
-      } catch (e) {
-        console.error("Failed to parse stored form data:", e);
-        localStorage.removeItem("storeForm");
-      }
-    }
-  }, [initialData]);
-
-  useEffect(() => {
-    if (initialData) return;
-    // Ensure companyLocations is always updated from selectedLocationsForDisplay
-    // We need to convert SelectedLocation[] back to CompanyLocationType[] for storage
-    const companyLocationsToSave: CompanyLocation[] = [];
-    const collectCompanyLocations = (selectedLocs: SelectedLocation[]) => {
-      selectedLocs.forEach(selectedLoc => {
-        companyLocationsToSave.push({
-          companyId: form.id || 'temp-company-id', // Use actual company ID or a temp one
-          locationId: selectedLoc.id,
-          visible: true, // Defaulting to true, adjust if you have UI for this
-          sortOrder: 0,
-          id: "",
-          createdAt: null,
-          updatedAt: null,
-          displayName: null,
-          addressLine1Override: null,
-          addressLine2Override: null,
-          cityOverride: null,
-          stateOverride: null,
-          postalCodeOverride: null,
-          countryOverride: null,
-          latitudeOverride: null,
-          longitudeOverride: null
-        });
-        if (selectedLoc.children) {
-          collectCompanyLocations(selectedLoc.children);
-        }
-      });
-    };
-
-    collectCompanyLocations(selectedLocationsForDisplay);
-
-    const formToSave = {
-      ...form,
-      companyLocations: companyLocationsToSave,
-    };
-
-    localStorage.setItem("storeForm", JSON.stringify(formToSave));
-
-  }, [form, initialData, selectedLocationsForDisplay]);// Add selectedLocationsForDisplay as dependency
-
-  // Navigation guard
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, []);
-
   // Handlers
 
   // Inside CreateStoreForm.tsx, near other handlers:
@@ -1756,6 +1852,17 @@ export default function CreateStoreForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
+  // Navigation guard: only warn when there are actual unsaved changes
+  useEffect(() => {
+    if (!isDirty || isSubmitting) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty, isSubmitting]);
+
   // AI-related state
   const [isAiProcessing, setIsAiProcessing] = useState(false);
   const [aiStatus, setAiStatus] = useState("");
@@ -1763,64 +1870,89 @@ export default function CreateStoreForm({
   // Constants
   const AI_GENERATION_DELAY_MS = 1000;
 
-  // Core AI generation logic without state management
-  const generateContentForSection = async (section: string) => {
-    const isEdit = Boolean(initialData?.id);
-    const response = await fetch("/api/ai/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: form.name,
-        category: form.category,
-        section,
-        currentDescription: form.description,
-        companyId: initialData?.id || undefined,
-        isEditMode: isEdit,
-      }),
+  // Apply imported business fields (from URL, bio paste, or voice) safely without clobbering unselected fields
+  const handleApplyImportedBusiness = useCallback((imported: Partial<ExtractedBusinessProfile>) => {
+    setForm((prev) => {
+      const nextSlug =
+        !prev.slug && imported.name
+          ? imported.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-+|-+$/g, "")
+          : prev.slug;
+
+      const existingUrls = new Set((prev.socialLinks || []).map((s: any) => (s.url || "").toLowerCase()));
+      const mergedSocials = [
+        ...(prev.socialLinks || []),
+        ...(imported.socialLinks || [])
+          .filter((s) => !existingUrls.has(s.url.toLowerCase()))
+          .map((s) => ({
+            id: "",
+            companyId: prev.id || "",
+            platform: s.platform,
+            url: s.url,
+          })),
+      ];
+
+      return {
+        ...prev,
+        name: imported.name || prev.name,
+        slug: nextSlug,
+        tagline: imported.tagline || prev.tagline,
+        description: imported.description || prev.description,
+        contactEmail: imported.contactEmail || prev.contactEmail,
+        contactPhone: imported.contactPhone || prev.contactPhone,
+        logoUrl: imported.logoUrl || prev.logoUrl,
+        category: imported.suggestedCategory || prev.category,
+        socialLinks: mergedSocials as any,
+      };
     });
+    emitOnboardingTelemetry("business_imported", {
+      source: imported.source || "TEXT",
+      hasCategory: Boolean(imported.suggestedCategory),
+    });
+    toast.success("Imported business details applied!");
+  }, []);
 
-    if (!response.ok) {
-      const error = await response.json();
-      if (response.status === 402 || error.error?.toLowerCase().includes("credit")) {
-        throw new Error(
-          "Insufficient AI credits. Updates and edits to existing stores require AI credits. Please purchase a credit pack in AI Settings."
-        );
-      }
-      throw new Error(error.error || "AI generation failed");
-    }
-
-    const data = await response.json();
-
-    // Apply the generated content based on section
+  // Apply an explicitly approved AI proposal into form state (supports field-level selection)
+  const applyApprovedAiProposal = useCallback((section: string, data: Record<string, any>) => {
     if (section === "basic") {
       setForm((prev) => ({
         ...prev,
-        tagline: data.tagline || prev.tagline,
-        description: data.description || prev.description,
+        tagline: proposalFields.tagline && data.tagline ? data.tagline : prev.tagline,
+        description: proposalFields.description && data.description ? data.description : prev.description,
       }));
-      toast.success("Basic info generated!");
+      toast.success("Selected basic info suggestions applied!");
     } else if (section === "seo") {
+      const seoTitle = data.title || data.seoTitle;
+      const seoDescription = data.description || data.seoDescription;
       setForm((prev) => ({
         ...prev,
         seo: {
           ...(prev.seo || { id: "", description: null, title: null, keywords: [] }),
-          title: data.title || prev.seo?.title,
-          description: data.description || prev.seo?.description,
-          keywords: data.keywords || prev.seo?.keywords,
+          title: proposalFields.seoTitle && seoTitle ? seoTitle : prev.seo?.title,
+          description:
+            proposalFields.seoDescription && seoDescription
+              ? seoDescription
+              : prev.seo?.description,
+          keywords: proposalFields.keywords && data.keywords ? data.keywords : prev.seo?.keywords,
         },
       }));
-      toast.success("SEO metadata generated!");
+      toast.success("Selected SEO suggestions applied!");
     } else if (section === "pricing") {
       setForm((prev) => ({
         ...prev,
         pricingTiers: data.pricingTiers || prev.pricingTiers,
       }));
-      toast.success("Pricing tiers generated!");
+      toast.success("Pricing tiers suggestion applied!");
     } else if (section === "marketing") {
       interface AIGeneratedSlide {
         imageUrl?: string;
         headline?: string;
+        title?: string;
         subline?: string;
+        subtitle?: string;
+        description?: string;
         ctaText?: string;
       }
 
@@ -1829,8 +1961,8 @@ export default function CreateStoreForm({
         companyId: form.id,
         imageUrl: slide.imageUrl || "",
         productImageUrl: null,
-        headline: slide.headline || null,
-        subline: slide.subline || null,
+        headline: slide.headline || slide.title || null,
+        subline: slide.subline || slide.subtitle || slide.description || null,
         ctaText: slide.ctaText || null,
         ctaLink: null,
         badgeText: null,
@@ -1876,7 +2008,7 @@ export default function CreateStoreForm({
         heroSlides: [...prev.heroSlides, ...newHeroSlides],
         promotions: [...prev.promotions, ...newPromotions],
       }));
-      toast.success("Marketing content generated!");
+      toast.success("Marketing content suggestion applied!");
     } else if (section === "faqs") {
       interface AIGeneratedFAQ {
         question?: string;
@@ -1891,7 +2023,67 @@ export default function CreateStoreForm({
         ...prev,
         faqs: [...prev.faqs, ...newFaqs],
       }));
-      toast.success("FAQs generated!");
+      toast.success("FAQs suggestion applied!");
+    }
+    emitOnboardingTelemetry("ai_proposal_accepted", {
+      section,
+      isEditMode: Boolean(initialData?.id),
+    });
+    setPendingAiProposal(null);
+  }, [form.id, proposalFields, initialData?.id]);
+
+  // Core AI generation logic: creates a reviewable proposal instead of silently overwriting
+  const generateContentForSection = async (section: string) => {
+    const isEdit = Boolean(initialData?.id);
+    const response = await fetch("/api/ai/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: form.name,
+        category: form.category,
+        variant: form.variant,
+        section,
+        tone: aiTone,
+        currentDescription: form.description,
+        companyId: initialData?.id || undefined,
+        isEditMode: isEdit,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      if (response.status === 402 || error.error?.toLowerCase().includes("credit")) {
+        throw new Error(
+          "Insufficient AI credits. You can continue editing manually or purchase a credit pack in AI Settings."
+        );
+      }
+      throw new Error(error.error || "AI assistance is temporarily unavailable. You can continue editing manually.");
+    }
+
+    const data = await response.json();
+    const isFallback = Boolean(data.isFallback || data.source === "FALLBACK");
+
+    setProposalFields({
+      tagline: true,
+      description: true,
+      seoTitle: true,
+      seoDescription: true,
+      keywords: true,
+    });
+    setPendingAiProposal({
+      section,
+      data,
+      isFallback,
+      generatedAt: Date.now(),
+    });
+
+    if (isFallback) {
+      emitOnboardingTelemetry("ai_fallback_triggered", { section });
+      toast("AI is temporarily busy — showing smart category template suggestion for your review.", {
+        icon: "ℹ️",
+      });
+    } else {
+      toast.success("Suggestion ready — review and click Accept to apply.");
     }
   };
 
@@ -2174,9 +2366,20 @@ export default function CreateStoreForm({
           : {}),
       };
 
+      if (!isEdit && !idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = `store_create_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      }
+
+      const requestHeaders: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (!isEdit && idempotencyKeyRef.current) {
+        requestHeaders["Idempotency-Key"] = idempotencyKeyRef.current;
+      }
+
       let res = await fetch(apiStoresUrl, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: requestHeaders,
         body: JSON.stringify(toSend),
       });
 
@@ -2251,27 +2454,34 @@ export default function CreateStoreForm({
 
       let data = await res.json();
 
-      // On successful creation/update, clear local drafts
+      // On successful creation/update, clear local drafts & idempotency key
+      idempotencyKeyRef.current = null;
+      setIsDirty(false);
       if (typeof window !== "undefined") {
         localStorage.removeItem("salesmanpro_store_draft");
         localStorage.removeItem("storeForm");
       }
 
       if (isEdit) {
+        emitOnboardingTelemetry("store_updated", { category: form.category || "" });
         toast.success("Store updated successfully!");
-        router.push("/stores");
+        const rawReturnUrl = searchParams?.get("returnUrl");
+        const safeReturn = rawReturnUrl && isSafeRelativeReturnUrl(rawReturnUrl) ? rawReturnUrl : "/stores";
+        router.push(safeReturn);
       } else {
+        emitOnboardingTelemetry("store_created", {
+          category: form.category || "",
+          setupMode,
+        });
         const welcomeCredits = data?.data?.welcomeCreditsAmount || 50;
         toast.success(`🎉 Store created! You received ${welcomeCredits} introductory AI credits.`);
         router.push(`/stores?welcome=true&credits=${welcomeCredits}&slug=${data?.data?.slug || ''}`);
       }
     } catch (err: any) {
       console.error("❌ Error uploading or saving store:", err);
+      setIsSubmitting(false);
       toast.error(`Error: ${err.message}`);
       setSubmissionError(err.message || "An unexpected error occurred");
-    } finally {
-      // setIsSubmitting(false);
-      // console.log("🟡 Submit finished.");
     }
   };
 
@@ -2333,8 +2543,26 @@ export default function CreateStoreForm({
       const draftRestoredNotice = hasSavedDraft && !initialData?.id && (
         <div className="mb-4 p-3.5 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-medium">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-            <span>Restored your store progress from an unsaved draft.</span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                draftSyncState === "saved"
+                  ? "bg-emerald-500"
+                  : draftSyncState === "conflict"
+                    ? "bg-rose-500"
+                    : "bg-amber-500 animate-pulse"
+              }`}
+            />
+            <span>
+              {draftSyncState === "saving"
+                ? "Syncing draft to cloud..."
+                : draftSyncState === "saved" && lastServerSavedAt
+                  ? `Draft synced across devices (${new Date(lastServerSavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}).`
+                  : draftSyncState === "offline"
+                    ? "Draft saved locally (pending cloud sync when back online)."
+                    : draftSyncState === "conflict"
+                      ? "Newer draft detected on another device."
+                      : "Restored your store progress from an unsaved draft."}
+            </span>
           </div>
           <button
             type="button"
@@ -2369,6 +2597,32 @@ export default function CreateStoreForm({
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-xl">
                     {currentAi.desc}
                   </p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+                      Tone:
+                    </span>
+                    {(
+                      [
+                        ["professional", "Professional"],
+                        ["luxury", "Luxury"],
+                        ["friendly", "Friendly"],
+                        ["local_kenyan", "Local / Kenyan"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setAiTone(key)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition ${
+                          aiTone === key
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white/70 dark:bg-zinc-800/70 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-indigo-400"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -2397,6 +2651,162 @@ export default function CreateStoreForm({
                 </button>
               </div>
             </div>
+
+            {/* Pending AI Proposal Review Card (Explicit Approval Gate) */}
+            {pendingAiProposal && pendingAiProposal.section === currentAi.section && (
+              <div className="p-4 sm:p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 space-y-3 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <SparklesIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
+                      {pendingAiProposal.isFallback
+                        ? "Smart Template Suggestion (AI Temporarily Unavailable)"
+                        : "AI Proposal — Pending Your Approval"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        emitOnboardingTelemetry("ai_proposal_rejected", {
+                          section: pendingAiProposal.section,
+                        });
+                        setPendingAiProposal(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 transition"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyApprovedAiProposal(
+                          pendingAiProposal.section,
+                          pendingAiProposal.data
+                        )
+                      }
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition"
+                    >
+                      Accept & Apply
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {pendingAiProposal.section === "basic" && (
+                    <>
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+                          Current
+                        </div>
+                        <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                          {form.tagline || "No tagline yet"}
+                        </p>
+                        <p className="text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-3">
+                          {form.description || "No description yet"}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-700 space-y-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">
+                          Proposed (Select Fields to Apply)
+                        </div>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(proposalFields.tagline)}
+                            onChange={() =>
+                              setProposalFields((p) => ({ ...p, tagline: !p.tagline }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 text-indigo-600"
+                          />
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-zinc-400 block">
+                              Tagline
+                            </span>
+                            <span className="font-semibold text-zinc-900 dark:text-white">
+                              {pendingAiProposal.data.tagline}
+                            </span>
+                          </div>
+                        </label>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(proposalFields.description)}
+                            onChange={() =>
+                              setProposalFields((p) => ({ ...p, description: !p.description }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 text-indigo-600"
+                          />
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-zinc-400 block">
+                              Description
+                            </span>
+                            <span className="text-zinc-600 dark:text-zinc-300 line-clamp-4">
+                              {pendingAiProposal.data.description}
+                            </span>
+                          </div>
+                        </label>
+                      </div>
+                    </>
+                  )}
+                  {pendingAiProposal.section === "seo" && (
+                    <>
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+                          Current SEO
+                        </div>
+                        <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                          {form.seo?.title || "No SEO title yet"}
+                        </p>
+                        <p className="text-zinc-500 dark:text-zinc-400 mt-1">
+                          {form.seo?.description || "No meta description yet"}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-700 space-y-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">
+                          Proposed SEO (Select Fields to Apply)
+                        </div>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(proposalFields.seoTitle)}
+                            onChange={() =>
+                              setProposalFields((p) => ({ ...p, seoTitle: !p.seoTitle }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-zinc-900 dark:text-white">
+                            {pendingAiProposal.data.title || pendingAiProposal.data.seoTitle}
+                          </span>
+                        </label>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(proposalFields.seoDescription)}
+                            onChange={() =>
+                              setProposalFields((p) => ({
+                                ...p,
+                                seoDescription: !p.seoDescription,
+                              }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 text-indigo-600"
+                          />
+                          <span className="text-zinc-600 dark:text-zinc-300">
+                            {pendingAiProposal.data.description ||
+                              pendingAiProposal.data.seoDescription}
+                          </span>
+                        </label>
+                      </div>
+                    </>
+                  )}
+                  {pendingAiProposal.section !== "basic" && pendingAiProposal.section !== "seo" && (
+                    <div className="md:col-span-2 p-3 rounded-xl bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-700 text-zinc-700 dark:text-zinc-300">
+                      Ready to apply generated {pendingAiProposal.section} items to your store form. Your existing unrelated fields will remain untouched.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Form Content Container Viewport */}
             <div className="relative pt-2 bg-white dark:bg-zinc-900">
@@ -2434,6 +2844,9 @@ export default function CreateStoreForm({
             Verify all details before submission. Click on any section to edit specific information.
           </p>
         </div>
+
+        {/* Pre-Publish Quality Guardrails & Readiness Audit */}
+        <PrePublishAuditCard form={form} onJumpToStep={goToStep} />
 
         {/* Segmented Cards Loop */}
         <div className="grid gap-5">
@@ -2517,6 +2930,27 @@ export default function CreateStoreForm({
         onClearDraft={handleClearDraft}
         setupMode={setupMode}
         setSetupMode={isEditMode ? undefined : setSetupMode}
+        isEditMode={isEditMode}
+        isDirty={isDirty}
+        previewForm={form}
+        headerActions={
+          !isEditMode ? (
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700 transition normal-case"
+              title="Import from existing website, social bio, or voice"
+            >
+              <ArrowDownTrayIcon className="w-3.5 h-3.5" />
+              <span>Import / Voice</span>
+            </button>
+          ) : undefined
+        }
+      />
+      <ImportBusinessModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onApply={handleApplyImportedBusiness}
       />
       <FastSetupAIModal
         isOpen={showFastSetupModal}
