@@ -156,13 +156,24 @@ export default function ProgramManagementClient({ companyId }: ProgramManagement
   // --- CRUD Operations ---
   const handleDeleteProgram = useCallback(async (programId: string) => {
     try {
+      const response = await fetch(
+        `${apiBaseUrl}/admin/my-market-place/${encodeURIComponent(programId)}?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+      const resJson = await response.json().catch(() => ({}));
+      if (!response.ok || resJson.success === false) {
+        throw new Error(resJson.message || resJson.error || `Failed to delete program (HTTP ${response.status})`);
+      }
       setPrograms(prevPrograms => prevPrograms.filter(p => p.id !== programId));
       setIsDeleteModalOpen(false);
       setSelectedProgram(null);
     } catch (err: any) {
       setError(err.message || 'Error deleting program/service.');
     }
-  }, []);
+  }, [companyId]);
 
   // --- Modal Handlers ---
   const handleAddClick = () => {
@@ -230,17 +241,16 @@ export default function ProgramManagementClient({ companyId }: ProgramManagement
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gradient-to-br from-purple-50 to-indigo-100 min-h-screen font-sans text-gray-800">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen font-sans text-slate-900 dark:text-slate-100 transition-colors">
       {/* Header Section */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
         <div className="flex flex-col">
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight flex items-center">
-            <AcademicCapIcon className="h-10 w-10 text-purple-600 mr-4 drop-shadow-md" />
-            Program/Service Listings
-            <span className="ml-4 text-teal-600 text-xl sm:text-2xl transform rotate-6 animate-pulse-slight">💡</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight flex items-center">
+            <AcademicCapIcon className="h-9 w-9 text-indigo-600 dark:text-indigo-400 mr-3" />
+            Program &amp; Service Listings
           </h1>
-          <p className="text-lg text-gray-600 mt-3 max-w-2xl">
-            Effortlessly manage your coaching programs, consulting services, and knowledge products.
+          <p className="text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Manage your coaching programs, consulting services, and knowledge products.
           </p>
         </div>
         <button
@@ -454,6 +464,7 @@ export default function ProgramManagementClient({ companyId }: ProgramManagement
           companyId={companyId?.toString() || ''}
           locations={locations ?? []}
           marketListItem={selectedProgram}
+          refreshInventory={fetchPrograms}
         />
       )}
 

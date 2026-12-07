@@ -640,10 +640,6 @@ export default function ConsumersClientPage({
   const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
   const [editing, setEditing] = useState<Partial<ConsumerProfile> | null>(null);
   const [loading, setLoading] = useState(false);
-  
-  // Theme state
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [mounted, setMounted] = useState(false);
   const [historyConsumer, setHistoryConsumer] = useState<ConsumerProfile | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyData, setHistoryData] = useState<{
@@ -651,6 +647,9 @@ export default function ConsumersClientPage({
     jobCards: any[];
     serviceReminders: any[];
     bookings: any[];
+    packages: any[];
+    invoices: any[];
+    quotations: any[];
   } | null>(null);
 
   const openConsumerHistory = async (consumer: ConsumerProfile) => {
@@ -667,46 +666,34 @@ export default function ConsumersClientPage({
       if (consumer.id) bookingQs.set('consumerId', consumer.id);
       if (consumer.user?.phone) bookingQs.set('phone', consumer.user.phone);
 
-      const [autoRes, bookingRes] = await Promise.allSettled([
+      const [autoRes, timelineRes] = await Promise.allSettled([
         fetch(`/api/admin/automotive/consumer-history?${qs.toString()}`, { credentials: 'include' }),
-        fetch(`/api/services/bookings?${bookingQs.toString()}`, { credentials: 'include' }),
+        fetch(`/api/admin/consumers/${encodeURIComponent(consumer.id)}/timeline?companyId=${encodeURIComponent(adminSlug)}`, { credentials: 'include' }),
       ]);
 
       const autoJson =
         autoRes.status === 'fulfilled' && autoRes.value.ok
           ? await autoRes.value.json().catch(() => ({}))
           : {};
-      const bookingJson =
-        bookingRes.status === 'fulfilled' && bookingRes.value.ok
-          ? await bookingRes.value.json().catch(() => ({}))
+      const timelineJson =
+        timelineRes.status === 'fulfilled' && timelineRes.value.ok
+          ? await timelineRes.value.json().catch(() => ({}))
           : {};
 
       setHistoryData({
         purchasedVehicles: autoJson?.data?.purchasedVehicles || [],
         jobCards: autoJson?.data?.jobCards || [],
         serviceReminders: autoJson?.data?.serviceReminders || [],
-        bookings: Array.isArray(bookingJson?.data) ? bookingJson.data : [],
+        bookings: Array.isArray(timelineJson?.data?.bookings) ? timelineJson.data.bookings : [],
+        packages: Array.isArray(timelineJson?.data?.packages) ? timelineJson.data.packages : [],
+        invoices: Array.isArray(timelineJson?.data?.invoices) ? timelineJson.data.invoices : [],
+        quotations: Array.isArray(timelineJson?.data?.quotations) ? timelineJson.data.quotations : [],
       });
     } catch {
-      setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [], bookings: [] });
+      setHistoryData({ purchasedVehicles: [], jobCards: [], serviceReminders: [], bookings: [], packages: [], invoices: [], quotations: [] });
     } finally {
       setHistoryLoading(false);
     }
-  };
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('consumers-theme') as 'light' | 'dark' | null;
-    const initialTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    setTheme(initialTheme);
-    document.documentElement.classList.toggle('dark', initialTheme === 'dark');
-    setMounted(true);
-  }, []);
-
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    localStorage.setItem('consumers-theme', nextTheme);
-    document.documentElement.classList.toggle('dark', nextTheme === 'dark');
   };
 
   // Dynamic Metrics Analytics
@@ -813,19 +800,6 @@ export default function ConsumersClientPage({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme Toggle Button */}
-            <button 
-              onClick={toggleTheme}
-              aria-label="Toggle visual theme"
-              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-indigo-500/30 text-slate-600 dark:text-slate-300 shadow-xs transition-all active:scale-95"
-            >
-              {mounted && theme === 'dark' ? (
-                <SunIcon className="h-5 w-5 text-amber-400" />
-              ) : (
-                <MoonIcon className="h-5 w-5 text-indigo-600" />
-              )}
-            </button>
-
             {/* Add Consumer Button */}
             <button
               onClick={() => setEditing({})}
@@ -1082,11 +1056,102 @@ export default function ConsumersClientPage({
                     )}
                   </div>
 
+                  {/* Package Credits & Retainers */}
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Purchased Vehicles ({historyData?.purchasedVehicles.length || 0})
+                      Package Credits &amp; Retainers ({historyData?.packages.length || 0})
                     </h4>
-                    {historyData?.purchasedVehicles.length ? (
+                    {historyData?.packages.length ? (
+                      <ul className="space-y-2">
+                        {historyData.packages.map((pkg: any) => (
+                          <li key={pkg.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+                            <div className="flex justify-between items-center">
+                              <span className="font-bold text-slate-900 dark:text-white">{pkg.packageName}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                                {pkg.status}
+                              </span>
+                            </div>
+                            {Array.isArray(pkg.entitlements) && pkg.entitlements.length > 0 && (
+                              <div className="space-y-1">
+                                {pkg.entitlements.map((ent: any) => (
+                                  <div key={ent.id} className="flex items-center justify-between text-[11px]">
+                                    <span className="text-slate-600 dark:text-slate-300">{ent.title}</span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-bold text-slate-900 dark:text-white">
+                                        {ent.remainingUnits} of {ent.totalUnits} remaining
+                                      </span>
+                                      {ent.remainingUnits === 1 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10px]">
+                                          Final session — renewal due
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-slate-500">No active coaching packages or retainers.</p>
+                    )}
+                  </div>
+
+                  {/* Invoices & Quotations */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Invoices ({historyData?.invoices.length || 0})
+                      </h4>
+                      {historyData?.invoices.length ? (
+                        <ul className="space-y-2">
+                          {historyData.invoices.map((inv: any) => (
+                            <li key={inv.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs">
+                              <div>
+                                <p className="font-bold text-slate-900 dark:text-white">{inv.invoiceNumber}</p>
+                                <p className="text-[11px] text-slate-500">{inv.status}</p>
+                              </div>
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {inv.currency} {Number(inv.amount || 0).toLocaleString()}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-slate-500">No invoices recorded.</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Quotations ({historyData?.quotations.length || 0})
+                      </h4>
+                      {historyData?.quotations.length ? (
+                        <ul className="space-y-2">
+                          {historyData.quotations.map((q: any) => (
+                            <li key={q.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs">
+                              <div>
+                                <p className="font-bold text-slate-900 dark:text-white">{q.quotationNumber}</p>
+                                <p className="text-[11px] text-slate-500">{q.status}</p>
+                              </div>
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {q.currency} {Number(q.totalAmount || 0).toLocaleString()}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-slate-500">No quotations recorded.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {historyData?.purchasedVehicles.length ? (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Purchased Vehicles ({historyData.purchasedVehicles.length})
+                      </h4>
                       <ul className="space-y-2">
                         {historyData.purchasedVehicles.map((v) => (
                           <li key={v.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center">
@@ -1100,16 +1165,14 @@ export default function ConsumersClientPage({
                           </li>
                         ))}
                       </ul>
-                    ) : (
-                      <p className="text-xs text-slate-500">No purchased vehicles recorded.</p>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
 
-                  <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Scheduled 90-Day Service Reminders ({historyData?.serviceReminders.length || 0})
-                    </h4>
-                    {historyData?.serviceReminders.length ? (
+                  {historyData?.serviceReminders.length ? (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Scheduled Service Reminders ({historyData.serviceReminders.length})
+                      </h4>
                       <ul className="space-y-2">
                         {historyData.serviceReminders.map((r) => (
                           <li key={r.id} className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex justify-between items-center text-xs">
@@ -1120,16 +1183,14 @@ export default function ConsumersClientPage({
                           </li>
                         ))}
                       </ul>
-                    ) : (
-                      <p className="text-xs text-slate-500">No scheduled service reminders.</p>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
 
-                  <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Workshop Job Cards ({historyData?.jobCards.length || 0})
-                    </h4>
-                    {historyData?.jobCards.length ? (
+                  {historyData?.jobCards.length ? (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Workshop Job Cards ({historyData.jobCards.length})
+                      </h4>
                       <ul className="space-y-2">
                         {historyData.jobCards.map((j) => (
                           <li key={j.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs">
@@ -1140,10 +1201,8 @@ export default function ConsumersClientPage({
                           </li>
                         ))}
                       </ul>
-                    ) : (
-                      <p className="text-xs text-slate-500">No service job cards found.</p>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>

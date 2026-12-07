@@ -45,6 +45,8 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
 
   let fetchedAppointments: AppointmentItem[] = [];
   let fetchedOrderItems: OrderItem[] = [];
+  let servicesListRaw: Array<{ id: string; name: string; finalPrice: number | null }> = [];
+  let staffListRaw: Array<{ id: string; jobTitle: string | null; user: { name: string | null } | null }> = [];
   let totalPages = 1;
   let totalItems = 0;
 
@@ -52,7 +54,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.max(12, Math.min(100, parseInt(limit, 10) || 24));
 
-    const [bookings, totalBookingsCount, ordersArray] = await Promise.all([
+    const [bookings, totalBookingsCount, ordersArray, fetchedServices, fetchedStaff] = await Promise.all([
       prisma.serviceBooking.findMany({
         where: { companyId },
         orderBy: { bookingDate: "desc" },
@@ -69,7 +71,6 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
         orderBy: { createdAt: "desc" },
         take: limitNum,
         include: {
-          consumer: { select: { name: true, email: true, phone: true } },
           items: {
             include: {
               marketplaceListing: { select: { id: true, name: true, itemType: true } },
@@ -77,7 +78,20 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
           },
         },
       }).catch(() => []),
+      prisma.marketplaceListings.findMany({
+        where: { companyId },
+        select: { id: true, name: true, finalPrice: true },
+        take: 100,
+      }).catch(() => []),
+      prisma.staffProfile.findMany({
+        where: { companyId, employmentStatus: "ACTIVE" },
+        select: { id: true, jobTitle: true, user: { select: { name: true } } },
+        take: 50,
+      }).catch(() => []),
     ]);
+
+    servicesListRaw = fetchedServices;
+    staffListRaw = fetchedStaff;
 
     fetchedAppointments = bookings.map((b: any) => {
       const normalizedStatus: AppointmentItem["status"] =
@@ -133,10 +147,23 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
   }
 
   const initialData: UnifiedItem[] = [...fetchedAppointments, ...fetchedOrderItems];
+  const servicesList = (servicesListRaw || []).map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    price: s.finalPrice ?? null,
+  }));
+  const staffList = (staffListRaw || []).map((st: any) => ({
+    id: st.id,
+    name: st.user?.name || "Staff Member",
+    jobTitle: st.jobTitle || null,
+  }));
 
   return (
     <AdminAppointmentsClient
       initialData={initialData}
+      companyId={companyId}
+      servicesList={servicesList}
+      staffList={staffList}
       currentPage={parseInt(page, 10)}
       totalPages={totalPages}
       totalItems={totalItems}

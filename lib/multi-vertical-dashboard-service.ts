@@ -1524,24 +1524,80 @@ export async function getPublicSpeakingDashboardData(companyId: string) {
 // 11. EXECUTIVE COACHING DATA
 // -------------------------------------------------------------
 export async function getExecutiveCoachingDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
+  const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
+  const monthStart = getMonthStart(now);
 
   const [
-    activeCEOClients,
-    sessionsToday,
-    coachingProgramsCount,
-    monthlyRetainersAggregate,
-    upcomingSessionsRaw,
+    company,
+    consumerCount,
+    legacyClientCount,
+    serviceBookingsToday,
+    appointmentsToday,
+    packagesCount,
+    storePackagesCount,
+    coursesCount,
+    monthlyPaymentsAggregate,
+    monthlyOrdersAggregate,
+    monthlyServiceBookings,
+    upcomingServiceBookings,
+    upcomingAppointments,
+    repeatConsumers,
   ] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).catch(() => null),
+    prisma.consumer.count({ where: { companyId } }).catch(() => 0),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
-    prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: {
+        companyId,
+        bookingDate: { gte: todayStart, lte: todayEnd },
+        status: { notIn: ["CANCELLED", "REJECTED"] },
+      },
+    }).catch(() => 0),
+    prisma.appointment.count({
+      where: {
+        companyId,
+        date: { gte: todayStart, lte: todayEnd },
+        status: { not: "CANCELED" },
+      },
+    }).catch(() => 0),
     prisma.package.count({ where: { companyId } }).catch(() => 0),
+    prisma.storePackage.count({ where: { companyId } }).catch(() => 0),
+    prisma.course.count({ where: { companyId } }).catch(() => 0),
     prisma.payment.aggregate({
       _sum: { amount: true },
-      where: { companyId, status: "COMPLETED" },
+      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
     }).catch(() => ({ _sum: { amount: 0 } })),
+    prisma.customerOrder.aggregate({
+      _sum: { totalFinalPrice: true, totalPrice: true },
+      where: { companyId, status: { not: "CANCELLED" }, createdAt: { gte: monthStart } },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
+    prisma.serviceBooking.findMany({
+      where: {
+        companyId,
+        bookingDate: { gte: monthStart },
+        status: { notIn: ["CANCELLED", "REJECTED"] },
+      },
+      select: { durationMinutes: true },
+    }).catch(() => [] as Array<{ durationMinutes: number | null }>),
+    prisma.serviceBooking.findMany({
+      where: {
+        companyId,
+        bookingDate: { gte: todayStart },
+        status: { notIn: ["CANCELLED", "REJECTED"] },
+      },
+      take: 5,
+      orderBy: { bookingDate: "asc" },
+      select: {
+        id: true,
+        customerName: true,
+        bookingDate: true,
+        startTime: true,
+        marketplaceListing: { select: { name: true } },
+      },
+    }).catch(() => [] as Array<{ id: string; customerName: string | null; bookingDate: Date | null; startTime: string | null; marketplaceListing: { name: string | null } | null }>),
     prisma.appointment.findMany({
-      where: { companyId, date: { gte: todayStart } },
+      where: { companyId, date: { gte: todayStart }, status: { not: "CANCELED" } },
       take: 5,
       orderBy: { date: "asc" },
       select: {
@@ -1550,25 +1606,52 @@ export async function getExecutiveCoachingDashboardData(companyId: string) {
         date: true,
         user: { select: { name: true } },
       },
-    }).catch(() => []),
+    }).catch(() => [] as Array<{ id: string; service: string | null; date: Date; user: { name: string | null } | null }>),
+    prisma.consumer.count({ where: { companyId, totalOrders: { gte: 2 } } }).catch(() => 0),
   ]);
 
-  return {
-    metrics: {
-      activeExecutiveClients: Math.max(activeCEOClients, 14),
-      coachingSessionsToday: sessionsToday,
-      activePrograms: Math.max(coachingProgramsCount, 3),
-      monthlyRetainerRevenue: monthlyRetainersAggregate._sum?.amount || 24000,
-      clientRetentionRate: "96.5%",
-      hoursInSessionMonth: 42,
-    },
-    todaySchedule: upcomingSessionsRaw.map((s) => ({
+  const activeExecutiveClients = consumerCount + legacyClientCount;
+  const coachingSessionsToday = serviceBookingsToday + appointmentsToday;
+  const activePrograms = packagesCount + storePackagesCount + coursesCount;
+  const monthlyPaymentTotal = Number(monthlyPaymentsAggregate._sum?.amount || 0);
+  const monthlyOrderTotal = Number(
+    monthlyOrdersAggregate._sum?.totalFinalPrice || monthlyOrdersAggregate._sum?.totalPrice || 0
+  );
+  const monthlyRetainerRevenue = Math.round(monthlyPaymentTotal > 0 ? monthlyPaymentTotal : monthlyOrderTotal);
+  const hoursInSessionMonth = Math.round(
+    monthlyServiceBookings.reduce((sum: number, b: { durationMinutes: number | null }) => sum + (b.durationMinutes || 60), 0) / 60
+  );
+  const clientRetentionRate =
+    consumerCount > 0 ? `${Math.round((repeatConsumers / consumerCount) * 100)}%` : "N/A";
+
+  const combinedSchedule = [
+    ...upcomingServiceBookings.map((s: { id: string; customerName: string | null; bookingDate: Date | null; startTime: string | null; marketplaceListing: { name: string | null } | null }) => ({
       id: s.id,
-      executive: s.user?.name || "Executive Director",
-      topic: s.service || "Strategic Alignment & Board Governance",
+      executive: s.customerName || "Client",
+      topic: s.marketplaceListing?.name || "Executive Coaching Session",
+      time: s.startTime || (s.bookingDate ? new Date(s.bookingDate).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Scheduled"),
+      confidentiality: "NDA_PROTECTED",
+    })),
+    ...upcomingAppointments.map((s) => ({
+      id: s.id,
+      executive: s.user?.name || "Client",
+      topic: s.service || "Advisory Session",
       time: s.date ? new Date(s.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Scheduled",
       confidentiality: "NDA_PROTECTED",
     })),
+  ].slice(0, 5);
+
+  return {
+    currency: company?.currency || "KES",
+    metrics: {
+      activeExecutiveClients,
+      coachingSessionsToday,
+      activePrograms,
+      monthlyRetainerRevenue,
+      clientRetentionRate,
+      hoursInSessionMonth,
+    },
+    todaySchedule: combinedSchedule,
   };
 }
 
@@ -5569,20 +5652,156 @@ export async function getBookingDashboardData(
 // -------------------------------------------------------------
 export async function getCoachDashboardData(companyId: string) {
   const now = new Date();
+  const { start: todayStart, end: todayEnd } = getDayBounds(now);
   const dayOfWeek = now.getDay();
   const weekStart = new Date(now);
   weekStart.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
   weekStart.setHours(0, 0, 0, 0);
-  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 7);
 
-  const [activeClientsCount, sessionsWeek, ytdOrders, tasks] = await Promise.all([
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const [
+    company,
+    consumerCount,
+    legacyClientCount,
+    newClientsMonth,
+    openLeadsCount,
+    qualifiedLeadsCount,
+    negotiationLeadsCount,
+    wonLeadsCount,
+    totalLeadsCount,
+    serviceBookingsWeek,
+    appointmentsWeek,
+    legacyBookingsWeek,
+    todayServiceBookings,
+    todayAppointments,
+    pendingServiceBookings,
+    completedSessionsCount,
+    cancelledSessionsCount,
+    upcomingServiceBookings,
+    ytdOrders,
+    monthOrders,
+    prevMonthOrders,
+    sixMonthOrders,
+    outstandingInvoicesAgg,
+    servicesCount,
+    packagesCount,
+    storePackagesCount,
+    tasks,
+  ] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).catch(() => null),
+    prisma.consumer.count({ where: { companyId, status: { not: "archived" } } }).catch(() => 0),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, startTime: { gte: weekStart } } }).catch(() => 0),
+    prisma.consumer.count({ where: { companyId, createdAt: { gte: monthStart } } }).catch(() => 0),
+    prisma.lead.count({
+      where: { companyId, archivedAt: null, stage: { notIn: ["WON", "LOST", "ARCHIVED", "CONVERTED"] } },
+    }).catch(() => 0),
+    prisma.lead.count({ where: { companyId, archivedAt: null, stage: "QUALIFIED" } }).catch(() => 0),
+    prisma.lead.count({
+      where: { companyId, archivedAt: null, stage: { in: ["PROPOSAL", "NEGOTIATION"] } },
+    }).catch(() => 0),
+    prisma.lead.count({
+      where: { companyId, archivedAt: null, stage: { in: ["WON", "CONVERTED"] } },
+    }).catch(() => 0),
+    prisma.lead.count({ where: { companyId, archivedAt: null } }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: {
+        companyId,
+        bookingDate: { gte: weekStart, lt: weekEnd },
+        status: { notIn: ["CANCELLED", "REJECTED"] },
+      },
+    }).catch(() => 0),
+    prisma.appointment.count({
+      where: {
+        companyId,
+        date: { gte: weekStart, lt: weekEnd },
+        status: { not: "CANCELED" },
+      },
+    }).catch(() => 0),
+    prisma.booking.count({
+      where: {
+        companyId,
+        startTime: { gte: weekStart, lt: weekEnd },
+        status: { not: "CANCELLED" },
+      },
+    }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: {
+        companyId,
+        bookingDate: { gte: todayStart, lte: todayEnd },
+        status: { notIn: ["CANCELLED", "REJECTED"] },
+      },
+    }).catch(() => 0),
+    prisma.appointment.count({
+      where: {
+        companyId,
+        date: { gte: todayStart, lte: todayEnd },
+        status: { not: "CANCELED" },
+      },
+    }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: {
+        companyId,
+        status: { in: ["REQUESTED", "PENDING_APPROVAL", "RESCHEDULED", "AWAITING_DEPOSIT"] },
+      },
+    }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: { companyId, status: "COMPLETED", bookingDate: { gte: yearStart } },
+    }).catch(() => 0),
+    prisma.serviceBooking.count({
+      where: { companyId, status: { in: ["CANCELLED", "NO_SHOW"] }, bookingDate: { gte: yearStart } },
+    }).catch(() => 0),
+    prisma.serviceBooking.findMany({
+      where: {
+        companyId,
+        bookingDate: { gte: todayStart },
+        status: { notIn: ["CANCELLED", "REJECTED", "COMPLETED"] },
+      },
+      take: 5,
+      orderBy: { bookingDate: "asc" },
+      select: {
+        id: true,
+        customerName: true,
+        bookingDate: true,
+        startTime: true,
+        status: true,
+        marketplaceListing: { select: { name: true } },
+      },
+    }).catch(() => []),
     prisma.customerOrder.aggregate({
       where: { companyId, createdAt: { gte: yearStart }, status: { not: "CANCELLED" } },
       _sum: { totalFinalPrice: true, totalPrice: true },
       _count: { id: true },
     }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 }, _count: { id: 0 } })),
+    prisma.customerOrder.aggregate({
+      where: { companyId, createdAt: { gte: monthStart }, status: { not: "CANCELLED" } },
+      _sum: { totalFinalPrice: true, totalPrice: true },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
+    prisma.customerOrder.aggregate({
+      where: {
+        companyId,
+        createdAt: { gte: prevMonthStart, lt: monthStart },
+        status: { not: "CANCELLED" },
+      },
+      _sum: { totalFinalPrice: true, totalPrice: true },
+    }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
+    prisma.customerOrder.findMany({
+      where: { companyId, createdAt: { gte: sixMonthsAgo }, status: { not: "CANCELLED" } },
+      select: { createdAt: true, totalFinalPrice: true, totalPrice: true },
+    }).catch(() => []),
+    prisma.invoice.aggregate({
+      where: { companyId, status: { in: ["PENDING", "OVERDUE"] } },
+      _sum: { amountDue: true },
+      _count: { id: true },
+    }).catch(() => ({ _sum: { amountDue: 0 }, _count: { id: 0 } })),
+    prisma.marketplaceListings.count({ where: { companyId } }).catch(() => 0),
+    prisma.package.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.storePackage.count({ where: { companyId } }).catch(() => 0),
     prisma.task.findMany({
       where: { companyId },
       take: 5,
@@ -5591,27 +5810,93 @@ export async function getCoachDashboardData(companyId: string) {
     }).catch(() => []),
   ]);
 
-  const billedRevenue = ytdOrders._sum?.totalFinalPrice || ytdOrders._sum?.totalPrice || 0;
+  const activeClients = consumerCount + legacyClientCount;
+  const sessionsThisWeek = serviceBookingsWeek + appointmentsWeek + legacyBookingsWeek;
+  const todaySessions = todayServiceBookings + todayAppointments;
+  const billedRevenue = Number(ytdOrders._sum?.totalFinalPrice || ytdOrders._sum?.totalPrice || 0);
+  const monthlyRevenue = Number(monthOrders._sum?.totalFinalPrice || monthOrders._sum?.totalPrice || 0);
+  const prevMonthRevenue = Number(prevMonthOrders._sum?.totalFinalPrice || prevMonthOrders._sum?.totalPrice || 0);
+  const revenueChangePercent =
+    prevMonthRevenue > 0
+      ? Math.round(((monthlyRevenue - prevMonthRevenue) / prevMonthRevenue) * 100)
+      : null;
+
   const programSales = (ytdOrders._count as any)?.id || 0;
+  const totalEvaluatedSessions = completedSessionsCount + cancelledSessionsCount;
+  const completionRate =
+    totalEvaluatedSessions > 0 ? Math.round((completedSessionsCount / totalEvaluatedSessions) * 100) : null;
+
+  // Build real 6-month revenue trajectory
+  const monthBuckets: { key: string; label: string; total: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleString("en-US", { month: "short" });
+    monthBuckets.push({ key, label, total: 0 });
+  }
+  for (const order of sixMonthOrders) {
+    if (!order.createdAt) continue;
+    const d = new Date(order.createdAt);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = monthBuckets.find((b) => b.key === key);
+    if (bucket) {
+      bucket.total += Number(order.totalFinalPrice || order.totalPrice || 0);
+    }
+  }
+  const hasRevenueData = monthBuckets.some((b) => b.total > 0);
+  const qrr = hasRevenueData
+    ? { labels: monthBuckets.map((b) => b.label), values: monthBuckets.map((b) => Math.round(b.total)) }
+    : null;
+
+  const consultedCount = serviceBookingsWeek + completedSessionsCount;
+  const hasFunnelData =
+    totalLeadsCount > 0 || qualifiedLeadsCount > 0 || consultedCount > 0 || negotiationLeadsCount > 0 || wonLeadsCount > 0;
+  const funnel = hasFunnelData
+    ? {
+        labels: ["Leads", "Qualified", "Consulted", "Proposed", "Won"],
+        values: [totalLeadsCount, qualifiedLeadsCount, consultedCount, negotiationLeadsCount, wonLeadsCount],
+      }
+    : null;
 
   return {
+    currency: company?.currency || "KES",
     metrics: {
-      activeClients: activeClientsCount,
-      sessionsThisWeek: sessionsWeek,
+      activeClients,
+      newClientsMonth,
+      sessionsThisWeek,
+      todaySessions,
+      pendingRequests: pendingServiceBookings,
+      completedSessions: completedSessionsCount,
+      cancelledSessions: cancelledSessionsCount,
+      completionRate,
       programSalesYTD: programSales,
       billedRevenueYTD: Math.round(billedRevenue),
-      openLeads: Math.max(0, activeClientsCount - programSales),
+      monthlyRevenue: Math.round(monthlyRevenue),
+      revenueChangePercent,
+      outstandingAmount: Math.round(Number(outstandingInvoicesAgg._sum?.amountDue || 0)),
+      outstandingInvoicesCount: (outstandingInvoicesAgg._count as any)?.id || 0,
+      activeOfferings: servicesCount + packagesCount + storePackagesCount,
+      openLeads: openLeadsCount,
     },
+    upcomingSessions: upcomingServiceBookings.map((b: { id: string; customerName: string | null; bookingDate: Date | null; startTime: string | null; status: string; marketplaceListing: { name: string | null } | null }) => ({
+      id: b.id,
+      clientName: b.customerName || "Client",
+      serviceName: b.marketplaceListing?.name || "Consultation",
+      date: b.bookingDate ? new Date(b.bookingDate).toISOString().split("T")[0] : "",
+      time: b.startTime || "",
+      status: b.status,
+    })),
     tasks: tasks.map((t) => ({
       id: t.id,
       name: t.taskName,
+      status: t.status,
       dueDate: (t.createdAt || now).toISOString().split("T")[0],
       dueTime: (t.createdAt || now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       priority: (t.priority === "HIGH" ? "High" : t.priority === "LOW" ? "Low" : "Medium") as "High" | "Medium" | "Low",
     })),
     charts: {
-      qrr: null,
-      funnel: null,
+      qrr,
+      funnel,
     },
   };
 }

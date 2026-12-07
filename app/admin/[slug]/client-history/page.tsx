@@ -1,68 +1,85 @@
-// app/admin/clients/page.tsx
-
 import React from "react";
-import { cookies } from "next/headers";
-import ClientHistoryClient from "./ClientHistoryClient";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-export type Client = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  totalSales: number;
-  recentTransactionAmount: number;
-  recentTransactionDate: string;
-  status: "new" | "active";
-};
+import ClientHistoryClient, { ClientHistoryRecord } from "./ClientHistoryClient";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component that fetches clients on every request
- * (next: { revalidate: 60 }) and passes the array down to the client side.
- */
-export default async function ClientsPage({ params }: PageProps) {
-  let clientsData: Client[] = [];
-  const cookieHeader = (await cookies()).toString();
+export default async function ClientHistoryPage({ params }: PageProps) {
+  const { slug } = await params;
+  const session = await getAuthSession();
 
-  
-    const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  // try {
-  //   const res = await fetch(`${apiBaseUrl}/admin/clients`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-  //   if (res.ok) {
-  //     clientsData = (await res.json()).data as Client[];
-  //   } else {
-  //     console.error(
-  //       "[ClientsPage] Failed to fetch clients →",
-  //       res.status,
-  //       res.statusText
-  //     );
-  //   }
-  // } catch (err: any) {
-  //   console.error("[ClientsPage] Error fetching clients →", err.message);
-  // }
+  if (!company) {
+    notFound();
+  }
 
-  return <ClientHistoryClient  />;
+  const companyId = company.id;
+  const currency = company.currency || "KES";
+
+  let consumers: Array<{
+    id: string;
+    stage: string;
+    status: string;
+    totalOrders: number;
+    totalSpent: number;
+    notes: string | null;
+    createdAt: Date;
+    lastActivity: Date | null;
+    user: { name: string | null; email: string | null; phone: string | null } | null;
+    _count: { serviceBookings: number; Invoice: number };
+  }> = [];
+
+  try {
+    consumers = await prisma.consumer.findMany({
+      where: { companyId },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        stage: true,
+        status: true,
+        totalOrders: true,
+        totalSpent: true,
+        notes: true,
+        createdAt: true,
+        lastActivity: true,
+        user: { select: { name: true, email: true, phone: true } },
+        _count: { select: { serviceBookings: true, Invoice: true } },
+      },
+    });
+  } catch {
+    consumers = [];
+  }
+
+  const records: ClientHistoryRecord[] = consumers.map((c) => ({
+    id: c.id,
+    name: c.user?.name || "Unnamed Client",
+    email: c.user?.email || "",
+    phone: c.user?.phone || "",
+    stage: c.stage || "new",
+    status: c.status || "active",
+    totalOrders: c.totalOrders || 0,
+    totalSpent: Number(c.totalSpent || 0),
+    sessionsCount: c._count?.serviceBookings || 0,
+    invoicesCount: c._count?.Invoice || 0,
+    notes: c.notes || "",
+    joinedAt: c.createdAt ? new Date(c.createdAt).toISOString().split("T")[0] : "",
+    lastActivity: c.lastActivity ? new Date(c.lastActivity).toISOString().split("T")[0] : "",
+  }));
+
+  return (
+    <ClientHistoryClient
+      records={records}
+      slug={slug}
+      currency={currency}
+      companyName={company.name || ""}
+    />
+  );
 }

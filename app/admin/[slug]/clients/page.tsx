@@ -1,5 +1,5 @@
 // app/admin/[adminSlug]/clients/page.tsx
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   UserGroupIcon,
   CheckBadgeIcon,
@@ -74,6 +74,17 @@ export default async function ClientsPage({ params }: ClientsPageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+
+    const catLower = String(company.category || '').toLowerCase();
+    const varLower = String(company.variant || '').toLowerCase();
+    if (
+      catLower.includes('consultant') ||
+      catLower.includes('coach') ||
+      varLower.includes('consultant') ||
+      varLower.includes('coach')
+    ) {
+      redirect(`/admin/${slug}/consumers`);
+    }
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;
@@ -92,11 +103,7 @@ export default async function ClientsPage({ params }: ClientsPageProps) {
 
     let initialRes = await res.json();
       // console.log("Fetched initial client data:", initialRes);
-    initialClients = initialRes.data;
-
-    if (!initialClients || initialClients.length === 0) {
-      initialClients = generateSampleClients();
-    }
+    initialClients = Array.isArray(initialRes?.data) ? initialRes.data : [];
   } catch (e) {
     console.error("Server-side initial client data fetch failed:", e);
     isInitialLoadSuccessful = false;
@@ -110,15 +117,15 @@ export default async function ClientsPage({ params }: ClientsPageProps) {
 
   return (
     // Outer container and static elements are rendered once on the server
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen transition-colors">
 
       {/* Static Header (Server Rendered) */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-            Manage Clients <span className="ml-2 text-orange-600 text-base sm:text-xl">🤝</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+            Manage Clients
           </h1>
-          <p className="text-md text-gray-600 mt-1">
+          <p className="text-md text-gray-600 dark:text-slate-400 mt-1">
             Keep track of all your client interactions and deal progress.
           </p>
         </div>

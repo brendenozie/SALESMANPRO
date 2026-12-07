@@ -8063,6 +8063,11 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/finance`,
         icon: CurrencyDollarIcon,
       },
+      {
+        label: "Reviews & Testimonials",
+        href: `/admin/${adminSlug}/reviews`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {
       //   label: "Payments & Invoicing",
@@ -8353,6 +8358,11 @@ export const getCategoryMenus = (
         label: "Financial Hub",
         href: `/admin/${adminSlug}/finance`,
         icon: CurrencyDollarIcon,
+      },
+      {
+        label: "Reviews & Testimonials",
+        href: `/admin/${adminSlug}/reviews`,
+        icon: ChatBubbleBottomCenterTextIcon,
       },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {

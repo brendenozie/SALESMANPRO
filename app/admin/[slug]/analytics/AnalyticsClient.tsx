@@ -86,7 +86,6 @@ export default function AnalyticsClient({ slug, storeName, currency = "$" }: Ana
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState<number>(30);
   const [channel, setChannel] = useState<string>("ALL");
-  const [darkMode, setDarkMode] = useState<boolean>(true);
 
   const fetchAnalytics = async () => {
     setLoading(true);
@@ -132,7 +131,7 @@ export default function AnalyticsClient({ slug, storeName, currency = "$" }: Ana
   }, [timeline]);
 
   return (
-    <div className={`${darkMode ? "dark" : ""} min-h-screen font-sans select-none transition-colors duration-200`}>
+    <div className="min-h-screen font-sans select-none transition-colors duration-200">
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-16 transition-colors">
         <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
           
@@ -185,15 +184,6 @@ export default function AnalyticsClient({ slug, storeName, currency = "$" }: Ana
                 <option value="WHATSAPP">WhatsApp Direct</option>
                 <option value="POS">Point of Sale</option>
               </select>
-
-              {/* Theme Toggle */}
-              <button
-                onClick={() => setDarkMode(!darkMode)}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm"
-                title="Toggle Theme"
-              >
-                {darkMode ? <SunIcon className="w-4 h-4 text-amber-400" /> : <MoonIcon className="w-4 h-4 text-indigo-600" />}
-              </button>
 
               {/* Refresh */}
               <button

@@ -20,6 +20,7 @@ export interface ExecutiveCoachDashboardProps {
   slug: string;
   companyId?: string;
   companyName?: string;
+  currency?: string;
   metrics?: {
     activeExecutiveClients: number;
     coachingSessionsToday: number;
@@ -40,13 +41,14 @@ export interface ExecutiveCoachDashboardProps {
 export default function ExecutiveCoachDashboardClient({
   slug,
   companyName,
+  currency = "KES",
   metrics = {
-    activeExecutiveClients: 16,
-    coachingSessionsToday: 3,
-    activePrograms: 4,
-    monthlyRetainerRevenue: 28000,
-    clientRetentionRate: "96.5%",
-    hoursInSessionMonth: 44,
+    activeExecutiveClients: 0,
+    coachingSessionsToday: 0,
+    activePrograms: 0,
+    monthlyRetainerRevenue: 0,
+    clientRetentionRate: "N/A",
+    hoursInSessionMonth: 0,
   },
   todaySchedule = [],
 }: ExecutiveCoachDashboardProps) {
@@ -56,10 +58,13 @@ export default function ExecutiveCoachDashboardClient({
     {
       title: "Active C-Suite Clients",
       value: metrics.activeExecutiveClients,
-      subtitle: `${metrics.clientRetentionRate} annual retention rate`,
+      subtitle:
+        metrics.clientRetentionRate && metrics.clientRetentionRate !== "N/A"
+          ? `${metrics.clientRetentionRate} repeat client rate`
+          : "Registered executive clients",
       icon: UserIcon,
       accent: "text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30",
-      href: `/admin/${effectiveSlug}/clients`,
+      href: `/admin/${effectiveSlug}/consumers`,
     },
     {
       title: "Sessions Scheduled Today",
@@ -71,7 +76,7 @@ export default function ExecutiveCoachDashboardClient({
     },
     {
       title: "Monthly Retainer Revenue",
-      value: `$${metrics.monthlyRetainerRevenue.toLocaleString()} USD`,
+      value: `${currency} ${metrics.monthlyRetainerRevenue.toLocaleString()}`,
       subtitle: "Billed executive advisory retainers",
       icon: CurrencyDollarIcon,
       accent: "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30",
@@ -80,17 +85,17 @@ export default function ExecutiveCoachDashboardClient({
     {
       title: "Executive Frameworks Active",
       value: metrics.activePrograms,
-      subtitle: "CEO & Board Alignment Journeys",
+      subtitle: "Active packages & coaching programs",
       icon: AcademicCapIcon,
       accent: "text-purple-500 bg-purple-50 dark:bg-purple-900/30",
-      href: `/admin/${effectiveSlug}/courses`,
+      href: `/admin/${effectiveSlug}/packages`,
     },
   ];
 
   const quickActions = [
     { label: "Schedule C-Suite Session", href: `/admin/${effectiveSlug}/appointments`, icon: PlusCircleIcon, color: "bg-indigo-600 hover:bg-indigo-700 text-white font-bold" },
-    { label: "Onboard Executive Client", href: `/admin/${effectiveSlug}/clients`, icon: UserIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white font-bold" },
-    { label: "Leadership Frameworks", href: `/admin/${effectiveSlug}/courses`, icon: AcademicCapIcon, color: "bg-blue-600 hover:bg-blue-700 text-white font-bold" },
+    { label: "Onboard Executive Client", href: `/admin/${effectiveSlug}/consumers`, icon: UserIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white font-bold" },
+    { label: "Leadership Frameworks", href: `/admin/${effectiveSlug}/packages`, icon: AcademicCapIcon, color: "bg-blue-600 hover:bg-blue-700 text-white font-bold" },
     { label: "Executive Retainers & Billing", href: `/admin/${effectiveSlug}/invoices`, icon: CurrencyDollarIcon, color: "bg-purple-600 hover:bg-purple-700 text-white font-bold" },
     { label: "Confidentiality & Agreements", href: `/admin/${effectiveSlug}/quotations`, icon: ShieldCheckIcon, color: "bg-slate-800 hover:bg-slate-900 text-white font-bold dark:bg-slate-700" },
   ];
@@ -126,7 +131,7 @@ export default function ExecutiveCoachDashboardClient({
               Session Calendar
             </Link>
             <Link
-              href={`/admin/${effectiveSlug}/clients`}
+              href={`/admin/${effectiveSlug}/consumers`}
               className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-medium transition backdrop-blur-md border border-white/10 flex items-center gap-2"
             >
               <UserIcon className="w-5 h-5" />
@@ -187,35 +192,42 @@ export default function ExecutiveCoachDashboardClient({
             </Link>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {(todaySchedule && todaySchedule.length > 0 ? todaySchedule : [
-              { id: "1", executive: "Managing Director, Global FinTech", topic: "Board Restructuring & Series C Horizon", time: "10:00 - 11:30 AM", confidentiality: "STRICT_NDA" },
-              { id: "2", executive: "Founder & CEO, CleanTech Innovations", topic: "Executive Burnout & Succession Scoping", time: "02:00 - 03:00 PM", confidentiality: "STRICT_NDA" },
-              { id: "3", executive: "Chief Operating Officer, Telco Group", topic: "Cross-Functional Leadership Alignment", time: "04:30 - 05:30 PM", confidentiality: "STRICT_NDA" },
-            ]).map((s) => (
-              <div key={s.id} className="py-3.5 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white text-sm">{s.executive}</p>
-                  <p className="text-slate-500 dark:text-slate-400 mt-0.5">{s.topic}</p>
+            {todaySchedule && todaySchedule.length > 0 ? (
+              todaySchedule.map((s) => (
+                <div key={s.id} className="py-3.5 flex items-center justify-between text-xs">
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white text-sm">{s.executive}</p>
+                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">{s.topic}</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">{s.time}</span>
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                      {s.confidentiality}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 block">{s.time}</span>
-                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-                    {s.confidentiality}
-                  </span>
-                </div>
+              ))
+            ) : (
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                No executive sessions scheduled for today.{" "}
+                <Link href={`/admin/${effectiveSlug}/appointments`} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                  Schedule a session →
+                </Link>
               </div>
-            ))}
+            )}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-3 shadow-sm text-xs">
           <h3 className="font-bold text-slate-900 dark:text-white text-sm">Client Engagement Standards</h3>
           <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-            All coaching notes, psychometric evaluations, and recordings are encrypted and partitioned away from general staff visibility.
+            All coaching notes, evaluations, and session records are scoped strictly to your practice workspace.
           </p>
           <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/30 text-indigo-900 dark:text-indigo-300 space-y-1">
-            <p className="font-bold">Next Quarterly Review</p>
-            <p className="text-[11px] text-indigo-700 dark:text-indigo-400">12 Client 360 reviews scheduled for December intake.</p>
+            <p className="font-bold">Active Practice Summary</p>
+            <p className="text-[11px] text-indigo-700 dark:text-indigo-400">
+              {metrics.activeExecutiveClients} active clients · {metrics.activePrograms} active frameworks
+            </p>
           </div>
         </div>
       </section>

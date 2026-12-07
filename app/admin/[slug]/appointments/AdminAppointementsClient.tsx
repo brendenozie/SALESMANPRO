@@ -2,7 +2,18 @@
 
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import ScheduleSessionModal, { ServiceOption, StaffOption } from "./ScheduleSessionModal";
+
+const AppointmentsCalendarView = dynamic(() => import("./AppointmentsCalendarView"), {
+  ssr: false,
+  loading: () => (
+    <div className="p-12 text-center text-sm text-slate-500 dark:text-slate-400">
+      Loading interactive calendar...
+    </div>
+  ),
+});
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import {
   SparklesIcon,
@@ -102,6 +113,9 @@ const getStatusDetails = (status: string) => {
 
 interface AdminAppointmentsClientProps {
   initialData: UnifiedItem[];
+  companyId?: string;
+  servicesList?: ServiceOption[];
+  staffList?: StaffOption[];
   currentPage?: number;
   totalPages?: number;
   totalItems?: number;
@@ -110,6 +124,9 @@ interface AdminAppointmentsClientProps {
 
 export default function AdminAppointmentsClient({
   initialData,
+  companyId: propCompanyId,
+  servicesList = [],
+  staffList = [],
   currentPage = 1,
   totalPages = 1,
   totalItems = 0,
@@ -130,7 +147,11 @@ export default function AdminAppointmentsClient({
   const [staffFilter, setStaffFilter] = useState("ALL");
   const [serviceFilter, setServiceFilter] = useState("ALL");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
-  const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
+  const [viewMode, setViewMode] = useState<"GRID" | "LIST" | "CALENDAR">("GRID");
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [scheduleInitialDate, setScheduleInitialDate] = useState<string | undefined>(undefined);
+  const [scheduleInitialTime, setScheduleInitialTime] = useState<string | undefined>(undefined);
+  const effectiveCompanyId = propCompanyId || storeFormData?.id || "";
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
@@ -498,12 +519,25 @@ export default function AdminAppointmentsClient({
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+            {effectiveCompanyId && (
+              <button
+                onClick={() => {
+                  setScheduleInitialDate(undefined);
+                  setScheduleInitialTime(undefined);
+                  setIsScheduleModalOpen(true);
+                }}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition"
+              >
+                <CalendarDaysIcon className="w-4 h-4" />
+                <span>+ Schedule Session</span>
+              </button>
+            )}
             <Link
               href={`${pathname.replace(/\/appointments\/?$/, "")}/calendar`}
               className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-medium text-sm bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
             >
               <CalendarDaysIcon className="w-4 h-4" />
-              <span>Calendar View</span>
+              <span>Full Calendar</span>
             </Link>
             <button
               onClick={handlePersistChanges}
@@ -564,11 +598,14 @@ export default function AdminAppointmentsClient({
               <div className="w-px h-6 bg-slate-200 dark:bg-slate-800 hidden sm:block" />
 
               <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
-                <button onClick={() => setViewMode("GRID")} className={`p-1.5 rounded-lg transition-all ${viewMode === "GRID" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
+                <button onClick={() => setViewMode("GRID")} className={`p-1.5 rounded-lg transition-all ${viewMode === "GRID" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`} title="Grid View">
                   <Squares2X2Icon className="w-4.5 h-4.5" />
                 </button>
-                <button onClick={() => setViewMode("LIST")} className={`p-1.5 rounded-lg transition-all ${viewMode === "LIST" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
+                <button onClick={() => setViewMode("LIST")} className={`p-1.5 rounded-lg transition-all ${viewMode === "LIST" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`} title="List View">
                   <ListBulletIcon className="w-4.5 h-4.5" />
+                </button>
+                <button onClick={() => setViewMode("CALENDAR")} className={`p-1.5 rounded-lg transition-all ${viewMode === "CALENDAR" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`} title="Calendar View">
+                  <CalendarDaysIcon className="w-4.5 h-4.5" />
                 </button>
               </div>
             </div>
@@ -643,6 +680,20 @@ export default function AdminAppointmentsClient({
                   <ArchiveBoxIcon className="w-8 h-8 text-slate-300 dark:text-slate-700 mb-3" />
                   <p className="text-sm font-medium text-slate-400 dark:text-slate-500">No operations found matching active viewport filters.</p>
                 </motion.div>
+              ) : viewMode === "CALENDAR" ? (
+                <AppointmentsCalendarView
+                  items={filteredItems}
+                  onSelectEvent={(id) => setSelectedId(id)}
+                  onSelectDateSlot={
+                    effectiveCompanyId
+                      ? (dateStr, timeStr) => {
+                          setScheduleInitialDate(dateStr);
+                          setScheduleInitialTime(timeStr);
+                          setIsScheduleModalOpen(true);
+                        }
+                      : undefined
+                  }
+                />
               ) : viewMode === "GRID" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   <LayoutGroup id="grid-layout">
@@ -1084,6 +1135,19 @@ export default function AdminAppointmentsClient({
           </AnimatePresence>
         </div>
       </div>
+
+      {effectiveCompanyId && (
+        <ScheduleSessionModal
+          isOpen={isScheduleModalOpen}
+          onClose={() => setIsScheduleModalOpen(false)}
+          companyId={effectiveCompanyId}
+          services={servicesList}
+          staffList={staffList}
+          initialDate={scheduleInitialDate}
+          initialTime={scheduleInitialTime}
+          onCreated={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }

@@ -57,8 +57,16 @@ export default function InvoicingClient({
   currency,
   companyName,
 }: InvoicingClientProps) {
-  // Theme state
+  // Inherit global theme from documentElement
   const [isDarkMode, setIsDarkMode] = useState(false);
+
+  useEffect(() => {
+    const syncTheme = () => setIsDarkMode(document.documentElement.classList.contains("dark"));
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
 
   // Data states
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -891,19 +899,6 @@ export default function InvoicingClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Theme Switcher Toggle */}
-            <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              className={`p-2.5 rounded-xl border transition-all ${
-                isDarkMode
-                  ? "bg-slate-900 border-slate-800 text-amber-400 hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100 shadow-sm"
-              }`}
-              title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {isDarkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            </button>
-
             {/* Document Template Settings Shortcut */}
             <a
               href={`/admin/${companySlug}/document-settings`}

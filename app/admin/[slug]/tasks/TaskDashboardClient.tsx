@@ -1,48 +1,66 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import Link from "next/link";
-import { 
-  ClipboardDocumentCheckIcon, 
-  ArrowPathIcon, 
+import {
+  ClipboardDocumentCheckIcon,
+  ArrowPathIcon,
   CheckCircleIcon,
   ClockIcon,
   CalendarIcon,
   PlusIcon,
-  EllipsisVerticalIcon
+  TrashIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 
-type Task = {
+export type TaskItem = {
   id: string;
   taskName: string;
   dueDate: string;
   dueTime: string;
   description: string;
   icon: string;
-  status: "pending" | "ongoing" | "completed";
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELED" | string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | string;
 };
 
 type Props = {
-  tasksData: Task[];
+  tasksData: TaskItem[];
+  companyId: string;
+  slug: string;
 };
 
-export default function TaskDashboard({ tasksData }: Props) {
-  const [tasks, setTasks] = useState<Task[]>(tasksData);
-  const [draggedOverStatus, setDraggedOverStatus] = useState<string | null>(null);
+const COLUMNS = [
+  { id: "PENDING", label: "Backlog", icon: ClipboardDocumentCheckIcon, badge: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  { id: "IN_PROGRESS", label: "In Progress", icon: ArrowPathIcon, badge: "bg-blue-500/10 text-blue-600 dark:text-blue-400" },
+  { id: "COMPLETED", label: "Finished", icon: CheckCircleIcon, badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+] as const;
 
-  const statuses = [
-    { id: "pending", label: "Backlog", color: "amber", icon: ClipboardDocumentCheckIcon },
-    { id: "ongoing", label: "In Progress", color: "blue", icon: ArrowPathIcon },
-    { id: "completed", label: "Finished", color: "emerald", icon: CheckCircleIcon },
-  ] as const;
+export default function TaskDashboard({ tasksData, companyId }: Props) {
+  const [tasks, setTasks] = useState<TaskItem[]>(tasksData || []);
+  const [draggedOverStatus, setDraggedOverStatus] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    taskName: "",
+    description: "",
+    dueDate: new Date().toISOString().split("T")[0],
+    dueTime: "09:00",
+    priority: "MEDIUM" as "LOW" | "MEDIUM" | "HIGH",
+  });
 
   const groupedTasks = useMemo(() => {
-    return tasks.reduce((acc, task) => {
-      const status = task.status || "pending";
-      if (!acc[status]) acc[status] = [];
-      acc[status].push(task);
-      return acc;
-    }, {} as Record<string, Task[]>);
+    const groups: Record<string, TaskItem[]> = { PENDING: [], IN_PROGRESS: [], COMPLETED: [] };
+    for (const task of tasks) {
+      const normalized =
+        task.status === "ongoing" || task.status === "IN_PROGRESS"
+          ? "IN_PROGRESS"
+          : task.status === "completed" || task.status === "COMPLETED"
+          ? "COMPLETED"
+          : "PENDING";
+      groups[normalized].push(task);
+    }
+    return groups;
   }, [tasks]);
 
   const handleDragStart = (e: React.DragEvent, taskId: string) => {
@@ -50,121 +68,287 @@ export default function TaskDashboard({ tasksData }: Props) {
     e.dataTransfer.effectAllowed = "move";
   };
 
-  const handleDrop = (e: React.DragEvent, newStatus: Task["status"]) => {
+  const handleStatusChange = async (taskId: string, newStatus: string) => {
+    const previous = tasks;
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/tasks?companyId=${encodeURIComponent(companyId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: taskId, status: newStatus, companyId }),
+      });
+      if (!res.ok) throw new Error("Failed to update task status");
+    } catch (err: any) {
+      setTasks(previous);
+      setError(err?.message || "Could not save task status");
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, newStatus: string) => {
     e.preventDefault();
     setDraggedOverStatus(null);
     const taskId = e.dataTransfer.getData("taskId");
+    if (taskId) {
+      void handleStatusChange(taskId, newStatus);
+    }
+  };
 
-    const updatedTasks = tasks.map((task) =>
-      task.id === taskId ? { ...task, status: newStatus } : task
-    );
-    setTasks(updatedTasks);
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.taskName.trim()) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/tasks?companyId=${encodeURIComponent(companyId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, companyId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to create task");
+      }
+      const created = json.data;
+      setTasks((prev) => [
+        {
+          id: created.id,
+          taskName: created.taskName,
+          description: created.description || "",
+          dueDate: created.dueDate ? new Date(created.dueDate).toISOString().split("T")[0] : "",
+          dueTime: created.dueTime || "09:00",
+          icon: created.icon || "",
+          status: created.status || "PENDING",
+          priority: created.priority || "MEDIUM",
+        },
+        ...prev,
+      ]);
+      setForm({
+        taskName: "",
+        description: "",
+        dueDate: new Date().toISOString().split("T")[0],
+        dueTime: "09:00",
+        priority: "MEDIUM",
+      });
+      setIsModalOpen(false);
+    } catch (err: any) {
+      setError(err?.message || "Could not create task");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    const previous = tasks;
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    try {
+      const res = await fetch(
+        `/api/admin/tasks?id=${encodeURIComponent(taskId)}&companyId=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) throw new Error("Failed to delete task");
+    } catch (err: any) {
+      setTasks(previous);
+      setError(err?.message || "Could not delete task");
+    }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#05070a] p-4 lg:p-8 transition-colors duration-300">
-      <div className="max-w-[1600px] mx-auto">
-        
-        {/* Header Section */}
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 lg:p-8 transition-colors duration-300">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
-              Workflow <span className="text-indigo-600 dark:text-indigo-500">Orchestrator</span>
+            <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+              Action Items &amp; <span className="text-indigo-600 dark:text-indigo-400">Follow-Ups</span>
             </h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1 font-medium italic">Drag and drop to reorder your sales priority.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Drag and drop tasks across columns or update status directly.
+            </p>
           </div>
-          <button className="group flex items-center gap-2 px-5 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl font-bold shadow-sm hover:border-indigo-500 transition-all">
-            <PlusIcon className="h-5 w-5 text-indigo-500 group-hover:rotate-90 transition-transform" />
-            <span className="text-slate-700 dark:text-slate-200">New Task</span>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-sm font-bold shadow-sm transition"
+          >
+            <PlusIcon className="h-4 w-4" />
+            <span>New Task</span>
           </button>
         </header>
 
-        {/* Kanban Board */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {statuses.map((status) => (
-            <div
-              key={status.id}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDraggedOverStatus(status.id);
-              }}
-              onDragLeave={() => setDraggedOverStatus(null)}
-              onDrop={(e) => handleDrop(e, status.id as Task["status"])}
-              className={`relative flex flex-col rounded-[2rem] p-5 transition-all duration-300 min-h-[700px] ${
-                draggedOverStatus === status.id 
-                  ? "bg-indigo-500/5 ring-2 ring-indigo-500/20 ring-dashed" 
-                  : "bg-slate-200/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800"
-              }`}
-            >
-              {/* Column Header */}
-              <div className="flex items-center justify-between mb-6 px-2">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl bg-${status.color}-500/10 text-${status.color}-500`}>
-                    <status.icon className="h-5 w-5" />
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {COLUMNS.map((col) => {
+            const colTasks = groupedTasks[col.id] || [];
+            return (
+              <div
+                key={col.id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDraggedOverStatus(col.id);
+                }}
+                onDragLeave={() => setDraggedOverStatus(null)}
+                onDrop={(e) => handleDrop(e, col.id)}
+                className={`rounded-3xl p-5 bg-white dark:bg-slate-900 border transition ${
+                  draggedOverStatus === col.id
+                    ? "border-indigo-500 ring-2 ring-indigo-500/20"
+                    : "border-slate-200 dark:border-slate-800"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className={`p-2 rounded-xl ${col.badge}`}>
+                      <col.icon className="w-4 h-4" />
+                    </span>
+                    <h2 className="font-bold text-slate-900 dark:text-white text-sm">{col.label}</h2>
                   </div>
-                  <h2 className="font-black uppercase tracking-widest text-xs text-slate-600 dark:text-slate-400">
-                    {status.label}
-                  </h2>
-                  <span className="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-[10px] font-black">
-                    {groupedTasks[status.id]?.length || 0}
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    {colTasks.length}
                   </span>
                 </div>
-                <button className="text-slate-400 hover:text-white">
-                  <EllipsisVerticalIcon className="h-5 w-5" />
-                </button>
-              </div>
 
-              {/* Task Cards */}
-              <div className="space-y-4">
-                {groupedTasks[status.id]?.length > 0 ? (
-                  groupedTasks[status.id].map((task) => (
-                    <div
-                      key={task.id}
-                      draggable
-                      onDragStart={(e) => handleDragStart(e, task.id)}
-                      className="group relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-3xl shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-500/40 transition-all cursor-grab active:cursor-grabbing"
-                    >
-                      <div className="flex justify-between items-start mb-4">
-                        <span className="text-2xl">{task.icon}</span>
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">
-                          <ClockIcon className="h-3 w-3 text-slate-400" />
-                          <span className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-tighter">
+                <div className="space-y-3 min-h-[220px]">
+                  {colTasks.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+                      No tasks in {col.label.toLowerCase()}
+                    </div>
+                  ) : (
+                    colTasks.map((task) => (
+                      <div
+                        key={task.id}
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, task.id)}
+                        className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 cursor-grab active:cursor-grabbing space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span
+                            className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
+                              task.priority === "HIGH"
+                                ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                                : task.priority === "LOW"
+                                ? "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                                : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                            }`}
+                          >
+                            {task.priority || "MEDIUM"}
+                          </span>
+                          <button
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="text-slate-400 hover:text-rose-500 transition"
+                            title="Delete task"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <p className="font-bold text-sm text-slate-900 dark:text-white">{task.taskName}</p>
+                        {task.description && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{task.description}</p>
+                        )}
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <CalendarIcon className="w-3.5 h-3.5" />
+                            {task.dueDate || "No date"}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <ClockIcon className="w-3.5 h-3.5" />
                             {task.dueTime}
                           </span>
                         </div>
                       </div>
-
-                      <h3 className="font-black text-slate-900 dark:text-white mb-2 leading-tight group-hover:text-indigo-500 transition-colors">
-                        {task.taskName}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-5 font-medium leading-relaxed">
-                        {task.description}
-                      </p>
-
-                      <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 text-slate-400">
-                          <CalendarIcon className="h-4 w-4" />
-                          <span className="text-[10px] font-bold uppercase">{task.dueDate}</span>
-                        </div>
-                        <Link href={`/tasks/${task.id}`}>
-                          <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest hover:underline cursor-pointer">
-                            Manage
-                          </span>
-                        </Link>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-20 opacity-20">
-                    <status.icon className="h-12 w-12 mb-2" />
-                    <p className="text-xs font-black uppercase tracking-widest">Empty Space</p>
-                  </div>
-                )}
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Create Follow-Up Task</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateTask} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Task Title</label>
+                <input
+                  type="text"
+                  required
+                  value={form.taskName}
+                  onChange={(e) => setForm({ ...form, taskName: e.target.value })}
+                  placeholder="e.g. Send proposal to executive client"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={form.dueDate}
+                    onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={form.dueTime}
+                    onChange={(e) => setForm({ ...form, dueTime: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Priority</label>
+                  <select
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value as any })}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+                >
+                  {isSubmitting ? "Saving..." : "Create Task"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
