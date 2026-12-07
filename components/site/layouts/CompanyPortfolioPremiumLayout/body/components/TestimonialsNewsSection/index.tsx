@@ -350,12 +350,24 @@ export default function TestimonialsSection({ pagedata }: { pagedata?: any }) {
                         <div className="max-w-2xl space-y-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-4 h-[1.5px] shrink-0" style={{ backgroundColor: goldAccent }} />
-                                <span
-                                    className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
-                                    style={{ color: goldAccent }}
+                                <EditableElement
+                                    targetId="company-portfolio.home.testimonials.bannerEyebrow"
+                                    componentKey="TestimonialsNewsSection"
+                                    elementKey="bannerEyebrow"
+                                    label="Banner Eyebrow"
+                                    type="text"
+                                    defaultValue="INITIATE A CONVERSATION"
+                                    inline
                                 >
-                                    INITIATE A CONVERSATION
-                                </span>
+                                    {(val) => (
+                                        <span
+                                            className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
+                                            style={{ color: goldAccent }}
+                                        >
+                                            {val}
+                                        </span>
+                                    )}
+                                </EditableElement>
                             </div>
 
                             <EditableElement
@@ -397,7 +409,17 @@ export default function TestimonialsSection({ pagedata }: { pagedata?: any }) {
                                 style={{ backgroundColor: goldAccent }}
                                 className="group inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-7 py-3.5 rounded-[4px] text-[#0A0A0A] font-mono font-bold text-[11px] sm:text-xs uppercase tracking-[0.18em] hover:brightness-110 active:scale-[0.98] transition-all duration-200 shadow-[0_8px_25px_rgba(234,179,8,0.18)]"
                             >
-                                <span>Partner With Us</span>
+                                <EditableElement
+                                    targetId="company-portfolio.home.testimonials.bannerCtaText"
+                                    componentKey="TestimonialsNewsSection"
+                                    elementKey="bannerCtaText"
+                                    label="Banner CTA Text"
+                                    type="text"
+                                    defaultValue="Partner With Us"
+                                    inline
+                                >
+                                    {(val) => <span>{val}</span>}
+                                </EditableElement>
                                 <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5] transition-transform duration-200 group-hover:translate-x-1" />
                             </button>
                         </div>

@@ -20,6 +20,22 @@ function safeDateToString(
   return undefined;
 }
 
+function safeJsonParse<T>(value: unknown, fallback: T): T {
+  if (typeof value !== "string") {
+    return (value as T) ?? fallback;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function transformCompanyToStoreForm(raw: any): StoreForm {
   const isGhuba = isGhubaMarketplace(raw.slug, raw);
 
@@ -52,14 +68,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
         : Array.isArray(raw.addresses)
           ? raw.addresses
           : [],
-    geoLocation:
-      typeof raw.geoLocation === "string"
-        ? JSON.parse(raw.geoLocation)
-        : raw.geoLocation,
-    openingHours:
-      typeof raw.openingHours === "string"
-        ? JSON.parse(raw.openingHours)
-        : raw.openingHours,
+    geoLocation: safeJsonParse(raw.geoLocation, undefined),
+    openingHours: safeJsonParse(raw.openingHours, undefined),
     socialLinks: raw.socialLinks?.map((s: any) => ({
       id: s.id,
       channel: s.channel,
@@ -326,30 +336,22 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
 
     awards: Array.isArray(raw.awards)
       ? raw.awards
-      : typeof raw.awards === "string"
-        ? JSON.parse(raw.awards)
-        : [],
+      : safeJsonParse(raw.awards, []),
     metrics: Array.isArray(raw.metrics)
       ? raw.metrics
-      : typeof raw.metrics === "string"
-        ? JSON.parse(raw.metrics)
-        : [],
+      : safeJsonParse(raw.metrics, []),
     stats: Array.isArray(raw.stats)
       ? raw.stats
-      : typeof raw.stats === "string"
-        ? JSON.parse(raw.stats)
-        : [],
+      : safeJsonParse(raw.stats, []),
 
     themeSettings:
       typeof raw.themeSettings === "string"
-        ? JSON.parse(raw.themeSettings)
+        ? safeJsonParse(raw.themeSettings, {})
         : (raw.themeSettings ?? {}),
 
     pricingTiers: Array.isArray(raw.pricingTiers)
       ? raw.pricingTiers
-      : typeof raw.pricingTiers === "string"
-        ? JSON.parse(raw.pricingTiers)
-        : [],
+      : safeJsonParse(raw.pricingTiers, []),
 
     Writer: Array.isArray(raw.Writer) ? raw.Writer : [],
     salesAgents: Array.isArray(raw.salesAgents) ? raw.salesAgents : [],
@@ -357,7 +359,7 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     Doctor: Array.isArray(raw.Doctor)
       ? raw.Doctor.map((doctor: any) => ({
         id: doctor.id,
-        name: doctor.User.name, // Assuming the doctor's name is on a nested User object
+        name: doctor.User?.name ?? "", // Assuming the doctor's name is on a nested User object
         subtitle: doctor.specialty,
         imageUrl: doctor.profilePicture,
         specializations: [], // Assuming no specializations array on the doctor object
@@ -366,9 +368,9 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     Expert: Array.isArray(raw.Expert)
       ? raw.Expert.map((expert: any) => ({
         id: expert.id,
-        name: expert.user.name, // Assuming the expert's name is on a nested user object
+        name: expert.user?.name ?? "", // Assuming the expert's name is on a nested user object
         subtitle: expert.specialty ?? "", // Assuming there's a specialty field
-        img: expert.user.image ?? "/images/default-expert.jpg", // Fallback to a default image if none provided
+        img: expert.user?.image ?? "/images/default-expert.jpg", // Fallback to a default image if none provided
         bio: expert.bio ?? "", // Assuming there's a bio field
 
         // linkedin: expert.linkedin ?? '', // Assuming there's a linkedin field
@@ -403,7 +405,9 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       }))
       : [],
     CompanyLocation: Array.isArray(raw.CompanyLocation)
-      ? raw.CompanyLocation.map(
+      ? raw.CompanyLocation.filter(
+        (cl: any): cl is ICompanyLocation & { location: ILocation } => Boolean(cl?.location),
+      ).map(
         (cl: ICompanyLocation & { location: ILocation }) => ({
           id: cl.location.id,
           name: cl.displayName ?? cl.location.name,
@@ -448,9 +452,7 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
     Collection: Array.isArray(raw.Collection) ? raw.Collection : [],
     CoreValues: Array.isArray(raw.CoreValues)
       ? raw.CoreValues
-      : typeof raw.CoreValues === "string"
-        ? JSON.parse(raw.CoreValues)
-        : [],
+      : safeJsonParse(raw.CoreValues, []),
     destinations: Array.isArray(raw.Destination)
       ? raw.Destination.map((d: any) => ({
         id: d.id,

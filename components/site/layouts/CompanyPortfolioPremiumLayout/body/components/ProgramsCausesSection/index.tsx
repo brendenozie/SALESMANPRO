@@ -217,7 +217,17 @@ const ProjectCard = ({
       {/* Footer Action Row */}
       <div className="px-6 sm:px-7 pb-6 pt-2">
         <div className="pt-4 border-t border-amber-500/15 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-300 group-hover:text-white transition-colors">
-          <span>View Mandate</span>
+          <EditableElement
+            targetId="company-portfolio.home.programs.cardCtaText"
+            componentKey="ProgramsCausesSection"
+            elementKey="cardCtaText"
+            label="Project Card CTA Text"
+            type="text"
+            defaultValue="View Mandate"
+            inline
+          >
+            {(val) => <span>{val}</span>}
+          </EditableElement>
           <ArrowRightIcon
             className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
             style={{ color: goldAccent }}
@@ -414,20 +424,54 @@ export default function AurumProjectsSection({ pagedata }: CorporateProjectsProp
                 <PlusCircleIcon className="w-5 h-5 stroke-[1.6]" />
               </div>
 
-              <span
-                className="block font-mono text-[10px] font-semibold uppercase tracking-[0.22em]"
-                style={{ color: goldAccent }}
+              <EditableElement
+                targetId="company-portfolio.home.programs.endCardEyebrow"
+                componentKey="ProgramsCausesSection"
+                elementKey="endCardEyebrow"
+                label="End Card Eyebrow"
+                type="text"
+                defaultValue="CO-INVESTMENT & DEAL DESK"
+                inline
               >
-                CO-INVESTMENT &amp; DEAL DESK
-              </span>
+                {(val) => (
+                  <span
+                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.22em]"
+                    style={{ color: goldAccent }}
+                  >
+                    {val}
+                  </span>
+                )}
+              </EditableElement>
 
               <h3 className="font-serif text-2xl font-normal text-[#F5F5F0] leading-snug">
-                Have a Mandate or Transaction to Back?
+                <EditableElement
+                  targetId="company-portfolio.home.programs.endCardTitle"
+                  componentKey="ProgramsCausesSection"
+                  elementKey="endCardTitle"
+                  label="End Card Title"
+                  type="text"
+                  defaultValue="Have a Mandate or Transaction to Back?"
+                  inline
+                >
+                  {(val) => <>{val}</>}
+                </EditableElement>
               </h3>
 
-              <p className="text-zinc-400 text-xs sm:text-[13.5px] font-normal leading-[1.75]">
-                Connect with our investment team to discuss structured trade transactions, growth partnerships, or institutional co-investment.
-              </p>
+              <EditableElement
+                targetId="company-portfolio.home.programs.endCardDescription"
+                componentKey="ProgramsCausesSection"
+                elementKey="endCardDescription"
+                label="End Card Description"
+                type="textarea"
+                defaultValue="Connect with our investment team to discuss structured trade transactions, growth partnerships, or institutional co-investment."
+                inline
+              >
+                {(val) => (
+                  <p className="text-zinc-400 text-xs sm:text-[13.5px] font-normal leading-[1.75]">
+                    {val}
+                  </p>
+                )}
+              </EditableElement>
             </div>
 
             <button
@@ -436,7 +480,17 @@ export default function AurumProjectsSection({ pagedata }: CorporateProjectsProp
               style={{ backgroundColor: goldAccent }}
               className="mt-8 group inline-flex items-center gap-2.5 px-6 py-3.5 rounded-[4px] text-[#0A0A0A] font-mono font-bold text-[11px] uppercase tracking-[0.18em] hover:brightness-110 active:scale-[0.98] transition-all"
             >
-              <span>Partner With Us</span>
+              <EditableElement
+                targetId="company-portfolio.home.programs.endCardCtaText"
+                componentKey="ProgramsCausesSection"
+                elementKey="endCardCtaText"
+                label="End Card CTA Text"
+                type="text"
+                defaultValue="Partner With Us"
+                inline
+              >
+                {(val) => <span>{val}</span>}
+              </EditableElement>
               <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5] transition-transform duration-200 group-hover:translate-x-1" />
             </button>
           </motion.div>

@@ -17,24 +17,25 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useSession, signOut } from 'next-auth/react';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
+import { EditableElement } from '@/components/site/EditableElement';
 
 const navLinks = [
   { name: "About", path: "/companyprofile/about" },
   { name: "Services", path: "/companyprofile/services" },
-  { name: "How We Work", path: "/companyprofile/how-we-work" },
-  { name: "Industries", path: "/companyprofile/industries" },
+  // { name: "How We Work", path: "/companyprofile/how-we-work" },
+  // { name: "Industries", path: "/companyprofile/industries" },
   { name: "Contact", path: "/companyprofile/contact" },
 ];
 
 const defaultTickerItems = [
-  "INVESTMENT PARTNERSHIPS",
-  "TRADE FINANCE",
-  "STRUCTURED CAPITAL",
-  "STARTUP INVESTMENT",
-  "KENYA & REST OF AFRICA",
-  "FINANCIAL INSTRUMENT SOURCING",
-  "NAIROBI, KENYA",
-  "CORPORATE ADVISORY",
+  "GOLD PURCHASING",
+  "COPPER CATHODE SUPPLY",
+  "PRECIOUS METALS",
+  "INDUSTRIAL METALS",
+  "GLOBAL METALS TRADING",
+  "METALS SOURCING & PROCUREMENT",
+  "KENYA & INTERNATIONAL MARKETS",
+  "TRUSTED TRADE PARTNERSHIPS",
 ];
 
 export default function Navbar() {
@@ -228,14 +229,29 @@ export default function Navbar() {
       >
         <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused]">
           {/* Duplicated track for seamless infinite loop */}
-          {[...defaultTickerItems, ...defaultTickerItems].map((item, idx) => (
-            <div key={idx} className="flex items-center shrink-0">
-              <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] px-4 sm:px-6">
-                {item}
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-black/40 shrink-0" />
-            </div>
-          ))}
+          {[...defaultTickerItems, ...defaultTickerItems].map((item, idx) => {
+            const tickerIndex = idx % defaultTickerItems.length;
+            return (
+              <div key={idx} className="flex items-center shrink-0">
+                <EditableElement
+                  targetId={`company-portfolio.home.header.ticker${tickerIndex}`}
+                  componentKey="Header"
+                  elementKey={`ticker${tickerIndex}`}
+                  label={`Ticker Item #${tickerIndex + 1}`}
+                  type="text"
+                  defaultValue={item}
+                  inline
+                >
+                  {(val) => (
+                    <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] px-4 sm:px-6">
+                      {val}
+                    </span>
+                  )}
+                </EditableElement>
+                <span className="w-1.5 h-1.5 rounded-full bg-black/40 shrink-0" />
+              </div>
+            );
+          })}
         </div>
       </div>
 

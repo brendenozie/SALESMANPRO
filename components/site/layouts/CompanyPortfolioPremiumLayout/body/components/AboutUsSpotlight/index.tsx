@@ -238,12 +238,22 @@ export default function CorporateProfileSection({ pagedata }: { pagedata?: any }
                   {/* Pill Tags Row */}
                   <div className="flex flex-wrap gap-2 mt-7 pt-1">
                     {pillar.tags.map((tag, tIdx) => (
-                      <span
+                      <EditableElement
                         key={tIdx}
-                        className="px-3 py-1 rounded-full border border-amber-500/25 bg-amber-500/[0.04] font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.16em] text-amber-300/90 group-hover:border-amber-400/45 transition-colors"
+                        targetId={`company-portfolio.home.aboutSpotlight.metric${index}.tag${tIdx}`}
+                        componentKey="AboutUsSpotlight"
+                        elementKey={`metric${index}Tag${tIdx}`}
+                        label={`Pillar #${index + 1} Chip #${tIdx + 1}`}
+                        type="text"
+                        defaultValue={tag}
+                        inline
                       >
-                        {tag}
-                      </span>
+                        {(val) => (
+                          <span className="px-3 py-1 rounded-full border border-amber-500/25 bg-amber-500/[0.04] font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.16em] text-amber-300/90 group-hover:border-amber-400/45 transition-colors">
+                            {val}
+                          </span>
+                        )}
+                      </EditableElement>
                     ))}
                   </div>
                 </div>
@@ -260,23 +270,57 @@ export default function CorporateProfileSection({ pagedata }: { pagedata?: any }
                   className="w-4 h-[1.5px] shrink-0"
                   style={{ backgroundColor: goldAccent }}
                 />
-                <span
-                  className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
-                  style={{ color: goldAccent }}
+                <EditableElement
+                  targetId="company-portfolio.home.aboutSpotlight.bannerEyebrow"
+                  componentKey="AboutUsSpotlight"
+                  elementKey="bannerEyebrow"
+                  label="Institutional Banner Eyebrow"
+                  type="text"
+                  defaultValue="COMING SOON"
+                  inline
                 >
-                  COMING SOON
-                </span>
+                  {(val) => (
+                    <span
+                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em]"
+                      style={{ color: goldAccent }}
+                    >
+                      {val}
+                    </span>
+                  )}
+                </EditableElement>
               </div>
 
               {/* Serif Title */}
               <h3 className="font-serif text-lg sm:text-xl font-normal text-[#F5F5F0]">
-                Institutional Partnerships
+                <EditableElement
+                  targetId="company-portfolio.home.aboutSpotlight.bannerTitle"
+                  componentKey="AboutUsSpotlight"
+                  elementKey="bannerTitle"
+                  label="Institutional Banner Title"
+                  type="text"
+                  defaultValue="Institutional Partnerships"
+                  inline
+                >
+                  {(val) => <>{val}</>}
+                </EditableElement>
               </h3>
 
               {/* Description */}
-              <p className="text-zinc-400 text-xs sm:text-[13px] leading-[1.72] font-normal">
-                We are building the framework to partner directly with banks and SACCOs — stepping in to invest in their clients&apos; transactions when those needs fall outside conventional lending mandates, extending what the institution can offer without expanding its balance sheet risk.
-              </p>
+              <EditableElement
+                targetId="company-portfolio.home.aboutSpotlight.bannerDescription"
+                componentKey="AboutUsSpotlight"
+                elementKey="bannerDescription"
+                label="Institutional Banner Description"
+                type="textarea"
+                defaultValue="We are building the framework to partner directly with banks and SACCOs — stepping in to invest in their clients' transactions when those needs fall outside conventional lending mandates, extending what the institution can offer without expanding its balance sheet risk."
+                inline
+              >
+                {(val) => (
+                  <p className="text-zinc-400 text-xs sm:text-[13px] leading-[1.72] font-normal">
+                    {val}
+                  </p>
+                )}
+              </EditableElement>
             </div>
 
             {/* Express Interest CTA Button */}
