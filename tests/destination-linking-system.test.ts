@@ -20,6 +20,7 @@ import {
 import { extractListingId } from "@/lib/ghuba-slug";
 import { applyWebsiteConfigToStoreData } from "@/lib/website-builder/applyWebsiteConfigToStoreData";
 import { migrateWebsiteConfigToTemplate } from "@/lib/website-builder/store-website-sync";
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 import { ContentDestination } from "@/types/website-builder";
 
 const APP_SITE_DIR = path.join(process.cwd(), "app", "site", "[slug]");
@@ -389,6 +390,18 @@ test("8. Multi-item entityIds resolves to theme list route with ?ids= query para
     multiRes.url,
     `/site/kicks-ke/ecommerceshoes/products?ids=${encodeURIComponent(`${SAMPLE_ID_1},${SAMPLE_ID_2}`)}`
   );
+});
+
+// 9. List page query filter helper (?ids= & ?collection=)
+test("9. applyDestinationQueryFilters applies ?ids= and ?collection= filters cleanly without clobbering category OR", () => {
+  const where1: Record<string, any> = { companyId: "c1" };
+  const r1 = applyDestinationQueryFilters(where1, { ids: `${SAMPLE_ID_1},${SAMPLE_ID_2},invalid` });
+  assert.deepStrictEqual(where1.id, { in: [SAMPLE_ID_1, SAMPLE_ID_2] });
+  assert.strictEqual(r1.idsFilter, `${SAMPLE_ID_1},${SAMPLE_ID_2},invalid`);
+
+  const where2: Record<string, any> = { companyId: "c1", OR: [{ category: { equals: "shoes" } }] };
+  applyDestinationQueryFilters(where2, { collection: SAMPLE_ID_2 });
+  assert.ok(Array.isArray(where2.AND), "Should append collection OR into AND when category OR already exists");
 });
 
 async function main() {

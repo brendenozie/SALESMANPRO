@@ -2,6 +2,7 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import prisma from '@/server/db/prismadb';
+import { applyDestinationQueryFilters } from '@/lib/website-builder/apply-list-destination-filters';
 import Hero from './ProductHero';
 import CategoryBar from './ProductCategoryBar';
 import Filters from './ProductFilters';
@@ -98,6 +99,7 @@ export default async function AutoMarketPage({ params, searchParams = {} }: Page
     if (minPrice) where.finalPrice.gte = Number(minPrice);
     if (maxPrice) where.finalPrice.lte = Number(maxPrice);
   }
+  applyDestinationQueryFilters(where, searchParams as any);
 
   // sort
   let orderBy: any = { createdAt: 'desc' };

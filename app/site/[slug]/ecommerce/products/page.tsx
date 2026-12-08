@@ -4,6 +4,7 @@ import ProductsClient from './ProductsClient';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { notFound } from 'next/navigation';
 import { fetchWithCache, buildTenantCacheKey } from '@/lib/cache';
+import { applyDestinationQueryFilters } from '@/lib/website-builder/apply-list-destination-filters';
 
 export const revalidate = 60;
 
@@ -23,8 +24,10 @@ export default async function ProductListPage({ params, searchParams }: {
   // get categories + initial products
   const pageSize = 12;
   const page = parseInt(resolvedSearchParams.page || "1", 10);
+  const where: any = { companyId };
+  const { idsFilter, collectionFilter } = applyDestinationQueryFilters(where, resolvedSearchParams);
 
-  const cacheKey = buildTenantCacheKey(companyId, "products_page", { page, pageSize });
+  const cacheKey = buildTenantCacheKey(companyId, "products_page", { page, pageSize, ids: idsFilter, collection: collectionFilter });
 
   const { categories, initialListings, totalCount } = await fetchWithCache(
     cacheKey,
@@ -37,7 +40,7 @@ export default async function ProductListPage({ params, searchParams }: {
         }),
 
         prisma.marketplaceListings.findMany({
-          where: { companyId },
+          where,
           skip: (page - 1) * pageSize,
           take: pageSize,
           orderBy: { createdAt: "desc" },
@@ -51,7 +54,7 @@ export default async function ProductListPage({ params, searchParams }: {
           },
         }),
 
-        prisma.marketplaceListings.count({ where: { companyId } }),
+        prisma.marketplaceListings.count({ where }),
       ]);
 
       return { categories, initialListings, totalCount };

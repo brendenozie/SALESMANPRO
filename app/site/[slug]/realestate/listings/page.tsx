@@ -4,6 +4,7 @@ import ListingsClient from "./ListingsClient";
 import { Prisma } from "@prisma/client";
 import HeroSectionWrapper from "./HeroSectionWrapper";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 import { notFound } from 'next/navigation';
 
@@ -72,6 +73,7 @@ export default async function ProductListPage({ params, searchParams, }: Product
     // ✅ Only active listings (recommended)
     status: "ACTIVE",
   };
+  applyDestinationQueryFilters(whereClause as any, searchParams);
 
 
   // 2. Fetch Data

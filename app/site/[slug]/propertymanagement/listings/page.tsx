@@ -5,6 +5,7 @@ import ListingsClient from "./ListingsClient";
 import { Prisma } from "@prisma/client";
 import HeroSection from "./HeroSection";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 import { notFound } from 'next/navigation';
 // import notFound from "@/app/not-found";
@@ -56,6 +57,7 @@ export default async function ProductListPage({
       locationName: { contains: searchParams.location, mode: "insensitive" },
     }),
   };
+  applyDestinationQueryFilters(whereClause as any, searchParams);
 
   
   // 3. Parallel Data Fetching

@@ -7,6 +7,7 @@ import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
 // Define the structure of a single AppPromo as it might come from StoreForm
 export type AppPromo = {
@@ -51,6 +52,7 @@ export default function HeroCtaSection({
 }: HeroCtaSectionProps) {
   // Destructure storeFormData from context
   const { storeFormData } = useStoreContext() || {};
+  const resolveDestination = useThemeDestination();
   const { appPromos, name: storeName, tagline: storeTagline, themeSettings } = storeFormData || {};
   const primaryColor = themeSettings?.primaryColor || '#2563EB'; // Default to Tailwind blue-600 if not set
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
@@ -68,7 +70,7 @@ export default function HeroCtaSection({
   const finalTitle = mainAppPromo?.title || storeName || 'Unlock a World of Local Services';
   const finalSubtitle = mainAppPromo?.description || storeTagline || 'Discover top-rated businesses, book appointments, and connect with professionals in your community—all in one place.';
   const finalButtonLabel = mainAppPromo?.ctaText || 'Explore Services';
-  const finalButtonHref = mainAppPromo?.ctaLink || '/explore';
+  const finalButtonHref = resolveDestination((mainAppPromo as any)?.destination, mainAppPromo?.ctaLink || '/directory/products');
   const finalImageUrl = mainAppPromo?.imageUrl || 'https://images.unsplash.com/photo-1556740738-b6154637d57a?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D'; // Generic placeholder
   const finalImageAlt = mainAppPromo?.title || 'Person using a mobile app to find local services';
 

@@ -7,6 +7,7 @@ import Section from '@/components/site/Section/Section';
 import ProductGrid from '@/components/site/productGrid/ProductGrid';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 
 type Category = { id: string; name: string };
@@ -19,6 +20,8 @@ interface PageProps {
     search?: string;
     category?: string;
     sort?: string;
+    ids?: string;
+    collection?: string;
   }>;
 }
 
@@ -27,7 +30,8 @@ export const revalidate = 60;
 export default async function ProductListPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
 
-  const { page, search, category, sort } = await searchParams;
+  const resolvedSp = await searchParams;
+  const { page, search, category, sort } = resolvedSp;
 
   let pageSize = 12;
   const pageNum = parseInt(page || '1', 10);
@@ -64,6 +68,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
         ];
     }
   }
+  applyDestinationQueryFilters(where, resolvedSp);
 
   // Determine sort order
   let orderBy: any = { createdAt: 'desc' };

@@ -6,6 +6,7 @@ import prisma from "@/server/db/prismadb";
 import { ListingMarketStatus, ListingSystemStatus, ListingTransactionType, MarketListingForm } from "@/types/typings";
 import ProductListWrapper from "./components/ProductListWrapper/ProductListWrapper";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 // --- Mock sample products (used when DB has no listings) ---
 const mockProducts: MarketListingForm[] = [
@@ -98,6 +99,8 @@ interface PageProps {
     sort?: string;
     minPrice?: string;
     maxPrice?: string;
+    ids?: string;
+    collection?: string;
   }>;
 }
 
@@ -134,6 +137,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     }
   }
   if (minPrice || maxPrice) where.finalPrice = { gte: minPrice, lte: maxPrice };
+  const { idsFilter, collectionFilter } = applyDestinationQueryFilters(where, searchParamsResolved);
 
   // Sorting
   let orderBy: any = { createdAt: "desc" };
@@ -143,6 +147,8 @@ export default async function ProductListPage({ params, searchParams }: PageProp
 
   // Fetch from DB
   const listCacheKey = buildTenantCacheKey(company.id, "products_catalog", {
+    ids: idsFilter || "",
+    collection: collectionFilter || "",
     search: search || "",
     categoryId: categoryId || "",
     minPrice: minPrice || 0,

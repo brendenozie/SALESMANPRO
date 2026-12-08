@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { loadStore } from "@/lib/loadStore";
 import { Prisma } from "@prisma/client";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
+import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 import Hero from "./ProductHero";
 import CategoryBar from "./ProductCategoryBar";
@@ -119,6 +120,7 @@ export default async function AutoMarketPage({
         },
       }),
     };
+    applyDestinationQueryFilters(whereClause as any, resolvedSearchParams as any);
 
     let orderBy: Prisma.marketplaceListingsOrderByWithRelationInput = {
       createdAt: "desc",
