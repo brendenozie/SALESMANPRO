@@ -5,11 +5,13 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRightIcon, GiftIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import Link from 'next/link';
 
 export default function PromoSection({ promotions }: { promotions: IPromotion[] }) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const primary = storeFormData?.themeSettings?.primaryColor || '#0D9488';
 
   if (!promotions || promotions.length === 0) return null;
@@ -43,7 +45,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                 <EditableElement targetId="home.promo.items.0.description" componentKey="PromoSection" elementKey="items.0.description" label="Promo 1 Description" defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
 
-              <Link href={promo.ctaLink || '/bookecommerce/products'}>
+              <Link href={resolveDestination(promo.destination, promo.ctaLink || '/bookecommerce/products')}>
                 <motion.button
                   whileHover={{ gap: '2.5rem' }}
                   className="flex items-center gap-6 py-4 border-b border-zinc-900 dark:border-white text-zinc-900 dark:text-white font-mono text-xs uppercase tracking-[0.3em] transition-all"
@@ -114,7 +116,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                   </div>
                 </div>
 
-                <Link href={item.ctaLink || '/bookecommerce/products'} className="absolute inset-0 z-20" />
+                <Link href={resolveDestination(item.destination, item.ctaLink || '/bookecommerce/products')} className="absolute inset-0 z-20" />
               </motion.div>
             );
           })}

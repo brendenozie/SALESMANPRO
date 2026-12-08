@@ -8,6 +8,7 @@ import clsx from 'clsx';
 import { IPromotion } from '@/types/typings';
 import { ArrowRightIcon, SparklesIcon } from '@heroicons/react/24/solid';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
 // ---------------------------------------------------------
 // UTILS & MOCK DATA
@@ -24,7 +25,7 @@ const fallbackBanners = [
     description: 'Up to 50% off on all seasonal favorites. Don’t miss out.',
     imgSrc: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=2070&auto=format&fit=crop',
     ctaText: 'Shop Sale',
-    ctaLink: '/shop/sale',
+    ctaLink: '/directory/products',
     theme: 'from-orange-500/20 to-red-600/20' // Warm overlay
   },
   {
@@ -34,7 +35,7 @@ const fallbackBanners = [
     description: 'Essentials designed to keep you warm and stylish.',
     imgSrc: 'https://images.unsplash.com/photo-1485230405346-71acb9518d9c?q=80&w=2094&auto=format&fit=crop',
     ctaText: 'View Collection',
-    ctaLink: '/shop/winter',
+    ctaLink: '/directory/products',
     theme: 'from-blue-500/20 to-indigo-600/20' // Cool overlay
   },
 ];
@@ -44,7 +45,8 @@ interface PromotionProps {
 }
 
 export default function PromotionSection({ promotions: dynamicPromotions }: PromotionProps) {
-  
+  const resolveDestination = useThemeDestination();
+
   // 1. DATA PREP
   const bannersToRender = Array.isArray(dynamicPromotions) && dynamicPromotions.length > 0
     ? dynamicPromotions.map((promo, idx) => ({
@@ -54,7 +56,7 @@ export default function PromotionSection({ promotions: dynamicPromotions }: Prom
         description: promo.description,
         imgSrc: promo.bannerUrl || 'https://placehold.co/1200x800',
         ctaText: promo.ctaText || 'Explore',
-        ctaLink: promo.ctaLink || '#',
+        ctaLink: resolveDestination(promo.destination, promo.ctaLink || '/directory/products'),
         // Alternate themes based on index
         theme: idx % 2 === 0 
           ? 'from-emerald-500/20 to-teal-900/40' 
@@ -146,7 +148,7 @@ export default function PromotionSection({ promotions: dynamicPromotions }: Prom
                 isSingle ? "h-[500px] lg:h-[600px]" : "h-[450px] lg:h-[550px]"
               )}
             >
-              <Link href={banner.ctaLink} className="block h-full w-full">
+              <Link href={resolveDestination(null, banner.ctaLink)} className="block h-full w-full">
                 
                 {/* 1. BACKGROUND IMAGE (Zoom Effect) */}
                 <div className="absolute inset-0 z-0">

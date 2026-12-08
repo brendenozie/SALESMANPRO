@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -21,6 +22,7 @@ export interface PromotionsSectionProps {
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const primary = storeFormData?.themeSettings?.primaryColor || '#D97706';
 
   if (!promotions || promotions.length === 0) return null;
@@ -55,7 +57,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               <p className="text-xl md:text-2xl text-white/70 mb-12 font-light italic max-w-xl">
                 <EditableElement targetId={`home.promo.secondary.${idx}.description`} componentKey="PromoSection" elementKey={`secondary.${idx}.description`} label={`Promo ${idx + 2} Description`} defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
-              <Link href={promo.ctaLink || '#'}>
+              <Link href={resolveDestination(promo.destination, promo.ctaLink || '/cakeecommerce/products')}>
                 <motion.button 
                   whileHover={{ x: 10 }}
                   className="flex items-center gap-4 bg-white px-10 py-5 rounded-full text-black font-black uppercase tracking-widest text-xs shadow-xl hover:bg-amber-500 hover:text-white transition-all"
@@ -117,7 +119,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   <EditableElement targetId={`home.promo.items.${index}.description`} componentKey="PromoSection" elementKey={`items.${index}.description`} label={`Promo ${index + 1} Description`} defaultValue={item.description}>{item.description}</EditableElement>
                 </p>
 
-                <Link href={item.ctaLink || '/cakeecommerce/products'} className="block">
+                <Link href={resolveDestination(item.destination, item.ctaLink || '/cakeecommerce/products')} className="block">
                   <motion.button 
                     whileTap={{ scale: 0.95 }}
                     className="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/20 text-white font-black uppercase tracking-widest text-[10px] hover:bg-white hover:text-black transition-all"

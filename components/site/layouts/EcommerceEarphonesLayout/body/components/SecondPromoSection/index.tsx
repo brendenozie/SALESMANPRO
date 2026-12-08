@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#f97316';
 
@@ -103,7 +105,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
               transition={{ delay: 0.3 }}
             >
               <a
-                href={promotion.ctaLink || '/earphonesecommerce/products'}
+                href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/earphonesecommerce/products')}
                 className="group relative inline-flex items-center gap-4 bg-black dark:bg-white px-10 py-5 rounded-2xl overflow-hidden transition-all hover:pr-14"
               >
                 <span className="relative z-10 text-white dark:text-black font-black uppercase tracking-widest text-sm">

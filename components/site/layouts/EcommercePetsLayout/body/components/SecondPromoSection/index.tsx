@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { 
   TicketIcon, 
@@ -18,6 +19,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#f97316';
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#3b82f6';
@@ -92,7 +94,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                 className="flex flex-wrap gap-4"
               >
                 <a
-                  href={promo.ctaLink || '/petsecommerce/products'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '/petsecommerce/products')}
                   className="group relative flex items-center gap-3 bg-white px-10 py-5 rounded-2xl text-slate-900 font-black transition-all hover:scale-105 hover:shadow-xl active:scale-95"
                 >
                   <TicketIcon className="w-6 h-6 text-slate-900 group-hover:rotate-12 transition-transform" />

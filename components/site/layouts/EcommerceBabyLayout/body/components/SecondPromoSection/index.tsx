@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon 
 } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 
 export interface SecondPromoSectionProps {
@@ -18,6 +19,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#FF8FA3';
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#70D6FF';
@@ -102,7 +104,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
                 <div className="flex flex-col sm:flex-row items-center gap-8 pt-4">
                   <motion.a
-                    href={promo.ctaLink || '/babyecommerce/products'}
+                    href={resolveDestination(promo.destination, promo.ctaLink || '/babyecommerce/products')}
                     whileHover={{ scale: 1.02, y: -5 }}
                     whileTap={{ scale: 0.98 }}
                     className="w-full sm:w-auto px-12 py-6 text-white rounded-[2.5rem] font-black text-lg shadow-2xl flex items-center justify-center gap-4 group relative overflow-hidden"

@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#10B981';
 
@@ -93,7 +95,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
 
               <div className="flex flex-wrap gap-4">
                 <a
-                  href={promo.ctaLink || '/earphonesecommerce/products'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '/earphonesecommerce/products')}
                   className="
                     group/btn relative px-10 py-5 rounded-2xl
                     bg-black text-white dark:bg-white dark:text-black
@@ -170,7 +172,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 </div>
 
                 <a
-                  href={item.ctaLink || '/earphonesecommerce/products'}
+                  href={resolveDestination(item.destination, item.ctaLink || '/earphonesecommerce/products')}
                   className="
                     w-full py-4 rounded-xl text-center text-xs font-black uppercase tracking-widest
                     bg-white/10 hover:bg-white text-white hover:text-black

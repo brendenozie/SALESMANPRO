@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -10,6 +11,7 @@ import Image from 'next/image';
 const loader = ({ src }: { src: string }) => src;
 
 export default function SecondPromoSection({ promotions }: { promotions: IPromotion[] }) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#3E2723';
 
@@ -89,7 +91,7 @@ export default function SecondPromoSection({ promotions }: { promotions: IPromot
 
               <div className="flex flex-wrap items-center gap-8">
                 <a
-                  href={promotion.ctaLink || '/honeyecommerce/products'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/honeyecommerce/products')}
                   className="group relative px-10 py-5 bg-[#F3A852] text-[#3E2723] rounded-full font-black uppercase tracking-widest text-[11px] overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-lg shadow-[#F3A852]/10"
                 >
                   <span className="relative z-10"><EditableElement targetId="home.secondPromo.ctaText" componentKey="SecondPromoSection" elementKey="ctaText" label="Second Promo CTA" defaultValue={promotion.ctaText} inline>{promotion.ctaText}</EditableElement></span>

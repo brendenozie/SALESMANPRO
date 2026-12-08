@@ -5,6 +5,7 @@ import React from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { ArrowRightIcon, GiftIcon, SparklesIcon } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ const customLoader = ({ src, width, quality }: any) => `${src}?w=${width}&q=${qu
 
 export default function PromoSection({ promotions }: { promotions: IPromotion[] }) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const primary = storeFormData?.themeSettings?.primaryColor || '#FF8FA3';
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#70D6FF';
 
@@ -51,7 +53,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
               </p>
 
               <div className="flex flex-col sm:flex-row items-center gap-6 justify-center lg:justify-start pt-4">
-                <Link href={promo.ctaLink || '/babyecommerce/products'} className="w-full sm:w-auto">
+                <Link href={resolveDestination(promo.destination, promo.ctaLink || '/babyecommerce/products')} className="w-full sm:w-auto">
                   <motion.button
                     whileHover={{ scale: 1.05, y: -5 }}
                     whileTap={{ scale: 0.95 }}
@@ -124,7 +126,7 @@ export default function PromoSection({ promotions }: { promotions: IPromotion[] 
                   </p>
                   
                   <Link
-                    href={item.ctaLink || '/babyecommerce/products'}
+                    href={resolveDestination(item.destination, item.ctaLink || '/babyecommerce/products')}
                     className="inline-flex items-center gap-4 group/btn w-fit"
                   >
                     <div className="px-8 py-4 rounded-2xl bg-white text-zinc-900 font-black text-xs uppercase tracking-widest group-hover/btn:bg-zinc-900 group-hover/btn:text-white transition-colors">

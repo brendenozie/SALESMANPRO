@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const theme = storeFormData?.themeSettings;
 
@@ -119,7 +121,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                   <motion.a
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    href={promotion.ctaLink || '/glassesecommerce/products'}
+                    href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/glassesecommerce/products')}
                     className="inline-flex items-center gap-3 bg-[#F3A852] text-white px-10 py-5 rounded-full text-[11px] font-black uppercase tracking-widest shadow-xl transition-all"
                   >
                     <EditableElement

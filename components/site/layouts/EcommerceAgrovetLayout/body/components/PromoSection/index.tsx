@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#064e3b';
 
@@ -105,7 +107,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   
                   <div className="mt-6 flex items-center justify-between">
                     <a 
-                      href={promo.ctaLink || '/agrovetecommerce/products'} 
+                      href={resolveDestination(promo.destination, promo.ctaLink || '/agrovetecommerce/products')} 
                       className="text-sm font-black uppercase tracking-tighter text-slate-900 border-b-2 border-emerald-500 pb-1"
                     >
                       <EditableElement targetId={`home.promo.secondary.${idx}.ctaText`} componentKey="PromoSection" elementKey={`secondary.${idx}.ctaText`} label={`Promo ${idx + 2} CTA`} defaultValue={promo.ctaText} inline>{promo.ctaText || 'Shop Now'}</EditableElement>

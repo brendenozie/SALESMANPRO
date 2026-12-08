@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#064e3b';
 
@@ -61,7 +63,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
             </p></EditableElement>
 
             <motion.a
-              href={promotion.ctaLink || '/agrovetecommerce/products'}
+              href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/agrovetecommerce/products')}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className="inline-flex items-center gap-4 bg-slate-900 text-white px-10 py-5 rounded-2xl font-black text-sm uppercase tracking-tighter shadow-xl hover:bg-emerald-700 transition-colors group"

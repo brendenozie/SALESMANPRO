@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { 
   ShoppingBagIcon, 
@@ -16,6 +17,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { themeSettings = {} } = storeFormData || {};
 
@@ -111,7 +113,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
               <div className="flex flex-col sm:flex-row items-center gap-6">
                 <a
-                  href={promo.ctaLink || '#'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '#')}
                   className="group relative inline-flex items-center justify-center gap-3 px-10 py-5 bg-slate-900 dark:bg-white text-white dark:text-black rounded-full font-black uppercase text-[10px] tracking-[0.2em] transition-all hover:scale-105 active:scale-95 overflow-hidden"
                 >
                   <span className="relative z-10 flex items-center gap-2">

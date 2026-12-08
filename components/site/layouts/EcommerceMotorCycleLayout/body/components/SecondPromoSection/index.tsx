@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   
   // Moto Duka Palette: High-Octane Red, Asphalt Black, and Stark White
@@ -94,7 +96,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
             <div className="flex flex-col sm:flex-row gap-8 items-start sm:items-center">
               <a
-                href={promotion.ctaLink || '/motorcycleecommerce/products'}
+                href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/motorcycleecommerce/products')}
                 className="group relative inline-flex items-center gap-4 bg-white text-black px-12 py-6 font-black uppercase tracking-widest text-xs transition-all hover:bg-[#E63946] hover:text-white rounded-md"
               >
                 <EditableElement targetId="home.secondPromo.ctaText" componentKey="SecondPromoSection" elementKey="ctaText" label="Second Promo CTA" defaultValue={promotion.ctaText} inline>{promotion.ctaText}</EditableElement>

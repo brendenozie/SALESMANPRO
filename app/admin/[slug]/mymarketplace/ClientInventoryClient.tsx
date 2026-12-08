@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
 import QuickMarketplaceModal from "@/components/QuickMarketplaceModal";
 import ProductListingLinkerModal from "@/components/marketplace/ProductListingLinkerModal";
 import BulkImportWizard from "@/components/marketplace/BulkImportWizard";
+import PromoteListingModal from "@/components/admin/PromoteListingModal";
 import { IStoreCategory, MarketListingForm } from "@/types/typings";
 import {
   ArrowTrendingDownIcon,
@@ -17,6 +19,7 @@ import {
   MagnifyingGlassCircleIcon,
   PencilIcon,
   PlusIcon,
+  RocketLaunchIcon,
   ShoppingBagIcon,
   SparklesIcon,
   TrashIcon,
@@ -60,6 +63,7 @@ export default function ClientInventoryClient({
   const [showRemoveProductModal, setShowRemoveProductModal] = useState(false);
   const [showAddToMarketModal, setShowAddToMarketModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<MarketListingForm | null>(null);
+  const [promoteTargetListing, setPromoteTargetListing] = useState<MarketListingForm | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
 
@@ -190,6 +194,15 @@ export default function ClientInventoryClient({
             <PlusIcon className="w-4 h-4" />
             Full Setup
           </button>
+
+          <Link
+            href={`/admin/${slug}/promotions`}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+            title="Manage Homepage Hero Slides & Store Promotions"
+          >
+            <RocketLaunchIcon className="w-4 h-4" />
+            Heroes & Promos
+          </Link>
         </div>
       </header>
 
@@ -361,6 +374,15 @@ export default function ClientInventoryClient({
                   </button>
 
                   <button
+                    onClick={() => setPromoteTargetListing(product)}
+                    title="Promote to Homepage Hero Slide or Promo Banner"
+                    className="flex items-center gap-1 px-2.5 py-2 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 rounded-xl text-xs font-bold transition-colors"
+                  >
+                    <RocketLaunchIcon className="w-3.5 h-3.5" />
+                    <span>Promote</span>
+                  </button>
+
+                  <button
                     onClick={() => handleAiMarketingClick(product)}
                     title="Generate AI Marketing Assets & Plan"
                     className="flex items-center gap-1 px-3 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
@@ -478,6 +500,14 @@ export default function ClientInventoryClient({
           refreshInventory={refreshInventory}
         />
       )}
+
+      <PromoteListingModal
+        isOpen={Boolean(promoteTargetListing)}
+        onClose={() => setPromoteTargetListing(null)}
+        companyId={companyId}
+        slug={slug}
+        listing={promoteTargetListing}
+      />
     </div>
   );
 }

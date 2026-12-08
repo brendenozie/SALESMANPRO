@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   
   if (!promotions || promotions.length === 0) return null;
@@ -112,7 +114,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   
                   <div className="mt-8 flex items-center justify-between">
                     <a 
-                      href={promo.ctaLink || '/meatecommerce/products'} 
+                      href={resolveDestination(promo.destination, promo.ctaLink || '/meatecommerce/products')} 
                       className="group/link inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-stone-900 dark:text-white"
                     >
                       <span>Shop Deal</span>

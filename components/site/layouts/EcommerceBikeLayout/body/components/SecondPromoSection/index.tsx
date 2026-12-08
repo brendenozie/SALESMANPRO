@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   
   // Bike Duka Palette: Racing Orange, Carbon Black, and White
@@ -147,7 +149,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
                 defaultValue={promotion.ctaText}
               >
                 <a
-                  href={promotion.ctaLink || '/bikeecommerce/products'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/bikeecommerce/products')}
                   className="group relative inline-flex items-center gap-4 bg-white text-black px-12 py-6 font-black uppercase tracking-widest text-[10px] transition-all hover:pr-16"
                 >
                   <span className="relative z-10">{promotion.ctaText}</span>

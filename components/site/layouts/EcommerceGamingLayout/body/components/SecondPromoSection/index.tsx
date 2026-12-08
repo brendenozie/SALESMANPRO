@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
 
   const promotion = promotions?.[1] || {
@@ -73,7 +75,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
             <div className="mt-12 flex flex-wrap items-center gap-8">
               <a
-                href={promotion.ctaLink || '/gamingecommerce/products'}
+                href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/gamingecommerce/products')}
                 className="group relative px-12 py-5 bg-zinc-900 dark:bg-white text-white dark:text-black font-black uppercase tracking-tighter italic text-xl hover:bg-red-600 hover:text-white transition-all overflow-hidden shadow-2xl"
                 style={{ clipPath: 'polygon(0 0, 100% 0, 90% 100%, 0% 100%)' }}
               >

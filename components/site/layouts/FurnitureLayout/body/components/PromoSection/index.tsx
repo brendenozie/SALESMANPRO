@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
@@ -16,6 +17,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { themeSettings = {} } = storeFormData || {};
   const primary = themeSettings?.primaryColor || '#ef4444';
@@ -191,7 +193,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               </div>
 
               <a
-                href={promo.ctaLink || '#'}
+                href={resolveDestination(promo.destination, promo.ctaLink || '#')}
                 className="group relative inline-flex items-center gap-8 py-2 overflow-hidden"
               >
                 <EditableElement
@@ -284,7 +286,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 </EditableElement>
                 <div className="pt-6">
                     <a
-                      href={promo.ctaLink || '#'}
+                      href={resolveDestination(promo.destination, promo.ctaLink || '#')}
                       className="inline-flex items-center gap-4 text-[10px] font-black uppercase tracking-[0.3em] text-zinc-900 dark:text-white group"
                     >
                       <EditableElement

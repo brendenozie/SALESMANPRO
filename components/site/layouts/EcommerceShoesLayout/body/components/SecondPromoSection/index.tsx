@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 
@@ -9,6 +10,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { themeSettings = {} } = storeFormData || {};
 
@@ -49,7 +51,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
             {promotion.description}
           </p>
           <a
-            href={promotion.ctaLink || '#'}
+            href={resolveDestination((promotion as any).destination, promotion.ctaLink || '#')}
             className="mt-8 inline-block bg-white text-black font-semibold py-3 px-8 rounded-full shadow-md hover:bg-gray-100 transition duration-300"
           >
             {promotion.ctaText}

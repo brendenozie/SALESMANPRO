@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   
   // Luxury Watch Palette: Deep Navy, Gold, and Off-White
@@ -148,7 +150,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
               >
                 {(val) => (
                   <a
-                    href={promotion.ctaLink || '/watchecommerce/products'}
+                    href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/watchecommerce/products')}
                     className="group relative inline-flex items-center gap-4 bg-white text-black px-10 py-5 font-bold uppercase tracking-widest text-xs transition-all hover:bg-amber-600 hover:text-white"
                   >
                     {val}

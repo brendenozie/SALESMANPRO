@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#10B981';
 
@@ -96,7 +98,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
               <div className="flex flex-col sm:flex-row items-center gap-8">
                 <a
-                  href={promotion.ctaLink || '/flowersecommerce/products'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/flowersecommerce/products')}
                   className="w-full sm:w-auto text-center bg-slate-900 text-white font-bold uppercase tracking-widest text-[12px] py-5 px-12 rounded-full hover:bg-slate-800 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1"
                 >
                   <EditableElement targetId="home.secondPromo.ctaText" componentKey="SecondPromoSection" elementKey="ctaText" label="Second Promo CTA" defaultValue={promotion.ctaText} inline>{promotion.ctaText}</EditableElement>

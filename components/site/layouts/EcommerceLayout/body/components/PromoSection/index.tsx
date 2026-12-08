@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { ArrowRightIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
@@ -18,6 +19,7 @@ const customLoader = ({ src, width, quality }: any) =>
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const { themeSettings = {} } = storeFormData || {};
 
   // Extract dynamic theme setup, with a safe fallback
@@ -75,7 +77,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 </EditableElement>
                 
                 <Link
-                  href={promo.ctaLink || '#'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '/ecommerce/products')}
                   className="group inline-flex items-center gap-3 px-6 py-3.5 md:px-8 md:py-4 rounded-full bg-white text-black font-black uppercase text-[10px] tracking-widest hover:bg-slate-50 transition-all active:scale-95 shadow-xl"
                 >
                   <EditableElement targetId="home.promo-section.promotions.0.ctaText" label="Spotlight CTA Text" defaultValue={promo.ctaText || 'Shop Collection'} inline>
@@ -137,7 +139,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 
                 <div>
                   <Link
-                    href={item.ctaLink || '#'}
+                    href={resolveDestination(item.destination, item.ctaLink || '/ecommerce/products')}
                     style={{ '--brand-accent': primaryColor } as React.CSSProperties}
                     className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white hover:text-[var(--brand-accent)] md:group-hover:text-[var(--brand-accent)] transition-colors duration-300"
                   >

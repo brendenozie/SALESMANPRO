@@ -9,6 +9,7 @@ import {
   ShoppingBagIcon
 } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 
 export interface SecondPromoSectionProps {
@@ -16,6 +17,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#0D9488';
 
@@ -67,7 +69,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
               <div className="flex flex-col sm:flex-row items-center gap-10 pt-6">
                 <motion.a
-                  href={promo.ctaLink || '/bookecommerce/products'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '/bookecommerce/products')}
                   whileHover={{ x: 10 }}
                   className="group flex items-center gap-6"
                 >

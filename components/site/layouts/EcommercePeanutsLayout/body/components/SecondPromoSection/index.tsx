@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   
   // Grab the second promotion (index 1) or use a "Peanut-Branded" fallback
@@ -78,7 +80,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
                 <a
-                  href={promotion.ctaLink || '/peanutecommerce/products'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/peanutecommerce/products')}
                   className="group relative inline-flex items-center gap-3 bg-[#3E2723] text-white font-black py-5 px-10 rounded-2xl transition-all duration-300 hover:bg-[#F3A852] hover:text-[#3E2723]"
                 >
                   <span className="uppercase tracking-widest text-xs"><EditableElement targetId="home.secondPromo.ctaText" componentKey="SecondPromoSection" elementKey="ctaText" label="Second Promo CTA" defaultValue={promotion.ctaText} inline>{promotion.ctaText}</EditableElement></span>

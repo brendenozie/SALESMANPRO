@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon 
 } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 
 export interface SecondPromoSectionProps {
@@ -18,6 +19,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function HardwareFeaturePromo({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#F59E0B'; // Safety Amber
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#3B82F6'; // Tech Blue
@@ -99,7 +101,7 @@ export default function HardwareFeaturePromo({ promotions }: SecondPromoSectionP
 
                 <div className="flex flex-col sm:flex-row items-center gap-10 pt-6">
                   <motion.a
-                    href={promo.ctaLink || '/hardwareecommerce/products'}
+                    href={resolveDestination(promo.destination, promo.ctaLink || '/hardwareecommerce/products')}
                     whileHover={{ x: 10 }}
                     whileTap={{ scale: 0.98 }}
                     className="w-full sm:w-auto px-16 py-8 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-black text-xl uppercase italic tracking-widest flex items-center justify-center gap-6 shadow-[15px_15px_0px_0px_rgba(245,158,11,0.5)]"

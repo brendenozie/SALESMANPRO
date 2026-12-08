@@ -18,6 +18,7 @@ import {
 import { StoreForm } from '@/types/typings';
 import { EditableElement } from '@/components/website-builder/EditableElement';
 import { useEditor } from '@/contexts/EditorContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
 // --- Fallback Data ---
 const fallbackEvent = {
@@ -56,6 +57,7 @@ interface HeroComponentProps {
 export default function HeroComponent({ storeFormData }: HeroComponentProps) {
   const router = useRouter();
   const { isEditorMode, isPreviewMode } = useEditor();
+  const resolveDestination = useThemeDestination();
   const isInlineEditing = isEditorMode && !isPreviewMode;
 
   const store = storeFormData;
@@ -80,7 +82,10 @@ export default function HeroComponent({ storeFormData }: HeroComponentProps) {
     store.description ||
     'Your ultimate destination for discovering and booking tickets for the most exciting upcoming events.';
   const buttonText = activeSlide?.ctaText || 'Get Tickets';
-  const targetUrl = activeSlide?.ctaLink || (rawEvent.id ? `/events/${rawEvent.id}` : '/events/tickets');
+  const targetUrl = resolveDestination(
+    (activeSlide as any)?.destination || (activeSlide?.stats as any)?.__destination,
+    activeSlide?.ctaLink || (rawEvent.id && rawEvent.id !== 'sample-id' ? `/events/products/${rawEvent.id}` : '/events/products')
+  );
 
   // Formatted Event Date & Location
   const eventDateFormatted = useMemo(() => {

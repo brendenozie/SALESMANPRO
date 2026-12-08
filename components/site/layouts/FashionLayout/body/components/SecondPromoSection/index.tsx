@@ -4,6 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import { EditableElement } from '@/contexts/EditableContentContext';
@@ -15,6 +16,7 @@ export interface SecondPromoSectionProps {
 const customLoader = ({ src, width }: any) => `${src}?w=${width}&q=80`;
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#18181b';
 
@@ -122,7 +124,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
               className="flex items-center gap-8 pt-4"
             >
               <a
-                href={promo.ctaLink || '/fashionecommerce/products'}
+                href={resolveDestination(promo.destination, promo.ctaLink || '/fashionecommerce/products')}
                 className="relative group inline-flex items-center justify-center px-10 py-5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 overflow-hidden shadow-xl"
               >
                 <EditableElement

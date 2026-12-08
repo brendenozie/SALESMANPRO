@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { ArrowUpRightIcon } from '@heroicons/react/24/outline';
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
@@ -45,6 +46,7 @@ const defaultPromos: IPromotion[] = [
 const loader = ({ src, width }: any) => `${src}?w=${width}&q=80`;
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { isEditorMode } = useEditableContent();
   const primary = storeFormData?.themeSettings?.primaryColor || '#18181b';
@@ -111,7 +113,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               </p>
 
               <motion.a
-                href={promo.ctaLink || '/fashionecommerce/products'}
+                href={resolveDestination(promo.destination, promo.ctaLink || '/fashionecommerce/products')}
                 whileHover={{ gap: '1.5rem' }}
                 className="inline-flex items-center gap-4 text-[10px] font-black uppercase tracking-[0.3em] text-zinc-900 dark:text-white group"
               >
@@ -225,7 +227,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   </EditableElement>
                 </p>
                 <a 
-                  href={item.ctaLink || '/fashionecommerce/products'} 
+                  href={resolveDestination(item.destination, item.ctaLink || '/fashionecommerce/products')} 
                   className="inline-block text-[10px] font-black uppercase tracking-[0.2em] border-b border-zinc-900 dark:border-white pb-1 mt-4"
                 >
                   <EditableElement

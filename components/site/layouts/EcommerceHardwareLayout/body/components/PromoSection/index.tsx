@@ -5,11 +5,13 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRightIcon, WrenchIcon, BoltIcon, Square3Stack3DIcon } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import Link from 'next/link';
 
 export default function HardwarePromoSection({ promotions }: { promotions: IPromotion[] }) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const primary = storeFormData?.themeSettings?.primaryColor || '#F59E0B'; // Safety Amber
 
   if (!promotions || promotions.length === 0) return null;
@@ -47,7 +49,7 @@ export default function HardwarePromoSection({ promotions }: { promotions: IProm
                 <EditableElement targetId={`home.promo.secondary.${idx}.description`} componentKey="PromoSection" elementKey={`secondary.${idx}.description`} label={`Promo ${idx + 2} Description`} defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
 
-              <Link href={promo.ctaLink || '/hardware/products'}>
+              <Link href={resolveDestination(promo.destination, promo.ctaLink || '/hardwareecommerce/products')}>
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
@@ -116,7 +118,7 @@ export default function HardwarePromoSection({ promotions }: { promotions: IProm
                   </p>
                   
                   <Link
-                    href={item.ctaLink || '/hardwareecommerce/products'}
+                    href={resolveDestination(item.destination, item.ctaLink || '/hardwareecommerce/products')}
                     className="inline-flex items-center gap-0 group/btn"
                   >
                     <div className="px-10 py-5 bg-white text-zinc-900 font-black text-[10px] uppercase tracking-widest group-hover/btn:bg-amber-500 transition-colors">

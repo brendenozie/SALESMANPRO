@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
 
   // Targeting the second promotion (index 1) with fallbacks for the Butchery aesthetic
@@ -61,7 +63,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
                 <motion.a
-                  href={promotion.ctaLink || '/meatecommerce/products'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '/meatecommerce/products')}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   className="inline-flex items-center gap-4 bg-stone-950 dark:bg-white text-white dark:text-black px-12 py-6 rounded-2xl font-black text-xs uppercase tracking-widest shadow-2xl transition-all group"

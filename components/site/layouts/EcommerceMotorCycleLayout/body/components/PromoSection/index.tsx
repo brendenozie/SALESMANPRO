@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#E63946'; // Moto Duka Red
 
@@ -46,7 +48,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 <EditableElement targetId={`home.promo.secondary.${idx}.description`} componentKey="PromoSection" elementKey={`secondary.${idx}.description`} label={`Promo ${idx + 2} Description`} defaultValue={promo.description}>{promo.description}</EditableElement>
               </p>
               <a
-                href={promo.ctaLink || '/motorcycleecommerce/products'}
+                href={resolveDestination(promo.destination, promo.ctaLink || '/motorcycleecommerce/products')}
                 className="group inline-flex items-center gap-6 pt-6"
               >
                 <div className="relative">
@@ -125,7 +127,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   <p className="text-sm text-zinc-500 font-medium line-clamp-1 mb-6">
                     <EditableElement targetId={`home.promo.items.${index}.description`} componentKey="PromoSection" elementKey={`items.${index}.description`} label={`Promo ${index + 1} Description`} defaultValue={item.description}>{item.description}</EditableElement>
                   </p>
-                  <a href={item.ctaLink || '/motorcycleecommerce/products'} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#E63946] hover:text-white transition-colors">
+                  <a href={resolveDestination(item.destination, item.ctaLink || '/motorcycleecommerce/products')} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#E63946] hover:text-white transition-colors">
                     View Specs <ArrowUpRightIcon className="w-4 h-4" />
                   </a>
                 </div>

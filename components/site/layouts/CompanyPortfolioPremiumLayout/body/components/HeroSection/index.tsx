@@ -7,6 +7,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { HeroSlide, StoreForm } from '@/types/typings';
 import { EditableElement, useEditableContent } from '@/components/site/EditableElement';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
 const autoAdvanceDelay = 7000;
 
@@ -19,6 +20,7 @@ export interface HeroSliderProps {
 
 export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }: HeroSliderProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
+  const resolveDestination = useThemeDestination();
 
   // 1. Data Handling & Authentic Fallbacks aligned with Editorial Design
   const slides = useMemo(() => {
@@ -387,7 +389,12 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
               {/* Primary Solid Amber-Gold Button */}
               <button
                 onClick={() => {
-                  const target = currentSlide.ctaLink || '#services';
+                  const slideDest = (currentSlide as any).destination || (currentSlide as any).stats?.__destination;
+                  const target = slideDest
+                    ? resolveDestination(slideDest, currentSlide.ctaLink)
+                    : (currentSlide.ctaLink && !currentSlide.ctaLink.startsWith('#')
+                        ? resolveDestination(null, currentSlide.ctaLink)
+                        : currentSlide.ctaLink || '#services');
                   if (target.startsWith('#')) {
                     const el = document.querySelector(target);
                     if (el) {

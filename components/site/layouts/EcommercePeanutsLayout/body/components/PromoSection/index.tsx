@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 
@@ -10,6 +11,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { themeSettings = {} } = storeFormData || {};
 
@@ -78,7 +80,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                     <EditableElement targetId={`home.promo.items.${index}.description`} componentKey="PromoSection" elementKey={`items.${index}.description`} label={`Promo ${index + 1} Description`} defaultValue={item.description}>{item.description}</EditableElement>
                   </p>
                   <a
-                    href={item.ctaLink || '/peanutecommerce/products'}
+                    href={resolveDestination(item.destination, item.ctaLink || '/peanutecommerce/products')}
                     className="block text-center font-semibold py-2 px-4 rounded-md transition-colors hover:opacity-90"
                     style={{ background: primary, color: '#FFFFFF' }}
                   >

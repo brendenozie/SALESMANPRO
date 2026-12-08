@@ -10,6 +10,7 @@ import {
   Cog8ToothIcon
 } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 
 export interface SecondPromoSectionProps {
@@ -17,6 +18,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function AutomotiveFeaturePromo({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#EF4444'; // Racing Red default
 
@@ -112,7 +114,7 @@ export default function AutomotiveFeaturePromo({ promotions }: SecondPromoSectio
                 <div className="flex flex-col xl:flex-row items-start xl:items-center gap-8 pt-6">
                   
                   <motion.a
-                    href={promo.ctaLink || '/automotiveecommerce/products'}
+                    href={resolveDestination(promo.destination, promo.ctaLink || '/automotiveecommerce/products')}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     className="group relative w-full sm:w-auto px-12 py-6 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-black text-lg uppercase italic tracking-widest flex items-center justify-center gap-4 overflow-hidden rounded-lg shadow-xl"

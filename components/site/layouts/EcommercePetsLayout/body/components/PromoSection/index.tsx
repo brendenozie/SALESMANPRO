@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import { ArrowRightIcon, GiftIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
@@ -13,6 +14,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#0EA5E9';
   const secondary = storeFormData?.themeSettings?.secondaryColor || '#F43F5E';
@@ -64,7 +66,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 </p>
 
                 <motion.a
-                  href={promo.ctaLink || '/petsecommerce/products'}
+                  href={resolveDestination(promo.destination, promo.ctaLink || '/petsecommerce/products')}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   className="inline-flex items-center gap-4 px-10 py-5 rounded-full text-white font-black text-lg shadow-2xl transition-all"
@@ -120,7 +122,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 
                 <div className="mt-auto">
                   <a
-                    href={item.ctaLink || '/petsecommerce/products'}
+                    href={resolveDestination(item.destination, item.ctaLink || '/petsecommerce/products')}
                     className="group/btn relative flex items-center justify-between w-full p-1 pl-6 rounded-2xl bg-slate-50 border border-slate-100 transition-all hover:bg-slate-900 overflow-hidden"
                   >
                     <span className="text-sm font-black text-slate-900 group-hover/btn:text-white transition-colors">

@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import Image from 'next/image';
@@ -19,6 +20,7 @@ export interface SecondPromoSectionProps {
 }
 
 export default function SecondPromoSection({ promotions }: SecondPromoSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { themeSettings = {} } = storeFormData || {};
 
@@ -105,7 +107,7 @@ export default function SecondPromoSection({ promotions }: SecondPromoSectionPro
 
               <div className="pt-6 flex flex-col sm:flex-row gap-6 items-center">
                 <a
-                  href={promotion.ctaLink || '#'}
+                  href={resolveDestination((promotion as any).destination, promotion.ctaLink || '#')}
                   className="group relative inline-flex items-center gap-3 px-10 py-5 rounded-full text-white font-black text-sm uppercase tracking-widest shadow-2xl transition-all hover:scale-105 active:scale-95"
                   style={{ backgroundColor: primary }}
                 >

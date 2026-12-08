@@ -2,6 +2,7 @@
 import { EditableElement } from "@/components/site/EditableElement";
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ export interface PromotionsSectionProps {
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
   const { storeFormData } = useStoreContext();
+  const resolveDestination = useThemeDestination();
   const primary = storeFormData?.themeSettings?.primaryColor || '#3E2723';
 
   if (!promotions || promotions.length === 0) return null;
@@ -98,7 +100,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                             <EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
                         </h4>
                         <a 
-                            href={item.ctaLink || '#'}
+                            href={resolveDestination(item.destination, item.ctaLink || '/honeyecommerce/products')}
                             className="text-[10px] font-black uppercase tracking-widest text-[#3E2723] border-b-2 border-[#F3A852] pb-1 group-hover:text-white group-hover:border-white transition-all relative z-10"
                         >
                             <EditableElement targetId={`home.promo.items.${index}.ctaText`} componentKey="PromoSection" elementKey={`items.${index}.ctaText`} label={`Promo ${index + 1} CTA`} defaultValue={item.ctaText} inline>{item.ctaText || 'Explore'}</EditableElement>

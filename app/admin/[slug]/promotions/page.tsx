@@ -7,6 +7,8 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function PromotionsPage({ params }: PageProps) {
   const { slug } = await params;
   const session = await getAuthSession();
@@ -15,7 +17,7 @@ export default async function PromotionsPage({ params }: PageProps) {
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
-    return <div>Company not found</div>;
+    return <div className="p-8 text-center text-sm text-gray-500">Company not found</div>;
   }
 
   const companyId = company.id;
@@ -54,5 +56,13 @@ export default async function PromotionsPage({ params }: PageProps) {
     console.error("Failed to fetch promotions:", error);
   }
 
-  return <PromotionsClient initialPromotions={promotionsData} />;
+  return (
+    <PromotionsClient
+      initialPromotions={promotionsData}
+      companyId={companyId}
+      slug={slug || company.slug}
+      category={company.category || null}
+      variant={company.variant || null}
+    />
+  );
 }

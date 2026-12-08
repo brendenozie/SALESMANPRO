@@ -1,6 +1,7 @@
 'use client';
 
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { IPromotion } from '@/types/typings';
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -12,6 +13,7 @@ export interface PromotionsSectionProps {
 }
 
 export default function PromoSection({ promotions }: PromotionsSectionProps) {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primary = storeFormData?.themeSettings?.primaryColor || '#1a1a1a';
 
@@ -81,7 +83,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               >
                 {(val) => (
                   <a
-                    href={promo.ctaLink || '/watchecommerce/products'}
+                    href={resolveDestination(promo.destination, promo.ctaLink || '/watchecommerce/products')}
                     className="group inline-flex items-center gap-4 text-sm font-bold uppercase tracking-widest pt-4"
                   >
                     <span className="relative">
@@ -243,7 +245,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                       defaultValue="View"
                       inline
                     >
-                      <a href={item.ctaLink || '/watchecommerce/products'} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white">
+                      <a href={resolveDestination(item.destination, item.ctaLink || '/watchecommerce/products')} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white">
                         View <ArrowUpRightIcon className="w-3 h-3" />
                       </a>
                     </EditableElement>
