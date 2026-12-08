@@ -507,14 +507,19 @@ async function createCompany(req: Request, context: HandlerContext) {
         heroSlides: data.heroSlides
           ? {
               create: data.heroSlides.map((h) => {
-                const { id: _id, companyId: _cid, ...rest } = h as any;
+                const { id: _id, companyId: _cid, destination: slideDest, ...rest } = h as any;
                 let parsedEndsAt: Date | undefined = undefined;
                 if (h.endsAt) {
                   const d = new Date(h.endsAt);
                   if (!isNaN(d.getTime())) parsedEndsAt = d;
                 }
+                const mergedStats =
+                  slideDest !== undefined
+                    ? { ...(rest.stats && typeof rest.stats === "object" ? rest.stats : {}), __destination: slideDest }
+                    : rest.stats;
                 return {
                   ...rest,
+                  stats: mergedStats,
                   endsAt: parsedEndsAt,
                 };
               }),
@@ -522,12 +527,15 @@ async function createCompany(req: Request, context: HandlerContext) {
           : undefined,
         promotions: data.promotions
           ? {
-              create: data.promotions.map((p) => ({
-                ...p,
-                title: p.title || "Untitled Promotion",
-                startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
-                endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
-              })),
+              create: data.promotions.map((p) => {
+                const { destination: _dest, ...promoRest } = p as any;
+                return {
+                  ...promoRest,
+                  title: promoRest.title || "Untitled Promotion",
+                  startsAt: promoRest.startsAt ? new Date(promoRest.startsAt) : undefined,
+                  endsAt: promoRest.endsAt ? new Date(promoRest.endsAt) : undefined,
+                };
+              }),
             }
           : undefined,
 

@@ -17,6 +17,8 @@ import {
   TagIcon,
 } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
+import DestinationSelector from "@/components/website-builder/shared/DestinationSelector";
+import { ContentDestination } from "@/types/website-builder";
 
 // Update the interface to perfectly match your Prisma schema backend structures
 export interface BannerSlide {
@@ -37,6 +39,7 @@ export interface BannerSlide {
   iconKey?: string | null;
   backgroundColor?: string | null;
   textColor?: string | null;
+  destination?: ContentDestination | null;
 }
 
 export interface HeroSlidesAccordionProps {
@@ -46,6 +49,12 @@ export interface HeroSlidesAccordionProps {
   onRemoveSlide: (index: number) => void;
   onImageUpload?: (index: number, file: File, field: "imageUrl" | "productImageUrl") => void;
   onMoveSlide?: (currentIndex: number, newIndex: number) => void;
+  storeId?: string | null;
+  storeSlug?: string | null;
+  category?: string | null;
+  variant?: string | null;
+  templateId?: string | null;
+  localCategories?: Array<{ id?: string; displayName?: string; name?: string }>;
 }
 
 interface CompressingState {
@@ -60,6 +69,12 @@ export default function HeroSlidesAccordion({
   onRemoveSlide,
   onImageUpload,
   onMoveSlide,
+  storeId,
+  storeSlug,
+  category,
+  variant,
+  templateId,
+  localCategories,
 }: HeroSlidesAccordionProps) {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
   const [loadingFields, setLoadingFields] = useState<CompressingState[]>([]);
@@ -477,15 +492,24 @@ export default function HeroSlidesAccordion({
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
-                              CTA Target Endpoint Link
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="e.g., /promo/clearance"
-                              value={slide.ctaLink || ""}
-                              onChange={(e) => onUpdateSlide(idx, "ctaLink", e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 text-xs shadow-3xs"
+                            <DestinationSelector
+                              label="CTA Destination (Theme-Aware)"
+                              value={(slide as any).destination || (slide.stats as any)?.__destination || null}
+                              legacyUrl={slide.ctaLink}
+                              storeId={storeId}
+                              storeSlug={storeSlug}
+                              category={category}
+                              variant={variant}
+                              templateId={templateId}
+                              localCategories={localCategories}
+                              onChange={(dest, resolvedPath) => {
+                                onUpdateSlide(idx, "destination", dest);
+                                onUpdateSlide(idx, "ctaLink", resolvedPath);
+                                const nextStats = { ...(slide.stats && typeof slide.stats === "object" ? slide.stats : {}) };
+                                if (dest) nextStats.__destination = dest;
+                                else delete nextStats.__destination;
+                                onUpdateSlide(idx, "stats", Object.keys(nextStats).length ? nextStats : null);
+                              }}
                             />
                           </div>
                           <div>

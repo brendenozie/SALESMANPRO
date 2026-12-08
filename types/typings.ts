@@ -190,6 +190,7 @@ export interface IPromotion {
 
   ctaText?: string | null | undefined;
   ctaLink?: string | null | undefined;
+  destination?: import("./website-builder").ContentDestination | null | undefined;
   bannerUrl?: string | null | undefined;
 
   featureImage1?: string | null | undefined;

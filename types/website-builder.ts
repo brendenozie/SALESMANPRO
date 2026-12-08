@@ -1099,3 +1099,96 @@ export interface TemplateDefinition {
   authenticSections: AuthenticSectionDefinition[];
 }
 
+/* =========================================================================
+   THEME-AWARE CONTENT LINKING & DESTINATION MANAGEMENT SYSTEM
+   ========================================================================= */
+
+export const ContentDestinationTypeEnum = z.enum([
+  "LISTING",
+  "PRODUCT",
+  "SERVICE",
+  "PROPERTY",
+  "VEHICLE",
+  "MENU_ITEM",
+  "EVENT",
+  "COURSE",
+  "BOOKING",
+  "PACKAGE",
+  "BLOG",
+  "PODCAST",
+  "PROJECT",
+  "DESTINATION",
+  "CATEGORY",
+  "COLLECTION",
+  "STORE_PAGE",
+  "CUSTOM_URL",
+]);
+
+export type ContentDestinationType = z.infer<typeof ContentDestinationTypeEnum>;
+
+export type ContentEntityType =
+  | "MARKETPLACE_LISTING"
+  | "PRODUCT"
+  | "SERVICE"
+  | "PROPERTY"
+  | "VEHICLE"
+  | "MENU_ITEM"
+  | "EVENT"
+  | "COURSE"
+  | "BOOKING"
+  | "PACKAGE"
+  | "BLOG"
+  | "PODCAST"
+  | "PROJECT"
+  | "DESTINATION"
+  | "CATEGORY"
+  | "COLLECTION";
+
+export const ContentDestinationSchema = z.object({
+  type: ContentDestinationTypeEnum,
+  entityType: z.string().optional(),
+  entityId: z.string().optional(),
+  entityIds: z.array(z.string()).optional(),
+  entitySlug: z.string().optional(),
+  entityTitle: z.string().optional(),
+  entityImage: z.string().optional(),
+  pageType: z.string().optional(),
+  pageId: z.string().optional(),
+  pageSlug: z.string().optional(),
+  collectionId: z.string().optional(),
+  categoryId: z.string().optional(),
+  categorySlug: z.string().optional(),
+  customUrl: z.string().optional(),
+  themeId: z.string().optional(),
+  routeKey: z.string().optional(),
+  openInNewTab: z.boolean().optional(),
+  resolvedPath: z.string().optional(),
+});
+
+export type ContentDestination = z.infer<typeof ContentDestinationSchema>;
+
+export type DestinationHealthStatus =
+  | "VALID"
+  | "UNCONFIGURED"
+  | "MISSING_ENTITY_ID"
+  | "LISTING_NOT_FOUND"
+  | "LISTING_UNPUBLISHED"
+  | "LISTING_UNAVAILABLE"
+  | "WRONG_TENANT"
+  | "UNSUPPORTED_ENTITY_TYPE"
+  | "MISSING_THEME_TEMPLATE"
+  | "INVALID_CUSTOM_URL"
+  | "LEGACY_LINK_FALLBACK";
+
+export interface DestinationValidationResult {
+  valid: boolean;
+  status: DestinationHealthStatus;
+  message: string;
+  resolvedPath?: string;
+  resolvedUrl?: string;
+  fallbackUsed?: boolean;
+  suggestedRepair?: string;
+  compatibleWithTheme: boolean;
+  warnings: string[];
+}
+

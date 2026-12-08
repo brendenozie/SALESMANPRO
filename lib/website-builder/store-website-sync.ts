@@ -17,9 +17,10 @@
  *   * Template Switching -> Preserves compatible user content (migrateWebsiteConfigToTemplate)
  */
 
-import { CompiledWebsiteConfig, WebsitePageConfig, WebsiteSectionConfig } from "@/types/website-builder";
+import { CompiledWebsiteConfig, ContentDestination, WebsitePageConfig, WebsiteSectionConfig } from "@/types/website-builder";
 import { resolveCanonicalTemplate, TemplateDefinition } from "./template-registry";
 import { compileWebsiteFromCompany } from "./template-compiler";
+import { resolveContentDestination } from "./destination-registry";
 import {
   isGenericPlaceholderHeadline,
   isGenericPlaceholderSubline,
@@ -378,6 +379,30 @@ export function extractStoreSyncPatchFromWebsiteConfig(
             if (!isNaN(d.getTime())) parsedEndsAt = d;
           }
 
+          const destOv = findHeroSlideOverride(ov, idx, ["destination"]);
+          const slideDestination: ContentDestination | null =
+            (destOv && typeof destOv === "object" ? destOv : null) ||
+            s.destination ||
+            (dbSlide.stats as any)?.__destination ||
+            null;
+          const resolvedCtaLink = slideDestination
+            ? resolveContentDestination({
+                destination: slideDestination,
+                legacyCtaLink: ctaLink,
+                explicitTemplateId: config.templateKey,
+              }).relativePath
+            : ctaLink;
+
+          const baseStats =
+            s.stats && typeof s.stats === "object"
+              ? { ...s.stats }
+              : dbSlide.stats && typeof dbSlide.stats === "object"
+                ? { ...dbSlide.stats }
+                : {};
+          if (slideDestination) {
+            baseStats.__destination = slideDestination;
+          }
+
           mergedSlides.push({
             type: s.type || dbSlide.type || "image",
             imageUrl,
@@ -385,12 +410,12 @@ export function extractStoreSyncPatchFromWebsiteConfig(
             headline,
             subline,
             ctaText,
-            ctaLink,
+            ctaLink: resolvedCtaLink,
             videoLink: s.videoLink ?? dbSlide.videoLink ?? null,
             badgeText,
             price,
             endsAt: parsedEndsAt,
-            stats: s.stats ?? dbSlide.stats ?? null,
+            stats: Object.keys(baseStats).length > 0 ? baseStats : null,
             order: typeof s.order === "number" ? s.order : idx,
             iconKey: s.iconKey ?? dbSlide.iconKey ?? null,
             backgroundColor: s.backgroundColor ?? dbSlide.backgroundColor ?? null,
@@ -1013,25 +1038,39 @@ export function syncCompanyToWebsiteConfig(
 
         // HERO SECTION
         if (key.includes("hero") && changed.heroSlides && Array.isArray(updatedCompany.heroSlides)) {
-          const normalizedSlides = updatedCompany.heroSlides.map((h: any, idx: number) => ({
-            id: h.id || `slide-${idx + 1}`,
-            headline: h.headline || "",
-            title: h.headline || "",
-            subline: h.subline || "",
-            eyebrow: h.subline || "",
-            description: h.badgeText || h.subline || "",
-            imageUrl: h.imageUrl || "",
-            productImageUrl: h.productImageUrl || null,
-            badgeText: h.badgeText || "",
-            price: h.price || null,
-            ctaText: h.ctaText || "Shop Now",
-            primaryButtonText: h.ctaText || "Shop Now",
-            ctaLink: h.ctaLink || "/products",
-            primaryButtonUrl: h.ctaLink || "/products",
-            videoLink: h.videoLink || null,
-            type: h.type || "image",
-            order: typeof h.order === "number" ? h.order : idx,
-          }));
+          const normalizedSlides = updatedCompany.heroSlides.map((h: any, idx: number) => {
+            const dest: ContentDestination | null =
+              h.destination || h.stats?.__destination || null;
+            const resolvedLink = dest
+              ? resolveContentDestination({
+                  destination: dest,
+                  legacyCtaLink: h.ctaLink,
+                  category: updatedCompany.category,
+                  variant: updatedCompany.variant,
+                  explicitTemplateId: next.templateKey,
+                }).relativePath
+              : h.ctaLink || "/products";
+            return {
+              id: h.id || `slide-${idx + 1}`,
+              headline: h.headline || "",
+              title: h.headline || "",
+              subline: h.subline || "",
+              eyebrow: h.subline || "",
+              description: h.badgeText || h.subline || "",
+              imageUrl: h.imageUrl || "",
+              productImageUrl: h.productImageUrl || null,
+              badgeText: h.badgeText || "",
+              price: h.price || null,
+              ctaText: h.ctaText || "Shop Now",
+              primaryButtonText: h.ctaText || "Shop Now",
+              ctaLink: resolvedLink,
+              primaryButtonUrl: resolvedLink,
+              destination: dest,
+              videoLink: h.videoLink || null,
+              type: h.type || "image",
+              order: typeof h.order === "number" ? h.order : idx,
+            };
+          });
           sec.content.slides = normalizedSlides;
           sec.content.heroSlides = normalizedSlides;
           if (normalizedSlides[0]) {
@@ -1040,6 +1079,7 @@ export function syncCompanyToWebsiteConfig(
             sec.content.subline = normalizedSlides[0].subline;
             sec.content.ctaText = normalizedSlides[0].ctaText;
             sec.content.ctaLink = normalizedSlides[0].ctaLink;
+            sec.content.destination = normalizedSlides[0].destination;
             if (normalizedSlides[0].imageUrl) sec.content.imageUrl = normalizedSlides[0].imageUrl;
           }
         }
@@ -1130,10 +1170,21 @@ export function syncCompanyToWebsiteConfig(
         ) {
           const first = updatedCompany.promotions[0];
           if (first) {
+            const firstDest: ContentDestination | null = first.destination || null;
+            const resolvedPromoUrl = firstDest
+              ? resolveContentDestination({
+                  destination: firstDest,
+                  legacyCtaLink: first.ctaLink,
+                  category: updatedCompany.category,
+                  variant: updatedCompany.variant,
+                  explicitTemplateId: next.templateKey,
+                }).relativePath
+              : first.ctaLink;
             if (first.title) sec.content.title = first.title;
             if (first.description) sec.content.description = first.description;
             if (first.ctaText) sec.content.buttonText = first.ctaText;
-            if (first.ctaLink) sec.content.buttonUrl = first.ctaLink;
+            if (resolvedPromoUrl) sec.content.buttonUrl = resolvedPromoUrl;
+            if (firstDest) sec.content.destination = firstDest;
             if (first.bannerUrl) sec.content.backgroundImageUrl = first.bannerUrl;
           }
           if (Array.isArray(sec.content.promotions)) {
@@ -1186,13 +1237,61 @@ export function migrateWebsiteConfigToTemplate(
         k.includes(".copyrightText") ||
         k.includes(".bio") ||
         k.includes(".contactPhone") ||
-        k.includes(".contactEmail")
+        k.includes(".contactEmail") ||
+        k.endsWith(".destination")
       ) {
         preservedOverrides[k] = v;
       }
     }
   }
   recompiled.componentOverrides = preservedOverrides;
+
+  // Preserve hero/promo destination objects across template switches and re-resolve paths for the new template
+  const oldHome = (existingConfig.pages || []).find((p) => p.isHomepage || p.slug === "home");
+  if (oldHome && Array.isArray(oldHome.sections)) {
+    const oldHero = oldHome.sections.find((s) => s.type === "hero" || s.id?.includes("hero"));
+    const oldPromo = oldHome.sections.find((s) => s.type === "ctaBanner" || s.id?.includes("promo"));
+    const newHome = recompiled.pages.find((p) => p.isHomepage || p.slug === "home");
+    if (newHome && Array.isArray(newHome.sections)) {
+      if (oldHero?.content) {
+        const newHero = newHome.sections.find((s) => s.type === "hero" || s.id?.includes("hero"));
+        if (newHero?.content) {
+          if (Array.isArray(oldHero.content.slides) && oldHero.content.slides.length > 0) {
+            newHero.content.slides = oldHero.content.slides.map((sl: any) => {
+              if (!sl?.destination) return sl;
+              const resolved = resolveContentDestination({
+                destination: sl.destination,
+                legacyCtaLink: sl.ctaLink,
+                explicitTemplateId: newTemplate.id,
+              });
+              return { ...sl, ctaLink: resolved.relativePath, primaryButtonUrl: resolved.relativePath };
+            });
+          }
+          if (oldHero.content.destination) {
+            const resolved = resolveContentDestination({
+              destination: oldHero.content.destination,
+              legacyCtaLink: oldHero.content.ctaLink,
+              explicitTemplateId: newTemplate.id,
+            });
+            newHero.content.destination = oldHero.content.destination;
+            newHero.content.ctaLink = resolved.relativePath;
+          }
+        }
+      }
+      if (oldPromo?.content) {
+        const newPromo = newHome.sections.find((s) => s.type === "ctaBanner" || s.id?.includes("promo"));
+        if (newPromo?.content && oldPromo.content.destination) {
+          const resolved = resolveContentDestination({
+            destination: oldPromo.content.destination,
+            legacyCtaLink: oldPromo.content.buttonUrl,
+            explicitTemplateId: newTemplate.id,
+          });
+          newPromo.content.destination = oldPromo.content.destination;
+          newPromo.content.buttonUrl = resolved.relativePath;
+        }
+      }
+    }
+  }
 
   // Preserve custom merchant-added pages whose slugs don't collide with new template defaults
   const defaultSlugs = new Set(recompiled.pages.map((p) => p.slug));

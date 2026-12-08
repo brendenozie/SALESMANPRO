@@ -2,8 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { ThemeTokens, SectionStyle } from "@/types/website-builder";
+import { ThemeTokens, SectionStyle, ContentDestination } from "@/types/website-builder";
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
+import { useEditableContent } from "@/contexts/EditableContentContext";
+import { resolveContentDestination } from "@/lib/website-builder/destination-registry";
 
 interface CtaBannerProps {
   content: {
@@ -11,6 +13,7 @@ interface CtaBannerProps {
     description?: string;
     buttonText?: string;
     buttonUrl?: string;
+    destination?: ContentDestination | null;
     secondaryButtonText?: string;
     secondaryButtonUrl?: string;
     badgeText?: string;
@@ -25,16 +28,26 @@ export default function CtaBannerSection({
   styles = {},
   theme,
 }: CtaBannerProps) {
+  const { buildUrl, tenantSlug } = useEditableContent();
   const {
     title = "Ready to elevate your shopping experience?",
     description = "Join thousands of satisfied shoppers. Browse our full catalog today.",
     buttonText = "Shop Now",
-    buttonUrl = "/shop",
+    buttonUrl,
+    destination,
     secondaryButtonText,
     secondaryButtonUrl,
     badgeText,
     backgroundImageUrl,
   } = content;
+
+  const resolvedPrimary = resolveContentDestination({
+    destination,
+    legacyCtaLink: buttonUrl,
+    tenantSlug,
+  });
+  const primaryHref = resolvedPrimary.url || buildUrl(resolvedPrimary.relativePath);
+  const secondaryHref = buildUrl(secondaryButtonUrl || "/contact");
 
   return (
     <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
@@ -78,7 +91,9 @@ export default function CtaBannerSection({
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             {buttonText && (
               <Link
-                href={buttonUrl || "/shop"}
+                href={primaryHref}
+                target={resolvedPrimary.openInNewTab ? "_blank" : undefined}
+                rel={resolvedPrimary.openInNewTab ? "noopener noreferrer" : undefined}
                 className="inline-flex items-center gap-2 px-8 py-4 text-sm sm:text-base font-bold text-white shadow-xl transition-transform hover:scale-105 active:scale-95"
                 style={{
                   backgroundColor: theme.primaryColor,
@@ -92,7 +107,7 @@ export default function CtaBannerSection({
 
             {secondaryButtonText && (
               <Link
-                href={secondaryButtonUrl || "/contact"}
+                href={secondaryHref}
                 className="inline-flex items-center gap-2 px-8 py-4 text-sm sm:text-base font-bold text-white bg-white/10 backdrop-blur-md hover:bg-white/20 border border-white/20 transition"
                 style={{
                   borderRadius: theme.buttonRadius === "full" ? "9999px" : "12px",

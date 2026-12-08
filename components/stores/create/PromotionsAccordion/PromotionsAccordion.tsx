@@ -35,6 +35,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import clsx from 'clsx';
 import imageCompression from 'browser-image-compression';
 import { IPromotion } from '@/types/typings';
+import DestinationSelector from '@/components/website-builder/shared/DestinationSelector';
 
 // ----------------------------------------------------------------------------------------------------
 // TYPE DEFINITIONS & ICON MAP
@@ -201,6 +202,12 @@ interface PromotionsAccordionProps {
   onAddTrustLogo: (promoIndex: number) => void;
   onUpdateTrustLogo: (promoIndex: number, logoIndex: number, field: 'id' | 'url', value: string) => void;
   onRemoveTrustLogo: (promoIndex: number, logoIndex: number) => void;
+  storeId?: string | null;
+  storeSlug?: string | null;
+  category?: string | null;
+  variant?: string | null;
+  templateId?: string | null;
+  localCategories?: Array<{ id?: string; displayName?: string; name?: string }>;
 }
 
 export default function PromotionsAccordion({
@@ -214,7 +221,13 @@ export default function PromotionsAccordion({
   onRemovePerk,
   onAddTrustLogo,
   onUpdateTrustLogo,
-  onRemoveTrustLogo
+  onRemoveTrustLogo,
+  storeId,
+  storeSlug,
+  category,
+  variant,
+  templateId,
+  localCategories,
 }: PromotionsAccordionProps) {
   const { openIndex, toggle } = useAccordion(0, promotions.length);
   const [isCompressing, setIsCompressing] = useState<boolean>(false);
@@ -283,6 +296,12 @@ export default function PromotionsAccordion({
           onImageUpload={onImageUpload}
           isGlobalLoading={isCompressing}
           onImageLoadingChange={handleImageLoadingChange}
+          storeId={storeId}
+          storeSlug={storeSlug}
+          category={category}
+          variant={variant}
+          templateId={templateId}
+          localCategories={localCategories}
         />
       ))}
 
@@ -324,6 +343,12 @@ interface PromotionCardProps {
   onImageUpload: (index: number, file: File, field: keyof IPromotion) => void;
   isGlobalLoading: boolean;
   onImageLoadingChange: (isLoading: boolean) => void;
+  storeId?: string | null;
+  storeSlug?: string | null;
+  category?: string | null;
+  variant?: string | null;
+  templateId?: string | null;
+  localCategories?: Array<{ id?: string; displayName?: string; name?: string }>;
 }
 
 const PromotionCard: React.FC<PromotionCardProps> = ({
@@ -342,6 +367,12 @@ const PromotionCard: React.FC<PromotionCardProps> = ({
   onImageUpload,
   isGlobalLoading,
   onImageLoadingChange,
+  storeId,
+  storeSlug,
+  category,
+  variant,
+  templateId,
+  localCategories,
 }) => {
   return (
     <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-lg transition-all duration-300 hover:shadow-xl">
@@ -401,6 +432,23 @@ const PromotionCard: React.FC<PromotionCardProps> = ({
               disabled={isGlobalLoading}
             />
           </div>
+
+          <DestinationSelector
+            label="Promotion Destination (Theme-Aware)"
+            value={promo.destination || null}
+            legacyUrl={promo.ctaLink}
+            storeId={storeId}
+            storeSlug={storeSlug}
+            category={category}
+            variant={variant}
+            templateId={templateId}
+            localCategories={localCategories}
+            allowMultiple
+            onChange={(dest, resolvedPath) => {
+              onUpdate(idx, 'destination', dest as any);
+              onUpdate(idx, 'ctaLink', resolvedPath);
+            }}
+          />
 
           <TextareaField
             label="Description (Required)"

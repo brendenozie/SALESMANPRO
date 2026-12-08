@@ -381,6 +381,11 @@ export const websiteSteps: StepConfig[] = [
         onAddSlide={h.onAddHeroSlide}
         onRemoveSlide={h.onRemoveHeroSlide}
         onImageUpload={h.handleSlideImageUpload}
+        storeId={f.id || null}
+        storeSlug={f.slug || null}
+        category={f.category || null}
+        variant={f.variant || null}
+        localCategories={f.StoreCategory as any}
       />
     ),
   },
@@ -394,7 +399,17 @@ export const websiteSteps: StepConfig[] = [
           index,
           field,
           value
-        ) => h.onUpdatePromotion(index, field, value !== null ? String(value) : '')}
+        ) =>
+          (h.onUpdatePromotion as any)(
+            index,
+            field,
+            field === 'destination' || (value !== null && typeof value === 'object')
+              ? value
+              : value !== null
+                ? String(value)
+                : ''
+          )
+        }
         onAddPromotion={h.onAddPromotion}
         onRemovePromotion={h.onRemovePromotion}
         onImageUpload={h.onPromotionImageUpload}
@@ -404,6 +419,11 @@ export const websiteSteps: StepConfig[] = [
         onAddTrustLogo={h.onAddTrustLogo}
         onUpdateTrustLogo={h.onUpdateTrustLogo}
         onRemoveTrustLogo={h.onRemoveTrustLogo}
+        storeId={f.id || null}
+        storeSlug={f.slug || null}
+        category={f.category || null}
+        variant={f.variant || null}
+        localCategories={f.StoreCategory as any}
       />
     ),
     

@@ -1,5 +1,5 @@
 import { StoreForm, HeroSlide } from '@/types/typings';
-import { CompiledWebsiteConfig } from '@/types/website-builder';
+import { CompiledWebsiteConfig, ContentDestination } from '@/types/website-builder';
 import {
   findOverrideValue,
   findHeroSlideOverride,
@@ -7,6 +7,7 @@ import {
   isGenericPlaceholderHeadline,
   isGenericPlaceholderSubline,
 } from './override-resolvers';
+import { resolveContentDestination } from './destination-registry';
 
 /**
  * Bridges website builder configuration and section edits into StoreForm.
@@ -170,7 +171,8 @@ export function applyWebsiteConfigToStoreData(
           backgroundColor: null,
           textColor: null,
           stats: null,
-        },
+          destination: null,
+        } as any,
       ];
     }
   }
@@ -198,7 +200,8 @@ export function applyWebsiteConfigToStoreData(
       backgroundColor: null,
       textColor: null,
       stats: null,
-    });
+      destination: null,
+    } as any);
   }
 
   // Apply hero overrides from componentOverrides across all slides using unified pattern resolver
@@ -272,6 +275,7 @@ export function applyWebsiteConfigToStoreData(
             backgroundColor: s.backgroundColor || dbSlide?.backgroundColor || null,
             textColor: s.textColor || dbSlide?.textColor || null,
             stats: s.stats || dbSlide?.stats || null,
+            destination: s.destination || (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null,
           };
         });
       } else if (Array.isArray(c.heroSlides) && c.heroSlides.length > 0) {
@@ -296,6 +300,7 @@ export function applyWebsiteConfigToStoreData(
             backgroundColor: s.backgroundColor || dbSlide?.backgroundColor || null,
             textColor: s.textColor || dbSlide?.textColor || null,
             stats: s.stats || dbSlide?.stats || null,
+            destination: s.destination || (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null,
           };
         });
       } else if (c.headline || c.title || c.subline || c.description || c.ctaText || c.imageUrl) {
@@ -526,6 +531,10 @@ export function applyWebsiteConfigToStoreData(
             ov[`home.promo-section.promotions.${idx}.ctaLink`] ||
             ov[`promotions.${idx}.ctaLink`] ||
             ov[`PromoSection.promotions.${idx}.ctaLink`];
+          const destOv =
+            ov[`home.promo-section.promotions.${idx}.destination`] ||
+            ov[`promotions.${idx}.destination`] ||
+            ov[`PromoSection.promotions.${idx}.destination`];
 
           return {
             ...p,
@@ -534,6 +543,7 @@ export function applyWebsiteConfigToStoreData(
             ...(bannerOv ? { bannerUrl: bannerOv } : {}),
             ...(ctaTextOv ? { ctaText: ctaTextOv } : {}),
             ...(ctaLinkOv ? { ctaLink: ctaLinkOv } : {}),
+            ...(destOv ? { destination: destOv } : {}),
           };
         });
         data.promotions = reconciled;
@@ -551,6 +561,58 @@ export function applyWebsiteConfigToStoreData(
       if (c.email) (data as any).contactEmail = c.email;
       if (c.address) (data as any).address = c.address;
     }
+  }
+
+  // 5. Final Theme-Aware Destination Resolution for Hero Slides & Promotions
+  const tplId = config.templateKey || undefined;
+  if (Array.isArray(data.heroSlides)) {
+    data.heroSlides = data.heroSlides.map((slide: any, idx: number) => {
+      const destOv = findHeroSlideOverride(ov, idx, ['destination']);
+      const dest: ContentDestination | null =
+        (destOv && typeof destOv === 'object' ? destOv : null) ||
+        slide.destination ||
+        slide.stats?.__destination ||
+        null;
+      if (!dest) return slide;
+      const resolved = resolveContentDestination({
+        destination: dest,
+        legacyCtaLink: slide.ctaLink,
+        category: data.category,
+        variant: data.variant,
+        explicitTemplateId: tplId,
+      });
+      return {
+        ...slide,
+        destination: dest,
+        ctaLink: resolved.relativePath,
+      };
+    });
+  }
+
+  if (Array.isArray(data.promotions)) {
+    data.promotions = data.promotions.map((promo: any, idx: number) => {
+      const destOv =
+        ov[`home.promo-section.promotions.${idx}.destination`] ||
+        ov[`promotions.${idx}.destination`] ||
+        ov[`PromoSection.promotions.${idx}.destination`];
+      const dest: ContentDestination | null =
+        (destOv && typeof destOv === 'object' ? destOv : null) ||
+        promo.destination ||
+        null;
+      if (!dest) return promo;
+      const resolved = resolveContentDestination({
+        destination: dest,
+        legacyCtaLink: promo.ctaLink,
+        category: data.category,
+        variant: data.variant,
+        explicitTemplateId: tplId,
+      });
+      return {
+        ...promo,
+        destination: dest,
+        ctaLink: resolved.relativePath,
+      };
+    });
   }
 
   return data;

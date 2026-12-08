@@ -54,6 +54,7 @@ const heroSlideSchema = z.object({
   subline: z.string().nullable().optional(),
   ctaText: z.string().nullable().optional(),
   ctaLink: z.string().nullable().optional().or(z.literal("")),
+  destination: z.any().nullable().optional(),
   badgeText: z.string().nullable().optional(),
   videoLink: z.string().nullable().optional().or(z.literal("")),
   price: z.string().nullable().optional(),
@@ -73,6 +74,7 @@ const promotionSchema = z.object({
   endsAt: z.string().optional().nullable(), //.datetime()
   ctaText: z.string().nullable().optional(),
   ctaLink: z.string().nullable().optional().or(z.literal("")),
+  destination: z.any().nullable().optional(),
   bannerUrl: z.string().nullable().optional().or(z.literal("")),
   backgroundColor: z.string().nullable().optional(),
   textColor: z.string().nullable().optional(),

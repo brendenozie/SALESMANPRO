@@ -2021,6 +2021,7 @@ model Banner {
   subline         String?
   ctaText         String?
   ctaLink         String?
+  destination     Json? // Structured ContentDestination for theme-aware routing
   videoLink       String?
   badgeText       String?
   price           String?
@@ -2053,6 +2054,7 @@ model Promotion {
 
   ctaText   String?
   ctaLink   String?
+  destination Json? // Structured ContentDestination for theme-aware routing
   bannerUrl String?
 
   // New fields for richer site promotion

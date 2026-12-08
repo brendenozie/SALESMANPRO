@@ -4,7 +4,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeftIcon, ChevronRightIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
-import { ThemeTokens, SectionStyle } from "@/types/website-builder";
+import { ThemeTokens, SectionStyle, ContentDestination } from "@/types/website-builder";
+import { useEditableContent } from "@/contexts/EditableContentContext";
+import { resolveContentDestination } from "@/lib/website-builder/destination-registry";
 
 interface HeroSlide {
   id: string;
@@ -13,6 +15,8 @@ interface HeroSlide {
   description?: string;
   primaryButtonText?: string;
   primaryButtonUrl?: string;
+  ctaLink?: string;
+  destination?: ContentDestination | null;
   secondaryButtonText?: string;
   secondaryButtonUrl?: string;
   imageUrl: string;
@@ -37,6 +41,7 @@ export default function HeroSection({
   theme,
   isEditorPreview = false,
 }: HeroSectionProps) {
+  const { buildUrl, tenantSlug } = useEditableContent();
   const slides = content.slides?.length ? content.slides : [];
   const variant = content.variant || "slider";
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -68,6 +73,13 @@ export default function HeroSection({
   }
 
   const activeSlide = slides[currentSlide] || slides[0];
+  const resolvedPrimary = resolveContentDestination({
+    destination: activeSlide.destination,
+    legacyCtaLink: activeSlide.primaryButtonUrl || activeSlide.ctaLink,
+    tenantSlug,
+  });
+  const primaryHref = resolvedPrimary.url || buildUrl(resolvedPrimary.relativePath);
+  const secondaryHref = buildUrl(activeSlide.secondaryButtonUrl || "/about");
 
   // 1. SPLIT VARIANT
   if (variant === "split") {
@@ -97,7 +109,9 @@ export default function HeroSection({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               {activeSlide.primaryButtonText && (
                 <Link
-                  href={activeSlide.primaryButtonUrl || "/shop"}
+                  href={primaryHref}
+                  target={resolvedPrimary.openInNewTab ? "_blank" : undefined}
+                  rel={resolvedPrimary.openInNewTab ? "noopener noreferrer" : undefined}
                   className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-white shadow-lg transition-transform hover:-translate-y-0.5"
                   style={{
                     backgroundColor: theme.primaryColor,
@@ -110,7 +124,7 @@ export default function HeroSection({
               )}
               {activeSlide.secondaryButtonText && (
                 <Link
-                  href={activeSlide.secondaryButtonUrl || "/about"}
+                  href={secondaryHref}
                   className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-zinc-800 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition"
                   style={{
                     borderRadius: theme.buttonRadius === "full" ? "9999px" : theme.buttonRadius === "lg" ? "12px" : "6px",
@@ -169,7 +183,9 @@ export default function HeroSection({
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             {activeSlide.primaryButtonText && (
               <Link
-                href={activeSlide.primaryButtonUrl || "/shop"}
+                href={primaryHref}
+                target={resolvedPrimary.openInNewTab ? "_blank" : undefined}
+                rel={resolvedPrimary.openInNewTab ? "noopener noreferrer" : undefined}
                 className="inline-flex items-center gap-2 px-8 py-4 text-base font-bold text-white shadow-xl transition-transform hover:scale-105"
                 style={{
                   backgroundColor: theme.primaryColor,
@@ -237,7 +253,9 @@ export default function HeroSection({
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   {activeSlide.primaryButtonText && (
                     <Link
-                      href={activeSlide.primaryButtonUrl || "/shop"}
+                      href={primaryHref}
+                      target={resolvedPrimary.openInNewTab ? "_blank" : undefined}
+                      rel={resolvedPrimary.openInNewTab ? "noopener noreferrer" : undefined}
                       className="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 text-sm sm:text-base font-bold text-white shadow-xl hover:opacity-95 transition-transform hover:-translate-y-0.5"
                       style={{
                         backgroundColor: theme.primaryColor,
@@ -250,7 +268,7 @@ export default function HeroSection({
                   )}
                   {activeSlide.secondaryButtonText && (
                     <Link
-                      href={activeSlide.secondaryButtonUrl || "/about"}
+                      href={secondaryHref}
                       className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 sm:py-3.5 text-sm sm:text-base font-bold text-white bg-white/20 backdrop-blur-md hover:bg-white/30 border border-white/30 transition"
                       style={{
                         borderRadius: theme.buttonRadius === "full" ? "9999px" : "12px",

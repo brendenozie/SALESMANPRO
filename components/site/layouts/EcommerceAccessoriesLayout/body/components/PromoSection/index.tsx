@@ -5,12 +5,26 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRightIcon, WrenchIcon, BoltIcon, Square3Stack3DIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { useEditableContent } from '@/contexts/EditableContentContext';
+import { resolveContentDestination } from '@/lib/website-builder/destination-registry';
 import { IPromotion } from '@/types/typings';
 import Link from 'next/link';
 
 export default function AutomotivePromoSection({ promotions }: { promotions: IPromotion[] }) {
   const { storeFormData } = useStoreContext();
+  const { buildUrl, tenantSlug } = useEditableContent();
   const primary = storeFormData?.themeSettings?.primaryColor || '#ea580c'; // High-octane Orange/Amber
+
+  const resolvePromoHref = (promo: IPromotion) => {
+    const resolved = resolveContentDestination({
+      destination: promo.destination,
+      legacyCtaLink: promo.ctaLink,
+      category: storeFormData?.category,
+      variant: storeFormData?.variant,
+      tenantSlug: tenantSlug || storeFormData?.slug,
+    });
+    return resolved.url || buildUrl(resolved.relativePath);
+  };
 
   if (!promotions || promotions.length === 0) return null;
 
@@ -67,7 +81,7 @@ export default function AutomotivePromoSection({ promotions }: { promotions: IPr
               </p>
 
               <div className="pt-8">
-                <Link href={promo.ctaLink || '/automotiveecommerce/products'}>
+                <Link href={resolvePromoHref(promo)}>
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
@@ -180,7 +194,7 @@ export default function AutomotivePromoSection({ promotions }: { promotions: IPr
                   </p>
                   
                   <Link
-                    href={item.ctaLink || '/automotiveecommerce/products'}
+                    href={resolvePromoHref(item)}
                     className="inline-flex items-center gap-0 group/link relative"
                   >
                     <div className="px-8 py-4 md:px-10 md:py-5 bg-white text-zinc-900 font-black text-[10px] uppercase tracking-widest relative overflow-hidden z-10">

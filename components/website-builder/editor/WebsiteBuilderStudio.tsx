@@ -13,6 +13,7 @@ import TemplateDiagnosticHud from "../TemplateDiagnosticHud";
 import SectionPickerModal from "./SectionPickerModal";
 import AIAssistantModal from "./AIAssistantModal";
 import VersionHistoryModal from "./VersionHistoryModal";
+import DestinationSelector from "../shared/DestinationSelector";
 import {
   resolveCanonicalTemplate,
   getAllTemplates,
@@ -501,6 +502,34 @@ function ComponentEditableElementsPanel({
                       <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                         Render Binding
                       </span>
+                    ) : el.type === "link" ? (
+                      (() => {
+                        const destTargetId = el.targetId.replace(
+                          /\.(?:ctaLink|primaryButtonUrl|buttonUrl|buttonLink|secondaryButtonUrl|link|url|href)$/i,
+                          ".destination"
+                        );
+                        const currentDest =
+                          destTargetId !== el.targetId
+                            ? config.componentOverrides?.[destTargetId] || null
+                            : null;
+                        return (
+                          <DestinationSelector
+                            compact
+                            label={el.label}
+                            value={currentDest}
+                            legacyUrl={currentVal}
+                            storeId={companyId}
+                            storeSlug={config.storeSlug}
+                            templateId={config.templateKey}
+                            onChange={(dest, resolvedPath) => {
+                              onUpdateOverride(el.targetId, resolvedPath);
+                              if (destTargetId !== el.targetId) {
+                                onUpdateOverride(destTargetId, dest);
+                              }
+                            }}
+                          />
+                        );
+                      })()
                     ) : (
                       <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
                         Schema Defined
@@ -894,6 +923,34 @@ function SectionLiveFieldsInspector({
                           className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-xs font-mono"
                         />
                       </div>
+                    ) : el.type === "link" ? (
+                      (() => {
+                        const destTargetId = el.targetId.replace(
+                          /\.(?:ctaLink|primaryButtonUrl|buttonUrl|buttonLink|secondaryButtonUrl|link|url|href)$/i,
+                          ".destination"
+                        );
+                        const currentDest =
+                          destTargetId !== el.targetId
+                            ? config.componentOverrides?.[destTargetId] || null
+                            : null;
+                        return (
+                          <DestinationSelector
+                            compact
+                            label={el.label}
+                            value={currentDest}
+                            legacyUrl={currentVal}
+                            storeId={companyId}
+                            storeSlug={config.storeSlug}
+                            templateId={config.templateKey}
+                            onChange={(dest, resolvedPath) => {
+                              onUpdateOverride(el.targetId, resolvedPath);
+                              if (destTargetId !== el.targetId) {
+                                onUpdateOverride(destTargetId, dest);
+                              }
+                            }}
+                          />
+                        );
+                      })()
                     ) : (
                       <input
                         type="text"
@@ -1440,7 +1497,7 @@ export default function WebsiteBuilderStudio({
 
             // Handle indexed items/services/features/slides/cards/agents array updating
             const itemMatch = targetId.match(
-              /(items|services|features|badges|corevalues|slides|testimonials|steps|cards|agents|categories|perks|values|dishes|item|service|feature|badge|corevalue|slide|testimonial|step|card|agent|category|perk|value|dish)[.-]?(\d+)\.([a-zA-Z0-9_]+)/i
+              /(items|services|features|badges|corevalues|slides|promotions|testimonials|steps|cards|agents|categories|perks|values|dishes|item|service|feature|badge|corevalue|slide|promotion|testimonial|step|card|agent|category|perk|value|dish)[.-]?(\d+)\.([a-zA-Z0-9_]+)/i
             );
             if (itemMatch) {
               const rawArrayName = itemMatch[1].toLowerCase();
@@ -3067,7 +3124,35 @@ export default function WebsiteBuilderStudio({
                                 >
                                   Apply Template
                                 </button>
-                              ) : (
+                              ) : el.type === "link" ? (
+                      (() => {
+                        const destTargetId = el.targetId.replace(
+                          /\.(?:ctaLink|primaryButtonUrl|buttonUrl|buttonLink|secondaryButtonUrl|link|url|href)$/i,
+                          ".destination"
+                        );
+                        const currentDest =
+                          destTargetId !== el.targetId
+                            ? config.componentOverrides?.[destTargetId] || null
+                            : null;
+                        return (
+                          <DestinationSelector
+                            compact
+                            label={el.label}
+                            value={currentDest}
+                            legacyUrl={currentVal}
+                            storeId={companyId}
+                            storeSlug={config.storeSlug}
+                            templateId={config.templateKey}
+                            onChange={(dest, resolvedPath) => {
+                              onUpdateOverride(el.targetId, resolvedPath);
+                              if (destTargetId !== el.targetId) {
+                                onUpdateOverride(destTargetId, dest);
+                              }
+                            }}
+                          />
+                        );
+                      })()
+                    ) : (
                                 <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
                                   <CheckIcon className="w-3.5 h-3.5" /> Active
                                 </span>

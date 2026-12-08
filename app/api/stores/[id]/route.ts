@@ -94,8 +94,25 @@ async function getCompany(
     return formatResponse(false, null, "Company not found", 404);
   }
 
+  const promoSectionDestinations: any[] = (() => {
+    const cfg = (company.website?.publishedConfig || company.website?.draftConfig) as any;
+    const home = cfg?.pages?.find((p: any) => p.isHomepage || p.slug === "home");
+    const promoSec = home?.sections?.find((s: any) => s.type === "ctaBanner" || s.id?.includes("promo"));
+    if (Array.isArray(promoSec?.content?.promotions)) return promoSec.content.promotions;
+    if (promoSec?.content?.destination) return [{ destination: promoSec.content.destination }];
+    return [];
+  })();
+
   const responseCompany: any = {
     ...company,
+    heroSlides: (company.heroSlides || []).map((h: any) => ({
+      ...h,
+      destination: h.destination || (h.stats as any)?.__destination || null,
+    })),
+    promotions: (company.promotions || []).map((p: any, idx: number) => ({
+      ...p,
+      destination: p.destination || promoSectionDestinations[idx]?.destination || null,
+    })),
     websiteSyncStatus: company.website
       ? {
           status: company.website.status,
@@ -299,14 +316,19 @@ async function updateCompany(req: Request, context: any) {
           ? {
               deleteMany: {},
               create: heroSlides.map((h) => {
-                const { id: _id, companyId: _cid, ...rest } = h as any;
+                const { id: _id, companyId: _cid, destination: slideDest, ...rest } = h as any;
                 let parsedEndsAt: Date | undefined = undefined;
                 if (h.endsAt) {
                   const d = new Date(h.endsAt);
                   if (!isNaN(d.getTime())) parsedEndsAt = d;
                 }
+                const mergedStats =
+                  slideDest !== undefined
+                    ? { ...(rest.stats && typeof rest.stats === "object" ? rest.stats : {}), __destination: slideDest }
+                    : rest.stats;
                 return {
                   ...rest,
+                  stats: mergedStats,
                   endsAt: parsedEndsAt,
                 };
               }),
@@ -316,24 +338,27 @@ async function updateCompany(req: Request, context: any) {
         promotions: promotions
           ? {
               deleteMany: {},
-              create: promotions.map((p) => ({
-                ...p,
-                title: p.title || "Untitled",
-                perks: p.perks
-                  ? p.perks.map((perk: any) => ({
+              create: promotions.map((p) => {
+                const { destination: _dest, ...promoRest } = p as any;
+                return {
+                ...promoRest,
+                title: promoRest.title || "Untitled",
+                perks: promoRest.perks
+                  ? promoRest.perks.map((perk: any) => ({
                       ...perk,
                       id: perk.id || undefined,
                     }))
                   : [],
-                trustLogos: p.trustLogos
-                  ? p.trustLogos.map((logo: any) => ({
+                trustLogos: promoRest.trustLogos
+                  ? promoRest.trustLogos.map((logo: any) => ({
                       ...logo,
                       id: logo.id || undefined,
                     }))
                   : [],
-                startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
-                endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
-              })),
+                startsAt: promoRest.startsAt ? new Date(promoRest.startsAt) : undefined,
+                endsAt: promoRest.endsAt ? new Date(promoRest.endsAt) : undefined,
+              };
+              }),
             }
           : undefined,
 
