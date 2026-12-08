@@ -121,6 +121,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("mpesa");
   const [availableMethods, setAvailableMethods] = useState<AvailableMethod[]>([]);
   const [loadingMethods, setLoadingMethods] = useState<boolean>(true);
+  const [useBagPricing, setUseBagPricing] = useState<boolean>(false);
 
   // Authoritative shared variant & pricing engine (single source of truth shared with PDP & server)
   const {
@@ -206,16 +207,51 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
 
   const currency = product?.currency || storeCtx?.storeFormData?.currency || "KES";
 
-  // Authoritative Dynamic Totals derived directly from `resolved.pricing`
+  const productBagItems = useMemo(() => {
+    const targetId = resolved.productId || product?.id;
+    if (!targetId || !Array.isArray(cart)) return [];
+    return cart.filter((c: any) => {
+      const cid = c.marketplaceListingId || c.baseProductId || c.id;
+      return String(cid || "") === String(targetId);
+    });
+  }, [cart, resolved.productId, product?.id]);
+
+  const isUsingBagItems = useBagPricing && productBagItems.length > 0;
+  const bagUnitsCount = useMemo(
+    () => productBagItems.reduce((sum: number, c: any) => sum + Math.max(1, Number(c.quantity) || 1), 0),
+    [productBagItems]
+  );
+
+  // Authoritative Dynamic Totals derived directly from `resolved.pricing` (or active bag items once user clicks Add Selected to Cart)
   const dynamicPricing = useMemo(() => {
+    const bagRegularSubtotal = productBagItems.reduce(
+      (sum: number, c: any) =>
+        sum +
+        Number(c.sellingPrice ?? c.regularPrice ?? c.finalPrice ?? c.price ?? 0) *
+          Math.max(1, Number(c.quantity) || 1),
+      0
+    );
+    const bagSubtotal = productBagItems.reduce(
+      (sum: number, c: any) =>
+        sum + Number(c.finalPrice ?? c.sellingPrice ?? c.price ?? 0) * Math.max(1, Number(c.quantity) || 1),
+      0
+    );
+    const bagOfferSavings = Math.max(0, bagRegularSubtotal - bagSubtotal);
+
     const regularUnitPrice = resolved.pricing.regularUnitPrice;
     const unitPrice = resolved.pricing.finalUnitPrice;
     const unitDiscount = resolved.pricing.unitDiscount;
     const discountPercentage = resolved.pricing.discountPercentage;
-    const hasOfferDiscount = resolved.pricing.hasDiscount;
-    const itemsRegularSubtotal = resolved.pricing.lineRegularTotal;
-    const itemsSubtotal = resolved.pricing.lineFinalTotal;
-    const itemsOfferSavings = resolved.pricing.lineDiscountTotal;
+    const itemsRegularSubtotal = isUsingBagItems
+      ? bagRegularSubtotal
+      : resolved.pricing.lineRegularTotal;
+    const itemsSubtotal = isUsingBagItems ? bagSubtotal : resolved.pricing.lineFinalTotal;
+    const itemsOfferSavings = isUsingBagItems
+      ? bagOfferSavings
+      : resolved.pricing.lineDiscountTotal;
+    const hasOfferDiscount = isUsingBagItems
+      ? itemsOfferSavings > 0
+      : resolved.pricing.hasDiscount;
 
     const rawDeliveryFee =
       deliveryType === "PICKUP"
@@ -250,7 +286,16 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       isDigitalOnly: digitalAnalysis.isDigitalOnly,
       isFreeCheckout,
     };
-  }, [resolved.pricing, resolved.isAvailable, deliveryType, selectedLocation, product, appliedPromo]);
+  }, [
+    isUsingBagItems,
+    productBagItems,
+    resolved.pricing,
+    resolved.isAvailable,
+    deliveryType,
+    selectedLocation,
+    product,
+    appliedPromo,
+  ]);
 
   // Track session transitions cleanly: ONLY reset transaction/promo state when opening drawer or switching product ID!
   const wasOpenRef = useRef<boolean>(false);
@@ -276,6 +321,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
       setPromoCodeInput("");
       setPromoError(null);
       setAppliedPromo(null);
+      setUseBagPricing(false);
 
       const freshKey = `QB-${currentProdId}-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
       setIdempotencyKey(freshKey);
@@ -517,6 +563,7 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
     const payload = buildCartPayload(quantity);
     if (!payload) return;
     addToCart(payload as any);
+    setUseBagPricing(true);
   };
 
   const handleApplyPromo = async () => {
@@ -677,18 +724,33 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
         delivery: deliveryType === "DELIVERY",
         promoCode: appliedPromo?.code || undefined,
         idempotencyKey,
-        items: [
-          {
-            marketplaceListingId: resolved.productId,
-            ...(resolved.sourceProductId ? { productId: resolved.sourceProductId } : {}),
-            variantId: resolved.variantId,
-            sku: resolved.sku,
-            quantity,
-            price: dynamicPricing.unitPrice,
-            totalPrice: dynamicPricing.itemsSubtotal,
-            selectedOptions: resolved.selectedOptions,
-          },
-        ],
+        items: isUsingBagItems
+          ? productBagItems.map((c: any) => {
+              const qty = Math.max(1, Number(c.quantity) || 1);
+              const price = Number(c.finalPrice ?? c.sellingPrice ?? c.price ?? dynamicPricing.unitPrice);
+              return {
+                marketplaceListingId: resolved.productId,
+                ...(resolved.sourceProductId ? { productId: resolved.sourceProductId } : {}),
+                variantId: c.variantId ?? undefined,
+                sku: c.sku ?? undefined,
+                quantity: qty,
+                price,
+                totalPrice: price * qty,
+                selectedOptions: c.selectedOptions || c.selectedAttributes || {},
+              };
+            })
+          : [
+              {
+                marketplaceListingId: resolved.productId,
+                ...(resolved.sourceProductId ? { productId: resolved.sourceProductId } : {}),
+                variantId: resolved.variantId,
+                sku: resolved.sku,
+                quantity,
+                price: dynamicPricing.unitPrice,
+                totalPrice: dynamicPricing.itemsSubtotal,
+                selectedOptions: resolved.selectedOptions,
+              },
+            ],
         metadata: {
           channel: isMarketplace ? "REELS_QUICK_BUY" : "UNIVERSAL_QUICK_BUY",
           isMarketplace,
@@ -1258,13 +1320,18 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                 {dynamicPricing.hasOfferDiscount && (
                   <>
                     <div className="flex justify-between text-zinc-500">
-                      <span>Regular Price ({quantity}x)</span>
+                      <span>Regular Price ({isUsingBagItems ? `${bagUnitsCount} in bag` : `${quantity}x`})</span>
                       <span className="line-through tabular-nums">
                         {currency} {dynamicPricing.itemsRegularSubtotal.toLocaleString()}
                       </span>
                     </div>
                     <div className="flex justify-between text-emerald-400 font-semibold">
-                      <span>Offer Savings ({dynamicPricing.discountPercentage}% OFF)</span>
+                      <span>
+                        Offer Savings
+                        {!isUsingBagItems && dynamicPricing.discountPercentage > 0
+                          ? ` (${dynamicPricing.discountPercentage}% OFF)`
+                          : ""}
+                      </span>
                       <span className="tabular-nums">
                         -{currency} {dynamicPricing.itemsOfferSavings.toLocaleString()}
                       </span>
@@ -1273,7 +1340,9 @@ export const UniversalQuickBuyDrawer: React.FC<UniversalQuickBuyDrawerProps> = (
                 )}
                 <div className="flex justify-between text-zinc-300">
                   <span>
-                    Subtotal ({quantity}x{resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})
+                    {isUsingBagItems
+                      ? `Subtotal (${bagUnitsCount} in bag)`
+                      : `Subtotal (${quantity}x${resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})`}
                   </span>
                   <span className="font-bold tabular-nums">
                     {currency} {dynamicPricing.itemsSubtotal.toLocaleString()}

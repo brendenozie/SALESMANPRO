@@ -54,6 +54,7 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
   const [countdown, setCountdown] = useState<number>(60);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState<boolean>(false);
+  const [useBagPricing, setUseBagPricing] = useState<boolean>(false);
 
   const normalizedProduct = useMemo(() => {
     if (!item) return null;
@@ -116,6 +117,7 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
       setPaymentSuccess(false);
       setCountdown(60);
       setCreatedOrderId(null);
+      setUseBagPricing(false);
 
       try {
         const savedPhone = localStorage.getItem("ghuba_checkout_phone");
@@ -186,14 +188,42 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
     };
   }, [stkPending, createdOrderId, paymentSuccess]);
 
+  const productBagItems = useMemo(() => {
+    if (!item?.listingId || !Array.isArray(cart)) return [];
+    return cart.filter((c: any) => {
+      const cid = c.marketplaceListingId || c.baseProductId || c.id;
+      return String(cid || "") === String(item.listingId);
+    });
+  }, [cart, item?.listingId]);
+
   if (!isOpen || !item) return null;
 
   const currency = item.currency || "KES";
   const unitPrice = resolved.pricing.finalUnitPrice;
   const regularUnitPrice = resolved.pricing.regularUnitPrice;
-  const hasDiscount = resolved.pricing.hasDiscount;
+  const isUsingBagItems = useBagPricing && productBagItems.length > 0;
+  const bagUnitsCount = productBagItems.reduce(
+    (sum: number, c: any) => sum + Math.max(1, Number(c.quantity) || 1),
+    0
+  );
+  const bagSubtotal = productBagItems.reduce(
+    (sum: number, c: any) =>
+      sum + Number(c.finalPrice ?? c.sellingPrice ?? c.price ?? 0) * Math.max(1, Number(c.quantity) || 1),
+    0
+  );
+  const bagRegularSubtotal = productBagItems.reduce(
+    (sum: number, c: any) =>
+      sum +
+      Number(c.sellingPrice ?? c.regularPrice ?? c.finalPrice ?? c.price ?? 0) *
+        Math.max(1, Number(c.quantity) || 1),
+    0
+  );
+  const effectiveOfferSavings = isUsingBagItems
+    ? Math.max(0, bagRegularSubtotal - bagSubtotal)
+    : resolved.pricing.lineDiscountTotal;
+  const hasDiscount = isUsingBagItems ? effectiveOfferSavings > 0 : resolved.pricing.hasDiscount;
   const deliveryFee = selectedLocation === "Upcountry / Courier" ? 350 : 200;
-  const subtotal = resolved.pricing.lineFinalTotal;
+  const subtotal = isUsingBagItems ? bagSubtotal : resolved.pricing.lineFinalTotal;
   const grandTotal = subtotal + deliveryFee;
 
   const displayImage =
@@ -221,6 +251,7 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
     const payload = buildCartPayload(quantity);
     if (payload) {
       addToCart(payload as any);
+      setUseBagPricing(true);
     }
   };
 
@@ -273,17 +304,31 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
           mpesaPhone: formattedPhone,
           isMarketplace: true,
         },
-        items: [
-          {
-            marketplaceListingId: item.listingId,
-            variantId: resolved.variantId,
-            sku: resolved.sku,
-            quantity,
-            price: unitPrice,
-            totalPrice: subtotal,
-            selectedOptions: resolved.selectedOptions,
-          },
-        ],
+        items: isUsingBagItems
+          ? productBagItems.map((c: any) => {
+              const qty = Math.max(1, Number(c.quantity) || 1);
+              const price = Number(c.finalPrice ?? c.sellingPrice ?? c.price ?? unitPrice);
+              return {
+                marketplaceListingId: item.listingId,
+                variantId: c.variantId ?? undefined,
+                sku: c.sku ?? undefined,
+                quantity: qty,
+                price,
+                totalPrice: price * qty,
+                selectedOptions: c.selectedOptions || c.selectedAttributes || {},
+              };
+            })
+          : [
+              {
+                marketplaceListingId: item.listingId,
+                variantId: resolved.variantId,
+                sku: resolved.sku,
+                quantity,
+                price: unitPrice,
+                totalPrice: subtotal,
+                selectedOptions: resolved.selectedOptions,
+              },
+            ],
         metadata: {
           channel: "REELS_QUICK_BUY",
           listingId: item.listingId,
@@ -648,16 +693,22 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
                   <div className="bg-zinc-900/60 p-3 rounded-xl border border-zinc-800/80 space-y-1.5 text-xs">
                     {hasDiscount && (
                       <div className="flex justify-between text-emerald-400 font-semibold">
-                        <span>Offer Savings ({resolved.pricing.discountPercentage}% OFF)</span>
                         <span>
-                          -{currency} {resolved.pricing.lineDiscountTotal.toLocaleString()}
+                          Offer Savings
+                          {!isUsingBagItems && resolved.pricing.discountPercentage > 0
+                            ? ` (${resolved.pricing.discountPercentage}% OFF)`
+                            : ""}
+                        </span>
+                        <span>
+                          -{currency} {effectiveOfferSavings.toLocaleString()}
                         </span>
                       </div>
                     )}
                     <div className="flex justify-between text-zinc-400">
                       <span>
-                        Items Subtotal ({quantity}x
-                        {resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})
+                        {isUsingBagItems
+                          ? `Items Subtotal (${bagUnitsCount} in bag)`
+                          : `Items Subtotal (${quantity}x${resolved.variantLabel ? ` • ${resolved.variantLabel}` : ""})`}
                       </span>
                       <span>
                         {currency} {subtotal.toLocaleString()}
