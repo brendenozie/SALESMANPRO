@@ -21,6 +21,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
   // Single Promotion: Full-Width Tactical Banner
   if (promotions.length === 1) {
     const promo = promotions[0];
+    const idx = 0;
     return (
       <section className="py-20 bg-zinc-50 dark:bg-black overflow-hidden transition-colors duration-500">
         <div className="max-w-7xl mx-auto px-6">
@@ -32,7 +33,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
             {/* Background Image */}
             <img
               src={promo.bannerUrl || 'https://images.unsplash.com/photo-1614850523296-d8c1af93d400?q=80&w=2070'}
-              alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+              alt={promo.title || 'Promotion'}
               className="absolute inset-0 w-full h-full object-cover opacity-40 dark:opacity-60 grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-1000"
             />
 
@@ -108,7 +109,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               <div className="relative h-72 overflow-hidden bg-zinc-100 dark:bg-black">
                 <img
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1614850523296-d8c1af93d400'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-110 transition-all duration-700 opacity-60 dark:opacity-70"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-black via-transparent to-transparent" />

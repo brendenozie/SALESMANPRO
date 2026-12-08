@@ -30,6 +30,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
   // Render a Full-Width Cinematic Feature if only 1 promo exists
   if (promotions.length === 1) {
     const promo = promotions[0];
+    const idx = 0;
     return (
       <section className="py-24 bg-[#FAF9F6]">
         <div className="max-w-7xl mx-auto px-6">
@@ -40,7 +41,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
           >
             <Image decoding="async"
               src={promo.bannerUrl || 'https://images.unsplash.com/photo-1555507036-ab1f4038808a'}
-              alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement> // Use the original URL without optimization
+              alt={promo.title || 'Promotion'} // Use the original URL without optimization
               fill
               className="object-cover transition-transform duration-[3000ms] group-hover:scale-110"
             />
@@ -92,7 +93,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               {/* Background Layer */}
               <Image decoding="async"
                 src={item.bannerUrl || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836'}
-                alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement> // Use the original URL without optimization
+                alt={item.title || 'Promotion'} // Use the original URL without optimization
                 fill
                 className="object-cover transition-transform duration-1000 group-hover:scale-105"
               />

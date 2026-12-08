@@ -36,7 +36,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
           >
             <Image decoding="async"
               src={promo.bannerUrl || 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?q=80&w=2000'}
-              alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+              alt={promo.title || 'Promotion'}
               fill
               className="object-cover transition-transform duration-[3s] group-hover:scale-110"
             />
@@ -103,7 +103,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               <div className="relative h-72 overflow-hidden">
                 <Image decoding="async"
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?q=80&w=800'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   fill
                   className="object-cover transition-transform duration-700 group-hover:scale-110"
                 />

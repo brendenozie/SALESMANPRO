@@ -73,7 +73,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               <div className="absolute inset-0 border-[1px] border-zinc-200 dark:border-zinc-800 rounded-[3rem] translate-x-8 translate-y-8" />
               <img
                 src={promo.bannerUrl || 'https://images.unsplash.com/photo-1558981806-ec527fa84c39'}
-                alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                alt={promo.title || 'Promotion'}
                 className="relative w-full h-full object-cover rounded-[2.5rem] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.4)]"
               />
             </motion.div>

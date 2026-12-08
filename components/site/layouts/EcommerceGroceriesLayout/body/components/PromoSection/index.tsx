@@ -23,6 +23,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
   // --- Single Promotion: Ultra-Wide Glass Hero ---
   if (promotions.length === 1) {
     const promo = promotions[0];
+    const idx = 0;
     return (
       <section className="py-20 bg-white overflow-hidden">
         <div className="max-w-7xl mx-auto px-6">
@@ -34,7 +35,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
           >
             <Image decoding="async"
               src={promo.bannerUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2000'}
-              alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+              alt={promo.title || 'Promotion'}
               fill
               className="object-cover transition-transform duration-[2s] group-hover:scale-105"
             />
@@ -99,7 +100,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               >
                 <Image decoding="async"
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1000'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   fill
                   className="object-cover transition-transform duration-1000 group-hover:scale-110"
                 />

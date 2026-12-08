@@ -31,6 +31,7 @@ export default function AutomotivePromoSection({ promotions }: { promotions: IPr
   // --- SINGLE PROMO: THE "PERFORMANCE INJECTOR" BANNER ---
   if (promotions.length === 1) {
     const promo = promotions[0];
+    const idx = 0;
     return (
       <section className="py-24 bg-white dark:bg-[#050505] overflow-hidden border-y border-zinc-200 dark:border-zinc-900 relative">
         {/* Subtle grid background */}
@@ -98,7 +99,7 @@ export default function AutomotivePromoSection({ promotions }: { promotions: IPr
             <div className="flex-1 relative min-h-[400px] lg:min-h-auto overflow-hidden">
               <img
                 src={promo.bannerUrl || 'https://images.unsplash.com/photo-1581244276891-6bc618f3a697'}
-                alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                alt={promo.title || 'Promotion'}
                 className="absolute inset-0 w-full h-full object-cover scale-105 group-hover:scale-100 filter brightness-75 dark:brightness-50 group-hover:brightness-100 transition-all duration-[1.5s] ease-out"
               />
               {/* Technical overlay graphic */}
@@ -161,7 +162,7 @@ export default function AutomotivePromoSection({ promotions }: { promotions: IPr
               >
                 <img
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1530124566582-a618bc2615ad'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   className="absolute inset-0 w-full h-full object-cover filter brightness-[0.6] dark:brightness-[0.4] group-hover:brightness-[0.8] group-hover:scale-110 transition-all duration-[2s] ease-out"
                 />
                 

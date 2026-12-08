@@ -24,6 +24,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
   /* -------------------------------------------------------------------------- */
   if (promotions.length === 1) {
     const promo = promotions[0];
+    const idx = 0;
 
     return (
       <section className="py-24 bg-white dark:bg-[#050505]">
@@ -44,7 +45,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   promo.bannerUrl ||
                   'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?q=80&w=2000'
                 }
-                alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                alt={promo.title || 'Promotion'}
                 className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110"
               />
 
@@ -142,7 +143,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                   item.bannerUrl ||
                   'https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=1000'
                 }
-                alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                alt={item.title || 'Promotion'}
                 className="w-full h-full object-cover grayscale transition-all duration-700 group-hover:grayscale-0 group-hover:scale-110"
               />
 

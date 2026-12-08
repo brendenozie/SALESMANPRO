@@ -64,7 +64,7 @@ export default function HardwarePromoSection({ promotions }: { promotions: IProm
             <div className="flex-1 relative min-h-[400px] lg:min-h-auto overflow-hidden">
               <img
                 src={promo.bannerUrl || 'https://images.unsplash.com/photo-1581244276891-6bc618f3a697'}
-                alt=<EditableElement targetId={`home.promo.secondary.${idx}.title`} componentKey="PromoSection" elementKey={`secondary.${idx}.title`} label={`Promo ${idx + 2} Title`} defaultValue={promo.title}>{promo.title}</EditableElement>
+                alt={promo.title || 'Promotion'}
                 className="w-full h-full object-cover grayscale-[0.5] hover:grayscale-0 transition-all duration-1000"
               />
               {/* Industrial Overlay */}
@@ -95,7 +95,7 @@ export default function HardwarePromoSection({ promotions }: { promotions: IProm
               >
                 <img
                   src={item.bannerUrl || 'https://images.unsplash.com/photo-1530124566582-a618bc2615ad'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   className="absolute inset-0 w-full h-full object-cover grayscale-[0.2] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-1000"
                 />
                 

@@ -88,7 +88,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
                 <div className="h-full w-full relative">
                     <img
                       src={item.bannerUrl || 'https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?q=80&w=800'}
-                      alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                      alt={item.title || 'Promotion'}
                       className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700"
                     />
                     <div className="absolute inset-0 bg-white/90 group-hover:opacity-0 transition-opacity duration-500" />

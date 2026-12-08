@@ -70,7 +70,7 @@ export default function PromoSection({ promotions }: PromotionsSectionProps) {
               <div className="relative h-64 overflow-hidden">
                 <img
                   src={item.bannerUrl  || 'https://www.unsplash.com/'}
-                  alt=<EditableElement targetId={`home.promo.items.${index}.title`} componentKey="PromoSection" elementKey={`items.${index}.title`} label={`Promo ${index + 1} Title`} defaultValue={item.title}>{item.title}</EditableElement>
+                  alt={item.title || 'Promotion'}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black to-transparent opacity-50"></div>
