@@ -53,8 +53,8 @@ const Cart = () => {
             {cart.length === 0 ? (
               <p className="text-center text-gray-500">Your cart is empty.</p>
             ) : (
-              cart.map((item) => (
-                <CartItem key={item.id} item={item} addToCart={addToCart} decreaseQuantity={decreaseQuantity} removeItem={removeFromCart} />
+              cart.map((item, idx) => (
+                <CartItem key={item.cartItemId || `${item.id}-${idx}`} item={item} addToCart={addToCart} decreaseQuantity={decreaseQuantity} removeItem={removeFromCart} />
               ))
             )}
 

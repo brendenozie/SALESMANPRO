@@ -1,163 +1,129 @@
+"use client";
+
+import React, { useEffect, ReactNode } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import { setCookie } from "cookies-next";
 import { motion, AnimatePresence, Variants } from "framer-motion";
-import { useEffect, useState, ReactNode } from "react";
 
-// --- Utility Functions ---
-const storeSignupPath = (rolePath: string) => {
-  setCookie("signup_path", rolePath, { maxAge: 5 * 60 });
-};
-
-const handleSignupNavigation = (role: string) => {
-  storeSignupPath(role);
-  window.location.href = "/register";
-};
-
-// --- Custom Hook for Responsive Breakpoint ---
-const useIsMobile = (breakpoint: number = 640): boolean => {
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = `(max-width: ${breakpoint - 1}px)`;
-    const mediaQueryList = window.matchMedia(mediaQuery);
-
-    const handleResize = (event: MediaQueryListEvent | MediaQueryList) => {
-      setIsMobile(event.matches);
-    };
-
-    handleResize(mediaQueryList);
-    mediaQueryList.addEventListener("change", handleResize as any);
-
-    return () => {
-      mediaQueryList.removeEventListener("change", handleResize as any);
-    };
-  }, [breakpoint]);
-
-  return isMobile;
-};
-
-// --- Modal Animations ---
-const mobileVariants: Variants = {
-  hidden: { y: "100%", opacity: 0 },
-  visible: {
-    y: 0,
-    opacity: 1,
-    transition: { type: "spring", damping: 25, stiffness: 250 },
-  },
-  exit: { y: "100%", opacity: 0 },
-};
-
-const desktopVariants: Variants = {
-  hidden: { scale: 0.94, opacity: 0 },
-  visible: {
-    scale: 1,
-    opacity: 1,
-    transition: { type: "tween", duration: 0.25, ease: "easeOut" },
-  },
-  exit: { scale: 0.97, opacity: 0 },
-};
-
-// --- Modal Component ---
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  subtitle?: string;
   children: ReactNode;
-  showCloseButton?: boolean; // New prop to control close button visibility
+  showCloseButton?: boolean;
+  maxWidthClass?: string;
 }
 
-function Modal({ isOpen, onClose, children,title, showCloseButton = true, }: ModalProps) {
-  // Disable background scroll when modal opens
+const sheetVariants: Variants = {
+  hidden: { opacity: 0, y: 24, scale: 0.98 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { type: "spring", stiffness: 320, damping: 28 },
+  },
+  exit: {
+    opacity: 0,
+    y: 16,
+    scale: 0.98,
+    transition: { duration: 0.16, ease: "easeIn" },
+  },
+};
+
+export default function Modal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  children,
+  showCloseButton = true,
+  maxWidthClass = "sm:max-w-xl",
+}: ModalProps) {
   useEffect(() => {
-      if (isOpen) document.body.style.overflow = "hidden";
-      else document.body.style.overflow = "";
-      return () => { document.body.style.overflow = ""; };
-    }, [isOpen]);
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
-          {/* Background Overlay */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title || "Modal dialog"}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
           />
 
-          {/* Modal Container */}
-         <motion.div
-            // className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-0 sm:p-6 overflow-y-auto"
-            className="
-              fixed inset-0 z-50 
-              shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)]
-              rounded-t-[32px] sm:rounded-[28px]
-              flex flex-col items-start sm:items-center justify-center
-              p-0 sm:p-6 overflow-y-auto
-              max-h-[95vh]
-            "
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 250, damping: 25 }}
+          {/* Modal Sheet */}
+          <motion.div
+            variants={sheetVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-[88vh] flex flex-col bg-white dark:bg-gray-900 rounded-t-3xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-2xl overflow-hidden`}
           >
-            {/* Header Area */}
-            <div className="flex items-start justify-between px-6 sm:px-8 pt-6 pb-2">
-              <div className="flex-1">
-                {title && (
-                  <h2 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                    {title}
-                  </h2>
-                )}
-                
-              </div>
+            {/* Mobile Grab Handle */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+              <span className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-700" />
+            </div>
 
-               {/* ❌ VISIBLE CLOSE BUTTON */}
+            {/* Header */}
+            {(title || showCloseButton) && (
+              <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-4 border-b border-gray-100 dark:border-gray-800 shrink-0">
+                <div className="min-w-0">
+                  {title && (
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white tracking-tight truncate">
+                      {title}
+                    </h2>
+                  )}
+                  {subtitle && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+
                 {showCloseButton && (
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation(); // Stop click from hitting backdrop
-                      onClose();
-                    }}
-                    className="
-                      ml-4 p-2 
-                      bg-gray-100 dark:bg-gray-800 
-                      text-gray-600 dark:text-gray-400 
-                      hover:text-red-600 dark:hover:text-red-400 
-                      hover:bg-red-50 dark:hover:bg-red-900/20
-                      rounded-full transition-all duration-200
-                    "
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close modal"
+                    className="p-2 -mr-1.5 -mt-1 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0"
                   >
-                    <XMarkIcon className="w-6 h-6 stroke-[2.5]" />
+                    <XMarkIcon className="w-5 h-5 stroke-[2.2]" />
                   </button>
                 )}
               </div>
+            )}
 
-            {/* Inner Container */}
-            <div
-              className="
-                w-full
-                sm:w-[90vw]     
-                sm:max-w-[750px] 
-                flex flex-col
-                bg-transparent
-                sm:max-h-full
-              "
-            >
+            {/* Scrollable Content Body */}
+            <div className="flex-1 overflow-y-auto overscroll-contain">
               {children}
+              <div className="h-3 sm:h-0" />
             </div>
-
-            {/* Bottom spacer for mobile safe areas */}
-            <div className="h-6 sm:h-2 w-full shrink-0" />
           </motion.div>
-
-        </>
+        </div>
       )}
     </AnimatePresence>
   );
 }
-
-
-export default Modal;

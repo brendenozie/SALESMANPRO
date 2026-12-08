@@ -32,7 +32,7 @@ const CartItem = ({ item, addToCart, decreaseQuantity, removeItem }) => {
         <div className="flex items-center gap-2 mt-2">
           <MinusIcon
             className="w-5 h-5 text-red-500 cursor-pointer hover:scale-110 transition"
-            onClick={() => decreaseQuantity(item.id)}
+            onClick={() => (item.quantity <= 1 ? removeItem(item) : decreaseQuantity(item))}
             aria-label="Decrease quantity"
           />
           <span className="px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded-md text-gray-800 dark:text-gray-200">
@@ -40,7 +40,7 @@ const CartItem = ({ item, addToCart, decreaseQuantity, removeItem }) => {
           </span>
           <PlusIcon
             className="w-5 h-5 text-green-500 cursor-pointer hover:scale-110 transition"
-            onClick={() => addToCart(item)}
+            onClick={() => addToCart({ ...item, quantity: 1 })}
             aria-label="Increase quantity"
           />
         </div>
@@ -49,7 +49,7 @@ const CartItem = ({ item, addToCart, decreaseQuantity, removeItem }) => {
         <p className="font-bold text-gray-800 dark:text-gray-200">${(item.finalPrice * item.quantity).toFixed(2)}</p>
         <TrashIcon
           className="w-5 h-5 text-gray-400 hover:text-red-600 cursor-pointer mt-1 transition"
-          onClick={() => removeItem(item.id)}
+          onClick={() => removeItem(item)}
           aria-label="Remove item"
         />
       </div>

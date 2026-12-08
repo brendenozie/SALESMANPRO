@@ -355,7 +355,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
           typeof target === "string"
             ? selectedOptions && Object.keys(selectedOptions).length > 0
               ? getLineHash(item) === getLineHash({ id: target, selectedOptions } as CartItem)
-              : item.cartItemId === target || item.variantId === target || item.id === target
+              : item.cartItemId === target || item.variantId === target || item.id === target || getLineHash(item) === target
             : getLineHash(item) === getLineHash(target);
 
         if (!matches) return item;
@@ -390,7 +390,11 @@ export const ContextProvider = ({ children }: ProviderProps) => {
           return prev.filter((item) => getLineHash(item) !== targetHash);
         }
         return prev.filter(
-          (item) => item.cartItemId !== target && item.variantId !== target && item.id !== target
+          (item) =>
+            item.cartItemId !== target &&
+            item.variantId !== target &&
+            item.id !== target &&
+            getLineHash(item) !== target
         );
       }
       const targetHash = getLineHash(target);
@@ -424,7 +428,10 @@ export const ContextProvider = ({ children }: ProviderProps) => {
           );
         }
         return prev.map((item) =>
-          item.cartItemId === target || item.variantId === target || item.id === target
+          item.cartItemId === target ||
+          item.variantId === target ||
+          item.id === target ||
+          getLineHash(item) === target
             ? { ...item, quantity: Math.max(item.quantity - 1, 1) }
             : item
         );

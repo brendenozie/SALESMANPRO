@@ -577,22 +577,27 @@ const CartDrawer = ({ isCartOpen, setIsCartOpen, cart }: any) => {
                 </div>
               ) : (
                 cart.map((item: any, idx: number) => {
-                  const hasSelectedOptions = item.selectedOptions && Object.keys(item.selectedOptions).length > 0;
-                  const itemSignatureId = hasSelectedOptions
-                    ? `${item.id}-${JSON.stringify(item.selectedOptions)}`
-                    : item.id;
+                  const optionSource =
+                    item.selectedAttributes && Object.keys(item.selectedAttributes).length > 0
+                      ? item.selectedAttributes
+                      : item.selectedOptions && typeof item.selectedOptions === "object" && !Array.isArray(item.selectedOptions)
+                      ? item.selectedOptions
+                      : null;
+                  const hasSelectedOptions = Boolean(optionSource && Object.keys(optionSource).length > 0);
+                  const lineKey = item.cartItemId || `${item.id}-${idx}`;
+                  const unitPrice = Number(item.finalPrice ?? item.sellingPrice ?? item.price ?? 0);
 
                   return (
                     <motion.div
-                      key={`${item.id}-${idx}`}
+                      key={lineKey}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       className="flex gap-4 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800/60 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md transition-shadow items-center relative group"
                     >
                       <div className="w-20 h-20 rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 border border-zinc-100 dark:border-zinc-700/50">
                         <img
-                          src={item.images?.[0] || 'https://via.placeholder.com/150'}
-                          alt={item.name}
+                          src={item.images?.[0] || item.image || 'https://via.placeholder.com/150'}
+                          alt={item.name || item.title}
                           className="w-full h-full object-cover mix-blend-multiply dark:mix-blend-normal"
                         />
                       </div>
@@ -602,33 +607,48 @@ const CartDrawer = ({ isCartOpen, setIsCartOpen, cart }: any) => {
                           {item.name || item.title}
                         </h4>
 
-                        {hasSelectedOptions && (
+                        {hasSelectedOptions && optionSource && (
                           <div className="flex flex-wrap gap-1 mt-1">
-                            {Object.entries(item.selectedOptions).map(([key, val]: any) => (
-                              <span key={key} className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
-                                {val}
-                              </span>
-                            ))}
+                            {Object.entries(optionSource).map(([key, val]: any) => {
+                              const label =
+                                typeof val === "object" && val !== null
+                                  ? val.name || val.value || ""
+                                  : String(val ?? "");
+                              if (!label) return null;
+                              return (
+                                <span key={key} className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                                  {key}: {label}
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
 
                         <div className="mt-2 text-sm font-black text-amber-600 dark:text-amber-400">
-                          KSH {item.finalPrice.toLocaleString()}
+                          KSH {unitPrice.toLocaleString()}
                         </div>
                       </div>
 
                       <div className="flex flex-col items-end gap-3 h-full shrink-0">
                         <button
-                          onClick={() => removeFromCart && removeFromCart(itemSignatureId)}
+                          type="button"
+                          onClick={() => removeFromCart && removeFromCart(item)}
                           className="absolute top-4 right-4 text-zinc-300 dark:text-zinc-600 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                          aria-label="Remove item"
                         >
                           <TrashIcon className="w-4 h-4" />
                         </button>
 
                         <div className="flex items-center bg-zinc-50 dark:bg-zinc-950 rounded-full p-1 border border-zinc-200 dark:border-zinc-800 mt-auto">
                           <button
-                            onClick={() => decreaseQuantity(itemSignatureId)}
+                            type="button"
+                            onClick={() =>
+                              item.quantity <= 1
+                                ? removeFromCart && removeFromCart(item)
+                                : decreaseQuantity(item)
+                            }
                             className="p-1 rounded-full text-zinc-500 hover:bg-white dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white shadow-sm transition-colors"
+                            aria-label="Decrease quantity"
                           >
                             <MinusIcon className="w-3 h-3" />
                           </button>
@@ -636,8 +656,10 @@ const CartDrawer = ({ isCartOpen, setIsCartOpen, cart }: any) => {
                             {item.quantity}
                           </span>
                           <button
-                            onClick={() => addToCart(item)}
+                            type="button"
+                            onClick={() => addToCart({ ...item, quantity: 1 })}
                             className="p-1 rounded-full text-zinc-500 hover:bg-white dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white shadow-sm transition-colors"
+                            aria-label="Increase quantity"
                           >
                             <PlusIcon className="w-3 h-3" />
                           </button>
