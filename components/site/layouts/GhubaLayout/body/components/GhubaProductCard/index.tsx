@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
 // Contexts
 import { useStateContext } from '@/contexts/ContextProvider';
@@ -43,6 +44,12 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [bookingName, setBookingName] = useState('');
+  const [bookingPhone, setBookingPhone] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingNotes, setBookingNotes] = useState('');
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [isQuickBuyOpen, setIsQuickBuyOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [isSaved, setIsSaved] = useState(Boolean(product.isSaved));
@@ -116,7 +123,7 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
   const primaryImage = resolvedMedia.primaryImageUrl;
 
-  const canAddToCart = itemType === "ECOMMERCE" || itemType === "AUTO";
+  const canAddToCart = itemType === "ECOMMERCE";
   const hasOptions = canAddToCart && resolved.hasVariants;
 
   const quantity = hasOptions
@@ -127,7 +134,7 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
     e.stopPropagation();
 
     if (!canAddToCart) {
-      router.push(getListingPublicUrl(product));
+      setIsBookingModalOpen(true);
       return;
     }
 
@@ -264,8 +271,8 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
 
   const actionConfig = (() => {
     switch (itemType) {
-      case "PROPERTY": return { icon: <HomeIcon className="w-3.5 h-3.5" />, text: "Details" };
-      case "AUTO": return { icon: <ShoppingBagIcon className="w-3.5 h-3.5" />, text: "Add" };
+      case "PROPERTY": return { icon: <CalendarDaysIcon className="w-3.5 h-3.5" />, text: "Schedule" };
+      case "AUTO": return { icon: <CalendarDaysIcon className="w-3.5 h-3.5" />, text: "Inspect" };
       case "SERVICE": return { icon: <CalendarDaysIcon className="w-3.5 h-3.5" />, text: "Book" };
       case "ECOMMERCE":
       default: return { icon: <ShoppingBagIcon className="w-3.5 h-3.5" />, text: hasOptions ? "Options" : "Add" };
@@ -456,7 +463,16 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
                     <span className="truncate">Quick Buy</span>
                   </button>
                 ) : (
-                  <div />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      router.push(getListingPublicUrl(product));
+                    }}
+                    className="h-8 sm:h-9 px-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 flex items-center justify-center gap-1 rounded-xl font-bold text-[10px] uppercase tracking-wider transition-transform active:scale-95 shadow-sm"
+                  >
+                    <span className="truncate">Details</span>
+                  </button>
                 )}
 
                 {canAddToCart && quantity > 0 && !hasOptions ? (
@@ -594,6 +610,128 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
         source="ghuba_card"
         onClose={() => setIsQuickBuyOpen(false)}
       />
+
+      {/* Card-level Booking / Inspection / Tour Modal */}
+      {mounted && typeof document !== "undefined" && isBookingModalOpen && !canAddToCart && createPortal(
+        <div
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          onClick={() => setIsBookingModalOpen(false)}
+        >
+          <div
+            className="bg-white dark:bg-zinc-900 w-full max-w-md p-6 rounded-3xl shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-lg font-black text-zinc-900 dark:text-white">
+                  {itemType === "PROPERTY" ? "Schedule a Tour" : itemType === "AUTO" ? "Book Inspection" : "Book Service"}
+                </h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-1">{displayTitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBookingModalOpen(false)}
+                className="p-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              className="space-y-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!bookingName.trim() || !bookingPhone.trim() || isSubmittingBooking) return;
+                setIsSubmittingBooking(true);
+                try {
+                  const preferredDate = bookingDate || new Date().toISOString().split("T")[0];
+                  const isService = itemType === "SERVICE";
+                  const endpoint = isService ? "/api/services/bookings" : "/api/admin/showings";
+                  const payload = isService
+                    ? {
+                        companyId: product.companyId || product.company?.id,
+                        marketplaceListingId: product.id,
+                        customerName: bookingName.trim(),
+                        customerPhone: bookingPhone.trim(),
+                        customerEmail: `${bookingPhone.replace(/\D/g, "") || "guest"}@ghuba.shop`,
+                        bookingDate: preferredDate,
+                        startTime: "09:00",
+                        durationMinutes: Number(product.duration) || 60,
+                        basePrice: Number(product.finalPrice || product.sellingPrice || product.price || 0),
+                        totalAmount: Number(product.finalPrice || product.sellingPrice || product.price || 0),
+                        channel: "GHUBA",
+                        notes: bookingNotes.trim(),
+                        idempotencyKey: `ghuba-card-${product.id}-${bookingPhone.replace(/\D/g, "")}-${preferredDate}`,
+                      }
+                    : {
+                        companyId: product.companyId || product.company?.id,
+                        propertyId: product.id,
+                        propertyName: displayTitle,
+                        clientName: bookingName.trim(),
+                        clientPhone: bookingPhone.trim(),
+                        clientEmail: `${bookingPhone.replace(/\D/g, "") || "guest"}@ghuba.shop`,
+                        dateTime: new Date(`${preferredDate}T09:00`).toISOString(),
+                        notes: `Phone: ${bookingPhone.trim()}\nNotes: ${bookingNotes.trim()}`,
+                      };
+                  const res = await fetch(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok || json?.success === false) {
+                    throw new Error(json?.error || json?.message || "Failed to submit booking.");
+                  }
+                  toast.success("Booking submitted! The provider will contact you shortly.");
+                  setIsBookingModalOpen(false);
+                  setBookingNotes("");
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to submit booking.");
+                } finally {
+                  setIsSubmittingBooking(false);
+                }
+              }}
+            >
+              <input
+                required
+                type="text"
+                placeholder="Your Full Name"
+                value={bookingName}
+                onChange={(e) => setBookingName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <input
+                required
+                type="tel"
+                placeholder="Phone (e.g. 0712345678)"
+                value={bookingPhone}
+                onChange={(e) => setBookingPhone(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <input
+                type="date"
+                value={bookingDate}
+                onChange={(e) => setBookingDate(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <textarea
+                rows={2}
+                placeholder="Notes or preferred time (optional)"
+                value={bookingNotes}
+                onChange={(e) => setBookingNotes(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500 resize-none"
+              />
+              <button
+                type="submit"
+                disabled={isSubmittingBooking}
+                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider disabled:opacity-50"
+              >
+                {isSubmittingBooking ? "Submitting..." : "Confirm Booking"}
+              </button>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   );
 }

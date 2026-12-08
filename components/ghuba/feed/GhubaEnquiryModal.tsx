@@ -36,8 +36,57 @@ export const GhubaEnquiryModal: React.FC<GhubaEnquiryModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Record user interest event
-      await fetch("/api/ghuba/feed/analytics", {
+      const itemType = String(item.type || "").toUpperCase();
+      const isServiceBooking = isBooking && itemType === "SERVICE";
+      const endpoint = isServiceBooking
+        ? "/api/services/bookings"
+        : isBooking
+          ? "/api/admin/showings"
+          : "/api/admin/inquiries";
+
+      const bookingDate = date || new Date().toISOString().split("T")[0];
+      const payload = isServiceBooking
+        ? {
+            companyId: item.seller?.id,
+            marketplaceListingId: item.listingId,
+            customerName: name.trim(),
+            customerPhone: phone.trim(),
+            customerEmail: `${phone.replace(/\D/g, "") || "guest"}@ghuba.shop`,
+            bookingDate,
+            startTime: "09:00",
+            durationMinutes: 60,
+            basePrice: Number(item.price || 0),
+            totalAmount: Number(item.price || 0),
+            channel: "GHUBA",
+            notes: notes.trim(),
+            idempotencyKey: `ghuba-reel-${item.listingId}-${phone.replace(/\D/g, "")}-${bookingDate}`,
+          }
+        : {
+            companyId: item.seller?.id,
+            propertyId: item.listingId,
+            propertyName: item.title,
+            clientName: name.trim(),
+            clientPhone: phone.trim(),
+            clientEmail: `${phone.replace(/\D/g, "") || "guest"}@ghuba.shop`,
+            message: notes.trim() || `Interested in ${item.title}`,
+            ...(isBooking && {
+              dateTime: new Date(`${bookingDate}T09:00`).toISOString(),
+              notes: `Phone: ${phone.trim()}\nNotes: ${notes.trim()}`,
+            }),
+          };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.error || json?.message || "Failed to submit request.");
+      }
+
+      // Non-blocking analytics tracking
+      fetch("/api/ghuba/feed/analytics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -45,7 +94,7 @@ export const GhubaEnquiryModal: React.FC<GhubaEnquiryModalProps> = ({
           listingId: item.listingId,
           metadata: { name, phone, date, notes },
         }),
-      });
+      }).catch(() => {});
 
       setIsDone(true);
       toast.success(
@@ -57,8 +106,8 @@ export const GhubaEnquiryModal: React.FC<GhubaEnquiryModalProps> = ({
         setIsDone(false);
         onClose();
       }, 1800);
-    } catch {
-      toast.error("Failed to submit request. Please try again.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to submit request. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

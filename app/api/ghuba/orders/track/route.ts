@@ -117,8 +117,32 @@ export async function GET(req: NextRequest) {
     ];
 
     const subtotal = order.totalPrice || order.totalFinalPrice || 0;
-    const deliveryFee = order.deliveryFee || 200;
+    const deliveryFee = order.deliveryFee ?? 200;
     const grandTotal = order.totalFinalPrice || subtotal + deliveryFee;
+
+    const listingIds = Array.from(
+      new Set(
+        (order.items || [])
+          .map((it: any) => it.marketplaceListingId)
+          .filter((id: any) => typeof id === "string" && isValidObjectId(id))
+      )
+    );
+    const listings = listingIds.length > 0
+      ? await prisma.marketplaceListings.findMany({
+          where: { id: { in: listingIds } },
+          select: { id: true, name: true, images: true, ebooks: true },
+        })
+      : [];
+    const listingMap = new Map(listings.map((l) => [l.id, l]));
+
+    const payStatus = String((order as any).paymentStatus || "").toUpperCase();
+    const ordStatus = String(order.status || "").toUpperCase();
+    const isPaidOrder =
+      payStatus === "PAID" ||
+      payStatus === "COMPLETED" ||
+      ordStatus === "COMPLETED" ||
+      ordStatus === "PAID" ||
+      ordStatus === "PROCESSING";
 
     const maskPhone = (p?: string | null) => {
       if (!p) return "N/A";
@@ -169,14 +193,45 @@ export async function GET(req: NextRequest) {
             currentLocation: isCompleted ? "Delivered at Destination" : "En Route",
           }
         : null,
-      items: (order.items || []).map((it: any) => ({
-        id: it.id,
-        title: it.serviceNotes || `Item #${it.marketplaceListingId?.slice(-6) || "Product"}`,
-        quantity: it.quantity || 1,
-        price: it.price || 0,
-        totalPrice: it.totalPrice || (it.price * it.quantity) || 0,
-        image: "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=600&auto=format&fit=crop&q=80",
-      })),
+      items: (order.items || []).map((it: any) => {
+        const linked = it.marketplaceListingId ? listingMap.get(it.marketplaceListingId) : null;
+        const rawEbooks = Array.isArray(linked?.ebooks) ? (linked!.ebooks as any[]) : [];
+        const rawImages = Array.isArray(linked?.images) ? (linked!.images as any[]) : [];
+        const firstImg =
+          rawImages.length > 0
+            ? typeof rawImages[0] === "string"
+              ? rawImages[0]
+              : rawImages[0]?.url || rawImages[0]?.cdnUrl
+            : null;
+        const digitalFiles = rawEbooks.map((eb: any, idx: number) => {
+          const title =
+            typeof eb === "string"
+              ? eb.split("/").pop()?.split("?")[0] || `File ${idx + 1}`
+              : String(eb?.title || eb?.name || eb?.filename || `Digital File ${idx + 1}`);
+          const format = typeof eb === "object" && eb?.format ? String(eb.format) : undefined;
+          return {
+            title,
+            format,
+            locked: !isPaidOrder,
+            downloadUrl:
+              isPaidOrder && it.marketplaceListingId
+                ? `/api/ghuba/orders/${order.id}/download?listingId=${it.marketplaceListingId}&fileIndex=${idx}`
+                : null,
+          };
+        });
+        return {
+          id: it.id,
+          marketplaceListingId: it.marketplaceListingId || null,
+          title: linked?.name || it.serviceNotes || `Item #${it.marketplaceListingId?.slice(-6) || "Product"}`,
+          quantity: it.quantity || 1,
+          price: it.price || 0,
+          totalPrice: it.totalPrice || (it.price * it.quantity) || 0,
+          image:
+            firstImg ||
+            "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=600&auto=format&fit=crop&q=80",
+          digitalFiles,
+        };
+      }),
       totals: {
         subtotal,
         deliveryFee,

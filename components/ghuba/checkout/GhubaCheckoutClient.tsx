@@ -36,6 +36,7 @@ import {
 import OrderReceiptModal from "@/components/site/OrderReceiptModal";
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import { CheckoutBenefitsPanel, EvaluatedBreakdown } from "@/components/benefits/CheckoutBenefitsPanel";
+import { computeDigitalAwareShipping } from "@/lib/digital/shipping";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
@@ -179,10 +180,15 @@ export default function GhubaCheckoutClient() {
     () => (cart || []).reduce((sum: number, i: any) => sum + (Number(i.finalPrice ?? i.sellingPrice ?? 0) * (i.quantity || 1)), 0),
     [cart]
   );
-  const shippingCost = useMemo(
+  const rawShippingCost = useMemo(
     () => (formData.shippingMethod === "Shop-Pickup" ? 0 : formData.shippingMethod === "Standard" ? 500 : 1000),
     [formData.shippingMethod]
   );
+  const digitalAnalysis = useMemo(
+    () => computeDigitalAwareShipping(cart || [], rawShippingCost),
+    [cart, rawShippingCost]
+  );
+  const shippingCost = digitalAnalysis.effectiveShippingCost;
   const totalBenefitDiscount = useMemo(
     () => (benefitBreakdown ? benefitBreakdown.totalBenefitValue : 0),
     [benefitBreakdown]
@@ -201,8 +207,9 @@ export default function GhubaCheckoutClient() {
       if (!formData.email) errs.email = "Email address is required";
       if (!formData.phone) errs.phone = "Phone number is required";
     }
-    if (currentStep === 1 && !formData.shippingAddress) {
+    if (currentStep === 1 && !digitalAnalysis.isDigitalOnly && !formData.shippingAddress) {
       errs.address = "Please select a valid shipping address";
+    }
     }
     
     setError(errs);

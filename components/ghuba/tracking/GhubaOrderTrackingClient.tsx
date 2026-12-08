@@ -85,6 +85,12 @@ interface OrderData {
     price: number;
     totalPrice: number;
     image: string;
+    digitalFiles?: Array<{
+      title: string;
+      format?: string;
+      locked?: boolean;
+      downloadUrl?: string | null;
+    }>;
   }>;
   totals: {
     subtotal: number;
@@ -620,19 +626,47 @@ export default function GhubaOrderTrackingClient() {
               <h3 className="text-sm font-black uppercase tracking-wider text-zinc-300">Order Items</h3>
               <div className="divide-y divide-zinc-800">
                 {order.items.map((it) => (
-                  <div key={it.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
-                        <Image src={it.image} alt={it.title} fill sizes="48px" className="object-cover" />
+                  <div key={it.id} className="py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
+                          <Image src={it.image} alt={it.title} fill sizes="48px" className="object-cover" />
+                        </div>
+                        <div className="min-w-0">
+                          <h5 className="text-xs font-bold text-white truncate">{it.title}</h5>
+                          <span className="text-[11px] text-zinc-400 font-medium">Qty: {it.quantity}</span>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h5 className="text-xs font-bold text-white truncate">{it.title}</h5>
-                        <span className="text-[11px] text-zinc-400 font-medium">Qty: {it.quantity}</span>
-                      </div>
+                      <span className="text-xs font-black text-white shrink-0">
+                        {order.totals.currency} {it.totalPrice.toLocaleString()}
+                      </span>
                     </div>
-                    <span className="text-xs font-black text-white shrink-0">
-                      {order.totals.currency} {it.totalPrice.toLocaleString()}
-                    </span>
+                    {it.digitalFiles && it.digitalFiles.length > 0 && (
+                      <div className="pl-15 flex flex-wrap gap-2">
+                        {it.digitalFiles.map((file, fIdx) =>
+                          file.downloadUrl ? (
+                            <a
+                              key={fIdx}
+                              href={file.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold transition-colors"
+                            >
+                              <HiArrowDownTray className="h-3.5 w-3.5" />
+                              <span>Download {file.title}</span>
+                            </a>
+                          ) : (
+                            <span
+                              key={fIdx}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-400 text-[11px] font-semibold"
+                            >
+                              <HiClock className="h-3.5 w-3.5" />
+                              <span>{file.title} (unlocks after payment)</span>
+                            </span>
+                          )
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

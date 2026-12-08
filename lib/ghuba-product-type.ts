@@ -548,7 +548,7 @@ export function withCapabilities(listing: any, type?: ProductType): ProductWithC
     productType: resolvedType,
     capabilities: {
       canAddToCart: resolvedType === "ECOMMERCE",
-      canBookSession: resolvedType === "PROPERTY" || resolvedType === "SERVICE",
+      canBookSession: resolvedType === "PROPERTY" || resolvedType === "SERVICE" || resolvedType === "AUTO",
       canInquire: resolvedType === "AUTO" || resolvedType === "PROPERTY" || resolvedType === "SERVICE",
       isPhysicalAsset: resolvedType === "PROPERTY" || resolvedType === "AUTO",
     },

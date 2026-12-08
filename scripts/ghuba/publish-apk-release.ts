@@ -130,8 +130,8 @@ async function main() {
   const sizeBytes = apkBuf.length;
   const sizeMb = `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 
-  const version = "2.2.8";
-  const versionCode = 112;
+  const version = "2.2.9";
+  const versionCode = 113;
   const releaseDate = new Date().toISOString().slice(0, 10);
 
   const s3 = new S3Client({
@@ -182,11 +182,11 @@ async function main() {
     arm64Sha256: sha256,
     universalSha256: sha256,
     releaseNotes: [
+      "Added end-to-end Digital / Downloadable Items support: zero delivery fees at Quick Buy & Checkout and in-app downloads on paid Orders",
+      "Added direct Service Booking, Property Tour & Vehicle Inspection sheets from Product Cards and Reels",
+      "Improved Reels bottom commerce overlay clearance above the floating navigation bar",
       "Added in-place Variant & Quantity Picker sheet when adding multi-variant products to cart from Product Cards and Reels",
-      "Refined Ghuba Reels bottom commerce overlay for a cleaner, low-profile video & product showcase",
       "Full variant & pricing engine across Product Detail, Quick Buy, Cart & Checkout with exact variant SKU, stock caps, and proportional offer pricing",
-      "Improved Cart screen with one-tap item removal and accurate per-variant quantity controls",
-      "Added Store Payments & Disbursements tab in Seller Hub to track all store payments and request Super Admin payouts",
     ],
   };
 
