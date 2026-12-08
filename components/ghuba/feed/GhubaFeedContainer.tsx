@@ -836,10 +836,42 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
           quickBuyItem
             ? {
                 id: quickBuyItem.listingId || quickBuyItem.id,
+                marketplaceListingId: quickBuyItem.listingId || quickBuyItem.id,
                 name: quickBuyItem.title,
+                title: quickBuyItem.title,
                 price: quickBuyItem.price,
-                finalPrice: quickBuyItem.price,
-                sellingPrice: quickBuyItem.originalPrice || quickBuyItem.price,
+                finalPrice: (quickBuyItem as any).finalPrice ?? quickBuyItem.price,
+                sellingPrice:
+                  (quickBuyItem as any).sellingPrice ??
+                  quickBuyItem.originalPrice ??
+                  quickBuyItem.price,
+                discount:
+                  (quickBuyItem as any).discount ??
+                  quickBuyItem.discountPercentage ??
+                  0,
+                isOnOffer:
+                  (quickBuyItem as any).isOnOffer ??
+                  Boolean(
+                    quickBuyItem.originalPrice &&
+                      quickBuyItem.originalPrice > quickBuyItem.price
+                  ),
+                isFlashDeal: (quickBuyItem as any).isFlashDeal ?? false,
+                isDiscounted:
+                  (quickBuyItem as any).isDiscounted ??
+                  Boolean(
+                    quickBuyItem.discountPercentage &&
+                      quickBuyItem.discountPercentage > 0
+                  ),
+                startDealDate: (quickBuyItem as any).startDealDate ?? null,
+                endDealDate: (quickBuyItem as any).endDealDate ?? null,
+                pricingTiers: (quickBuyItem as any).pricingTiers ?? [],
+                option: (quickBuyItem as any).option ?? [],
+                color: (quickBuyItem as any).color ?? [],
+                size: (quickBuyItem as any).size ?? [],
+                weight: (quickBuyItem as any).weight ?? [],
+                material: (quickBuyItem as any).material ?? [],
+                quantity: (quickBuyItem as any).quantity ?? 10,
+                isAvailable: (quickBuyItem as any).isAvailable ?? true,
                 images:
                   (quickBuyItem.media?.images && quickBuyItem.media.images.length > 0)
                     ? quickBuyItem.media.images

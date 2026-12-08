@@ -701,7 +701,7 @@ function CatalogVariantOptionsModal({
           resolved={resolved}
           onSelect={selectAttribute}
           currency="KES"
-          variant="default"
+          variant="auto"
           showMetaBar={true}
         />
 
