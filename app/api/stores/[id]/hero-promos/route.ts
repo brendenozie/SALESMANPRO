@@ -112,9 +112,21 @@ async function getHeroPromos(
   const cfg = (company.website?.publishedConfig || company.website?.draftConfig) as any;
   const home = cfg?.pages?.find((p: any) => p.isHomepage || p.slug === "home");
   const promoSec = home?.sections?.find((s: any) => s.type === "ctaBanner" || s.id?.includes("promo"));
-  const promoSectionDests: any[] = Array.isArray(promoSec?.content?.promotions)
+  const promoSectionList: any[] = Array.isArray(promoSec?.content?.promotions)
     ? promoSec.content.promotions
     : [];
+  const promoOrderMap = new Map<string, number>();
+  const promoDestById = new Map<string, ContentDestination>();
+  promoSectionList.forEach((item: any, idx: number) => {
+    if (item?.id) promoOrderMap.set(item.id, idx);
+    if (item?.id && item?.destination) promoDestById.set(item.id, item.destination);
+  });
+
+  const orderedPromos = [...company.promotions].sort((a: any, b: any) => {
+    const idxA = promoOrderMap.has(a.id) ? promoOrderMap.get(a.id)! : Number.MAX_SAFE_INTEGER;
+    const idxB = promoOrderMap.has(b.id) ? promoOrderMap.get(b.id)! : Number.MAX_SAFE_INTEGER;
+    return idxA - idxB;
+  });
 
   const heroSlides = await Promise.all(
     company.heroSlides.map(async (h: any) => {
@@ -131,9 +143,9 @@ async function getHeroPromos(
   );
 
   const promotions = await Promise.all(
-    company.promotions.map(async (p: any, idx: number) => {
+    orderedPromos.map(async (p: any, idx: number) => {
       const dest: ContentDestination | null =
-        p.destination || promoSectionDests[idx]?.destination || null;
+        p.destination || promoDestById.get(p.id) || promoSectionList[idx]?.destination || null;
       const health = await validateDestinationServer(company.id, dest, {
         category: company.category,
         variant: company.variant,
@@ -268,6 +280,7 @@ async function createHeroOrPromo(
         imageUrl: imageUrl || "",
         ctaText: body.ctaText || "Shop Now",
         ctaLink: resolved.relativePath,
+        destination: destination ? (destination as any) : undefined,
         badgeText: body.badgeText || "Featured",
         price: priceText || null,
         order: count,
@@ -284,6 +297,7 @@ async function createHeroOrPromo(
         description: description || "Limited time offer.",
         ctaText: body.ctaText || "Claim Offer",
         ctaLink: resolved.relativePath,
+        destination: destination ? (destination as any) : undefined,
         bannerUrl: imageUrl || null,
         badgeText: body.badgeText || "Featured",
         price: priceText || null,
@@ -360,6 +374,7 @@ async function updateHeroOrPromo(
         ...(patch.subline !== undefined ? { subline: patch.subline } : {}),
         ...(patch.ctaText !== undefined ? { ctaText: patch.ctaText } : {}),
         ...(resolvedCtaLink !== undefined ? { ctaLink: resolvedCtaLink } : {}),
+        ...(dest !== undefined ? { destination: dest ? (dest as any) : null } : {}),
         ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl } : {}),
         ...(patch.badgeText !== undefined ? { badgeText: patch.badgeText } : {}),
         ...(patch.price !== undefined ? { price: patch.price } : {}),
@@ -382,6 +397,7 @@ async function updateHeroOrPromo(
         ...(patch.description !== undefined ? { description: patch.description } : {}),
         ...(patch.ctaText !== undefined ? { ctaText: patch.ctaText } : {}),
         ...(resolvedCtaLink !== undefined ? { ctaLink: resolvedCtaLink } : {}),
+        ...(dest !== undefined ? { destination: dest ? (dest as any) : null } : {}),
         ...(patch.bannerUrl !== undefined ? { bannerUrl: patch.bannerUrl } : {}),
         ...(patch.badgeText !== undefined ? { badgeText: patch.badgeText } : {}),
         ...(patch.price !== undefined ? { price: patch.price } : {}),
@@ -430,7 +446,94 @@ async function deleteHeroOrPromo(
   return formatResponse(true, { deleted: itemId }, `${kind} deleted`);
 }
 
+async function reorderHeroOrPromos(
+  req: NextRequest,
+  context: { params: { id: string }; user?: any }
+) {
+  const { params } = context;
+  const session = context.user ? null : await getAuthSession();
+  const actor = context.user || session?.user;
+  if (!actor?.id) return formatResponse(false, null, "Unauthorized", 401);
+  if (!isValidObjectId(params.id)) return formatResponse(false, null, "Invalid store ID", 400);
+
+  const company = await prisma.company.findFirst({
+    where: buildStoreOwnershipWhere(params.id, actor),
+    include: {
+      heroSlides: { orderBy: { order: "asc" } },
+      promotions: true,
+      website: true,
+    },
+  });
+  if (!company) return formatResponse(false, null, "Store not found", 404);
+
+  const body = await req.json();
+  const kind: "HERO" | "PROMO" = body.kind === "PROMO" ? "PROMO" : "HERO";
+  const orderedIds: string[] = Array.isArray(body.orderedIds) ? body.orderedIds : [];
+  if (orderedIds.length === 0) {
+    return formatResponse(false, null, "orderedIds is required", 400);
+  }
+
+  if (kind === "HERO") {
+    await Promise.all(
+      orderedIds.map((id, idx) =>
+        prisma.banner.updateMany({
+          where: { id, companyId: company.id },
+          data: { order: idx },
+        })
+      )
+    );
+    await syncWebsiteAfterMutation(company.id, true, false);
+    return formatResponse(true, { orderedIds }, "Hero slides reordered");
+  } else {
+    const promoMap = new Map(company.promotions.map((p) => [p.id, p]));
+    const reorderedPromos = orderedIds
+      .map((id) => promoMap.get(id))
+      .filter(Boolean) as any[];
+    for (const p of company.promotions) {
+      if (!orderedIds.includes(p.id)) reorderedPromos.push(p);
+    }
+
+    if (company.website) {
+      const applyOrderToConfig = (cfg: any) => {
+        if (!cfg || !Array.isArray(cfg.pages)) return cfg;
+        const nextCfg = JSON.parse(JSON.stringify(cfg));
+        const existingDests = new Map<string, any>();
+        for (const page of nextCfg.pages) {
+          for (const sec of page.sections || []) {
+            if (Array.isArray(sec.content?.promotions)) {
+              for (const pr of sec.content.promotions) {
+                if (pr?.id && pr?.destination) existingDests.set(pr.id, pr.destination);
+              }
+            }
+          }
+        }
+        const hydratedPromos = reorderedPromos.map((p: any) => ({
+          ...p,
+          destination: p.destination || existingDests.get(p.id) || null,
+        }));
+        return syncCompanyToWebsiteConfig(nextCfg, { ...company, promotions: hydratedPromos });
+      };
+
+      await prisma.website.update({
+        where: { id: company.website.id },
+        data: {
+          ...(company.website.draftConfig ? { draftConfig: applyOrderToConfig(company.website.draftConfig) as any } : {}),
+          ...(company.website.publishedConfig ? { publishedConfig: applyOrderToConfig(company.website.publishedConfig) as any } : {}),
+        },
+      });
+    }
+
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId: company.id,
+      slug: company.slug,
+      userId: company.userId,
+    });
+    return formatResponse(true, { orderedIds }, "Promotions reordered");
+  }
+}
+
 export const GET = withApiHandler(getHeroPromos);
 export const POST = withApiHandler(createHeroOrPromo);
 export const PATCH = withApiHandler(updateHeroOrPromo);
+export const PUT = withApiHandler(reorderHeroOrPromos);
 export const DELETE = withApiHandler(deleteHeroOrPromo);

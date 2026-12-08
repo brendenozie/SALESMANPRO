@@ -10,6 +10,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { HeroSlide } from "@/types/typings";
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
 // --------------------------------------------------
 // 1. MOCK UTILITIES (Adapted for Static Layout)
@@ -81,6 +82,7 @@ const IMAGE_HERO_CONTENT = {
 
 const HeroSection = ({ heroSlides, themeSettings } : Props) => {
   const { isEditorMode, isPreviewMode } = useEditableContent();
+  const resolveDestination = useThemeDestination();
   const [editorSlideIndex, setEditorSlideIndex] = useState(0);
   const totalSlides = heroSlides?.length || 1;
   const activeSlideIndex = isEditorMode && !isPreviewMode ? Math.min(editorSlideIndex, totalSlides - 1) : 0;
@@ -93,7 +95,13 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
   const headline = currentHeroSlide.headline || IMAGE_HERO_CONTENT.headline;
   const subline = currentHeroSlide.subline || IMAGE_HERO_CONTENT.subline;
   const ctaText = currentHeroSlide.ctaText || IMAGE_HERO_CONTENT.ctaText;
-  const ctaLink = currentHeroSlide.ctaLink || IMAGE_HERO_CONTENT.ctaLink;
+  const slideDest = currentHeroSlide.destination || currentHeroSlide.stats?.__destination;
+  const rawCtaLink = currentHeroSlide.ctaLink || IMAGE_HERO_CONTENT.ctaLink;
+  const ctaLink = slideDest
+    ? resolveDestination(slideDest, rawCtaLink)
+    : rawCtaLink.startsWith("#")
+      ? rawCtaLink
+      : resolveDestination(null, rawCtaLink);
   
   // Assuming the first slide's imageUrl is the main hero image (used for the wide image on the right)
   const mainImageUrl = currentHeroSlide.imageUrl || IMAGE_HERO_CONTENT.imageUrl;

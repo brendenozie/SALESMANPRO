@@ -20,6 +20,10 @@ import {
   TemplateDefinition,
 } from "@/lib/website-builder/template-registry";
 import {
+  checkThemeDestinationCompatibility,
+  resolveContentDestination,
+} from "@/lib/website-builder/destination-registry";
+import {
   ComputerDesktopIcon,
   DeviceTabletIcon,
   DevicePhoneMobileIcon,
@@ -1118,6 +1122,7 @@ export default function WebsiteBuilderStudio({
   const [revisions, setRevisions] = useState<any[]>(initialRevisions);
   const [templateSearch, setTemplateSearch] = useState("");
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState("all");
+  const [themeCompatWarnings, setThemeCompatWarnings] = useState<string[]>([]);
 
   // Element-level selection, inspector visibility & override state
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
@@ -1201,10 +1206,12 @@ export default function WebsiteBuilderStudio({
     setSelectedElement(null);
     setSelectedTargetId(null);
 
+    const compatWarnings: string[] = [];
+
     updateConfig((prev) => {
       prev.templateKey = tpl.id;
 
-      // Sanitize template-specific component overrides while preserving global store branding
+      // Sanitize template-specific component overrides while preserving global store branding & destinations
       if (prev.componentOverrides) {
         const preserved: Record<string, any> = {};
         for (const [k, v] of Object.entries(prev.componentOverrides)) {
@@ -1216,12 +1223,48 @@ export default function WebsiteBuilderStudio({
             k.includes(".copyrightText") ||
             k.includes(".bio") ||
             k.includes(".contactPhone") ||
-            k.includes(".contactEmail")
+            k.includes(".contactEmail") ||
+            k.endsWith(".destination")
           ) {
             preserved[k] = v;
+            if (k.endsWith(".destination") && v && typeof v === "object") {
+              const check = checkThemeDestinationCompatibility(v as any, tpl.id);
+              if (!check.compatible) compatWarnings.push(...check.warnings);
+            }
           }
         }
         prev.componentOverrides = preserved;
+      }
+
+      // Re-resolve hero & promo destinations for the newly selected template without discarding them
+      for (const page of prev.pages || []) {
+        for (const sec of page.sections || []) {
+          if (!sec?.content) continue;
+          if (Array.isArray(sec.content.slides)) {
+            sec.content.slides = sec.content.slides.map((sl: any) => {
+              if (!sl?.destination) return sl;
+              const check = checkThemeDestinationCompatibility(sl.destination, tpl.id);
+              if (!check.compatible) compatWarnings.push(...check.warnings);
+              const resolved = resolveContentDestination({
+                destination: sl.destination,
+                legacyCtaLink: sl.ctaLink,
+                explicitTemplateId: tpl.id,
+              });
+              return { ...sl, ctaLink: resolved.relativePath, primaryButtonUrl: resolved.relativePath };
+            });
+          }
+          if (sec.content.destination) {
+            const check = checkThemeDestinationCompatibility(sec.content.destination, tpl.id);
+            if (!check.compatible) compatWarnings.push(...check.warnings);
+            const resolved = resolveContentDestination({
+              destination: sec.content.destination,
+              legacyCtaLink: sec.content.buttonUrl || sec.content.ctaLink,
+              explicitTemplateId: tpl.id,
+            });
+            if (sec.content.buttonUrl !== undefined) sec.content.buttonUrl = resolved.relativePath;
+            if (sec.content.ctaLink !== undefined) sec.content.ctaLink = resolved.relativePath;
+          }
+        }
       }
 
       // Blend template default palette and typography
@@ -1270,6 +1313,7 @@ export default function WebsiteBuilderStudio({
 
       return prev;
     });
+    setThemeCompatWarnings(Array.from(new Set(compatWarnings)));
     toast.success(`Active template switched to ${tpl.name}!`);
   };
 
@@ -2162,6 +2206,29 @@ export default function WebsiteBuilderStudio({
                 <XMarkIcon className="w-4 h-4" />
               </button>
             </div>
+
+            {themeCompatWarnings.length > 0 && (
+              <div className="m-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 space-y-1.5">
+                <div className="font-bold flex items-center justify-between gap-2">
+                  <span>Destination Compatibility Notice</span>
+                  <button
+                    type="button"
+                    onClick={() => setThemeCompatWarnings([])}
+                    className="text-amber-600 hover:text-amber-900 font-bold"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p className="leading-snug">{themeCompatWarnings[0]}</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("sections")}
+                  className="text-[10px] font-bold underline text-amber-900 dark:text-amber-100"
+                >
+                  Inspect Hero / Promo Sections →
+                </button>
+              </div>
+            )}
 
             {/* Sidebar Navigation Tabs */}
             <div className="flex items-center border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-1">
@@ -3124,35 +3191,7 @@ export default function WebsiteBuilderStudio({
                                 >
                                   Apply Template
                                 </button>
-                              ) : el.type === "link" ? (
-                      (() => {
-                        const destTargetId = el.targetId.replace(
-                          /\.(?:ctaLink|primaryButtonUrl|buttonUrl|buttonLink|secondaryButtonUrl|link|url|href)$/i,
-                          ".destination"
-                        );
-                        const currentDest =
-                          destTargetId !== el.targetId
-                            ? config.componentOverrides?.[destTargetId] || null
-                            : null;
-                        return (
-                          <DestinationSelector
-                            compact
-                            label={el.label}
-                            value={currentDest}
-                            legacyUrl={currentVal}
-                            storeId={companyId}
-                            storeSlug={config.storeSlug}
-                            templateId={config.templateKey}
-                            onChange={(dest, resolvedPath) => {
-                              onUpdateOverride(el.targetId, resolvedPath);
-                              if (destTargetId !== el.targetId) {
-                                onUpdateOverride(destTargetId, dest);
-                              }
-                            }}
-                          />
-                        );
-                      })()
-                    ) : (
+                              ) : (
                                 <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
                                   <CheckIcon className="w-3.5 h-3.5" /> Active
                                 </span>

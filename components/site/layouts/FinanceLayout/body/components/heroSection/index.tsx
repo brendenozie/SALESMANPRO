@@ -4,6 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { HeroSlide } from "@/types/typings";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
 
 // --- CLEAN MODERN SYSTEM ICONS ---
 const ArrowRightIcon = ({ className }: { className?: string }) => (
@@ -78,12 +79,14 @@ interface HeroSectionProps {
 }
 
 export default function HeroSection({ heroSlides, themeSettings }: HeroSectionProps) {
+  const resolveDestination = useThemeDestination();
   const activeHeroSlide = heroSlides?.[0];
   
   const headline = activeHeroSlide?.headline || "Strategic Clarity for Complex Challenges";
   const subline = activeHeroSlide?.subline || "We bridge the gap between intricate legal requirements and ambitious financial goals with expert, personalized counsel.";
   const ctaText = activeHeroSlide?.ctaText || "Schedule Consultation";
-  const ctaLink = activeHeroSlide?.ctaLink || "/contact";
+  const slideDest = (activeHeroSlide as any)?.destination || (activeHeroSlide?.stats as any)?.__destination;
+  const ctaLink = resolveDestination(slideDest, activeHeroSlide?.ctaLink || "/finance/contact");
   
   const imageUrl = activeHeroSlide?.imageUrl || activeHeroSlide?.productImageUrl || "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1600&q=80";
 

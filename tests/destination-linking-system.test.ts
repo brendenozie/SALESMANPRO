@@ -371,6 +371,26 @@ test("7. validateDestinationClient detects missing IDs, invalid URLs, and legacy
   assert.strictEqual(valid.valid, true);
 });
 
+// 8. Multi-item promo entityIds routing
+test("8. Multi-item entityIds resolves to theme list route with ?ids= query parameter", () => {
+  const multiRes = resolveContentDestination({
+    destination: {
+      type: "PRODUCT",
+      entityType: "PRODUCT",
+      entityId: SAMPLE_ID_1,
+      entityIds: [SAMPLE_ID_1, SAMPLE_ID_2],
+      entityTitle: "2 items selected",
+    },
+    explicitTemplateId: "ecommerce-shoes@v1",
+    tenantSlug: "kicks-ke",
+    host: "localhost:3000",
+  });
+  assert.strictEqual(
+    multiRes.url,
+    `/site/kicks-ke/ecommerceshoes/products?ids=${encodeURIComponent(`${SAMPLE_ID_1},${SAMPLE_ID_2}`)}`
+  );
+});
+
 async function main() {
   console.log("\n=== SalesmanPro Theme-Aware Destination Linking System Tests ===\n");
   for (const t of tests) {

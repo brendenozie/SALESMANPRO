@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
@@ -50,6 +51,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
   `${src}?w=${width}&q=${quality || 75}`;
 
 export default function AutomotivePromoBannerSection() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#F59E0B'; // Safety Amber
 
@@ -147,7 +149,7 @@ export default function AutomotivePromoBannerSection() {
 
               <div className="w-full flex items-end justify-between">
                 {banner.isSpecial ? (
-                  <Link href="/automotiveecommerce/products" className="inline-block">
+                  <Link href={resolveDestination(null, '/automotiveecommerce/products')} className="inline-block">
                     <motion.button 
                       whileHover={{ x: 5 }}
                       className="flex items-center gap-4 px-6 py-4 bg-amber-500 text-zinc-900 text-[10px] font-black uppercase tracking-widest"
@@ -163,7 +165,7 @@ export default function AutomotivePromoBannerSection() {
                             {banner.price}
                         </p>
                     )}
-                    <Link href="/automotiveecommerce/products" className="group/link flex items-center gap-3 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-amber-500 transition-colors">
+                    <Link href={resolveDestination(null, '/automotiveecommerce/products')} className="group/link flex items-center gap-3 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-amber-500 transition-colors">
                         Explore Catalog
                         <ArrowRightIcon className="w-3 h-3 group-hover/link:translate-x-2 transition-transform" />
                     </Link>

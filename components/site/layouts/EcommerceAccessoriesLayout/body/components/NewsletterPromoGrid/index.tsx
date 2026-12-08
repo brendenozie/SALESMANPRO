@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { 
@@ -70,6 +71,7 @@ const promoItems = [
 ];
 
 export default function AutomotivePromoGrid() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#F59E0B';
 
@@ -133,7 +135,7 @@ export default function AutomotivePromoGrid() {
                        <div className="h-px w-12 bg-zinc-600" />
                     </div>
                     
-                    <Link href="/automotiveecommerce/products" className="block pt-6">
+                    <Link href={resolveDestination(null, '/automotiveecommerce/products')} className="block pt-6">
                       <motion.button 
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
@@ -192,7 +194,7 @@ export default function AutomotivePromoGrid() {
                   ) : (
                     <div /> // Spacer
                   )}
-                  <Link href="/automotiveecommerce/products" className="inline-block relative">
+                  <Link href={resolveDestination(null, '/automotiveecommerce/products')} className="inline-block relative">
                     <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500 group-hover:text-[var(--primary-color)] transition-colors">
                       Catalog Access 
                       <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />

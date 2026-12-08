@@ -12,6 +12,7 @@ import {
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useEditor } from '@/contexts/EditorContext';
 import { EditableElement } from '@/components/site/EditableElement';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import Image from 'next/image';
 
 const fadeUp = {
@@ -23,6 +24,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
   const contextStore = useStoreContext();
   const storeFormData = propStoreFormData || contextStore?.storeFormData;
   const { isEditorMode } = useEditor();
+  const resolveDestination = useThemeDestination();
 
   const slides = (storeFormData?.heroSlides && storeFormData.heroSlides.length > 0)
     ? storeFormData.heroSlides
@@ -132,7 +134,12 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
                   type="button"
                   className="group flex items-center gap-3 px-8 py-4 rounded-none font-bold text-sm uppercase tracking-widest text-white transition-all hover:brightness-110 active:scale-95"
                   style={{ backgroundColor: primaryColor }}
-                  onClick={() => { if (typeof window !== 'undefined') window.location.href = activeHeroSlide?.ctaLink || '#'; }}
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      const slideDest = (activeHeroSlide as any)?.destination || (activeHeroSlide?.stats as any)?.__destination;
+                      window.location.href = resolveDestination(slideDest, activeHeroSlide?.ctaLink || '/courses/courses');
+                    }
+                  }}
                 >
                   <span>{activeHeroSlide?.ctaText || "Explore Curriculum"}</span>
                   <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />

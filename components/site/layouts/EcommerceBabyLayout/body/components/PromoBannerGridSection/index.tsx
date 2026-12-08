@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { 
@@ -62,6 +63,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
   `${src}?w=${width}&q=${quality || 75}`;
 
 export default function PromoBannerGridSection() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#FF8FA3';
   const secondaryColor = storeFormData?.themeSettings?.secondaryColor || '#70D6FF';
@@ -162,7 +164,7 @@ export default function PromoBannerGridSection() {
               </div>
 
               {banner.isSpecial ? (
-                <Link href="/babyecommerce/products">
+                <Link href={resolveDestination(null, '/babyecommerce/products')}>
                   <motion.button 
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
@@ -173,7 +175,7 @@ export default function PromoBannerGridSection() {
                   </motion.button>
                 </Link>
               ) : (
-                <Link href="/babyecommerce/products" className="group/link flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                <Link href={resolveDestination(null, '/babyecommerce/products')} className="group/link flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
                     Explore Now
                     <div className="w-8 h-8 rounded-full bg-white dark:bg-zinc-800 flex items-center justify-center shadow-md group-hover/link:translate-x-2 transition-all">
                         <ArrowRightIcon className="w-4 h-4" />

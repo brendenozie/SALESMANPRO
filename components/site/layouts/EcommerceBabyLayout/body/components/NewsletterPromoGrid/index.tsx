@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { 
@@ -68,6 +69,7 @@ const promoItems = [
 ];
 
 export default function NewsletterPromoGrid() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#F472B6';
   const secondaryColor = storeFormData?.themeSettings?.secondaryColor || '#3B82F6';
@@ -114,7 +116,7 @@ export default function NewsletterPromoGrid() {
                   
                   <p className="text-zinc-500 dark:text-zinc-400 font-bold text-lg italic">{item.subtitle}</p>
                   
-                  <Link href="/babyecommerce/products" className="block pt-4">
+                  <Link href={resolveDestination(null, '/babyecommerce/products')} className="block pt-4">
                     <motion.button 
                       whileHover={{ scale: 1.05, boxShadow: `0 20px 40px ${primaryColor}44` }}
                       whileTap={{ scale: 0.95 }}
@@ -148,7 +150,7 @@ export default function NewsletterPromoGrid() {
                     {item.price && (
                       <p className="text-sky-500 dark:text-sky-400 font-black text-3xl">{item.price}</p>
                     )}
-                    <Link href="/babyecommerce/products">
+                    <Link href={resolveDestination(null, '/babyecommerce/products')}>
                       <button className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
                         View Details 
                         <div className="w-8 h-8 rounded-full bg-white dark:bg-zinc-800 flex items-center justify-center shadow-md group-hover:translate-x-2 transition-all">

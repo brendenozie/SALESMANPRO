@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { 
@@ -69,6 +70,7 @@ const promoItems = [
 ];
 
 export default function HardwarePromoGrid() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#F59E0B'; // Safety Amber
 
@@ -114,7 +116,7 @@ export default function HardwarePromoGrid() {
                   
                   <p className="text-zinc-500 dark:text-zinc-400 font-bold text-sm uppercase tracking-widest"><EditableElement targetId="home.promogrid.center.subtitle" label="Promo Grid Center Subtitle" defaultValue={item.subtitle} inline>{item.subtitle}</EditableElement></p>
                   
-                  <Link href="/hardwareecommerce/products" className="block pt-8">
+                  <Link href={resolveDestination(null, '/hardwareecommerce/products')} className="block pt-8">
                     <motion.button 
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
@@ -147,7 +149,7 @@ export default function HardwarePromoGrid() {
                     {item.price && (
                       <p className="text-zinc-900 dark:text-white font-black text-2xl tracking-tighter">{item.price}</p>
                     )}
-                    <Link href="/hardwareecommerce/products" className="inline-block">
+                    <Link href={resolveDestination(null, '/hardwareecommerce/products')} className="inline-block">
                       <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover:text-amber-500 transition-colors">
                         Catalog Access 
                         <ArrowRightIcon className="w-3 h-3 group-hover:translate-x-1 transition-transform" />

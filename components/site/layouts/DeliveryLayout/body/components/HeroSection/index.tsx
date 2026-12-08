@@ -10,6 +10,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { HeroSlide } from "@/types/typings"; // Ensure this import is correct
 import { EditableElement } from "@/components/site/EditableElement";
+import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
 
 // --------------------------------------------------
 // 1. MOCK UTILITIES (Adapted for Static Layout)
@@ -80,6 +81,7 @@ const IMAGE_HERO_CONTENT = {
 };
 
 const HeroSection = ({ heroSlides, themeSettings } : Props) => {
+  const resolveDestination = useThemeDestination();
   // Use the first slide if it exists, otherwise fall back to IMAGE_HERO_CONTENT for text defaults
   const currentHeroSlide: any = heroSlides?.[0] || {}; 
 
@@ -88,7 +90,13 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
   const headline = currentHeroSlide.headline || IMAGE_HERO_CONTENT.headline;
   const subline = currentHeroSlide.subline || IMAGE_HERO_CONTENT.subline;
   const ctaText = currentHeroSlide.ctaText || IMAGE_HERO_CONTENT.ctaText;
-  const ctaLink = currentHeroSlide.ctaLink || IMAGE_HERO_CONTENT.ctaLink;
+  const slideDest = currentHeroSlide.destination || currentHeroSlide.stats?.__destination;
+  const rawCtaLink = currentHeroSlide.ctaLink || IMAGE_HERO_CONTENT.ctaLink;
+  const ctaLink = slideDest
+    ? resolveDestination(slideDest, rawCtaLink)
+    : rawCtaLink.startsWith("#")
+      ? rawCtaLink
+      : resolveDestination(null, rawCtaLink);
   
   // Assuming the first slide's imageUrl is the main hero image (used for the wide image on the right)
   const mainImageUrl = currentHeroSlide.imageUrl || IMAGE_HERO_CONTENT.imageUrl;

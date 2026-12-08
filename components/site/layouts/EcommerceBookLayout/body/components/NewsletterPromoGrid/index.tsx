@@ -4,6 +4,7 @@ import { EditableElement } from "@/components/site/EditableElement";
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useEditableContent } from '@/contexts/EditableContentContext';
@@ -55,6 +56,7 @@ const promoItems = [
 ];
 
 export default function NewsletterPromoGrid() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const { buildUrl } = useEditableContent();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0D9488';
@@ -137,7 +139,7 @@ export default function NewsletterPromoGrid() {
                         </EditableElement>
                       </h4>
                       
-                      <Link href="/products" className="inline-flex items-center gap-3 font-mono text-[9px] uppercase tracking-[0.2em] text-white/60 group-hover:text-white transition-all">
+                      <Link href={resolveDestination(null, '/products')} className="inline-flex items-center gap-3 font-mono text-[9px] uppercase tracking-[0.2em] text-white/60 group-hover:text-white transition-all">
                         <span>Discover</span>
                         <ArrowRightIcon className="w-4 h-4" />
                       </Link>

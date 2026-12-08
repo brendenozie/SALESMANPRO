@@ -14,6 +14,8 @@ import {
   ArrowTopRightOnSquareIcon,
   SparklesIcon,
   XMarkIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
 } from "@heroicons/react/24/outline";
 import { toast, Toaster } from "react-hot-toast";
 import DestinationSelector from "@/components/website-builder/shared/DestinationSelector";
@@ -210,6 +212,42 @@ export default function PromotionsClient({
     }
   };
 
+  const handleMove = async (kind: "HERO" | "PROMO", index: number, direction: -1 | 1) => {
+    if (!companyId) return;
+    const list = kind === "HERO" ? [...heroSlides] : [...promotions];
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    const [moved] = list.splice(index, 1);
+    list.splice(targetIdx, 0, moved);
+    if (kind === "HERO") setHeroSlides(list);
+    else setPromotions(list);
+    try {
+      const res = await fetch(`/api/stores/${companyId}/hero-promos`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, orderedIds: list.map((x) => x.id) }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) throw new Error(json?.message || "Reorder failed");
+      toast.success("Order updated and synced!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reorder");
+      await loadData();
+    }
+  };
+
+  const getSlotBadge = (kind: "HERO" | "PROMO", idx: number) => {
+    if (kind === "HERO") {
+      return idx === 0
+        ? { label: "Slide 1 · Primary Hero", cls: "bg-indigo-600 text-white" }
+        : { label: `Slide ${idx + 1}`, cls: "bg-slate-700 text-white" };
+    }
+    if (idx === 0) return { label: "Slot 1 · Main Spotlight", cls: "bg-rose-600 text-white" };
+    if (idx === 1) return { label: "Slot 2 · Secondary Banner + Grid #2", cls: "bg-indigo-600 text-white" };
+    if (idx === 2) return { label: "Slot 3 · Grid #3", cls: "bg-emerald-600 text-white" };
+    return { label: `Slot ${idx + 1} · Hidden (>3)`, cls: "bg-amber-600 text-white" };
+  };
+
   const items = activeTab === "HERO" ? heroSlides : promotions;
 
   return (
@@ -289,13 +327,14 @@ export default function PromotionsClient({
           <div className="py-20 text-center text-sm text-slate-500">Loading store banners & promotions...</div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {items.map((item) => {
+            {items.map((item, idx) => {
               const title = activeTab === "HERO" ? item.headline : item.title;
               const desc = activeTab === "HERO" ? item.subline : item.description;
               const img = activeTab === "HERO" ? item.imageUrl : item.bannerUrl;
               const health = item.health;
               const isError = health && !health.valid;
               const isWarn = health && health.valid && health.warnings?.length > 0;
+              const slotBadge = getSlotBadge(activeTab, idx);
 
               return (
                 <div
@@ -311,8 +350,11 @@ export default function PromotionsClient({
                           <PhotoIcon className="w-10 h-10" />
                         </div>
                       )}
+                      <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow ${slotBadge.cls}`}>
+                        {slotBadge.label}
+                      </span>
                       {item.badgeText && (
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/70 text-white text-[10px] font-bold uppercase tracking-wider">
                           {item.badgeText}
                         </span>
                       )}
@@ -364,7 +406,7 @@ export default function PromotionsClient({
                   </div>
 
                   <div className="px-4 py-3 bg-slate-50 dark:bg-zinc-950/60 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => openEditModal(activeTab, item)}
@@ -372,6 +414,24 @@ export default function PromotionsClient({
                       >
                         <PencilSquareIcon className="w-3.5 h-3.5" />
                         {isError ? "Repair / Edit" : "Edit"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMove(activeTab, idx, -1)}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-800 disabled:opacity-30"
+                        title="Move Up"
+                      >
+                        <ArrowUpIcon className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === items.length - 1}
+                        onClick={() => handleMove(activeTab, idx, 1)}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-800 disabled:opacity-30"
+                        title="Move Down"
+                      >
+                        <ArrowDownIcon className="w-3.5 h-3.5" />
                       </button>
                       {health?.resolvedUrl && (
                         <a

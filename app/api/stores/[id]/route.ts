@@ -328,6 +328,7 @@ async function updateCompany(req: Request, context: any) {
                     : rest.stats;
                 return {
                   ...rest,
+                  destination: slideDest ?? null,
                   stats: mergedStats,
                   endsAt: parsedEndsAt,
                 };
@@ -339,9 +340,10 @@ async function updateCompany(req: Request, context: any) {
           ? {
               deleteMany: {},
               create: promotions.map((p) => {
-                const { destination: _dest, ...promoRest } = p as any;
+                const { destination: promoDest, ...promoRest } = p as any;
                 return {
                 ...promoRest,
+                destination: promoDest ?? null,
                 title: promoRest.title || "Untitled",
                 perks: promoRest.perks
                   ? promoRest.perks.map((perk: any) => ({

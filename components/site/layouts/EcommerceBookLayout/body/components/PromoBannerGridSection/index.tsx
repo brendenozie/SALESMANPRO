@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
@@ -37,6 +38,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
   `${src}?w=${width}&q=${quality || 75}`;
 
 export default function PromoBannerGridSection() {
+  const resolveDestination = useThemeDestination();
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0D9488';
 
@@ -117,7 +119,7 @@ export default function PromoBannerGridSection() {
                   </div>
 
                   <Link 
-                    href="/bookecommerce/products" 
+                    href={resolveDestination(null, '/bookecommerce/products')} 
                     className="flex items-center gap-4 text-white group/btn"
                   >
                     <div className="w-12 h-12 rounded-full border border-white/30 flex items-center justify-center group-hover/btn:bg-white group-hover/btn:text-zinc-900 transition-all duration-500">

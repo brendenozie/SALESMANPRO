@@ -1386,8 +1386,20 @@ export function resolveContentDestination(
       return finalize(pathWithCol, { openInNewTab: destination.openInNewTab, matchedRoutePattern: baseList });
     }
 
-    // E. ENTITY DETAIL PAGES (LISTING, PRODUCT, SERVICE, PROPERTY, VEHICLE, MENU_ITEM, EVENT, COURSE, BOOKING, PACKAGE, BLOG, PODCAST, PROJECT, DESTINATION)
+    // E. ENTITY DETAIL PAGES & MULTI-ITEM PROMOS (LISTING, PRODUCT, SERVICE, PROPERTY, VEHICLE, MENU_ITEM, EVENT, COURSE, BOOKING, PACKAGE, BLOG, PODCAST, PROJECT, DESTINATION)
     const entityType = destinationTypeToEntityType(destination.type, destination.entityType);
+
+    if (Array.isArray(destination.entityIds) && destination.entityIds.length > 1) {
+      const cleanIds = destination.entityIds.map((id) => id.trim()).filter(Boolean);
+      if (cleanIds.length > 1) {
+        const multiPath = `${profile.listRoutes.PRODUCT_LIST}?ids=${encodeURIComponent(cleanIds.join(","))}`;
+        return finalize(multiPath, {
+          openInNewTab: destination.openInNewTab,
+          matchedRoutePattern: profile.listRoutes.PRODUCT_LIST,
+        });
+      }
+    }
+
     const entityId = destination.entityId?.trim();
 
     if (!entityId) {

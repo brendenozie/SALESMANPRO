@@ -4,6 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 import {
   ArrowRightIcon,
   SparklesIcon,
@@ -32,6 +33,7 @@ export default function PromoBanners({
   primaryColor = '#F59E0B',
   secondaryColor = '#2563EB',
 }: Props) {
+  const resolveDestination = useThemeDestination();
   const banners: Banner[] = [
     {
       badge: 'All-in-One Boutique',
@@ -144,7 +146,7 @@ export default function PromoBanners({
                       defaultValue={banner.buttonText}
                     >
                       <Link
-                        href={banner.href}
+                        href={resolveDestination(null, banner.href)}
                         className="inline-flex items-center gap-2.5 px-6 py-3 sm:py-3.5 bg-white text-stone-950 font-extrabold text-xs uppercase tracking-widest rounded-2xl shadow-lg hover:bg-stone-100 active:scale-[0.98] transition-all"
                       >
                         <span>{banner.buttonText}</span>

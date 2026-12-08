@@ -11,6 +11,7 @@ import React, {
   useRef,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { checkThemeDestinationCompatibility } from "@/lib/website-builder/destination-registry";
 import {
   StoreForm,
   Handlers,
@@ -2574,12 +2575,53 @@ export default function CreateStoreForm({
         </div>
       );
 
+      const themeCompatBanner = (() => {
+        const warnings: Array<{ source: string; msg: string; targetStep: string }> = [];
+        (form.heroSlides || []).forEach((sl: any, i: number) => {
+          const dest = sl?.destination || sl?.stats?.__destination;
+          if (!dest) return;
+          const res = checkThemeDestinationCompatibility(dest, form.category, form.variant);
+          if (!res.compatible && res.warnings.length > 0) {
+            warnings.push({ source: `Hero Slide ${i + 1}`, msg: res.warnings[0], targetStep: "marketing" });
+          }
+        });
+        (form.promotions || []).forEach((pr: any, i: number) => {
+          if (!pr?.destination) return;
+          const res = checkThemeDestinationCompatibility(pr.destination, form.category, form.variant);
+          if (!res.compatible && res.warnings.length > 0) {
+            warnings.push({ source: `Promotion ${i + 1}`, msg: res.warnings[0], targetStep: "promotions" });
+          }
+        });
+        if (warnings.length === 0) return null;
+        return (
+          <div className="mb-4 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs text-amber-900 dark:text-amber-100 space-y-1.5">
+            <div className="font-bold">
+              Theme Destination Compatibility Notice ({warnings.length})
+            </div>
+            <p className="text-[11px] leading-snug">
+              {warnings[0].source}: {warnings[0].msg}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const idx = allSteps.findIndex((s) => s.key === warnings[0].targetStep);
+                if (idx >= 0) setStepIndex(idx);
+              }}
+              className="text-[11px] font-bold underline text-amber-950 dark:text-amber-200"
+            >
+              Repair in {warnings[0].source.startsWith("Hero") ? "Hero Slides" : "Promotions"} →
+            </button>
+          </div>
+        );
+      })();
+
       if (currentAi) {
         const isButtonDisabled = isAiProcessing || !form.category;
 
         return (
           <div className="space-y-6 animate-fade-in bg-zinc-100 dark:bg-zinc-900">
             {draftRestoredNotice}
+            {themeCompatBanner}
 
             {/* AI Copilot Action Box */}
             <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-all duration-300 relative overflow-hidden backdrop-blur-sm ${currentAi.themeClass}`}>

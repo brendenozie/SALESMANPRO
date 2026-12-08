@@ -519,6 +519,7 @@ async function createCompany(req: Request, context: HandlerContext) {
                     : rest.stats;
                 return {
                   ...rest,
+                  destination: slideDest ?? null,
                   stats: mergedStats,
                   endsAt: parsedEndsAt,
                 };
@@ -528,9 +529,10 @@ async function createCompany(req: Request, context: HandlerContext) {
         promotions: data.promotions
           ? {
               create: data.promotions.map((p) => {
-                const { destination: _dest, ...promoRest } = p as any;
+                const { destination: promoDest, ...promoRest } = p as any;
                 return {
                   ...promoRest,
+                  destination: promoDest ?? null,
                   title: promoRest.title || "Untitled Promotion",
                   startsAt: promoRest.startsAt ? new Date(promoRest.startsAt) : undefined,
                   endsAt: promoRest.endsAt ? new Date(promoRest.endsAt) : undefined,
