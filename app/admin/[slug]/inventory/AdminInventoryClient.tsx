@@ -404,9 +404,10 @@ export default function AdminInventoryClient({
     try {
       if (confirmDeleteState.mode === "SINGLE" && confirmDeleteState.product) {
         const target = confirmDeleteState.product;
-        const res = await fetch(`/api/admin/products/${target.id}`, {
-          method: "DELETE",
-        });
+        const res = await fetch(
+          `/api/admin/products/${encodeURIComponent(target.id)}?companyId=${encodeURIComponent(companyId)}`,
+          { method: "DELETE" }
+        );
         const json = await res.json();
         if (!res.ok || !json.success) {
           throw new Error(json.message || "Failed to delete product");
@@ -420,14 +421,26 @@ export default function AdminInventoryClient({
         toast.success(`Deleted "${target.name}"`);
       } else if (confirmDeleteState.mode === "BULK") {
         const idsToDelete = Array.from(selectedIds);
-        await Promise.all(
-          idsToDelete.map((id) =>
-            fetch(`/api/admin/products/${id}`, { method: "DELETE" })
-          )
+        const results = await Promise.all(
+          idsToDelete.map(async (id) => {
+            const res = await fetch(
+              `/api/admin/products/${encodeURIComponent(id)}?companyId=${encodeURIComponent(companyId)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json().catch(() => ({}));
+            return { id, ok: res.ok && json?.success !== false };
+          })
         );
-        setProductsList((prev) => prev.filter((p) => !selectedIds.has(p.id)));
-        setSelectedIds(new Set());
-        toast.success(`Deleted ${idsToDelete.length} products`);
+        const deletedIds = new Set(results.filter((r) => r.ok).map((r) => r.id));
+        const failedCount = results.length - deletedIds.size;
+        if (deletedIds.size > 0) {
+          setProductsList((prev) => prev.filter((p) => !deletedIds.has(p.id)));
+          setSelectedIds(new Set());
+          toast.success(`Deleted ${deletedIds.size} product(s)`);
+        }
+        if (failedCount > 0) {
+          toast.error(`${failedCount} product(s) could not be deleted`);
+        }
       }
       setConfirmDeleteState(null);
     } catch (err: any) {

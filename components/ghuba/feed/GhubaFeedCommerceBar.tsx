@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 import { HiCheckBadge, HiShoppingBag, HiBolt, HiCalendarDays, HiChatBubbleLeftRight } from "react-icons/hi2";
 import { useStateContext } from "@/contexts/ContextProvider";
 import { GhubaFeedItem } from "@/lib/ghuba-feed-service";
+import { parseProductVariantSchema } from "@/lib/products/variant-engine";
 
 interface GhubaFeedCommerceBarProps {
   item: GhubaFeedItem;
@@ -27,9 +28,20 @@ export const GhubaFeedCommerceBar: React.FC<GhubaFeedCommerceBarProps> = ({
 
   // Consume cart actions from global ContextProvider
   const { addToCart } = useStateContext();
+  const hasVariants = parseProductVariantSchema({
+    option: (item as any).option,
+    color: (item as any).color,
+    size: (item as any).size,
+    weight: (item as any).weight,
+    material: (item as any).material,
+  }).hasVariants;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (hasVariants && onOpenQuickBuy) {
+      onOpenQuickBuy(item);
+      return;
+    }
     setIsAdding(true);
 
     try {
@@ -189,7 +201,7 @@ export const GhubaFeedCommerceBar: React.FC<GhubaFeedCommerceBarProps> = ({
                 }`}
               >
                 <HiShoppingBag className="h-4 w-4" />
-                <span>{isAdding ? "Added ✓" : "Add to Cart"}</span>
+                <span>{isAdding ? "Added ✓" : hasVariants ? "Select Options" : "Add to Cart"}</span>
               </button>
 
               <button

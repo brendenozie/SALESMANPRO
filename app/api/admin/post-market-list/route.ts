@@ -478,17 +478,22 @@ async function handleDelete(
 ) {
   const companyId = context.companyId;
 
-  // Extract ID from query params, body, or params (for non-dynamic route support)
+  // Extract ID from query params, optional JSON body, or route params
   const url = new URL(req.url);
   const queryId = url.searchParams.get("id");
   let bodyId: string | null = null;
-  try {
-    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-    if (!parsed_body.success) return parsed_body.response;
-    const body = parsed_body.data as any;
-    bodyId = body?.id;
-  } catch (e) {
-    // Body might not be provided in DELETE requests
+  if (!queryId) {
+    try {
+      const rawText = await req.text();
+      if (rawText && rawText.trim().length > 0) {
+        const rawJson = JSON.parse(rawText);
+        if (rawJson && typeof rawJson === "object" && "id" in rawJson) {
+          bodyId = String((rawJson as any).id || "");
+        }
+      }
+    } catch {
+      // Body might be absent or non-JSON in DELETE requests
+    }
   }
   const id = queryId || bodyId || context.params?.id;
 

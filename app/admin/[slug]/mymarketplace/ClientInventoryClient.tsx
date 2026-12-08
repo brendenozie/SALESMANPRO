@@ -115,14 +115,17 @@ export default function ClientInventoryClient({
     setIsDeleting(true);
     const toastId = toast.loading("Deleting marketplace listing...");
     try {
-      const res = await fetch(`/api/admin/post-market-list?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/admin/post-market-list?id=${encodeURIComponent(deleteTarget.id)}&companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "DELETE",
+        }
+      );
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || "Failed to delete listing");
       }
-      toast.success("Listing removed from marketplace", { id: toastId });
+      toast.success(data.message || "Listing removed from marketplace", { id: toastId });
       setDeleteTarget(null);
       refreshInventory();
     } catch (err: any) {

@@ -20,6 +20,9 @@ import { FaWhatsapp } from "react-icons/fa";
 import { StoreForm } from "@/types/typings";
 import { useStateContext } from "@/contexts/ContextProvider";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
+import { parseProductVariantSchema } from "@/lib/products/variant-engine";
+import { useProductVariantEngine } from "@/hooks/useProductVariantEngine";
+import { ProductVariantSelector } from "@/components/site/shared/ProductVariantSelector";
 
 const WhatsAppIcon = FaWhatsapp as any;
 
@@ -36,6 +39,7 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [variantModalProduct, setVariantModalProduct] = useState<any | null>(null);
 
   const storeName = pageData.name || "Merchant";
   const rawPhone = pageData.contactPhone || "254706448146";
@@ -68,6 +72,7 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
           isFeatured: !!item.isFeatured || idx < 3,
           isNew: idx < 4,
           inStock: item.isAvailable !== false,
+          rawProduct: item,
         };
       });
     }
@@ -247,6 +252,12 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
         `Hello ${storeName}, I saw "${item.title}" in your catalog preview on Ghuba. Is this available for order?`
       );
       window.open(`https://wa.me/${formattedPhone}?text=${waMsg}`, "_blank");
+      return;
+    }
+
+    const rawProd = item.rawProduct || item;
+    if (parseProductVariantSchema(rawProd).hasVariants) {
+      setVariantModalProduct(rawProd);
       return;
     }
 
@@ -552,7 +563,13 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
                       className="py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 active:scale-95 shadow-sm"
                     >
                       <ShoppingBagIcon className="w-3.5 h-3.5 text-amber-500" />
-                      <span>{addingId === item.id ? "Added ✓" : "Add to Cart"}</span>
+                      <span>
+                        {addingId === item.id
+                          ? "Added ✓"
+                          : parseProductVariantSchema(item.rawProduct || item).hasVariants
+                            ? "Select Options"
+                            : "Add to Cart"}
+                      </span>
                     </button>
 
                     <button
@@ -581,6 +598,149 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
           })}
         </div>
       )}
+
+      {variantModalProduct && (
+        <CatalogVariantOptionsModal
+          product={variantModalProduct}
+          storeName={storeName}
+          storeSlug={pageData.slug}
+          storePhone={formattedPhone}
+          onClose={() => setVariantModalProduct(null)}
+          onAddToCart={(payload) => {
+            if (typeof context?.addToCart === "function") {
+              context.addToCart(payload as any);
+            }
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+function CatalogVariantOptionsModal({
+  product,
+  storeName,
+  storeSlug,
+  storePhone,
+  onClose,
+  onAddToCart,
+}: {
+  product: any;
+  storeName: string;
+  storeSlug?: string;
+  storePhone: string;
+  onClose: () => void;
+  onAddToCart: (payload: any) => void;
+}) {
+  const { resolved, quantity, selectAttribute, setQuantity, buildCartPayload } =
+    useProductVariantEngine(product, {
+      isOpen: true,
+      allowMarketplaceSourcing: true,
+    });
+
+  const maxQty = resolved.maxPurchaseQuantity > 0 ? resolved.maxPurchaseQuantity : 99;
+  const title = product.title || product.name || "Product";
+
+  const handleConfirm = () => {
+    if (!resolved.isValidSelection || !resolved.isAvailable) {
+      toast.error(resolved.validationError || "Please select an available option.");
+      return;
+    }
+    const payload = buildCartPayload(quantity);
+    if (!payload) return;
+    onAddToCart({
+      ...payload,
+      seller: {
+        name: storeName,
+        slug: storeSlug,
+        phone: storePhone,
+      },
+    });
+    toast.success(
+      resolved.variantLabel
+        ? `Added "${title}" (${resolved.variantLabel}) to cart!`
+        : `Added "${title}" to cart!`
+    );
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-black text-zinc-900 dark:text-white line-clamp-2">
+              {title}
+            </h3>
+            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1">
+              KES {resolved.pricing.finalUnitPrice.toLocaleString()}
+              {resolved.pricing.hasDiscount && (
+                <span className="ml-2 text-xs text-zinc-400 line-through font-medium">
+                  KES {resolved.pricing.regularUnitPrice.toLocaleString()}
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+            aria-label="Close options"
+          >
+            <XMarkIcon className="w-5 h-5" />
+          </button>
+        </div>
+
+        <ProductVariantSelector
+          resolved={resolved}
+          onSelect={selectAttribute}
+          currency="KES"
+          variant="default"
+          showMetaBar={true}
+        />
+
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Quantity
+          </span>
+          <div className="flex items-center gap-3 bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              disabled={quantity <= 1}
+              className="text-sm font-black px-1.5 disabled:opacity-30"
+            >
+              -
+            </button>
+            <span className="text-sm font-bold min-w-[20px] text-center">{quantity}</span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+              disabled={quantity >= maxQty}
+              className="text-sm font-black px-1.5 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={!resolved.isValidSelection || !resolved.isAvailable}
+          className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 disabled:opacity-40 transition-all"
+        >
+          {resolved.isAvailable
+            ? `Add to Cart • KES ${resolved.pricing.lineFinalTotal.toLocaleString()}`
+            : resolved.validationError || "Out of Stock"}
+        </button>
+      </div>
+    </div>
   );
 }

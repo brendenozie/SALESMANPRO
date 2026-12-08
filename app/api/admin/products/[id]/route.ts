@@ -228,21 +228,61 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Product not found in this company", 404);
     }
 
-    // Clean up or deactivate consumer-facing marketplace listings
-    await prisma.marketplaceListings.deleteMany({
+    // Clean up or deactivate consumer-facing marketplace listings and child records
+    const linkedListings = await prisma.marketplaceListings.findMany({
       where: { productId: id },
+      select: { id: true },
     });
 
-    await prisma.product.delete({
-      where: { id },
-    });
+    for (const listing of linkedListings) {
+      const orderCount = await prisma.orderItem.count({
+        where: { marketplaceListingId: listing.id },
+      });
+      if (orderCount > 0) {
+        await prisma.marketplaceListings.update({
+          where: { id: listing.id },
+          data: { isAvailable: false, status: "INACTIVE", productId: null },
+        });
+      } else {
+        await prisma.marketplaceListings.delete({
+          where: { id: listing.id },
+        });
+      }
+    }
+
+    let archivedInsteadOfDeleted = false;
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.inventoryItem.deleteMany({ where: { productId: id } });
+        await tx.commissionRate.deleteMany({ where: { productId: id } });
+        await tx.product.delete({ where: { id } });
+      });
+    } catch (deleteErr) {
+      console.warn(
+        `[DELETE /api/admin/products/${id}] Hard delete blocked by historical relations; detaching from store:`,
+        deleteErr
+      );
+      archivedInsteadOfDeleted = true;
+      await prisma.inventoryItem.deleteMany({ where: { productId: id } });
+      await prisma.product.update({
+        where: { id },
+        data: { companyId: null },
+      });
+    }
 
     try {
       await cacheDel(`tenant:${companyId}:products:*`);
       await cacheDel(`tenant:${companyId}:admin_products:*`);
     } catch (e) {}
 
-    return formatResponse(true, { deletedId: id }, "Product deleted successfully", 200);
+    return formatResponse(
+      true,
+      { deletedId: id, archived: archivedInsteadOfDeleted },
+      archivedInsteadOfDeleted
+        ? "Product removed from store inventory (historical records preserved)"
+        : "Product deleted successfully",
+      200
+    );
   },
   { requireAuth: true, requireTenant: true },
 );

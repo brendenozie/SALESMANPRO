@@ -475,20 +475,34 @@ export default function StoresPage() {
   const confirmDelete = async () => {
     if (!storeToDelete) return;
     setIsDeleting(true);
+    const targetId = storeToDelete.id;
+    const targetName = storeToDelete.name;
     try {
-      await fetch(`/api/stores/${storeToDelete.id}`, { method: 'DELETE' });
-      await mutate(`/api/stores`);
-      
+      const res = await fetch(`/api/stores/${targetId}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        toast.error(json?.message || `Failed to delete "${targetName}".`);
+        return;
+      }
+
+      await mutate<Store[]>(
+        '/api/stores',
+        (current) => (Array.isArray(current) ? current.filter((s) => s.id !== targetId) : []),
+        { revalidate: true }
+      );
+      toast.success(`"${targetName}" has been deleted.`);
+      setIsDeleteModalOpen(false);
+      setStoreToDelete(null);
+
       // Edge case: If they delete the last item on a page, drop them back a page
       if (paginatedStores.length === 1 && page > 1) {
         handlePageChange(page - 1);
       }
     } catch (err) {
       console.error('Failed to delete store:', err);
+      toast.error('Network error while deleting store.');
     } finally {
       setIsDeleting(false);
-      setIsDeleteModalOpen(false);
-      setStoreToDelete(null);
     }
   };
 

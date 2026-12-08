@@ -166,7 +166,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
       headTeacherProfiles,
     ] = await Promise.all([
       prisma.company.findMany({
-        where: { OR: companyFilters },
+        where: { deletedAt: null, OR: companyFilters },
         orderBy: { createdAt: "asc" },
         include: {
           subscriptionCompanies: storeSubscriptionInclude,
@@ -236,30 +236,30 @@ async function getCompanies(req: Request, context: HandlerContext) {
 
     const companyMap = new Map<string, any>();
     for (const c of ownedCompanies) {
-      if (c && !companyMap.has(c.id)) companyMap.set(c.id, c);
+      if (c && !c.deletedAt && !companyMap.has(c.id)) companyMap.set(c.id, c);
     }
     for (const e of educatorProfiles) {
-      if (e.Company && !companyMap.has(e.Company.id))
+      if (e.Company && !e.Company.deletedAt && !companyMap.has(e.Company.id))
         companyMap.set(e.Company.id, e.Company);
     }
     for (const s of staffProfiles) {
-      if (s.company && !companyMap.has(s.company.id))
+      if (s.company && !s.company.deletedAt && !companyMap.has(s.company.id))
         companyMap.set(s.company.id, s.company);
     }
     for (const st of studentProfiles) {
-      if (st.Company && !companyMap.has(st.Company.id))
+      if (st.Company && !st.Company.deletedAt && !companyMap.has(st.Company.id))
         companyMap.set(st.Company.id, st.Company);
     }
     for (const a of salesAgentProfiles) {
-      if (a.company && !companyMap.has(a.company.id))
+      if (a.company && !a.company.deletedAt && !companyMap.has(a.company.id))
         companyMap.set(a.company.id, a.company);
     }
     for (const d of driverProfiles) {
-      if (d.company && !companyMap.has(d.company.id))
+      if (d.company && !d.company.deletedAt && !companyMap.has(d.company.id))
         companyMap.set(d.company.id, d.company);
     }
     for (const h of headTeacherProfiles) {
-      if (h.Company && !companyMap.has(h.Company.id))
+      if (h.Company && !h.Company.deletedAt && !companyMap.has(h.Company.id))
         companyMap.set(h.Company.id, h.Company);
     }
     const companies = Array.from(companyMap.values());

@@ -664,24 +664,58 @@ async function deleteCompany(
     );
   }
 
-  await prisma.$transaction(async (tx) => {
-    if (companyToDelete.sEOId)
-      await tx.sEO.delete({ where: { id: companyToDelete.sEOId } });
-    if (companyToDelete.analyticsConfigId)
-      await tx.analyticsConfig.delete({
-        where: { id: companyToDelete.analyticsConfigId },
-      });
-    if (companyToDelete.paymentSettingsId)
-      await tx.paymentSettings.delete({
-        where: { id: companyToDelete.paymentSettingsId },
-      });
-    if (companyToDelete.shippingSettingsId)
-      await tx.shippingSettings.delete({
-        where: { id: companyToDelete.shippingSettingsId },
-      });
+  let hardDeleted = false;
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (companyToDelete.sEOId) {
+        await tx.sEO.deleteMany({ where: { id: companyToDelete.sEOId } });
+      }
+      if (companyToDelete.analyticsConfigId) {
+        await tx.analyticsConfig.deleteMany({
+          where: { id: companyToDelete.analyticsConfigId },
+        });
+      }
+      if (companyToDelete.paymentSettingsId) {
+        await tx.paymentSettings.deleteMany({
+          where: { id: companyToDelete.paymentSettingsId },
+        });
+      }
+      if (companyToDelete.shippingSettingsId) {
+        await tx.shippingSettings.deleteMany({
+          where: { id: companyToDelete.shippingSettingsId },
+        });
+      }
 
-    await tx.company.delete({ where: { id: id } });
-  });
+      await tx.company.delete({ where: { id } });
+    });
+    hardDeleted = true;
+  } catch (deleteErr) {
+    console.warn(
+      `[DELETE /api/stores/${id}] Hard delete blocked by relations; falling back to soft-delete:`,
+      deleteErr
+    );
+    const archivedSlug = `${companyToDelete.slug || id}-deleted-${Date.now()}`;
+    await prisma.$transaction(async (tx) => {
+      await tx.storeWebsite.updateMany({
+        where: { companyId: id },
+        data: { status: "DRAFT" },
+      });
+      await tx.marketplaceListing.updateMany({
+        where: { companyId: id },
+        data: { isAvailable: false },
+      });
+      await tx.company.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          showOnGhuba: false,
+          hasWebsite: false,
+          domain: null,
+          slug: archivedSlug,
+        },
+      });
+    });
+  }
 
   // ==========================================
   // REMOVE ALL TRACES ON DELETION
@@ -700,15 +734,21 @@ async function deleteCompany(
 
     revalidateStore(companyToDelete.id);
 
+    await cacheDel("platform:all:companies:v2");
     await cacheDel(`user:${actor.id}:companies`);
     await cacheDel(`user:${actor.id}:companies:v2`);
     if (companyToDelete.userId && companyToDelete.userId !== actor.id) {
+      await cacheDel(`user:${companyToDelete.userId}:companies`);
       await cacheDel(`user:${companyToDelete.userId}:companies:v2`);
     }
     await cacheDel(`company:${id}`);
   } catch {}
 
-  return formatResponse(true, null, "Company deleted successfully");
+  return formatResponse(
+    true,
+    { id, hardDeleted },
+    hardDeleted ? "Company deleted successfully" : "Store archived and removed successfully"
+  );
 }
 
 export const GET = withApiHandler(getCompany);
