@@ -210,11 +210,10 @@ export default function GhubaCheckoutClient() {
     if (currentStep === 1 && !digitalAnalysis.isDigitalOnly && !formData.shippingAddress) {
       errs.address = "Please select a valid shipping address";
     }
-    }
     
     setError(errs);
     return Object.keys(errs).length === 0;
-  }, [currentStep, formData]);
+  }, [currentStep, formData, digitalAnalysis.isDigitalOnly]);
 
   const handleNext = () => {
     if (!validateStep()) return;
