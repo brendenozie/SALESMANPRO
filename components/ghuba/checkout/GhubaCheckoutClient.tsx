@@ -36,7 +36,7 @@ import {
 import OrderReceiptModal from "@/components/site/OrderReceiptModal";
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import { CheckoutBenefitsPanel, EvaluatedBreakdown } from "@/components/benefits/CheckoutBenefitsPanel";
-import { computeDigitalAwareShipping } from "@/lib/digital/shipping";
+import { computeDigitalAwareShipping } from "@/lib/shop/digital-checkout";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
