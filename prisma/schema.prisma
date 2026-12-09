@@ -18647,3 +18647,15 @@ model StoreDraft {
   @@index([userId, updatedAt])
   @@index([userId, companyId])
 }
+
+model StoreTrialPolicyConfig {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  key              String   @unique @default("default")
+  trialEnabled     Boolean  @default(true)
+  defaultTrialDays Int      @default(2)
+  defaultPlanId    String?  @db.ObjectId
+  updatedById      String?  @db.ObjectId
+  updatedByEmail   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
