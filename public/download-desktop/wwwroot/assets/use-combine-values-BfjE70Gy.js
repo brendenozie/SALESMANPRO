@@ -1,1 +1,0 @@
-import{u as n}from"./use-motion-value-BiNHWpbL.js";import{bb as c,d8 as p,ba as f}from"./index-D-R07P8a.js";function l(t,a){const s=n(a()),e=()=>s.set(a());return e(),c(()=>{const r=()=>f.preRender(e,!1,!0),u=t.map(o=>o.on("change",r));return()=>{u.forEach(o=>o()),p(e)}}),s}export{l as u};

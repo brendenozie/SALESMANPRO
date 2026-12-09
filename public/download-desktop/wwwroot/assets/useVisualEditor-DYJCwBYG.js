@@ -1,1 +1,0 @@
-import{d as t}from"./WebsiteBuilderStudio-D1ed2N3P.js";function i(){const e=t();return{isEditorMode:e.isEditorMode,isPreviewMode:e.isPreviewMode,isInteractionMode:e.isInteractionMode,selectedTargetId:e.selectedTargetId,selectedElement:e.selectedElement,buildUrl:e.buildUrl}}export{i as u};
