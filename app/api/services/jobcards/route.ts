@@ -18,6 +18,7 @@ import { generateDocumentNumber } from "@/lib/documents/numbering";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { notifyCustomerJobCardStage } from "@/lib/services/jobCardNotifier";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -152,33 +153,35 @@ export const GET = withApiHandler(
           select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } },
           orderBy: { createdAt: "asc" },
         }),
-        prisma.serviceBooking.findMany({
-          where: { companyId, status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] } },
-          orderBy: { bookingDate: "desc" },
-          take: 100,
-          select: {
-            id: true,
-            bookingReference: true,
-            customerName: true,
-            customerPhone: true,
-            consumerId: true,
-            vertical: true,
-            pricingModel: true,
-            customerPackageId: true,
-            notes: true,
-            totalAmount: true,
-            bookingDate: true,
-            startTime: true,
-            channel: true,
-            status: true,
-            depositPaid: true,
-            depositAmount: true,
-            assignedStaffId: true,
-            marketplaceListingId: true,
-            marketplaceListing: { select: { id: true, name: true } },
-            jobCards: { select: { id: true, jobNumber: true, stage: true } },
-          },
-        }),
+        fetchUnifiedBookingsForCompany(companyId, { limit: 100, excludeInactive: true }).then((rows) =>
+          rows.map((b) => ({
+            id: b.id,
+            source: b.source,
+            bookingReference: b.bookingReference,
+            customerName: b.customerName,
+            customerPhone: b.customerPhone,
+            consumerId: b.consumerId,
+            vertical: b.vertical,
+            pricingModel: b.pricingModel,
+            customerPackageId: b.customerPackageId,
+            notes: b.notes || b.serviceName,
+            totalAmount: b.totalAmount,
+            bookingDate: b.bookingDate,
+            startTime: b.startTime,
+            channel: b.channel,
+            status: b.status,
+            depositPaid: b.depositPaid,
+            depositAmount: b.depositAmount,
+            assignedStaffId: b.assignedStaffId,
+            marketplaceListingId: b.marketplaceListingId,
+            marketplaceListing: b.marketplaceListingId
+              ? { id: b.marketplaceListingId, name: b.marketplaceListingName || b.serviceName }
+              : b.serviceName
+                ? { id: null, name: b.serviceName }
+                : null,
+            jobCards: b.jobCards,
+          })),
+        ),
         // Match /admin/[slug]/services & /store-packages: load all store marketplaceListings and filter PACKAGE/REJECTED/SOLD in JS
         prisma.marketplaceListings.findMany({
           where: {
@@ -574,10 +577,28 @@ export const POST = withApiHandler(
       });
     }
 
+    // Verify bookingId belongs to ServiceBooking if provided; otherwise preserve sourceBookingId in servicePayload
+    let resolvedServiceBookingId: string | null = null;
+    let resolvedServicePayload: Record<string, any> | null = servicePayload ? { ...servicePayload } : null;
+    if (bookingId && /^[0-9a-fA-F]{24}$/.test(bookingId)) {
+      const sbExists = await prisma.serviceBooking.findFirst({
+        where: { id: bookingId, companyId },
+        select: { id: true },
+      });
+      if (sbExists) {
+        resolvedServiceBookingId = sbExists.id;
+      } else {
+        resolvedServicePayload = {
+          ...(resolvedServicePayload || {}),
+          sourceBookingId: bookingId,
+        };
+      }
+    }
+
     const jobCard = await prisma.serviceJobCard.create({
       data: {
         companyId,
-        bookingId: bookingId || null,
+        bookingId: resolvedServiceBookingId,
         orderId: orderId || null,
         consumerId: resolvedConsumerId,
         marketplaceListingId:
@@ -590,7 +611,7 @@ export const POST = withApiHandler(
         stage,
         customerName,
         customerPhone,
-        servicePayload: servicePayload || null,
+        servicePayload: resolvedServicePayload,
         diagnosticFindings: diagnosticFindings || null,
         estimatedReadyDate: estimatedReadyDate ? new Date(estimatedReadyDate) : null,
         beforePhotos: Array.isArray(body.beforePhotos) ? body.beforePhotos : [],

@@ -1024,6 +1024,69 @@ export default function AdminJobCardsPage() {
         </div>
       </div>
 
+      {/* Unconverted Bookings / Appointments Ready for Job Card Intake */}
+      {(() => {
+        const pendingBookings = workspaceMeta.bookingsList.filter(
+          (bk) => !(bk.jobCards || []).some((c: any) => c.stage !== "CANCELLED")
+        );
+        if (pendingBookings.length === 0) return null;
+        return (
+          <div className="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <LinkIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
+                  Bookings &amp; Appointments Ready for Job Card ({pendingBookings.length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIntakePath("BOOKING");
+                  setShowCreate(true);
+                }}
+                className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
+              >
+                View all in Intake →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {pendingBookings.slice(0, 6).map((bk) => (
+                <div
+                  key={bk.id}
+                  className="bg-white dark:bg-gray-900 border border-indigo-200/80 dark:border-indigo-800/50 rounded-lg p-3 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                      {bk.customerName || "Customer"}{" "}
+                      <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
+                        {bk.bookingReference || bk.id.slice(-6)}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                      {bk.marketplaceListing?.name || bk.notes || bk.vertical || "Service"} •{" "}
+                      {bk.bookingDate ? new Date(bk.bookingDate).toLocaleDateString() : "Scheduled"}
+                      {bk.startTime ? ` @ ${bk.startTime}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIntakePath("BOOKING");
+                      handleSelectBooking(bk.id);
+                      setShowCreate(true);
+                    }}
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold"
+                  >
+                    + Job Card
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Queue Tabs & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-3 rounded-xl border border-gray-200 dark:border-gray-800">
         <div className="flex flex-wrap items-center gap-1.5">

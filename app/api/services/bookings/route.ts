@@ -289,28 +289,80 @@ export const PATCH = withApiHandler(
     try {
       let updated: any = null;
       if (status || isRescheduleRequest) {
-        let targetStatus = status;
-        if (!targetStatus) {
-          const current = await prisma.serviceBooking.findFirst({
-            where: { id, companyId },
-            select: { status: true },
-          });
-          if (!current) {
-            return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
-          }
-          targetStatus = current.status;
-        }
-        updated = await transitionServiceBookingStatus({
-          bookingId: id,
-          companyId,
-          toStatus: targetStatus,
-          actorId: context.user?.id || "STAFF",
-          actorRole: context.user?.role || "ADMIN",
-          reason,
-          assignedStaffId,
-          newDate,
-          newStartTime,
+        const currentServiceBooking = await prisma.serviceBooking.findFirst({
+          where: { id, companyId },
+          select: { status: true },
         });
+
+        if (currentServiceBooking) {
+          const targetStatus = status || currentServiceBooking.status;
+          updated = await transitionServiceBookingStatus({
+            bookingId: id,
+            companyId,
+            toStatus: targetStatus,
+            actorId: context.user?.id || "STAFF",
+            actorRole: context.user?.role || "ADMIN",
+            reason,
+            assignedStaffId,
+            newDate,
+            newStartTime,
+          });
+        } else if (status) {
+          // Fallback for Appointment, Booking, and FinanceAppointment records shown in /appointments & /calendar
+          const normStatus = String(status).toUpperCase();
+          const apptStatus =
+            normStatus === "COMPLETED"
+              ? "COMPLETED"
+              : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(normStatus)
+                ? "CANCELLED"
+                : "SCHEDULED";
+
+          const appt = await prisma.appointment.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (appt) {
+            updated = await prisma.appointment.update({
+              where: { id: appt.id },
+              data: { status: apptStatus as any },
+            });
+            return NextResponse.json({ success: true, data: updated }, { status: 200 });
+          }
+
+          const bk = await prisma.booking.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (bk) {
+            const bkStatus =
+              normStatus === "COMPLETED"
+                ? "COMPLETED"
+                : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(normStatus)
+                  ? "CANCELLED"
+                  : "CONFIRMED";
+            updated = await prisma.booking.update({
+              where: { id: bk.id },
+              data: { status: bkStatus as any },
+            });
+            return NextResponse.json({ success: true, data: updated }, { status: 200 });
+          }
+
+          const fa = await prisma.financeAppointment.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (fa) {
+            updated = await prisma.financeAppointment.update({
+              where: { id: fa.id },
+              data: { status: apptStatus as any },
+            });
+            return NextResponse.json({ success: true, data: updated }, { status: 200 });
+          }
+
+          return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+        } else {
+          return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+        }
       }
 
       if (

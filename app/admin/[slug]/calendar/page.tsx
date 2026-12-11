@@ -4,6 +4,9 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
+import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
+
+export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -34,21 +37,7 @@ export default async function AppointmentsPage({ params }: Props) {
   let serviceList: { id: string; name: string; price: number; durationMinutes: number }[] = [];
   try {
     const [bookings, ordersWithItems, staffRows, listingRows] = await Promise.all([
-      prisma.serviceBooking.findMany({
-        where: { companyId },
-        orderBy: { bookingDate: "desc" },
-        take: 100,
-        include: {
-          marketplaceListing: { select: { id: true, name: true, finalPrice: true, sellingPrice: true } },
-          assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
-          jobCards: {
-            where: { stage: { not: "CANCELLED" } },
-            select: { id: true, jobNumber: true, stage: true },
-            orderBy: { createdAt: "desc" },
-            take: 1,
-          },
-        },
-      }).catch(() => []),
+      fetchUnifiedBookingsForCompany(companyId, { limit: 150 }),
       prisma.customerOrder.findMany({
         where: { companyId },
         include: {
@@ -92,30 +81,28 @@ export default async function AppointmentsPage({ params }: Props) {
       durationMinutes: 60,
     }));
 
-    liveServiceBookings = bookings.map((b: any) => ({
+    liveServiceBookings = bookings.map((b) => ({
       id: b.id,
       bookingReference: b.bookingReference || undefined,
-      trackingToken: b.bookingReference ? buildSignedTrackingToken(companyId, b.bookingReference) : undefined,
+      trackingToken:
+        b.source === "SERVICE_BOOKING" && b.bookingReference
+          ? buildSignedTrackingToken(companyId, b.bookingReference)
+          : undefined,
       marketplaceListingId: b.marketplaceListingId || undefined,
-      marketplaceListingName: b.marketplaceListing?.name || undefined,
+      marketplaceListingName: b.marketplaceListingName || undefined,
       consumerId: b.consumerId || undefined,
       assignedStaffId: b.assignedStaffId || undefined,
-      assignedStaffName: b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle || undefined,
+      assignedStaffName: b.assignedStaffName || undefined,
       jobCard: b.jobCards?.[0] || null,
-      service: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
-      date: b.bookingDate.toISOString().split("T")[0],
-      timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
+      service: b.serviceName,
+      date: b.dateStr,
+      timeSlot: b.timeSlot,
       client: {
         name: b.customerName,
-        email: b.customerEmail || "",
+        email: b.customerEmail,
         phone: b.customerPhone,
       },
-      status:
-        b.status === "COMPLETED"
-          ? "Completed"
-          : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)
-            ? "Cancelled"
-            : "Scheduled",
+      status: b.normalizedStatus,
       rawStatus: b.status,
       notes: b.bookingReference ? `Ref: ${b.bookingReference}${b.notes ? ` • ${b.notes}` : ""}` : b.notes || undefined,
     }));

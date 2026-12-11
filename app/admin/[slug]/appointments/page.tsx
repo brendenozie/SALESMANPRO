@@ -9,6 +9,9 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
+import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
+
+export const dynamic = "force-dynamic";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -55,18 +58,8 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.max(12, Math.min(100, parseInt(limit, 10) || 24));
 
-    const [bookings, totalBookingsCount, ordersArray, fetchedServices, fetchedStaff] = await Promise.all([
-      prisma.serviceBooking.findMany({
-        where: { companyId },
-        orderBy: { bookingDate: "desc" },
-        skip: (pageNum - 1) * limitNum,
-        take: limitNum,
-        include: {
-          marketplaceListing: { select: { name: true } },
-          assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
-        },
-      }).catch(() => []),
-      prisma.serviceBooking.count({ where: { companyId } }).catch(() => 0),
+    const [unifiedBookings, ordersArray, fetchedServices, fetchedStaff] = await Promise.all([
+      fetchUnifiedBookingsForCompany(companyId, { limit: limitNum }),
       prisma.customerOrder.findMany({
         where: { companyId },
         orderBy: { createdAt: "desc" },
@@ -94,44 +87,44 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
     servicesListRaw = fetchedServices;
     staffListRaw = fetchedStaff;
 
-    fetchedAppointments = bookings.map((b: any) => {
-      const normalizedStatus: AppointmentItem["status"] =
-        b.status === "COMPLETED"
-          ? "Completed"
-          : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)
-          ? "Cancelled"
-          : "Scheduled";
-      const staffLabel = b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle;
-      return {
-        id: b.id,
-        type: "Appointment",
-        service: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
-        date: b.bookingDate.toISOString().split("T")[0],
-        timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
-        client: {
-          name: b.customerName,
-          email: b.customerEmail || "",
-          phone: b.customerPhone,
-        },
-        status: normalizedStatus,
-        rawStatus: b.status,
-        staffName: staffLabel || "Unassigned",
-        paymentStatus: b.paymentStatus || "PENDING",
-        notes: [
-          b.bookingReference ? `Ref: ${b.bookingReference}` : "",
-          staffLabel ? `Staff: ${staffLabel}` : "",
-          b.notes || "",
-        ]
-          .filter(Boolean)
-          .join(" • ") || undefined,
-      };
-    });
+    const totalBookingsCount = unifiedBookings.length;
+
+    fetchedAppointments = unifiedBookings.map((b) => ({
+      id: b.id,
+      type: "Appointment" as const,
+      service: b.serviceName,
+      date: b.dateStr,
+      timeSlot: b.timeSlot,
+      client: {
+        name: b.customerName,
+        email: b.customerEmail,
+        phone: b.customerPhone,
+      },
+      status: b.normalizedStatus,
+      rawStatus: b.status,
+      staffName: b.assignedStaffName || "Unassigned",
+      paymentStatus: b.paymentStatus || "PENDING",
+      notes: [
+        b.bookingReference ? `Ref: ${b.bookingReference}` : "",
+        b.assignedStaffName ? `Staff: ${b.assignedStaffName}` : "",
+        b.notes || "",
+      ]
+        .filter(Boolean)
+        .join(" • ") || undefined,
+    }));
 
     totalItems = totalBookingsCount + ordersArray.length;
     totalPages = Math.max(1, Math.ceil(totalBookingsCount / limitNum));
 
     fetchedOrderItems = ordersArray
-      .filter((o: any) => o.items?.some((it: any) => it.marketplaceListing?.itemType === "SERVICE"))
+      .filter((o: any) =>
+        o.items?.some(
+          (it: any) =>
+            it.marketplaceListing?.itemType === "SERVICE" ||
+            Boolean(it.date) ||
+            Boolean(it.timeSlot),
+        ),
+      )
       .map((item: any) => ({
         ...item,
         type: "Order",
