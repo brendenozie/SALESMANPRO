@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  UserIcon,
-  EnvelopeIcon,
   ScaleIcon,
   MapPinIcon,
   ChevronDownIcon,
@@ -15,9 +13,11 @@ import {
   PhoneArrowUpRightIcon,
   ClockIcon,
   ArrowRightIcon,
-  CheckCircleIcon,
+  ArrowPathIcon,
+  ShieldCheckIcon,
+  TruckIcon,
+  ExclamationCircleIcon,
 } from "@heroicons/react/24/outline";
-
 import { EditableElement } from "@/contexts/EditableContentContext";
 
 export interface BookingSectionProps {
@@ -26,31 +26,40 @@ export interface BookingSectionProps {
   sectionId?: string;
 }
 
-// Safe router hook — useRouter() throws an invariant if called outside Next.js App Router
-// (e.g. in Node SSR tests). We lazily obtain the router only when navigation is triggered.
+interface QuoteResult {
+  total: number;
+  estimatedDistanceKm: number;
+  estimatedTimeMins: number;
+  currency?: string;
+}
+
 function useSafeRouter() {
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     return useRouter();
   } catch {
-    // Outside App Router context (SSR tests, static rendering) — return a no-op stub
-    return { push: (_url: string) => {} } as ReturnType<typeof useRouter>;
+    return { push: (_url: string) => { } } as ReturnType<typeof useRouter>;
   }
 }
 
-export function BookingSection({ storeFormData, config, sectionId }: BookingSectionProps) {
+export function BookingSection({
+  storeFormData,
+  config,
+  sectionId,
+}: BookingSectionProps) {
   const router = useSafeRouter();
-  const [activeTab, setActiveTab] = useState("quote");
-  const marketplaceListings = storeFormData?.marketplaceListings || [];
-  const sId = sectionId || "booking";
-  const slug = storeFormData?.slug || "";
+  const [activeTab, setActiveTab] = useState<"quote" | "track" | "support">("quote");
 
-  const badgeText = config?.badge || "Global Logistics Hub";
+  const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
+  const slug = storeFormData?.slug || "";
+  const sId = sectionId || "booking";
+
+  const badgeText = config?.badge || "Instant Dispatch & Tracking";
   const titleText = config?.title || "Streamline Your Supply Chain";
   const descriptionText =
     config?.description ||
-    "Get instant access to real-time quotes and tracking. We don't just move freight; we move your business forward with precision.";
-  const buttonText = config?.buttonText || "Get Estimate";
+    "Calculate transparent route estimates, track active consignments in real time, or connect directly with our 24/7 dispatch desk.";
+  const buttonText = config?.buttonText || "Calculate Route Quote";
 
   // Form State
   const [pickupAddress, setPickupAddress] = useState("");
@@ -59,19 +68,44 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
   const [serviceType, setServiceType] = useState("STANDARD");
   const [trackingCode, setTrackingCode] = useState("");
 
+  // Async & Inline Feedback State
   const [loadingQuote, setLoadingQuote] = useState(false);
-  const [quoteResult, setQuoteResult] = useState<any | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
 
   const tabs = [
-    { id: "quote", label: "Request a Quote", icon: <PaperAirplaneIcon className="w-4 h-4" /> },
-    { id: "track", label: "Track Cargo", icon: <MagnifyingGlassIcon className="w-4 h-4" /> },
-    { id: "support", label: "Live Support", icon: <PhoneArrowUpRightIcon className="w-4 h-4" /> },
+    {
+      id: "quote" as const,
+      label: "Instant Quote",
+      shortLabel: "Quote",
+      icon: PaperAirplaneIcon,
+    },
+    {
+      id: "track" as const,
+      label: "Track Cargo",
+      shortLabel: "Track",
+      icon: MagnifyingGlassIcon,
+    },
+    {
+      id: "support" as const,
+      label: "Dispatch Desk",
+      shortLabel: "Support",
+      icon: PhoneArrowUpRightIcon,
+    },
   ];
+
+  const handleFieldChange = (setter: (val: string) => void) => (val: string) => {
+    setter(val);
+    if (quoteResult) setQuoteResult(null);
+    if (quoteError) setQuoteError(null);
+  };
 
   const handleCalculateQuote = async (e: React.FormEvent) => {
     e.preventDefault();
+    setQuoteError(null);
+
     if (!pickupAddress.trim() || !dropoffAddress.trim()) {
-      alert("Please provide both pickup and destination addresses");
+      setQuoteError("Please enter both pickup and destination addresses.");
       return;
     }
 
@@ -82,9 +116,9 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companySlug: slug,
-          pickupAddress,
-          dropoffAddress,
-          weightKg: Number(weightKg) || 1,
+          pickupAddress: pickupAddress.trim(),
+          dropoffAddress: dropoffAddress.trim(),
+          weightKg: Math.max(0.1, Number(weightKg) || 1),
           serviceType,
         }),
       });
@@ -92,11 +126,11 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
       if (res.ok && data.quote) {
         setQuoteResult(data.quote);
       } else {
-        alert(data.error || "Failed to calculate quote");
+        setQuoteError(data.error || "Unable to calculate quote for this route.");
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      alert("Error estimating quote");
+      setQuoteError("Network error while calculating quote. Please try again.");
     } finally {
       setLoadingQuote(false);
     }
@@ -113,8 +147,8 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
 
   const handleProceedToBook = () => {
     const query = new URLSearchParams({
-      pickup: pickupAddress,
-      dropoff: dropoffAddress,
+      pickup: pickupAddress.trim(),
+      dropoff: dropoffAddress.trim(),
       weight: weightKg,
       service: serviceType,
     });
@@ -124,21 +158,57 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
     router.push(targetUrl);
   };
 
-  return (
-    <section id="booking" className="relative min-h-[900px] bg-[#050505] overflow-hidden flex items-center py-20">
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[30%] h-[30%] bg-orange-500/10 rounded-full blur-[100px]" />
-      </div>
+  const bookBaseUrl = slug ? `/site/${slug}/logistics/book` : "/logistics/book";
+  const contactUrl = slug ? `/site/${slug}/contact` : "/contact";
 
-      <div className="container mx-auto px-6 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-          {/* Left Side: Dynamic Copy */}
-          <div className="space-y-8">
-            <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">
-              <span className="w-2 h-2 rounded-full bg-[#f7941d] animate-ping" />
+  return (
+    <section
+      id="booking"
+      className="relative overflow-hidden bg-slate-950 py-16 sm:py-24 lg:py-32"
+    >
+      {/* Architectural Grid & Ambient Brand Lighting */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 -left-24 h-96 w-96 rounded-full blur-3xl opacity-15"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-blue-600/15 blur-3xl"
+      />
+
+      <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 items-center gap-12 sm:gap-16 lg:grid-cols-12 lg:gap-12">
+
+          {/* --- LEFT COLUMN: COMMAND CENTER VALUE PROP --- */}
+          <div className="space-y-6 sm:space-y-8 lg:col-span-5">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 backdrop-blur-md"
+            >
+              <span className="relative flex h-2 w-2">
+                <span
+                  className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                  style={{ backgroundColor: primaryColor }}
+                />
+                <span
+                  className="relative inline-flex h-2 w-2 rounded-full"
+                  style={{ backgroundColor: primaryColor }}
+                />
+              </span>
               <EditableElement
-                targetId="delivery.home.booking.badge"
+                targetId={`delivery.home.${sId}.badge`}
                 componentKey="BookingSection"
                 elementKey="badge"
                 label="Badge Text"
@@ -146,28 +216,36 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
                 inline
               >
                 {(val) => (
-                  <span className="text-[10px] font-black uppercase text-white/80 tracking-[0.2em]">
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-200">
                     {val || badgeText}
                   </span>
                 )}
               </EditableElement>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+            >
               <EditableElement
-                targetId="delivery.home.booking.title"
+                targetId={`delivery.home.${sId}.title`}
                 componentKey="BookingSection"
                 elementKey="title"
                 label="Section Title"
                 defaultValue={titleText}
               >
                 {(val) => (
-                  <h2 className="text-5xl md:text-7xl font-black text-white leading-none uppercase italic">
-                    {val || (
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-[1.08]">
+                    {val ? (
+                      val
+                    ) : (
                       <>
-                        Streamline <br />
-                        <span className="text-[#f7941d] not-italic">Your Supply</span> <br />
-                        Chain
+                        Streamline{" "}
+                        <span style={{ color: primaryColor }}>
+                          Your Supply Chain
+                        </span>
                       </>
                     )}
                   </h2>
@@ -175,9 +253,14 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
               </EditableElement>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} transition={{ delay: 0.2 }}>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.15 }}
+            >
               <EditableElement
-                targetId="delivery.home.booking.description"
+                targetId={`delivery.home.${sId}.description`}
                 componentKey="BookingSection"
                 elementKey="description"
                 label="Narrative Description"
@@ -185,213 +268,379 @@ export function BookingSection({ storeFormData, config, sectionId }: BookingSect
                 defaultValue={descriptionText}
               >
                 {(val) => (
-                  <p className="text-gray-400 max-w-md text-base md:text-lg leading-relaxed font-light">
+                  <p className="text-sm sm:text-base leading-relaxed text-slate-400">
                     {val || descriptionText}
                   </p>
                 )}
               </EditableElement>
             </motion.div>
+
+            {/* Operational SLA Highlights */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.2 }}
+              className="grid grid-cols-1 gap-3.5 pt-2 sm:grid-cols-2 lg:grid-cols-1"
+            >
+              {[
+                {
+                  icon: ClockIcon,
+                  title: "Under 60-Sec Rate Estimates",
+                  desc: "Distance-based pricing with zero hidden surcharges",
+                },
+                {
+                  icon: TruckIcon,
+                  title: "Live GPS Telemetry",
+                  desc: "Milestone notifications from pickup to proof-of-delivery",
+                },
+                {
+                  icon: ShieldCheckIcon,
+                  title: "Goods-in-Transit Protection",
+                  desc: "Verified drivers and insured chain-of-custody",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                >
+                  <div
+                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: `${primaryColor}20`, color: primaryColor }}
+                  >
+                    <item.icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-400 leading-snug">
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </motion.div>
           </div>
 
-          {/* Right Side: Interactive Card */}
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} className="relative">
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-orange-600 rounded-3xl blur opacity-20"></div>
+          {/* --- RIGHT COLUMN: INTERACTIVE DISPATCH WIDGET --- */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            className="relative lg:col-span-7"
+          >
+            {/* Subtle Ambient Border Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-1 rounded-3xl opacity-25 blur-xl"
+              style={{
+                background: `linear-gradient(135deg, ${primaryColor}, #2563eb)`,
+              }}
+            />
 
-            <div className="relative bg-[#111] border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
-              {/* Tab Navigation */}
-              <div className="flex border-b border-white/10">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex-1 py-6 flex flex-col items-center gap-2 transition-all relative ${
-                      activeTab === tab.id ? "text-[#f7941d]" : "text-white/40 hover:text-white"
-                    }`}
-                  >
-                    {tab.icon}
-                    <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
-                    {activeTab === tab.id && (
-                      <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-1 bg-[#f7941d]" />
-                    )}
-                  </button>
-                ))}
+            <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 shadow-2xl backdrop-blur-xl">
+              {/* Segmented Tab Bar */}
+              <div
+                role="tablist"
+                aria-label="Logistics actions"
+                className="grid grid-cols-3 border-b border-white/10 bg-slate-950/60 p-1.5 sm:p-2 gap-1.5"
+              >
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`relative flex items-center justify-center gap-2 rounded-2xl px-3 py-3.5 text-xs font-extrabold uppercase tracking-wider transition-colors ${isActive
+                          ? "text-white"
+                          : "text-slate-400 hover:bg-white/5 hover:text-slate-200"
+                        }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="bookingActiveTabPill"
+                          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                          className="absolute inset-0 rounded-2xl border border-white/15 bg-white/10"
+                        />
+                      )}
+                      <Icon
+                        className="relative z-10 h-4 w-4 shrink-0"
+                        style={isActive ? { color: primaryColor } : undefined}
+                      />
+                      <span className="relative z-10 hidden sm:inline">
+                        {tab.label}
+                      </span>
+                      <span className="relative z-10 sm:hidden">
+                        {tab.shortLabel}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Form Content */}
-              <div className="p-8 md:p-12">
+              {/* Tab Content Panel */}
+              <div className="p-5 sm:p-8 lg:p-10">
                 <AnimatePresence mode="wait">
-                  {/* QUOTE CALCULATOR TAB */}
+                  {/* TAB 1: QUOTE CALCULATOR */}
                   {activeTab === "quote" && (
                     <motion.form
                       key="quote"
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2 }}
                       onSubmit={handleCalculateQuote}
-                      className="space-y-6"
+                      className="space-y-5"
                     >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <InputField
-                          icon={<MapPinIcon className="w-4 h-4" />}
-                          label="Pickup Address"
-                          placeholder="e.g. Nairobi CBD"
+                          icon={<MapPinIcon className="h-4 w-4" />}
+                          label="Pickup Location"
+                          placeholder="e.g. Industrial Area, Nairobi"
                           value={pickupAddress}
-                          onChange={(e) => setPickupAddress(e.target.value)}
+                          onChange={handleFieldChange(setPickupAddress)}
+                          primaryColor={primaryColor}
+                          required
                         />
                         <InputField
-                          icon={<MapPinIcon className="w-4 h-4" />}
-                          label="Destination Address"
+                          icon={<MapPinIcon className="h-4 w-4" />}
+                          label="Destination"
                           placeholder="e.g. Westlands, Delta Corner"
                           value={dropoffAddress}
-                          onChange={(e) => setDropoffAddress(e.target.value)}
+                          onChange={handleFieldChange(setDropoffAddress)}
+                          primaryColor={primaryColor}
+                          required
                         />
                         <InputField
-                          icon={<ScaleIcon className="w-4 h-4" />}
-                          label="Approx Weight (KG)"
+                          icon={<ScaleIcon className="h-4 w-4" />}
+                          label="Cargo Weight (KG)"
                           placeholder="10"
                           type="number"
+                          min="0.1"
+                          step="0.1"
                           value={weightKg}
-                          onChange={(e) => setWeightKg(e.target.value)}
+                          onChange={handleFieldChange(setWeightKg)}
+                          primaryColor={primaryColor}
                         />
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-white/40 tracking-[0.2em]">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                             Service Tier
                           </label>
                           <div className="relative">
                             <select
                               value={serviceType}
-                              onChange={(e) => setServiceType(e.target.value)}
-                              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-4 text-white text-xs font-bold outline-none appearance-none focus:border-[#f7941d]/50"
+                              onChange={(e) =>
+                                handleFieldChange(setServiceType)(e.target.value)
+                              }
+                              className="h-12 w-full appearance-none rounded-xl border border-white/10 bg-slate-950/70 px-4 pr-10 text-xs sm:text-sm font-semibold text-white outline-none transition-colors focus:border-white/30"
                             >
-                              <option value="STANDARD" className="bg-[#111]">Standard Dispatch</option>
-                              <option value="EXPRESS" className="bg-[#111]">Express Courier</option>
-                              <option value="SAME_DAY" className="bg-[#111]">Same-Day Urgent</option>
-                              <option value="COLD_CHAIN" className="bg-[#111]">Cold-Chain Refrig</option>
+                              <option value="STANDARD">Standard Dispatch</option>
+                              <option value="EXPRESS">Express Courier</option>
+                              <option value="SAME_DAY">Same-Day Urgent</option>
+                              <option value="COLD_CHAIN">Cold-Chain Refrigerated</option>
                             </select>
-                            <ChevronDownIcon className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
+                            <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                           </div>
                         </div>
                       </div>
 
-                      {/* Display Quote Results If Available */}
-                      {quoteResult && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="bg-white/5 border border-[#f7941d]/40 rounded-2xl p-5 space-y-3"
+                      {/* Inline Validation / Error Alert */}
+                      {quoteError && (
+                        <div
+                          role="alert"
+                          className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
                         >
-                          <div className="flex justify-between items-center">
+                          <ExclamationCircleIcon className="h-4 w-4 shrink-0 text-rose-400" />
+                          <span>{quoteError}</span>
+                        </div>
+                      )}
+
+                      {/* Calculated Quote Breakdown Card */}
+                      {quoteResult ? (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="space-y-4 rounded-2xl border border-white/15 bg-slate-950/80 p-5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
                             <div>
-                              <p className="text-[10px] font-black uppercase text-white/50 tracking-wider">
-                                Calculated Dispatch Fee
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                Estimated Dispatch Fee
                               </p>
-                              <p className="text-3xl font-black text-[#f7941d] font-mono">
-                                ${quoteResult.total.toFixed(2)}
+                              <p
+                                className="mt-0.5 text-3xl sm:text-4xl font-black tabular-nums"
+                                style={{ color: primaryColor }}
+                              >
+                                {quoteResult.currency || "$"}
+                                {Number(quoteResult.total).toFixed(2)}
                               </p>
                             </div>
-                            <div className="text-right">
-                              <span className="text-[10px] text-slate-400 block">
-                                Distance: ~{quoteResult.estimatedDistanceKm} KM
-                              </span>
-                              <span className="text-[10px] text-slate-400 block">
-                                ETA: ~{quoteResult.estimatedTimeMins} Mins
-                              </span>
+
+                            <div className="flex gap-4 text-right">
+                              <div className="rounded-xl bg-white/5 px-3.5 py-2">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Distance
+                                </span>
+                                <span className="text-sm font-extrabold text-white tabular-nums">
+                                  ~{quoteResult.estimatedDistanceKm} km
+                                </span>
+                              </div>
+                              <div className="rounded-xl bg-white/5 px-3.5 py-2">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Est. Transit
+                                </span>
+                                <span className="text-sm font-extrabold text-white tabular-nums">
+                                  ~{quoteResult.estimatedTimeMins} mins
+                                </span>
+                              </div>
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={handleProceedToBook}
-                            className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase text-xs tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 shadow-xl"
-                          >
-                            Proceed to Book Delivery <ArrowRightIcon className="w-4 h-4" />
-                          </button>
+                          <div className="flex flex-col sm:flex-row gap-3">
+                            <button
+                              type="button"
+                              onClick={handleProceedToBook}
+                              className="flex-1 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 text-xs font-extrabold uppercase tracking-wider text-slate-950 shadow-lg transition-all hover:bg-emerald-400 active:scale-[0.99]"
+                            >
+                              <span>Proceed to Book Delivery</span>
+                              <ArrowRightIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={loadingQuote}
+                              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-bold uppercase tracking-wider text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                            >
+                              <ArrowPathIcon className="h-4 w-4" />
+                              <span>Recalculate</span>
+                            </button>
+                          </div>
                         </motion.div>
-                      )}
-
-                      {!quoteResult && (
+                      ) : (
                         <button
                           type="submit"
                           disabled={loadingQuote}
-                          className="w-full py-5 bg-[#f7941d] hover:bg-white hover:text-black text-white font-black uppercase text-xs tracking-[0.3em] rounded-xl transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                          className="inline-flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                          style={{ backgroundColor: primaryColor }}
                         >
-                          {loadingQuote ? "Calculating Optimal Route..." : buttonText}
-                          <PaperAirplaneIcon className="w-4 h-4" />
+                          <span>
+                            {loadingQuote
+                              ? "Calculating Optimal Route..."
+                              : buttonText}
+                          </span>
+                          <PaperAirplaneIcon className="h-4 w-4" />
                         </button>
                       )}
                     </motion.form>
                   )}
 
-                  {/* TRACK CARGO TAB */}
+                  {/* TAB 2: TRACK CARGO */}
                   {activeTab === "track" && (
                     <motion.form
                       key="track"
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2 }}
                       onSubmit={handleTrackSubmit}
-                      className="py-8 flex flex-col items-center text-center space-y-6"
+                      className="space-y-6 py-2"
                     >
-                      <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center border border-white/10">
-                        <MagnifyingGlassIcon className="w-8 h-8 text-[#f7941d]" />
+                      <div className="flex items-start gap-4">
+                        <div
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
+                          style={{ color: primaryColor }}
+                        >
+                          <MagnifyingGlassIcon className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <h3 className="text-lg sm:text-xl font-black text-white">
+                            Live Consignment Tracking
+                          </h3>
+                          <p className="mt-1 text-xs sm:text-sm text-slate-400 leading-relaxed">
+                            Enter your waybill or consignment ID to view live GPS location, driver status, and delivery milestones.
+                          </p>
+                        </div>
                       </div>
+
                       <div className="space-y-2">
-                        <h3 className="text-white text-xl font-bold">Track Shipment</h3>
-                        <p className="text-white/40 text-xs max-w-[280px]">
-                          Enter your Consignment Tracking ID (e.g. TRK-xxxx) to view live location and timeline.
-                        </p>
-                      </div>
-                      <div className="w-full">
+                        <label
+                          htmlFor="consignment-id"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                        >
+                          Consignment / Tracking ID
+                        </label>
                         <input
+                          id="consignment-id"
                           type="text"
                           value={trackingCode}
                           onChange={(e) => setTrackingCode(e.target.value)}
-                          placeholder="TRK-990-221-X"
-                          className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white text-center font-mono tracking-widest outline-none focus:border-[#f7941d] transition-all text-sm"
+                          placeholder="e.g. TRK-990-221-X"
+                          className="h-13 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 text-sm sm:text-base font-mono font-bold tracking-widest text-white placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-600 outline-none transition-colors focus:border-white/40"
                         />
-                        <button
-                          type="submit"
-                          disabled={!trackingCode.trim()}
-                          className="mt-4 w-full py-4 bg-white text-black font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-[#f7941d] hover:text-white transition-colors disabled:opacity-50"
-                        >
-                          Locate Consignment Now
-                        </button>
                       </div>
+
+                      <button
+                        type="submit"
+                        disabled={!trackingCode.trim()}
+                        className="inline-flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ backgroundColor: primaryColor }}
+                      >
+                        <span>Locate Consignment Now</span>
+                        <ArrowRightIcon className="h-4 w-4" />
+                      </button>
                     </motion.form>
                   )}
 
-                  {/* LIVE SUPPORT TAB */}
+                  {/* TAB 3: LIVE SUPPORT */}
                   {activeTab === "support" && (
                     <motion.div
                       key="support"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="py-8 text-center space-y-6"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-6 py-2"
                     >
-                      <div className="w-20 h-20 bg-orange-600/10 rounded-full flex items-center justify-center border border-orange-500/20 mx-auto">
-                        <PhoneArrowUpRightIcon className="w-8 h-8 text-orange-500" />
-                      </div>
-                      <div>
-                        <h3 className="text-white text-xl font-bold">24/7 Logistics Dispatch Desk</h3>
-                        <p className="text-slate-400 text-xs mt-2 max-w-sm mx-auto">
-                          Our operations dispatch team is available around the clock to support customs, bulk cargo manifests, and fleet re-routing.
-                        </p>
-                      </div>
-                      <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-                        <a
-                          href={slug ? `/site/${slug}/contact` : "/contact"}
-                          className="px-6 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-bold uppercase tracking-wider"
+                      <div className="flex items-start gap-4">
+                        <div
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
+                          style={{ color: primaryColor }}
                         >
-                          Send Inquiry
-                        </a>
-                        <button
-                          onClick={() => {
-                            if (slug) router.push(`/site/${slug}/logistics/book`);
-                          }}
-                          className="px-6 py-3.5 bg-[#f7941d] text-white text-xs font-black uppercase tracking-wider rounded-xl hover:bg-white hover:text-black transition-colors"
+                          <PhoneArrowUpRightIcon className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            Dispatchers Online 24/7
+                          </div>
+                          <h3 className="mt-1.5 text-lg sm:text-xl font-black text-white">
+                            Dedicated Operations Desk
+                          </h3>
+                          <p className="mt-1 text-xs sm:text-sm text-slate-400 leading-relaxed">
+                            Coordinate multi-drop manifests, dedicated commercial trucks, customs documentation, or urgent route diversions.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Link
+                          href={contactUrl}
+                          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-white/10"
                         >
-                          Book Custom Fleet
-                        </button>
+                          <span>Send Dispatch Inquiry</span>
+                        </Link>
+                        <Link
+                          href={bookBaseUrl}
+                          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110"
+                          style={{ backgroundColor: primaryColor }}
+                        >
+                          <span>Book Dedicated Fleet</span>
+                          <ArrowRightIcon className="h-4 w-4" />
+                        </Link>
                       </div>
                     </motion.div>
                   )}
@@ -411,32 +660,48 @@ function InputField({
   placeholder,
   value,
   onChange,
+  primaryColor,
   type = "text",
+  min,
+  step,
+  required,
 }: {
   icon: React.ReactNode;
   label: string;
   placeholder: string;
   value?: string;
-  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onChange?: (value: string) => void;
+  primaryColor: string;
   type?: string;
+  min?: string;
+  step?: string;
+  required?: boolean;
 }) {
   return (
-    <div className="space-y-2 group">
-      <label className="text-[10px] font-black uppercase text-white/40 tracking-[0.2em] group-focus-within:text-[#f7941d] transition-colors">
+    <div className="group space-y-1.5">
+      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 transition-colors group-focus-within:text-white">
         {label}
       </label>
       <div className="relative">
-        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 group-focus-within:text-[#f7941d] transition-colors">
+        <div
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 transition-colors"
+          style={value ? { color: primaryColor } : undefined}
+        >
           {icon}
         </div>
         <input
           type={type}
+          min={min}
+          step={step}
+          required={required}
           value={value}
-          onChange={onChange}
+          onChange={(e) => onChange?.(e.target.value)}
           placeholder={placeholder}
-          className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-4 text-white text-xs placeholder:text-white/15 outline-none focus:border-[#f7941d]/50 transition-colors"
+          className="h-12 w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-4 text-xs sm:text-sm font-medium text-white placeholder:text-slate-600 outline-none transition-colors focus:border-white/30"
         />
       </div>
     </div>
   );
 }
+
+export default BookingSection;

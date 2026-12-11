@@ -1,302 +1,498 @@
 "use client";
-import React from "react";
 
-import { useState } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  MapPinIcon, 
-  ChevronRightIcon, 
-  GlobeAltIcon, 
-  TruckIcon, 
-  MapIcon, 
+import {
+  MapPinIcon,
+  ChevronRightIcon,
+  GlobeAltIcon,
+  TruckIcon,
+  MapIcon,
   SignalIcon,
-  CommandLineIcon
-} from "@heroicons/react/24/solid";
+  ArrowUpRightIcon,
+  ClockIcon,
+} from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
 
-const REGIONS = [
+interface RegionNode {
+  id: string;
+  title: string;
+  stats: string;
+  slaWindow: string;
+  towns: string[];
+}
+
+const REGIONS: RegionNode[] = [
   {
     id: "nairobi",
-    title: "Nairobi Region",
-    towns: ["Nairobi City", "Kitengela", "Athi River", "Ngong", "Ongata Rongai", "Kikuyu", "Limuru", "Kimende", "Juja", "Kiambu"],
-    stats: "15-Min Node Latency"
+    title: "Nairobi Metro",
+    stats: "Same-Day Express",
+    slaWindow: "1–3 Hr Dispatch",
+    towns: [
+      "Nairobi CBD",
+      "Kitengela",
+      "Athi River",
+      "Ngong",
+      "Ongata Rongai",
+      "Kikuyu",
+      "Limuru",
+      "Kimende",
+      "Juja",
+      "Kiambu",
+    ],
   },
   {
     id: "mt-kenya",
     title: "Mount Kenya",
-    towns: ["Thika", "Sagana", "Muranga", "Kerugoya", "Embu", "Chuka", "Nkubu", "Meru", "Isiolo", "Nanyuki", "Nyeri"],
-    stats: "Daily Scheduled Runs"
+    stats: "Daily Scheduled Runs",
+    slaWindow: "Next-Day Morning",
+    towns: [
+      "Thika",
+      "Sagana",
+      "Murang'a",
+      "Kerugoya",
+      "Embu",
+      "Chuka",
+      "Nkubu",
+      "Meru",
+      "Isiolo",
+      "Nanyuki",
+      "Nyeri",
+    ],
   },
   {
     id: "rift-valley",
-    title: "Rift Valley",
-    towns: ["Naivasha", "Gilgil", "Nakuru", "Molo", "Eldama Ravine", "Kabarnet", "Eldoret", "Kitale", "Kapenguria"],
-    stats: "Express Link Hubs"
+    title: "Rift Valley Corridor",
+    stats: "Express Trunk Hubs",
+    slaWindow: "24-Hr Linehaul",
+    towns: [
+      "Naivasha",
+      "Gilgil",
+      "Nakuru",
+      "Molo",
+      "Eldama Ravine",
+      "Kabarnet",
+      "Eldoret",
+      "Kitale",
+      "Kapenguria",
+    ],
   },
   {
     id: "western",
-    title: "Western / Nyanza",
-    towns: ["Kisumu", "Kakamega", "Bungoma", "Busia", "Malaba", "Kericho", "Bomet", "Kisii", "Migori", "Homabay"],
-    stats: "Cross-Border Gateway"
+    title: "Western & Nyanza",
+    stats: "Cross-Border Gateway",
+    slaWindow: "24–36 Hr Transit",
+    towns: [
+      "Kisumu",
+      "Kakamega",
+      "Bungoma",
+      "Busia",
+      "Malaba",
+      "Kericho",
+      "Bomet",
+      "Kisii",
+      "Migori",
+      "Homa Bay",
+    ],
   },
   {
     id: "coast",
     title: "Coast Region",
-    towns: ["Mombasa", "Voi", "Kilifi", "Malindi", "Diani", "Ukunda", "Wundanyi", "Kibwezi"],
-    stats: "Port-to-Door Sync"
+    stats: "Port-to-Door Sync",
+    slaWindow: "Overnight SGR / Road",
+    towns: [
+      "Mombasa",
+      "Voi",
+      "Kilifi",
+      "Malindi",
+      "Diani",
+      "Ukunda",
+      "Wundanyi",
+      "Kibwezi",
+    ],
   },
   {
     id: "east-africa",
-    title: "East Africa",
+    title: "East Africa Regional",
+    stats: "Cross-Border Freight",
+    slaWindow: "48–72 Hr Customs",
     towns: ["Uganda", "Tanzania", "South Sudan", "Rwanda"],
-    stats: "International Logistics"
-  }
+  },
 ];
 
-export function NetworkMap() {
-  const [activeRegion, setActiveRegion] = useState(REGIONS[0]);
+export interface NetworkMapProps {
+  storeFormData?: {
+    name?: string;
+    slug?: string;
+    themeSettings?: {
+      primaryColor?: string;
+    };
+  };
+  config?: {
+    badge?: string;
+    title?: string;
+    quote?: string;
+    fleetId?: string;
+    currentLoad?: string;
+  };
+}
+
+export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
+  const [activeRegionId, setActiveRegionId] = useState<string>(REGIONS[0].id);
+  const activeRegion =
+    REGIONS.find((r) => r.id === activeRegionId) || REGIONS[0];
+
+  const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
+
+  const badgeText = config?.badge || "Active Distribution Network";
+  const titleText = config?.title || "Regional & Cross-Border Coverage";
+  const quoteText =
+    config?.quote ||
+    "From Nairobi's industrial hubs to major ports and East African border corridors, our scheduled fleet keeps every destination within reach.";
+  const fleetIdText = config?.fleetId || "IMV-NET-ALPHA";
+  const currentLoadText = config?.currentLoad || "78%";
 
   return (
-    <section id="network" className="py-24 lg:py-40 bg-white overflow-hidden relative font-sans">
-      {/* Background Architectural Elements */}
-      <div className="absolute inset-0 opacity-[0.03] pointer-events-none" 
-           style={{ backgroundImage: 'radial-gradient(#0f172a 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
-      <div className="absolute -bottom-40 -left-40 w-[600px] h-[600px] bg-orange-500/5 rounded-full blur-[120px] -z-0" />
+    <section
+      id="network"
+      className="relative overflow-hidden bg-slate-50/80 py-16 sm:py-24 lg:py-32"
+    >
+      {/* Subtle Technical Grid & Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.03]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #0f172a 1px, transparent 1px), linear-gradient(to bottom, #0f172a 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 -left-24 -z-10 h-96 w-96 rounded-full blur-3xl opacity-15"
+        style={{ backgroundColor: primaryColor }}
+      />
 
-      <div className="container mx-auto px-6 relative z-10 max-w-7xl">
-        
+      <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         {/* --- HEADER --- */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-20 gap-8">
-          <div className="space-y-6">
-            <motion.div 
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-600"
+        <div className="mb-10 sm:mb-14 lg:mb-16 flex flex-col justify-between gap-6 lg:flex-row lg:items-end lg:gap-12">
+          <div className="max-w-2xl space-y-4">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5"
+              style={{
+                backgroundColor: `${primaryColor}15`,
+                color: primaryColor,
+              }}
             >
-              <SignalIcon className="w-4 h-4 text-orange-500 animate-pulse" />
+              <SignalIcon className="h-4 w-4 animate-pulse" />
               <EditableElement
                 targetId="delivery.home.map.badge"
                 componentKey="NetworkMap"
                 elementKey="badge"
                 label="Badge Text"
-                defaultValue="Neural Distribution Grid"
+                defaultValue={badgeText}
                 type="text"
               >
                 {(val) => (
-                  <span className="text-[10px] font-black uppercase tracking-[0.4em]">
-                    {val || "Neural Distribution Grid"}
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em]">
+                    {val || badgeText}
                   </span>
                 )}
               </EditableElement>
             </motion.div>
+
             <EditableElement
               targetId="delivery.home.map.title"
               componentKey="NetworkMap"
               elementKey="title"
               label="Section Title"
-              defaultValue="Network Coverage"
+              defaultValue={titleText}
               type="text"
             >
               {(val) => (
-                <h2 className="text-6xl md:text-8xl font-black text-slate-950 leading-[0.85] uppercase italic tracking-tighter">
-                  {val || (
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+                  {val ? (
+                    val
+                  ) : (
                     <>
-                      Network <br />
-                      <span className="text-transparent" style={{ WebkitTextStroke: '2px #0f172a' }}>Coverage</span>
+                      Regional &amp; Cross-Border{" "}
+                      <span style={{ color: primaryColor }}>Coverage</span>
                     </>
                   )}
                 </h2>
               )}
             </EditableElement>
           </div>
-          <div className="max-w-md space-y-4 border-l-4 border-orange-500 pl-8">
+
+          <div
+            className="max-w-md border-l-4 pl-4 sm:pl-5"
+            style={{ borderColor: primaryColor }}
+          >
             <EditableElement
               targetId="delivery.home.map.quote"
               componentKey="NetworkMap"
               elementKey="quote"
               label="Map Quote"
-              defaultValue="From the heart of Nairobi to the borders of East Africa, our neural logistics grid ensures your cargo is never out of reach."
+              defaultValue={quoteText}
               type="textarea"
             >
               {(val) => (
-                <p className="text-slate-500 font-medium leading-relaxed italic text-lg">
-                  &quot;{val || "From the heart of Nairobi to the borders of East Africa, our neural logistics grid ensures your cargo is never out of reach."}&quot;
+                <p className="text-sm sm:text-base font-medium leading-relaxed text-slate-600">
+                  {val || quoteText}
                 </p>
               )}
             </EditableElement>
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-12 lg:h-[750px]">
+        {/* --- INTERACTIVE COVERAGE EXPLORER --- */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8 items-stretch">
           
-          {/* --- LEFT: REGION SELECTOR --- */}
-          <div className="lg:col-span-4 flex flex-col gap-4 overflow-y-auto pr-4 custom-scrollbar py-2 h-full">
-            {REGIONS.map((region) => (
-              <button
-                key={region.id}
-                onClick={() => setActiveRegion(region)}
-                className={`group relative flex items-center justify-between p-6 rounded-[2rem] transition-all duration-500 text-left border-2 ${
-                  activeRegion.id === region.id 
-                  ? "bg-white border-orange-500 shadow-[0_20px_40px_-15px_rgba(247,148,29,0.15)] translate-x-2" 
-                  : "bg-slate-50 border-transparent hover:bg-white hover:border-slate-200"
-                }`}
-              >
-                <div className="flex items-center gap-5">
-                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-500 ${
-                    activeRegion.id === region.id 
-                    ? "bg-slate-950 text-white rotate-6" 
-                    : "bg-white text-slate-400 group-hover:text-slate-600 shadow-sm"
-                  }`}>
-                    {region.id === 'east-africa' ? <GlobeAltIcon className="w-6 h-6" /> : <MapIcon className="w-6 h-6" />}
-                  </div>
-                  <div>
-                    <EditableElement
-                      targetId={`delivery.home.map.regions.${region.id}.title`}
-                      componentKey="NetworkMap"
-                      elementKey={`regions.${region.id}.title`}
-                      label={`${region.title} Name`}
-                      defaultValue={region.title}
-                      type="text"
+          {/* --- LEFT: REGION SELECTOR (Horizontal Scroll Chips on Mobile, Stacked Cards on Desktop) --- */}
+          <div
+            role="tablist"
+            aria-label="Delivery coverage regions"
+            className="lg:col-span-4 flex flex-row lg:flex-col gap-3 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0"
+          >
+            {REGIONS.map((region) => {
+              const isSelected = activeRegion.id === region.id;
+              const Icon = region.id === "east-africa" ? GlobeAltIcon : MapIcon;
+
+              return (
+                <button
+                  key={region.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveRegionId(region.id)}
+                  className={`group shrink-0 lg:shrink flex items-center justify-between gap-3.5 rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 ${
+                    isSelected
+                      ? "border-slate-950 bg-slate-950 text-white shadow-lg"
+                      : "border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-colors"
+                      style={
+                        isSelected
+                          ? { backgroundColor: primaryColor, color: "#ffffff" }
+                          : {
+                              backgroundColor: `${primaryColor}15`,
+                              color: primaryColor,
+                            }
+                      }
                     >
-                      {(val) => (
-                        <h4 className={`font-black uppercase italic tracking-tight text-lg ${
-                          activeRegion.id === region.id ? "text-slate-950" : "text-slate-400"
-                        }`}>{val || region.title}</h4>
-                      )}
-                    </EditableElement>
-                    <EditableElement
-                      targetId={`delivery.home.map.regions.${region.id}.stats`}
-                      componentKey="NetworkMap"
-                      elementKey={`regions.${region.id}.stats`}
-                      label={`${region.title} Stats`}
-                      defaultValue={region.stats}
-                      type="text"
-                    >
-                      {(val) => (
-                        <p className={`text-[10px] font-bold uppercase tracking-[0.2em] mt-1 ${
-                           activeRegion.id === region.id ? "text-orange-500" : "text-slate-400"
-                        }`}>{val || region.stats}</p>
-                      )}
-                    </EditableElement>
+                      <Icon className="h-5 w-5" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <EditableElement
+                        targetId={`delivery.home.map.regions.${region.id}.title`}
+                        componentKey="NetworkMap"
+                        elementKey={`regions.${region.id}.title`}
+                        label={`${region.title} Name`}
+                        defaultValue={region.title}
+                        type="text"
+                      >
+                        {(val) => (
+                          <h3
+                            className={`truncate text-sm sm:text-base font-extrabold tracking-tight ${
+                              isSelected ? "text-white" : "text-slate-900"
+                            }`}
+                          >
+                            {val || region.title}
+                          </h3>
+                        )}
+                      </EditableElement>
+
+                      <EditableElement
+                        targetId={`delivery.home.map.regions.${region.id}.stats`}
+                        componentKey="NetworkMap"
+                        elementKey={`regions.${region.id}.stats`}
+                        label={`${region.title} Stats`}
+                        defaultValue={region.stats}
+                        type="text"
+                      >
+                        {(val) => (
+                          <p
+                            className={`mt-0.5 truncate text-[11px] font-bold uppercase tracking-wider ${
+                              isSelected ? "text-slate-300" : "text-slate-500"
+                            }`}
+                          >
+                            {val || region.stats}
+                          </p>
+                        )}
+                      </EditableElement>
+                    </div>
                   </div>
-                </div>
-                <ChevronRightIcon className={`w-5 h-5 transition-all duration-500 ${
-                  activeRegion.id === region.id ? "text-orange-500 opacity-100" : "opacity-0 -translate-x-4"
-                }`} />
-              </button>
-            ))}
+
+                  <ChevronRightIcon
+                    className={`hidden lg:block h-4 w-4 shrink-0 transition-transform duration-200 ${
+                      isSelected
+                        ? "translate-x-0.5 text-white"
+                        : "text-slate-400 group-hover:translate-x-0.5"
+                    }`}
+                  />
+                </button>
+              );
+            })}
           </div>
 
-          {/* --- RIGHT: DATA DISPLAY --- */}
-          <div className="lg:col-span-8 relative">
-            <div className="h-full bg-slate-50 rounded-[3.5rem] border-4 border-white shadow-inner overflow-hidden p-8 lg:p-16 relative">
-              
-              {/* Live Signal Graphic */}
-              <div className="absolute top-12 right-12 flex items-center gap-3">
-                 <div className="flex flex-col items-end">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">System Status</span>
-                    <span className="text-[10px] font-black text-emerald-500 uppercase">Strong / End-to-End Active</span>
-                 </div>
-                 <CommandLineIcon className="text-emerald-500 w-5 h-5 animate-pulse" />
+          {/* --- RIGHT: ACTIVE CORRIDOR HUB DISPLAY --- */}
+          <div className="lg:col-span-8">
+            <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 lg:p-10 shadow-sm">
+              {/* Subtle Route Topology Watermark */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 400 260"
+                className="pointer-events-none absolute -right-10 -bottom-10 h-72 w-96 opacity-[0.04] stroke-slate-950 fill-none"
+              >
+                <path d="M20,180 Q150,40 360,120" strokeWidth="2" strokeDasharray="6 6" />
+                <path d="M60,220 Q220,140 380,210" strokeWidth="1.5" />
+                <circle cx="150" cy="112" r="8" strokeWidth="2" />
+                <circle cx="280" cy="116" r="12" strokeWidth="2" />
+              </svg>
+
+              {/* Top Corridor Status Header */}
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+                <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Corridor Active • Daily Dispatch</span>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                  <ClockIcon className="h-4 w-4" style={{ color: primaryColor }} />
+                  <span>SLA Window: {activeRegion.slaWindow}</span>
+                </div>
               </div>
 
-              {/* Dynamic Content */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeRegion.id}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.5, ease: "circOut" }}
-                  className="relative z-10 h-full flex flex-col"
-                >
-                  <EditableElement
-                    targetId={`delivery.home.map.regions.${activeRegion.id}.title`}
-                    componentKey="NetworkMap"
-                    elementKey={`regions.${activeRegion.id}.title`}
-                    label="Active Region Title"
-                    defaultValue={activeRegion.title}
-                    type="text"
+              {/* Animated Active Region Content */}
+              <div className="relative z-10 my-6 sm:my-8 flex-1">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeRegion.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.25 }}
+                    className="space-y-6"
                   >
-                    {(val) => (
-                      <h3 className="text-5xl lg:text-7xl font-black text-slate-950 uppercase italic mb-12 tracking-tighter leading-none">
-                        {val || activeRegion.title}
-                      </h3>
-                    )}
-                  </EditableElement>
-
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-y-8 gap-x-6 flex-grow content-start overflow-y-auto pr-6 custom-scrollbar">
-                    {activeRegion.towns.map((town, idx) => (
-                      <motion.div 
-                        key={idx}
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: idx * 0.03 }}
-                        className="flex items-center gap-4 group cursor-default"
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <EditableElement
+                        targetId={`delivery.home.map.regions.${activeRegion.id}.title`}
+                        componentKey="NetworkMap"
+                        elementKey={`regions.${activeRegion.id}.title`}
+                        label="Active Region Title"
+                        defaultValue={activeRegion.title}
+                        type="text"
                       >
-                        <div className="w-2 h-2 rounded-full bg-orange-500 group-hover:scale-150 transition-transform shadow-[0_0_10px_rgba(247,148,29,0.5)]" />
-                        <span className="text-slate-600 font-bold text-sm lg:text-lg hover:text-slate-950 transition-colors uppercase tracking-tight">
-                          {town}
-                        </span>
-                      </motion.div>
-                    ))}
-                  </div>
+                        {(val) => (
+                          <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-950">
+                            {val || activeRegion.title}
+                          </h3>
+                        )}
+                      </EditableElement>
 
-                  {/* High-Impact Footer Info */}
-                  <div className="mt-12 pt-10 border-t-2 border-white flex flex-wrap items-center justify-between gap-6">
-                    <div className="flex items-center gap-10">
-                       <div className="flex flex-col">
-                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Fleet Identity</span>
-                         <EditableElement
-                           targetId="delivery.home.map.fleetId"
-                           componentKey="NetworkMap"
-                           elementKey="fleetId"
-                           label="Fleet Identity"
-                           defaultValue="IMV-NET-ALPHA"
-                           type="text"
-                         >
-                           {(val) => (
-                             <span className="text-slate-950 font-black italic tracking-tighter">
-                               {val || "IMV-NET-ALPHA"}
-                             </span>
-                           )}
-                         </EditableElement>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Current Load</span>
-                         <div className="flex items-center gap-2">
-                            <div className="w-16 h-1 bg-slate-200 rounded-full overflow-hidden">
-                               <div className="w-3/4 h-full bg-orange-500" />
-                            </div>
-                            <EditableElement
-                              targetId="delivery.home.map.currentLoad"
-                              componentKey="NetworkMap"
-                              elementKey="currentLoad"
-                              label="Current Load"
-                              defaultValue="75%"
-                              type="text"
-                            >
-                              {(val) => (
-                                <span className="text-slate-950 font-black italic text-xs">
-                                  {val || "75%"}
-                                </span>
-                              )}
-                            </EditableElement>
-                         </div>
-                       </div>
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                        {activeRegion.towns.length} Active Delivery Nodes
+                      </span>
                     </div>
-                    <TruckIcon className="text-slate-200 w-24 h-24 absolute -bottom-4 -right-4 rotate-[-15deg] opacity-50" />
-                  </div>
-                </motion.div>
-              </AnimatePresence>
 
-              {/* Background Abstract Grid Map */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none opacity-[0.05]">
-                 <svg viewBox="0 0 200 200" className="w-full h-full stroke-slate-950 fill-none">
-                    <path d="M20,100 Q100,20 180,100 T20,100" strokeWidth="0.5" />
-                    <path d="M50,50 L150,150 M150,50 L50,150" strokeWidth="0.2" strokeDasharray="4 4" />
-                    <circle cx="100" cy="100" r="70" strokeWidth="0.1" />
-                 </svg>
+                    {/* Responsive Town / Hub Pills */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                      {activeRegion.towns.map((town, idx) => (
+                        <motion.div
+                          key={town}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: idx * 0.025, duration: 0.2 }}
+                          className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-white"
+                        >
+                          <MapPinIcon
+                            className="h-4 w-4 shrink-0"
+                            style={{ color: primaryColor }}
+                          />
+                          <span className="truncate text-xs sm:text-sm font-bold text-slate-800">
+                            {town}
+                          </span>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Telemetry & Quick Quote Footer */}
+              <div className="relative z-10 flex flex-col justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
+                <div className="flex flex-wrap items-center gap-6">
+                  <div>
+                    <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Network Grid ID
+                    </span>
+                    <EditableElement
+                      targetId="delivery.home.map.fleetId"
+                      componentKey="NetworkMap"
+                      elementKey="fleetId"
+                      label="Fleet Identity"
+                      defaultValue={fleetIdText}
+                      type="text"
+                    >
+                      {(val) => (
+                        <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-950">
+                          {val || fleetIdText}
+                        </span>
+                      )}
+                    </EditableElement>
+                  </div>
+
+                  <div>
+                    <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Fleet Utilization
+                    </span>
+                    <div className="mt-1 flex items-center gap-2">
+                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: currentLoadText,
+                            backgroundColor: primaryColor,
+                          }}
+                        />
+                      </div>
+                      <EditableElement
+                        targetId="delivery.home.map.currentLoad"
+                        componentKey="NetworkMap"
+                        elementKey="currentLoad"
+                        label="Current Load"
+                        defaultValue={currentLoadText}
+                        type="text"
+                      >
+                        {(val) => (
+                          <span className="text-xs font-extrabold tabular-nums text-slate-950">
+                            {val || currentLoadText}
+                          </span>
+                        )}
+                      </EditableElement>
+                    </div>
+                  </div>
+                </div>
+
+                <Link
+                  href="#booking"
+                  className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-slate-950 px-5 text-xs font-extrabold uppercase tracking-wider text-white transition-all hover:opacity-90 active:scale-[0.99]"
+                >
+                  <TruckIcon
+                    className="h-4 w-4"
+                    style={{ color: primaryColor }}
+                  />
+                  <span>Ship to {activeRegion.title}</span>
+                  <ArrowUpRightIcon className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </Link>
               </div>
             </div>
           </div>

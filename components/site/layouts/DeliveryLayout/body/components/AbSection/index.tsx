@@ -2,26 +2,63 @@
 
 import React, { useMemo } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { 
-  PaperAirplaneIcon, 
-  CheckCircleIcon, 
-  AcademicCapIcon, 
-  GlobeAltIcon, 
-  ShieldCheckIcon, 
-  ClockIcon 
+import {
+  ArrowUpRightIcon,
+  CheckCircleIcon,
+  GlobeAltIcon,
+  ShieldCheckIcon,
+  ClockIcon,
+  TruckIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
-import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/contexts/EditableContentContext";
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
+interface HeroSlide {
+  imageUrl?: string;
+}
 
-export default function AbSection({storeFormData}: {storeFormData: any}) {
+interface StoreFormData {
+  name?: string;
+  tagline?: string;
+  description?: string;
+  themeSettings?: {
+    primaryColor?: string;
+  };
+  heroSlides?: HeroSlide[];
+  bannerUrl?: string;
+  sectionSubtitle?: string;
+  sectionDescription?: string;
+  sectionTitle?: string;
+}
 
+const FEATURES = [
+  {
+    icon: CheckCircleIcon,
+    label: "99.4% On-Time Delivery",
+    detail: "SLA-backed dispatch & route precision",
+  },
+  {
+    icon: GlobeAltIcon,
+    label: "Regional & Global Reach",
+    detail: "Cross-border freight & last-mile hubs",
+  },
+  {
+    icon: ShieldCheckIcon,
+    label: "Insured Chain of Custody",
+    detail: "Tamper-evident handling at every node",
+  },
+  {
+    icon: ClockIcon,
+    label: "24/7 Live Telemetry",
+    detail: "Real-time GPS & milestone alerts",
+  },
+];
+
+export default function AbSection({ storeFormData }: { storeFormData: StoreFormData }) {
   const {
     name = "Imevo",
-    tagline = "Innovative Logistics Solutions",
     description,
     themeSettings,
     heroSlides = [],
@@ -33,212 +70,313 @@ export default function AbSection({storeFormData}: {storeFormData: any}) {
 
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
 
-  // Masonry Image Logic
+  // Logistics-specific fallbacks + distinct indexing so sub1 & sub2 never duplicate
   const images = useMemo(() => {
-    const slideImgs = heroSlides.map((s: any) => s.imageUrl).filter(Boolean);
+    const slideImgs = heroSlides.map((s) => s.imageUrl).filter(Boolean) as string[];
+    const fallbacks = {
+      main: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1000&q=80",
+      sub1: "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=800&q=80",
+      sub2: "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=800&q=80",
+    };
+
     return {
-      main: bannerUrl || slideImgs[0] || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-      sub1: slideImgs[0] || slideImgs[1] || bannerUrl  || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-      sub2: slideImgs[1] || slideImgs[2] || bannerUrl || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+      main: bannerUrl || slideImgs[0] || fallbacks.main,
+      sub1: (bannerUrl ? slideImgs[0] : slideImgs[1]) || fallbacks.sub1,
+      sub2: (bannerUrl ? slideImgs[1] : slideImgs[2]) || fallbacks.sub2,
     };
   }, [heroSlides, bannerUrl]);
 
   return (
-    <section id="about" className="py-24 lg:py-40 bg-white overflow-hidden relative">
-      {/* Background Architectural Accents */}
-      <div className="absolute top-0 right-0 w-1/3 h-full bg-slate-50/80 -skew-x-12 translate-x-1/3 -z-10" />
-      <div 
-        className="absolute bottom-20 left-10 w-64 h-64 rounded-full blur-3xl -z-10 opacity-20" 
+    <section
+      id="about"
+      className="relative overflow-hidden bg-white py-16 sm:py-24 lg:py-32"
+    >
+      {/* Subtle Technical Grid & Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.03]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #0f172a 1px, transparent 1px), linear-gradient(to bottom, #0f172a 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-1/2 translate-x-1/4 -skew-x-12 bg-slate-50/90"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -left-24 -z-10 h-80 w-80 rounded-full blur-3xl opacity-15"
         style={{ backgroundColor: primaryColor }}
       />
 
-      <div className="container mx-auto px-6 lg:px-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
-          
-          {/* --- LEFT SIDE: THE IMAGE MASONRY --- */}
-          <div className="lg:col-span-6 relative">
-            <div className="relative z-10 grid grid-cols-12 gap-4">
-              
-              {/* Main Hero Image */}
-              <motion.div 
-                initial={{ opacity: 0, x: -50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.8 }}
-                className="col-span-8 relative group"
-              >
-                <div 
-                  className="absolute -inset-4 border-2 rounded-[2.5rem] -z-10 translate-x-4 translate-y-4 group-hover:translate-x-2 group-hover:translate-y-2 transition-transform duration-500" 
-                  style={{ borderColor: `${primaryColor}33` }}
-                />
-                <div className="rounded-[2rem] overflow-hidden shadow-2xl aspect-[4/5] relative border-8 border-white">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 items-center gap-12 sm:gap-16 lg:grid-cols-12 lg:gap-14">
+
+          {/* --- LEFT COLUMN: RESPONSIVE LOGISTICS VISUAL COLLAGE --- */}
+          <div className="relative lg:col-span-6">
+            <div className="relative mx-auto max-w-xl lg:max-w-none">
+              {/* Decorative Offset Frame */}
+              <div
+                aria-hidden="true"
+                className="absolute -inset-2 sm:-inset-3 -z-10 translate-x-2 translate-y-2 sm:translate-x-3 sm:translate-y-3 rounded-3xl border-2 transition-transform duration-500"
+                style={{ borderColor: `${primaryColor}33` }}
+              />
+
+              <div className="grid grid-cols-12 gap-3 sm:gap-4">
+                {/* Primary Hero Frame */}
+                <motion.div
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.6 }}
+                  className="group relative col-span-8 overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white bg-slate-100 shadow-xl aspect-[4/5]"
+                >
                   <EditableElement
                     targetId="home.about.mainImage"
                     field="imageUrl"
                     label="About Main Image"
                     type="image"
                     defaultContent={images.main}
-                    className="w-full h-full block"
+                    className="block h-full w-full"
                   >
-                    <Image decoding="async" 
-                      src={images.main} 
-                      alt="Operations Excellence" 
+                    <Image
+                      src={images.main}
+                      alt={`${name} supply chain and warehouse operations`}
                       fill
-                      className="object-cover transition-transform duration-1000 group-hover:scale-110" 
+                      sizes="(max-width: 768px) 66vw, 35vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                   </EditableElement>
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                  <div className="pointer-events-none absolute bottom-3 left-3 sm:bottom-5 sm:left-5 flex items-center gap-2 rounded-full bg-slate-950/80 px-3 py-1.5 backdrop-blur-md">
+                    <span
+                      className="h-2 w-2 rounded-full animate-pulse"
+                      style={{ backgroundColor: primaryColor }}
+                    />
+                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white">
+                      Active Fleet Hub
+                    </span>
+                  </div>
+                </motion.div>
+
+                {/* Stacked Secondary Frames */}
+                <div className="col-span-4 flex flex-col justify-between gap-3 sm:gap-4">
+                  <motion.div
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.6, delay: 0.15 }}
+                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-lg aspect-square"
+                  >
+                    <EditableElement
+                      targetId="home.about.subImage1"
+                      field="imageUrl"
+                      label="About Sub Image 1"
+                      type="image"
+                      defaultContent={images.sub1}
+                      className="block h-full w-full"
+                    >
+                      <Image
+                        src={images.sub1}
+                        alt="Freight transport fleet"
+                        fill
+                        sizes="(max-width: 768px) 33vw, 18vw"
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    </EditableElement>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.6, delay: 0.3 }}
+                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-lg aspect-square"
+                  >
+                    <EditableElement
+                      targetId="home.about.subImage2"
+                      field="imageUrl"
+                      label="About Sub Image 2"
+                      type="image"
+                      defaultContent={images.sub2}
+                      className="block h-full w-full"
+                    >
+                      <Image
+                        src={images.sub2}
+                        alt="Global cargo container logistics"
+                        fill
+                        sizes="(max-width: 768px) 33vw, 18vw"
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    </EditableElement>
+                  </motion.div>
+                </div>
+              </div>
+
+              {/* Proportional Floating Experience Card */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.5, delay: 0.35 }}
+                className="mt-4 sm:mt-0 sm:absolute sm:-bottom-6 sm:right-4 lg:-right-4 z-20"
+              >
+                <div className="flex items-center gap-3.5 rounded-2xl border border-slate-800 bg-slate-950 px-5 py-3.5 text-white shadow-2xl">
+                  <div
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: `${primaryColor}22`, color: primaryColor }}
+                  >
+                    <TruckIcon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline gap-1.5">
+                      <EditableElement
+                        targetId="home.about.badgeYears"
+                        field="badgeYears"
+                        label="Experience Years"
+                        type="text"
+                        defaultContent="20+"
+                        inline
+                      >
+                        <span className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                          20+
+                        </span>
+                      </EditableElement>
+                      <span
+                        className="text-xs font-extrabold uppercase tracking-wider"
+                        style={{ color: primaryColor }}
+                      >
+                        Years
+                      </span>
+                    </div>
+                    <EditableElement
+                      targetId="home.about.badgeLabel"
+                      field="badgeLabel"
+                      label="Experience Label"
+                      type="text"
+                      defaultContent="Logistics Mastery"
+                      inline
+                    >
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                        Logistics Mastery
+                      </p>
+                    </EditableElement>
+                  </div>
                 </div>
               </motion.div>
-
-              {/* Stacked Side Images */}
-              <div className="col-span-4 flex flex-col gap-4 self-center">
-                <motion.div 
-                   initial={{ opacity: 0, y: 30 }}
-                   whileInView={{ opacity: 1, y: 0 }}
-                   transition={{ delay: 0.3 }}
-                   className="rounded-2xl overflow-hidden shadow-xl aspect-square relative border-4 border-white"
-                >
-                  <EditableElement
-                    targetId="home.about.subImage1"
-                    field="imageUrl"
-                    label="About Sub Image 1"
-                    type="image"
-                    defaultContent={images.sub1}
-                    className="w-full h-full block"
-                  >
-                    <Image decoding="async" src={images.sub1} alt="Reliable Fleet" fill className="object-cover" />
-                  </EditableElement>
-                </motion.div>
-                <motion.div 
-                   initial={{ opacity: 0, y: 30 }}
-                   whileInView={{ opacity: 1, y: 0 }}
-                   transition={{ delay: 0.5 }}
-                   className="rounded-2xl overflow-hidden shadow-xl aspect-square relative border-4 border-white"
-                >
-                  <EditableElement
-                    targetId="home.about.subImage2"
-                    field="imageUrl"
-                    label="About Sub Image 2"
-                    type="image"
-                    defaultContent={images.sub2}
-                    className="w-full h-full block"
-                  >
-                    <Image decoding="async" src={images.sub2} alt="Global Logistics" fill className="object-cover" />
-                  </EditableElement>
-                </motion.div>
-              </div>
             </div>
-
-            {/* Experience Badge */}
-            <motion.div 
-              initial={{ scale: 0, rotate: -20 }}
-              whileInView={{ scale: 1, rotate: 0 }}
-              className="absolute -bottom-10 right-4 lg:right-12 z-30"
-            >
-              <div className="w-40 h-40 rounded-2xl bg-slate-950 flex flex-col items-center justify-center text-white text-center shadow-2xl border-[12px] border-white rotate-3">
-                <AcademicCapIcon className="mb-1 w-8 h-8" style={{ color: primaryColor }} />
-                <EditableElement
-                  targetId="home.about.badgeYears"
-                  field="badgeYears"
-                  label="Experience Years"
-                  type="text"
-                  defaultContent="20+"
-                  inline
-                >
-                  <span className="text-4xl font-black italic leading-none">20+</span>
-                </EditableElement>
-                <EditableElement
-                  targetId="home.about.badgeLabel"
-                  field="badgeLabel"
-                  label="Experience Label"
-                  type="text"
-                  defaultContent="Years of Mastery"
-                  inline
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-widest mt-1">Years of <br/> Mastery</span>
-                </EditableElement>
-              </div>
-            </motion.div>
           </div>
 
-          {/* --- RIGHT SIDE: THE EDITORIAL CONTENT --- */}
-          <div className="lg:col-span-6 space-y-10">
-            <div className="space-y-6">
-              <motion.div 
-                initial={{ opacity: 0, x: 20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                className="inline-flex items-center gap-3 px-5 py-2 rounded-full"
-                style={{ backgroundColor: `${primaryColor}1A`, color: primaryColor }}
+          {/* --- RIGHT COLUMN: EDITORIAL NARRATIVE & PROOF --- */}
+          <div className="space-y-7 sm:space-y-8 lg:col-span-6">
+            <div className="space-y-4 sm:space-y-5">
+              {/* Eyebrow Pill */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="inline-flex items-center gap-2.5 rounded-full px-4 py-1.5"
+                style={{ backgroundColor: `${primaryColor}15`, color: primaryColor }}
               >
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: primaryColor }}></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2" style={{ backgroundColor: primaryColor }}></span>
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style={{ backgroundColor: primaryColor }}
+                  />
+                  <span
+                    className="relative inline-flex h-2 w-2 rounded-full"
+                    style={{ backgroundColor: primaryColor }}
+                  />
                 </span>
-                <span className="text-[10px] font-black uppercase tracking-[0.3em]">
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.2em]">
                   <EditableElement
                     targetId="home.about.subtitle"
                     field="subtitle"
                     label="About Subtitle"
                     type="text"
-                    defaultContent={sectionSubtitle || "Established 2019"}
+                    defaultContent={sectionSubtitle || "Established 2019 • Trusted Freight Partner"}
                   >
-                    {sectionSubtitle || "Established 2019"}
+                    {sectionSubtitle || "Established 2019 • Trusted Freight Partner"}
                   </EditableElement>
                 </span>
               </motion.div>
 
-              <h2 className="text-5xl md:text-7xl font-black text-slate-950 leading-[0.9] tracking-tighter uppercase italic">
+              {/* Proportional Fluid Heading */}
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
                 <EditableElement
                   targetId="home.about.title"
                   field="title"
                   label="About Title"
                   type="text"
-                  defaultContent={sectionTitle || "Beyond Logistics"}
+                  defaultContent={sectionTitle || "Moving Commerce Beyond Boundaries"}
                 >
                   {sectionTitle ? (
                     sectionTitle
                   ) : (
                     <>
-                      Beyond <br />
-                      <span className="text-transparent" style={{ WebkitTextStroke: '1.5px #0f172a' }}>Logistics</span>
+                      Moving Commerce{" "}
+                      <span className="block sm:inline" style={{ color: primaryColor }}>
+                        Beyond Boundaries
+                      </span>
                     </>
                   )}
                 </EditableElement>
               </h2>
 
-              <p className="text-slate-600 leading-relaxed text-lg font-medium italic border-l-4 pl-6" style={{ borderColor: primaryColor }}>
+              {/* Value Proposition Callout */}
+              <blockquote
+                className="border-l-4 pl-4 sm:pl-5 text-base sm:text-lg font-semibold leading-relaxed text-slate-800"
+                style={{ borderColor: primaryColor }}
+              >
                 <EditableElement
                   targetId="home.about.quote"
                   field="quote"
                   label="About Quote"
                   type="text"
-                  defaultContent={sectionDescription || `"We leverage over two decades of expertise to deliver a competitive advantage that moves your business beyond boundaries."`}
+                  defaultContent={
+                    sectionDescription ||
+                    "We combine two decades of supply chain leadership with real-time fleet visibility to turn delivery speed into your competitive edge."
+                  }
                 >
-                  {sectionDescription || `"We leverage over two decades of expertise to deliver a competitive advantage that moves your business beyond boundaries."`}
+                  {sectionDescription ||
+                    "We combine two decades of supply chain leadership with real-time fleet visibility to turn delivery speed into your competitive edge."}
                 </EditableElement>
-              </p>
+              </blockquote>
 
-              <p className="text-slate-500 leading-relaxed text-sm">
+              {/* Supporting Body Copy */}
+              <p className="text-sm sm:text-base leading-relaxed text-slate-600">
                 <EditableElement
                   targetId="home.about.description"
                   field="description"
                   label="About Description"
                   type="text"
-                  defaultContent={description || "Imevo Limited was founded on the principle of top-notch management and subordinate excellence. Our staff are more than employees; they are logistics architects dedicated to delivering on the client's every wish."}
+                  defaultContent={
+                    description ||
+                    `${name} was built on operational discipline and customer-first execution. From urgent last-mile parcels to scheduled commercial freight, our dispatchers and fleet specialists engineer every route for safety, speed, and accountability.`
+                  }
                 >
-                  {description || "Imevo Limited was founded on the principle of top-notch management and subordinate excellence. Our staff are more than employees; they are logistics architects dedicated to delivering on the client's every wish."}
+                  {description ||
+                    `${name} was built on operational discipline and customer-first execution. From urgent last-mile parcels to scheduled commercial freight, our dispatchers and fleet specialists engineer every route for safety, speed, and accountability.`}
                 </EditableElement>
               </p>
+            </div>
 
-              {/* Interactive Features Grid */}
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { icon: CheckCircleIcon, label: "Reliable Service" },
-                  { icon: GlobeAltIcon, label: "Global Network" },
-                  { icon: ShieldCheckIcon, label: "Secure Handling" },
-                  { icon: ClockIcon, label: "24/7 Monitoring" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 group hover:bg-white hover:shadow-md transition-all">
-                    <item.icon className="w-5 h-5 group-hover:scale-110 transition-transform" style={{ color: primaryColor }} /> 
+            {/* Value Pillars Grid (1 col on narrow mobile, 2 cols on sm+) */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+              {FEATURES.map((item, i) => (
+                <div
+                  key={item.label}
+                  className="group flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md"
+                >
+                  <div
+                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+                    style={{ backgroundColor: `${primaryColor}18`, color: primaryColor }}
+                  >
+                    <item.icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
                     <EditableElement
                       targetId={`home.about.features.${i}.label`}
                       field="label"
@@ -247,45 +385,45 @@ export default function AbSection({storeFormData}: {storeFormData: any}) {
                       defaultContent={item.label}
                       inline
                     >
-                      <span className="text-slate-900 font-bold text-xs uppercase tracking-tight">{item.label}</span>
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                        {item.label}
+                      </h3>
                     </EditableElement>
+                    <p className="mt-0.5 text-xs text-slate-500 leading-snug">
+                      {item.detail}
+                    </p>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
 
-            {/* CTA & Trust Section */}
-            <div className="flex flex-wrap items-center gap-8 pt-8 border-t border-slate-100">
-              <button 
-                onClick={() => window.location.href = "/delivery/aboutus"}
-                className="h-16 px-10 text-white font-black text-xs uppercase tracking-[0.2em] rounded-full transition-all flex items-center gap-4 shadow-xl hover:brightness-110"
-                style={{ backgroundColor: "#0f172a" }} 
+            {/* Action Bar: Primary Story CTA + Secondary Quote/Track Action */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5 pt-4 border-t border-slate-100">
+              <Link
+                href="/delivery/aboutus"
+                className="group inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
               >
                 <EditableElement
                   targetId="home.about.ctaText"
                   field="ctaText"
                   label="About CTA Button"
                   type="text"
-                  defaultContent="Read Our Story"
+                  defaultContent="Explore Our Story"
                 >
-                  <span>Read Our Story</span>
+                  <span>Explore Our Story</span>
                 </EditableElement>
-                <PaperAirplaneIcon className="w-4 h-4" />
-              </button>
+                <ArrowUpRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
 
-              
-              {/* <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full overflow-hidden border-4" style={{ borderColor: `${primaryColor}33` }}>
-                  <Image src={founderImage || "https://example.com/director-avatar.png"} alt="Director" width={56} height={56} className="object-cover" loader={loader} />
-                </div>
-                <div>
-                  <p className="text-sm font-black text-slate-900 uppercase italic leading-none">{founderName || "John Doe"}</p>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">{founderQuote || "Founding Director"}</p>
-                </div>
-              </div> */}
+              <Link
+                href="/delivery/services"
+                className="inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 text-xs sm:text-sm font-bold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-50"
+              >
+                <SparklesIcon className="h-4 w-4" style={{ color: primaryColor }} />
+                <span>View Fleet & Services</span>
+              </Link>
             </div>
           </div>
-
         </div>
       </div>
     </section>

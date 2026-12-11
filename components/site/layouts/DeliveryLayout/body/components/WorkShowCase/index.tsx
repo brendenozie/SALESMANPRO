@@ -1,154 +1,259 @@
 "use client";
 
 import React from "react";
-import { ArchiveBoxArrowDownIcon, ArrowUpRightIcon, PlusIcon } from "@heroicons/react/24/outline";
+import Link from "next/link";
+import {
+  ArchiveBoxArrowDownIcon,
+  ArrowUpRightIcon,
+  CheckCircleIcon,
+} from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { resolveProductMedia } from '@/lib/product-media-resolver';
+import { resolveProductMedia } from "@/lib/product-media-resolver";
 import { EditableElement } from "@/contexts/EditableContentContext";
 
-const PROJECTS = [
+interface ShowcaseItem {
+  title: string;
+  category: string;
+  metric: string;
+  summary: string;
+  image: string;
+  href: string;
+  gridClass: string;
+}
+
+const PROJECTS: ShowcaseItem[] = [
   {
-    title: "Logistics Division",
+    title: "Regional & Cross-Border Freight Corridor",
     category: "Global Logistics",
-    image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-    gridClass: "lg:col-span-2 lg:row-span-1",
+    metric: "99.4% On-Time SLA",
+    summary:
+      "Multi-hub linehaul orchestration and customs-cleared cargo movement across East African trade routes.",
+    image:
+      "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80",
+    href: "/logistics/products?category=logistics",
+    gridClass: "md:col-span-2 lg:col-span-7",
   },
   {
-    title: "Transport Hub",
-    category: "Infrastructure",
-    image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-    gridClass: "lg:col-span-1 lg:row-span-1",
+    title: "Automated Dispatch & Fleet Hub",
+    category: "Transport Infrastructure",
+    metric: "24/7 GPS Telemetry",
+    summary:
+      "Real-time route optimization, dock scheduling, and rapid last-mile dispatch for commercial fleets.",
+    image:
+      "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1000&q=80",
+    href: "/logistics/products?category=transport",
+    gridClass: "md:col-span-2 lg:col-span-5",
   },
   {
-    title: "Waste Management",
-    category: "Waste Management",
-    image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-    gridClass: "lg:col-span-3 lg:row-span-1",
-  }
+    title: "Sustainable Commercial Waste & Recovery",
+    category: "Eco Logistics",
+    metric: "Zero-Landfill Diversion",
+    summary:
+      "Scheduled industrial waste collection, compliant transport manifests, and circular material recovery.",
+    image:
+      "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1400&q=80",
+    href: "/logistics/products?category=waste-management",
+    gridClass: "md:col-span-2 lg:col-span-12",
+  },
 ];
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
-  return `${src}?w=${width}&q=${quality || 75}`;
-};
+export interface WorkShowcaseProps {
+  storeFormData?: {
+    name?: string;
+    slug?: string;
+    themeSettings?: {
+      primaryColor?: string;
+    };
+  };
+  config?: {
+    badge?: string;
+    title?: string;
+    description?: string;
+    ctaText?: string;
+    ctaHref?: string;
+  };
+}
 
-export function WorkShowcase() {
+export function WorkShowcase({ storeFormData, config }: WorkShowcaseProps) {
+  const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
+  const slug = storeFormData?.slug || "";
+
+  const badgeText = config?.badge || "Operations Portfolio";
+  const titleText = config?.title || "Proven Field Deployments";
+  const descriptionText =
+    config?.description ||
+    "Engineered supply chain, fleet, and sustainable haulage deployments built for high-volume commercial reliability.";
+  const ctaText = config?.ctaText || "Explore All Case Studies";
+  const ctaHref =
+    config?.ctaHref || (slug ? `/site/${slug}/logistics/products` : "/logistics/products");
+
+  const resolveHref = (path: string) =>
+    slug && path.startsWith("/") ? `/site/${slug}${path}` : path;
+
   return (
-    <section id="solutions" className="py-24 bg-[#0a0a0a] relative overflow-hidden">
-      {/* Abstract Background Background */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-orange-500/5 rounded-full blur-[120px] -z-0" />
-      
-      <div className="container mx-auto px-6 relative z-10">
-        
+    <section
+      id="solutions"
+      className="relative overflow-hidden bg-slate-950 py-16 sm:py-24 lg:py-32"
+    >
+      {/* Subtle Technical Grid & Ambient Brand Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 right-0 h-96 w-96 rounded-full blur-3xl opacity-15"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 left-0 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl"
+      />
+
+      <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         {/* --- HEADER --- */}
-        <div className="flex flex-col md:flex-row justify-between items-end mb-20 gap-8">
-          <div className="space-y-4">
-            <motion.div 
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-3 text-orange-500"
+        <div className="mb-12 sm:mb-16 flex flex-col justify-between gap-6 lg:flex-row lg:items-end lg:gap-12">
+          <div className="max-w-2xl space-y-4">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 backdrop-blur-md"
             >
-              <ArchiveBoxArrowDownIcon className="fill-current w-4 h-4" />
+              <ArchiveBoxArrowDownIcon
+                className="h-4 w-4"
+                style={{ color: primaryColor }}
+              />
               <EditableElement
                 targetId="delivery.home.work.badge"
                 componentKey="WorkShowcase"
                 elementKey="badge"
                 label="Badge Text"
-                defaultValue="Portfolio"
+                defaultValue={badgeText}
                 type="text"
               >
                 {(val) => (
-                  <span className="text-xs font-black uppercase tracking-[0.4em]">
-                    {val || "Portfolio"}
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-200">
+                    {val || badgeText}
                   </span>
                 )}
               </EditableElement>
             </motion.div>
+
             <EditableElement
               targetId="delivery.home.work.title"
               componentKey="WorkShowcase"
               elementKey="title"
               label="Section Title"
-              defaultValue="Recent Showcase"
+              defaultValue={titleText}
               type="text"
             >
               {(val) => (
-                <h2 className="text-5xl md:text-7xl font-black text-white leading-none uppercase italic">
-                  {val || (
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-[1.08]">
+                  {val ? (
+                    val
+                  ) : (
                     <>
-                      Recent <span className="text-transparent stroke-white" style={{ WebkitTextStroke: '1px white' }}>Showcase</span>
+                      Proven{" "}
+                      <span style={{ color: primaryColor }}>
+                        Field Deployments
+                      </span>
                     </>
                   )}
                 </h2>
               )}
             </EditableElement>
           </div>
-          
-          <motion.div 
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            className="max-w-xs text-right hidden md:block"
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="max-w-md"
           >
             <EditableElement
               targetId="delivery.home.work.description"
               componentKey="WorkShowcase"
               elementKey="description"
               label="Narrative Description"
-              defaultValue="Precision-engineered logistics solutions for the world's most demanding industries."
+              defaultValue={descriptionText}
               type="textarea"
             >
               {(val) => (
-                <p className="text-slate-400 text-sm font-medium leading-relaxed">
-                  {val || "Precision-engineered logistics solutions for the world's most demanding industries."}
+                <p className="text-sm sm:text-base leading-relaxed text-slate-400">
+                  {val || descriptionText}
                 </p>
               )}
             </EditableElement>
           </motion.div>
         </div>
 
-        {/* --- MASONRY GRID --- */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-[400px]">
-          {PROJECTS.map((project, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.1, duration: 0.8 }}
-              className={`group relative overflow-hidden rounded-3xl cursor-none ${project.gridClass}`}
-            >
-              {/* Image with Parallax-like scale */}
-              <EditableElement
-                targetId={`delivery.home.work.items.${idx}.image`}
-                componentKey="WorkShowcase"
-                elementKey={`items.${idx}.image`}
-                label={`Project ${idx + 1} Image`}
-                defaultValue={project.image}
-                type="image"
+        {/* --- ASYMMETRIC SHOWCASE GRID --- */}
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-12">
+          {PROJECTS.map((project, idx) => {
+            const isWideBanner = idx === 2;
+
+            return (
+              <motion.article
+                key={project.title}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ delay: idx * 0.1, duration: 0.55 }}
+                className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900 shadow-xl transition-all duration-300 hover:border-white/25 ${
+                  isWideBanner
+                    ? "min-h-[300px] sm:min-h-[340px]"
+                    : "min-h-[340px] sm:min-h-[380px] lg:min-h-[420px]"
+                } ${project.gridClass}`}
               >
-                {(val) => {
-                    const media = resolveProductMedia({ imageUrl: val || project.image });
-                    const displayImage = val ? val : (media.thumbnailUrl || media.originalUrl || project.image);
+                {/* Background Image */}
+                <EditableElement
+                  targetId={`delivery.home.work.items.${idx}.image`}
+                  componentKey="WorkShowcase"
+                  elementKey={`items.${idx}.image`}
+                  label={`Project ${idx + 1} Image`}
+                  defaultValue={project.image}
+                  type="image"
+                >
+                  {(val) => {
+                    const media = resolveProductMedia({
+                      imageUrl: val || project.image,
+                    });
+                    const displayImage =
+                      val ||
+                      media.thumbnailUrl ||
+                      media.originalUrl ||
+                      project.image;
                     return (
-                      <Image decoding="async" 
-                        src={displayImage} 
+                      <Image
+                        src={displayImage}
                         alt={project.title}
                         fill
                         placeholder={media.blurDataUrl ? "blur" : "empty"}
                         blurDataURL={media.blurDataUrl || undefined}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 grayscale-[0.2] group-hover:grayscale-0" 
+                        sizes={
+                          isWideBanner
+                            ? "(max-width: 1024px) 100vw, 1200px"
+                            : "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 60vw"
+                        }
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
                       />
                     );
                   }}
-              </EditableElement>
-              
-              {/* Intelligent Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity duration-500 pointer-events-none" />
-              
-              {/* Content Detail */}
-              <div className="absolute inset-0 p-8 flex flex-col justify-end">
-                <div className="overflow-hidden">
+                </EditableElement>
+
+                {/* Readability Gradient Overlay */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/15 transition-opacity duration-300 group-hover:via-slate-950/65" />
+
+                {/* Top Metadata Bar */}
+                <div className="relative z-10 flex items-center justify-between gap-3 p-5 sm:p-7">
                   <EditableElement
                     targetId={`delivery.home.work.items.${idx}.category`}
                     componentKey="WorkShowcase"
@@ -158,64 +263,97 @@ export function WorkShowcase() {
                     type="text"
                   >
                     {(val) => (
-                      <motion.span 
-                        className="block text-orange-500 font-black uppercase tracking-[0.2em] text-[10px] mb-2 translate-y-8 group-hover:translate-y-0 transition-transform duration-500"
+                      <span
+                        className="inline-flex items-center rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider backdrop-blur-md"
+                        style={{ color: primaryColor }}
                       >
                         {val || project.category}
-                      </motion.span>
+                      </span>
                     )}
                   </EditableElement>
-                </div>
-                
-                <div className="flex justify-between items-end">
-                  <div className="overflow-hidden">
-                    <EditableElement
-                      targetId={`delivery.home.work.items.${idx}.title`}
-                      componentKey="WorkShowcase"
-                      elementKey={`items.${idx}.title`}
-                      label={`Project ${idx + 1} Title`}
-                      defaultValue={project.title}
-                      type="text"
-                    >
-                      {(val) => (
-                        <h3 className="text-2xl md:text-3xl font-black text-white leading-none uppercase italic group-hover:text-orange-500 transition-colors duration-300">
-                          {val || project.title}
-                        </h3>
-                      )}
-                    </EditableElement>
-                  </div>
-                  
-                  {/* Floating Action Button */}
-                  <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center scale-0 group-hover:scale-100 transition-transform duration-500 delay-100">
-                    <ArrowUpRightIcon className="text-black w-5 h-5" />
-                  </div>
-                </div>
-              </div>
 
-              {/* Hover Border Border */}
-              <div className="absolute inset-0 border-2 border-orange-500/0 group-hover:border-orange-500/50 rounded-3xl transition-all duration-500 pointer-events-none" />
-            </motion.div>
-          ))}
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
+                    <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>{project.metric}</span>
+                  </span>
+                </div>
+
+                {/* Bottom Content & Action */}
+                <div className="relative z-10 mt-auto flex h-[calc(100%-76px)] flex-col justify-end p-5 pt-0 sm:p-7 sm:pt-0">
+                  <div
+                    className={`flex flex-col gap-4 ${
+                      isWideBanner
+                        ? "lg:flex-row lg:items-end lg:justify-between"
+                        : ""
+                    }`}
+                  >
+                    <div className="max-w-2xl space-y-2">
+                      <EditableElement
+                        targetId={`delivery.home.work.items.${idx}.title`}
+                        componentKey="WorkShowcase"
+                        elementKey={`items.${idx}.title`}
+                        label={`Project ${idx + 1} Title`}
+                        defaultValue={project.title}
+                        type="text"
+                      >
+                        {(val) => (
+                          <h3 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white leading-snug">
+                            {val || project.title}
+                          </h3>
+                        )}
+                      </EditableElement>
+
+                      <p className="text-xs sm:text-sm leading-relaxed text-slate-300 line-clamp-2">
+                        {project.summary}
+                      </p>
+                    </div>
+
+                    <Link
+                      href={resolveHref(project.href)}
+                      aria-label={`View ${project.title}`}
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-white/20 bg-white/10 px-4 text-xs font-extrabold uppercase tracking-wider text-white backdrop-blur-md transition-all duration-200 hover:border-transparent hover:text-slate-950 lg:self-end"
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = primaryColor;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor =
+                          "rgba(255, 255, 255, 0.1)";
+                      }}
+                    >
+                      <span>Case Study</span>
+                      <ArrowUpRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </Link>
+                  </div>
+                </div>
+              </motion.article>
+            );
+          })}
         </div>
 
         {/* --- FOOTER CTA --- */}
-        <div className="mt-16 flex justify-center">
+        <div className="mt-12 sm:mt-14 flex justify-center">
           <EditableElement
             targetId="delivery.home.work.ctaText"
             componentKey="WorkShowcase"
             elementKey="ctaText"
             label="CTA Button Text"
-            defaultValue="View All Projects"
+            defaultValue={ctaText}
             type="text"
           >
             {(val) => (
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-10 py-5 bg-white text-black font-black uppercase text-xs tracking-[0.3em] rounded-full hover:bg-orange-500 hover:text-white transition-all flex items-center gap-4"
+              <Link
+                href={ctaHref}
+                className="group inline-flex h-12 sm:h-13 items-center justify-center gap-2.5 rounded-full bg-white px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-950 shadow-lg transition-all hover:scale-[1.02] hover:text-white active:scale-[0.99]"
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = primaryColor;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = "#ffffff";
+                }}
               >
-                {val || "View All Projects"} <PlusIcon className="w-4 h-4" />
-              </motion.button>
+                <span>{val || ctaText}</span>
+                <ArrowUpRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
             )}
           </EditableElement>
         </div>

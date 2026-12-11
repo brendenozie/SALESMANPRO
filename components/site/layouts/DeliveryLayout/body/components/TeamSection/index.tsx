@@ -3,139 +3,206 @@
 import React from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { resolveProductMedia } from '@/lib/product-media-resolver';
-import { 
-  CubeIcon, 
-  ChatBubbleBottomCenterIcon, 
-  ArrowRightIcon 
+import Link from "next/link";
+import { resolveProductMedia } from "@/lib/product-media-resolver";
+import {
+  ShieldCheckIcon,
+  TruckIcon,
+  ArrowUpRightIcon,
+  CheckBadgeIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
 
-// Social icons often aren't in standard Heroicons sets, 
-// but we can use simple SVGs or Heroicon-styled circles for a clean look.
-const SocialIcon = ({ children }: { children: React.ReactNode }) => (
-  <motion.a
-    href="#"
-    whileHover={{ y: -5 }}
-    className="w-12 h-12 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center text-white border border-white/20 hover:bg-orange-600 hover:border-orange-600 transition-all"
+interface StoreFormData {
+  name?: string;
+  founderImage?: string;
+  founderName?: string;
+  founderRole?: string;
+  founderQuote?: string;
+  themeSettings?: {
+    primaryColor?: string;
+  };
+}
+
+interface SocialLinkProps {
+  href?: string;
+  label: string;
+  primaryColor: string;
+  children: React.ReactNode;
+}
+
+const SocialBadge = ({ href = "#", label, primaryColor, children }: SocialLinkProps) => (
+  <a
+    href={href}
+    aria-label={label}
+    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-slate-950/60 text-white backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-transparent"
+    onMouseEnter={(e) => {
+      e.currentTarget.style.backgroundColor = primaryColor;
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.backgroundColor = "rgba(2, 6, 23, 0.6)";
+    }}
   >
     {children}
-  </motion.a>
+  </a>
 );
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
-export default function TeamSection({storeFormData}: {storeFormData: any}) {
-
+export default function TeamSection({ storeFormData }: { storeFormData: StoreFormData }) {
   const media = resolveProductMedia({ imageUrl: storeFormData?.founderImage });
   const {
     name = "Imevo",
     founderImage,
     founderName = "Peter Jabuya",
-    founderQuote = "Efficient, Safe, and Reliable Services are the cornerstone of our operations.",
+    founderRole = "Chief Executive Officer",
+    founderQuote = "Efficient, Safe, and Reliable Services are the cornerstone of our operations. We respect the value of every minute and deliver within budget and schedule.",
     themeSettings,
   } = storeFormData || {};
 
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
 
-  // Split name for the outlined effect
-  const nameParts = founderName?.split(" ");
-  const firstName = nameParts?.[0] || founderName;
-  const lastName = nameParts?.slice(1).join(" ") || "";
+  // Split name cleanly for high-contrast typography without brittle stroke effects
+  const nameParts = founderName?.trim().split(/\s+/) || [];
+  const firstName = nameParts[0] || founderName;
+  const lastName = nameParts.slice(1).join(" ");
 
   return (
-    <section className="py-24 lg:py-40 bg-white relative overflow-hidden">
-      {/* Abstract Background Decoration */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div 
-          className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full blur-[120px] opacity-10" 
-          style={{ backgroundColor: primaryColor }}
-        />
-        <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-slate-900/5 rounded-full blur-[120px]" />
-      </div>
+    <section
+      id="leadership"
+      className="relative overflow-hidden bg-slate-50/70 py-16 sm:py-24 lg:py-32"
+    >
+      {/* Subtle Architectural Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.03]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #0f172a 1px, transparent 1px), linear-gradient(to bottom, #0f172a 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 -right-24 -z-10 h-96 w-96 rounded-full blur-3xl opacity-15"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 -left-24 -z-10 h-96 w-96 rounded-full bg-slate-900/5 blur-3xl"
+      />
 
-      <div className="container mx-auto px-6 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
-          
-          {/* --- CEO IMAGE CARD --- */}
-          <div className="lg:col-span-5 relative">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 items-center gap-12 sm:gap-16 lg:grid-cols-12 lg:gap-14">
+
+          {/* --- LEFT COLUMN: EXECUTIVE PORTRAIT CARD --- */}
+          <div className="lg:col-span-5">
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, ease: "easeOut" }}
-              className="relative aspect-[4/5] rounded-[3rem] overflow-hidden shadow-2xl group"
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.6 }}
+              className="relative mx-auto max-w-md lg:max-w-none"
             >
-              <EditableElement
-                targetId="home.team.founderImage"
-                field="imageUrl"
-                label="Founder Image"
-                type="image"
-                defaultContent={founderImage || "/image77.png"}
-                className="w-full h-full block"
-              >
-                <Image decoding="async"
-                  src={media.thumbnailUrl || media.originalUrl || founderImage || "/image77.png"}
-                  alt={founderName || "Founder"}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 40vw"
-                  placeholder={media.blurDataUrl ? "blur" : "empty"}
-                  blurDataURL={media.blurDataUrl || undefined}
-                  className="object-cover transition-transform duration-1000 group-hover:scale-110"
-                  priority
-                />
-              </EditableElement>
-              
-              {/* Overlay Gradient */}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-              
-              {/* Floating Socials */}
-              <div className="absolute bottom-10 left-10 flex gap-4">
-                <SocialIcon>
-                   <span className="font-bold text-xs">IN</span>
-                </SocialIcon>
-                <SocialIcon>
-                   <span className="font-bold text-xs">TW</span>
-                </SocialIcon>
-                <SocialIcon>
-                   <span className="font-bold text-xs">FB</span>
-                </SocialIcon>
+              {/* Subtle Offset Border */}
+              <div
+                aria-hidden="true"
+                className="absolute -inset-2 sm:-inset-3 -z-10 translate-x-2 translate-y-2 sm:translate-x-3 sm:translate-y-3 rounded-3xl border-2"
+                style={{ borderColor: `${primaryColor}33` }}
+              />
+
+              <div className="group relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white bg-slate-200 shadow-2xl">
+                <EditableElement
+                  targetId="home.team.founderImage"
+                  field="imageUrl"
+                  label="Founder Image"
+                  type="image"
+                  defaultContent={founderImage || "/image77.png"}
+                  className="block h-full w-full"
+                >
+                  <Image
+                    src={media.thumbnailUrl || media.originalUrl || founderImage || "/image77.png"}
+                    alt={`${founderName} - ${founderRole} at ${name}`}
+                    fill
+                    sizes="(max-width: 768px) 92vw, (max-width: 1024px) 60vw, 38vw"
+                    placeholder={media.blurDataUrl ? "blur" : "empty"}
+                    blurDataURL={media.blurDataUrl || undefined}
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                </EditableElement>
+
+                {/* Bottom Readability Gradient */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+
+                {/* Top-Left Executive Credential Pill */}
+                <div className="pointer-events-none absolute top-4 left-4 sm:top-5 sm:left-5 inline-flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3.5 py-1.5 backdrop-blur-md">
+                  <CheckBadgeIcon className="h-4 w-4" style={{ color: primaryColor }} />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white">
+                    Executive Leadership
+                  </span>
+                </div>
+
+                {/* Bottom Overlay: Compact Identity & Social Links */}
+                <div className="absolute inset-x-4 bottom-4 sm:inset-x-6 sm:bottom-6 flex items-end justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-lg sm:text-xl font-black text-white leading-tight">
+                      {founderName}
+                    </p>
+                    <p
+                      className="mt-0.5 text-xs font-bold uppercase tracking-wider"
+                      style={{ color: primaryColor }}
+                    >
+                      {founderRole} • {name}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <SocialBadge label="LinkedIn Profile" primaryColor={primaryColor}>
+                      <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z" />
+                      </svg>
+                    </SocialBadge>
+                    <SocialBadge label="X / Twitter Profile" primaryColor={primaryColor}>
+                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                      </svg>
+                    </SocialBadge>
+                  </div>
+                </div>
               </div>
             </motion.div>
-
-            {/* Decorative Label */}
-            <div 
-              className="absolute -bottom-6 -right-6 text-white p-8 rounded-3xl shadow-xl hidden md:block"
-              style={{ backgroundColor: primaryColor }}
-            >
-              <p className="text-[10px] font-black uppercase tracking-[0.4em] mb-1">Founding</p>
-              <p className="text-2xl font-black italic uppercase tracking-tighter leading-none">Visionary</p>
-            </div>
           </div>
 
-          {/* --- CONTENT SECTION --- */}
-          <div className="lg:col-span-7 space-y-8">
+          {/* --- RIGHT COLUMN: LEADERSHIP VISION & OPERATIONAL STANDARDS --- */}
+          <div className="space-y-7 sm:space-y-8 lg:col-span-7">
             <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
               className="space-y-4"
             >
-              <div className="flex items-center gap-3" style={{ color: primaryColor }}>
-                <CubeIcon className="w-5 h-5" />
-                <span className="text-xs font-black uppercase tracking-[0.4em]">
+              {/* Eyebrow Pill */}
+              <div
+                className="inline-flex items-center gap-2 rounded-full px-4 py-1.5"
+                style={{ backgroundColor: `${primaryColor}15`, color: primaryColor }}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: primaryColor }}
+                />
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.2em]">
                   <EditableElement
                     targetId="home.team.tag"
                     field="tag"
                     label="Team Tag"
                     type="text"
-                    defaultContent="Our Leadership"
+                    defaultContent="Leadership & Governance"
                   >
-                    Our Leadership
+                    Leadership &amp; Governance
                   </EditableElement>
                 </span>
               </div>
-              
-              <h2 className="text-6xl md:text-8xl font-black text-slate-950 leading-none uppercase italic">
+
+              {/* Proportional Fluid Heading */}
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
                 <EditableElement
                   targetId="home.team.founderName"
                   field="founderName"
@@ -143,36 +210,45 @@ export default function TeamSection({storeFormData}: {storeFormData: any}) {
                   type="text"
                   defaultContent={founderName}
                 >
-                  {firstName} <br />
-                  <span 
-                    className="text-transparent" 
-                    style={{ WebkitTextStroke: `2px #0f172a` }}
-                  >
-                    {lastName}
-                  </span>
+                  {firstName}{" "}
+                  {lastName && (
+                    <span style={{ color: primaryColor }}>{lastName}</span>
+                  )}
                 </EditableElement>
               </h2>
-              <p className="font-bold uppercase tracking-widest text-sm" style={{ color: primaryColor }}>
+
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-slate-500">
                 <EditableElement
                   targetId="home.team.founderRole"
                   field="founderRole"
                   label="Founder Role"
                   type="text"
-                  defaultContent="Chief Executive Officer"
+                  defaultContent={founderRole}
                 >
-                  Chief Executive Officer
+                  {founderRole}
                 </EditableElement>
               </p>
             </motion.div>
 
+            {/* Executive Statement Card */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="relative"
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              className="relative rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-sm"
             >
-              <ChatBubbleBottomCenterIcon className="absolute -top-6 -left-8 text-slate-100 w-24 h-24 -z-10" />
-              <p className="text-xl md:text-2xl text-slate-600 leading-relaxed font-medium italic">
+              <svg
+                aria-hidden="true"
+                className="mb-3 h-7 w-7 opacity-40"
+                style={{ color: primaryColor }}
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
+              </svg>
+
+              <blockquote className="text-base sm:text-lg lg:text-xl font-medium leading-relaxed text-slate-800">
                 <EditableElement
                   targetId="home.team.founderQuote"
                   field="founderQuote"
@@ -180,90 +256,105 @@ export default function TeamSection({storeFormData}: {storeFormData: any}) {
                   type="text"
                   defaultContent={founderQuote}
                 >
-                  &quot;Our team leader believes in <span className="text-slate-950 font-black">Efficient, Safe, and Reliable Services</span>. 
-                  We understand the great value placed on time, delivering on a set budget within the scheduled time frame.&quot;
+                  &ldquo;{founderQuote}&rdquo;
                 </EditableElement>
-              </p>
+              </blockquote>
             </motion.div>
 
+            {/* Operational Pillars */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="grid grid-cols-1 md:grid-cols-2 gap-8 py-8 border-y border-slate-100"
+              viewport={{ once: true }}
+              transition={{ delay: 0.2 }}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             >
-              <div>
-                <h4 className="font-black text-slate-950 uppercase text-xs tracking-tighter mb-2">
-                  <EditableElement
-                    targetId="home.team.pillar1.title"
-                    field="title"
-                    label="Pillar #1 Title"
-                    type="text"
-                    defaultContent="The Standard"
-                  >
-                    The Standard
-                  </EditableElement>
-                </h4>
-                <p className="text-slate-500 text-sm leading-relaxed">
-                  <EditableElement
-                    targetId="home.team.pillar1.description"
-                    field="description"
-                    label="Pillar #1 Description"
-                    type="text"
-                    defaultContent="Guided by the highest standards of professionalism, treating every customer with the respect they deserve."
-                  >
-                    Guided by the highest standards of professionalism, treating every customer with the respect they deserve.
-                  </EditableElement>
-                </p>
+              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 transition-shadow hover:shadow-md">
+                <div
+                  className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: `${primaryColor}18`, color: primaryColor }}
+                >
+                  <ShieldCheckIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950">
+                    <EditableElement
+                      targetId="home.team.pillar1.title"
+                      field="title"
+                      label="Pillar #1 Title"
+                      type="text"
+                      defaultContent="Operational Discipline"
+                    >
+                      Operational Discipline
+                    </EditableElement>
+                  </h3>
+                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600">
+                    <EditableElement
+                      targetId="home.team.pillar1.description"
+                      field="description"
+                      label="Pillar #1 Description"
+                      type="text"
+                      defaultContent="Guided by strict safety compliance, transparent SLA tracking, and client-first accountability on every dispatch."
+                    >
+                      Guided by strict safety compliance, transparent SLA tracking, and client-first accountability on every dispatch.
+                    </EditableElement>
+                  </p>
+                </div>
               </div>
-              <div>
-                <h4 className="font-black text-slate-950 uppercase text-xs tracking-tighter mb-2">
-                  <EditableElement
-                    targetId="home.team.pillar2.title"
-                    field="title"
-                    label="Pillar #2 Title"
-                    type="text"
-                    defaultContent="The Expertise"
-                  >
-                    The Expertise
-                  </EditableElement>
-                </h4>
-                <p className="text-slate-500 text-sm leading-relaxed">
-                  <EditableElement
-                    targetId="home.team.pillar2.description"
-                    field="description"
-                    label="Pillar #2 Description"
-                    type="text"
-                    defaultContent="Hiring only the best, with outstanding excellence and long practical experience in Transportation and Logistics."
-                  >
-                    Hiring only the best, with outstanding excellence and long practical experience in Transportation and Logistics.
-                  </EditableElement>
-                </p>
+
+              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 transition-shadow hover:shadow-md">
+                <div
+                  className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: `${primaryColor}18`, color: primaryColor }}
+                >
+                  <TruckIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950">
+                    <EditableElement
+                      targetId="home.team.pillar2.title"
+                      field="title"
+                      label="Pillar #2 Title"
+                      type="text"
+                      defaultContent="Proven Fleet Expertise"
+                    >
+                      Proven Fleet Expertise
+                    </EditableElement>
+                  </h3>
+                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600">
+                    <EditableElement
+                      targetId="home.team.pillar2.description"
+                      field="description"
+                      label="Pillar #2 Description"
+                      type="text"
+                      defaultContent="Led by veteran transport specialists with decades of hands-on experience in regional freight and last-mile fulfillment."
+                    >
+                      Led by veteran transport specialists with decades of hands-on experience in regional freight and last-mile fulfillment.
+                    </EditableElement>
+                  </p>
+                </div>
               </div>
             </motion.div>
 
-            <motion.button
-              whileHover={{ x: 10 }}
-              className="flex items-center gap-4 text-slate-950 font-black uppercase text-xs tracking-[0.3em] group"
-            >
-              <EditableElement
-                targetId="home.team.ctaText"
-                field="ctaText"
-                label="Team Profile Button"
-                type="text"
-                defaultContent="View Full Executive Profile"
+            {/* CTA Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 pt-2">
+              <Link
+                href="/delivery/aboutus#leadership"
+                className="group inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
               >
-                <span>View Full Executive Profile</span>
-              </EditableElement>
-              <span 
-                className="w-10 h-10 rounded-full text-white flex items-center justify-center transition-colors"
-                style={{ backgroundColor: '#0f172a' }} // Navy for the button
-              >
-                <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </span>
-            </motion.button>
+                <EditableElement
+                  targetId="home.team.ctaText"
+                  field="ctaText"
+                  label="Team Profile Button"
+                  type="text"
+                  defaultContent="Meet Our Leadership Team"
+                >
+                  <span>Meet Our Leadership Team</span>
+                </EditableElement>
+                <ArrowUpRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
+            </div>
           </div>
-
 
         </div>
       </div>
