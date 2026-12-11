@@ -26,6 +26,7 @@ export type DocumentType =
   | "EXAM_PAPER"
   | "MARKING_SCHEME"
   | "WORKSHEET"
+  | "RECEIPT"
   | "OFFICIAL_LETTER";
 
 export type PageSize = "A4" | "LETTER" | "THERMAL_80MM" | "THERMAL_58MM";
@@ -605,4 +606,10 @@ export interface GeneratedDocumentResult {
   contentType: string;
   documentNumber: string;
   templateId: string;
+}
+
+export interface CertificateSignatory {
+  name: string;
+  title?: string;
+  signatureUrl?: string; // Optional transparent PNG/SVG data URL or remote image URL
 }

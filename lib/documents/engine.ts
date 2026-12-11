@@ -480,7 +480,7 @@ export async function generateDocument(
 
     const schoolBranding = {
       name: companyRecord?.name || (sampleData as any)?.school?.name || "Premier Academy",
-      tagline: companyRecord?.slogan || (sampleData as any)?.school?.motto || "Excellence in Education",
+      tagline: companyRecord?.slogan || (sampleData as any)?.school?.motto || companyRecord?.tagline || "Excellence in Education",
       motto: companyRecord?.slogan || (sampleData as any)?.school?.motto || "Excellence in Education",
       logoUrl: companyRecord?.logoUrl || undefined,
       address: [companyRecord?.address, companyRecord?.city, companyRecord?.country].filter(Boolean).join(", ") || "Nairobi, Kenya",
