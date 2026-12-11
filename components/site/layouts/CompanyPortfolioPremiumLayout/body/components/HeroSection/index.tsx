@@ -32,7 +32,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
     const validSlides = (heroSlides || []).filter(
       (s) =>
         s &&
-        (s.imageUrl ||
+        (s.productImageUrl || s.imageUrl ||
           (s.headline && !isGenericTemplate(s)) ||
           (s.subline && !isGenericTemplate(s)))
     );
@@ -51,7 +51,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
     if (validSlides.length > 0) {
       return validSlides.map((s) => ({
         ...s,
-        imageUrl: s.imageUrl || pagedata?.bannerUrl || '',
+        imageUrl: s.productImageUrl || s.imageUrl || pagedata?.bannerUrl || '',
         headline: s.headline || defaultHeadline,
         subline: s.subline || defaultSubline,
         badgeText: s.badgeText || defaultBadge,
@@ -69,7 +69,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
       return [
         {
           id: 'hero-config-1',
-          imageUrl: heroCfg.imageUrl || pagedata?.bannerUrl || '',
+          imageUrl: heroCfg.productImageUrl || heroCfg.imageUrl || pagedata?.bannerUrl || '',
           headline: heroCfg.headline || heroCfg.title || defaultHeadline,
           subline: heroCfg.subline || heroCfg.description || defaultSubline,
           badgeText: heroCfg.badgeText || heroCfg.eyebrow || defaultBadge,

@@ -21,6 +21,7 @@ import {
   isSafeCustomUrl,
   resolveContentDestination,
 } from "@/lib/website-builder/destination-registry";
+import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 
 export interface ValidateServerOptions {
   category?: string | null;
@@ -83,6 +84,26 @@ export async function validateDestinationServer(
 
   // 2. STORE_PAGE
   if (destination.type === "STORE_PAGE") {
+    const template = resolveCanonicalTemplate(
+      options.category,
+      options.variant,
+      options.explicitTemplateId
+    );
+    const page = template.defaultPages.find((candidate) =>
+      (destination.pageId && candidate.id === destination.pageId) ||
+      (destination.pageSlug && candidate.slug === destination.pageSlug) ||
+      (destination.pageType && candidate.pageType === destination.pageType)
+    );
+    if (!page) {
+      return {
+        valid: false,
+        status: "MISSING_STORE_PAGE",
+        message: "Selected store page does not exist in the active theme.",
+        compatibleWithTheme: false,
+        suggestedRepair: "Choose a page supported by the active theme or clear this destination.",
+        warnings: ["Store page missing from active theme"],
+      };
+    }
     return {
       valid: true,
       status: "VALID",
@@ -97,43 +118,61 @@ export async function validateDestinationServer(
   // 3. CATEGORY
   if (destination.type === "CATEGORY") {
     const catId = destination.categoryId || destination.entityId;
-    if (catId && isValidObjectId(catId)) {
-      const cat = await prisma.storeCategory.findFirst({
-        where: { id: catId },
-        select: { id: true, companyId: true, visible: true, displayName: true },
-      });
-      if (!cat) {
-        return {
-          valid: false,
-          status: "LISTING_NOT_FOUND",
-          message: "Selected category no longer exists.",
-          compatibleWithTheme: compat.compatible,
-          suggestedRepair: "Select an active category from your store.",
-          warnings: ["Category deleted or missing"],
-        };
-      }
-      if (cat.companyId !== companyId) {
-        return {
-          valid: false,
-          status: "WRONG_TENANT",
-          message: "Selected category belongs to another store.",
-          compatibleWithTheme: false,
-          suggestedRepair: "Select a category belonging to this store.",
-          warnings: ["Cross-tenant category reference blocked"],
-        };
-      }
-      if (cat.visible === false) {
-        return {
-          valid: false,
-          status: "LISTING_UNPUBLISHED",
-          message: "Selected category is currently hidden.",
-          resolvedPath: resolved.relativePath,
-          resolvedUrl: resolved.url,
-          compatibleWithTheme: compat.compatible,
-          suggestedRepair: "Make the category visible or choose another destination.",
-          warnings: ["Category is hidden from storefront visitors"],
-        };
-      }
+    if (!catId) {
+      return {
+        valid: false,
+        status: "MISSING_ENTITY_ID",
+        message: "No category is attached to this destination.",
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Select an active category from your store.",
+        warnings: ["Missing category ID"],
+      };
+    }
+    if (!isValidObjectId(catId)) {
+      return {
+        valid: false,
+        status: "LISTING_NOT_FOUND",
+        message: "Selected category ID is invalid.",
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Select an active category from your store.",
+        warnings: ["Invalid category ID"],
+      };
+    }
+    const cat = await prisma.storeCategory.findFirst({
+      where: { id: catId },
+      select: { id: true, companyId: true, visible: true, displayName: true },
+    });
+    if (!cat) {
+      return {
+        valid: false,
+        status: "LISTING_NOT_FOUND",
+        message: "Selected category no longer exists.",
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Select an active category from your store.",
+        warnings: ["Category deleted or missing"],
+      };
+    }
+    if (cat.companyId !== companyId) {
+      return {
+        valid: false,
+        status: "WRONG_TENANT",
+        message: "Selected category belongs to another store.",
+        compatibleWithTheme: false,
+        suggestedRepair: "Select a category belonging to this store.",
+        warnings: ["Cross-tenant category reference blocked"],
+      };
+    }
+    if (cat.visible === false) {
+      return {
+        valid: false,
+        status: "LISTING_UNPUBLISHED",
+        message: "Selected category is currently hidden.",
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Make the category visible or choose another destination.",
+        warnings: ["Category is hidden from storefront visitors"],
+      };
     }
     return {
       valid: true,
@@ -318,7 +357,58 @@ export async function validateDestinationServer(
     };
   }
 
-  // C. MarketplaceListings (and fallback Product check)
+  // C. Service
+  if (entityType === "SERVICE") {
+    const service = await prisma.service.findFirst({
+      where: { id: entityId },
+      select: { id: true, companyId: true, name: true, status: true },
+    });
+    if (!service) {
+      return {
+        valid: false,
+        status: "LISTING_NOT_FOUND",
+        message: "Selected service was deleted or does not exist.",
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Select another active service.",
+        warnings: ["Service not found"],
+      };
+    }
+    if (service.companyId !== companyId) {
+      return {
+        valid: false,
+        status: "WRONG_TENANT",
+        message: "Selected service belongs to another store.",
+        compatibleWithTheme: false,
+        suggestedRepair: "Select a service owned by this store.",
+        warnings: ["Cross-tenant service blocked"],
+      };
+    }
+    if (service.status !== "ACTIVE") {
+      return {
+        valid: false,
+        status: "LISTING_UNAVAILABLE",
+        message: `Service "${service.name}" is currently ${service.status.toLowerCase()}.`,
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Activate the service or choose another service.",
+        warnings: ["Service is not active"],
+      };
+    }
+    return {
+      valid: compat.compatible,
+      status: compat.compatible ? "VALID" : compat.status,
+      message: compat.compatible
+        ? `Service "${service.name}" is valid.`
+        : compat.warnings[0] || "Theme compatibility warning.",
+      resolvedPath: resolved.relativePath,
+      resolvedUrl: resolved.url,
+      compatibleWithTheme: compat.compatible,
+      warnings: compat.warnings,
+    };
+  }
+
+  // D. MarketplaceListings (and fallback Product check)
   const listing = await prisma.marketplaceListings.findFirst({
     where: { id: entityId },
     select: {
@@ -328,6 +418,9 @@ export async function validateDestinationServer(
       isAvailable: true,
       ghubaStatus: true,
       itemType: true,
+      status: true,
+      showOnGhuba: true,
+      ghubaAdminApproved: true,
     },
   });
 
@@ -364,6 +457,37 @@ export async function validateDestinationServer(
         compatibleWithTheme: compat.compatible,
         suggestedRepair: "Select an approved listing.",
         warnings: ["Listing rejected"],
+      };
+    }
+    if (listing.status !== "ACTIVE") {
+      return {
+        valid: false,
+        status: "LISTING_UNPUBLISHED",
+        message: `Listing "${listing.name}" is not active.`,
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Activate the listing or select a published listing.",
+        warnings: ["Listing is not active"],
+      };
+    }
+    const activeTemplateId = (options.explicitTemplateId || "").toLowerCase();
+    const isGhubaTemplate = activeTemplateId.includes("ghuba");
+    if (
+      isGhubaTemplate &&
+      (listing.showOnGhuba === false ||
+        listing.ghubaAdminApproved === false ||
+        listing.ghubaStatus !== "APPROVED")
+    ) {
+      return {
+        valid: false,
+        status: "LISTING_UNPUBLISHED",
+        message: `Listing "${listing.name}" is not published on Ghuba.`,
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+        compatibleWithTheme: compat.compatible,
+        suggestedRepair: "Publish and approve the listing on Ghuba, or choose another listing.",
+        warnings: ["Listing is not visible on Ghuba"],
       };
     }
 

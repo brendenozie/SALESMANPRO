@@ -366,12 +366,12 @@ export default function HoneyHero({ heroSlides }: { heroSlides: HeroSlide[] | nu
                     elementKey="imageUrl"
                     label="Slide Image"
                     type="image"
-                    defaultValue={activeSlide.imageUrl || activeSlide.productImageUrl || ''}
+                    defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                   >
                     {(resolvedSrc) => (
                       <Image
                         decoding="async"
-                        src={resolvedSrc || activeSlide.imageUrl || activeSlide.productImageUrl || ''}
+                        src={activeSlide.productImageUrl || resolvedSrc || activeSlide.imageUrl || ''}
                         alt={activeSlide.headline?.replace('\n', ' ') || 'Artisanal Honey Harvest'}
                         fill
                         priority

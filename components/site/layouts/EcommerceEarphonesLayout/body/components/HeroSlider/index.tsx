@@ -347,13 +347,13 @@ export default function PremiumHeroSlider({ heroSlides, themeSettings }: any) {
                     elementKey="imageUrl"
                     label="Slide Product Image"
                     type="image"
-                    defaultValue={activeSlide.imageUrl || ''}
+                    defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                     className="w-full h-full"
                   >
                     {(val) => (
                       <Image
                         decoding="async"
-                        src={val || activeSlide.imageUrl || ''}
+                        src={activeSlide.productImageUrl || val || activeSlide.imageUrl || ''}
                         alt={activeSlide.subline || 'Premium Earphones'}
                         fill
                         priority

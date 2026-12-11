@@ -263,7 +263,7 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
             {currentSlide.type === "video" ? (
               <SafeVideo src={currentSlide.videoLink} />
             ) : (
-              <SafeImage src={currentSlide.imageUrl} alt={currentSlide.headline} />
+              <SafeImage src={currentSlide.productImageUrl || currentSlide.imageUrl} alt={currentSlide.headline} />
             )}
           </EditableElement>
 

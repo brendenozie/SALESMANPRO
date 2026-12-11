@@ -88,9 +88,12 @@ export default function WelcomingPetHero({
             title: slide.title || slide.headline || base.title,
             suffix: slide.suffix || slide.badgeText || base.suffix,
             description: slide.description || slide.subline || base.description,
-            image: slide.image || slide.imageUrl || base.image,
+            image: slide.productImageUrl || slide.image || slide.imageUrl || base.image,
             productImg:
-              slide.productImg || slide.productImageUrl || base.productImg,
+              slide.secondaryImageUrl ||
+              (slide.productImageUrl
+                ? base.productImg
+                : slide.productImg || base.productImg),
             productName: slide.productName || base.productName,
             ctaText: slide.ctaText || base.ctaText,
             ctaLink: slide.ctaLink || base.ctaLink,

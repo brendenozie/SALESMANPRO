@@ -18,7 +18,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
 import DestinationSelector from "@/components/website-builder/shared/DestinationSelector";
-import { ContentDestination } from "@/types/website-builder";
+import HeroImageRoleControls from "@/components/website-builder/shared/HeroImageRoleControls";
+import type {
+  ContentDestination,
+  HeroVisualConfig,
+} from "@/types/website-builder";
+import { normalizeHeroVisualConfig } from "@/lib/website-builder/hero-visual-config";
 
 // Update the interface to perfectly match your Prisma schema backend structures
 export interface BannerSlide {
@@ -26,6 +31,7 @@ export interface BannerSlide {
   type?: string | null; // e.g. "video" | "image" | "Hero" | "Promo" | "Feature"
   imageUrl?: string | null;
   productImageUrl?: string | null;
+  secondaryImageUrl?: string | null;
   headline?: string | null;
   subline?: string | null;
   ctaText?: string | null;
@@ -40,6 +46,14 @@ export interface BannerSlide {
   backgroundColor?: string | null;
   textColor?: string | null;
   destination?: ContentDestination | null;
+  heroVisualConfig?: HeroVisualConfig | null;
+  showProductImage?: boolean;
+  showSecondaryImage?: boolean;
+  imagePosition?: string;
+  productImagePosition?: string;
+  secondaryImagePosition?: string;
+  productImageFit?: "cover" | "contain";
+  secondaryImageFit?: "cover" | "contain";
 }
 
 export interface HeroSlidesAccordionProps {
@@ -47,7 +61,7 @@ export interface HeroSlidesAccordionProps {
   onUpdateSlide: (index: number, field: keyof BannerSlide, value: any) => void;
   onAddSlide: () => void;
   onRemoveSlide: (index: number) => void;
-  onImageUpload?: (index: number, file: File, field: "imageUrl" | "productImageUrl") => void;
+  onImageUpload?: (index: number, file: File, field: "imageUrl" | "productImageUrl" | "secondaryImageUrl") => void;
   onMoveSlide?: (currentIndex: number, newIndex: number) => void;
   storeId?: string | null;
   storeSlug?: string | null;
@@ -59,7 +73,7 @@ export interface HeroSlidesAccordionProps {
 
 interface CompressingState {
   index: number;
-  field: "imageUrl" | "productImageUrl";
+  field: "imageUrl" | "productImageUrl" | "secondaryImageUrl";
 }
 
 export default function HeroSlidesAccordion({
@@ -88,13 +102,13 @@ export default function HeroSlidesAccordion({
     }
   }, [slides, onAddSlide]);
 
-  const isFieldCompressing = (index: number, field: "imageUrl" | "productImageUrl") =>
+  const isFieldCompressing = (index: number, field: "imageUrl" | "productImageUrl" | "secondaryImageUrl") =>
     loadingFields.some((item) => item.index === index && item.field === field);
 
   const handleImageChange = async (
     e: ChangeEvent<HTMLInputElement>,
     index: number,
-    field: "imageUrl" | "productImageUrl"
+    field: "imageUrl" | "productImageUrl" | "secondaryImageUrl"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -102,7 +116,7 @@ export default function HeroSlidesAccordion({
     setLoadingFields((prev) => [...prev, { index, field }]);
 
     const IMAGE_MAX_SIZE_MB = 0.48;
-    const maxWidth = field === "imageUrl" ? 1920 : 800;
+    const maxWidth = field === "imageUrl" ? 1920 : field === "secondaryImageUrl" ? 1200 : 800;
 
     const options = {
       maxSizeMB: IMAGE_MAX_SIZE_MB,
@@ -133,7 +147,7 @@ export default function HeroSlidesAccordion({
     }
   };
 
-  const handleClearImage = (index: number, field: "imageUrl" | "productImageUrl") => {
+  const handleClearImage = (index: number, field: "imageUrl" | "productImageUrl" | "secondaryImageUrl") => {
     const currentUrl = slides[index]?.[field];
     if (currentUrl?.startsWith("blob:")) {
       URL.revokeObjectURL(currentUrl);
@@ -189,6 +203,22 @@ export default function HeroSlidesAccordion({
             const isExpanded = expandedIndex === idx;
             const isBgLoading = isFieldCompressing(idx, "imageUrl");
             const isProductLoading = isFieldCompressing(idx, "productImageUrl");
+            const isSecondaryLoading = isFieldCompressing(idx, "secondaryImageUrl");
+            const attachedDestination =
+              slide.destination || (slide.stats as any)?.__destination || null;
+            const visualConfig = normalizeHeroVisualConfig(
+              slide.heroVisualConfig,
+              slide
+            );
+            const updateVisualRole = (
+              role: "background" | "product" | "supporting",
+              field: string,
+              value: string | boolean | number
+            ) =>
+              onUpdateSlide(idx, "heroVisualConfig", {
+                ...visualConfig,
+                [role]: { ...visualConfig[role], [field]: value },
+              });
 
             // Format date strictly for HTML input injection safety
             let rawDateString = "";
@@ -354,6 +384,16 @@ export default function HeroSlidesAccordion({
                                   </label>
                                 )}
                               </div>
+                              <HeroImageRoleControls
+                                label="Background"
+                                settings={visualConfig.background}
+                                showSize={false}
+                                showBackgroundLayer
+                                showOpacity={visualConfig.background.renderAsLayer}
+                                onChange={(field, value) =>
+                                  updateVisualRole("background", field, value)
+                                }
+                              />
                             </div>
 
                             {/* Product Foreground Image dropzone */}
@@ -368,7 +408,24 @@ export default function HeroSlidesAccordion({
                                   ? "border-gray-200 dark:border-zinc-800" 
                                   : "border-gray-300 dark:border-zinc-700 hover:border-purple-500 dark:hover:border-purple-500 cursor-pointer"
                               }`}>
-                                {isProductLoading ? (
+                                {attachedDestination ? (
+                                  slide.productImageUrl || attachedDestination.entityImage ? (
+                                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2 text-center">
+                                      <img
+                                        src={slide.productImageUrl || attachedDestination.entityImage || ""}
+                                        alt={attachedDestination.entityTitle || "Attached marketplace listing"}
+                                        className="h-20 w-20 rounded-lg object-contain"
+                                      />
+                                      <span className="text-[10px] text-gray-600 dark:text-zinc-300">
+                                        Product image stays linked to {attachedDestination.entityTitle || "this listing"}.
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <p className="p-3 text-center text-[10px] text-gray-600 dark:text-zinc-300">
+                                      This listing has no image. Its product-image role stays linked to the listing.
+                                    </p>
+                                  )
+                                ) : isProductLoading ? (
                                   <div className="flex flex-col items-center justify-center space-y-1.5 text-purple-500 dark:text-purple-400 text-xs">
                                     <ArrowPathIcon className="w-5 h-5 animate-spin" />
                                     <span className="font-medium">Processing PNG...</span>
@@ -396,6 +453,57 @@ export default function HeroSlidesAccordion({
                                   </label>
                                 )}
                               </div>
+                              <HeroImageRoleControls
+                                label="Product"
+                                settings={visualConfig.product}
+                                onChange={(field, value) =>
+                                  updateVisualRole("product", field, value)
+                                }
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="block text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
+                                Supporting / Template Image
+                              </span>
+                              <div className={`relative h-32 border-2 border-dashed rounded-xl overflow-hidden flex items-center justify-center bg-white dark:bg-zinc-900 ${
+                                isSecondaryLoading
+                                  ? "border-amber-400 dark:border-amber-500"
+                                  : slide.secondaryImageUrl
+                                    ? "border-gray-200 dark:border-zinc-800"
+                                    : "border-gray-300 dark:border-zinc-700 hover:border-amber-500 cursor-pointer"
+                              }`}>
+                                {isSecondaryLoading ? (
+                                  <ArrowPathIcon className="w-5 h-5 animate-spin text-amber-500" />
+                                ) : slide.secondaryImageUrl ? (
+                                  <>
+                                    <img src={slide.secondaryImageUrl} alt="Supporting hero visual" className="w-full h-full object-cover" />
+                                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition group-hover:opacity-100">
+                                      <label className="cursor-pointer rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800">
+                                        Replace
+                                        <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageChange(e, idx, "secondaryImageUrl")} />
+                                      </label>
+                                      <button type="button" onClick={() => handleClearImage(idx, "secondaryImageUrl")} className="rounded-lg bg-red-600 p-1.5 text-white" aria-label="Remove supporting image">
+                                        <XMarkIcon className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center p-3 text-center text-gray-400 hover:text-amber-500">
+                                    <PhotoIcon className="mb-1 h-6 w-6" />
+                                    <span className="text-[11px] font-medium">Upload an independent supporting visual</span>
+                                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageChange(e, idx, "secondaryImageUrl")} />
+                                  </label>
+                                )}
+                              </div>
+                              <HeroImageRoleControls
+                                label="Supporting"
+                                settings={visualConfig.supporting}
+                                showPlacement
+                                onChange={(field, value) =>
+                                  updateVisualRole("supporting", field, value)
+                                }
+                              />
                             </div>
 
                           </div>
@@ -505,6 +613,11 @@ export default function HeroSlidesAccordion({
                               onChange={(dest, resolvedPath) => {
                                 onUpdateSlide(idx, "destination", dest);
                                 onUpdateSlide(idx, "ctaLink", resolvedPath);
+                                onUpdateSlide(
+                                  idx,
+                                  "productImageUrl",
+                                  dest?.entityImage || ""
+                                );
                                 const nextStats = { ...(slide.stats && typeof slide.stats === "object" ? slide.stats : {}) };
                                 if (dest) nextStats.__destination = dest;
                                 else delete nextStats.__destination;

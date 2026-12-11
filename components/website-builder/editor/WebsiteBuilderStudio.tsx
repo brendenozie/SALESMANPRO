@@ -14,6 +14,7 @@ import SectionPickerModal from "./SectionPickerModal";
 import AIAssistantModal from "./AIAssistantModal";
 import VersionHistoryModal from "./VersionHistoryModal";
 import DestinationSelector from "../shared/DestinationSelector";
+import HeroImageRoleControls from "../shared/HeroImageRoleControls";
 import {
   resolveCanonicalTemplate,
   getAllTemplates,
@@ -23,6 +24,13 @@ import {
   checkThemeDestinationCompatibility,
   resolveContentDestination,
 } from "@/lib/website-builder/destination-registry";
+import {
+  getThemeHeroCapabilities,
+  usesAuthenticHeroLayout,
+} from "@/lib/website-builder/hero-capabilities";
+import {
+  normalizeHeroVisualConfig,
+} from "@/lib/website-builder/hero-visual-config";
 import {
   ComputerDesktopIcon,
   DeviceTabletIcon,
@@ -144,11 +152,15 @@ function ComponentEditableElementsPanel({
   componentKey,
   sectionId,
   config,
+  companyId,
+  onUpdateOverride,
   onSelectElement,
 }: {
   componentKey: string;
   sectionId?: string;
   config: CompiledWebsiteConfig;
+  companyId?: string;
+  onUpdateOverride: (targetId: string, value: any) => void;
   onSelectElement: (info: import("@/contexts/EditableContentContext").SelectedElementInfo) => void;
 }) {
   const [elements, setElements] = React.useState<ScannedElement[]>([]);
@@ -521,7 +533,7 @@ function ComponentEditableElementsPanel({
                             compact
                             label={el.label}
                             value={currentDest}
-                            legacyUrl={currentVal}
+                            legacyUrl={effectiveDisplayVal}
                             storeId={companyId}
                             storeSlug={config.storeSlug}
                             templateId={config.templateKey}
@@ -568,33 +580,45 @@ function ComponentEditableElementsPanel({
   );
 }
 
-// ---------------------------------------------------------------------------
-// SectionLiveFieldsInspector
-// Discovers real [data-editable-id] fields in the active section container
-// and wires them directly to handleUpdateOverride so editing any field updates
-// authentic themes in real-time.
-// ---------------------------------------------------------------------------
 function SectionLiveFieldsInspector({
   section,
   config,
   onUpdateOverride,
+  onUpdateHeroSlide,
+  onApplyHeroVisualToAll,
+  onUpdateSectionContent,
   onSelectElement,
   onUpdateSectionStyle,
   onUpdateDataSource,
   onClose,
   companyId,
+  category,
+  variant,
+  pageSlug,
+  templateId,
 }: {
   section: PageSection;
   config: CompiledWebsiteConfig;
   onUpdateOverride: (targetId: string, value: any) => void;
+  onUpdateHeroSlide: (index: number, field: string, value: any) => void;
+  onApplyHeroVisualToAll: (index: number) => void;
+  onUpdateSectionContent: (field: string, value: any) => void;
   onSelectElement: (info: SelectedElementInfo) => void;
   onUpdateSectionStyle: (key: string, value: any) => void;
   onUpdateDataSource: (key: string, value: any) => void;
   onClose: () => void;
   companyId?: string;
+  category?: string;
+  variant?: string;
+  pageSlug?: string;
+  templateId?: string;
 }) {
   const [elements, setElements] = React.useState<ScannedElement[]>([]);
   const [scanned, setScanned] = React.useState(false);
+  const [activeHeroSlideIndex, setActiveHeroSlideIndex] = React.useState(0);
+  const isAuthenticHomepage = usesAuthenticHeroLayout(pageSlug);
+  const heroCapabilities = getThemeHeroCapabilities(templateId);
+  const canEditPrimaryImage = heroCapabilities.supportsPrimaryImage || !isAuthenticHomepage;
 
   React.useEffect(() => {
     const scan = () => {
@@ -791,6 +815,268 @@ function SectionLiveFieldsInspector({
       </div>
 
       <div className="p-4 overflow-y-auto grow space-y-4 text-xs">
+        {section.type === "hero" && (
+          <div className="space-y-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-3">
+            {isAuthenticHomepage ? (
+              <p className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 p-2 text-[10px] text-zinc-600 dark:text-zinc-300">
+                The homepage keeps the {templateId || "selected theme"} hero design. Its layout and image placement are controlled by that theme.
+              </p>
+            ) : (
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase">
+                  Hero layout
+                </label>
+                <select
+                  value={section.content?.variant || "slider"}
+                  onChange={(event) => onUpdateSectionContent("variant", event.target.value)}
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-2 text-xs"
+                >
+                  {["slider", "split", "centered", "minimal", "banner"].map((layout) => (
+                    <option key={layout} value={layout}>
+                      {layout.charAt(0).toUpperCase() + layout.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {(() => {
+              const slides = (
+                Array.isArray(section.content?.slides)
+                  ? section.content.slides
+                  : Array.isArray(section.content?.heroSlides)
+                    ? section.content.heroSlides
+                    : []
+              ) as Array<Record<string, any>>;
+              if (!slides.length) return null;
+              const slideIndex = Math.min(activeHeroSlideIndex, slides.length - 1);
+              const slide = slides[slideIndex] || {};
+              const updateSlide = (field: string, value: any) =>
+                onUpdateHeroSlide(slideIndex, field, value);
+              const visualConfig = normalizeHeroVisualConfig(slide.heroVisualConfig, {
+                showProductImage: slide.showProductImage,
+                showSecondaryImage: slide.showSecondaryImage,
+                imagePosition: slide.imagePosition,
+                productImagePosition: slide.productImagePosition,
+                secondaryImagePosition: slide.secondaryImagePosition,
+                productImageFit: slide.productImageFit,
+                secondaryImageFit: slide.secondaryImageFit,
+              });
+              const updateVisualRole = (
+                role: "background" | "product" | "supporting",
+                field: string,
+                value: any
+              ) => {
+                updateSlide("heroVisualConfig", {
+                  ...visualConfig,
+                  [role]: { ...visualConfig[role], [field]: value },
+                });
+                if (role === "product" && field === "visible") {
+                  updateSlide("showProductImage", value);
+                }
+                if (role === "supporting" && field === "visible") {
+                  updateSlide("showSecondaryImage", value);
+                }
+                if (role === "background" && field === "position") {
+                  updateSlide("imagePosition", value);
+                }
+                if (role === "product" && field === "position") {
+                  updateSlide("productImagePosition", value);
+                }
+                if (role === "product" && field === "fit") {
+                  updateSlide("productImageFit", value);
+                }
+                if (role === "product" && field === "size") {
+                  updateSlide("productImageSize", value);
+                }
+                if (role === "supporting" && field === "position") {
+                  updateSlide("secondaryImagePosition", value);
+                }
+                if (role === "supporting" && field === "fit") {
+                  updateSlide("secondaryImageFit", value);
+                }
+                if (role === "supporting" && field === "size") {
+                  updateSlide("secondaryImageSize", value);
+                }
+              };
+
+              return (
+                <>
+                  {slides.length > 1 && (
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase">
+                        Slide
+                      </label>
+                      <select
+                        value={slideIndex}
+                        onChange={(event) => setActiveHeroSlideIndex(Number(event.target.value))}
+                        className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-2 text-xs"
+                      >
+                        {slides.map((item, index) => (
+                          <option key={item.id || index} value={index}>
+                            {item.title || `Slide ${index + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="space-y-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 p-2">
+                    <span className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase">
+                      Background image
+                    </span>
+                    <ImageSelectorField
+                      value={slide.backgroundImageUrl || slide.imageUrl || ""}
+                      onChange={(url) => {
+                        updateSlide("backgroundImageUrl", url);
+                        updateSlide("imageUrl", url);
+                      }}
+                      label="Background image"
+                      targetId={`hero-slide-${slideIndex}-backgroundImageUrl`}
+                      companyId={companyId}
+                      compact
+                    />
+                    <HeroImageRoleControls
+                      label="Background"
+                      settings={visualConfig.background}
+                      showSize={false}
+                      showBackgroundLayer
+                      showOpacity={visualConfig.background.renderAsLayer}
+                      onChange={(field, value) => updateVisualRole("background", field, value)}
+                    />
+                  </div>
+
+                  {canEditPrimaryImage && (
+                    <DestinationSelector
+                      label="Featured marketplace listing"
+                      value={slide.destination || null}
+                      legacyUrl={slide.primaryButtonUrl || slide.ctaLink}
+                      storeId={companyId}
+                      storeSlug={config.storeSlug}
+                      category={category}
+                      variant={variant}
+                      templateId={config.templateKey}
+                      onChange={(destination, resolvedPath, selectedListing) => {
+                        updateSlide("destination", destination);
+                        if (destination) {
+                          updateSlide("primaryButtonUrl", resolvedPath);
+                          updateSlide("ctaLink", resolvedPath);
+                          updateSlide("titleMode", "listing");
+                          updateSlide("descriptionMode", "listing");
+                          if (selectedListing) {
+                            updateSlide("listingTitle", selectedListing.title);
+                            updateSlide("listingDescription", selectedListing.description || "");
+                            updateSlide("listingPrice", selectedListing.price ?? null);
+                          }
+                          updateSlide("productImageUrl", destination.entityImage || "");
+                        } else {
+                          const catalogPath = resolveContentDestination({
+                            category,
+                            variant,
+                            explicitTemplateId: config.templateKey,
+                          }).relativePath;
+                          updateSlide("productImageUrl", "");
+                          updateSlide("listingTitle", "");
+                          updateSlide("listingDescription", "");
+                          updateSlide("listingPrice", null);
+                          updateSlide("primaryButtonUrl", catalogPath);
+                          updateSlide("ctaLink", catalogPath);
+                          updateSlide("titleMode", "custom");
+                          updateSlide("descriptionMode", "custom");
+                        }
+                      }}
+                    />
+                  )}
+
+                  {slide.destination && (
+                    <p className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 p-2 text-[10px] text-zinc-600 dark:text-zinc-300">
+                      Listing: <strong>{slide.listingTitle || slide.destination.entityTitle || "Attached item"}</strong>.
+                      Its current image, title, description, and detail-page destination stay linked to this listing.
+                    </p>
+                  )}
+
+                  <div className="space-y-1">
+                    <span className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase">
+                      Primary product image
+                    </span>
+                    {slide.destination ? (slide.productImageUrl || slide.destination.entityImage) ? (
+                      <div className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2">
+                        <img
+                          src={slide.productImageUrl || slide.destination.entityImage}
+                          alt={slide.destination.entityTitle || "Attached listing"}
+                          className="h-12 w-12 rounded-md object-cover"
+                        />
+                        <span className="text-[10px] text-zinc-600 dark:text-zinc-300">
+                          Automatically sourced from the attached listing.
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 p-2 text-[10px] text-zinc-600 dark:text-zinc-300">
+                        The attached listing has no image. Its image role remains linked to the listing.
+                      </p>
+                    ) : (
+                      <ImageSelectorField
+                        value={slide.productImageUrl || ""}
+                        onChange={(url) => updateSlide("productImageUrl", url)}
+                        label="Primary product image"
+                        targetId={`hero-slide-${slideIndex}-productImageUrl`}
+                        companyId={companyId}
+                        compact
+                      />
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase">
+                      Supporting image
+                    </span>
+                    <ImageSelectorField
+                      value={slide.secondaryImageUrl || ""}
+                      onChange={(url) => updateSlide("secondaryImageUrl", url)}
+                      label="Independent supporting image"
+                      targetId={`hero-slide-${slideIndex}-secondaryImageUrl`}
+                      companyId={companyId}
+                      compact
+                    />
+                    {slide.secondaryImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => updateSlide("secondaryImageUrl", "")}
+                        className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 underline"
+                      >
+                        Remove supporting image
+                      </button>
+                    )}
+                      <HeroImageRoleControls
+                        label="Supporting"
+                        settings={visualConfig.supporting}
+                        showPlacement
+                        onChange={(field, value) => updateVisualRole("supporting", field, value)}
+                      />
+                  </div>
+                  <HeroImageRoleControls
+                      label="Product"
+                      settings={visualConfig.product}
+                      onChange={(field, value) => updateVisualRole("product", field, value)}
+                  />
+                  {heroCapabilities.secondaryImageMode === "overlay" && slide.secondaryImageUrl && (
+                      <p className="rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/20 p-2 text-[10px] text-sky-800 dark:text-sky-200">
+                        This theme uses the shared supporting-image overlay; its native layout remains unchanged.
+                      </p>
+                  )}
+                  <button
+                      type="button"
+                      onClick={() => onApplyHeroVisualToAll(slideIndex)}
+                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-[10px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                      Apply background/supporting imagery and settings to all hero sections on this page (keeps each listing image)
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
         {/* LIVE EDITABLE FIELDS SECTION */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -1240,8 +1526,13 @@ export default function WebsiteBuilderStudio({
       for (const page of prev.pages || []) {
         for (const sec of page.sections || []) {
           if (!sec?.content) continue;
-          if (Array.isArray(sec.content.slides)) {
-            sec.content.slides = sec.content.slides.map((sl: any) => {
+          const heroSlideKey = Array.isArray(sec.content.slides)
+            ? "slides"
+            : Array.isArray(sec.content.heroSlides)
+              ? "heroSlides"
+              : null;
+          if (heroSlideKey) {
+            sec.content[heroSlideKey] = sec.content[heroSlideKey].map((sl: any) => {
               if (!sl?.destination) return sl;
               const check = checkThemeDestinationCompatibility(sl.destination, tpl.id);
               if (!check.compatible) compatWarnings.push(...check.warnings);
@@ -1288,12 +1579,22 @@ export default function WebsiteBuilderStudio({
       if (tpl.authenticSections && tpl.authenticSections.length > 0) {
         const homePage = prev.pages.find((p) => p.isHomepage || p.slug === "home") || prev.pages[0];
         if (homePage) {
+          const previousHero = homePage.sections.find((section) => section.type === "hero");
+          const preservedHeroSlides =
+            previousHero?.content?.slides ||
+            previousHero?.content?.heroSlides ||
+            [];
           homePage.sections = tpl.authenticSections.map((sec, idx) => ({
             id: `sec-${sec.id}-${Date.now() + idx}`,
             type: sec.type as any,
             order: idx,
             isVisible: true,
-            content: { ...(sec.defaultContent || {}) },
+            content: {
+              ...(sec.defaultContent || {}),
+              ...(sec.type === "hero" && preservedHeroSlides.length > 0
+                ? { slides: preservedHeroSlides }
+                : {}),
+            },
             styles: sec.defaultStyles || {
               paddingTop: "xl",
               paddingBottom: "xl",
@@ -1535,6 +1836,12 @@ export default function WebsiteBuilderStudio({
               targetSlide.imageUrl = value;
             } else {
               targetSlide[rawField] = value;
+            }
+            if (fieldKey.includes("head") || fieldKey.includes("title")) {
+              targetSlide.titleMode = "custom";
+            }
+            if (fieldKey.includes("desc") || fieldKey.includes("sub")) {
+              targetSlide.descriptionMode = "custom";
             }
           } else if (matchedSection) {
             if (!matchedSection.content) matchedSection.content = {};
@@ -1813,6 +2120,78 @@ export default function WebsiteBuilderStudio({
       }
       return prev;
     });
+  };
+
+  const handleUpdateHeroSlide = (index: number, field: string, value: any) => {
+    if (!selectedSectionId) return;
+    updateConfig((prev) => {
+      const targetPage = prev.pages.find((p) => p.slug === activePageSlug);
+      const section = targetPage?.sections.find((item) => item.id === selectedSectionId);
+      if (!section || section.type !== "hero") return prev;
+
+      const slideKey = Array.isArray(section.content.slides)
+        ? "slides"
+        : Array.isArray(section.content.heroSlides)
+          ? "heroSlides"
+          : null;
+      if (!slideKey) return prev;
+      const slides = [...section.content[slideKey]];
+      if (!slides[index]) return prev;
+      slides[index] = { ...slides[index], [field]: value };
+      section.content = {
+        ...section.content,
+        [slideKey]: slides,
+        ...(index === 0 && field === "destination" ? { destination: value } : {}),
+      };
+      return prev;
+    });
+  };
+
+  const handleApplyHeroVisualToAll = (sourceSlideIndex: number) => {
+    if (!selectedSectionId) return;
+    updateConfig((prev) => {
+      const targetPage = prev.pages.find((page) => page.slug === activePageSlug);
+      const sourceSection = targetPage?.sections.find(
+        (section) => section.id === selectedSectionId && section.type === "hero"
+      );
+      const sourceSlides = Array.isArray(sourceSection?.content.slides)
+        ? sourceSection.content.slides
+        : sourceSection?.content.heroSlides;
+      const sourceSlide = sourceSlides?.[sourceSlideIndex];
+      if (!targetPage || !sourceSlide) return prev;
+
+      const sourceVisualConfig = normalizeHeroVisualConfig(
+        sourceSlide.heroVisualConfig,
+        sourceSlide
+      );
+      const backgroundImageUrl =
+        sourceSlide.backgroundImageUrl || sourceSlide.imageUrl || "";
+      for (const section of targetPage.sections) {
+        if (section.type !== "hero") continue;
+        const content = section.content || {};
+        const slideKey = Array.isArray(content.slides)
+          ? "slides"
+          : Array.isArray(content.heroSlides)
+            ? "heroSlides"
+            : null;
+        if (!slideKey) continue;
+        const slides = content[slideKey] as any[];
+        section.content = {
+          ...content,
+          [slideKey]: slides.map((slide: any) => ({
+            ...slide,
+            imageUrl: backgroundImageUrl,
+            backgroundImageUrl,
+            secondaryImageUrl: sourceSlide.secondaryImageUrl || "",
+            showProductImage: sourceVisualConfig.product.visible,
+            showSecondaryImage: sourceVisualConfig.supporting.visible,
+            heroVisualConfig: sourceVisualConfig,
+          })),
+        };
+      }
+      return prev;
+    });
+    toast.success("Image settings applied to hero sections on this page.");
   };
 
   const handleUpdateSectionStyle = (field: string, value: any) => {
@@ -3426,6 +3805,8 @@ export default function WebsiteBuilderStudio({
                       componentKey={selectedElement.componentKey}
                       sectionId={selectedElement.sectionId}
                       config={config}
+                      companyId={companyId}
+                      onUpdateOverride={handleUpdateOverride}
                       onSelectElement={(info) => {
                         setSelectedElement(info);
                         setSelectedTargetId(info.targetId);
@@ -3754,6 +4135,9 @@ export default function WebsiteBuilderStudio({
                 section={selectedSection}
                 config={config}
                 onUpdateOverride={handleUpdateOverride}
+                onUpdateHeroSlide={handleUpdateHeroSlide}
+                onApplyHeroVisualToAll={handleApplyHeroVisualToAll}
+                onUpdateSectionContent={handleUpdateSectionContent}
                 onSelectElement={(info) => {
                   setSelectedElement(info);
                   setSelectedTargetId(info.targetId);
@@ -3764,6 +4148,10 @@ export default function WebsiteBuilderStudio({
                 onUpdateDataSource={handleUpdateDataSource}
                 onClose={handleCloseInspector}
                 companyId={companyId}
+                category={category}
+                variant={variant}
+                pageSlug={activePageSlug}
+                templateId={activeTemplate.id}
               />
             ) : null}
           </aside>

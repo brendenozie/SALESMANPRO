@@ -7,6 +7,8 @@ import Link from "next/link";
 import { PlayIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
 import { HeroSlide } from "@/types/typings";
 import { useEditableContent, EditableElement } from "@/contexts/EditableContentContext";
+import { ContentDestination } from "@/types/website-builder";
+import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
 
 const loader = ({ src }: { src: string }) => src;
 
@@ -24,11 +26,13 @@ export interface RestaurantHeroProps {
       eyebrow?: string;
       description?: string;
       imageUrl?: string;
+      productImageUrl?: string | null;
       ctaText?: string;
       primaryButtonText?: string;
       ctaLink?: string;
       primaryButtonUrl?: string;
       badgeText?: string;
+      destination?: ContentDestination | null;
     }>;
     headline?: string;
     subline?: string;
@@ -36,6 +40,8 @@ export interface RestaurantHeroProps {
     ctaText?: string;
     ctaLink?: string;
     imageUrl?: string;
+    productImageUrl?: string | null;
+    destination?: ContentDestination | null;
   };
   heroSlides?: any[];
   themeSettings?: any;
@@ -48,6 +54,7 @@ export default function RestaurantHero({
   themeSettings,
 }: RestaurantHeroProps) {
   const { isEditorMode } = useEditableContent();
+  const resolveDestination = useThemeDestination();
   const defaultThemeSlides = [
     {
       id: "1",
@@ -72,6 +79,7 @@ export default function RestaurantHero({
   // Resolve slides prioritizing structured tenant config -> pageData.heroSlides -> authentic theme defaults
   const configSlides = config?.slides?.length
     ? config.slides.map((s, idx) => ({
+        ...s,
         id: s.id || String(idx + 1),
         headline: s.headline || s.title || "The Art of Gourmet Dining",
         subline:
@@ -80,6 +88,7 @@ export default function RestaurantHero({
           s.description ||
           "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
         imageUrl:
+          s.productImageUrl ||
           s.imageUrl ||
           "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2670",
         ctaText: s.ctaText || s.primaryButtonText || "Reserve a Table",
@@ -96,20 +105,31 @@ export default function RestaurantHero({
             config.description ||
             "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
           imageUrl:
+            config.productImageUrl ||
             config.imageUrl ||
             "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2670",
           ctaText: config.ctaText || "Reserve a Table",
           ctaLink: config.ctaLink || "/restaurent/products",
           badgeText: config.badgeText || "Experience Excellence",
+          destination: config.destination,
         },
       ]
     : null;
 
-  const slides = configSlides || (heroSlides?.length ? heroSlides : defaultThemeSlides);
+  const slides = configSlides || (heroSlides?.length
+    ? heroSlides.map((slide) => ({
+        ...slide,
+        imageUrl: slide.productImageUrl || slide.imageUrl,
+      }))
+    : defaultThemeSlides);
   const slideInterval = config?.autoplayIntervalMs || SLIDE_TIME;
 
   const [current, setCurrent] = useState(0);
   const primary = themeSettings?.primaryColor || "#FF5722";
+  const primaryCtaHref = resolveDestination(
+    slides[current]?.destination || null,
+    slides[current]?.ctaLink || "/restaurent/products"
+  );
 
   useEffect(() => {
     if (isEditorMode) return;
@@ -163,12 +183,12 @@ export default function RestaurantHero({
             elementKey="imageUrl"
             label={`Slide ${current + 1} Background Image`}
             type="image"
-            defaultValue={slides[current].imageUrl}
+            defaultValue={slides[current].productImageUrl || slides[current].imageUrl}
             className="w-full h-full"
           >
             {(val) => (
               <Image decoding="async"
-                src={val || slides[current].imageUrl}
+                src={slides[current].productImageUrl || val || slides[current].imageUrl}
                 alt="Hero Background"
                 fill
                 priority
@@ -271,7 +291,7 @@ export default function RestaurantHero({
               className="flex flex-wrap gap-6 items-center"
             >
               <Link
-                href={slides[current]?.ctaLink || "/restaurent/products"}
+                href={primaryCtaHref}
                 className="group relative px-10 py-5 rounded-full overflow-hidden bg-white text-zinc-950 transition-transform active:scale-95"
               >
                 <div className="relative z-10 flex items-center gap-3 font-black uppercase text-[10px] tracking-widest">

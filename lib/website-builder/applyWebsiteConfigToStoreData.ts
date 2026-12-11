@@ -9,6 +9,60 @@ import {
 } from './override-resolvers';
 import { resolveContentDestination } from './destination-registry';
 
+function getFirstListingImage(listing: any): string | undefined {
+  const firstImage = Array.isArray(listing?.images) ? listing.images[0] : undefined;
+  if (typeof firstImage === 'string') return firstImage;
+  if (firstImage && typeof firstImage === 'object') {
+    const url = firstImage.url || firstImage.imageUrl || firstImage.src || firstImage.path;
+    return typeof url === 'string' ? url : undefined;
+  }
+  return undefined;
+}
+
+function getAttachedListing(slide: any, data: StoreForm): any | undefined {
+  const destination = Object.prototype.hasOwnProperty.call(slide || {}, "destination")
+    ? slide.destination
+    : slide?.stats?.__destination;
+  const listingId = destination?.entityId;
+  if (!listingId) return undefined;
+
+  const listingMap = (data as any).heroListingMap;
+  if (listingMap && Object.prototype.hasOwnProperty.call(listingMap, listingId)) {
+    return listingMap[listingId] || undefined;
+  }
+
+  return (data as any).marketplaceListings?.find((listing: any) => listing.id === listingId);
+}
+
+function wasAttachedListingResolved(slide: any, data: StoreForm): boolean {
+  const destination = Object.prototype.hasOwnProperty.call(slide || {}, "destination")
+    ? slide.destination
+    : slide?.stats?.__destination;
+  const listingId = destination?.entityId;
+  const listingMap = (data as any).heroListingMap;
+  return Boolean(
+    listingId &&
+      listingMap &&
+      Object.prototype.hasOwnProperty.call(listingMap, listingId)
+  );
+}
+
+function getHeroSlideStats(slide: any, dbSlide: any, destination: ContentDestination | null): any {
+  const source =
+    slide?.stats && typeof slide.stats === "object"
+      ? slide.stats
+      : dbSlide?.stats && typeof dbSlide.stats === "object"
+        ? dbSlide.stats
+        : {};
+  const stats = { ...source };
+  if (destination) {
+    stats.__destination = destination;
+  } else if (Object.prototype.hasOwnProperty.call(slide || {}, "destination")) {
+    delete stats.__destination;
+  }
+  return Object.keys(stats).length ? stats : null;
+}
+
 /**
  * Bridges website builder configuration and section edits into StoreForm.
  * This guarantees that all 56 themes—whether they read from StoreContext,
@@ -256,13 +310,44 @@ export function applyWebsiteConfigToStoreData(
       if (Array.isArray(c.slides) && c.slides.length > 0) {
         data.heroSlides = c.slides.map((s: any, idx: number) => {
           const dbSlide = hasAuthenticDbSlides ? baseStoreData.heroSlides[idx] : undefined;
+          const destination = Object.prototype.hasOwnProperty.call(s, "destination")
+            ? s.destination || null
+            : (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null;
+          const listing = getAttachedListing({ ...s, destination }, data);
+          const listingLookupComplete = wasAttachedListingResolved({ ...s, destination }, data);
+          const hasConfiguredProductImage = Object.prototype.hasOwnProperty.call(s, "productImageUrl");
           return {
             id: s.id || dbSlide?.id || `slide-${idx + 1}`,
             companyId: s.companyId || dbSlide?.companyId || (data as any).companyId || '',
             imageUrl: s.imageUrl || dbSlide?.imageUrl || data.bannerUrl || data.heroSlides[0]?.imageUrl,
-            productImageUrl: s.productImageUrl || dbSlide?.productImageUrl || null,
-            headline: s.headline || s.title || dbSlide?.headline || data.heroSlides[0]?.headline || 'Welcome',
-            subline: s.subline || s.eyebrow || s.description || dbSlide?.subline || '',
+            backgroundImageUrl: s.backgroundImageUrl ?? s.imageUrl ?? dbSlide?.imageUrl ?? data.bannerUrl ?? '',
+            productImageUrl: getFirstListingImage(listing) ||
+              (listingLookupComplete
+                ? null
+                : hasConfiguredProductImage
+                  ? s.productImageUrl || null
+                  : dbSlide?.productImageUrl || null),
+            secondaryImageUrl: s.secondaryImageUrl ?? dbSlide?.secondaryImageUrl ?? null,
+            heroVisualConfig:
+              s.heroVisualConfig ?? dbSlide?.heroVisualConfig ?? null,
+            listingTitle: listing?.name || (listingLookupComplete ? null : destination?.entityTitle) || s.listingTitle || null,
+            listingDescription: listing?.description || s.listingDescription || null,
+            listingPrice: listing?.finalPrice ?? listing?.sellingPrice ?? null,
+            titleMode: listingLookupComplete && !listing ? "custom" : s.titleMode,
+            descriptionMode: listingLookupComplete && !listing ? "custom" : s.descriptionMode,
+            showProductImage: s.showProductImage ?? true,
+            showSecondaryImage: s.showSecondaryImage ?? true,
+            imagePosition: s.imagePosition || 'center',
+            productImagePosition: s.productImagePosition || 'center',
+            secondaryImagePosition: s.secondaryImagePosition || 'center',
+            productImageFit: s.productImageFit || 'cover',
+            secondaryImageFit: s.secondaryImageFit || 'cover',
+            headline: s.titleMode === 'listing'
+              ? listing?.name || s.title || s.headline || dbSlide?.headline || ''
+              : s.headline || s.title || dbSlide?.headline || data.heroSlides[0]?.headline || 'Welcome',
+            subline: s.descriptionMode === 'listing'
+              ? listing?.description || s.description || s.subline || dbSlide?.subline || ''
+              : s.subline || s.eyebrow || s.description || dbSlide?.subline || '',
             badgeText: s.badgeText || dbSlide?.badgeText || '',
             ctaText: s.ctaText || s.primaryButtonText || dbSlide?.ctaText || 'Shop Now',
             ctaLink: s.ctaLink || s.primaryButtonUrl || dbSlide?.ctaLink || '/products',
@@ -274,20 +359,51 @@ export function applyWebsiteConfigToStoreData(
             iconKey: s.iconKey || dbSlide?.iconKey || null,
             backgroundColor: s.backgroundColor || dbSlide?.backgroundColor || null,
             textColor: s.textColor || dbSlide?.textColor || null,
-            stats: s.stats || dbSlide?.stats || null,
-            destination: s.destination || (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null,
+            stats: getHeroSlideStats(s, dbSlide, destination),
+            destination,
           };
         });
       } else if (Array.isArray(c.heroSlides) && c.heroSlides.length > 0) {
         data.heroSlides = c.heroSlides.map((s: any, idx: number) => {
           const dbSlide = hasAuthenticDbSlides ? baseStoreData.heroSlides[idx] : undefined;
+          const destination = Object.prototype.hasOwnProperty.call(s, "destination")
+            ? s.destination || null
+            : (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null;
+          const listing = getAttachedListing({ ...s, destination }, data);
+          const listingLookupComplete = wasAttachedListingResolved({ ...s, destination }, data);
+          const hasConfiguredProductImage = Object.prototype.hasOwnProperty.call(s, "productImageUrl");
           return {
             id: s.id || dbSlide?.id || `slide-${idx + 1}`,
             companyId: s.companyId || dbSlide?.companyId || (data as any).companyId || '',
             imageUrl: s.imageUrl || dbSlide?.imageUrl || data.bannerUrl || data.heroSlides[0]?.imageUrl,
-            productImageUrl: s.productImageUrl || dbSlide?.productImageUrl || null,
-            headline: s.headline || s.title || dbSlide?.headline || 'Welcome',
-            subline: s.subline || s.eyebrow || s.description || dbSlide?.subline || '',
+            backgroundImageUrl: s.backgroundImageUrl ?? s.imageUrl ?? dbSlide?.imageUrl ?? data.bannerUrl ?? '',
+            productImageUrl: getFirstListingImage(listing) ||
+              (listingLookupComplete
+                ? null
+                : hasConfiguredProductImage
+                  ? s.productImageUrl || null
+                  : dbSlide?.productImageUrl || null),
+            secondaryImageUrl: s.secondaryImageUrl ?? dbSlide?.secondaryImageUrl ?? null,
+            heroVisualConfig:
+              s.heroVisualConfig ?? dbSlide?.heroVisualConfig ?? null,
+            listingTitle: listing?.name || (listingLookupComplete ? null : destination?.entityTitle) || s.listingTitle || null,
+            listingDescription: listing?.description || s.listingDescription || null,
+            listingPrice: listing?.finalPrice ?? listing?.sellingPrice ?? null,
+            titleMode: listingLookupComplete && !listing ? "custom" : s.titleMode,
+            descriptionMode: listingLookupComplete && !listing ? "custom" : s.descriptionMode,
+            showProductImage: s.showProductImage ?? true,
+            showSecondaryImage: s.showSecondaryImage ?? true,
+            imagePosition: s.imagePosition || 'center',
+            productImagePosition: s.productImagePosition || 'center',
+            secondaryImagePosition: s.secondaryImagePosition || 'center',
+            productImageFit: s.productImageFit || 'cover',
+            secondaryImageFit: s.secondaryImageFit || 'cover',
+            headline: s.titleMode === 'listing'
+              ? listing?.name || s.title || s.headline || dbSlide?.headline || ''
+              : s.headline || s.title || dbSlide?.headline || 'Welcome',
+            subline: s.descriptionMode === 'listing'
+              ? listing?.description || s.description || s.subline || dbSlide?.subline || ''
+              : s.subline || s.eyebrow || s.description || dbSlide?.subline || '',
             badgeText: s.badgeText || dbSlide?.badgeText || '',
             ctaText: s.ctaText || s.primaryButtonText || dbSlide?.ctaText || 'Shop Now',
             ctaLink: s.ctaLink || s.primaryButtonUrl || dbSlide?.ctaLink || '/products',
@@ -299,8 +415,8 @@ export function applyWebsiteConfigToStoreData(
             iconKey: s.iconKey || dbSlide?.iconKey || null,
             backgroundColor: s.backgroundColor || dbSlide?.backgroundColor || null,
             textColor: s.textColor || dbSlide?.textColor || null,
-            stats: s.stats || dbSlide?.stats || null,
-            destination: s.destination || (dbSlide as any)?.destination || (dbSlide?.stats as any)?.__destination || null,
+            stats: getHeroSlideStats(s, dbSlide, destination),
+            destination,
           };
         });
       } else if (c.headline || c.title || c.subline || c.description || c.ctaText || c.imageUrl) {
@@ -355,6 +471,15 @@ export function applyWebsiteConfigToStoreData(
             findHeroSlideOverride(ov, 0, ['productImageUrl']) ||
             c.productImageUrl ||
             data.heroSlides[0].productImageUrl ||
+            null,
+          secondaryImageUrl:
+            c.secondaryImageUrl ?? data.heroSlides[0].secondaryImageUrl ?? null,
+          heroVisualConfig:
+            c.heroVisualConfig ?? data.heroSlides[0].heroVisualConfig ?? null,
+          destination:
+            c.destination ||
+            (data.heroSlides[0] as any).destination ||
+            (data.heroSlides[0] as any).stats?.__destination ||
             null,
           price:
             findHeroSlideOverride(ov, 0, ['price']) ||

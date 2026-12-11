@@ -71,18 +71,18 @@ export default function CorporateHeroSection({ slideData, onPlay }: CorporateHer
             aria-label="Key Value Proposition"
         >
             {/* Background Image/Video Placeholder */}
-            {slide.imageUrl && (
+            {(slide.productImageUrl || slide.imageUrl) && (
                 <EditableElement
                     targetId="home.hero-slider.slides.0.imageUrl"
                     componentKey="HeroSlider"
                     elementKey="imageUrl"
                     label="Hero Image"
                     type="image"
-                    defaultValue={slide.imageUrl}
+                    defaultValue={slide.productImageUrl || slide.imageUrl}
                 >
                     {(resolvedSrc) => (
                         <Image decoding="async"
-                            src={resolvedSrc || slide.imageUrl}
+                            src={slide.productImageUrl || resolvedSrc || slide.imageUrl}
                             alt={slide.headline || "Featured Solution"}
                             fill
                             // Set image to be subtle, desaturated, and slightly blurred for a professional feel

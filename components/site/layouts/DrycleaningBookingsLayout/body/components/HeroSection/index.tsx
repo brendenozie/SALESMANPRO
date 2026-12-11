@@ -76,8 +76,8 @@ export default function Hero({
         description:
           slide.subline || description || defaultHeroData.description,
         bannerUrl:
-          slide.imageUrl ||
           slide.productImageUrl ||
+          slide.imageUrl ||
           bannerUrl ||
           defaultHeroData.bannerUrl,
         badgeText: slide.badgeText || defaultHeroData.badgeText,

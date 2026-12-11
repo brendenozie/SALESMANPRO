@@ -74,7 +74,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
           className="w-full h-full"
         >
           <Image decoding="async"
-            src={activeHeroSlide?.imageUrl || defaultBanner}
+            src={activeHeroSlide?.productImageUrl || activeHeroSlide?.imageUrl || defaultBanner}
             alt="Academy Campus Environment"
             fill
             className="object-cover object-center transform scale-105 filter brightness-[0.75] md:brightness-100 transition-all duration-700"

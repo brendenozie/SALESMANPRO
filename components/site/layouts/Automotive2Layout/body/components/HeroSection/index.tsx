@@ -135,7 +135,7 @@ export default function HeroCommandSection({
               className="absolute inset-0 w-full h-full"
             >
               <Image decoding="async"
-                src={slide.imageUrl || defaultSlides[0].imageUrl!}
+                src={slide.productImageUrl || slide.imageUrl || defaultSlides[0].imageUrl!}
                 alt="Hero Background"
                 fill
                 className="object-cover brightness-[0.85] dark:brightness-[0.25] saturate-[1.1]"

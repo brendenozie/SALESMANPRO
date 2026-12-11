@@ -186,17 +186,17 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
           {/* BACKGROUND MEDIA WRAPPER */}
           <div className="absolute inset-0 z-0">
             <EditableElement
-              targetId={`home.hero-slider.slides.${current}.imageUrl`}
+              targetId={`home.hero-slider.slides.${current}.secondaryImageUrl`}
               componentKey="HeroSlider"
               elementKey="imageUrl"
               label="Slide Background Image"
               type="image"
-              defaultValue={activeSlide.imageUrl || ''}
+              defaultValue={activeSlide.secondaryImageUrl || activeSlide.imageUrl || ''}
               className="w-full h-full"
             >
               {(val) => (
                 <Image decoding="async"
-                  src={val || activeSlide.imageUrl || ''}
+                  src={activeSlide.secondaryImageUrl || val || activeSlide.imageUrl || ''}
                   alt="Seasonal florist background composition"
                   fill
                   className="object-cover brightness-[0.93] scale-100"

@@ -163,7 +163,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
             >
               <Image
                 decoding="async"
-                src={activeSlide.imageUrl || ''}
+                src={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                 alt={activeSlide.headline?.replace(/\$/g, '') || 'Hero Fashion Editorial'}
                 fill
                 sizes="100vw"
@@ -280,7 +280,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
               >
                 <div className="relative w-16 h-20 rounded-xl overflow-hidden shrink-0 bg-zinc-900">
                   <Image
-                    src={nextSlidePreview.imageUrl || ''}
+                    src={nextSlidePreview.productImageUrl || nextSlidePreview.imageUrl || ''}
                     alt={nextSlidePreview.subline || 'Next Look'}
                     fill
                     sizes="80px"

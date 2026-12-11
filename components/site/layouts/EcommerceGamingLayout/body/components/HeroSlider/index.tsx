@@ -123,12 +123,12 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                     elementKey="imageUrl"
                     label="Slide Background Image"
                     type="image"
-                    defaultValue={slide.imageUrl || slide.productImageUrl || ''}
+                    defaultValue={slide.productImageUrl || slide.imageUrl || ''}
                     className="w-full h-full"
                   >
                     {(val) => (
                       <Image decoding="async"
-                        src={val || slide.imageUrl || slide.productImageUrl || 'https://images.unsplash.com/photo-1605898930773-734733052153?q=80&w=1600&auto=format&fit=crop'}
+                        src={slide.productImageUrl || val || slide.imageUrl || 'https://images.unsplash.com/photo-1605898930773-734733052153?q=80&w=1600&auto=format&fit=crop'}
                         alt={slide.headline || 'Product'}
                         fill
                         className="object-contain drop-shadow-[0_20px_50px_rgba(255,0,0,0.2)] dark:drop-shadow-[0_20px_50px_rgba(255,255,255,0.1)]"

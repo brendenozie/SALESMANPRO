@@ -36,7 +36,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
   if (validSlides.length > 0) {
     return validSlides.map((s) => ({
       ...s,
-      imageUrl: s.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
+      imageUrl: s.productImageUrl || s.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
       headline: s.headline || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
       subline: s.subline || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
       badgeText: s.badgeText || pagedata?.name || 'Corporate Profile',
@@ -51,7 +51,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
       return [
         {
           id: 'hero-config-1',
-          imageUrl: heroCfg.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
+          imageUrl: heroCfg.productImageUrl || heroCfg.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
           headline: heroCfg.headline || heroCfg.title || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
           subline: heroCfg.subline || heroCfg.description || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
           badgeText: heroCfg.badgeText || heroCfg.eyebrow || pagedata?.name || 'Corporate Profile',

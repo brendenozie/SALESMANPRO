@@ -186,13 +186,13 @@ export default function IntegratedHeroSlider({
                       elementKey="imageUrl"
                       label="Slide Image"
                       type="image"
-                      defaultValue={activeSlide.imageUrl || ''}
+                      defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                       className="w-full h-full"
                     >
                       {(val) =>
-                        val || activeSlide.imageUrl ? (
+                        activeSlide.productImageUrl || val || activeSlide.imageUrl ? (
                           <Image
-                            src={val || activeSlide.imageUrl}
+                            src={activeSlide.productImageUrl || val || activeSlide.imageUrl}
                             alt={
                               activeSlide.headline?.replace('\n', ' ') ||
                               'Baby Collection'

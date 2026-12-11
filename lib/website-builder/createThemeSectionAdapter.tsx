@@ -1,4 +1,10 @@
 import React from 'react';
+import ThemeHeroImageRoleAdapter from '@/components/website-builder/ThemeHeroImageRoleAdapter';
+import {
+  getHeroImageRoleDescriptors,
+  normalizeHeroVisualConfig,
+} from '@/lib/website-builder/hero-visual-config';
+import { getSecondaryImageRenderMode } from '@/lib/website-builder/theme-hero-capability-data';
 
 export interface ThemeSectionContainerProps {
   sections?: any[];
@@ -7,6 +13,24 @@ export interface ThemeSectionContainerProps {
   staticFallback?: React.ReactNode;
   sectionMap?: Record<string, React.ReactNode>;
 }
+
+const SUPPORTING_LAYER_PLACEMENT: Record<string, React.CSSProperties> = {
+  "top-left": { top: "6%", left: "6%" },
+  "top-center": { top: "6%", left: "50%", transform: "translateX(-50%)" },
+  "top-right": { top: "6%", right: "6%" },
+  "center-left": { top: "50%", left: "6%", transform: "translateY(-50%)" },
+  center: { top: "50%", left: "50%", transform: "translate(-50%, -50%)" },
+  "center-right": { top: "50%", right: "6%", transform: "translateY(-50%)" },
+  "bottom-left": { bottom: "6%", left: "6%" },
+  "bottom-center": { bottom: "6%", left: "50%", transform: "translateX(-50%)" },
+  "bottom-right": { bottom: "6%", right: "6%" },
+};
+
+const SUPPORTING_LAYER_SIZE: Record<string, string> = {
+  small: "clamp(4rem, 12vw, 8rem)",
+  medium: "clamp(6rem, 18vw, 12rem)",
+  large: "clamp(8rem, 26vw, 18rem)",
+};
 
 /**
  * ThemeSectionContainer
@@ -69,8 +93,108 @@ export function ThemeSectionContainer({
     const c = section.content && typeof section.content === 'object' && !Array.isArray(section.content)
       ? section.content
       : {};
-
     const baseStore = childProps.storeFormData || childProps.store || childProps.pagedata;
+    const isHeroSection =
+      section.type === "hero" ||
+      /hero/i.test(`${section.id || ""} ${section.component || ""} ${section.name || ""}`);
+    const sectionSlides = !isHeroSection
+      ? []
+      : Array.isArray(c.slides)
+        ? c.slides
+        : Array.isArray(c.heroSlides)
+          ? c.heroSlides
+          : [];
+    const heroImageRoleDescriptors = isHeroSection
+      ? getHeroImageRoleDescriptors(sectionSlides.length > 0 ? sectionSlides : [c])
+      : [];
+    const normalizedHeroSlides = sectionSlides.map((slide: any) => {
+      const slideVisual = normalizeHeroVisualConfig(
+        slide.heroVisualConfig,
+        slide
+      );
+      const destination =
+        slide.destination ||
+        (slide.stats && typeof slide.stats === "object"
+          ? slide.stats.__destination
+          : null);
+      return {
+        ...slide,
+        imageUrl: slideVisual.background.visible
+          ? slide.imageUrl || ""
+          : "",
+        backgroundImageUrl: slideVisual.background.visible
+          ? slide.backgroundImageUrl || slide.imageUrl || ""
+          : "",
+        productImageUrl: slideVisual.product.visible
+          ? slide.productImageUrl || destination?.entityImage || ""
+          : "",
+        secondaryImageUrl: slideVisual.supporting.visible
+          ? slide.secondaryImageUrl || slide.supportingImageUrl || ""
+          : "",
+        heroVisualConfig: slideVisual,
+        showProductImage: slideVisual.product.visible !== false,
+        showSecondaryImage: slideVisual.supporting.visible !== false,
+        imagePosition: slideVisual.background.position,
+        backgroundImageFit: slideVisual.background.fit,
+        backgroundImagePosition: slideVisual.background.position,
+        productImagePosition: slideVisual.product.position,
+        productImageFit: slideVisual.product.fit,
+        productImageSize: slideVisual.product.size,
+        secondaryImagePosition: slideVisual.supporting.position,
+        secondaryImageFit: slideVisual.supporting.fit,
+        secondaryImageSize: slideVisual.supporting.size,
+      };
+    });
+    const imageSlide = sectionSlides[0] || (isHeroSection ? c : {});
+    const visualConfig = isHeroSection
+      ? normalizeHeroVisualConfig(imageSlide.heroVisualConfig, imageSlide)
+      : null;
+    const roleLayerSignature = (slide: any) => {
+      const settings = normalizeHeroVisualConfig(slide.heroVisualConfig, slide);
+      return JSON.stringify({
+        background: {
+          imageUrl: slide.backgroundImageUrl || slide.imageUrl || "",
+          visible: settings.background.visible,
+          fit: settings.background.fit,
+          position: settings.background.position,
+          renderAsLayer: settings.background.renderAsLayer,
+          opacity: settings.background.opacity,
+        },
+        supporting: {
+          imageUrl: slide.secondaryImageUrl || slide.supportingImageUrl || "",
+          visible: settings.supporting.visible,
+          fit: settings.supporting.fit,
+          position: settings.supporting.position,
+          size: settings.supporting.size,
+          placement: settings.supporting.placement,
+          opacity: settings.supporting.opacity,
+        },
+      });
+    };
+    const roleLayerSignatures = sectionSlides.map(roleLayerSignature);
+    const roleLayersMatchActiveSlide =
+      sectionSlides.length <= 1 ||
+      roleLayerSignatures.every((signature: string) => signature === roleLayerSignatures[0]);
+    const backgroundImageUrl =
+      visualConfig?.background.visible !== false &&
+      (imageSlide.backgroundImageUrl || imageSlide.imageUrl);
+    const showBackgroundLayer =
+      isHeroSection &&
+      roleLayersMatchActiveSlide &&
+      visualConfig?.background.renderAsLayer === true &&
+      Boolean(backgroundImageUrl);
+    const secondaryImageUrl =
+      imageSlide.secondaryImageUrl || imageSlide.supportingImageUrl;
+    const secondaryImageMode = getSecondaryImageRenderMode(
+      baseStore?.templateId || baseStore?.websiteConfig?.templateKey
+    );
+    const showFallbackSupportingImage =
+      isHeroSection &&
+      roleLayersMatchActiveSlide &&
+      Boolean(secondaryImageUrl) &&
+      visualConfig?.supporting.visible !== false &&
+      secondaryImageMode === "overlay";
+
     const mergedStoreFormData = baseStore
       ? {
         ...baseStore,
@@ -78,7 +202,7 @@ export function ThemeSectionContainer({
         ...(c.features || c.items ? { CoreValues: c.features || c.items, features: c.features || c.items } : {}),
         ...(c.testimonials || c.items ? { testimonials: c.testimonials || c.items } : {}),
         ...(c.faqs || c.items ? { faqs: c.faqs || c.items } : {}),
-        ...(c.heroSlides || c.slides ? { heroSlides: c.heroSlides || c.slides } : {}),
+        ...(c.heroSlides || c.slides ? { heroSlides: normalizedHeroSlides } : {}),
       }
       : undefined;
 
@@ -87,6 +211,7 @@ export function ThemeSectionContainer({
       sectionType: section.type,
       sectionContent: section.content,
       ...c,
+      ...(c.heroSlides || c.slides ? { heroSlides: normalizedHeroSlides } : {}),
     };
 
     if (mergedStoreFormData) {
@@ -102,7 +227,7 @@ export function ThemeSectionContainer({
     const hasAuthenticChildSlides =
       Array.isArray(childProps.heroSlides) && childProps.heroSlides.length > 0;
       if ((c.heroSlides || c.slides) && !hasAuthenticChildSlides && !isGenericHeroSample) {
-        injections.heroSlides = c.heroSlides || c.slides;
+        injections.heroSlides = normalizedHeroSlides;
       }
       if (c.features || c.items) {
         injections.features = c.features || c.items;
@@ -128,10 +253,73 @@ export function ThemeSectionContainer({
           : (content as React.ReactElement<any>)
         : React.cloneElement(content as React.ReactElement<any>, injections);
 
+      const withHeroImageRoles =
+        isHeroSection && (showBackgroundLayer || showFallbackSupportingImage)
+          ? (
+              <div className="relative">
+                {showBackgroundLayer && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-0"
+                    style={{
+                      backgroundImage: `url("${backgroundImageUrl}")`,
+                      backgroundSize: visualConfig?.background.fit || "cover",
+                      backgroundPosition: visualConfig?.background.position || "center",
+                      backgroundRepeat: "no-repeat",
+                      opacity: visualConfig?.background.opacity,
+                    }}
+                  />
+                )}
+                <div className="relative z-10">{enhanced}</div>
+                {showFallbackSupportingImage && (
+                  <img
+                    src={secondaryImageUrl}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
+                    className="pointer-events-none absolute z-20 max-w-[42vw] rounded-xl object-cover shadow-xl"
+                    style={{
+                      ...SUPPORTING_LAYER_PLACEMENT[
+                        visualConfig?.supporting.placement || "bottom-right"
+                      ],
+                      width:
+                        SUPPORTING_LAYER_SIZE[
+                          visualConfig?.supporting.size || "small"
+                        ],
+                      objectFit: visualConfig?.supporting.fit || "cover",
+                      objectPosition: visualConfig?.supporting.position || "center",
+                      opacity: visualConfig?.supporting.opacity,
+                    }}
+                  />
+                )}
+              </div>
+            )
+          : enhanced;
+      const withThemeRoleSettings =
+        heroImageRoleDescriptors.length > 0
+            ? (
+              <ThemeHeroImageRoleAdapter
+                descriptors={heroImageRoleDescriptors}
+                templateId={baseStore?.templateId || baseStore?.websiteConfig?.templateKey}
+                supportingMode={secondaryImageMode}
+              >
+                {withHeroImageRoles}
+              </ThemeHeroImageRoleAdapter>
+            )
+            : withHeroImageRoles;
+
       if (enhanced.props?.['data-editor-section']) {
-        return React.cloneElement(enhanced, {
-          key: section.id || index,
-        });
+        return (
+          <div
+            key={section.id || index}
+            id={(section.id || '').startsWith('section-') ? section.id : `section-${section.id || index}`}
+            data-editor-section={section.id}
+            data-editor-component={section.component || section.name || matchedKey || section.id}
+          >
+            {withThemeRoleSettings}
+          </div>
+        );
       }
 
       const domId = (section.id || '').startsWith('section-') ? section.id : `section-${section.id || index}`;
@@ -143,7 +331,7 @@ export function ThemeSectionContainer({
           data-editor-section={section.id}
           data-editor-component={section.component || section.name || matchedKey || section.id}
         >
-          {enhanced}
+          {withThemeRoleSettings}
         </div>
       );
     };

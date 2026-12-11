@@ -151,13 +151,13 @@ export default function HeroSlider({
                     elementKey="imageUrl"
                     label="Slide Background Image"
                     type="image"
-                    defaultValue={slide.imageUrl || ''}
+                    defaultValue={slide.productImageUrl || slide.imageUrl || ''}
                     className="w-full h-full"
                   >
                     {(val) => (
                       <Image
                         decoding="async"
-                        src={val || slide.imageUrl || ''}
+                        src={slide.productImageUrl || val || slide.imageUrl || ''}
                         alt={slide.headline || 'Artisan Bakery Showcase'}
                         fill
                         priority

@@ -119,7 +119,7 @@ async function getDestinationsCatalog(
     : {};
 
   // Parallel tenant-scoped queries
-  const [listings, packages, categories, collections, blogs] = await Promise.all([
+  const [listings, packages, categories, collections, blogs, products, services] = await Promise.all([
     prisma.marketplaceListings.findMany({
       where: { companyId: company.id, ...nameWhere },
       take: limit,
@@ -127,6 +127,7 @@ async function getDestinationsCatalog(
       select: {
         id: true,
         name: true,
+        description: true,
         category: true,
         itemType: true,
         images: true,
@@ -177,6 +178,41 @@ async function getDestinationsCatalog(
       orderBy: { createdAt: "desc" },
       select: { id: true, title: true, slug: true, coverImage: true, status: true },
     }),
+    prisma.product.findMany({
+      where: {
+        companyId: company.id,
+        ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+      },
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        images: true,
+        sellingPrice: true,
+        finalPrice: true,
+        isAvailable: true,
+        make: true,
+        propertyTypeId: true,
+      },
+    }),
+    prisma.service.findMany({
+      where: {
+        companyId: company.id,
+        ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+      },
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        price: true,
+        duration: true,
+        status: true,
+      },
+    }),
   ]);
 
   const items: any[] = [];
@@ -205,6 +241,7 @@ async function getDestinationsCatalog(
       destinationType: inferred.destinationType,
       title: l.name,
       subtitle: l.category || l.itemType || "Listing",
+      description: l.description || "",
       image: extractFirstImage(l.images),
       price: l.finalPrice ?? l.sellingPrice ?? null,
       currency: company.currency || "KES",
@@ -214,6 +251,84 @@ async function getDestinationsCatalog(
       resolvedPath: resolved.relativePath,
       resolvedUrl: resolved.url,
     });
+  }
+
+  if (entityFilter === "ALL" || entityFilter === "PRODUCT" || entityFilter === "VEHICLE" || entityFilter === "PROPERTY") {
+    for (const product of products) {
+      const cat = (product.category || "").toLowerCase();
+      let entityType = "PRODUCT";
+      let destinationType: ContentDestination["type"] = "PRODUCT";
+      if (product.make || cat.includes("automotive") || cat.includes("vehicle") || cat.includes("car")) {
+        entityType = "VEHICLE";
+        destinationType = "VEHICLE";
+      } else if (product.propertyTypeId || cat.includes("real estate") || cat.includes("property")) {
+        entityType = "PROPERTY";
+        destinationType = "PROPERTY";
+      }
+      if (entityFilter !== "ALL" && entityFilter !== entityType) continue;
+
+      const dest: ContentDestination = {
+        type: destinationType,
+        entityType,
+        entityId: product.id,
+        entityTitle: product.name,
+      };
+      const resolved = resolveContentDestination({
+        destination: dest,
+        category: company.category,
+        variant: company.variant,
+        explicitTemplateId: templateOverride,
+        tenantSlug: company.slug,
+      });
+      items.push({
+        id: product.id,
+        entityType,
+        destinationType,
+        title: product.name,
+        subtitle: product.category || entityType,
+        image: extractFirstImage(product.images),
+        price: product.finalPrice ?? product.sellingPrice ?? null,
+        currency: company.currency || "KES",
+        isAvailable: product.isAvailable,
+        isPublished: product.isAvailable,
+        approvalStatus: product.isAvailable ? "ACTIVE" : "INACTIVE",
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+      });
+    }
+  }
+
+  if (entityFilter === "ALL" || entityFilter === "SERVICE") {
+    for (const service of services) {
+      const dest: ContentDestination = {
+        type: "SERVICE",
+        entityType: "SERVICE",
+        entityId: service.id,
+        entityTitle: service.name,
+      };
+      const resolved = resolveContentDestination({
+        destination: dest,
+        category: company.category,
+        variant: company.variant,
+        explicitTemplateId: templateOverride,
+        tenantSlug: company.slug,
+      });
+      items.push({
+        id: service.id,
+        entityType: "SERVICE",
+        destinationType: "SERVICE",
+        title: service.name,
+        subtitle: service.duration ? `Service · ${service.duration}` : "Service",
+        image: null,
+        price: service.price,
+        currency: company.currency || "KES",
+        isAvailable: service.status === "ACTIVE",
+        isPublished: service.status === "ACTIVE",
+        approvalStatus: service.status,
+        resolvedPath: resolved.relativePath,
+        resolvedUrl: resolved.url,
+      });
+    }
   }
 
   if (entityFilter === "ALL" || entityFilter === "PACKAGE") {

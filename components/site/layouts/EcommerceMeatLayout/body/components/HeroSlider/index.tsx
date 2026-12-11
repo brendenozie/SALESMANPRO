@@ -147,11 +147,11 @@ export default function TuyiaFarmImmersiveHero({ heroSlides, themeSettings }: Im
               elementKey="imageUrl"
               label="Slide Image"
               type="image"
-              defaultValue={currentSlide?.image || currentSlide?.productImageUrl || currentSlide?.imageUrl || defaultChapters[0].image}
+              defaultValue={currentSlide?.productImageUrl || currentSlide?.image || currentSlide?.imageUrl || defaultChapters[0].image}
             >
               {(resolvedSrc) => (
                 <Image decoding="async" 
-                  src={resolvedSrc || currentSlide?.image || currentSlide?.productImageUrl || currentSlide?.imageUrl || defaultChapters[0].image} 
+                  src={currentSlide?.productImageUrl || resolvedSrc || currentSlide?.image || currentSlide?.imageUrl || defaultChapters[0].image}
                   alt={currentSlide?.headline || "Hero Canvas"}
                   fill 
                   className="object-cover"

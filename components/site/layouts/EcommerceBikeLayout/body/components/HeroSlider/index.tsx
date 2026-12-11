@@ -289,11 +289,11 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
                   targetId={`home.hero.slides.${current}.imageUrl`}
                   label="Hero Product Image"
                   type="image"
-                  defaultValue={activeSlide.imageUrl || activeSlide.productImageUrl || ''}
+                  defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                 >
                   <div className="relative w-full h-full min-h-[280px]">
                     <Image decoding="async"
-                      src={activeSlide.imageUrl || activeSlide.productImageUrl || ''}
+                      src={activeSlide.productImageUrl || activeSlide.imageUrl || ''}
                       alt={activeSlide.headline || 'Product Frame Engine Show'}
                       fill
                       className="object-contain drop-shadow-[0_35px_35px_rgba(0,0,0,0.18)]"

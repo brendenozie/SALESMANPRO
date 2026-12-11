@@ -209,11 +209,11 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                 targetId={`home.hero.slides.${current}.imageUrl`}
                 label="Hero Slide Image"
                 type="image"
-                defaultValue={slides[current].imageUrl || 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000'}
+                defaultValue={slides[current].productImageUrl || slides[current].imageUrl || 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000'}
               >
                 <div className="relative w-full h-full">
                   <Image decoding="async"
-                    src={slides[current].imageUrl || 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000'}
+                    src={slides[current].productImageUrl || slides[current].imageUrl || 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000'}
                     alt="Furniture Concept"
                     fill
                     priority

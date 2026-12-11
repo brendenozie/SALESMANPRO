@@ -64,7 +64,7 @@ export default function Hero({
       return heroSlides.map((slide) => ({
         name: slide.headline || name || defaultHeroData.name,
         description: slide.subline || description || defaultHeroData.description,
-        bannerUrl: slide.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
+        bannerUrl: slide.productImageUrl || slide.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
         badgeText: slide.badgeText || defaultHeroData.badgeText,
       }));
     }

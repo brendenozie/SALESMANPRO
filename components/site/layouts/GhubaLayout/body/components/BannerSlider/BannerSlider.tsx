@@ -174,6 +174,17 @@ const SlideCard = ({ slide, isPriority, index = 0 }: any) => {
             )}
           </div>
         </div>
+        {slide.secondaryImageUrl && (
+          <Image
+            decoding="async"
+            src={slide.secondaryImageUrl}
+            fill
+            alt=""
+            aria-hidden="true"
+            sizes="64px"
+            className="!left-auto !right-3 !top-auto !bottom-3 !h-16 !w-16 rounded-xl border-2 border-white/80 object-cover shadow-lg"
+          />
+        )}
       </div>
 
       {/* Desktop Hero Card (unchanged) */}
@@ -295,6 +306,17 @@ const SlideCard = ({ slide, isPriority, index = 0 }: any) => {
               />
             </div>
           </EditableElement>
+          {slide.secondaryImageUrl && (
+            <Image
+              decoding="async"
+              src={slide.secondaryImageUrl}
+              fill
+              alt=""
+              aria-hidden="true"
+              sizes="112px"
+              className="!left-auto !right-5 !top-auto !bottom-5 !h-20 !w-20 rounded-xl border-2 border-white object-cover shadow-xl md:!right-8 md:!bottom-8 md:!h-28 md:!w-28"
+            />
+          )}
         </div>
       </div>
     </div>

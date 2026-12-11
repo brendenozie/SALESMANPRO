@@ -122,12 +122,12 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
               elementKey="imageUrl"
               label="Slide Background Image"
               type="image"
-              defaultValue={slides[current].imageUrl || ''}
+              defaultValue={slides[current].productImageUrl || slides[current].imageUrl || ''}
               className="w-full h-full"
             >
               {(val) => (
                 <Image decoding="async"
-                  src={val || slides[current].imageUrl || ''}
+                  src={slides[current].productImageUrl || val || slides[current].imageUrl || ''}
                   alt="Hero background"
                   fill
                   priority

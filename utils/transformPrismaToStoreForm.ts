@@ -99,6 +99,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       id: h.id ?? "",
       imageUrl: h.imageUrl ?? "",
       productImageUrl: h.productImageUrl ?? "",
+      secondaryImageUrl: h.secondaryImageUrl ?? "",
+      heroVisualConfig: h.heroVisualConfig ?? null,
       headline: h.headline ?? "",
       subline: h.subline ?? "",
       badgeText: h.badgeText ?? "",
@@ -107,6 +109,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       order: h.order ?? 0,
       type: h.type ?? "image",
       videoLink: h.videoLink ?? "",
+      destination: h.destination ?? h.stats?.__destination ?? null,
+      stats: h.stats ?? null,
     })),
     promotions: raw.promotions?.map((p: any) => ({
       id: p.id,

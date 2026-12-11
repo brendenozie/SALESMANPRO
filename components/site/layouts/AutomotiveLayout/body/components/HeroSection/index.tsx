@@ -151,12 +151,12 @@ export default function LuxuryCommandHero({
               elementKey="imageUrl"
               label={`Slide ${current + 1} Background Image`}
               type="image"
-              defaultValue={heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
+              defaultValue={heroSlides[current].productImageUrl || heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
               className="w-full h-full"
             >
               {(val) => (
                 <Image decoding="async"
-                  src={val || heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
+                  src={heroSlides[current].productImageUrl || val || heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
                   alt="Hero Background"
                   fill
                   className="object-cover brightness-[0.5] dark:brightness-[0.35] saturate-[1.1]"

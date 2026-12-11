@@ -28,6 +28,7 @@
 
 import { compileWebsiteFromCompany } from "../lib/website-builder/template-compiler";
 import { resolveCanonicalTemplate } from "../lib/website-builder/template-registry";
+import { resolveContentDestination } from "../lib/website-builder/destination-registry";
 import { applyWebsiteConfigToStoreData } from "../lib/website-builder/applyWebsiteConfigToStoreData";
 import {
   extractStoreSyncPatchFromWebsiteConfig,
@@ -176,6 +177,108 @@ async function runTests() {
     );
   }
 
+  const attachedListingId = "65f000000000000000000099";
+  const linkedStore = createMockCompany({
+    heroSlides: [
+      {
+        id: "linked-slide",
+        headline: "Linked listing",
+        subline: "Listing description",
+        imageUrl: "https://cdn.example.com/hero-background.jpg",
+        productImageUrl: "https://cdn.example.com/stale-listing-image.jpg",
+        secondaryImageUrl: "https://cdn.example.com/supporting-image.jpg",
+        destination: {
+          type: "LISTING",
+          entityType: "MARKETPLACE_LISTING",
+          entityId: attachedListingId,
+          entityTitle: "Ghuba featured item",
+          entityImage: "https://cdn.example.com/old-listing-image.jpg",
+        },
+        order: 0,
+      },
+    ],
+    heroListingMap: {
+      [attachedListingId]: {
+        id: attachedListingId,
+        name: "Ghuba featured item",
+        description: "Current marketplace description",
+        images: ["https://cdn.example.com/current-listing-image.jpg"],
+        finalPrice: 4500,
+        isAvailable: true,
+      },
+    },
+  });
+  const linkedConfig = compileWebsiteFromCompany(linkedStore);
+  const linkedHero = linkedConfig.pages
+    .find((page) => page.isHomepage || page.slug === "home")
+    ?.sections.find((section) => section.type === "hero");
+  const linkedRenderData = applyWebsiteConfigToStoreData(linkedStore as any, linkedConfig);
+  assert(
+    linkedHero?.content.slides?.[0]?.destination?.entityId === attachedListingId,
+    "Compiled Website config retains authoritative marketplace listing ID"
+  );
+  assert(
+    linkedRenderData.heroSlides?.[0]?.productImageUrl === "https://cdn.example.com/current-listing-image.jpg",
+    "Storefront primary image refreshes from the currently attached marketplace listing"
+  );
+  assert(
+    linkedRenderData.heroSlides?.[0]?.imageUrl === "https://cdn.example.com/hero-background.jpg" &&
+      linkedRenderData.heroSlides?.[0]?.secondaryImageUrl === "https://cdn.example.com/supporting-image.jpg",
+    "Dynamic listing image remains independent from the background and supporting image"
+  );
+  const unavailableListingData = applyWebsiteConfigToStoreData(
+    { ...linkedStore, heroListingMap: { [attachedListingId]: null } } as any,
+    linkedConfig
+  );
+  assert(
+    unavailableListingData.heroSlides?.[0]?.productImageUrl === null &&
+      unavailableListingData.heroSlides?.[0]?.secondaryImageUrl === "https://cdn.example.com/supporting-image.jpg",
+    "Unavailable listing clears its stale primary image without removing the independent supporting image"
+  );
+  assert(
+    unavailableListingData.heroSlides?.[0]?.headline === "Linked listing" &&
+      unavailableListingData.heroSlides?.[0]?.titleMode === "custom",
+    "Unavailable listing falls back to saved hero copy"
+  );
+  const detachedConfig = JSON.parse(JSON.stringify(linkedConfig)) as CompiledWebsiteConfig;
+  const detachedSlide = detachedConfig.pages
+    .find((page) => page.isHomepage || page.slug === "home")
+    ?.sections.find((section) => section.type === "hero")?.content.slides?.[0];
+  if (detachedSlide) {
+    detachedSlide.destination = null;
+    detachedSlide.productImageUrl = "";
+    detachedSlide.titleMode = "custom";
+    detachedSlide.descriptionMode = "custom";
+    detachedSlide.stats = { __destination: linkedStore.heroSlides[0].destination };
+  }
+  const detachedPatch = extractStoreSyncPatchFromWebsiteConfig(detachedConfig, linkedStore);
+  assert(
+    detachedPatch.heroSlides?.[0]?.destination === null &&
+      !detachedPatch.heroSlides?.[0]?.stats?.__destination,
+    "Removing a listing clears both the authoritative relationship and its legacy stats reference"
+  );
+  const detachedStorefront = applyWebsiteConfigToStoreData(linkedStore as any, detachedConfig);
+  assert(
+    detachedStorefront.heroSlides?.[0]?.destination === null &&
+      detachedStorefront.heroSlides?.[0]?.productImageUrl === null &&
+      !(detachedStorefront.heroSlides?.[0]?.stats as any)?.__destination,
+    "Detached listing does not reappear from legacy store data or leave its primary image behind",
+    `destination=${JSON.stringify(detachedStorefront.heroSlides?.[0]?.destination)}, stats=${JSON.stringify(detachedStorefront.heroSlides?.[0]?.stats)}, productImage=${detachedStorefront.heroSlides?.[0]?.productImageUrl}`
+  );
+  const detachedCompany = {
+    ...linkedStore,
+    heroSlides: [{ ...linkedStore.heroSlides[0], destination: null, stats: {} }],
+  };
+  const detachedWebsiteConfig = syncCompanyToWebsiteConfig(linkedConfig, detachedCompany, linkedStore);
+  const detachedWebsiteHero = detachedWebsiteConfig.pages
+    .find((page) => page.isHomepage || page.slug === "home")
+    ?.sections.find((section) => section.type === "hero");
+  assert(
+    detachedWebsiteHero?.content.slides?.[0]?.destination === null &&
+      detachedWebsiteHero.content.destination === null,
+    "Store-to-Website reverse sync does not restore a removed listing from the prior draft"
+  );
+
   // -----------------------------------------------------------------
   // TEST 2: Website Builder Edits -> Sync Back to Company (Store Edit)
   // -----------------------------------------------------------------
@@ -203,6 +306,28 @@ async function runTests() {
   builderConfig.theme.headingFont = "Playfair Display, serif";
 
   const homePage = builderConfig.pages.find((p) => p.isHomepage || p.slug === "home")!;
+  const editableHeroSlide = homePage.sections.find((section) => section.type === "hero")?.content.slides?.[0];
+  if (editableHeroSlide) {
+    editableHeroSlide.secondaryImageUrl = "https://cdn.example.com/independent-supporting-image.jpg";
+    editableHeroSlide.heroVisualConfig = {
+      background: { visible: true, fit: "cover", position: "top right", renderAsLayer: true },
+      product: { visible: true, fit: "contain", position: "center", size: "large" },
+      supporting: {
+        visible: true,
+        fit: "cover",
+        position: "center",
+        size: "small",
+        placement: "bottom-right",
+      },
+    };
+    editableHeroSlide.destination = {
+      type: "LISTING",
+      entityType: "MARKETPLACE_LISTING",
+      entityId: attachedListingId,
+      entityTitle: "Ghuba featured item",
+      entityImage: "https://cdn.example.com/listing-image.jpg",
+    };
+  }
   homePage.seo = {
     metaTitle: "Apex Footwear Pro | Official Store",
     metaDescription: "Updated SEO description from builder",
@@ -260,14 +385,32 @@ async function runTests() {
     patch.heroSlides?.[0]?.imageUrl === "https://cdn.example.com/new-hero-1.jpg",
     "Builder slide 0 imageUrl syncs to Company.heroSlides[0]"
   );
+  const expectedListingHref = resolveContentDestination({
+    destination: editableHeroSlide?.destination!,
+    legacyCtaLink: "/shop?collection=2026",
+    explicitTemplateId: builderConfig.templateKey,
+  }).relativePath;
   assert(
     patch.heroSlides?.[0]?.ctaText === "Shop New Collection" &&
-      patch.heroSlides?.[0]?.ctaLink === "/shop?collection=2026",
-    "Builder slide 0 CTA text & link sync to Company.heroSlides[0]"
+      patch.heroSlides?.[0]?.ctaLink === expectedListingHref,
+    "Builder slide CTA text is preserved and listing destination resolves for the selected theme"
   );
   assert(
     patch.heroSlides?.[0]?.productImageUrl === "https://cdn.example.com/shoe-cutout.png",
     "Builder hero sync preserves untouched DB slide fields (productImageUrl)"
+  );
+  assert(
+    patch.heroSlides?.[0]?.secondaryImageUrl === "https://cdn.example.com/independent-supporting-image.jpg",
+    "Builder supporting image syncs independently from the product image"
+  );
+  assert(
+    patch.heroSlides?.[0]?.heroVisualConfig?.product?.size === "large" &&
+      patch.heroSlides?.[0]?.heroVisualConfig?.background?.renderAsLayer === true,
+    "Builder hero visual settings persist independently for each image role"
+  );
+  assert(
+    patch.heroSlides?.[0]?.destination?.entityId === attachedListingId,
+    "Builder hero sync retains the marketplace listing relationship"
   );
   assert(
     patch.heroSlides?.[1]?.headline === "SECOND SLIDE UPDATED IN BUILDER",
@@ -310,6 +453,12 @@ async function runTests() {
   assert(
     capturedUpdateData.heroSlides?.create?.[0]?.headline === "NEW BUILDER HERO HEADLINE",
     "Persisted Company.heroSlides[0].headline matches Website Builder"
+  );
+  assert(
+    capturedUpdateData.heroSlides?.create?.[0]?.secondaryImageUrl === "https://cdn.example.com/independent-supporting-image.jpg" &&
+      capturedUpdateData.heroSlides?.create?.[0]?.heroVisualConfig?.product?.size === "large" &&
+      capturedUpdateData.heroSlides?.create?.[0]?.destination?.entityId === attachedListingId,
+    "Persisted Company Banner keeps visual settings, supporting image, and listing destination independently"
   );
   assert(
     capturedUpdateData.PaymentSettings === undefined && capturedUpdateData.ShippingSettings === undefined,
@@ -373,6 +522,11 @@ async function runTests() {
         ...company.heroSlides[0],
         headline: "STORE EDIT HERO HEADLINE",
         imageUrl: "https://cdn.example.com/store-edit-hero.jpg",
+        heroVisualConfig: {
+          background: { visible: true, fit: "contain", position: "bottom", renderAsLayer: true },
+          product: { visible: false, fit: "contain", position: "right", size: "small" },
+          supporting: { visible: true, fit: "cover", placement: "top-left", size: "medium" },
+        },
         ctaText: "Buy Now",
         ctaLink: "/checkout",
       },
@@ -398,6 +552,10 @@ async function runTests() {
   assert(
     syncedHomeHero?.content?.slides?.[0]?.headline === "STORE EDIT HERO HEADLINE",
     "Store Edit hero slide update propagates into Website.pages[0].sections (hero)"
+  );
+  assert(
+    syncedHomeHero?.content?.slides?.[0]?.heroVisualConfig?.product?.visible === false,
+    "Store Edit reverse sync retains per-role visual settings"
   );
   assert(
     syncedBuilderConfig.componentOverrides?.["global.global.header.Header.main.logoUrl"] === undefined,
@@ -459,6 +617,12 @@ async function runTests() {
   assert(
     migratedHero?.content?.slides?.[0]?.headline === "STORE EDIT HERO HEADLINE",
     "Template switch preserves user's custom hero slides"
+  );
+  assert(
+    migratedHero?.content?.slides?.[0]?.destination?.entityId === attachedListingId &&
+      migratedHero?.content?.slides?.[0]?.secondaryImageUrl === "https://cdn.example.com/independent-supporting-image.jpg" &&
+      migratedHero?.content?.slides?.[0]?.heroVisualConfig?.background?.renderAsLayer === true,
+    "Template switch preserves listing identity and image-role configuration"
   );
 
   // -----------------------------------------------------------------

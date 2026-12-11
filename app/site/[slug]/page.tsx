@@ -6,6 +6,9 @@ import { isGhubaMarketplace } from '@/lib/ghuba-helpers';
 import DiagnosticHudLoader from '@/components/website-builder/DiagnosticHudLoader';
 import { applyWebsiteConfigToStoreData } from '@/lib/website-builder/applyWebsiteConfigToStoreData';
 import { resolveCanonicalTemplate } from '@/lib/website-builder/template-registry';
+import { getHeroImageRoleDescriptors } from '@/lib/website-builder/hero-visual-config';
+import { getSecondaryImageRenderMode } from '@/lib/website-builder/theme-hero-capability-data';
+import ThemeHeroImageRoleAdapter from '@/components/website-builder/ThemeHeroImageRoleAdapter';
 import { redirect } from 'next/navigation';
 
 export const revalidate = 300;
@@ -39,6 +42,7 @@ export default async function StorePage({ params, searchParams }: StorePageProps
     : (canonicalTemplate?.bodyComponent || componentName || 'DefaultSite');
   const BodyComponent =
     BodyComponentMap[resolvedComponentName] || BodyComponentMap['DefaultSite'];
+  (pageData as any).templateId = canonicalTemplate?.id;
   const enabledPaymentMethods = getEnabledPaymentMethods(raw?.PaymentSettings);
 
   // Blend published config overrides into pageData if present (without destroying template structure)
@@ -136,15 +140,32 @@ export default async function StorePage({ params, searchParams }: StorePageProps
     }
   }
 
+  const heroImageRoleDescriptors = getHeroImageRoleDescriptors(
+    Array.isArray(pageData.heroSlides) ? pageData.heroSlides : []
+  );
+  const storefront = (
+    <BodyComponent
+      pageData={pageData}
+      companyId={raw.id}
+      paymentMethods={enabledPaymentMethods}
+      ghubaData={ghubaData}
+    />
+  );
+
   return (
     <main className="text-gray-900 dark:text-gray-100 min-h-screen w-full mx-auto">
       <StoreDataSync data={pageData} />
-      <BodyComponent
-        pageData={pageData}
-        companyId={raw.id}
-        paymentMethods={enabledPaymentMethods}
-        ghubaData={ghubaData}
-      />
+      {heroImageRoleDescriptors.length > 0 ? (
+        <ThemeHeroImageRoleAdapter
+          descriptors={heroImageRoleDescriptors}
+          templateId={canonicalTemplate?.id}
+          supportingMode={getSecondaryImageRenderMode(canonicalTemplate?.id)}
+        >
+          {storefront}
+        </ThemeHeroImageRoleAdapter>
+      ) : (
+        storefront
+      )}
       {process.env.NODE_ENV !== 'production' && (
         <DiagnosticHudLoader
           slug={slug}

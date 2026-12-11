@@ -2017,6 +2017,8 @@ model Banner {
   type            String?   @default("image") // e.g."video" | "image" | "Hero" | "Promo" | "Feature"
   imageUrl        String?
   productImageUrl String?
+  secondaryImageUrl String?
+  heroVisualConfig Json?
   headline        String?
   subline         String?
   ctaText         String?

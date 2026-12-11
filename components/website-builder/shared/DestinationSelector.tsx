@@ -29,6 +29,7 @@ export interface DestinationCatalogItem {
   destinationType: ContentDestination["type"];
   title: string;
   subtitle?: string;
+  description?: string;
   image?: string | null;
   price?: number | null;
   currency?: string | null;
@@ -46,7 +47,11 @@ export interface DestinationSelectorProps {
   /** Legacy ctaLink fallback string */
   legacyUrl?: string | null;
   /** Callback when destination or resolved legacy URL changes */
-  onChange: (destination: ContentDestination | null, resolvedLegacyUrl: string) => void;
+  onChange: (
+    destination: ContentDestination | null,
+    resolvedLegacyUrl: string,
+    selectedItem?: DestinationCatalogItem
+  ) => void;
   /** Store ID for live tenant-isolated catalog & server validation */
   storeId?: string | null;
   /** Store slug for URL preview */
@@ -231,7 +236,7 @@ export default function DestinationSelector({
     }
   }, [isModalOpen, fetchCatalog]);
 
-  const applyDestination = (dest: ContentDestination | null) => {
+  const applyDestination = (dest: ContentDestination | null, selectedItem?: DestinationCatalogItem) => {
     const res = resolveContentDestination({
       destination: dest,
       category,
@@ -245,7 +250,7 @@ export default function DestinationSelector({
           resolvedPath: res.relativePath,
         }
       : null;
-    onChange(stamped, dest ? res.relativePath : "");
+    onChange(stamped, dest ? res.relativePath : "", selectedItem);
   };
 
   const handleSelectEntity = (item: DestinationCatalogItem) => {
@@ -262,7 +267,7 @@ export default function DestinationSelector({
         entityTitle: nextIds.length > 1 ? `${nextIds.length} items selected` : item.title,
         entityImage: item.image || undefined,
         entitySlug: item.slug,
-      });
+      }, item);
       return;
     }
 
@@ -273,7 +278,7 @@ export default function DestinationSelector({
       entityTitle: item.title,
       entityImage: item.image || undefined,
       entitySlug: item.slug,
-    });
+    }, item);
     setIsModalOpen(false);
   };
 

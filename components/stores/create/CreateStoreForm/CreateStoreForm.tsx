@@ -779,6 +779,9 @@ export default function CreateStoreForm({
   const [productImageFiles, setProductImageFiles] = useState<(File | null)[]>(
     () => form.heroSlides.map(() => null)
   );
+  const [secondaryImageFiles, setSecondaryImageFiles] = useState<(File | null)[]>(
+    () => form.heroSlides.map(() => null)
+  );
 
   // Memoize the selected locations in the hierarchical structure for display
 
@@ -812,6 +815,8 @@ export default function CreateStoreForm({
     setBannerFile(null);
     setVideoFile(null);
     setHeroSlideFiles(initialData.heroSlides?.map(() => null) || []);
+    setProductImageFiles(initialData.heroSlides?.map(() => null) || []);
+    setSecondaryImageFiles(initialData.heroSlides?.map(() => null) || []);
     setPromotionSlideFiles(initialData.promotions?.map(() => ({})) || []);
   }, [initialData]);
 
@@ -837,6 +842,18 @@ export default function CreateStoreForm({
     }
     if (form.heroSlides.length < productImageFiles.length) {
       setProductImageFiles((prev) => prev.slice(0, form.heroSlides.length));
+    }
+  }, [form.heroSlides.length]);
+
+  useEffect(() => {
+    if (form.heroSlides.length > secondaryImageFiles.length) {
+      setSecondaryImageFiles((prev) => [
+        ...prev,
+        ...Array(form.heroSlides.length - prev.length).fill(null),
+      ]);
+    }
+    if (form.heroSlides.length < secondaryImageFiles.length) {
+      setSecondaryImageFiles((prev) => prev.slice(0, form.heroSlides.length));
     }
   }, [form.heroSlides.length]);
 
@@ -1002,6 +1019,7 @@ export default function CreateStoreForm({
           imageUrl: "",
           stats: [],
           productImageUrl: null,
+          secondaryImageUrl: null,
           headline: null,
           subline: null,
           ctaText: null,
@@ -1053,6 +1071,12 @@ export default function CreateStoreForm({
       });
     } else if (field === "productImageUrl") {
       setProductImageFiles((prev) => {
+        const copy = [...prev];
+        copy[index] = file;
+        return copy;
+      });
+    } else if (field === "secondaryImageUrl") {
+      setSecondaryImageFiles((prev) => {
         const copy = [...prev];
         copy[index] = file;
         return copy;
@@ -2296,6 +2320,27 @@ export default function CreateStoreForm({
             setForm((prev) => {
               const slides = [...prev.heroSlides];
               slides[idx] = { ...slides[idx], productImageUrl: url };
+              return { ...prev, heroSlides: slides };
+            });
+          })()
+        );
+      }
+    });
+
+    // --- Supporting / Template Images for Hero Slides ---
+    secondaryImageFiles.forEach((file, idx) => {
+      if (file) {
+        uploadPromises.push(
+          (async () => {
+            const [{ url }] = await uploadFile([file], "image");
+            if (!payload.heroSlides) payload.heroSlides = [];
+
+            const existing = payload.heroSlides[idx] || {};
+            payload.heroSlides[idx] = { ...existing, secondaryImageUrl: url };
+
+            setForm((prev) => {
+              const slides = [...prev.heroSlides];
+              slides[idx] = { ...slides[idx], secondaryImageUrl: url };
               return { ...prev, heroSlides: slides };
             });
           })()

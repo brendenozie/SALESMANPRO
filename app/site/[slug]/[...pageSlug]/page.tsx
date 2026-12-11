@@ -100,7 +100,10 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
   const currentSlug = rawSlug.trim().toLowerCase();
   const targetSlug = resolvePageSlugAlias(currentSlug);
 
-  const { pageData, raw, canonicalTemplate } = await loadStore(slug);
+  const { pageData, raw, canonicalTemplate, ghubaData } = await loadStore(slug);
+  if (pageData && canonicalTemplate?.id) {
+    (pageData as any).templateId = canonicalTemplate.id;
+  }
 
   // Direct render for order tracking requests across all template sites
   if (["track", "trackorder", "track-order", "ordertracking", "order-tracking"].includes(currentSlug)) {
@@ -199,6 +202,10 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
       <StoreDataSync data={pageData} />
       <WebsiteRenderer
         config={activeConfig}
+        category={raw?.category}
+        variant={raw?.variant}
+        storeFormData={pageData}
+        ghubaData={ghubaData}
         pageSlug={effectiveSlug}
         companyId={raw.id}
         storeLogoUrl={raw.logoUrl || raw.bannerUrl}

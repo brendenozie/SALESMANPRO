@@ -23,16 +23,23 @@ import { StoreForm } from "@/types/typings";
 import { ThemeSectionContainer } from "@/lib/website-builder/createThemeSectionAdapter";
 import { EditableElement } from "@/components/site/EditableElement";
 import { useEditableContent } from "@/contexts/EditableContentContext";
+import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
+import { ContentDestinationSchema } from "@/types/website-builder";
 
 const DEFAULT_CAMPUS_HERO =
   "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1800&q=85&auto=format&fit=crop";
 
 function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
   const { buildUrl } = useEditableContent();
+  const resolveDestination = useThemeDestination();
   const primary = pageData?.themeSettings?.primaryColor || "#1E3A8A";
   const accent = pageData?.themeSettings?.secondaryColor || "#D97706";
   const heroSlide = pageData?.heroSlides?.[0];
-  const heroImg = heroSlide?.imageUrl || pageData?.bannerUrl || DEFAULT_CAMPUS_HERO;
+  const heroImg =
+    heroSlide?.productImageUrl ||
+    heroSlide?.imageUrl ||
+    pageData?.bannerUrl ||
+    DEFAULT_CAMPUS_HERO;
   const schoolName = pageData?.name || "Institutional Academy";
   const headline =
     heroSlide?.headline || `Shaping Tomorrow's Leaders at ${schoolName}`;
@@ -40,6 +47,10 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
     heroSlide?.subline ||
     pageData?.description ||
     "A premier K-12 academic institution uniting rigorous scholarship, character formation, STEM innovation, and connected parent-student portals.";
+  const heroDestination = ContentDestinationSchema.safeParse(heroSlide?.destination);
+  const admissionsHref = heroDestination.success
+    ? resolveDestination(heroDestination.data, heroSlide?.ctaLink)
+    : buildUrl("/courses/contact");
 
   const [imgSrc, setImgSrc] = useState<string>(heroImg);
 
@@ -104,7 +115,7 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <Link
-              href={buildUrl("/courses/contact")}
+              href={admissionsHref}
               className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-white font-bold text-sm shadow-xl hover:opacity-95 transition-all"
               style={{ backgroundColor: accent }}
             >

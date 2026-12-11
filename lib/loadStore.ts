@@ -5,6 +5,7 @@ import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm"
 import { getComponentNameForCategory } from "@/components/site/layouts/siteBodyComponentMap";
 import { getGhubaHomepageCached } from "@/lib/ghuba-fetcher";
 import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
+import prisma from "@/server/db/prismadb";
 
 // Safe per-request memoization helper compatible with React 18 types
 const requestCache = ((React as any).cache || (<T extends (...args: any[]) => any>(fn: T): T => fn)) as <T extends (...args: any[]) => any>(fn: T) => T;
@@ -24,7 +25,72 @@ export const loadStore = requestCache(async (slug: string): Promise<LoadedStore>
 
   if (!raw) notFound();
 
+  const isGhuba = isGhubaMarketplace(slug, raw);
   const pageData = transformCompanyToStoreForm(raw);
+
+  const heroListingIds = new Set<string>();
+  const addHeroDestination = (slide: any) => {
+    const destination = slide?.destination || slide?.stats?.__destination;
+    const isMarketplaceListing =
+      destination?.type === "LISTING" ||
+      destination?.entityType === "MARKETPLACE_LISTING";
+    if (
+      isMarketplaceListing &&
+      typeof destination?.entityId === "string" &&
+      /^[a-f\d]{24}$/i.test(destination.entityId)
+    ) {
+      heroListingIds.add(destination.entityId);
+    }
+  };
+  (raw.heroSlides || []).forEach(addHeroDestination);
+  for (const page of raw.website?.publishedConfig?.pages || []) {
+    for (const section of page.sections || []) {
+      if (section.type !== "hero") continue;
+      for (const slide of section.content?.slides || section.content?.heroSlides || []) {
+        addHeroDestination(slide);
+      }
+    }
+  }
+
+  if (heroListingIds.size > 0) {
+    const listingRows = await prisma.marketplaceListings.findMany({
+      where: {
+        companyId: raw.id,
+        id: { in: Array.from(heroListingIds) },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        images: true,
+        finalPrice: true,
+        sellingPrice: true,
+        isAvailable: true,
+        ghubaAdminApproved: true,
+        ghubaStatus: true,
+        showOnGhuba: true,
+        status: true,
+      },
+    });
+    const liveListings = new Map(
+      listingRows
+        .filter(
+          (listing) =>
+            listing.isAvailable !== false &&
+            listing.status === "ACTIVE" &&
+            listing.ghubaAdminApproved !== false &&
+            listing.ghubaStatus !== "REJECTED" &&
+            (!isGhuba ||
+              (listing.showOnGhuba !== false &&
+                listing.ghubaAdminApproved !== false &&
+                listing.ghubaStatus === "APPROVED"))
+        )
+        .map((listing) => [listing.id, listing])
+    );
+    (pageData as any).heroListingMap = Object.fromEntries(
+      Array.from(heroListingIds, (id) => [id, liveListings.get(id) || null])
+    );
+  }
 
   // Trim oversized listing descriptions/images on initial homepage SSR payload
   // (full product details are always fetched fresh on /products/[id] detail pages)
@@ -38,8 +104,6 @@ export const loadStore = requestCache(async (slug: string): Promise<LoadedStore>
       images: Array.isArray(item?.images) ? item.images.slice(0, 4) : item?.images,
     }));
   }
-
-  const isGhuba = isGhubaMarketplace(slug, raw);
 
   // Ghuba homepage renders catalog & categories from ghubaData (getGhubaHomepageCached),
   // so strip redundant StoreCategory subcategory trees from pageData to prevent 1MB+ SSR HTML bloat.

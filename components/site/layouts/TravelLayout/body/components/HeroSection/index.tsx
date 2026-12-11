@@ -413,8 +413,8 @@ export default function HeroSection({
               label={`Slide ${currentSlide + 1} Image URL`}
               type="image"
               defaultValue={
-                heroSlides[currentSlide].imageUrl ||
                 heroSlides[currentSlide].productImageUrl ||
+                heroSlides[currentSlide].imageUrl ||
                 defaultHeroSlides[0].imageUrl!
               }
               className="w-full h-full"
@@ -423,8 +423,8 @@ export default function HeroSection({
                 <Image
                   src={
                     val ||
-                    heroSlides[currentSlide].imageUrl ||
                     heroSlides[currentSlide].productImageUrl ||
+                    heroSlides[currentSlide].imageUrl ||
                     defaultHeroSlides[0].imageUrl!
                   }
                   alt={heroSlides[currentSlide]?.headline || "Travel Hero"}

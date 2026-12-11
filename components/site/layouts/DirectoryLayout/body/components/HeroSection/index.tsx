@@ -2,10 +2,13 @@
 
 import React from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
+import { ContentDestinationSchema } from '@/types/website-builder';
 
 // Optimized image loader
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
@@ -44,18 +47,40 @@ const HeroSection: React.FC<HeroSectionProps> = ({
   setSearchTerm,
 }) => {
   const { storeFormData } = useStoreContext() || {};
+  const resolveDestination = useThemeDestination();
   const {
     name,
     tagline,
     bannerUrl: dynamicBannerUrl,
+    heroSlides: storeHeroSlides,
   } = storeFormData || {};
+  const featuredSlide = storeHeroSlides?.[0];
+  const featuredDestination = ContentDestinationSchema.safeParse(
+    featuredSlide?.destination
+  );
+  const featuredListingLabel = featuredDestination.success
+    ? featuredDestination.data.entityTitle || "featured listing"
+    : "featured listing";
+  const featuredListingHref = featuredDestination.success
+    ? resolveDestination(featuredDestination.data, featuredSlide?.ctaLink)
+    : null;
 
   const finalTitle = name || 'Find & Explore Local Businesses';
   const finalDescription =
     tagline ||
     'Discover the best services, shops, and experiences right in your neighborhood.';
   const finalBannerUrl =
-    dynamicBannerUrl || heroSlides.main.img;
+    featuredSlide?.productImageUrl ||
+    dynamicBannerUrl ||
+    featuredSlide?.imageUrl ||
+    heroSlides.main.img;
+  const sideCards = heroSlides.side.map((item, index) => ({
+    ...item,
+    img:
+      index === 0
+        ? featuredSlide?.secondaryImageUrl || item.img
+        : item.img,
+  }));
 
   return (
     <section className="relative w-full bg-gradient-to-br from-green-700 to-teal-600 text-white overflow-hidden">
@@ -76,8 +101,15 @@ const HeroSection: React.FC<HeroSectionProps> = ({
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+          {featuredListingHref && (
+            <Link
+              href={featuredListingHref}
+              aria-label={`View ${featuredListingLabel}`}
+              className="absolute inset-0 z-10"
+            />
+          )}
 
-          <div className="absolute bottom-10 left-10 right-10 text-white space-y-4">
+          <div className="absolute bottom-10 left-10 right-10 z-20 text-white space-y-4">
             <EditableElement
               targetId="directory.home.hero.badge"
               label="Badge"
@@ -150,7 +182,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
         </motion.div>
 
         {/* Side Cards */}
-        {heroSlides.side.map((item, idx) => (
+        {sideCards.map((item, idx) => (
           <motion.div
             key={idx}
             className="relative rounded-3xl overflow-hidden shadow-xl h-60 md:h-auto"

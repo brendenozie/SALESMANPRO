@@ -248,12 +248,12 @@ export default function AutomotiveHero({ heroSlides, themeSettings }: any) {
                     elementKey="imageUrl"
                     label="Slide Showcase Image"
                     type="image"
-                    defaultValue={activeSlide.imageUrl || defaultSlides[0].imageUrl}
+                    defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
                     className="w-full h-full relative"
                   >
                     {(val) => (
                       <Image
-                        src={val || activeSlide.imageUrl || defaultSlides[0].imageUrl}
+                        src={activeSlide.productImageUrl || val || activeSlide.imageUrl || defaultSlides[0].imageUrl}
                         alt={activeSlide.headline?.replace('\n', ' ') || 'Automotive Performance Part'}
                         fill
                         sizes="(max-width: 768px) 90vw, (max-width: 1200px) 50vw, 45vw"

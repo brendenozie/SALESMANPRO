@@ -104,9 +104,16 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
       : resolveDestination(null, rawCtaLink);
   
   // Assuming the first slide's imageUrl is the main hero image (used for the wide image on the right)
-  const mainImageUrl = currentHeroSlide.imageUrl || IMAGE_HERO_CONTENT.imageUrl;
-  // Using a fallback for the secondary image (The tall one on the left) since the HeroSlide type only has one `imageUrl` field.
-  const secondaryImageUrl = currentHeroSlide.productImageUrl || IMAGE_HERO_CONTENT.productImageUrl;
+  const mainImageUrl =
+    currentHeroSlide.productImageUrl ||
+    currentHeroSlide.imageUrl ||
+    IMAGE_HERO_CONTENT.imageUrl;
+  const secondaryImageUrl =
+    currentHeroSlide.secondaryImageUrl ||
+    (currentHeroSlide.productImageUrl
+      ? currentHeroSlide.imageUrl
+      : currentHeroSlide.productImageUrl) ||
+    IMAGE_HERO_CONTENT.productImageUrl;
 
   const CTA_BG_COLOR = themeSettings?.primaryColor || "#800000"; // Use theme primary color or default Maroon
 
@@ -269,7 +276,7 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
     className="md:col-span-1 h-auto md:h-[400px] rounded-3xl overflow-hidden shadow-2xl shadow-gray-400/50 transition-all duration-500 ease-out hover:shadow-3xl hover:scale-[1.02]"
   >
     <EditableElement
-      targetId={`public-speaking.home.hero.slides.${activeSlideIndex}.productImageUrl`}
+      targetId={`public-speaking.home.hero.slides.${activeSlideIndex}.secondaryImageUrl`}
       componentKey="HeroSection"
       label="Secondary Image"
       defaultValue={secondaryImageUrl}
@@ -291,7 +298,7 @@ const HeroSection = ({ heroSlides, themeSettings } : Props) => {
     className="md:col-span-2 h-auto md:h-[400px] rounded-3xl overflow-hidden shadow-2xl shadow-gray-400/50 transition-all duration-500 ease-out hover:shadow-3xl hover:scale-[1.02]"
   >
     <EditableElement
-      targetId={`public-speaking.home.hero.slides.${activeSlideIndex}.imageUrl`}
+      targetId={`public-speaking.home.hero.slides.${activeSlideIndex}.productImageUrl`}
       componentKey="HeroSection"
       label="Hero Image"
       defaultValue={mainImageUrl}

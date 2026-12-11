@@ -88,7 +88,7 @@ export default function HeroSection({ heroSlides, themeSettings }: HeroSectionPr
   const slideDest = (activeHeroSlide as any)?.destination || (activeHeroSlide?.stats as any)?.__destination;
   const ctaLink = resolveDestination(slideDest, activeHeroSlide?.ctaLink || "/finance/contact");
   
-  const imageUrl = activeHeroSlide?.imageUrl || activeHeroSlide?.productImageUrl || "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1600&q=80";
+  const imageUrl = activeHeroSlide?.productImageUrl || activeHeroSlide?.imageUrl || "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1600&q=80";
 
   const primaryColor = themeSettings?.primaryColor || "#2563EB"; 
 

@@ -85,7 +85,7 @@ export default function Hero({
     return {
       name: slide.headline || name || defaultHeroData.name,
       description: slide.subline || description || defaultHeroData.description,
-      bannerUrl: slide.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
+      bannerUrl: slide.productImageUrl || slide.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
       badgeText: "Verified Professional Marketplace",
       marketplaceListings: marketplaceListings?.length
         ? marketplaceListings

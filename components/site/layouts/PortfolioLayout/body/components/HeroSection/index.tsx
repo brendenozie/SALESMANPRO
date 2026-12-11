@@ -103,7 +103,7 @@ export default function HeroSection({ name, themeSettings, tagline, heroSlides, 
     const currentSlide = heroSlides?.[activeIndex] || {};
     const headline = currentSlide?.headline || 'Unleash the Full Potential of Your Digital Identity';
     const description = currentSlide?.description || 'Engineered with clean architectural layouts and micro-interactions optimized seamlessly to captivate your core audience.';
-    const displayImage = currentSlide?.imageUrl || currentSlide?.productImageUrl || 'https://images.unsplash.com/photo-1542831371-29b0f74f9d13?q=80&w=2940&auto=format&fit=crop';
+    const displayImage = currentSlide?.productImageUrl || currentSlide?.imageUrl || 'https://images.unsplash.com/photo-1542831371-29b0f74f9d13?q=80&w=2940&auto=format&fit=crop';
 
     // Auto Cycle Slide Effect 
     useEffect(() => {

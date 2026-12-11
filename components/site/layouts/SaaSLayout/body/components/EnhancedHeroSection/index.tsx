@@ -18,6 +18,7 @@ import {
   ShieldCheckIcon, // Added for security/trust
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
 
 // Mocking the image loader for demonstration purposes
 const customLoader = ({ src, width, quality }: any) => {
@@ -86,6 +87,20 @@ export default function EnhancedHeroSection({
   loader: any;
   handleSignup: () => void;
 }) {
+  const router = useRouter();
+  const resolveDestination = useThemeDestination();
+  const listingHref = store.destination
+    ? resolveDestination(store.destination, store.ctaLink)
+    : null;
+
+  const handlePrimaryAction = () => {
+    if (listingHref) {
+      router.push(listingHref);
+      return;
+    }
+    handleSignup();
+  };
+
   return (
     <section
       className="relative flex flex-col lg:flex-row justify-center items-center h-screen overflow-hidden bg-gradient-to-br from-indigo-800 via-purple-700 to-blue-600 dark:from-gray-950 dark:via-gray-800 dark:to-gray-900 text-white"
@@ -184,7 +199,7 @@ export default function EnhancedHeroSection({
               defaultValue="Get Started Now"
             >
               <button
-                onClick={handleSignup}
+                onClick={handlePrimaryAction}
                 className="inline-flex items-center gap-3 bg-white text-indigo-700 hover:bg-indigo-100 font-bold py-4 px-10 rounded-full shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:-translate-y-1 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-700
                            relative overflow-hidden group" // Added for shine effect
               >
@@ -229,10 +244,10 @@ export default function EnhancedHeroSection({
             targetId="saas.home.hero.mockupImage"
             label="SaaS App Mockup"
             type="image"
-            defaultValue="/images/saas-app-mockup.png"
+            defaultValue={store.productImageUrl || "/images/saas-app-mockup.png"}
           >
             <Image decoding="async"
-              src="/images/saas-app-mockup.png" // Replace with your actual mockup image
+              src={store.productImageUrl || "/images/saas-app-mockup.png"}
               alt={`${store.name} app interface`}
               width={700} // Adjust width as needed
               height={450}

@@ -165,12 +165,12 @@ export default function HeroSection({
             elementKey="imageUrl"
             label={`Slide ${current + 1} Image URL`}
             type="image"
-            defaultValue={heroSlides[current].imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2670&auto=format&fit=crop"}
+            defaultValue={heroSlides[current].productImageUrl || heroSlides[current].imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2670&auto=format&fit=crop"}
             className="w-full h-full"
           >
             {(val) => (
               <Image decoding="async"
-                src={val || heroSlides[current].imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2670&auto=format&fit=crop"}
+                src={heroSlides[current].productImageUrl || val || heroSlides[current].imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2670&auto=format&fit=crop"}
                 alt="Premium Ambient Background"
                 fill
                 className="object-cover brightness-[0.7] dark:brightness-[0.4] saturate-[1.15] scale-105 select-none pointer-events-none"

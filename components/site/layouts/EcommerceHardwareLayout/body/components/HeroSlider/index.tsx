@@ -17,6 +17,7 @@ import { useEditableContent, EditableElement } from '@/contexts/EditableContentC
 
 interface SlideItem {
   imageUrl: string;
+  productImageUrl?: string | null;
   headline: string;
   badgeText: string;
   subline: string;
@@ -184,13 +185,13 @@ export default function HardwareHeroSlider({ heroSlides, themeSettings }: any) {
                       elementKey="imageUrl"
                       label="Slide Product Image"
                       type="image"
-                      defaultValue={activeSlide.imageUrl || defaultSlides[0].imageUrl}
+                      defaultValue={activeSlide.productImageUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
                       className="w-full h-full"
                     >
                       {(val) => (
                         <Image
                           decoding="async"
-                          src={val || activeSlide.imageUrl || defaultSlides[0].imageUrl}
+                          src={activeSlide.productImageUrl || val || activeSlide.imageUrl || defaultSlides[0].imageUrl}
                           alt={activeSlide.headline || 'Industrial Hardware Equipment'}
                           fill
                           sizes="(max-width: 768px) 90vw, (max-width: 1200px) 45vw, 35vw"

@@ -8,6 +8,8 @@ import {
 import { CompiledWebsiteConfig, SectionType } from "@/types/website-builder";
 import { StoreForm } from "@/types/typings";
 import { applyWebsiteConfigToStoreData } from "@/lib/website-builder/applyWebsiteConfigToStoreData";
+import { getHeroImageRoleDescriptors } from "@/lib/website-builder/hero-visual-config";
+import { getSecondaryImageRenderMode } from "@/lib/website-builder/theme-hero-capability-data";
 import { StoreContextProvider, StoreDataSync } from "@/contexts/StoreContext";
 import { EditableContentProvider, SelectedElementInfo } from "@/contexts/EditableContentContext";
 import { BodyComponentMap } from "@/components/site/BodyComponentMap";
@@ -24,6 +26,7 @@ import FaqSection from "./sections/FaqSection";
 import ContactSection from "./sections/ContactSection";
 import NewsletterSection from "./sections/NewsletterSection";
 import BlogFeedSection from "./sections/BlogFeedSection";
+import ThemeHeroImageRoleAdapter from "./ThemeHeroImageRoleAdapter";
 
 export interface AuthenticTemplateRendererProps {
   config: CompiledWebsiteConfig;
@@ -235,6 +238,7 @@ export default function AuthenticTemplateRenderer({
 
     // Apply comprehensive website config, component overrides, and section bridging
     const base = applyWebsiteConfigToStoreData(rawBase, config, pageSlug);
+    (base as any).templateId = canonicalTemplate.id;
 
     const heroSec = activePage?.sections?.find((s: any) => s.type === "hero");
     if (heroSec?.content) {
@@ -256,6 +260,9 @@ export default function AuthenticTemplateRenderer({
     pageSlug,
     activePage,
   ]);
+  const heroImageRoleDescriptors = getHeroImageRoleDescriptors(
+    Array.isArray(mergedStoreData.heroSlides) ? mergedStoreData.heroSlides : []
+  );
 
   // 5. Load dynamic Google Fonts
   useEffect(() => {
@@ -283,15 +290,46 @@ export default function AuthenticTemplateRenderer({
 
     switch (section.type as SectionType) {
       case "hero":
+        {
+          const configuredSlides = Array.isArray(section.content?.slides)
+            ? section.content.slides
+            : Array.isArray(section.content?.heroSlides)
+              ? section.content.heroSlides
+              : [];
+          const slides = configuredSlides.map((slide: any, index: number) => {
+            const destinationId = slide.destination?.entityId;
+            const storeSlide = (mergedStoreData.heroSlides || []).find(
+              (item: any) =>
+                destinationId &&
+                (item.destination?.entityId || item.stats?.__destination?.entityId) === destinationId
+            ) || mergedStoreData.heroSlides?.[index];
+
+            if (!storeSlide) return slide;
+            return {
+              ...slide,
+              productImageUrl:
+                Object.prototype.hasOwnProperty.call(storeSlide, "productImageUrl")
+                  ? storeSlide.productImageUrl
+                  : slide.productImageUrl,
+              listingTitle: storeSlide.listingTitle || slide.listingTitle,
+              listingDescription: storeSlide.listingDescription || slide.listingDescription,
+              listingPrice: storeSlide.listingPrice ?? slide.listingPrice,
+              title: slide.titleMode === "listing" ? storeSlide.headline : slide.title,
+              description: slide.descriptionMode === "listing" ? storeSlide.subline : slide.description,
+              ctaLink: storeSlide.ctaLink || slide.ctaLink,
+              primaryButtonUrl: storeSlide.ctaLink || slide.primaryButtonUrl,
+            };
+          });
         component = (
           <HeroSection
-            content={section.content}
+            content={{ ...section.content, slides }}
             styles={section.styles}
             theme={config.theme}
             isEditorPreview={isEditorPreview}
           />
         );
         break;
+        }
       case "productGrid":
       case "productCarousel":
         component = (
@@ -455,12 +493,18 @@ export default function AuthenticTemplateRenderer({
           <LayoutComponent params={{ storeFormData: mergedStoreData }}>
             {isHomepage ? (
               <div className="relative">
-                <BodyComponent
+                <ThemeHeroImageRoleAdapter
+                  descriptors={heroImageRoleDescriptors}
+                  templateId={canonicalTemplate.id}
+                  supportingMode={getSecondaryImageRenderMode(canonicalTemplate.id)}
+                >
+                  <BodyComponent
                   pageData={mergedStoreData}
                   companyId={companyId}
                   paymentMethods={paymentMethods}
                   ghubaData={ghubaData}
-                />
+                  />
+                </ThemeHeroImageRoleAdapter>
 
                 {/* In Editor mode (non-preview), show active template HUD badge */}
                 {isEditorPreview && !isPreviewMode && (

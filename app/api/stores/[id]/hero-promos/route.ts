@@ -18,7 +18,10 @@ import { validateDestinationServer } from "@/lib/website-builder/destination-val
 import { syncCompanyToWebsiteConfig } from "@/lib/website-builder/store-website-sync";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
-import { ContentDestination } from "@/types/website-builder";
+import {
+  ContentDestination,
+  ContentDestinationSchema,
+} from "@/types/website-builder";
 
 export const dynamic = "force-dynamic";
 
@@ -230,15 +233,14 @@ async function createHeroOrPromo(
 
     const itemType = (listing.itemType || "PRODUCT").toUpperCase();
     const cat = (listing.category || "").toLowerCase();
-    let entityType = body.entityType || "MARKETPLACE_LISTING";
+    let entityType = "MARKETPLACE_LISTING";
     let destType: ContentDestination["type"] = "LISTING";
-    if (!body.entityType) {
-      if (itemType === "SERVICE") { entityType = "SERVICE"; destType = "SERVICE"; }
-      else if (listing.make || cat.includes("automotive")) { entityType = "VEHICLE"; destType = "VEHICLE"; }
-      else if (listing.propertyTypeId || cat.includes("real estate") || cat.includes("property")) { entityType = "PROPERTY"; destType = "PROPERTY"; }
-      else if (cat.includes("event")) { entityType = "EVENT"; destType = "EVENT"; }
-      else if (cat.includes("course")) { entityType = "COURSE"; destType = "COURSE"; }
-    }
+    if (itemType === "SERVICE") { entityType = "SERVICE"; destType = "SERVICE"; }
+    else if (listing.make || cat.includes("automotive") || cat.includes("vehicle") || cat.includes("car")) { entityType = "VEHICLE"; destType = "VEHICLE"; }
+    else if (listing.propertyTypeId || cat.includes("real estate") || cat.includes("property")) { entityType = "PROPERTY"; destType = "PROPERTY"; }
+    else if (cat.includes("restaurant") || cat.includes("food") || cat.includes("menu")) { entityType = "MENU_ITEM"; destType = "MENU_ITEM"; }
+    else if (cat.includes("event") || cat.includes("ticket")) { entityType = "EVENT"; destType = "EVENT"; }
+    else if (cat.includes("course") || cat.includes("education")) { entityType = "COURSE"; destType = "COURSE"; }
 
     const firstImg = extractFirstImage(listing.images);
     if (!title) title = listing.name;
@@ -257,6 +259,19 @@ async function createHeroOrPromo(
     };
   }
 
+  if (destination) {
+    const parsedDestination = ContentDestinationSchema.safeParse(destination);
+    if (!parsedDestination.success) {
+      return formatResponse(
+        false,
+        null,
+        "Invalid destination configuration",
+        400
+      );
+    }
+    destination = parsedDestination.data;
+  }
+
   const resolved = resolveContentDestination({
     destination,
     legacyCtaLink: body.ctaLink,
@@ -264,6 +279,23 @@ async function createHeroOrPromo(
     variant: company.variant,
     explicitTemplateId: templateKey,
   });
+
+  if (destination) {
+    const health = await validateDestinationServer(company.id, destination, {
+      category: company.category,
+      variant: company.variant,
+      explicitTemplateId: templateKey,
+      tenantSlug: company.slug,
+    });
+    if (!health.valid) {
+      return formatResponse(
+        false,
+        { health },
+        health.message || "Destination is not valid",
+        400
+      );
+    }
+  }
 
   if (destination) {
     destination.resolvedPath = resolved.relativePath;
@@ -343,6 +375,36 @@ async function updateHeroOrPromo(
   const dest: ContentDestination | null | undefined = patch.destination;
   let resolvedCtaLink = patch.ctaLink;
   if (dest !== undefined) {
+    if (dest !== null) {
+      const parsedDestination = ContentDestinationSchema.safeParse(dest);
+      if (!parsedDestination.success) {
+        return formatResponse(
+          false,
+          null,
+          "Invalid destination configuration",
+          400
+        );
+      }
+    }
+
+    const health = await validateDestinationServer(
+      company.id,
+      dest,
+      {
+        category: company.category,
+        variant: company.variant,
+        explicitTemplateId: company.website?.templateKey,
+      }
+    );
+    if (!health.valid) {
+      return formatResponse(
+        false,
+        { health },
+        health.message || "Destination is not valid",
+        400
+      );
+    }
+
     resolvedCtaLink = resolveContentDestination({
       destination: dest,
       legacyCtaLink: patch.ctaLink,

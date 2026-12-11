@@ -85,7 +85,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
         .map((slide) => ({
           id: slide.id,
           type: 'image',
-          url: slide.imageUrl || slide.productImageUrl || 'https://placehold.co/1200x800/1E90FF/FFFFFF?text=No+Media',
+          url: slide.productImageUrl || slide.imageUrl || 'https://placehold.co/1200x800/1E90FF/FFFFFF?text=No+Media',
           badgeText: slide.badgeText || 'UPDATE',
           headline: slide.headline || '',
           subline: slide.subline || '',

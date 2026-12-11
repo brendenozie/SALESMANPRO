@@ -176,7 +176,7 @@ export default function BrightProfessionalHero({ storeFormData: propStoreFormDat
                   <div className="relative aspect-[4/5] overflow-hidden">
                     <EditableElement targetId="courses3.home.hero.imageUrl" fieldType="image" label="Hero Main Image">
                       <Image decoding="async"
-                        src={activeSlide?.imageUrl || "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&q=80"}
+                        src={activeSlide?.productImageUrl || activeSlide?.imageUrl || "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&q=80"}
                         alt="Student Excellence"
                         fill
                         className="object-cover"

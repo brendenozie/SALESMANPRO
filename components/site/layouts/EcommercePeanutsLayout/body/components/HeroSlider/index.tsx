@@ -266,11 +266,11 @@ export default function PeanutHeroIntuitive({ heroSlides }: any) {
                     elementKey="imageUrl"
                     label="Slide Image"
                     type="image"
-                    defaultValue={slides[current].imageUrl || slides[current].productImageUrl || ''}
+                    defaultValue={slides[current].productImageUrl || slides[current].imageUrl || ''}
                   >
                     {(resolvedSrc) => (
                       <Image decoding="async"
-                        src={resolvedSrc || slides[current].imageUrl || slides[current].productImageUrl || ''}
+                        src={slides[current].productImageUrl || resolvedSrc || slides[current].imageUrl || ''}
                         alt="Premium Jar Showcase"
                         fill
                         className="object-contain drop-shadow-[0_24px_48px_rgba(62,39,35,0.14)] p-4 select-none transition-transform duration-700 hover:scale-[1.03]"

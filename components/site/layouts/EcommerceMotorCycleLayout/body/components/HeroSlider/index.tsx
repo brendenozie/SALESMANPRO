@@ -302,7 +302,7 @@ export default function MotoHero({ heroSlides, themeSettings }: HeroSliderProps)
               >
                 {(resolvedSrc) => (
                   <Image decoding="async"
-                    src={resolvedSrc || activeSlide.productImageUrl || activeSlide.imageUrl || ''}
+                    src={activeSlide.productImageUrl || resolvedSrc || activeSlide.imageUrl || ''}
                     alt={activeSlide.headline || 'Motorsport Variant presentation display'}
                     fill
                     className="object-contain drop-shadow-[0_35px_45px_rgba(0,0,0,0.16)] scale-105 md:scale-100"

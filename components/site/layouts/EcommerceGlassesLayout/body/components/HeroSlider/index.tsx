@@ -304,13 +304,13 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                   className="relative w-full h-full rounded-[32px] sm:rounded-[40px] overflow-hidden shadow-2xl z-10 bg-stone-100"
                 >
                   <EditableElement
-                    targetId={`home.hero-slider.slides.${current}.imageUrl`}
+                    targetId={`home.hero-slider.slides.${current}.secondaryImageUrl`}
                     label="Slide Image"
                     type="image"
                     className="w-full h-full relative block"
                   >
                     <Image decoding="async"
-                      src={slides[current].imageUrl || ''}
+                      src={slides[current].secondaryImageUrl || slides[current].imageUrl || ''}
                       alt="Premium Editorial Eyewear"
                       fill
                       priority

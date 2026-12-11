@@ -45,6 +45,9 @@ export interface NormalizedHeroSlidePatch {
   type?: string | null;
   imageUrl?: string | null;
   productImageUrl?: string | null;
+  secondaryImageUrl?: string | null;
+  heroVisualConfig?: any;
+  destination?: ContentDestination | null;
   headline?: string | null;
   subline?: string | null;
   ctaText?: string | null;
@@ -337,6 +340,7 @@ export function extractStoreSyncPatchFromWebsiteConfig(
           const ctaLinkOv = findHeroSlideOverride(ov, idx, ["ctaLink", "primaryButtonUrl", "buttonUrl"]);
           const imageOv = findHeroSlideOverride(ov, idx, ["imageUrl", "image", "bgImage"]);
           const productImageOv = findHeroSlideOverride(ov, idx, ["productImageUrl"]);
+          const secondaryImageOv = findHeroSlideOverride(ov, idx, ["secondaryImageUrl"]);
           const priceOv = findHeroSlideOverride(ov, idx, ["price"]);
 
           // For slide 0, also consider direct hero content properties if non-generic
@@ -363,13 +367,25 @@ export function extractStoreSyncPatchFromWebsiteConfig(
               : undefined;
 
           // Precedence: explicit componentOverride > structured slide array > direct section content > existing DB slide
-          const headline = headlineOv || rawSlideHeadline || directHeadline || dbSlide.headline || s.headline || s.title || "";
-          const subline = sublineOv || rawSlideSubline || directSubline || dbSlide.subline || s.subline || s.eyebrow || "";
+          const headline = headlineOv || (
+            s.titleMode === "listing"
+              ? s.listingTitle || s.destination?.entityTitle || (dbSlide as any).destination?.entityTitle || dbSlide.headline || ""
+              : rawSlideHeadline || directHeadline || dbSlide.headline || s.headline || s.title || ""
+          );
+          const subline = sublineOv || (
+            s.descriptionMode === "listing"
+              ? s.listingDescription || dbSlide.subline || ""
+              : rawSlideSubline || directSubline || dbSlide.subline || s.subline || s.eyebrow || ""
+          );
           const ctaText = ctaTextOv || s.ctaText || s.primaryButtonText || directCtaText || dbSlide.ctaText || "";
           const ctaLink = ctaLinkOv || s.ctaLink || s.primaryButtonUrl || directCtaLink || dbSlide.ctaLink || "";
           const imageUrl = imageOv || s.imageUrl || directImageUrl || dbSlide.imageUrl || "";
           const badgeText = badgeOv || s.badgeText || directBadge || dbSlide.badgeText || "";
           const productImageUrl = productImageOv || s.productImageUrl || dbSlide.productImageUrl || null;
+          const secondaryImageUrl =
+            secondaryImageOv ?? s.secondaryImageUrl ?? dbSlide.secondaryImageUrl ?? null;
+          const heroVisualConfig =
+            s.heroVisualConfig ?? dbSlide.heroVisualConfig ?? null;
           const price = priceOv || s.price || dbSlide.price || null;
 
           let parsedEndsAt: Date | null = null;
@@ -380,11 +396,12 @@ export function extractStoreSyncPatchFromWebsiteConfig(
           }
 
           const destOv = findHeroSlideOverride(ov, idx, ["destination"]);
+          const hasSlideDestination = Object.prototype.hasOwnProperty.call(s, "destination");
           const slideDestination: ContentDestination | null =
             (destOv && typeof destOv === "object" ? destOv : null) ||
-            s.destination ||
-            (dbSlide.stats as any)?.__destination ||
-            null;
+            (hasSlideDestination
+              ? s.destination || null
+              : (dbSlide as any).destination || (dbSlide.stats as any)?.__destination || null);
           const resolvedCtaLink = slideDestination
             ? resolveContentDestination({
                 destination: slideDestination,
@@ -401,12 +418,17 @@ export function extractStoreSyncPatchFromWebsiteConfig(
                 : {};
           if (slideDestination) {
             baseStats.__destination = slideDestination;
+          } else if (hasSlideDestination) {
+            delete baseStats.__destination;
           }
 
           mergedSlides.push({
             type: s.type || dbSlide.type || "image",
             imageUrl,
             productImageUrl,
+            secondaryImageUrl,
+            heroVisualConfig,
+            destination: slideDestination,
             headline,
             subline,
             ctaText,
@@ -646,6 +668,14 @@ export function extractStoreSyncPatchFromWebsiteConfig(
         type: dbSlide.type || "image",
         imageUrl: findHeroSlideOverride(ov, idx, ["imageUrl", "image", "bgImage"]) || dbSlide.imageUrl || "",
         productImageUrl: findHeroSlideOverride(ov, idx, ["productImageUrl"]) || dbSlide.productImageUrl || null,
+        secondaryImageUrl:
+          findHeroSlideOverride(ov, idx, ["secondaryImageUrl"]) ?? dbSlide.secondaryImageUrl ?? null,
+        heroVisualConfig: dbSlide.heroVisualConfig ?? null,
+        destination:
+          (findHeroSlideOverride(ov, idx, ["destination"]) as ContentDestination | undefined) ||
+          (dbSlide as any).destination ||
+          (dbSlide.stats as any)?.__destination ||
+          null,
         headline: findHeroSlideOverride(ov, idx, ["headline", "title"]) || dbSlide.headline || "",
         subline: findHeroSlideOverride(ov, idx, ["subline", "eyebrow", "description"]) || dbSlide.subline || "",
         ctaText: findHeroSlideOverride(ov, idx, ["ctaText", "primaryButtonText"]) || dbSlide.ctaText || "",
@@ -723,6 +753,9 @@ export async function syncWebsiteConfigToCompany(
         type: s.type ?? "image",
         imageUrl: s.imageUrl ?? "",
         productImageUrl: s.productImageUrl ?? null,
+        secondaryImageUrl: s.secondaryImageUrl ?? null,
+        heroVisualConfig: s.heroVisualConfig ?? null,
+        destination: s.destination ?? null,
         headline: s.headline ?? "",
         subline: s.subline ?? "",
         ctaText: s.ctaText ?? "",
@@ -1038,9 +1071,14 @@ export function syncCompanyToWebsiteConfig(
 
         // HERO SECTION
         if (key.includes("hero") && changed.heroSlides && Array.isArray(updatedCompany.heroSlides)) {
+          const previousSlides = Array.isArray(sec.content.slides) ? sec.content.slides : [];
           const normalizedSlides = updatedCompany.heroSlides.map((h: any, idx: number) => {
+            const previousSlide = previousSlides[idx] || {};
+            const hasStoredDestination = Object.prototype.hasOwnProperty.call(h, "destination");
             const dest: ContentDestination | null =
-              h.destination || h.stats?.__destination || null;
+              h.destination ||
+              h.stats?.__destination ||
+              (hasStoredDestination ? null : previousSlide.destination || null);
             const resolvedLink = dest
               ? resolveContentDestination({
                   destination: dest,
@@ -1051,6 +1089,7 @@ export function syncCompanyToWebsiteConfig(
                 }).relativePath
               : h.ctaLink || "/products";
             return {
+              ...previousSlide,
               id: h.id || `slide-${idx + 1}`,
               headline: h.headline || "",
               title: h.headline || "",
@@ -1058,7 +1097,11 @@ export function syncCompanyToWebsiteConfig(
               eyebrow: h.subline || "",
               description: h.badgeText || h.subline || "",
               imageUrl: h.imageUrl || "",
-              productImageUrl: h.productImageUrl || null,
+              backgroundImageUrl: h.imageUrl || "",
+              productImageUrl: h.productImageUrl ?? previousSlide.productImageUrl ?? null,
+              secondaryImageUrl: h.secondaryImageUrl ?? previousSlide.secondaryImageUrl ?? "",
+              heroVisualConfig:
+                h.heroVisualConfig ?? previousSlide.heroVisualConfig ?? null,
               badgeText: h.badgeText || "",
               price: h.price || null,
               ctaText: h.ctaText || "Shop Now",

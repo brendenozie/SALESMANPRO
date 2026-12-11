@@ -372,19 +372,19 @@ export default function RethoughtAgrovetHero({
                   {/* Top Editorial Image Frame */}
                   <div className="relative aspect-[16/10] sm:aspect-[16/10] w-full bg-neutral-100 overflow-hidden">
                     <EditableElement
-                      targetId={`home.hero-slider.slides.${index}.imageUrl`}
+                      targetId={`home.hero-slider.slides.${index}.secondaryImageUrl`}
                       componentKey="HeroSlider"
                       elementKey="imageUrl"
                       label="Slide Hero Image"
                       type="image"
-                      defaultValue={currentSlide.imageUrl || ''}
+                      defaultValue={currentSlide.secondaryImageUrl || currentSlide.imageUrl || ''}
                       className="w-full h-full"
                     >
                       {(val) =>
-                        val || currentSlide.imageUrl ? (
+                        currentSlide.secondaryImageUrl || val || currentSlide.imageUrl ? (
                           <Image
                             decoding="async"
-                            src={val || currentSlide.imageUrl || ''}
+                            src={currentSlide.secondaryImageUrl || val || currentSlide.imageUrl || ''}
                             alt={
                               currentSlide.headline?.replace('$', '') ||
                               'Agrovet Solution'

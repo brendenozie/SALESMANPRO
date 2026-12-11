@@ -318,7 +318,7 @@ export default function HeroSection({ storeFormData }: { storeFormData: StoreFor
                 className="w-full h-full"
               >
                 <Image decoding="async"
-                  src={activeSlide.imageUrl}
+                  src={activeSlide.productImageUrl || activeSlide.imageUrl}
                   alt="Community Empowerment Visual representation"
                   fill
                   className="object-cover"

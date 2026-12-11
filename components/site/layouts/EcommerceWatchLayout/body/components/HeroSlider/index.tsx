@@ -376,17 +376,17 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                     className="absolute inset-0 w-full h-full"
                   >
                     <EditableElement
-                      targetId={`home.hero-slider.slides.${current}.imageUrl`}
+                      targetId={`home.hero-slider.slides.${current}.secondaryImageUrl`}
                       componentKey="HeroSlider"
                       elementKey="imageUrl"
                       label="Slide Main Image"
                       type="image"
-                      defaultValue={activeSlide.imageUrl}
+                      defaultValue={activeSlide.secondaryImageUrl || activeSlide.imageUrl}
                     >
                       {(val) => (
                         <Image
                           decoding="async"
-                          src={val}
+                          src={activeSlide.secondaryImageUrl || val || activeSlide.imageUrl || ''}
                           alt={activeSlide.headline || 'Timepiece showcase'}
                           fill
                           sizes="(max-width: 640px) 320px, (max-width: 1024px) 440px, 540px"

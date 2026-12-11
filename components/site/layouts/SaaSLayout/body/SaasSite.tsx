@@ -265,13 +265,22 @@ export default function SaaSSite({ pageData, companyId }: { pageData: StoreForm,
     };
   }, [effectiveCompanyId]);
 
+  const heroSlide = siteStoreData.heroSlides?.[0] || (siteData as any)?.heroSlides?.[0];
   const resolvedHeroStore = {
     ...siteStoreData,
     name: siteData?.name || siteStoreData.name,
     slug: siteData?.slug || siteStoreData.slug,
     description: siteData?.description || siteStoreData.description,
     tagline: siteData?.tagline || siteStoreData.tagline,
-    bannerUrl: (siteData as any)?.bannerUrl || siteStoreData.bannerUrl,
+    bannerUrl:
+      heroSlide?.secondaryImageUrl ||
+      (siteData as any)?.bannerUrl ||
+      siteStoreData.bannerUrl,
+    productImageUrl:
+      heroSlide?.productImageUrl ||
+      (siteData as any)?.productImageUrl,
+    destination: heroSlide?.destination,
+    ctaLink: heroSlide?.ctaLink,
     logoUrl: (siteData as any)?.logoUrl || siteStoreData.logoUrl,
   };
 

@@ -70,7 +70,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
         <div className="hidden lg:block w-1/2 relative">
           <EditableElement targetId="courses2.home.hero.imageUrl" fieldType="image" label="Hero Media Background">
             <Image decoding="async"
-              src={activeHeroSlide?.imageUrl || "https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=2069&auto=format&fit=crop"}
+              src={activeHeroSlide?.productImageUrl || activeHeroSlide?.imageUrl || "https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=2069&auto=format&fit=crop"}
               alt="Professional Environment"
               fill
               className="object-cover"

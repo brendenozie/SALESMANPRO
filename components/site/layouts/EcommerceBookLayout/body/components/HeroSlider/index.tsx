@@ -145,12 +145,12 @@ export default function BookDukaResponsiveHero({ heroSlides }: BookDukaHeroProps
               elementKey="imageUrl"
               label="Slide Background Image"
               type="image"
-              defaultValue={activeSlide.productImgUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
+              defaultValue={activeSlide.productImageUrl || activeSlide.productImgUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
               className="w-full h-full"
             >
               {(val) => (
                 <Image decoding="async"
-                  src={val || activeSlide.productImgUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
+                  src={activeSlide.productImageUrl || val || activeSlide.productImgUrl || activeSlide.imageUrl || defaultSlides[0].imageUrl}
                   alt={activeSlide.headline || 'Featured Book Cover'}
                   fill
                   className="object-contain drop-shadow-[20px_30px_45px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_25px_60px_rgba(20,184,166,0.18)] select-none pointer-events-none"

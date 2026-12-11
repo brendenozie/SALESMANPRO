@@ -79,7 +79,7 @@ export default function Hero({
     return {
       name: active.headline || name || defaultHeroData.name,
       description: active.subline || description || defaultHeroData.description,
-      bannerUrl: active.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
+      bannerUrl: active.productImageUrl || active.imageUrl || bannerUrl || defaultHeroData.bannerUrl,
       marketplaceListings: marketplaceListings?.length ? marketplaceListings : defaultHeroData.marketplaceListings,
     };
   }, [name, description, bannerUrl, heroSlides, marketplaceListings, activeSlide]);

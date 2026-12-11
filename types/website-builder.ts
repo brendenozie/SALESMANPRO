@@ -194,6 +194,35 @@ export const SectionResponsiveSchema: z.ZodType<SectionResponsive> = z.object({
   hideOnDesktop: z.boolean().optional().default(false),
 }).passthrough();
 
+export const HeroImageRoleSettingsSchema = z.object({
+  visible: z.boolean().optional(),
+  fit: z.enum(["cover", "contain"]).optional(),
+  position: z.string().optional(),
+  size: z.enum(["small", "medium", "large"]).optional(),
+  placement: z.enum([
+    "top-left",
+    "top-center",
+    "top-right",
+    "center-left",
+    "center",
+    "center-right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+  ]).optional(),
+  renderAsLayer: z.boolean().optional(),
+  opacity: z.number().min(0).max(1).optional(),
+}).passthrough();
+
+export const HeroVisualConfigSchema = z.object({
+  background: HeroImageRoleSettingsSchema.optional(),
+  product: HeroImageRoleSettingsSchema.optional(),
+  supporting: HeroImageRoleSettingsSchema.optional(),
+}).passthrough();
+
+export type HeroVisualConfig = z.infer<typeof HeroVisualConfigSchema>;
+export type HeroImageRoleSettings = z.infer<typeof HeroImageRoleSettingsSchema>;
+
 /* =========================================================================
    4. CONCRETE SECTION CONTENT SCHEMAS
    ========================================================================= */
@@ -208,9 +237,26 @@ export const HeroSlideItemSchema = z.object({
   primaryButtonUrl: z.string().optional(),
   secondaryButtonText: z.string().optional(),
   secondaryButtonUrl: z.string().optional(),
-  imageUrl: z.string(),
+  imageUrl: z.string().default(""),
+  productImageUrl: z.string().optional(),
+  secondaryImageUrl: z.string().optional(),
+  backgroundImageUrl: z.string().optional(),
+  heroVisualConfig: HeroVisualConfigSchema.optional(),
+  destination: z.record(z.unknown()).nullable().optional(),
+  listingTitle: z.string().optional(),
+  listingDescription: z.string().optional(),
+  listingPrice: z.number().nullable().optional(),
+  titleMode: z.enum(["listing", "custom"]).optional(),
+  descriptionMode: z.enum(["listing", "custom"]).optional(),
+  showProductImage: z.boolean().optional(),
+  showSecondaryImage: z.boolean().optional(),
+  imagePosition: z.string().optional(),
+  productImagePosition: z.string().optional(),
+  secondaryImagePosition: z.string().optional(),
+  productImageFit: z.enum(["cover", "contain"]).optional(),
+  secondaryImageFit: z.enum(["cover", "contain"]).optional(),
   badgeText: z.string().optional(),
-});
+}).passthrough();
 
 export const HeroContentSchema = z.object({
   variant: z.enum(["slider", "split", "centered", "minimal", "banner"]).default("slider"),
@@ -1172,6 +1218,7 @@ export type DestinationHealthStatus =
   | "UNCONFIGURED"
   | "MISSING_ENTITY_ID"
   | "LISTING_NOT_FOUND"
+  | "MISSING_STORE_PAGE"
   | "LISTING_UNPUBLISHED"
   | "LISTING_UNAVAILABLE"
   | "WRONG_TENANT"

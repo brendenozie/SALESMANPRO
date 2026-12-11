@@ -9,6 +9,7 @@ import prisma from "@/server/db/prismadb";
 import {
   CompiledWebsiteConfig,
   CompiledWebsiteConfigSchema,
+  ContentDestinationSchema,
 } from "@/types/website-builder";
 import { compileWebsiteFromCompany } from "./template-compiler";
 import { resolveCanonicalTemplate } from "./template-registry";
@@ -17,6 +18,69 @@ import {
   hasUnpublishedDraftChanges,
 } from "./store-website-sync";
 import { invalidateAllStoreAndWebsiteCaches } from "./store-website-cache";
+import { validateDestinationServer } from "./destination-validator.server";
+
+async function validateHeroDestinations(
+  companyId: string,
+  config: CompiledWebsiteConfig,
+  companyContext?: { slug?: string | null; category?: string | null; variant?: string | null }
+): Promise<void> {
+  const company =
+    companyContext ||
+    (await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { slug: true, category: true, variant: true },
+    }));
+
+  if (!company) {
+    throw new Error("Store not found while validating hero destinations.");
+  }
+
+  const destinations = (config.pages || []).flatMap((page) =>
+    (page.sections || [])
+      .filter((section) => section.type === "hero")
+      .flatMap((section) => {
+        const content = section.content as Record<string, any>;
+        const slides = Array.isArray(content.slides)
+          ? content.slides
+          : Array.isArray(content.heroSlides)
+            ? content.heroSlides
+            : [];
+        return [
+          ...slides.map((slide: any) => slide?.destination).filter(Boolean),
+          content.destination,
+        ].filter(Boolean);
+      })
+  );
+
+  for (const rawDestination of destinations) {
+    const parsed = ContentDestinationSchema.safeParse(rawDestination);
+    if (!parsed.success) {
+      throw new Error("Hero destination has an invalid configuration.");
+    }
+
+    const result = await validateDestinationServer(companyId, parsed.data, {
+      category: company.category,
+      variant: company.variant,
+      explicitTemplateId: config.templateKey,
+      tenantSlug: company.slug,
+    });
+
+    if (
+      [
+        "WRONG_TENANT",
+        "LISTING_NOT_FOUND",
+        "LISTING_UNPUBLISHED",
+        "LISTING_UNAVAILABLE",
+        "MISSING_ENTITY_ID",
+        "INVALID_CUSTOM_URL",
+        "MISSING_STORE_PAGE",
+      ].includes(result.status)
+    ) {
+      throw new Error(result.message || "Hero destination is not valid for this store.");
+    }
+  }
+}
 
 /**
  * Get or automatically synthesize a tenant's editable Website configuration.
@@ -203,6 +267,7 @@ export async function saveWebsiteDraft(
 ): Promise<CompiledWebsiteConfig> {
   // Validate schema before saving
   const validated = CompiledWebsiteConfigSchema.parse(draftConfig);
+  await validateHeroDestinations(companyId, validated);
 
   await prisma.website.update({
     where: { companyId },
@@ -239,7 +304,15 @@ export async function publishWebsite(
   const website = await prisma.website.findUnique({
     where: { companyId },
     include: {
-      company: { select: { slug: true, domain: true, userId: true } },
+      company: {
+        select: {
+          slug: true,
+          domain: true,
+          userId: true,
+          category: true,
+          variant: true,
+        },
+      },
       revisions: {
         orderBy: { versionNumber: "desc" },
         take: 1,
@@ -254,6 +327,11 @@ export async function publishWebsite(
 
   // Validate the draft config
   const validatedConfig = CompiledWebsiteConfigSchema.parse(sourceDraft);
+  await validateHeroDestinations(companyId, validatedConfig, {
+    slug: website.company?.slug,
+    category: website.company?.category,
+    variant: website.company?.variant,
+  });
   validatedConfig.publishedAt = new Date().toISOString();
 
   const nextVersion = (website.revisions?.[0]?.versionNumber || 0) + 1;

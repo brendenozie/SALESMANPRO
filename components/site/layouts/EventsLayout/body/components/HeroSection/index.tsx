@@ -75,7 +75,7 @@ export default function HeroComponent({ storeFormData }: HeroComponentProps) {
   const eventTitle =
     activeSlide?.headline || (rawEvent.title ? rawEvent.title : 'Upcoming Event');
   const bannerSrc =
-    activeSlide?.imageUrl || rawEvent.bannerUrl || store.bannerUrl || fallbackEvent.bannerUrl;
+    activeSlide?.productImageUrl || activeSlide?.imageUrl || rawEvent.bannerUrl || store.bannerUrl || fallbackEvent.bannerUrl;
   const subline =
     activeSlide?.subline ||
     rawEvent.description ||

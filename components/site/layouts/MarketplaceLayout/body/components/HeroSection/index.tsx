@@ -57,8 +57,9 @@ export default function HeroBanner({ storeFormData }: HeroBannerProps) {
   const slides =
     storeFormData?.heroSlides && storeFormData.heroSlides.length > 0
       ? storeFormData.heroSlides.map((s, idx) => ({
+        ...s,
         id: idx.toString(),
-        imageUrl: s.imageUrl || defaultSlides[idx % defaultSlides.length].imageUrl,
+        imageUrl: s.productImageUrl || s.imageUrl || defaultSlides[idx % defaultSlides.length].imageUrl,
         headline: s.headline || defaultSlides[idx % defaultSlides.length].headline,
         subline: s.subline || defaultSlides[idx % defaultSlides.length].subline,
         badgeText: (s as any).badgeText || defaultSlides[idx % defaultSlides.length].badgeText,

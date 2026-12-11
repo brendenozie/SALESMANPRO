@@ -129,11 +129,11 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
             field="imageUrl"
             label={`Slide #${current + 1} Background Image`}
             type="image"
-            defaultContent={currentSlide.imageUrl || '/fallback-logistics.jpg'}
+            defaultContent={currentSlide.productImageUrl || currentSlide.imageUrl || '/fallback-logistics.jpg'}
             className="w-full h-full block"
           >
             <Image decoding="async"
-              src={currentSlide.imageUrl || '/fallback-logistics.jpg'}
+              src={currentSlide.productImageUrl || currentSlide.imageUrl || '/fallback-logistics.jpg'}
               alt="Logistics Background"
               fill
               priority

@@ -7,7 +7,7 @@ import { resolveContentDestination } from "@/lib/website-builder/destination-reg
 import { ContentDestination } from "@/types/website-builder";
 
 /**
- * Shared client hook for all 57 theme Hero and Promo components.
+ * Shared client hook for theme Hero and Promo components.
  * Resolves a ContentDestination (or legacy ctaLink / fallback) using the
  * active store's theme, category, variant, and tenant slug.
  */
