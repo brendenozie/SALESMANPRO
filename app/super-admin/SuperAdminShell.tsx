@@ -29,6 +29,7 @@ import {
   Bars3Icon,
   XMarkIcon,
   MagnifyingGlassIcon,
+  ClockIcon,
 } from "@heroicons/react/24/outline";
 import { SalesmanProMascot } from "@/components/ai/mascot/SalesmanProMascot";
 
@@ -44,6 +45,7 @@ export type NavItemId =
   | "notifications"
   | "payments"
   | "packages"
+  | "trials"
   | "benefits"
   | "observability"
   | "ai-workforce"
@@ -77,6 +79,7 @@ const NAV_ITEMS: NavItemConfig[] = [
 
   { id: "payments", name: "Payments Intelligence", href: "/super-admin/payments", group: "commerce", keywords: "mpesa card payouts" },
   { id: "packages", name: "Packages & Entitlements", href: "/super-admin/packages", group: "commerce", keywords: "plans billing tiers" },
+  { id: "trials", name: "Store Trials & Policies", href: "/super-admin/trials", group: "commerce", keywords: "trial days free period onboarding" },
   { id: "benefits", name: "Grants & Benefits", href: "/super-admin/benefits", group: "commerce", keywords: "credits promos" },
   { id: "etims", name: "eTIMS Compliance", href: "/super-admin/etims", group: "commerce", keywords: "kra tax invoice" },
   { id: "creative-studio", name: "Creative Studio & Marketing", href: "/super-admin/creative-studio", group: "commerce", keywords: "video media" },
@@ -122,6 +125,7 @@ const NAV_ICONS: Record<NavItemId, React.ComponentType<{ className?: string }>> 
   notifications: BellAlertIcon,
   payments: BanknotesIcon,
   packages: CubeIcon,
+  trials: ClockIcon,
   benefits: SparklesIcon,
   observability: CommandLineIcon,
   "ai-workforce": CpuChipIcon,

@@ -13,6 +13,11 @@ import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compil
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
 import {
+  buildTrialSubscriptionPayload,
+  getStoreTrialPolicy,
+  resolveTrialPlan,
+} from "@/lib/subscriptions/trial-policy";
+import {
   encryptPaymentSettingsSecrets,
   isSuperAdminUser,
   normalizeOptionalDomain,
@@ -99,7 +104,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
         const isSubActive = Boolean(
           sub &&
             (sub.status === "ACTIVE" ||
-              sub.status === "TRIALING" ||
+              (sub.status === "TRIALING" && (!sub.trialEndsAt || new Date(sub.trialEndsAt) > now)) ||
               (sub.renewalDate && new Date(sub.renewalDate) > now) ||
               (sub.trialEndsAt && new Date(sub.trialEndsAt) > now) ||
               (sub.meta?.isTrial && (!sub.meta?.trialEndsAt || new Date(sub.meta.trialEndsAt) > now)))
@@ -122,7 +127,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
           slug: c.slug,
           domain: c.domain || "",
           companyId: c.id,
-          subscriptionStatus: isSubActive ? "ACTIVE" : isTrialExpired ? "EXPIRED" : sub?.status || "INACTIVE",
+          subscriptionStatus: isTrialExpired ? "EXPIRED" : isSubActive ? "ACTIVE" : sub?.status || "INACTIVE",
           description: c.description || "",
           bannerUrl: c.bannerUrl || "",
           contactEmail: c.contactEmail,
@@ -274,7 +279,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
       const isSubActive = Boolean(
         sub &&
           (sub.status === "ACTIVE" ||
-            sub.status === "TRIALING" ||
+            (sub.status === "TRIALING" && (!sub.trialEndsAt || new Date(sub.trialEndsAt) > now)) ||
             (sub.renewalDate && new Date(sub.renewalDate) > now) ||
             (sub.trialEndsAt && new Date(sub.trialEndsAt) > now) ||
             (sub.meta?.isTrial && (!sub.meta?.trialEndsAt || new Date(sub.meta.trialEndsAt) > now)))
@@ -390,42 +395,35 @@ async function createCompany(req: Request, context: HandlerContext) {
   );
 
   try {
-    // 1. Fetch Plan for 2-Day Trial Subscription (Prioritize Starter tier for full trial experience)
-    let trialPlan = await prisma.plan.findFirst({
-      where: {
-        OR: [
-          { name: { contains: "Trial", mode: "insensitive" } },
-          { name: { contains: "Free", mode: "insensitive" } },
-          { name: "Ghuba Starter" },
-          { name: "Ghuba Basic" },
-        ],
-        status: "ACTIVE",
-      },
-      orderBy: { priceMonthly: "desc" },
-      select: { id: true, name: true },
-    });
+    // 1. Read Super-Admin Store Trial Policy & resolve Plan when trials are enabled
+    const trialPolicy = await getStoreTrialPolicy();
+    const shouldGrantTrial = trialPolicy.trialEnabled && trialPolicy.defaultTrialDays > 0;
+    const TRIAL_DAYS = shouldGrantTrial ? trialPolicy.defaultTrialDays : 0;
 
-    let verifiedTrialPlanId: string | null = trialPlan?.id ?? null;
-    if (!verifiedTrialPlanId && AUTHORITATIVE_PLANS[1]?.id) {
-      const fallbackPlan = await prisma.plan.findUnique({
-        where: { id: AUTHORITATIVE_PLANS[1].id },
-        select: { id: true, name: true },
-      });
-      if (fallbackPlan) {
-        trialPlan = fallbackPlan;
-        verifiedTrialPlanId = fallbackPlan.id;
-      } else {
+    let trialPlan: { id: string; name: string } | null = null;
+    if (shouldGrantTrial) {
+      trialPlan = await resolveTrialPlan(trialPolicy.defaultPlanId);
+      if (!trialPlan) {
         console.warn(
-          `⚠️ Trial plan not found in DB (fallback=${AUTHORITATIVE_PLANS[1].id}). Store creation will proceed without a trial subscription.`,
+          `⚠️ Trial plan not found in DB (fallback=${AUTHORITATIVE_PLANS[1]?.id}). Store creation will proceed without a trial subscription.`,
         );
       }
     }
 
-    const TRIAL_DAYS = 2;
     const now = new Date();
-    const twoDaysFromNow = new Date(
-      now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000,
-    );
+    const trialPayload =
+      shouldGrantTrial && trialPlan
+        ? buildTrialSubscriptionPayload({
+            userId: user.id,
+            currency: data.currency,
+            trialDays: TRIAL_DAYS,
+            planId: trialPlan.id,
+            planName: trialPlan.name,
+            now,
+          })
+        : null;
+    const trialEndsAt = trialPayload?.trialEndsAt ?? null;
+    const verifiedTrialPlanId = trialPayload ? trialPlan!.id : null;
 
     const newCompany = await prisma.company.create({
       data: {
@@ -457,27 +455,11 @@ async function createCompany(req: Request, context: HandlerContext) {
         // User link
         user: { connect: { id: user.id } },
 
-        // Automatically create 2-Day Full-Featured Trial Subscription when a valid plan exists
-        ...(verifiedTrialPlanId
+        // Automatically create Trial Subscription when enabled by Super-Admin policy and a valid plan exists
+        ...(trialPayload
           ? {
               subscriptionCompanies: {
-                create: {
-                  userId: user.id,
-                  planId: verifiedTrialPlanId,
-                  status: "TRIALING",
-                  billingCycle: "TRIAL",
-                  amountPaid: 0,
-                  currency: data.currency || "KES",
-                  startedAt: now,
-                  renewalDate: twoDaysFromNow,
-                  trialEndsAt: twoDaysFromNow,
-                  meta: {
-                    isTrial: true,
-                    trialDays: TRIAL_DAYS,
-                    trialEndsAt: twoDaysFromNow.toISOString(),
-                    planName: trialPlan?.name || "Ghuba Starter",
-                  },
-                },
+                create: trialPayload.data,
               },
             }
           : {}),
@@ -745,7 +727,7 @@ async function createCompany(req: Request, context: HandlerContext) {
       ...newCompany,
       trialActivated: Boolean(verifiedTrialPlanId),
       trialDays: verifiedTrialPlanId ? TRIAL_DAYS : 0,
-      trialEndsAt: verifiedTrialPlanId ? twoDaysFromNow.toISOString() : null,
+      trialEndsAt: trialEndsAt ? trialEndsAt.toISOString() : null,
       aiCreditBalance: welcomeCreditsInfo.balance,
       welcomeCreditsGranted: welcomeCreditsInfo.granted,
       welcomeCreditsAmount: welcomeCreditsInfo.amount,

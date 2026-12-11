@@ -22,7 +22,11 @@ import { buildStoreOwnershipWhere } from "@/lib/stores/store-domain";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
-import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
+import {
+  buildTrialSubscriptionPayload,
+  getStoreTrialPolicy,
+  resolveTrialPlan,
+} from "@/lib/subscriptions/trial-policy";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -105,40 +109,24 @@ async function duplicateStore(req: Request, context: any) {
       })()
     : await generateUniqueCloneSlug(source.slug || "store");
 
-  // Resolve verified plan for 2-day trial
-  let verifiedTrialPlanId: string | null = null;
-  let trialPlanName = "Ghuba Starter";
-  try {
-    const plan = await prisma.plan.findFirst({
-      where: {
-        OR: [
-          { name: { contains: "Trial", mode: "insensitive" } },
-          { name: "Ghuba Starter" },
-          { name: "Ghuba Basic" },
-        ],
-        status: "ACTIVE",
-      },
-      orderBy: { priceMonthly: "desc" },
-      select: { id: true, name: true },
-    });
-    if (plan) {
-      verifiedTrialPlanId = plan.id;
-      trialPlanName = plan.name;
-    } else if (AUTHORITATIVE_PLANS[1]?.id) {
-      const fallback = await prisma.plan.findUnique({
-        where: { id: AUTHORITATIVE_PLANS[1].id },
-        select: { id: true, name: true },
-      });
-      if (fallback) {
-        verifiedTrialPlanId = fallback.id;
-        trialPlanName = fallback.name;
-      }
-    }
-  } catch {}
+  // Resolve trial policy & plan for duplicated store
+  const trialPolicy = await getStoreTrialPolicy();
+  const shouldGrantTrial = trialPolicy.trialEnabled && trialPolicy.defaultTrialDays > 0;
+  const TRIAL_DAYS = shouldGrantTrial ? trialPolicy.defaultTrialDays : 0;
+  const trialPlan = shouldGrantTrial ? await resolveTrialPlan(trialPolicy.defaultPlanId) : null;
 
-  const TRIAL_DAYS = 2;
   const now = new Date();
-  const twoDaysFromNow = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  const trialPayload =
+    shouldGrantTrial && trialPlan
+      ? buildTrialSubscriptionPayload({
+          userId: actor.id,
+          currency: source.currency,
+          trialDays: TRIAL_DAYS,
+          planId: trialPlan.id,
+          planName: trialPlan.name,
+          now,
+        })
+      : null;
 
   const cloned = await prisma.company.create({
     data: {
@@ -162,26 +150,10 @@ async function duplicateStore(req: Request, context: any) {
       pricingTiers: source.pricingTiers as any,
       user: { connect: { id: actor.id } },
 
-      ...(verifiedTrialPlanId
+      ...(trialPayload
         ? {
             subscriptionCompanies: {
-              create: {
-                userId: actor.id,
-                planId: verifiedTrialPlanId,
-                status: "TRIALING",
-                billingCycle: "TRIAL",
-                amountPaid: 0,
-                currency: source.currency || "KES",
-                startedAt: now,
-                renewalDate: twoDaysFromNow,
-                trialEndsAt: twoDaysFromNow,
-                meta: {
-                  isTrial: true,
-                  trialDays: TRIAL_DAYS,
-                  trialEndsAt: twoDaysFromNow.toISOString(),
-                  planName: trialPlanName,
-                },
-              },
+              create: trialPayload.data,
             },
           }
         : {}),
