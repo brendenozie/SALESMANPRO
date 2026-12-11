@@ -31,25 +31,37 @@ export default async function ProductListPage({
   const companyId = baseCompany.id;
 
   // 2. Parse Search Params
-  const page = parseInt(searchParams.page || "1", 10);
+  const parsedPage = parseInt(searchParams.page || "1", 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const pageSize = 12;
-  
+  const minPrice = searchParams.minPrice ? parseFloat(searchParams.minPrice) : NaN;
+  const maxPrice = searchParams.maxPrice ? parseFloat(searchParams.maxPrice) : NaN;
+
   // Build Dynamic Filters
   const whereClause: Prisma.marketplaceListingsWhereInput = {
     companyId,
-    // Filter by Category
-    ...(searchParams.category && {
-      categoryId: searchParams.category,
-    }),
-    // Filter by Subcategory
+    // Filter by Product Category (ObjectId)
+    ...(searchParams.categoryId &&
+      /^[0-9a-fA-F]{24}$/.test(searchParams.categoryId) && {
+        productCategoryId: searchParams.categoryId,
+      }),
+    // Filter by Category (ObjectId or name/slug)
+    ...(searchParams.category &&
+      (/^[0-9a-fA-F]{24}$/.test(searchParams.category)
+        ? { productCategoryId: searchParams.category }
+        : { category: { equals: searchParams.category, mode: "insensitive" } })),
+    // Filter by Subcategory (by name – NOT subCategoryId, which does not exist on marketplaceListings)
     ...(searchParams.subcategory && {
-      subCategoryId: searchParams.subcategory,
+      subCategoryName: {
+        equals: searchParams.subcategory,
+        mode: "insensitive",
+      },
     }),
     // Filter by Price Range
-    ...((searchParams.minPrice || searchParams.maxPrice) && {
+    ...((Number.isFinite(minPrice) || Number.isFinite(maxPrice)) && {
       finalPrice: {
-        gte: searchParams.minPrice ? parseFloat(searchParams.minPrice) : undefined,
-        lte: searchParams.maxPrice ? parseFloat(searchParams.maxPrice) : undefined,
+        ...(Number.isFinite(minPrice) ? { gte: minPrice } : {}),
+        ...(Number.isFinite(maxPrice) ? { lte: maxPrice } : {}),
       },
     }),
     // Filter by Location (Case insensitive search)
