@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CurrencyDollarIcon,
-  ReceiptPercentIcon,
   ClockIcon,
   CheckCircleIcon,
-  ExclamationCircleIcon,
+  ExclamationTriangleIcon,
   ArrowPathIcon,
   PlusIcon,
   MagnifyingGlassIcon,
@@ -15,18 +15,13 @@ import {
   XMarkIcon,
   DocumentArrowDownIcon,
   TrashIcon,
-  SunIcon,
-  MoonIcon,
   SparklesIcon,
-  FunnelIcon,
   BanknotesIcon,
   UserIcon,
   EnvelopeIcon,
   PhoneIcon,
   CalendarIcon,
   DocumentCheckIcon,
-  ArrowUpRightIcon,
-  ChevronRightIcon,
   ShareIcon,
   ChatBubbleLeftRightIcon,
   PencilSquareIcon,
@@ -34,6 +29,10 @@ import {
   BuildingStorefrontIcon,
   ShoppingBagIcon,
   TagIcon,
+  EyeIcon,
+  CheckBadgeIcon,
+  ArrowTrendingUpIcon,
+  AdjustmentsHorizontalIcon,
 } from "@heroicons/react/24/outline";
 import { DocumentType } from "@/lib/documents/types";
 import DocumentPdfPreviewModal from "@/components/documents/DocumentPdfPreviewModal";
@@ -75,9 +74,9 @@ export default function InvoicingClient({
   const [filterStatus, setFilterStatus] = useState("All");
   const [search, setSearch] = useState("");
 
-  // Modals
+  // Modals & Slide-Over Inspector
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [isViewDrawerOpen, setIsViewDrawerOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const [previewInvoice, setPreviewInvoice] = useState<any | null>(null);
@@ -92,7 +91,6 @@ export default function InvoicingClient({
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   // Contact autocomplete & registration states
-  const [contactQuery, setContactQuery] = useState("");
   const [contactResults, setContactResults] = useState<any[]>([]);
   const [isSearchingContacts, setIsSearchingContacts] = useState(false);
   const [showContactDropdown, setShowContactDropdown] = useState(false);
@@ -114,7 +112,6 @@ export default function InvoicingClient({
   const [productPickerTarget, setProductPickerTarget] = useState<"CREATE" | "EDIT">("CREATE");
   const [targetItemIndex, setTargetItemIndex] = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState("");
-  const [productCategoryFilter, setProductCategoryFilter] = useState("ALL");
   const [productsList, setProductsList] = useState<any[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
 
@@ -197,7 +194,7 @@ export default function InvoicingClient({
             tax: Number(inv.taxAmount) || 0,
             total: Number(inv.amount) || 0,
             paid: Number(inv.amountPaid) || 0,
-            balance: Number(inv.balanceDue) || 0,
+            balance: Number(inv.balanceDue ?? inv.amountDue) || 0,
             currency: currency || "KES",
           },
           footer: "Thank you for your business!",
@@ -239,7 +236,12 @@ export default function InvoicingClient({
       const res = await fetch(`/api/admin/invoices?${params.toString()}`);
       const json = await res.json();
       if (json.success) {
-        setInvoices(json.data.invoices || []);
+        const fetched = json.data.invoices || [];
+        setInvoices(fetched);
+        if (selectedInvoice) {
+          const updated = fetched.find((i: any) => i.id === selectedInvoice.id);
+          if (updated) setSelectedInvoice(updated);
+        }
         if (json.data.metrics) {
           setMetrics(json.data.metrics);
         }
@@ -280,7 +282,6 @@ export default function InvoicingClient({
     setTargetItemIndex(itemIndex);
     setIsProductPickerOpen(true);
     setProductSearch("");
-    setProductCategoryFilter("ALL");
     fetchProductsCatalog("");
   };
 
@@ -289,80 +290,39 @@ export default function InvoicingClient({
     const defaultPrice = Number(product.sellingPrice) || 0;
     const desc = product.sku ? `${product.name} [${product.sku}]` : product.name;
 
+    const updater = (prev: any) => {
+      const items = [...prev.items];
+      const newEntry = {
+        description: desc,
+        quantity: 1,
+        unitPrice: defaultPrice,
+        taxRate: 16,
+        discount: defaultDiscount,
+        productId: product.id,
+        marketplaceListingId: product.marketplaceListing?.id || null,
+      };
+
+      if (targetItemIndex !== null && items[targetItemIndex]) {
+        items[targetItemIndex] = {
+          ...items[targetItemIndex],
+          description: desc,
+          unitPrice: defaultPrice,
+          discount: defaultDiscount,
+          productId: product.id,
+          marketplaceListingId: product.marketplaceListing?.id || null,
+        };
+      } else if (items.length === 1 && !items[0].description.trim() && Number(items[0].unitPrice) === 0) {
+        items[0] = newEntry;
+      } else {
+        items.push(newEntry);
+      }
+      return { ...prev, items };
+    };
+
     if (productPickerTarget === "CREATE") {
-      setForm((prev) => {
-        const items = [...prev.items];
-        if (targetItemIndex !== null && items[targetItemIndex]) {
-          items[targetItemIndex] = {
-            ...items[targetItemIndex],
-            description: desc,
-            unitPrice: defaultPrice,
-            discount: defaultDiscount,
-            productId: product.id,
-            marketplaceListingId: product.marketplaceListing?.id || null,
-          };
-        } else {
-          if (items.length === 1 && !items[0].description.trim() && Number(items[0].unitPrice) === 0) {
-            items[0] = {
-              description: desc,
-              quantity: 1,
-              unitPrice: defaultPrice,
-              taxRate: 16,
-              discount: defaultDiscount,
-              productId: product.id,
-              marketplaceListingId: product.marketplaceListing?.id || null,
-            };
-          } else {
-            items.push({
-              description: desc,
-              quantity: 1,
-              unitPrice: defaultPrice,
-              taxRate: 16,
-              discount: defaultDiscount,
-              productId: product.id,
-              marketplaceListingId: product.marketplaceListing?.id || null,
-            });
-          }
-        }
-        return { ...prev, items };
-      });
+      setForm(updater);
     } else {
-      setEditForm((prev) => {
-        const items = [...prev.items];
-        if (targetItemIndex !== null && items[targetItemIndex]) {
-          items[targetItemIndex] = {
-            ...items[targetItemIndex],
-            description: desc,
-            unitPrice: defaultPrice,
-            discount: defaultDiscount,
-            productId: product.id,
-            marketplaceListingId: product.marketplaceListing?.id || null,
-          };
-        } else {
-          if (items.length === 1 && !items[0].description.trim() && Number(items[0].unitPrice) === 0) {
-            items[0] = {
-              description: desc,
-              quantity: 1,
-              unitPrice: defaultPrice,
-              taxRate: 16,
-              discount: defaultDiscount,
-              productId: product.id,
-              marketplaceListingId: product.marketplaceListing?.id || null,
-            };
-          } else {
-            items.push({
-              description: desc,
-              quantity: 1,
-              unitPrice: defaultPrice,
-              taxRate: 16,
-              discount: defaultDiscount,
-              productId: product.id,
-              marketplaceListingId: product.marketplaceListing?.id || null,
-            });
-          }
-        }
-        return { ...prev, items };
-      });
+      setEditForm(updater);
     }
     setIsProductPickerOpen(false);
   };
@@ -417,7 +377,7 @@ export default function InvoicingClient({
     }
   };
 
-  // Handle line item addition & change
+  // Line item handlers (Create)
   const handleAddItem = () => {
     setForm({
       ...form,
@@ -441,7 +401,7 @@ export default function InvoicingClient({
     setForm({ ...form, items: newItems });
   };
 
-  // Compute live gross, discount, subtotal, tax, and total
+  // Compute live totals (Create)
   const computedTotals = useMemo(() => {
     return form.items.reduce(
       (acc, it) => {
@@ -508,7 +468,7 @@ export default function InvoicingClient({
     }
   };
 
-  // Compute live gross, discount, subtotal, tax, and total for Edit modal
+  // Compute live totals (Edit)
   const computedEditTotals = useMemo(() => {
     return editForm.items.reduce(
       (acc, it) => {
@@ -545,7 +505,6 @@ export default function InvoicingClient({
     }
   };
 
-  // Search existing clients & consumers for Edit modal
   const searchEditContacts = async (query: string) => {
     try {
       setIsSearchingEditContacts(true);
@@ -603,30 +562,23 @@ export default function InvoicingClient({
       const json = await res.json();
       if (json.success && json.data) {
         const data = json.data;
+        const applyAiData = (prev: any) => ({
+          ...prev,
+          customerName: data.customerName || prev.customerName,
+          customerEmail: data.customerEmail || prev.customerEmail,
+          customerPhone: data.customerPhone || prev.customerPhone,
+          dueDate: data.dueDate || prev.dueDate,
+          terms: data.terms || prev.terms,
+          notes: data.notes || prev.notes,
+          items: data.items && data.items.length > 0 ? data.items : prev.items,
+        });
+
         if (target === "CREATE") {
-          setForm((prev) => ({
-            ...prev,
-            customerName: data.customerName || prev.customerName,
-            customerEmail: data.customerEmail || prev.customerEmail,
-            customerPhone: data.customerPhone || prev.customerPhone,
-            dueDate: data.dueDate || prev.dueDate,
-            terms: data.terms || prev.terms,
-            notes: data.notes || prev.notes,
-            items: data.items && data.items.length > 0 ? data.items : prev.items,
-          }));
+          setForm(applyAiData);
         } else {
-          setEditForm((prev) => ({
-            ...prev,
-            customerName: data.customerName || prev.customerName,
-            customerEmail: data.customerEmail || prev.customerEmail,
-            customerPhone: data.customerPhone || prev.customerPhone,
-            dueDate: data.dueDate || prev.dueDate,
-            terms: data.terms || prev.terms,
-            notes: data.notes || prev.notes,
-            items: data.items && data.items.length > 0 ? data.items : prev.items,
-          }));
+          setEditForm(applyAiData);
         }
-        setAiFeedback(`✨ Populated via ${json.source || "AI Assistant"}! Review and adjust any details.`);
+        setAiFeedback(`Populated via ${json.source || "AI Assistant"}! Review details below.`);
         setTimeout(() => {
           setIsAiOpen(false);
           setAiFeedback(null);
@@ -657,14 +609,14 @@ export default function InvoicingClient({
       items:
         inv.items && inv.items.length > 0
           ? inv.items.map((it: any) => ({
-              description: it.description,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-              taxRate: it.taxRate || 0,
-              discount: it.discount || 0,
-              productId: it.productId || "",
-              marketplaceListingId: it.marketplaceListingId || "",
-            }))
+            description: it.description,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            taxRate: it.taxRate || 0,
+            discount: it.discount || 0,
+            productId: it.productId || "",
+            marketplaceListingId: it.marketplaceListingId || "",
+          }))
           : [{ description: "", quantity: 1, unitPrice: 0, taxRate: 16, discount: 0, productId: "", marketplaceListingId: "" }],
     });
     setIsEditModalOpen(true);
@@ -752,7 +704,6 @@ export default function InvoicingClient({
       const json = await res.json();
       if (json.success) {
         setIsPaymentModalOpen(false);
-        setSelectedInvoice(null);
         fetchInvoices();
       } else {
         alert(json.error || "Failed to record payment");
@@ -804,54 +755,70 @@ export default function InvoicingClient({
 
       const json = await res.json();
       if (json.success) {
-        setShareFeedback(`✅ ${json.message}`);
+        setShareFeedback(`SUCCESS: ${json.message}`);
         setTimeout(() => {
           setIsShareModalOpen(false);
           setShareFeedback(null);
         }, 2200);
       } else {
-        setShareFeedback(`❌ Error: ${json.error || "Failed to share documents"}`);
+        setShareFeedback(`ERROR: ${json.error || "Failed to share documents"}`);
       }
     } catch (err: any) {
-      setShareFeedback(`❌ Network error: ${err.message}`);
+      setShareFeedback(`ERROR: Network error: ${err.message}`);
     } finally {
       setIsSharing(false);
     }
   };
 
+  // Derived metrics
+  const collectionRate = useMemo(() => {
+    if (metrics.totalBilled <= 0) return 0;
+    return Math.min(100, (metrics.totalPaid / metrics.totalBilled) * 100);
+  }, [metrics]);
+
+  const overdueCount = useMemo(
+    () => invoices.filter((i) => i.status === "OVERDUE").length,
+    [invoices]
+  );
+
+  const unpaidCount = useMemo(
+    () => invoices.filter((i) => i.amountDue > 0).length,
+    [invoices]
+  );
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "PAID":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shadow-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Paid
           </span>
         );
       case "PARTIALLY_PAID":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
-            Partially Paid
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            Partial
           </span>
         );
       case "OVERDUE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-500 border border-rose-500/20 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />
             Overdue
           </span>
         );
       case "DRAFT":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-500/10 text-slate-400 border border-slate-500/20 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-500/25">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
             Draft
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
             Pending
           </span>
@@ -859,61 +826,85 @@ export default function InvoicingClient({
     }
   };
 
+  const getCustomerInitials = (name: string) => {
+    if (!name) return "?";
+    return name
+      .split(" ")
+      .slice(0, 2)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase();
+  };
+
   // Theme Styling Helpers
-  const bgClass = isDarkMode ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900";
+  const bgClass = isDarkMode ? "bg-[#060913] text-slate-100" : "bg-[#f8fafc] text-slate-900";
   const cardBg = isDarkMode
-    ? "bg-slate-900/70 border-slate-800/80 hover:border-slate-700/80 shadow-xl backdrop-blur-md"
-    : "bg-white border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-md backdrop-blur-md";
-  const borderClass = isDarkMode ? "border-slate-800/80" : "border-slate-200";
+    ? "bg-slate-900/65 border-slate-800/80 hover:border-slate-700/90 shadow-2xl shadow-black/20 backdrop-blur-xl"
+    : "bg-white/95 border-slate-200/80 hover:border-slate-300 shadow-sm hover:shadow-md backdrop-blur-xl";
+  const borderClass = isDarkMode ? "border-slate-800/80" : "border-slate-200/80";
   const textMuted = isDarkMode ? "text-slate-400" : "text-slate-500";
   const textSubtle = isDarkMode ? "text-slate-300" : "text-slate-700";
   const textTitle = isDarkMode ? "text-white" : "text-slate-900";
   const inputBg = isDarkMode
-    ? "bg-slate-900 border-slate-800 text-white focus:border-blue-500 placeholder-slate-500"
-    : "bg-white border-slate-300 text-slate-900 focus:border-blue-500 placeholder-slate-400";
+    ? "bg-slate-950/80 border-slate-800 text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 placeholder-slate-500"
+    : "bg-white border-slate-200 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 placeholder-slate-400";
   const modalBg = isDarkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-200 text-slate-900";
 
   return (
-    <div className={`min-h-screen transition-colors duration-300 p-4 sm:p-6 lg:p-8 font-sans ${bgClass}`}>
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className={`relative min-h-screen transition-colors duration-300 p-4 sm:p-6 lg:p-8 font-sans overflow-x-hidden ${bgClass}`}>
+      {/* Subtle Ambient Top Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 overflow-hidden opacity-40 dark:opacity-25"
+      >
+        <div className="mx-auto max-w-5xl h-full bg-gradient-to-r from-blue-500/20 via-indigo-500/20 to-emerald-500/15 blur-3xl rounded-full -translate-y-1/2" />
+      </div>
 
-        {/* HEADER / TOP ACTION BAR */}
-        <div className={`flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 border-b pb-6 ${borderClass}`}>
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500"></span>
+      <div className="relative max-w-7xl mx-auto space-y-7">
+        {/* TOP HEADER & ACTION COMMAND BAR */}
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className={`flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 border-b pb-6 ${borderClass}`}
+        >
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
               </span>
-              <span className="text-[11px] font-bold tracking-widest text-blue-500 uppercase flex items-center gap-1">
-                <SparklesIcon className="h-3.5 w-3.5" /> Billing & Revenue Suite
+              <span className="text-[10px] font-extrabold tracking-widest text-blue-600 dark:text-blue-400 uppercase flex items-center gap-1">
+                <SparklesIcon className="h-3 w-3" /> Revenue & Accounts Receivable
               </span>
             </div>
-            <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${textTitle}`}>
-              Invoicing & <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-500 via-indigo-400 to-purple-500">Receivables.</span>
+
+            <h1 className={`text-3xl sm:text-4xl font-black tracking-tight ${textTitle}`}>
+              Invoicing &{" "}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500 dark:from-blue-400 dark:via-indigo-400 dark:to-emerald-400">
+                Collections
+              </span>
             </h1>
-            <p className={`text-sm mt-1 ${textMuted}`}>
-              Create commercial invoices, manage collections, and track customer balances for{" "}
-              <span className={`font-semibold ${textSubtle}`}>{companyName}</span>.
+
+            <p className={`text-xs sm:text-sm ${textMuted}`}>
+              Manage commercial billing, automated WhatsApp/Email dispatch, and real-time settlements for{" "}
+              <span className={`font-bold ${textSubtle}`}>{companyName}</span>.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Document Template Settings Shortcut */}
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
             <a
               href={`/admin/${companySlug}/document-settings`}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-                isDarkMode
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-100 shadow-sm"
-              }`}
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${isDarkMode
+                  ? "bg-slate-900/90 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
+                  : "bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 shadow-sm"
+                }`}
               title="Customize Invoice & Document Templates"
             >
-              <PrinterIcon className="h-4 w-4 text-emerald-500" />
-              <span>Doc Templates</span>
+              <AdjustmentsHorizontalIcon className="h-4 w-4 text-indigo-500" />
+              <span>Templates</span>
             </a>
 
-            {/* Share with Many Bulk Button */}
             <button
               onClick={() => {
                 setShareTargetMode("UNPAID");
@@ -922,325 +913,751 @@ export default function InvoicingClient({
                 setIsShareModalOpen(true);
               }}
               disabled={invoices.length === 0}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-                isDarkMode
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all ${isDarkMode
                   ? "bg-emerald-950/40 border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/50"
-                  : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 shadow-sm"
-              } disabled:opacity-50`}
+                  : "bg-emerald-50/90 border-emerald-200 text-emerald-700 hover:bg-emerald-100 shadow-sm"
+                } disabled:opacity-40`}
               title="Bulk Share Invoices with multiple clients via WhatsApp or Email"
             >
               <ShareIcon className="h-4 w-4 text-emerald-500" />
-              <span>Share with Many</span>
+              <span>Bulk Dispatch</span>
+              {unpaidCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-black">
+                  {unpaidCount}
+                </span>
+              )}
             </button>
 
-            {/* Refresh Button */}
             <button
               onClick={fetchInvoices}
-              className={`p-2.5 rounded-xl border transition-all ${
-                isDarkMode
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 shadow-sm"
-              }`}
-              title="Refresh Invoices"
+              className={`p-2.5 rounded-xl border transition-all ${isDarkMode
+                  ? "bg-slate-900/90 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
+                  : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-sm"
+                }`}
+              title="Refresh Ledger"
             >
               <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin text-blue-500" : ""}`} />
             </button>
 
-            {/* Primary Action Button */}
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all transform active:scale-95"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/25 transition-all transform active:scale-[0.98]"
             >
-              <PlusIcon className="h-4 w-4 stroke-[3px]" /> Create New Invoice
+              <PlusIcon className="h-4 w-4 stroke-[2.5px]" />
+              <span>New Invoice</span>
             </button>
           </div>
+        </motion.div>
+
+        {/* EXECUTIVE KPI SUMMARY CARDS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {/* Card 1: Total Invoiced */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.05 }}
+            className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 border transition-all group ${cardBg}`}
+          >
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+                  Total Invoiced Volume
+                </span>
+                <div className={`text-2xl sm:text-3xl font-black tracking-tight tabular-nums mt-1.5 ${textTitle}`}>
+                  <span className="text-sm font-bold opacity-60 mr-1">{currency}</span>
+                  {metrics.totalBilled.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-500 group-hover:scale-110 transition-transform">
+                <ClipboardDocumentListIcon className="h-5 w-5" />
+              </div>
+            </div>
+            <div className={`flex items-center justify-between text-[11px] pt-3 border-t ${borderClass} ${textMuted}`}>
+              <span className="flex items-center gap-1 font-medium">
+                <ArrowTrendingUpIcon className="h-3.5 w-3.5 text-blue-500" />
+                Cumulative billed ledger
+              </span>
+              <span className={`font-bold ${textSubtle}`}>{invoices.length} Invoices</span>
+            </div>
+          </motion.div>
+
+          {/* Card 2: Total Collected + Live Progress Bar */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.1 }}
+            className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 border transition-all group ${cardBg}`}
+          >
+            <div className="flex justify-between items-start mb-3">
+              <div>
+                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+                  Settled & Collected
+                </span>
+                <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-emerald-500 mt-1.5">
+                  <span className="text-sm font-bold opacity-70 mr-1">{currency}</span>
+                  {metrics.totalPaid.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 group-hover:scale-110 transition-transform">
+                <CheckBadgeIcon className="h-5 w-5" />
+              </div>
+            </div>
+
+            {/* Progress bar */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex justify-between items-center text-[11px]">
+                <span className={textMuted}>Collection Efficiency</span>
+                <span className="font-black text-emerald-500 tabular-nums">{collectionRate.toFixed(1)}%</span>
+              </div>
+              <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDarkMode ? "bg-slate-800" : "bg-slate-100"}`}>
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
+                  style={{ width: `${collectionRate}%` }}
+                />
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Card 3: Outstanding Receivables */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.15 }}
+            className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 border transition-all group ${cardBg}`}
+          >
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+                  Outstanding Receivables
+                </span>
+                <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-amber-500 mt-1.5">
+                  <span className="text-sm font-bold opacity-70 mr-1">{currency}</span>
+                  {metrics.totalOutstanding.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 group-hover:scale-110 transition-transform">
+                <ClockIcon className="h-5 w-5" />
+              </div>
+            </div>
+
+            <div className={`flex items-center justify-between text-[11px] pt-3 border-t ${borderClass}`}>
+              <span className={`font-medium ${textMuted}`}>
+                {unpaidCount} open balance{unpaidCount === 1 ? "" : "s"}
+              </span>
+              {overdueCount > 0 ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 font-bold text-[10px]">
+                  <ExclamationTriangleIcon className="h-3 w-3" />
+                  {overdueCount} Overdue
+                </span>
+              ) : (
+                <span className="text-emerald-500 font-bold text-[10px]">All current</span>
+              )}
+            </div>
+          </motion.div>
         </div>
 
-        {/* METRICS SUMMARY CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          
-          {/* Total Billed */}
-          <div className={`rounded-2xl p-5 border transition-all transform hover:-translate-y-0.5 ${cardBg}`}>
-            <div className="flex justify-between items-center mb-3">
-              <span className={`text-xs font-bold uppercase tracking-wider ${textMuted}`}>Total Invoiced</span>
-              <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500">
-                <ClipboardDocumentListIcon className="h-4 w-4" />
-              </div>
-            </div>
-            <div className={`text-2xl sm:text-3xl font-black ${textTitle}`}>
-              {currency} {metrics.totalBilled.toLocaleString()}
-            </div>
-            <div className={`text-[11px] mt-2 flex items-center gap-1 ${textMuted}`}>
-              <span>Gross cumulative billed sales</span>
-            </div>
-          </div>
-
-          {/* Total Collected */}
-          <div className={`rounded-2xl p-5 border transition-all transform hover:-translate-y-0.5 ${cardBg}`}>
-            <div className="flex justify-between items-center mb-3">
-              <span className={`text-xs font-bold uppercase tracking-wider ${textMuted}`}>Total Collected</span>
-              <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500">
-                <CheckCircleIcon className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-emerald-500">
-              {currency} {metrics.totalPaid.toLocaleString()}
-            </div>
-            <div className={`text-[11px] mt-2 flex items-center justify-between ${textMuted}`}>
-              <span>Collection Rate</span>
-              <span className="font-bold text-emerald-500">
-                {metrics.totalBilled > 0
-                  ? ((metrics.totalPaid / metrics.totalBilled) * 100).toFixed(1)
-                  : "0.0"}%
-              </span>
-            </div>
-          </div>
-
-          {/* Outstanding Balance */}
-          <div className={`rounded-2xl p-5 border transition-all transform hover:-translate-y-0.5 ${cardBg}`}>
-            <div className="flex justify-between items-center mb-3">
-              <span className={`text-xs font-bold uppercase tracking-wider ${textMuted}`}>Outstanding AR</span>
-              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500">
-                <ClockIcon className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-amber-500">
-              {currency} {metrics.totalOutstanding.toLocaleString()}
-            </div>
-            <div className={`text-[11px] mt-2 flex items-center justify-between ${textMuted}`}>
-              <span>Pending Receivables</span>
-              <span className="font-bold text-amber-500">
-                {invoices.filter((i) => i.amountDue > 0).length} Invoices
-              </span>
-            </div>
-          </div>
-
-        </div>
-
-        {/* CONTROLS: SEARCH & STATUS FILTER TAB BAR */}
-        <div className={`flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 p-3 rounded-2xl border transition-all ${
-          isDarkMode ? "bg-slate-900/60 border-slate-800" : "bg-white border-slate-200 shadow-sm"
-        }`}>
+        {/* FILTER & SEARCH TOOLBAR */}
+        <div
+          className={`flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 p-2.5 rounded-2xl border transition-all ${isDarkMode ? "bg-slate-900/70 border-slate-800/80" : "bg-white border-slate-200/90 shadow-sm"
+            }`}
+        >
           {/* Search Input */}
           <div className="relative flex-1 max-w-md">
             <MagnifyingGlassIcon className={`h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${textMuted}`} />
             <input
               type="text"
-              placeholder="Search by invoice #, customer name, or email..."
+              placeholder="Search invoice #, client name, phone, or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && fetchInvoices()}
-              className={`w-full pl-10 pr-4 py-2.5 text-xs rounded-xl font-medium focus:outline-none transition-all ${inputBg}`}
+              className={`w-full pl-10 pr-8 py-2 text-xs rounded-xl font-medium focus:outline-none transition-all ${inputBg}`}
             />
+            {search && (
+              <button
+                onClick={() => {
+                  setSearch("");
+                  setTimeout(fetchInvoices, 50);
+                }}
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md hover:opacity-75 ${textMuted}`}
+              >
+                <XMarkIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          {/* Status Filter Tabs */}
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-1">
-            {["All", "PENDING", "PARTIALLY_PAID", "PAID", "OVERDUE"].map((st) => (
-              <button
-                key={st}
-                onClick={() => setFilterStatus(st)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  filterStatus === st
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                    : isDarkMode
-                    ? "text-slate-400 hover:text-white hover:bg-slate-800"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                }`}
-              >
-                {st === "PARTIALLY_PAID" ? "Partially Paid" : st}
-              </button>
-            ))}
+          {/* Status Pill Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+            {[
+              { key: "All", label: "All Invoices" },
+              { key: "PENDING", label: "Pending" },
+              { key: "PARTIALLY_PAID", label: "Partial" },
+              { key: "PAID", label: "Paid" },
+              { key: "OVERDUE", label: "Overdue" },
+            ].map((tab) => {
+              const isActive = filterStatus === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setFilterStatus(tab.key)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isActive
+                      ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
+                      : isDarkMode
+                        ? "text-slate-400 hover:text-white hover:bg-slate-800/80"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                    }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* INVOICES TABLE DATA LIST */}
+        {/* COMMERCIAL LEDGER TABLE */}
         <div className={`rounded-2xl border overflow-hidden transition-all ${cardBg}`}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className={`uppercase font-bold border-b transition-colors ${
-                isDarkMode ? "bg-slate-900/90 text-slate-400 border-slate-800" : "bg-slate-100 text-slate-600 border-slate-200"
-              }`}>
+              <thead
+                className={`uppercase text-[10px] tracking-wider font-extrabold border-b transition-colors ${isDarkMode
+                    ? "bg-slate-950/60 text-slate-400 border-slate-800/80"
+                    : "bg-slate-50/90 text-slate-500 border-slate-200/80"
+                  }`}
+              >
                 <tr>
-                  <th className="py-4 px-5">Invoice #</th>
-                  <th className="py-4 px-5">Customer Details</th>
-                  <th className="py-4 px-5">Issue Date</th>
-                  <th className="py-4 px-5">Due Date</th>
-                  <th className="py-4 px-5">Status</th>
-                  <th className="py-4 px-5 text-right">Total Amount</th>
-                  <th className="py-4 px-5 text-right">Balance Due</th>
-                  <th className="py-4 px-5 text-center">Actions</th>
+                  <th className="py-3.5 px-5">Invoice</th>
+                  <th className="py-3.5 px-5">Customer</th>
+                  <th className="py-3.5 px-5">Timeline</th>
+                  <th className="py-3.5 px-5">Status</th>
+                  <th className="py-3.5 px-5 text-right">Total</th>
+                  <th className="py-3.5 px-5 text-right">Balance Due</th>
+                  <th className="py-3.5 px-5 text-right">Quick Actions</th>
                 </tr>
               </thead>
+
               <tbody className={`divide-y ${borderClass}`}>
                 {loading ? (
-                  <tr>
-                    <td colSpan={8} className={`py-16 text-center ${textMuted}`}>
-                      <ArrowPathIcon className="h-7 w-7 animate-spin mx-auto mb-3 text-blue-500" />
-                      <span className="font-semibold text-xs">Loading commercial ledger...</span>
-                    </td>
-                  </tr>
-                ) : invoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className={`py-16 text-center ${textMuted}`}>
-                      <ClipboardDocumentListIcon className="h-10 w-10 mx-auto mb-2 opacity-30" />
-                      <p className="font-bold text-sm">No Invoices Found</p>
-                      <p className="text-xs mt-1">Click "Create New Invoice" to issue your first invoice.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  invoices.map((inv) => (
-                    <tr
-                      key={inv.id}
-                      className={`transition-colors ${
-                        isDarkMode ? "hover:bg-slate-800/40" : "hover:bg-slate-50/80"
-                      }`}
-                    >
-                      <td className={`py-4 px-5 font-extrabold whitespace-nowrap ${textTitle}`}>
-                        <div className="flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                          {inv.invoiceNumber}
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} className="animate-pulse">
+                      <td className="py-4 px-5">
+                        <div className="h-4 w-24 rounded-md bg-slate-200 dark:bg-slate-800" />
+                      </td>
+                      <td className="py-4 px-5">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+                          <div className="space-y-1.5">
+                            <div className="h-3.5 w-32 rounded bg-slate-200 dark:bg-slate-800" />
+                            <div className="h-2.5 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+                          </div>
                         </div>
                       </td>
                       <td className="py-4 px-5">
-                        <div className={`font-bold text-sm ${textSubtle}`}>{inv.customerName}</div>
-                        {inv.customerEmail && (
-                          <div className={`text-[10px] ${textMuted}`}>{inv.customerEmail}</div>
-                        )}
-                      </td>
-                      <td className={`py-4 px-5 whitespace-nowrap font-medium ${textSubtle}`}>
-                        {new Date(inv.issueDate).toLocaleDateString()}
-                      </td>
-                      <td className={`py-4 px-5 whitespace-nowrap font-medium ${textSubtle}`}>
-                        {new Date(inv.dueDate).toLocaleDateString()}
-                      </td>
-                      <td className="py-4 px-5 whitespace-nowrap">{getStatusBadge(inv.status)}</td>
-                      <td className={`py-4 px-5 text-right font-extrabold text-sm whitespace-nowrap ${textTitle}`}>
-                        {currency} {inv.amount.toLocaleString()}
-                      </td>
-                      <td className={`py-4 px-5 text-right font-black text-sm whitespace-nowrap ${
-                        inv.amountDue > 0 ? "text-amber-500" : "text-emerald-500"
-                      }`}>
-                        {currency} {inv.amountDue.toLocaleString()}
+                        <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-800" />
                       </td>
                       <td className="py-4 px-5">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              setSelectedInvoice(inv);
-                              setIsViewModalOpen(true);
-                            }}
-                            className={`p-2 rounded-xl transition-all border ${
-                              isDarkMode
-                                ? "bg-slate-800/80 hover:bg-slate-700 text-slate-200 border-slate-700"
-                                : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300"
-                            }`}
-                            title="Quick View Invoice"
-                          >
-                            <ClipboardDocumentListIcon className="h-4 w-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleOpenEditModal(inv)}
-                            className={`p-2 rounded-xl transition-all border ${
-                              isDarkMode
-                                ? "bg-amber-900/40 hover:bg-amber-800/60 text-amber-300 border-amber-800/60"
-                                : "bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200"
-                            }`}
-                            title="Directly Edit Invoice Details & Line Items"
-                          >
-                            <PencilSquareIcon className="h-4 w-4" />
-                          </button>
-
-                          <button
-                            onClick={() => setPreviewInvoice(inv)}
-                            className={`p-2 rounded-xl transition-all border ${
-                              isDarkMode
-                                ? "bg-blue-900/40 hover:bg-blue-800/60 text-blue-300 border-blue-800/60"
-                                : "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
-                            }`}
-                            title="Interactive PDF Studio / Live Preview"
-                          >
-                            <PrinterIcon className="h-4 w-4" />
-                          </button>
-
-                          <a
-                            href={`/api/documents/invoice/${inv.id}/pdf?download=true`}
-                            className={`p-2 rounded-xl transition-all border ${
-                              isDarkMode
-                                ? "bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700"
-                                : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200"
-                            }`}
-                            title="Download PDF"
-                          >
-                            <DocumentArrowDownIcon className="h-4 w-4" />
-                          </a>
-
-                          <button
-                            onClick={() => {
-                              setSelectedInvoice(inv);
-                              setTargetInvoiceForShare(inv);
-                              setShareTargetMode("SINGLE");
-                              setShareFeedback(null);
-                              setIsShareModalOpen(true);
-                            }}
-                            className={`p-2 rounded-xl transition-all border ${
-                              isDarkMode
-                                ? "bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-300 border-emerald-800/60"
-                                : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200"
-                            }`}
-                            title="Share Invoice via WhatsApp / Email"
-                          >
-                            <ShareIcon className="h-4 w-4" />
-                          </button>
-
-                          {inv.amountDue > 0 && (
-                            <button
-                              onClick={() => {
-                                setSelectedInvoice(inv);
-                                setPaymentForm({
-                                  amountPaid: inv.amountDue.toString(),
-                                  paymentMethod: "MPESA",
-                                  reference: "",
-                                });
-                                setIsPaymentModalOpen(true);
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition-all transform active:scale-95"
-                            >
-                              Receive Payment
-                            </button>
-                          )}
-                        </div>
+                        <div className="h-5 w-16 rounded-full bg-slate-200 dark:bg-slate-800" />
+                      </td>
+                      <td className="py-4 px-5">
+                        <div className="h-4 w-20 ml-auto rounded bg-slate-200 dark:bg-slate-800" />
+                      </td>
+                      <td className="py-4 px-5">
+                        <div className="h-4 w-20 ml-auto rounded bg-slate-200 dark:bg-slate-800" />
+                      </td>
+                      <td className="py-4 px-5">
+                        <div className="h-7 w-32 ml-auto rounded-lg bg-slate-200 dark:bg-slate-800" />
                       </td>
                     </tr>
                   ))
+                ) : invoices.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-20 px-6 text-center">
+                      <div className="max-w-sm mx-auto space-y-3">
+                        <div className="h-14 w-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center mx-auto">
+                          <ClipboardDocumentListIcon className="h-7 w-7" />
+                        </div>
+                        <h3 className={`font-extrabold text-base ${textTitle}`}>No Invoices Found</h3>
+                        <p className={`text-xs leading-relaxed ${textMuted}`}>
+                          {search || filterStatus !== "All"
+                            ? "No invoices match your active filters. Try clearing your search or switching status tabs."
+                            : "Start billing customers in seconds—use AI Auto-Fill or pull items directly from your product catalog."}
+                        </p>
+                        <div className="pt-2">
+                          <button
+                            onClick={() => setIsCreateModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all"
+                          >
+                            <PlusIcon className="h-4 w-4" /> Create First Invoice
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  invoices.map((inv) => {
+                    const isSelected = selectedInvoice?.id === inv.id && isViewDrawerOpen;
+                    const isOverdue = inv.status === "OVERDUE";
+
+                    return (
+                      <tr
+                        key={inv.id}
+                        onClick={() => {
+                          setSelectedInvoice(inv);
+                          setIsViewDrawerOpen(true);
+                        }}
+                        className={`group cursor-pointer transition-all ${isSelected
+                            ? isDarkMode
+                              ? "bg-blue-950/30"
+                              : "bg-blue-50/70"
+                            : isDarkMode
+                              ? "hover:bg-slate-800/45"
+                              : "hover:bg-slate-50/90"
+                          }`}
+                      >
+                        {/* Invoice Number */}
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`h-2 w-2 rounded-full transition-transform group-hover:scale-125 ${inv.status === "PAID"
+                                  ? "bg-emerald-500"
+                                  : isOverdue
+                                    ? "bg-rose-500"
+                                    : "bg-blue-500"
+                                }`}
+                            />
+                            <span className={`font-extrabold text-xs tracking-tight ${textTitle}`}>
+                              {inv.invoiceNumber}
+                            </span>
+                          </div>
+                          <span className={`text-[10px] pl-4 block ${textMuted}`}>
+                            {inv.items?.length || 0} item{(inv.items?.length || 0) === 1 ? "" : "s"}
+                          </span>
+                        </td>
+
+                        {/* Customer Avatar & Info */}
+                        <td className="py-4 px-5">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`h-8 w-8 rounded-xl flex items-center justify-center text-[11px] font-black flex-shrink-0 border ${isDarkMode
+                                  ? "bg-slate-800 border-slate-700 text-blue-400"
+                                  : "bg-blue-50 border-blue-100 text-blue-600"
+                                }`}
+                            >
+                              {getCustomerInitials(inv.customerName)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className={`font-bold text-xs truncate max-w-[190px] ${textTitle}`}>
+                                {inv.customerName}
+                              </div>
+                              <div className={`text-[10px] truncate max-w-[190px] ${textMuted}`}>
+                                {inv.customerEmail || inv.customerPhone || "No contact info"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Issue & Due Dates */}
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className={`text-xs font-semibold ${textSubtle}`}>
+                            Due {new Date(inv.dueDate).toLocaleDateString()}
+                          </div>
+                          <div className={`text-[10px] ${textMuted}`}>
+                            Issued {new Date(inv.issueDate).toLocaleDateString()}
+                          </div>
+                        </td>
+
+                        {/* Status */}
+                        <td className="py-4 px-5 whitespace-nowrap">{getStatusBadge(inv.status)}</td>
+
+                        {/* Total Amount */}
+                        <td className={`py-4 px-5 text-right font-extrabold text-xs tabular-nums whitespace-nowrap ${textTitle}`}>
+                          {currency} {inv.amount.toLocaleString()}
+                        </td>
+
+                        {/* Balance Due */}
+                        <td
+                          className={`py-4 px-5 text-right font-black text-xs tabular-nums whitespace-nowrap ${inv.amountDue > 0 ? "text-amber-500" : "text-emerald-500"
+                            }`}
+                        >
+                          {inv.amountDue > 0 ? `${currency} ${inv.amountDue.toLocaleString()}` : "Settled"}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-4 px-5" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {inv.amountDue > 0 && (
+                              <button
+                                onClick={() => {
+                                  setSelectedInvoice(inv);
+                                  setPaymentForm({
+                                    amountPaid: inv.amountDue.toString(),
+                                    paymentMethod: "MPESA",
+                                    reference: "",
+                                  });
+                                  setIsPaymentModalOpen(true);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition-all flex items-center gap-1"
+                                title="Record Customer Payment"
+                              >
+                                <BanknotesIcon className="h-3.5 w-3.5" />
+                                <span className="hidden xl:inline">Settle</span>
+                              </button>
+                            )}
+
+                            <button
+                              onClick={() => {
+                                setSelectedInvoice(inv);
+                                setIsViewDrawerOpen(true);
+                              }}
+                              className={`p-1.5 rounded-lg transition-all border ${isDarkMode
+                                  ? "bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700"
+                                  : "bg-white hover:bg-slate-100 text-slate-600 border-slate-200"
+                                }`}
+                              title="Inspect Invoice Details"
+                            >
+                              <EyeIcon className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              onClick={() => handleOpenEditModal(inv)}
+                              className={`p-1.5 rounded-lg transition-all border ${isDarkMode
+                                  ? "bg-slate-800/80 hover:bg-amber-900/40 text-amber-400 border-slate-700"
+                                  : "bg-white hover:bg-amber-50 text-amber-600 border-slate-200"
+                                }`}
+                              title="Edit Invoice"
+                            >
+                              <PencilSquareIcon className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              onClick={() => setPreviewInvoice(inv)}
+                              className={`p-1.5 rounded-lg transition-all border ${isDarkMode
+                                  ? "bg-slate-800/80 hover:bg-blue-900/40 text-blue-400 border-slate-700"
+                                  : "bg-white hover:bg-blue-50 text-blue-600 border-slate-200"
+                                }`}
+                              title="Live PDF Studio"
+                            >
+                              <PrinterIcon className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setSelectedInvoice(inv);
+                                setTargetInvoiceForShare(inv);
+                                setShareTargetMode("SINGLE");
+                                setShareFeedback(null);
+                                setIsShareModalOpen(true);
+                              }}
+                              className={`p-1.5 rounded-lg transition-all border ${isDarkMode
+                                  ? "bg-slate-800/80 hover:bg-emerald-900/40 text-emerald-400 border-slate-700"
+                                  : "bg-white hover:bg-emerald-50 text-emerald-600 border-slate-200"
+                                }`}
+                              title="Share via WhatsApp or Email"
+                            >
+                              <ShareIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </div>
-
       </div>
 
-      {/* MODAL 1: CREATE INVOICE */}
+      {/* ========================================================================= */}
+      {/* SLIDE-OVER INVOICE INSPECTOR DRAWER (REPLACES CRAMPED VIEW MODAL)         */}
+      {/* ========================================================================= */}
+      <AnimatePresence>
+        {isViewDrawerOpen && selectedInvoice && (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsViewDrawerOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            />
+
+            {/* Drawer Panel */}
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 280 }}
+              className={`relative z-10 w-full max-w-xl h-full flex flex-col border-l shadow-2xl overflow-hidden ${modalBg} ${borderClass}`}
+            >
+              {/* Top Drawer Header */}
+              <div className={`p-5 sm:p-6 border-b flex items-center justify-between gap-4 ${borderClass}`}>
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <span className={`text-lg font-black tracking-tight ${textTitle}`}>
+                      {selectedInvoice.invoiceNumber}
+                    </span>
+                    {getStatusBadge(selectedInvoice.status)}
+                  </div>
+                  <p className={`text-xs mt-1 ${textMuted}`}>
+                    Issued {new Date(selectedInvoice.issueDate).toLocaleDateString()} • Due{" "}
+                    <span className="font-semibold text-rose-500">
+                      {new Date(selectedInvoice.dueDate).toLocaleDateString()}
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setIsViewDrawerOpen(false)}
+                  className={`p-2 rounded-xl transition-colors ${isDarkMode ? "hover:bg-slate-800 text-slate-400" : "hover:bg-slate-100 text-slate-500"
+                    }`}
+                >
+                  <XMarkIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Scrollable Statement Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+                {/* Quick Action Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDirectHardwarePrint(selectedInvoice)}
+                    disabled={isHardwarePrinting}
+                    className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-bold shadow-sm transition-all"
+                  >
+                    {isHardwarePrinting ? (
+                      <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                    ) : hardwarePrintSuccess ? (
+                      <CheckCircleIcon className="h-4 w-4 text-emerald-300" />
+                    ) : (
+                      <PrinterIcon className="h-4 w-4" />
+                    )}
+                    <span>{hardwarePrintSuccess ? "Printed!" : "Direct Print"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPreviewInvoice(selectedInvoice)}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border text-[11px] font-bold transition-all ${isDarkMode
+                        ? "bg-slate-800/80 border-slate-700 hover:bg-slate-800 text-blue-400"
+                        : "bg-blue-50/70 border-blue-200 hover:bg-blue-100 text-blue-700"
+                      }`}
+                  >
+                    <DocumentCheckIcon className="h-4 w-4" />
+                    <span>PDF Studio</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTargetInvoiceForShare(selectedInvoice);
+                      setShareTargetMode("SINGLE");
+                      setShareFeedback(null);
+                      setIsShareModalOpen(true);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border text-[11px] font-bold transition-all ${isDarkMode
+                        ? "bg-slate-800/80 border-slate-700 hover:bg-slate-800 text-emerald-400"
+                        : "bg-emerald-50/70 border-emerald-200 hover:bg-emerald-100 text-emerald-700"
+                      }`}
+                  >
+                    <ShareIcon className="h-4 w-4" />
+                    <span>WhatsApp/Mail</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleOpenEditModal(selectedInvoice);
+                      setIsViewDrawerOpen(false);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border text-[11px] font-bold transition-all ${isDarkMode
+                        ? "bg-slate-800/80 border-slate-700 hover:bg-slate-800 text-amber-400"
+                        : "bg-amber-50/70 border-amber-200 hover:bg-amber-100 text-amber-700"
+                      }`}
+                  >
+                    <PencilSquareIcon className="h-4 w-4" />
+                    <span>Edit Invoice</span>
+                  </button>
+                </div>
+
+                {/* Billed To Card */}
+                <div
+                  className={`p-4 rounded-2xl border space-y-2 ${isDarkMode ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200/80"
+                    }`}
+                >
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+                    Billed To
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center font-black text-xs">
+                      {getCustomerInitials(selectedInvoice.customerName)}
+                    </div>
+                    <div>
+                      <div className={`font-bold text-sm ${textTitle}`}>{selectedInvoice.customerName}</div>
+                      <div className={`text-xs flex flex-wrap gap-3 mt-0.5 ${textMuted}`}>
+                        {selectedInvoice.customerEmail && (
+                          <span className="inline-flex items-center gap-1">
+                            <EnvelopeIcon className="h-3.5 w-3.5" /> {selectedInvoice.customerEmail}
+                          </span>
+                        )}
+                        {selectedInvoice.customerPhone && (
+                          <span className="inline-flex items-center gap-1">
+                            <PhoneIcon className="h-3.5 w-3.5" /> {selectedInvoice.customerPhone}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Line Items Breakdown */}
+                <div className="space-y-2.5">
+                  <div className="flex justify-between items-center">
+                    <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+                      Line Items ({selectedInvoice.items?.length || 0})
+                    </span>
+                    <a
+                      href={`/api/documents/invoice/${selectedInvoice.id}/pdf?download=true`}
+                      className="text-xs font-bold text-blue-500 hover:underline flex items-center gap-1"
+                    >
+                      <DocumentArrowDownIcon className="h-3.5 w-3.5" /> Download PDF
+                    </a>
+                  </div>
+
+                  <div className={`rounded-2xl border overflow-hidden ${borderClass}`}>
+                    <table className="w-full text-left text-xs">
+                      <thead
+                        className={`text-[10px] uppercase font-bold border-b ${isDarkMode ? "bg-slate-950/80 text-slate-400 border-slate-800" : "bg-slate-100 text-slate-600 border-slate-200"
+                          }`}
+                      >
+                        <tr>
+                          <th className="py-2.5 px-3.5">Description</th>
+                          <th className="py-2.5 px-3 text-center">Qty</th>
+                          <th className="py-2.5 px-3.5 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${borderClass}`}>
+                        {selectedInvoice.items?.map((it: any, i: number) => (
+                          <tr key={i}>
+                            <td className="py-3 px-3.5">
+                              <div className={`font-semibold ${textTitle}`}>{it.description}</div>
+                              <div className={`text-[10px] ${textMuted}`}>
+                                {currency} {Number(it.unitPrice).toLocaleString()} each
+                              </div>
+                            </td>
+                            <td className={`py-3 px-3 text-center font-bold tabular-nums ${textSubtle}`}>
+                              {it.quantity}
+                            </td>
+                            <td className={`py-3 px-3.5 text-right font-extrabold tabular-nums ${textTitle}`}>
+                              {currency} {Number(it.totalPrice).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Totals Ledger */}
+                <div
+                  className={`p-4 rounded-2xl border space-y-2 text-xs ${isDarkMode ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200/80"
+                    }`}
+                >
+                  <div className={`flex justify-between ${textMuted}`}>
+                    <span>Subtotal</span>
+                    <span className="font-semibold tabular-nums">
+                      {currency} {(selectedInvoice.subtotal || selectedInvoice.amount).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className={`flex justify-between font-bold ${textTitle}`}>
+                    <span>Total Billed</span>
+                    <span className="tabular-nums">
+                      {currency} {selectedInvoice.amount.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-500 font-bold">
+                    <span>Amount Paid</span>
+                    <span className="tabular-nums">
+                      - {currency} {(selectedInvoice.amountPaid || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className={`flex justify-between font-black text-base pt-2.5 border-t ${borderClass}`}>
+                    <span className={textTitle}>Balance Due</span>
+                    <span className={`tabular-nums ${selectedInvoice.amountDue > 0 ? "text-amber-500" : "text-emerald-500"}`}>
+                      {currency} {selectedInvoice.amountDue.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {selectedInvoice.terms && (
+                  <div className={`text-[11px] p-3.5 rounded-xl border ${borderClass} ${textMuted}`}>
+                    <span className="font-bold uppercase tracking-wider text-[10px] block mb-1">Terms & Notes</span>
+                    {selectedInvoice.terms}
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Bottom Drawer Footer */}
+              <div className={`p-4 sm:p-5 border-t flex items-center justify-between gap-3 ${borderClass}`}>
+                <a
+                  href={`/admin/${companySlug}/document-settings`}
+                  className={`text-xs font-semibold hover:underline ${textMuted}`}
+                >
+                  Customize Template
+                </a>
+
+                <div className="flex items-center gap-2.5">
+                  {selectedInvoice.amountDue > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentForm({
+                          amountPaid: selectedInvoice.amountDue.toString(),
+                          paymentMethod: "MPESA",
+                          reference: "",
+                        });
+                        setIsPaymentModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 transition-all"
+                    >
+                      <BanknotesIcon className="h-4 w-4" />
+                      <span>Record Payment</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsViewDrawerOpen(false)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                      }`}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ========================================================================= */}
+      {/* MODAL 1: CREATE INVOICE                                                   */}
+      {/* ========================================================================= */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className={`rounded-2xl max-w-3xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border transition-all my-8 ${modalBg}`}>
-            
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className={`rounded-3xl max-w-4xl w-full p-5 sm:p-8 space-y-6 shadow-2xl border transition-all my-auto ${modalBg}`}>
             {/* Modal Header */}
             <div className={`flex justify-between items-center border-b pb-4 ${borderClass}`}>
               <div>
-                <span className="text-[10px] font-black uppercase text-blue-500 tracking-wider">New Transaction</span>
+                <span className="text-[10px] font-black uppercase text-blue-500 tracking-wider">New Commercial Document</span>
                 <h3 className={`text-xl font-black ${textTitle}`}>Create Business Invoice</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAiOpen(!isAiOpen)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-sm transition-all"
-                  title="Auto-populate invoice details using Gemini AI"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all"
                 >
-                  <SparklesIcon className="h-4 w-4 text-amber-300 animate-pulse" />
+                  <SparklesIcon className="h-4 w-4 text-amber-300" />
                   <span>AI Auto-Fill</span>
                 </button>
                 <button
@@ -1255,22 +1672,21 @@ export default function InvoicingClient({
             {/* AI Auto-Fill Assistant Drawer */}
             {isAiOpen && (
               <div
-                className={`p-4 rounded-2xl border space-y-3 ${
-                  isDarkMode ? "bg-purple-950/20 border-purple-800/40" : "bg-purple-50/70 border-purple-200"
-                }`}
+                className={`p-4 rounded-2xl border space-y-3 ${isDarkMode ? "bg-purple-950/25 border-purple-800/50" : "bg-purple-50/80 border-purple-200"
+                  }`}
               >
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-xs text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
                     <SparklesIcon className="h-4 w-4" /> AI Document Assistant
                   </span>
-                  <span className="text-[10px] text-slate-400">Describe what you need in plain English</span>
+                  <span className="text-[10px] text-slate-400">Describe items, client & due date in plain English</span>
                 </div>
                 <textarea
                   rows={2}
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                   placeholder="e.g. Invoice for 3 Solar Panels 400W at 25,000 each and Inverter 5kVA at 120,000, 16% VAT, client is John Mwangi 0712345678, due in 14 days"
-                  className={`w-full p-2.5 rounded-xl border text-xs font-medium resize-none ${inputBg}`}
+                  className={`w-full p-3 rounded-xl border text-xs font-medium resize-none ${inputBg}`}
                 />
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div className="flex flex-wrap gap-1.5 text-[10px]">
@@ -1281,20 +1697,20 @@ export default function InvoicingClient({
                           "Invoice for 10 Office Chairs @ 4,500 and 2 Executive Desks @ 25,000 to Apex Consult, phone 0722112233, 16% VAT, due in 30 days"
                         )
                       }
-                      className={`px-2 py-1 rounded-lg border ${borderClass} hover:opacity-80 transition-opacity`}
+                      className={`px-2.5 py-1 rounded-lg border ${borderClass} hover:opacity-80 transition-opacity`}
                     >
-                      Office furniture
+                      Office furniture sample
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         setAiPrompt(
-                          "Annual Cloud Hosting & Domain Renewal $150, SSL Certificate $50 to Global Logistics Ltd, email billing@globallogistics.com"
+                          "Annual Cloud Hosting & Domain Renewal 15000, SSL Certificate 5000 to Global Logistics Ltd, email billing@globallogistics.com"
                         )
                       }
-                      className={`px-2 py-1 rounded-lg border ${borderClass} hover:opacity-80 transition-opacity`}
+                      className={`px-2.5 py-1 rounded-lg border ${borderClass} hover:opacity-80 transition-opacity`}
                     >
-                      IT services
+                      IT retainer sample
                     </button>
                   </div>
                   <button
@@ -1311,15 +1727,13 @@ export default function InvoicingClient({
                     ) : (
                       <>
                         <SparklesIcon className="h-3.5 w-3.5" />
-                        <span>Generate Details</span>
+                        <span>Populate Invoice</span>
                       </>
                     )}
                   </button>
                 </div>
                 {aiFeedback && (
-                  <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400">
-                    {aiFeedback}
-                  </div>
+                  <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400">{aiFeedback}</div>
                 )}
               </div>
             )}
@@ -1329,30 +1743,29 @@ export default function InvoicingClient({
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <h4 className="font-extrabold uppercase text-[11px] text-blue-500 tracking-wider">
-                    Customer Information
+                    1. Customer Information
                   </h4>
-                  <div className="flex items-center gap-2">
-                    <span className={`text-[10px] hidden sm:inline ${textMuted}`}>
-                      Select from directory or add new
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewCustomerTarget("CREATE");
-                        setNewCustomerForm({ name: form.customerName || "", email: form.customerEmail || "", phone: form.customerPhone || "" });
-                        setIsNewCustomerModalOpen(true);
-                      }}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] border border-emerald-500/20 transition-all"
-                    >
-                      <UserPlusIcon className="h-3.5 w-3.5" />
-                      <span>+ New Customer</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewCustomerTarget("CREATE");
+                      setNewCustomerForm({
+                        name: form.customerName || "",
+                        email: form.customerEmail || "",
+                        phone: form.customerPhone || "",
+                      });
+                      setIsNewCustomerModalOpen(true);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] border border-emerald-500/20 transition-all"
+                  >
+                    <UserPlusIcon className="h-3.5 w-3.5" />
+                    <span>+ New Customer</span>
+                  </button>
                 </div>
+
                 <div
-                  className={`grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl border ${
-                    isDarkMode ? "bg-slate-950/50 border-slate-800" : "bg-slate-50 border-slate-200"
-                  }`}
+                  className={`grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-2xl border ${isDarkMode ? "bg-slate-950/50 border-slate-800" : "bg-slate-50 border-slate-200/80"
+                    }`}
                 >
                   {/* Customer Name with Live Combobox */}
                   <div className="relative">
@@ -1360,7 +1773,7 @@ export default function InvoicingClient({
                     <input
                       type="text"
                       required
-                      placeholder="Search existing or type new..."
+                      placeholder="Search or type name..."
                       value={form.customerName}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1375,15 +1788,13 @@ export default function InvoicingClient({
                       className={`w-full p-2.5 rounded-xl border font-medium ${inputBg}`}
                     />
 
-                    {/* Autocomplete Dropdown */}
                     {showContactDropdown && (form.customerName.trim().length > 0 || contactResults.length > 0) && (
                       <div
-                        className={`absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border shadow-xl ${
-                          isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
-                        }`}
+                        className={`absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border shadow-xl ${isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
+                          }`}
                       >
                         <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                          <span>Existing System Contacts</span>
+                          <span>System Contacts</span>
                           <button
                             type="button"
                             onClick={() => setShowContactDropdown(false)}
@@ -1411,11 +1822,10 @@ export default function InvoicingClient({
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-xs">{c.name}</span>
                               <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
-                                  c.type === "CLIENT"
+                                className={`text-[9px] px-1.5 py-0.5 rounded font-black ${c.type === "CLIENT"
                                     ? "bg-emerald-500/10 text-emerald-500"
                                     : "bg-purple-500/10 text-purple-500"
-                                }`}
+                                  }`}
                               >
                                 {c.type}
                               </span>
@@ -1427,7 +1837,6 @@ export default function InvoicingClient({
                           </div>
                         ))}
 
-                        {/* Option to register new client on the fly */}
                         {form.customerName.trim() &&
                           !contactResults.some(
                             (c) => c.name.toLowerCase() === form.customerName.trim().toLowerCase()
@@ -1456,7 +1865,7 @@ export default function InvoicingClient({
                                 className="w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all"
                               >
                                 <UserPlusIcon className="h-3.5 w-3.5" />
-                                <span>Save "{form.customerName}" to Clients database</span>
+                                <span>Save "{form.customerName}" to Clients</span>
                               </button>
                             </div>
                           )}
@@ -1503,24 +1912,24 @@ export default function InvoicingClient({
               <div className="space-y-3">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <h4 className="font-extrabold uppercase text-[11px] text-blue-500 tracking-wider">
-                    Invoice Items ({form.items.length})
+                    2. Invoice Line Items ({form.items.length})
                   </h4>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenProductPicker("CREATE")}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold text-[11px] border border-blue-500/20 transition-all shadow-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold text-[11px] border border-blue-500/20 transition-all"
                     >
                       <BuildingStorefrontIcon className="h-4 w-4" />
-                      <span>Browse Marketplace Catalog</span>
+                      <span>Browse Catalog</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleAddItem}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-[11px] transition-all"
                     >
-                      <PlusIcon className="h-3.5 w-3.5 stroke-[3px]" />
-                      <span>Add Item</span>
+                      <PlusIcon className="h-3.5 w-3.5 stroke-[2.5px]" />
+                      <span>Add Row</span>
                     </button>
                   </div>
                 </div>
@@ -1536,12 +1945,10 @@ export default function InvoicingClient({
                     return (
                       <div
                         key={idx}
-                        className={`p-3 rounded-2xl border transition-all ${
-                          isDarkMode ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
-                        }`}
+                        className={`p-3 rounded-2xl border transition-all ${isDarkMode ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200/80"
+                          }`}
                       >
                         <div className="grid grid-cols-12 gap-2.5 items-center">
-                          {/* Description + Catalog Picker Button */}
                           <div className="col-span-12 sm:col-span-4">
                             <div className="flex justify-between items-center mb-1">
                               <label className={`block text-[10px] font-bold uppercase ${textMuted}`}>Description</label>
@@ -1549,7 +1956,6 @@ export default function InvoicingClient({
                                 type="button"
                                 onClick={() => handleOpenProductPicker("CREATE", idx)}
                                 className="text-[10px] font-bold text-blue-500 hover:text-blue-400 flex items-center gap-1 hover:underline"
-                                title="Select a product from your catalog for this line"
                               >
                                 <BuildingStorefrontIcon className="h-3 w-3" />
                                 <span>Catalog</span>
@@ -1565,7 +1971,6 @@ export default function InvoicingClient({
                             />
                           </div>
 
-                          {/* Qty */}
                           <div className="col-span-4 sm:col-span-2">
                             <label className={`block text-[10px] font-bold uppercase mb-1 ${textMuted}`}>Qty</label>
                             <input
@@ -1575,13 +1980,14 @@ export default function InvoicingClient({
                               required
                               value={it.quantity}
                               onChange={(e) => handleItemChange(idx, "quantity", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-2 py-2 border text-center font-bold ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-2 py-2 border text-center font-bold tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Unit Price */}
                           <div className="col-span-4 sm:col-span-2">
-                            <label className={`block text-[10px] font-bold uppercase mb-1 ${textMuted}`}>Price ({currency})</label>
+                            <label className={`block text-[10px] font-bold uppercase mb-1 ${textMuted}`}>
+                              Price ({currency})
+                            </label>
                             <input
                               type="number"
                               min="0"
@@ -1589,11 +1995,10 @@ export default function InvoicingClient({
                               required
                               value={it.unitPrice}
                               onChange={(e) => handleItemChange(idx, "unitPrice", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-3 py-2 border font-bold ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-3 py-2 border font-bold tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Tax % */}
                           <div className="col-span-4 sm:col-span-1">
                             <label className={`block text-[10px] font-bold uppercase mb-1 ${textMuted}`}>Tax%</label>
                             <input
@@ -1603,13 +2008,12 @@ export default function InvoicingClient({
                               step="any"
                               value={it.taxRate}
                               onChange={(e) => handleItemChange(idx, "taxRate", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-1 py-2 border text-center font-medium ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-1 py-2 border text-center font-medium tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Disc % */}
                           <div className="col-span-4 sm:col-span-1">
-                            <label className={`block text-[10px] font-bold uppercase mb-1 ${textMuted} text-emerald-600 dark:text-emerald-400`}>
+                            <label className="block text-[10px] font-bold uppercase mb-1 text-emerald-600 dark:text-emerald-400">
                               Disc%
                             </label>
                             <input
@@ -1620,19 +2024,22 @@ export default function InvoicingClient({
                               placeholder="0"
                               value={it.discount}
                               onChange={(e) => handleItemChange(idx, "discount", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-1 py-2 border text-center font-bold text-emerald-600 dark:text-emerald-400 ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-1 py-2 border text-center font-bold tabular-nums text-emerald-600 dark:text-emerald-400 ${inputBg}`}
                             />
                           </div>
 
-                          {/* Row Total & Delete */}
                           <div className="col-span-8 sm:col-span-2 flex items-center justify-end gap-2 pt-3 sm:pt-0">
                             <div className="text-right">
-                              <span className={`text-xs font-black block ${textTitle}`}>
-                                {currency} {lineTotal.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                              <span className={`text-xs font-black tabular-nums block ${textTitle}`}>
+                                {currency}{" "}
+                                {lineTotal.toLocaleString(undefined, {
+                                  minimumFractionDigits: 1,
+                                  maximumFractionDigits: 1,
+                                })}
                               </span>
                               {disc > 0 && (
                                 <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold block">
-                                  save -{currency} {disc.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                                  -{currency} {disc.toLocaleString(undefined, { maximumFractionDigits: 1 })}
                                 </span>
                               )}
                             </div>
@@ -1655,44 +2062,63 @@ export default function InvoicingClient({
               </div>
 
               {/* Totals Summary */}
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end pt-1">
                 <div
-                  className={`w-80 space-y-2 p-4 rounded-2xl border ${
-                    isDarkMode ? "bg-slate-950/70 border-slate-800" : "bg-slate-100 border-slate-200"
-                  }`}
+                  className={`w-full sm:w-80 space-y-2 p-4 rounded-2xl border ${isDarkMode ? "bg-slate-950/70 border-slate-800" : "bg-slate-100/80 border-slate-200"
+                    }`}
                 >
                   <div className={`flex justify-between text-xs ${textMuted}`}>
-                    <span>Gross Subtotal:</span>
-                    <span className="font-semibold">
-                      {currency} {computedTotals.gross.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span>Gross Subtotal</span>
+                    <span className="font-semibold tabular-nums">
+                      {currency}{" "}
+                      {computedTotals.gross.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                   {computedTotals.discount > 0 && (
                     <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400 font-bold">
                       <span className="flex items-center gap-1">
-                        <TagIcon className="h-3.5 w-3.5" /> Total Discounts Given:
+                        <TagIcon className="h-3.5 w-3.5" /> Discounts
                       </span>
-                      <span>
-                        - {currency} {computedTotals.discount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      <span className="tabular-nums">
+                        - {currency}{" "}
+                        {computedTotals.discount.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                   )}
                   <div className={`flex justify-between text-xs ${textMuted}`}>
-                    <span>Net Taxable Subtotal:</span>
-                    <span className="font-semibold">
-                      {currency} {computedTotals.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span>Net Taxable</span>
+                    <span className="font-semibold tabular-nums">
+                      {currency}{" "}
+                      {computedTotals.subtotal.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                   <div className={`flex justify-between text-xs ${textMuted}`}>
-                    <span>Estimated Tax (16%):</span>
-                    <span className="font-semibold">
-                      {currency} {computedTotals.tax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span>Estimated Tax</span>
+                    <span className="font-semibold tabular-nums">
+                      {currency}{" "}
+                      {computedTotals.tax.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                   <div className={`flex justify-between font-black text-sm pt-2 border-t ${borderClass} ${textTitle}`}>
-                    <span>Total Amount Due:</span>
-                    <span className="text-blue-500">
-                      {currency} {computedTotals.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span>Total Amount Due</span>
+                    <span className="text-blue-500 tabular-nums">
+                      {currency}{" "}
+                      {computedTotals.total.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                 </div>
@@ -1710,10 +2136,10 @@ export default function InvoicingClient({
                   />
                 </div>
                 <div>
-                  <label className={`block font-bold mb-1 ${textSubtle}`}>Notes / Payment Instructions</label>
+                  <label className={`block font-bold mb-1 ${textSubtle}`}>Payment Instructions / Notes</label>
                   <input
                     type="text"
-                    placeholder="e.g. Bank details or payment paybill numbers"
+                    placeholder="e.g. M-Pesa Paybill or Bank EFT details"
                     value={form.notes}
                     onChange={(e) => setForm({ ...form, notes: e.target.value })}
                     className={`w-full p-2.5 rounded-xl border font-medium ${inputBg}`}
@@ -1726,64 +2152,83 @@ export default function InvoicingClient({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className={`px-5 py-2.5 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                  }`}
+                  className={`px-5 py-2.5 rounded-xl font-bold transition-all ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                    }`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-bold shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50"
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-bold shadow-lg shadow-blue-600/25 transition-all disabled:opacity-50"
                 >
                   {isSubmitting ? "Generating Invoice..." : "Generate Invoice"}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
       )}
 
-      {/* MODAL 2: RECORD PAYMENT */}
+      {/* ========================================================================= */}
+      {/* MODAL 2: RECORD PAYMENT                                                   */}
+      {/* ========================================================================= */}
       {isPaymentModalOpen && selectedInvoice && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className={`rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border transition-all ${modalBg}`}>
-            <div className={`flex justify-between items-center border-b pb-3 ${borderClass}`}>
+          <div className={`rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl border transition-all ${modalBg}`}>
+            <div className={`flex justify-between items-center border-b pb-3.5 ${borderClass}`}>
               <div>
-                <span className="text-[10px] font-black uppercase text-emerald-500 tracking-wider">Receivables Settlement</span>
-                <h3 className={`text-base font-bold ${textTitle}`}>Record Customer Payment</h3>
+                <span className="text-[10px] font-black uppercase text-emerald-500 tracking-wider">
+                  Receivables Settlement
+                </span>
+                <h3 className={`text-lg font-black ${textTitle}`}>Record Customer Payment</h3>
               </div>
               <button onClick={() => setIsPaymentModalOpen(false)} className={`hover:opacity-70 ${textMuted}`}>
                 <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
 
-            <div className={`text-xs space-y-2 p-3.5 rounded-xl border ${
-              isDarkMode ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200"
-            }`}>
-              <div className="flex justify-between"><span className={textMuted}>Invoice #:</span> <span className={`font-bold ${textTitle}`}>{selectedInvoice.invoiceNumber}</span></div>
-              <div className="flex justify-between"><span className={textMuted}>Customer:</span> <span className={`font-bold ${textTitle}`}>{selectedInvoice.customerName}</span></div>
-              <div className="flex justify-between"><span className={textMuted}>Total Billed:</span> <span className={`font-bold ${textTitle}`}>{currency} {selectedInvoice.amount.toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className={textMuted}>Current Balance Due:</span> <span className="font-black text-amber-500">{currency} {selectedInvoice.amountDue.toLocaleString()}</span></div>
+            <div
+              className={`text-xs space-y-2 p-4 rounded-2xl border ${isDarkMode ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200"
+                }`}
+            >
+              <div className="flex justify-between">
+                <span className={textMuted}>Invoice #</span>
+                <span className={`font-bold ${textTitle}`}>{selectedInvoice.invoiceNumber}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={textMuted}>Customer</span>
+                <span className={`font-bold ${textTitle}`}>{selectedInvoice.customerName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={textMuted}>Total Billed</span>
+                <span className={`font-bold tabular-nums ${textTitle}`}>
+                  {currency} {selectedInvoice.amount.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-800">
+                <span className={textMuted}>Balance Due</span>
+                <span className="font-black text-amber-500 tabular-nums">
+                  {currency} {selectedInvoice.amountDue.toLocaleString()}
+                </span>
+              </div>
             </div>
 
-            <form onSubmit={handleRecordPayment} className="space-y-3.5 text-xs">
+            <form onSubmit={handleRecordPayment} className="space-y-4 text-xs">
               <div>
-                <label className={`block font-bold mb-1 ${textSubtle}`}>Amount Received ({currency})</label>
+                <label className={`block font-bold mb-1.5 ${textSubtle}`}>Amount Received ({currency})</label>
                 <input
                   type="number"
                   step="0.01"
                   required
                   value={paymentForm.amountPaid}
                   onChange={(e) => setPaymentForm({ ...paymentForm, amountPaid: e.target.value })}
-                  className={`w-full p-2.5 rounded-xl border font-black ${inputBg}`}
+                  className={`w-full p-2.5 rounded-xl border font-black tabular-nums ${inputBg}`}
                 />
               </div>
 
               <div>
-                <label className={`block font-bold mb-1 ${textSubtle}`}>Payment Method</label>
+                <label className={`block font-bold mb-1.5 ${textSubtle}`}>Payment Channel</label>
                 <select
                   value={paymentForm.paymentMethod}
                   onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
@@ -1797,32 +2242,31 @@ export default function InvoicingClient({
               </div>
 
               <div>
-                <label className={`block font-bold mb-1 ${textSubtle}`}>Transaction Reference / Code</label>
+                <label className={`block font-bold mb-1.5 ${textSubtle}`}>Transaction Reference / Code</label>
                 <input
                   type="text"
-                  placeholder="e.g. MPESA Ref Code or Bank Receipt #"
+                  placeholder="e.g. M-Pesa Ref Code or Bank Receipt #"
                   value={paymentForm.reference}
                   onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })}
                   className={`w-full p-2.5 rounded-xl border font-medium ${inputBg}`}
                 />
               </div>
 
-              <div className={`flex justify-end gap-2 pt-4 border-t ${borderClass}`}>
+              <div className={`flex justify-end gap-2.5 pt-4 border-t ${borderClass}`}>
                 <button
                   type="button"
                   onClick={() => setIsPaymentModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2.5 rounded-xl font-bold transition-all ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingPayment}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all disabled:opacity-50"
                 >
-                  {isSubmittingPayment ? "Processing..." : "Confirm Payment"}
+                  {isSubmittingPayment ? "Processing..." : "Confirm Settlement"}
                 </button>
               </div>
             </form>
@@ -1830,188 +2274,24 @@ export default function InvoicingClient({
         </div>
       )}
 
-      {/* MODAL 3: VIEW / PRINT OFFICIAL INVOICE */}
-      {isViewModalOpen && selectedInvoice && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full p-8 space-y-6 shadow-2xl my-8 print:p-0 print:shadow-none print:m-0">
-            
-            {/* Invoice Print Header */}
-            <div className="flex justify-between items-start border-b border-slate-200 pb-5">
-              <div>
-                <div className="flex items-center gap-2 text-blue-600 font-black text-xl">
-                  <DocumentCheckIcon className="h-6 w-6" /> {companyName}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">Commercial Invoice & Delivery Statement</p>
-              </div>
-              <div className="text-right">
-                <span className="text-2xl font-black text-slate-900">{selectedInvoice.invoiceNumber}</span>
-                <p className="text-xs text-slate-500 mt-1">Issue Date: {new Date(selectedInvoice.issueDate).toLocaleDateString()}</p>
-                <p className="text-xs text-rose-600 font-bold">Due Date: {new Date(selectedInvoice.dueDate).toLocaleDateString()}</p>
-              </div>
-            </div>
-
-            {/* Bill To Info */}
-            <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
-              <div>
-                <span className="font-extrabold text-slate-400 uppercase text-[10px] tracking-wider">Billed To:</span>
-                <div className="text-sm font-bold text-slate-900 mt-1">{selectedInvoice.customerName}</div>
-                {selectedInvoice.customerEmail && <div className="text-slate-600 mt-0.5">{selectedInvoice.customerEmail}</div>}
-                {selectedInvoice.customerPhone && <div className="text-slate-600">{selectedInvoice.customerPhone}</div>}
-              </div>
-              <div className="text-right">
-                <span className="font-extrabold text-slate-400 uppercase text-[10px] tracking-wider">Payment Status:</span>
-                <div className="mt-1 font-black text-sm">{selectedInvoice.status}</div>
-              </div>
-            </div>
-
-            {/* Itemized Table */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100 font-bold text-slate-600 uppercase border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">Item & Description</th>
-                    <th className="py-3 px-4 text-center">Qty</th>
-                    <th className="py-3 px-4 text-right">Unit Price</th>
-                    <th className="py-3 px-4 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedInvoice.items?.map((it: any, i: number) => (
-                    <tr key={i}>
-                      <td className="py-3 px-4 font-semibold text-slate-800">{it.description}</td>
-                      <td className="py-3 px-4 text-center font-medium">{it.quantity}</td>
-                      <td className="py-3 px-4 text-right font-medium">{currency} {it.unitPrice.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900">{currency} {it.totalPrice.toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Total Breakdown */}
-            <div className="flex justify-end">
-              <div className="w-60 space-y-1.5 text-right text-xs">
-                <div className="flex justify-between text-slate-500">
-                  <span>Subtotal:</span>
-                  <span className="font-semibold">{currency} {(selectedInvoice.subtotal || selectedInvoice.amount).toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between font-black text-slate-900 text-sm pt-1.5 border-t border-slate-200">
-                  <span>Total Amount:</span>
-                  <span>{currency} {selectedInvoice.amount.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-emerald-600 font-bold">
-                  <span>Amount Paid:</span>
-                  <span>{currency} {(selectedInvoice.amountPaid || 0).toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between font-black text-rose-600 text-base pt-1.5 border-t border-slate-200">
-                  <span>Balance Due:</span>
-                  <span>{currency} {selectedInvoice.amountDue.toLocaleString()}</span>
-                </div>
-              </div>
-            </div>
-
-            {selectedInvoice.terms && (
-              <div className="text-[10px] text-slate-500 border-t border-slate-200 pt-3">
-                <span className="font-bold uppercase tracking-wider text-slate-400 block mb-0.5">Terms & Conditions</span>
-                {selectedInvoice.terms}
-              </div>
-            )}
-
-            {/* Action Bar */}
-            <div className="flex flex-wrap justify-between items-center gap-3 border-t border-slate-200 pt-5 print:hidden">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDirectHardwarePrint(selectedInvoice)}
-                  disabled={isHardwarePrinting}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-                  title="Route directly to assigned customer invoice printer (WPF Spooler, Android PrintManager, or Network)"
-                >
-                  {isHardwarePrinting ? (
-                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                  ) : hardwarePrintSuccess ? (
-                    <CheckCircleIcon className="h-4 w-4 text-emerald-300" />
-                  ) : (
-                    <PrinterIcon className="h-4 w-4" />
-                  )}
-                  {hardwarePrintSuccess ? "Sent to Printer!" : "Hardware Print (A4)"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPreviewInvoice(selectedInvoice)}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-                >
-                  <PrinterIcon className="h-4 w-4" /> Live PDF Preview
-                </button>
-
-                <a
-                  href={`/api/documents/invoice/${selectedInvoice.id}/pdf?download=true`}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-                >
-                  <DocumentArrowDownIcon className="h-4 w-4" /> Download PDF
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetInvoiceForShare(selectedInvoice);
-                    setShareTargetMode("SINGLE");
-                    setShareFeedback(null);
-                    setIsShareModalOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-                >
-                  <ShareIcon className="h-4 w-4" /> Share via WhatsApp / Email
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleOpenEditModal(selectedInvoice);
-                    setIsViewModalOpen(false);
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-                >
-                  <PencilSquareIcon className="h-4 w-4" /> Edit Invoice
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <a
-                  href={`/admin/${companySlug}/document-settings`}
-                  className="px-3 py-2 text-slate-500 hover:text-slate-900 text-xs font-semibold underline"
-                >
-                  Change Template
-                </a>
-                <button
-                  onClick={() => setIsViewModalOpen(false)}
-                  className="px-5 py-2.5 bg-slate-200 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-300 transition-all"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 4: SHARE INVOICE(S) VIA WHATSAPP / EMAIL */}
+      {/* ========================================================================= */}
+      {/* MODAL 4: SHARE INVOICE(S) VIA WHATSAPP / EMAIL                            */}
+      {/* ========================================================================= */}
       {isShareModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className={`rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border transition-all my-8 ${modalBg}`}>
-            {/* Header */}
+          <div className={`rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl border transition-all my-8 ${modalBg}`}>
             <div className={`flex justify-between items-start border-b pb-4 ${borderClass}`}>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500">Multi-Channel Distribution</span>
-                <h3 className={`text-base font-bold ${textTitle}`}>
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500">
+                  Multi-Channel Dispatch
+                </span>
+                <h3 className={`text-lg font-black ${textTitle}`}>
                   {shareTargetMode === "SINGLE" && targetInvoiceForShare
-                    ? `Share Invoice ${targetInvoiceForShare.invoiceNumber}`
-                    : `Share Invoices with Many Clients`}
+                    ? `Share ${targetInvoiceForShare.invoiceNumber}`
+                    : `Bulk Dispatch Invoices`}
                 </h3>
                 <p className={`text-xs mt-0.5 ${textMuted}`}>
-                  Dispatch official PDF documents directly via WhatsApp and/or Email.
+                  Send official PDF statements directly via WhatsApp and/or Email.
                 </p>
               </div>
               <button
@@ -2022,30 +2302,27 @@ export default function InvoicingClient({
               </button>
             </div>
 
-            {/* Scope selector if multiple invoices */}
             {shareTargetMode !== "SINGLE" && (
               <div className="space-y-1.5">
-                <label className={`block text-xs font-bold ${textSubtle}`}>Target Invoices</label>
+                <label className={`block text-xs font-bold ${textSubtle}`}>Target Audience</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setShareTargetMode("UNPAID")}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
-                      shareTargetMode === "UNPAID"
-                        ? "bg-amber-500/10 border-amber-500 text-amber-500"
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${shareTargetMode === "UNPAID"
+                        ? "bg-amber-500/15 border-amber-500 text-amber-500"
                         : `${borderClass} ${textMuted} hover:border-slate-400`
-                    }`}
+                      }`}
                   >
-                    Unpaid Only ({invoices.filter((i) => i.amountDue > 0).length})
+                    Unpaid Only ({unpaidCount})
                   </button>
                   <button
                     type="button"
                     onClick={() => setShareTargetMode("ALL")}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
-                      shareTargetMode === "ALL"
-                        ? "bg-blue-500/10 border-blue-500 text-blue-500"
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${shareTargetMode === "ALL"
+                        ? "bg-blue-500/15 border-blue-500 text-blue-500"
                         : `${borderClass} ${textMuted} hover:border-slate-400`
-                    }`}
+                      }`}
                   >
                     All Displayed ({invoices.length})
                   </button>
@@ -2053,110 +2330,95 @@ export default function InvoicingClient({
               </div>
             )}
 
-            {/* Channel Selection */}
             <div className="space-y-1.5">
               <label className={`block text-xs font-bold ${textSubtle}`}>Delivery Channel</label>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setShareChannel("WHATSAPP")}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
-                    shareChannel === "WHATSAPP"
-                      ? "bg-emerald-500/10 border-emerald-500 text-emerald-500"
+                  className={`py-2.5 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${shareChannel === "WHATSAPP"
+                      ? "bg-emerald-500/15 border-emerald-500 text-emerald-500"
                       : `${borderClass} ${textMuted} hover:border-slate-400`
-                  }`}
+                    }`}
                 >
                   <ChatBubbleLeftRightIcon className="h-4 w-4" /> WhatsApp
                 </button>
                 <button
                   type="button"
                   onClick={() => setShareChannel("EMAIL")}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
-                    shareChannel === "EMAIL"
-                      ? "bg-blue-500/10 border-blue-500 text-blue-500"
+                  className={`py-2.5 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${shareChannel === "EMAIL"
+                      ? "bg-blue-500/15 border-blue-500 text-blue-500"
                       : `${borderClass} ${textMuted} hover:border-slate-400`
-                  }`}
+                    }`}
                 >
                   <EnvelopeIcon className="h-4 w-4" /> Email
                 </button>
                 <button
                   type="button"
                   onClick={() => setShareChannel("BOTH")}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
-                    shareChannel === "BOTH"
-                      ? "bg-purple-500/10 border-purple-500 text-purple-500"
+                  className={`py-2.5 px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${shareChannel === "BOTH"
+                      ? "bg-purple-500/15 border-purple-500 text-purple-500"
                       : `${borderClass} ${textMuted} hover:border-slate-400`
-                  }`}
+                    }`}
                 >
                   <ShareIcon className="h-4 w-4" /> Both
                 </button>
               </div>
             </div>
 
-            {/* Custom Cover Message */}
             <div className="space-y-1.5">
-              <label className={`block text-xs font-bold ${textSubtle}`}>
-                Custom Message / Cover Note (Optional)
-              </label>
+              <label className={`block text-xs font-bold ${textSubtle}`}>Custom Cover Note (Optional)</label>
               <textarea
                 rows={2}
                 value={customShareMessage}
                 onChange={(e) => setCustomShareMessage(e.target.value)}
                 placeholder="e.g. Please find attached your latest invoice. Thank you for your continued business!"
-                className={`w-full p-2.5 rounded-xl border text-xs font-medium resize-none ${inputBg}`}
+                className={`w-full p-3 rounded-xl border text-xs font-medium resize-none ${inputBg}`}
               />
             </div>
 
-            {/* Recipients Summary List */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-xs">
                 <span className={`font-bold ${textSubtle}`}>
-                  Recipients List (
+                  Recipients (
                   {shareTargetMode === "SINGLE" && targetInvoiceForShare
                     ? 1
                     : shareTargetMode === "UNPAID"
-                    ? invoices.filter((i) => i.amountDue > 0).length
-                    : invoices.length}
+                      ? unpaidCount
+                      : invoices.length}
                   )
                 </span>
-                <span className={`text-[10px] ${textMuted}`}>PDF will be generated individually</span>
+                <span className={`text-[10px] ${textMuted}`}>Personalized PDFs attached</span>
               </div>
               <div
-                className={`max-h-36 overflow-y-auto divide-y rounded-xl border p-2 text-xs ${
-                  isDarkMode
+                className={`max-h-36 overflow-y-auto divide-y rounded-2xl border p-2.5 text-xs ${isDarkMode
                     ? "bg-slate-950/60 border-slate-800 divide-slate-800"
                     : "bg-slate-50 border-slate-200 divide-slate-200"
-                }`}
+                  }`}
               >
                 {(shareTargetMode === "SINGLE" && targetInvoiceForShare
                   ? [targetInvoiceForShare]
                   : shareTargetMode === "UNPAID"
-                  ? invoices.filter((i) => i.amountDue > 0)
-                  : invoices
+                    ? invoices.filter((i) => i.amountDue > 0)
+                    : invoices
                 ).map((inv: any, idx: number) => (
                   <div key={idx} className="py-1.5 flex items-center justify-between gap-2">
                     <div className="truncate">
                       <div className={`font-bold truncate ${textTitle}`}>{inv.customerName}</div>
-                      <div className={`text-[10px] ${textMuted}`}>{inv.invoiceNumber} • {currency} {inv.amountDue.toLocaleString()} due</div>
+                      <div className={`text-[10px] ${textMuted}`}>
+                        {inv.invoiceNumber} • {currency} {inv.amountDue.toLocaleString()} due
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                          inv.customerEmail
-                            ? "bg-blue-500/10 text-blue-500"
-                            : "bg-slate-500/10 text-slate-400"
-                        }`}
-                        title={inv.customerEmail || "No email"}
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${inv.customerEmail ? "bg-blue-500/10 text-blue-500" : "bg-slate-500/10 text-slate-400"
+                          }`}
                       >
                         Email {inv.customerEmail ? "✓" : "✗"}
                       </span>
                       <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                          inv.customerPhone
-                            ? "bg-emerald-500/10 text-emerald-500"
-                            : "bg-slate-500/10 text-slate-400"
-                        }`}
-                        title={inv.customerPhone || "No phone"}
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${inv.customerPhone ? "bg-emerald-500/10 text-emerald-500" : "bg-slate-500/10 text-slate-400"
+                          }`}
                       >
                         WA {inv.customerPhone ? "✓" : "✗"}
                       </span>
@@ -2166,30 +2428,24 @@ export default function InvoicingClient({
               </div>
             </div>
 
-            {/* Status / Feedback */}
             {shareFeedback && (
               <div
-                className={`p-3 rounded-xl text-xs font-semibold ${
-                  shareFeedback.startsWith("✅")
+                className={`p-3 rounded-xl text-xs font-semibold ${shareFeedback.startsWith("SUCCESS")
                     ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
                     : "bg-rose-500/10 text-rose-500 border border-rose-500/20"
-                }`}
+                  }`}
               >
-                {shareFeedback}
+                {shareFeedback.replace(/^(SUCCESS|ERROR):\s*/, "")}
               </div>
             )}
 
-            {/* Modal Actions */}
             <div className={`flex justify-end gap-2.5 pt-3 border-t ${borderClass}`}>
               <button
                 type="button"
                 onClick={() => setIsShareModalOpen(false)}
                 disabled={isSharing}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  isDarkMode
-                    ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
               >
                 Cancel
               </button>
@@ -2197,7 +2453,7 @@ export default function InvoicingClient({
                 type="button"
                 onClick={handleExecuteShare}
                 disabled={isSharing}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isSharing ? (
                   <>
@@ -2210,11 +2466,7 @@ export default function InvoicingClient({
                     <span>
                       {shareTargetMode === "SINGLE"
                         ? `Send via ${shareChannel}`
-                        : `Share with Many (${
-                            shareTargetMode === "UNPAID"
-                              ? invoices.filter((i) => i.amountDue > 0).length
-                              : invoices.length
-                          })`}
+                        : `Dispatch (${shareTargetMode === "UNPAID" ? unpaidCount : invoices.length})`}
                     </span>
                   </>
                 )}
@@ -2225,25 +2477,22 @@ export default function InvoicingClient({
       )}
 
       {/* ========================================================================= */}
-      {/* 5. EDIT INVOICE MODAL (IN-PLACE ADMIN UPDATE WITH LIVE TOTALS & AI)      */}
+      {/* 5. EDIT INVOICE MODAL                                                     */}
       {/* ========================================================================= */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md overflow-y-auto">
           <div
             className={`w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden my-auto transition-all ${modalBg}`}
           >
-            {/* Header */}
             <div className={`p-5 sm:p-6 border-b flex items-center justify-between gap-4 ${borderClass}`}>
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
                   <PencilSquareIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className={`text-xl font-bold flex items-center gap-2 ${textTitle}`}>
-                    Edit Invoice Details
-                  </h3>
+                  <h3 className={`text-lg font-black ${textTitle}`}>Edit Invoice Details</h3>
                   <p className={`text-xs ${textMuted}`}>
-                    Direct in-place update of customer, line items, taxes, notes, and status.
+                    Update customer records, line items, discounts, and billing status.
                   </p>
                 </div>
               </div>
@@ -2252,31 +2501,28 @@ export default function InvoicingClient({
                 <button
                   type="button"
                   onClick={() => setIsAiOpen(!isAiOpen)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-500 to-indigo-600 text-white hover:opacity-95 shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:opacity-95 shadow-md shadow-indigo-600/20 flex items-center gap-1.5 transition-all"
                 >
-                  <SparklesIcon className="h-3.5 w-3.5" />
-                  <span>AI Auto-Refine</span>
+                  <SparklesIcon className="h-3.5 w-3.5 text-amber-300" />
+                  <span>AI Refine</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className={`p-2 rounded-xl text-slate-400 hover:text-slate-200 transition-colors ${
-                    isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-100"
-                  }`}
+                  className={`p-2 rounded-xl text-slate-400 hover:text-slate-200 transition-colors ${isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-100"
+                    }`}
                 >
                   <XMarkIcon className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-            {/* AI Assistant Drawer inside Edit Modal */}
             {isAiOpen && (
               <div className="p-4 bg-gradient-to-br from-indigo-900/30 via-purple-900/20 to-slate-900/40 border-b border-indigo-500/30 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-indigo-400 flex items-center gap-1.5">
                     <SparklesIcon className="h-4 w-4" /> AI Document Assistant (Edit Mode)
                   </span>
-                  <span className="text-[11px] text-slate-400">Gemini 2.0 & heuristic parsing</span>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -2296,42 +2542,30 @@ export default function InvoicingClient({
                     type="button"
                     onClick={() => handleAiAutoFill("EDIT")}
                     disabled={isAiGenerating}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 flex items-center gap-1.5 transition-all shadow-md shadow-indigo-600/20"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 flex items-center gap-1.5 transition-all"
                   >
-                    {isAiGenerating ? (
-                      <>
-                        <span className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>Refining...</span>
-                      </>
-                    ) : (
-                      <>
-                        <SparklesIcon className="h-3.5 w-3.5" />
-                        <span>Refine</span>
-                      </>
-                    )}
+                    {isAiGenerating ? "Refining..." : "Apply"}
                   </button>
                 </div>
-                {aiFeedback && (
-                  <div className="text-[11px] font-semibold text-indigo-300">
-                    {aiFeedback}
-                  </div>
-                )}
+                {aiFeedback && <div className="text-[11px] font-semibold text-indigo-300">{aiFeedback}</div>}
               </div>
             )}
 
-            {/* Scrollable Form Body */}
             <form onSubmit={handleSaveEditInvoice} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
-              {/* Customer Information & Status */}
               <div>
                 <div className="flex justify-between items-center mb-3">
                   <h4 className={`text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
-                    1. Customer & Metadata
+                    1. Customer & Status
                   </h4>
                   <button
                     type="button"
                     onClick={() => {
                       setNewCustomerTarget("EDIT");
-                      setNewCustomerForm({ name: editForm.customerName || "", email: editForm.customerEmail || "", phone: editForm.customerPhone || "" });
+                      setNewCustomerForm({
+                        name: editForm.customerName || "",
+                        email: editForm.customerEmail || "",
+                        phone: editForm.customerPhone || "",
+                      });
                       setIsNewCustomerModalOpen(true);
                     }}
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] border border-emerald-500/20 transition-all"
@@ -2340,12 +2574,10 @@ export default function InvoicingClient({
                     <span>+ New Customer</span>
                   </button>
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Customer Name with Live Directory Search */}
                   <div className="sm:col-span-2 relative">
-                    <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>
-                      Customer / Client Name *
-                    </label>
+                    <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Customer / Client Name *</label>
                     <input
                       type="text"
                       required
@@ -2364,12 +2596,10 @@ export default function InvoicingClient({
                       placeholder="Search existing or type customer name..."
                     />
 
-                    {/* Edit Modal Autocomplete Dropdown */}
                     {showEditContactDropdown && (editForm.customerName.trim().length > 0 || editContactResults.length > 0) && (
                       <div
-                        className={`absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border shadow-xl ${
-                          isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
-                        }`}
+                        className={`absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border shadow-xl ${isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
+                          }`}
                       >
                         <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
                           <span>Directory Contacts</span>
@@ -2400,60 +2630,20 @@ export default function InvoicingClient({
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-xs">{c.name}</span>
                               <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
-                                  c.type === "CLIENT"
+                                className={`text-[9px] px-1.5 py-0.5 rounded font-black ${c.type === "CLIENT"
                                     ? "bg-emerald-500/10 text-emerald-500"
                                     : "bg-purple-500/10 text-purple-500"
-                                }`}
+                                  }`}
                               >
                                 {c.type}
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-400 flex gap-2 mt-0.5">
-                              {c.email && <span>{c.email}</span>}
-                              {c.phone && <span>{c.phone}</span>}
-                            </div>
                           </div>
                         ))}
-
-                        {/* Option to register new client on the fly */}
-                        {editForm.customerName.trim() &&
-                          !editContactResults.some(
-                            (c) => c.name.toLowerCase() === editForm.customerName.trim().toLowerCase()
-                          ) && (
-                            <div className="p-2 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700">
-                              <button
-                                type="button"
-                                disabled={isRegisteringContact}
-                                onClick={async () => {
-                                  const created = await handleRegisterContact(
-                                    editForm.customerName,
-                                    editForm.customerEmail,
-                                    editForm.customerPhone
-                                  );
-                                  if (created) {
-                                    setEditForm({
-                                      ...editForm,
-                                      customerName: created.name,
-                                      customerEmail: created.email || editForm.customerEmail,
-                                      customerPhone: created.phone || editForm.customerPhone,
-                                      clientId: created.id,
-                                    });
-                                    setShowEditContactDropdown(false);
-                                  }
-                                }}
-                                className="w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all"
-                              >
-                                <UserPlusIcon className="h-3.5 w-3.5" />
-                                <span>Save "{editForm.customerName}" to Clients database</span>
-                              </button>
-                            </div>
-                          )}
                       </div>
                     )}
                   </div>
 
-                  {/* Customer Email */}
                   <div>
                     <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Email Address</label>
                     <input
@@ -2461,11 +2651,9 @@ export default function InvoicingClient({
                       value={editForm.customerEmail}
                       onChange={(e) => setEditForm({ ...editForm, customerEmail: e.target.value })}
                       className={`w-full text-xs rounded-xl px-3.5 py-2.5 border ${inputBg}`}
-                      placeholder="client@example.com"
                     />
                   </div>
 
-                  {/* Customer Phone */}
                   <div>
                     <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Phone Number</label>
                     <input
@@ -2473,11 +2661,9 @@ export default function InvoicingClient({
                       value={editForm.customerPhone}
                       onChange={(e) => setEditForm({ ...editForm, customerPhone: e.target.value })}
                       className={`w-full text-xs rounded-xl px-3.5 py-2.5 border ${inputBg}`}
-                      placeholder="+254 712 345678"
                     />
                   </div>
 
-                  {/* Due Date */}
                   <div>
                     <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Due Date</label>
                     <input
@@ -2488,7 +2674,6 @@ export default function InvoicingClient({
                     />
                   </div>
 
-                  {/* Status */}
                   <div>
                     <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Status</label>
                     <select
@@ -2506,7 +2691,6 @@ export default function InvoicingClient({
                 </div>
               </div>
 
-              {/* Line Items */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h4 className={`text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
@@ -2516,10 +2700,10 @@ export default function InvoicingClient({
                     <button
                       type="button"
                       onClick={() => handleOpenProductPicker("EDIT")}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600/10 text-blue-500 hover:bg-blue-600/20 border border-blue-500/20 flex items-center gap-1.5 transition-all shadow-sm"
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600/10 text-blue-500 hover:bg-blue-600/20 border border-blue-500/20 flex items-center gap-1.5 transition-all"
                     >
                       <BuildingStorefrontIcon className="h-3.5 w-3.5" />
-                      <span>Browse Marketplace Catalog</span>
+                      <span>Browse Catalog</span>
                     </button>
                     <button
                       type="button"
@@ -2527,7 +2711,7 @@ export default function InvoicingClient({
                       className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 flex items-center gap-1 transition-all"
                     >
                       <PlusIcon className="h-3.5 w-3.5" />
-                      <span>Add Item</span>
+                      <span>Add Row</span>
                     </button>
                   </div>
                 </div>
@@ -2543,12 +2727,10 @@ export default function InvoicingClient({
                     return (
                       <div
                         key={idx}
-                        className={`p-3 rounded-2xl border transition-all ${
-                          isDarkMode ? "bg-slate-800/40 border-slate-700/60" : "bg-slate-50 border-slate-200"
-                        }`}
+                        className={`p-3 rounded-2xl border transition-all ${isDarkMode ? "bg-slate-800/40 border-slate-700/60" : "bg-slate-50 border-slate-200"
+                          }`}
                       >
                         <div className="grid grid-cols-12 gap-2.5 items-center">
-                          {/* Description + Catalog Button */}
                           <div className="col-span-12 sm:col-span-4">
                             <div className="flex justify-between items-center mb-1">
                               <label className={`block text-[10px] font-bold ${textMuted}`}>Description</label>
@@ -2556,7 +2738,6 @@ export default function InvoicingClient({
                                 type="button"
                                 onClick={() => handleOpenProductPicker("EDIT", idx)}
                                 className="text-[10px] font-bold text-blue-500 hover:text-blue-400 flex items-center gap-1 hover:underline"
-                                title="Select a product from your catalog for this line"
                               >
                                 <BuildingStorefrontIcon className="h-3 w-3" />
                                 <span>Catalog</span>
@@ -2568,11 +2749,9 @@ export default function InvoicingClient({
                               value={item.description}
                               onChange={(e) => handleEditItemChange(idx, "description", e.target.value)}
                               className={`w-full text-xs rounded-xl px-3 py-2 border ${inputBg}`}
-                              placeholder="Product or service name"
                             />
                           </div>
 
-                          {/* Quantity */}
                           <div className="col-span-4 sm:col-span-2">
                             <label className={`block text-[10px] font-bold mb-1 ${textMuted}`}>Qty</label>
                             <input
@@ -2582,11 +2761,10 @@ export default function InvoicingClient({
                               required
                               value={item.quantity}
                               onChange={(e) => handleEditItemChange(idx, "quantity", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-3 py-2 border ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-3 py-2 border text-center font-bold tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Unit Price */}
                           <div className="col-span-4 sm:col-span-2">
                             <label className={`block text-[10px] font-bold mb-1 ${textMuted}`}>Price ({currency})</label>
                             <input
@@ -2596,11 +2774,10 @@ export default function InvoicingClient({
                               required
                               value={item.unitPrice}
                               onChange={(e) => handleEditItemChange(idx, "unitPrice", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-3 py-2 border ${inputBg}`}
+                              className={`w-full text-xs rounded-xl px-3 py-2 border font-bold tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Tax % */}
                           <div className="col-span-4 sm:col-span-1">
                             <label className={`block text-[10px] font-bold mb-1 ${textMuted}`}>Tax%</label>
                             <input
@@ -2610,36 +2787,34 @@ export default function InvoicingClient({
                               step="any"
                               value={item.taxRate}
                               onChange={(e) => handleEditItemChange(idx, "taxRate", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-2 py-2 border ${inputBg} text-center`}
+                              className={`w-full text-xs rounded-xl px-2 py-2 border text-center tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Discount % */}
                           <div className="col-span-4 sm:col-span-1">
-                            <label className={`block text-[10px] font-bold mb-1 text-emerald-600 dark:text-emerald-400`}>Disc%</label>
+                            <label className="block text-[10px] font-bold mb-1 text-emerald-600 dark:text-emerald-400">
+                              Disc%
+                            </label>
                             <input
                               type="number"
                               min="0"
                               max="100"
                               step="any"
-                              placeholder="0"
                               value={item.discount}
                               onChange={(e) => handleEditItemChange(idx, "discount", Number(e.target.value))}
-                              className={`w-full text-xs rounded-xl px-2 py-2 border font-bold text-emerald-600 dark:text-emerald-400 ${inputBg} text-center`}
+                              className={`w-full text-xs rounded-xl px-2 py-2 border font-bold text-emerald-600 dark:text-emerald-400 text-center tabular-nums ${inputBg}`}
                             />
                           </div>
 
-                          {/* Row Total & Delete */}
                           <div className="col-span-8 sm:col-span-2 flex items-center justify-end gap-2 pt-3 sm:pt-0">
                             <div className="text-right">
-                              <span className={`text-xs font-black block ${textTitle}`} title={lineTotal.toFixed(2)}>
-                                {currency} {lineTotal.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                              <span className={`text-xs font-black tabular-nums block ${textTitle}`}>
+                                {currency}{" "}
+                                {lineTotal.toLocaleString(undefined, {
+                                  minimumFractionDigits: 1,
+                                  maximumFractionDigits: 1,
+                                })}
                               </span>
-                              {disc > 0 && (
-                                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold block">
-                                  save -{currency} {disc.toLocaleString(undefined, { maximumFractionDigits: 1 })}
-                                </span>
-                              )}
                             </div>
                             {editForm.items.length > 1 && (
                               <button
@@ -2658,7 +2833,6 @@ export default function InvoicingClient({
                 </div>
               </div>
 
-              {/* Terms & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Terms & Conditions</label>
@@ -2667,77 +2841,65 @@ export default function InvoicingClient({
                     value={editForm.terms}
                     onChange={(e) => setEditForm({ ...editForm, terms: e.target.value })}
                     className={`w-full text-xs rounded-xl p-3 border ${inputBg}`}
-                    placeholder="Payment terms, bank details, warranties..."
                   />
                 </div>
                 <div>
-                  <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Internal Notes / Memo</label>
+                  <label className={`block text-xs font-bold mb-1.5 ${textSubtle}`}>Internal Notes</label>
                   <textarea
                     rows={2}
                     value={editForm.notes}
                     onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
                     className={`w-full text-xs rounded-xl p-3 border ${inputBg}`}
-                    placeholder="Notes visible to company staff..."
                   />
                 </div>
               </div>
 
-              {/* Totals Summary */}
               <div
-                className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 ${
-                  isDarkMode ? "bg-slate-800/30 border-slate-700/60" : "bg-slate-50 border-slate-200"
-                }`}
+                className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 ${isDarkMode ? "bg-slate-800/30 border-slate-700/60" : "bg-slate-50 border-slate-200"
+                  }`}
               >
-                <div className={`text-xs ${textMuted}`}>
-                  Amounts recalculate in real-time as items, quantities, or discounts are modified.
-                </div>
+                <div className={`text-xs ${textMuted}`}>Real-time recalculation enabled</div>
                 <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-right">
                   <div>
-                    <div className={`text-[10px] font-bold ${textMuted}`}>Gross Subtotal</div>
-                    <div className={`text-xs font-bold ${textSubtle}`}>
-                      {currency} {computedEditTotals.gross.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                  </div>
-                  {computedEditTotals.discount > 0 && (
-                    <div>
-                      <div className="text-[10px] font-bold text-emerald-500">Total Discounts</div>
-                      <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                        - {currency} {computedEditTotals.discount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </div>
-                    </div>
-                  )}
-                  <div>
                     <div className={`text-[10px] font-bold ${textMuted}`}>Net Subtotal</div>
-                    <div className={`text-xs font-bold ${textSubtle}`}>
-                      {currency} {computedEditTotals.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <div className={`text-xs font-bold tabular-nums ${textSubtle}`}>
+                      {currency}{" "}
+                      {computedEditTotals.subtotal.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                   </div>
                   <div>
                     <div className={`text-[10px] font-bold ${textMuted}`}>Tax</div>
-                    <div className={`text-xs font-bold ${textSubtle}`}>
-                      {currency} {computedEditTotals.tax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <div className={`text-xs font-bold tabular-nums ${textSubtle}`}>
+                      {currency}{" "}
+                      {computedEditTotals.tax.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                   </div>
                   <div className="pl-4 border-l border-slate-700/40">
                     <div className="text-[10px] font-extrabold text-blue-500 uppercase tracking-wider">Total</div>
-                    <div className={`text-lg font-black ${textTitle}`}>
-                      {currency} {computedEditTotals.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <div className={`text-lg font-black tabular-nums ${textTitle}`}>
+                      {currency}{" "}
+                      {computedEditTotals.total.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Footer Actions */}
               <div className={`flex justify-end gap-3 pt-4 border-t ${borderClass}`}>
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
                   disabled={isSubmittingEdit}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                    isDarkMode
-                      ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
                 >
                   Cancel
                 </button>
@@ -2746,17 +2908,8 @@ export default function InvoicingClient({
                   disabled={isSubmittingEdit}
                   className="px-6 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
-                  {isSubmittingEdit ? (
-                    <>
-                      <span className="h-3.5 w-3.5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
-                      <span>Saving Changes...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircleIcon className="h-4 w-4" />
-                      <span>Save Invoice Updates</span>
-                    </>
-                  )}
+                  <CheckCircleIcon className="h-4 w-4" />
+                  <span>{isSubmittingEdit ? "Saving..." : "Save Changes"}</span>
                 </button>
               </div>
             </form>
@@ -2765,43 +2918,36 @@ export default function InvoicingClient({
       )}
 
       {/* ========================================================================= */}
-      {/* 6. PRODUCT CATALOG & MARKETPLACE SELECTOR MODAL                         */}
+      {/* 6. PRODUCT CATALOG & MARKETPLACE SELECTOR MODAL                           */}
       {/* ========================================================================= */}
       {isProductPickerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto">
           <div
             className={`w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden my-auto transition-all ${modalBg}`}
           >
-            {/* Header */}
             <div className={`p-5 border-b flex items-center justify-between gap-4 ${borderClass}`}>
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500">
                   <BuildingStorefrontIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className={`text-lg font-bold flex items-center gap-2 ${textTitle}`}>
-                    Marketplace & Catalog Products
-                  </h3>
-                  <p className={`text-xs ${textMuted}`}>
-                    Select an item to auto-populate description, unit price, and default discount.
-                  </p>
+                  <h3 className={`text-lg font-black ${textTitle}`}>Catalog & Inventory</h3>
+                  <p className={`text-xs ${textMuted}`}>Click any product to auto-fill price and discount.</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsProductPickerOpen(false)}
-                className={`p-2 rounded-xl text-slate-400 hover:text-slate-200 transition-colors ${
-                  isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-100"
-                }`}
+                className={`p-2 rounded-xl text-slate-400 hover:text-slate-200 transition-colors ${isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-100"
+                  }`}
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Search & Filter Bar */}
-            <div className={`p-4 border-b space-y-3 ${borderClass} ${isDarkMode ? "bg-slate-900/50" : "bg-slate-50/70"}`}>
+            <div className={`p-4 border-b ${borderClass} ${isDarkMode ? "bg-slate-900/50" : "bg-slate-50/70"}`}>
               <div className="relative">
-                <MagnifyingGlassIcon className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+                <MagnifyingGlassIcon className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
                 <input
                   type="text"
                   value={productSearch}
@@ -2809,40 +2955,22 @@ export default function InvoicingClient({
                     setProductSearch(e.target.value);
                     fetchProductsCatalog(e.target.value);
                   }}
-                  placeholder="Search catalog products by name, SKU, or description..."
-                  className={`w-full pl-9 pr-4 py-2.5 rounded-xl border text-xs font-medium ${inputBg} focus:outline-none`}
+                  placeholder="Search catalog by product name or SKU..."
+                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs font-medium ${inputBg} focus:outline-none`}
                 />
-                {productSearch && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProductSearch("");
-                      fetchProductsCatalog("");
-                    }}
-                    className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-200"
-                  >
-                    Clear
-                  </button>
-                )}
               </div>
             </div>
 
-            {/* Products List Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
               {isLoadingProducts ? (
                 <div className="py-16 text-center">
                   <ArrowPathIcon className="h-8 w-8 animate-spin mx-auto mb-2 text-blue-500" />
-                  <p className={`text-xs font-semibold ${textMuted}`}>Querying marketplace products catalog...</p>
+                  <p className={`text-xs font-semibold ${textMuted}`}>Loading catalog...</p>
                 </div>
               ) : productsList.length === 0 ? (
                 <div className="py-16 text-center">
                   <ShoppingBagIcon className="h-10 w-10 mx-auto mb-2 text-slate-400 opacity-40" />
                   <p className="font-bold text-sm">No Products Found</p>
-                  <p className={`text-xs mt-1 ${textMuted}`}>
-                    {productSearch
-                      ? `No products matching "${productSearch}". Try another keyword.`
-                      : "No products currently available in this company inventory."}
-                  </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2854,9 +2982,11 @@ export default function InvoicingClient({
                     return (
                       <div
                         key={prod.id}
-                        className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between hover:border-blue-500/50 ${
-                          isDarkMode ? "bg-slate-900/60 border-slate-800 hover:bg-slate-800/50" : "bg-white border-slate-200 hover:bg-slate-50"
-                        }`}
+                        onClick={() => handleSelectProduct(prod)}
+                        className={`cursor-pointer p-3.5 rounded-2xl border transition-all flex flex-col justify-between hover:border-blue-500/60 ${isDarkMode
+                            ? "bg-slate-900/60 border-slate-800 hover:bg-slate-800/70"
+                            : "bg-white border-slate-200 hover:bg-blue-50/30"
+                          }`}
                       >
                         <div className="flex items-start gap-3">
                           <div className="h-12 w-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex-shrink-0 overflow-hidden flex items-center justify-center border border-slate-200 dark:border-slate-700">
@@ -2867,45 +2997,29 @@ export default function InvoicingClient({
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <h5 className={`font-bold text-xs truncate ${textTitle}`}>{prod.name}</h5>
-                              {prod.sku && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-                                  {prod.sku}
-                                </span>
-                              )}
-                            </div>
-                            {prod.category?.name && (
-                              <span className="text-[10px] text-blue-500 font-semibold block mt-0.5">
-                                {prod.category.name}
+                            <h5 className={`font-bold text-xs truncate ${textTitle}`}>{prod.name}</h5>
+                            {prod.sku && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                                {prod.sku}
                               </span>
-                            )}
-                            {prod.description && (
-                              <p className={`text-[11px] line-clamp-1 mt-0.5 ${textMuted}`}>{prod.description}</p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-                          <div>
-                            <div className="flex items-baseline gap-1.5">
-                              <span className={`font-extrabold text-sm ${textTitle}`}>
-                                {currency} {price.toLocaleString()}
+                        <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className={`font-extrabold text-sm tabular-nums ${textTitle}`}>
+                              {currency} {price.toLocaleString()}
+                            </span>
+                            {disc > 0 && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-bold">
+                                {disc}% OFF
                               </span>
-                              {disc > 0 && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold">
-                                  {disc}% OFF
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectProduct(prod)}
-                            className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1"
-                          >
-                            <span>Select Item</span>
-                          </button>
+                          <span className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold text-[11px]">
+                            Select
+                          </span>
                         </div>
                       </div>
                     );
@@ -2913,38 +3027,20 @@ export default function InvoicingClient({
                 </div>
               )}
             </div>
-
-            {/* Footer */}
-            <div className={`p-4 border-t flex justify-end ${borderClass}`}>
-              <button
-                type="button"
-                onClick={() => setIsProductPickerOpen(false)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold ${
-                  isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                Close
-              </button>
-            </div>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* 7. QUICK REGISTER NEW CUSTOMER MODAL                                     */}
+      {/* 7. QUICK REGISTER NEW CUSTOMER MODAL                                      */}
       {/* ========================================================================= */}
       {isNewCustomerModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto animate-fadeIn">
-          <div
-            className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden my-auto transition-all p-6 space-y-4 ${modalBg}`}
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md">
+          <div className={`w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-4 ${modalBg}`}>
             <div className={`flex justify-between items-start border-b pb-3 ${borderClass}`}>
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500">Directory</span>
-                <h3 className={`text-base font-bold ${textTitle}`}>Add New Customer / Client</h3>
-                <p className={`text-xs mt-0.5 ${textMuted}`}>
-                  Creates an authoritative record in your tenant database and selects them.
-                </p>
+                <h3 className={`text-base font-black ${textTitle}`}>Add New Customer</h3>
               </div>
               <button
                 type="button"
@@ -2961,7 +3057,7 @@ export default function InvoicingClient({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. John Doe or Acme Corporation"
+                  placeholder="e.g. John Doe or Acme Ltd"
                   value={newCustomerForm.name}
                   onChange={(e) => setNewCustomerForm({ ...newCustomerForm, name: e.target.value })}
                   className={`w-full p-2.5 rounded-xl border font-medium ${inputBg}`}
@@ -2969,7 +3065,7 @@ export default function InvoicingClient({
               </div>
 
               <div>
-                <label className={`block font-bold mb-1 ${textSubtle}`}>Email Address (Optional)</label>
+                <label className={`block font-bold mb-1 ${textSubtle}`}>Email Address</label>
                 <input
                   type="email"
                   placeholder="accounts@acme.com"
@@ -2980,7 +3076,7 @@ export default function InvoicingClient({
               </div>
 
               <div>
-                <label className={`block font-bold mb-1 ${textSubtle}`}>Phone Number (Optional)</label>
+                <label className={`block font-bold mb-1 ${textSubtle}`}>Phone Number</label>
                 <input
                   type="tel"
                   placeholder="+254 712 345678"
@@ -2994,28 +3090,18 @@ export default function InvoicingClient({
                 <button
                   type="button"
                   onClick={() => setIsNewCustomerModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
-                    isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all ${isDarkMode ? "bg-slate-800 text-slate-300 hover:bg-slate-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingNewCustomer}
-                  className="px-5 py-2 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {isSubmittingNewCustomer ? (
-                    <>
-                      <span className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlusIcon className="h-4 w-4" />
-                      <span>Save & Select Customer</span>
-                    </>
-                  )}
+                  <UserPlusIcon className="h-4 w-4" />
+                  <span>{isSubmittingNewCustomer ? "Saving..." : "Save & Select"}</span>
                 </button>
               </div>
             </form>
@@ -3036,7 +3122,6 @@ export default function InvoicingClient({
           initialDocumentData={previewInvoice}
         />
       )}
-
     </div>
   );
 }

@@ -1,22 +1,26 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { toast } from "react-hot-toast";
 import {
-  XMarkIcon as HiXMark,
-  BoltIcon as HiBolt,
-  ClipboardDocumentIcon as HiClipboardDocument,
-  ShareIcon as HiShare,
-  CheckIcon as HiCheck,
-  LockClosedIcon as HiLockClosed,
-  SparklesIcon as HiSparkles,
-  CalendarIcon as HiCalendar,
-  ArrowPathIcon as HiArrowPath,
-  ChevronUpDownIcon as HiChevronUpDown,
-  MagnifyingGlassIcon as HiMagnifyingGlass,
-  ChatBubbleLeftRightIcon as FaWhatsapp,
+  XMarkIcon,
+  BoltIcon,
+  ClipboardDocumentIcon,
+  ShareIcon,
+  CheckIcon,
+  LockClosedIcon,
+  AdjustmentsHorizontalIcon,
+  ShoppingBagIcon,
+  ArrowPathIcon,
+  ChevronUpDownIcon,
+  MagnifyingGlassIcon,
+  ChatBubbleLeftRightIcon,
+  ShieldCheckIcon,
+  ClockIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
+import { CheckCircleIcon } from "@heroicons/react/24/solid";
 
 interface DirectPayLinkModalProps {
   isOpen: boolean;
@@ -35,18 +39,54 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
   companyId,
   onLinkCreated,
 }) => {
-  const [selectedProduct, setSelectedProduct] = useState<any>(initialProduct || products[0] || null);
+  const [selectedProduct, setSelectedProduct] = useState<any>(
+    initialProduct || products[0] || null
+  );
   const [productSearch, setProductSearch] = useState<string>("");
   const [isSelectingProduct, setIsSelectingProduct] = useState<boolean>(false);
 
-  // Sync when initialProduct or products list changes
-  React.useEffect(() => {
+  const [checkoutType, setCheckoutType] = useState<
+    "BUY_VARIANT" | "CHOOSE_VARIANT" | "FIXED_CONFIGURATION"
+  >("BUY_VARIANT");
+  const [defaultQuantity, setDefaultQuantity] = useState<number>(1);
+  const [expiryOption, setExpiryOption] = useState<
+    "NEVER" | "7_DAYS" | "30_DAYS"
+  >("NEVER");
+  const [maxUsesOption, setMaxUsesOption] = useState<
+    "UNLIMITED" | "ONE_TIME" | "CUSTOM"
+  >("UNLIMITED");
+  const [customMaxUses, setCustomMaxUses] = useState<number>(10);
+  const [customFixedPrice, setCustomFixedPrice] = useState<string>("");
+  const [selectedVariants, setSelectedVariants] = useState<
+    Record<string, string>
+  >({});
+
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [generatedResult, setGeneratedResult] = useState<{
+    link: any;
+    payUrl: string;
+    whatsAppUrl: string;
+    shareText: string;
+  } | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
+
+  // Sync product when props change
+  useEffect(() => {
     if (initialProduct) {
       setSelectedProduct(initialProduct);
-    } else if (products.length > 0) {
+    } else if (products.length > 0 && !selectedProduct) {
       setSelectedProduct(products[0]);
     }
-  }, [initialProduct]);
+  }, [initialProduct, products]);
+
+  // Escape key handler
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   const product = selectedProduct || initialProduct || products[0];
 
@@ -60,26 +100,7 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
     );
   }, [products, productSearch]);
 
-  const [checkoutType, setCheckoutType] = useState<
-    "BUY_VARIANT" | "CHOOSE_VARIANT" | "FIXED_CONFIGURATION"
-  >("BUY_VARIANT");
-  const [defaultQuantity, setDefaultQuantity] = useState<number>(1);
-  const [expiryOption, setExpiryOption] = useState<"NEVER" | "7_DAYS" | "30_DAYS">("NEVER");
-  const [maxUsesOption, setMaxUsesOption] = useState<"UNLIMITED" | "ONE_TIME" | "CUSTOM">("UNLIMITED");
-  const [customMaxUses, setCustomMaxUses] = useState<number>(10);
-  const [customFixedPrice, setCustomFixedPrice] = useState<string>("");
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
-
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [generatedResult, setGeneratedResult] = useState<{
-    link: any;
-    payUrl: string;
-    whatsAppUrl: string;
-    shareText: string;
-  } | null>(null);
-  const [copied, setCopied] = useState<boolean>(false);
-
-  // Parse grouped variants from product
+  // Parse grouped variants cleanly without side effects
   const groupedVariants = useMemo(() => {
     if (!product?.option) return {};
     let options: any[] = [];
@@ -93,24 +114,60 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
       options = product.option;
     }
 
-    const grouped = options.reduce((acc: Record<string, any[]>, item: any) => {
+    return options.reduce((acc: Record<string, any[]>, item: any) => {
       if (!item.category) return acc;
       if (!acc[item.category]) acc[item.category] = [];
       acc[item.category].push(item);
       return acc;
     }, {});
+  }, [product?.option]);
 
-    // Pre-populate default selection
-    if (Object.keys(selectedVariants).length === 0 && Object.keys(grouped).length > 0) {
+  // Pre-populate default variants safely in useEffect
+  useEffect(() => {
+    const categories = Object.keys(groupedVariants);
+    if (categories.length > 0 && Object.keys(selectedVariants).length === 0) {
       const initial: Record<string, string> = {};
-      Object.entries(grouped).forEach(([cat, items]: [string, any]) => {
-        if (items.length > 0) initial[cat] = items[0].name;
+      categories.forEach((cat) => {
+        if (groupedVariants[cat]?.length > 0) {
+          initial[cat] = groupedVariants[cat][0].name;
+        }
       });
       setSelectedVariants(initial);
     }
+  }, [groupedVariants, selectedVariants]);
 
-    return grouped;
-  }, [product?.option, selectedVariants]);
+  // Real-time calculated total
+  const pricingSummary = useMemo(() => {
+    const base = Number(product?.sellingPrice || product?.price || 0);
+    let variantAddon = 0;
+
+    if (checkoutType !== "CHOOSE_VARIANT") {
+      Object.entries(selectedVariants).forEach(([cat, valName]) => {
+        const match = groupedVariants[cat]?.find(
+          (item: any) => item.name === valName
+        );
+        if (match?.extraPrice) {
+          variantAddon += Number(match.extraPrice);
+        }
+      });
+    }
+
+    const unitTotal = base + variantAddon;
+    const computedTotal = unitTotal * defaultQuantity;
+    const finalTotal =
+      checkoutType === "FIXED_CONFIGURATION" && customFixedPrice !== ""
+        ? Number(customFixedPrice)
+        : computedTotal;
+
+    return { base, variantAddon, unitTotal, computedTotal, finalTotal };
+  }, [
+    product,
+    checkoutType,
+    selectedVariants,
+    groupedVariants,
+    defaultQuantity,
+    customFixedPrice,
+  ]);
 
   if (!isOpen || !product) return null;
 
@@ -119,7 +176,6 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Calculate Expiry Date
       let expiresAt: string | null = null;
       const now = new Date();
       if (expiryOption === "7_DAYS") {
@@ -143,7 +199,9 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
         marketplaceListingId: product._id || product.id,
         name: `Pay Link: ${product.name} (${defaultQuantity}x)`,
         title: product.name,
-        image: product.image || (Array.isArray(product.images) ? product.images[0] : null),
+        image:
+          product.image ||
+          (Array.isArray(product.images) ? product.images[0] : null),
         basePrice: Number(product.sellingPrice || product.price || 0),
         currency: "KES",
         variantConfig:
@@ -152,7 +210,10 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
         allowQuantityChange: checkoutType === "CHOOSE_VARIANT",
         allowVariantChange: checkoutType === "CHOOSE_VARIANT",
         checkoutType,
-        fixedPrice: customFixedPrice ? Number(customFixedPrice) : null,
+        fixedPrice:
+          checkoutType === "FIXED_CONFIGURATION" && customFixedPrice
+            ? Number(customFixedPrice)
+            : null,
         expiresAt,
         maxUses,
         source: "DIRECT_PAY_LINK",
@@ -171,7 +232,7 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
 
       setGeneratedResult(data);
       if (onLinkCreated) onLinkCreated(data.link);
-      toast.success("Direct Pay Link created successfully!");
+      toast.success("Direct Pay Link ready!");
     } catch (err: any) {
       console.error("[CreatePayLink Error]", err);
       toast.error(err.message || "Could not generate link.");
@@ -184,8 +245,27 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
     if (generatedResult?.payUrl) {
       navigator.clipboard.writeText(generatedResult.payUrl);
       setCopied(true);
-      toast.success("Link copied to clipboard!");
+      toast.success("Link copied to clipboard");
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!generatedResult?.payUrl) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: product.name,
+          text:
+            generatedResult.shareText ||
+            `Pay securely for ${product.name} (KES ${pricingSummary.finalTotal.toLocaleString()})`,
+          url: generatedResult.payUrl,
+        });
+      } catch {
+        // User cancelled share sheet
+      }
+    } else {
+      handleCopy();
     }
   };
 
@@ -194,178 +274,305 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
     setCopied(false);
   };
 
+  const checkoutModes = [
+    {
+      id: "BUY_VARIANT" as const,
+      icon: BoltIcon,
+      title: "Preselected Variant",
+      badge: "Fastest",
+      desc: "Opens checkout with your chosen options ready to pay.",
+    },
+    {
+      id: "CHOOSE_VARIANT" as const,
+      icon: AdjustmentsHorizontalIcon,
+      title: "Customer Chooses",
+      badge: "Flexible",
+      desc: "Buyer selects their size, color, or quantity before paying.",
+    },
+    {
+      id: "FIXED_CONFIGURATION" as const,
+      icon: LockClosedIcon,
+      title: "Locked Bundle / Quote",
+      badge: "Strict",
+      desc: "Locks quantity, variants, and optional custom deal price.",
+    },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-slate-100 flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-800 bg-slate-950/40">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-              <HiBolt className="w-6 h-6" />
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-zinc-950/60 dark:bg-black/75 backdrop-blur-xs transition-opacity"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative w-full max-w-xl bg-white dark:bg-zinc-950 border-t sm:border border-zinc-200 dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-zinc-900 dark:text-zinc-100 flex flex-col max-h-[92dvh] sm:max-h-[88vh]">
+        {/* Mobile Sheet Grabber */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-white dark:bg-zinc-950">
+          <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+        </div>
+
+        {/* Sticky Header */}
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200 dark:border-emerald-500/20 shrink-0">
+              <BoltIcon className="w-5 h-5 stroke-[2.2]" />
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Create Direct Pay Link</h2>
-              <p className="text-xs text-slate-400">
-                Shareable 1-tap checkout for <strong className="text-slate-200">{product.name}</strong>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white truncate">
+                  Direct Pay Link
+                </h2>
+                <span className="hidden xs:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  1-Tap Checkout
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                Instant M-Pesa & Card payment link
               </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+            aria-label="Close modal"
+            className="p-2 text-zinc-400 hover:text-zinc-700 dark:hover:text-white rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition shrink-0"
           >
-            <HiXMark className="w-6 h-6" />
+            <XMarkIcon className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-6">
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
           {generatedResult ? (
-            /* Result Screen */
-            <div className="space-y-6 text-center py-4">
-              <div className="w-16 h-16 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-500/5">
-                <HiCheck className="w-8 h-8" />
-              </div>
-
-              <div>
-                <h3 className="text-xl font-bold text-white mb-1">
-                  Your Pay Link is Ready!
+            /* ================= SUCCESS / SHARE VIEW ================= */
+            <div className="space-y-6 py-2">
+              <div className="text-center space-y-2">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircleIcon className="w-8 h-8" />
+                </div>
+                <h3 className="text-xl font-bold text-zinc-900 dark:text-white">
+                  Pay Link Ready to Share
                 </h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  Send this link to your customer. They will land directly on checkout with the product and options pre-filled.
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+                  Anyone with this link lands straight on checkout with{" "}
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {product.name}
+                  </span>{" "}
+                  configured and ready.
                 </p>
               </div>
 
-              {/* Link Input Box */}
-              <div className="flex items-center space-x-2 bg-slate-950 border border-slate-800 p-2.5 rounded-2xl">
-                <input
-                  type="text"
-                  readOnly
-                  value={generatedResult.payUrl}
-                  className="bg-transparent text-xs text-slate-200 font-mono w-full px-2 outline-none select-all"
-                />
+              {/* Receipt Summary Card */}
+              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative w-11 h-11 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 overflow-hidden shrink-0">
+                    {product.image ? (
+                      <Image
+                        src={product.image}
+                        alt={product.name || "Product"}
+                        fill
+                        className="object-cover"
+                        sizes="44px"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-zinc-400">
+                        <ShoppingBagIcon className="w-5 h-5" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                      {product.name}
+                    </p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                      {defaultQuantity} {defaultQuantity === 1 ? "item" : "items"}
+                      {checkoutType !== "CHOOSE_VARIANT" &&
+                      Object.keys(selectedVariants).length > 0
+                        ? ` • ${Object.values(selectedVariants).join(", ")}`
+                        : " • Buyer picks options"}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                    Total
+                  </span>
+                  <span className="text-sm font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+                    KES {pricingSummary.finalTotal.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              {/* Copyable URL Field */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Checkout URL
+                </label>
+                <div className="flex items-center gap-2 p-2 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus-within:border-emerald-500 transition">
+                  <input
+                    type="text"
+                    readOnly
+                    value={generatedResult.payUrl}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    className="bg-transparent text-xs text-zinc-800 dark:text-zinc-200 font-mono w-full px-2 outline-none select-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition shrink-0 ${
+                      copied
+                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-950"
+                        : "bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950"
+                    }`}
+                  >
+                    {copied ? (
+                      <>
+                        <CheckIcon className="w-4 h-4 stroke-[2.5]" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardDocumentIcon className="w-4 h-4" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Primary Share Actions */}
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                <a
+                  href={generatedResult.whatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sm:col-span-3 flex items-center justify-center gap-2 py-3.5 px-4 bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] text-zinc-950 font-extrabold text-sm rounded-xl transition"
+                >
+                  <ChatBubbleLeftRightIcon className="w-5 h-5 stroke-[2.2]" />
+                  <span>Send via WhatsApp</span>
+                </a>
                 <button
                   type="button"
-                  onClick={handleCopy}
-                  className="flex items-center space-x-1.5 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl transition shadow-md shadow-emerald-500/20"
+                  onClick={handleNativeShare}
+                  className="sm:col-span-2 flex items-center justify-center gap-2 py-3.5 px-4 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white font-bold text-sm rounded-xl transition"
                 >
-                  <HiClipboardDocument className="w-4 h-4" />
-                  <span>{copied ? "Copied!" : "Copy"}</span>
+                  <ShareIcon className="w-4 h-4" />
+                  <span>More Options</span>
                 </button>
               </div>
 
-              {/* Instant WhatsApp Share */}
-              <a
-                href={generatedResult.whatsAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center space-x-2.5 py-3.5 bg-[#25D366] hover:bg-[#20ba5a] text-slate-950 font-extrabold text-sm rounded-xl transition shadow-lg shadow-[#25D366]/20"
-              >
-                <FaWhatsapp className="w-5 h-5" />
-                <span>Share Instantly on WhatsApp</span>
-              </a>
-
-              <div className="pt-2 flex justify-center space-x-4">
+              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-900 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-xs text-slate-400 hover:text-white underline transition"
+                  className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition"
                 >
-                  Generate another configuration
+                  ← Configure another link
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                >
+                  Done
                 </button>
               </div>
             </div>
           ) : (
-            /* Creation Form */
-            <form onSubmit={handleCreateLink} className="space-y-6">
-              {/* Product Selection Section */}
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+            /* ================= CONFIGURATION FORM ================= */
+            <form id="direct-pay-form" onSubmit={handleCreateLink} className="space-y-6">
+              {/* 1. Target Product Selector */}
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                    Target Product
-                  </label>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Selected Product
+                  </span>
                   {products.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setIsSelectingProduct(!isSelectingProduct)}
-                      className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold flex items-center space-x-1 transition"
+                      className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 flex items-center gap-1 transition"
                     >
-                      <span>{isSelectingProduct ? "Close Selection" : "Change Product"}</span>
-                      <HiChevronUpDown className="w-4 h-4" />
+                      <span>{isSelectingProduct ? "Done" : "Switch Product"}</span>
+                      <ChevronUpDownIcon className="w-4 h-4" />
                     </button>
                   )}
                 </div>
 
-                {/* Selected Product Card */}
-                {product && (
-                  <div className="flex items-center space-x-3 bg-slate-900 border border-slate-800/80 p-3 rounded-xl">
-                    <div className="relative w-12 h-12 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden shrink-0">
-                      {product.image ? (
-                        <Image
-                          src={product.image}
-                          alt={product.name || "Product"}
-                          fill
-                          className="object-cover"
-                          sizes="48px"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs font-bold">
-                          IMG
-                        </div>
+                {/* Product Card */}
+                <div className="flex items-center gap-3 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-2.5 rounded-xl">
+                  <div className="relative w-12 h-12 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shrink-0">
+                    {product.image ? (
+                      <Image
+                        src={product.image}
+                        alt={product.name || "Product"}
+                        fill
+                        className="object-cover"
+                        sizes="48px"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-zinc-400">
+                        <ShoppingBagIcon className="w-5 h-5" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-zinc-900 dark:text-white text-sm truncate">
+                      {product.name}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                        KES{" "}
+                        {Number(
+                          product.sellingPrice || product.price || 0
+                        ).toLocaleString()}
+                      </span>
+                      {product.companyName && (
+                        <span className="text-[10px] font-medium bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 truncate">
+                          {product.companyName}
+                        </span>
                       )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-bold text-white text-sm truncate">
-                        {product.name}
-                      </div>
-                      <div className="flex items-center space-x-2 text-xs text-slate-400 mt-0.5">
-                        <span className="font-mono text-emerald-400 font-bold">
-                          KES {Number(product.sellingPrice || product.price || 0).toLocaleString()}
-                        </span>
-                        {product.companyName && (
-                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700 truncate">
-                            {product.companyName}
-                          </span>
-                        )}
-                      </div>
-                    </div>
                   </div>
-                )}
+                </div>
 
-                {/* Dropdown Product Picker */}
+                {/* Expandable Product Picker */}
                 {isSelectingProduct && products.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                  <div className="space-y-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
                     <div className="relative">
-                      <HiMagnifyingGlass className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+                      <MagnifyingGlassIcon className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
                       <input
                         type="text"
-                        placeholder="Search product from catalog..."
+                        placeholder="Search catalog by name..."
                         value={productSearch}
                         onChange={(e) => setProductSearch(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500"
+                        className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 outline-none focus:border-emerald-500 transition"
                         autoFocus
                       />
                     </div>
 
-                    <div className="max-h-52 overflow-y-auto space-y-1.5 divide-y divide-slate-800/40 pr-1">
+                    <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
                       {filteredProducts.map((p: any) => {
-                        const isSelected = (p.id || p._id) === (product?.id || product?._id);
+                        const isSelected =
+                          (p.id || p._id) === (product?.id || product?._id);
                         return (
-                          <div
+                          <button
                             key={p.id || p._id}
+                            type="button"
                             onClick={() => {
                               setSelectedProduct(p);
                               setSelectedVariants({});
                               setCustomFixedPrice("");
                               setIsSelectingProduct(false);
                             }}
-                            className={`flex items-center space-x-3 p-2.5 rounded-xl cursor-pointer transition ${
+                            className={`w-full text-left flex items-center gap-3 p-2 rounded-xl border transition ${
                               isSelected
-                                ? "bg-emerald-500/15 border border-emerald-500/40"
-                                : "hover:bg-slate-900 border border-transparent"
+                                ? "bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500/40"
+                                : "bg-transparent border-transparent hover:bg-white dark:hover:bg-zinc-950"
                             }`}
                           >
-                            <div className="relative w-9 h-9 rounded-lg bg-slate-950 overflow-hidden shrink-0 border border-slate-800">
+                            <div className="relative w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 overflow-hidden shrink-0 border border-zinc-200 dark:border-zinc-800">
                               {p.image ? (
                                 <Image
                                   src={p.image}
@@ -375,259 +582,340 @@ export const DirectPayLinkModal: React.FC<DirectPayLinkModalProps> = ({
                                   sizes="36px"
                                 />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center text-slate-600 text-[10px]">
+                                <div className="w-full h-full flex items-center justify-center text-zinc-400 text-[10px]">
                                   IMG
                                 </div>
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-xs font-bold text-white truncate">
+                              <div className="text-xs font-bold text-zinc-900 dark:text-white truncate">
                                 {p.name}
                               </div>
-                              <div className="flex items-center space-x-2 text-[11px] text-slate-400">
-                                <span className="font-mono text-emerald-400 font-semibold">
-                                  KES {Number(p.sellingPrice || p.price || 0).toLocaleString()}
-                                </span>
-                                {p.companyName && (
-                                  <span className="text-[9px] text-slate-500 truncate">
-                                    • {p.companyName}
-                                  </span>
-                                )}
+                              <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                                KES{" "}
+                                {Number(
+                                  p.sellingPrice || p.price || 0
+                                ).toLocaleString()}
                               </div>
                             </div>
                             {isSelected && (
-                              <div className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
-                                <HiCheck className="w-3.5 h-3.5" />
-                              </div>
+                              <CheckCircleIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             )}
-                          </div>
+                          </button>
                         );
                       })}
                       {filteredProducts.length === 0 && (
-                        <div className="text-center py-4 text-xs text-slate-500">
+                        <p className="text-center py-4 text-xs text-zinc-400">
                           No matching products found.
-                        </div>
+                        </p>
                       )}
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Option 1: Checkout Type */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                  1. Checkout Type
+              {/* 2. Checkout Experience Mode */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  1. Checkout Experience
                 </label>
-                <div className="space-y-2">
-                  {[
-                    {
-                      id: "BUY_VARIANT",
-                      title: "Buy this variant — product options preselected",
-                      desc: "The link opens checkout with the selected product and variant already filled in.",
-                    },
-                    {
-                      id: "CHOOSE_VARIANT",
-                      title: "Let customer choose options",
-                      desc: "Customer selects their preferred size, color, or quantity before payment.",
-                    },
-                    {
-                      id: "FIXED_CONFIGURATION",
-                      title: "Fixed quantity and product configuration",
-                      desc: "Locks both quantity and options strictly to prevent alterations.",
-                    },
-                  ].map((opt) => (
-                    <label
-                      key={opt.id}
-                      className={`flex items-start p-3.5 rounded-2xl border cursor-pointer transition ${
-                        checkoutType === opt.id
-                          ? "bg-slate-950 border-emerald-500/80 ring-1 ring-emerald-500/30"
-                          : "bg-slate-950/40 border-slate-800/80 hover:border-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="checkoutType"
-                        checked={checkoutType === opt.id}
-                        onChange={() => setCheckoutType(opt.id as any)}
-                        className="text-emerald-500 mt-1 h-4 w-4 bg-slate-900 border-slate-700"
-                      />
-                      <div className="ml-3">
-                        <span className="text-xs font-bold text-white block">
-                          {opt.title}
-                        </span>
-                        <span className="text-[11px] text-slate-400 block mt-0.5">
-                          {opt.desc}
-                        </span>
-                      </div>
-                    </label>
-                  ))}
+                <div className="grid grid-cols-1 gap-2">
+                  {checkoutModes.map((mode) => {
+                    const Icon = mode.icon;
+                    const active = checkoutType === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setCheckoutType(mode.id)}
+                        className={`w-full text-left flex items-start gap-3 p-3.5 rounded-2xl border transition ${
+                          active
+                            ? "bg-emerald-50/50 dark:bg-emerald-500/10 border-emerald-500 dark:border-emerald-500/80"
+                            : "bg-white dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                        }`}
+                      >
+                        <div
+                          className={`mt-0.5 p-2 rounded-xl border shrink-0 transition ${
+                            active
+                              ? "bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 border-transparent"
+                              : "bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 stroke-[2]" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-zinc-900 dark:text-white">
+                              {mode.title}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                active
+                                  ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                              }`}
+                            >
+                              {mode.badge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                            {mode.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Option 2: Choose Preselected Variants (if not letting customer choose) */}
-              {checkoutType !== "CHOOSE_VARIANT" && Object.keys(groupedVariants).length > 0 && (
-                <div className="p-4 bg-slate-950/60 rounded-2xl border border-slate-800 space-y-3">
-                  <span className="text-xs font-bold text-slate-300 block">
-                    Choose Pre-Configured Variant Options
-                  </span>
-                  {Object.entries(groupedVariants).map(([category, items]: [string, any]) => (
-                    <div key={category} className="space-y-1">
-                      <span className="text-[11px] text-slate-400 uppercase font-medium">
-                        {category}
+              {/* Conditional Variant Picker */}
+              {checkoutType !== "CHOOSE_VARIANT" &&
+                Object.keys(groupedVariants).length > 0 && (
+                  <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                        Preselected Variants
                       </span>
-                      <div className="flex flex-wrap gap-2">
-                        {items.map((opt: any) => {
-                          const isSel = selectedVariants[category] === opt.name;
-                          return (
-                            <button
-                              key={opt.name}
-                              type="button"
-                              onClick={() =>
-                                setSelectedVariants((prev) => ({
-                                  ...prev,
-                                  [category]: opt.name,
-                                }))
-                              }
-                              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
-                                isSel
-                                  ? "bg-emerald-500 text-slate-950 border-emerald-400"
-                                  : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600"
-                              }`}
-                            >
-                              {opt.name}
-                              {opt.extraPrice ? ` (+KES ${opt.extraPrice})` : ""}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Tap to switch
+                      </span>
                     </div>
-                  ))}
+                    {Object.entries(groupedVariants).map(
+                      ([category, items]: [string, any]) => (
+                        <div key={category} className="space-y-1.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block">
+                            {category}
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {items.map((opt: any) => {
+                              const isSel =
+                                selectedVariants[category] === opt.name;
+                              return (
+                                <button
+                                  key={opt.name}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedVariants((prev) => ({
+                                      ...prev,
+                                      [category]: opt.name,
+                                    }))
+                                  }
+                                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition ${
+                                    isSel
+                                      ? "bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 border-emerald-600 dark:border-emerald-400"
+                                      : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                                  }`}
+                                >
+                                  {opt.name}
+                                  {opt.extraPrice
+                                    ? ` (+KES ${Number(opt.extraPrice).toLocaleString()})`
+                                    : ""}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+
+              {/* Optional Custom Bundle Price for Fixed Configuration */}
+              {checkoutType === "FIXED_CONFIGURATION" && (
+                <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                      Custom Override Price (Optional)
+                    </label>
+                    <span className="text-[11px] text-zinc-500">
+                      Standard: KES {pricingSummary.computedTotal.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-2.5 text-xs font-bold font-mono text-zinc-400">
+                      KES
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={customFixedPrice}
+                      onChange={(e) => setCustomFixedPrice(e.target.value)}
+                      placeholder={String(pricingSummary.computedTotal)}
+                      className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-12 pr-3 py-2 text-xs font-mono font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                    />
+                  </div>
                 </div>
               )}
 
-              {/* Option 3: Default Quantity */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+              {/* 3. Quantity */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                   2. Default Quantity
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-5 gap-2">
                   {[1, 2, 3, 5].map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => setDefaultQuantity(q)}
-                      className={`py-2 text-xs font-bold rounded-xl border transition ${
+                      className={`py-2.5 text-xs font-bold rounded-xl border transition ${
                         defaultQuantity === q
-                          ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20"
-                          : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
+                          ? "bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 border-emerald-600 dark:border-emerald-400"
+                          : "bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
                       }`}
                     >
-                      {q} {q === 1 ? "item" : "items"}
+                      {q}x
                     </button>
                   ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    aria-label="Custom quantity"
+                    value={defaultQuantity}
+                    onChange={(e) =>
+                      setDefaultQuantity(Math.max(1, Number(e.target.value) || 1))
+                    }
+                    className="w-full text-center py-2 px-1 text-xs font-mono font-bold rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                  />
                 </div>
               </div>
 
-              {/* Option 4: Link Expiry */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                  3. Link Expiry
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: "NEVER", label: "No expiry" },
-                    { id: "7_DAYS", label: "7 days" },
-                    { id: "30_DAYS", label: "30 days" },
-                  ].map((exp) => (
-                    <button
-                      key={exp.id}
-                      type="button"
-                      onClick={() => setExpiryOption(exp.id as any)}
-                      className={`py-2 text-xs font-bold rounded-xl border transition ${
-                        expiryOption === exp.id
-                          ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20"
-                          : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
-                      }`}
-                    >
-                      {exp.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Option 5: Usage Limit */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                  4. Maximum Uses (Protection Against Over-sharing)
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: "UNLIMITED", label: "Unlimited" },
-                    { id: "ONE_TIME", label: "Single Use (1x)" },
-                    { id: "CUSTOM", label: "Custom Limit" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setMaxUsesOption(opt.id as any)}
-                      className={`py-2 text-xs font-bold rounded-xl border transition ${
-                        maxUsesOption === opt.id
-                          ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20"
-                          : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {maxUsesOption === "CUSTOM" && (
-                  <div className="mt-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={customMaxUses}
-                      onChange={(e) => setCustomMaxUses(Number(e.target.value))}
-                      placeholder="Enter max number of successful orders"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                    />
+              {/* 4. Expiry & Usage Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    <ClockIcon className="w-3.5 h-3.5" />
+                    <span>3. Link Expiry</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: "NEVER", label: "Never" },
+                      { id: "7_DAYS", label: "7 Days" },
+                      { id: "30_DAYS", label: "30 Days" },
+                    ].map((exp) => (
+                      <button
+                        key={exp.id}
+                        type="button"
+                        onClick={() => setExpiryOption(exp.id as any)}
+                        className={`py-2 text-xs font-bold rounded-xl border transition ${
+                          expiryOption === exp.id
+                            ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-900 dark:border-zinc-100"
+                            : "bg-white dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                        }`}
+                      >
+                        {exp.label}
+                      </button>
+                    ))}
                   </div>
-                )}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    <ShieldCheckIcon className="w-3.5 h-3.5" />
+                    <span>4. Usage Limit</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: "UNLIMITED", label: "Unlimited" },
+                      { id: "ONE_TIME", label: "1x Only" },
+                      { id: "CUSTOM", label: "Custom" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMaxUsesOption(opt.id as any)}
+                        className={`py-2 text-xs font-bold rounded-xl border transition ${
+                          maxUsesOption === opt.id
+                            ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-900 dark:border-zinc-100"
+                            : "bg-white dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              {/* Expected Customer Journey Preview */}
-              <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 text-xs space-y-1.5">
-                <span className="font-bold text-slate-300 block mb-1">
-                  Expected Customer Journey:
-                </span>
-                <p className="text-slate-400">
-                  Open link → confirm selected product and variant ({defaultQuantity} item) → enter essential details → pay via M-Pesa / Card.
-                </p>
-                <p className="text-[11px] text-emerald-400 pt-1 font-mono">
-                  Expiry: {expiryOption === "NEVER" ? "Until revoked" : expiryOption.replace("_", " ")}. Limit: {maxUsesOption === "UNLIMITED" ? "Unlimited" : maxUsesOption === "ONE_TIME" ? "1-time single purchase" : `${customMaxUses} uses`}.
-                </p>
-              </div>
+              {maxUsesOption === "CUSTOM" && (
+                <div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={customMaxUses}
+                    onChange={(e) => setCustomMaxUses(Number(e.target.value))}
+                    placeholder="Maximum completed orders allowed"
+                    className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                  />
+                </div>
+              )}
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-sm tracking-wide shadow-xl shadow-emerald-500/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 flex items-center justify-center space-x-2"
-              >
-                {isSubmitting ? (
-                  <>
-                    <HiArrowPath className="w-5 h-5 animate-spin" />
-                    <span>Generating Cryptographic Pay Link...</span>
-                  </>
-                ) : (
-                  <>
-                    <HiBolt className="w-5 h-5" />
-                    <span>Generate Shareable Direct Pay Link</span>
-                  </>
-                )}
-              </button>
+              {/* Live Customer Flow Summary */}
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 p-3.5 flex items-start gap-3">
+                <SparklesIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs space-y-1">
+                  <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    Buyer Flow Preview
+                  </p>
+                  <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                    Tap link →{" "}
+                    {checkoutType === "CHOOSE_VARIANT"
+                      ? "choose options"
+                      : `review ${defaultQuantity}x item${defaultQuantity > 1 ? "s" : ""}`}{" "}
+                    → pay via M-Pesa or Card.{" "}
+                    <span className="font-mono text-zinc-700 dark:text-zinc-300">
+                      (
+                      {expiryOption === "NEVER"
+                        ? "No expiry"
+                        : expiryOption.replace("_", " ")}
+                      ,{" "}
+                      {maxUsesOption === "UNLIMITED"
+                        ? "unlimited uses"
+                        : maxUsesOption === "ONE_TIME"
+                          ? "1 use"
+                          : `${customMaxUses} uses`}
+                      )
+                    </span>
+                  </p>
+                </div>
+              </div>
             </form>
           )}
         </div>
+
+        {/* Sticky Footer CTA (Form View Only) */}
+        {!generatedResult && (
+          <div className="px-5 sm:px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shrink-0 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                Checkout Total
+              </span>
+              <span className="text-base sm:text-lg font-extrabold font-mono text-zinc-900 dark:text-white truncate block">
+                KES {pricingSummary.finalTotal.toLocaleString()}
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              form="direct-pay-form"
+              disabled={isSubmitting}
+              className="flex-1 sm:flex-initial sm:min-w-[240px] py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-zinc-950 font-extrabold text-xs sm:text-sm tracking-wide transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isSubmitting ? (
+                <>
+                  <ArrowPathIcon className="w-4 h-4 animate-spin" />
+                  <span>Creating Link...</span>
+                </>
+              ) : (
+                <>
+                  <BoltIcon className="w-4 h-4 stroke-[2.5]" />
+                  <span>Generate Pay Link</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

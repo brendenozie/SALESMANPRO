@@ -14,11 +14,19 @@ import {
   PrinterIcon,
   ChevronRightIcon,
   TrashIcon,
-  SunIcon,
-  MoonIcon,
+  CameraIcon,
+  TruckIcon,
+  CubeIcon,
+  MinusIcon,
 } from "@heroicons/react/24/outline";
-import { executeUnifiedPrint, NormalizedPrintPayload } from "@/lib/printing/unifiedPrintClient";
-import { useBarcodeScannerWedge, scanAudio } from "@/lib/pos/useBarcodeScannerWedge";
+import {
+  executeUnifiedPrint,
+  NormalizedPrintPayload,
+} from "@/lib/printing/unifiedPrintClient";
+import {
+  useBarcodeScannerWedge,
+  scanAudio,
+} from "@/lib/pos/useBarcodeScannerWedge";
 import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScannerModal";
 
 interface SisterStore {
@@ -97,14 +105,52 @@ interface StockTransfer {
   items: TransferItem[];
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; dot: string }> = {
-  DRAFT: { label: "Draft", color: "text-slate-600 dark:text-slate-400", bg: "bg-slate-500/10", dot: "bg-slate-400" },
-  REQUESTED: { label: "Requested", color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/10", dot: "bg-blue-500" },
-  APPROVED: { label: "Approved", color: "text-violet-600 dark:text-violet-400", bg: "bg-violet-500/10", dot: "bg-violet-500" },
-  IN_TRANSIT: { label: "In Transit", color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", dot: "bg-amber-500" },
-  RECEIVED: { label: "Received", color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", dot: "bg-emerald-500" },
-  REJECTED: { label: "Rejected", color: "text-rose-600 dark:text-rose-400", bg: "bg-rose-500/10", dot: "bg-rose-500" },
-  CANCELLED: { label: "Cancelled", color: "text-slate-500 dark:text-slate-500", bg: "bg-slate-500/10", dot: "bg-slate-500" },
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  DRAFT: {
+    label: "Draft",
+    badgeClass:
+      "bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700",
+    dotClass: "bg-zinc-400",
+  },
+  REQUESTED: {
+    label: "Requested",
+    badgeClass:
+      "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/25",
+    dotClass: "bg-sky-500",
+  },
+  APPROVED: {
+    label: "Approved",
+    badgeClass:
+      "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/25",
+    dotClass: "bg-indigo-500",
+  },
+  IN_TRANSIT: {
+    label: "In Transit",
+    badgeClass:
+      "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/25",
+    dotClass: "bg-amber-500",
+  },
+  RECEIVED: {
+    label: "Received",
+    badgeClass:
+      "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25",
+    dotClass: "bg-emerald-500",
+  },
+  REJECTED: {
+    label: "Rejected",
+    badgeClass:
+      "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/25",
+    dotClass: "bg-rose-500",
+  },
+  CANCELLED: {
+    label: "Cancelled",
+    badgeClass:
+      "bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-500 border-zinc-200 dark:border-zinc-800",
+    dotClass: "bg-zinc-500",
+  },
 };
 
 const NEXT_ACTIONS: Record<string, string[]> = {
@@ -112,6 +158,8 @@ const NEXT_ACTIONS: Record<string, string[]> = {
   APPROVED: ["DISPATCH", "CANCEL"],
   IN_TRANSIT: ["RECEIVE", "CANCEL"],
 };
+
+const LIFECYCLE_STEPS = ["REQUESTED", "APPROVED", "IN_TRANSIT", "RECEIVED"];
 
 export default function StockTransferClient({
   companyId,
@@ -124,7 +172,9 @@ export default function StockTransferClient({
   const [sisterStores, setSisterStores] = useState<SisterStore[]>([]);
   const [salesAgents, setSalesAgents] = useState<SalesAgentOption[]>([]);
   const [locations, setLocations] = useState<BranchLocation[]>([]);
-  const [catalogProducts, setCatalogProducts] = useState<InventoryProductOption[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<
+    InventoryProductOption[]
+  >([]);
   const [currentCompany, setCurrentCompany] = useState<any>(null);
 
   const [loading, setLoading] = useState(true);
@@ -132,12 +182,16 @@ export default function StockTransferClient({
   const [showNew, setShowNew] = useState(false);
   const [filter, setFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [showCatalogDropdown, setShowCatalogDropdown] = useState(false);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
 
   // New transfer form state
-  const [destinationMode, setDestinationMode] = useState<"STORE" | "AGENT" | "LOCATION">("STORE");
+  const [destinationMode, setDestinationMode] = useState<
+    "STORE" | "AGENT" | "LOCATION"
+  >("STORE");
   const [selectedDestinationId, setSelectedDestinationId] = useState("");
   const [formNotes, setFormNotes] = useState("");
   const [formItems, setFormItems] = useState<
@@ -154,10 +208,10 @@ export default function StockTransferClient({
   // Receive form state
   const [receiveItems, setReceiveItems] = useState<Record<string, number>>({});
 
-  const showToast = (msg: string, ok = true) => {
+  const showToast = useCallback((msg: string, ok = true) => {
     setToast({ msg, ok });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -175,7 +229,7 @@ export default function StockTransferClient({
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, showToast]);
 
   useEffect(() => {
     load();
@@ -183,33 +237,94 @@ export default function StockTransferClient({
 
   useEffect(() => {
     if (destinationMode === "STORE" && sisterStores.length > 0) {
-      setSelectedDestinationId(sisterStores[0].id);
+      setSelectedDestinationId((prev) =>
+        sisterStores.some((s) => s.id === prev) ? prev : sisterStores[0].id
+      );
     } else if (destinationMode === "AGENT" && salesAgents.length > 0) {
-      setSelectedDestinationId(salesAgents[0].id);
+      setSelectedDestinationId((prev) =>
+        salesAgents.some((a) => a.id === prev) ? prev : salesAgents[0].id
+      );
     } else if (destinationMode === "LOCATION" && locations.length > 0) {
-      setSelectedDestinationId(locations[0].id);
+      setSelectedDestinationId((prev) =>
+        locations.some((l) => l.id === prev) ? prev : locations[0].id
+      );
     } else {
       setSelectedDestinationId("");
     }
   }, [destinationMode, sisterStores, salesAgents, locations]);
 
+  // Reset receive overrides when opening a transfer
+  useEffect(() => {
+    if (selected?.status === "IN_TRANSIT") {
+      const initial: Record<string, number> = {};
+      selected.items.forEach((it) => {
+        if (it.id) {
+          initial[it.id] = it.quantityDispatched ?? it.quantityRequested;
+        }
+      });
+      setReceiveItems(initial);
+    } else {
+      setReceiveItems({});
+    }
+  }, [selected]);
+
+  const metrics = useMemo(() => {
+    const inTransit = transfers.filter((t) => t.status === "IN_TRANSIT").length;
+    const received = transfers.filter((t) => t.status === "RECEIVED").length;
+    const activeUnits = transfers
+      .filter((t) => t.status !== "CANCELLED" && t.status !== "REJECTED")
+      .reduce(
+        (acc, t) =>
+          acc + t.items.reduce((sum, item) => sum + item.quantityRequested, 0),
+        0
+      );
+    return {
+      total: transfers.length,
+      inTransit,
+      received,
+      activeUnits,
+    };
+  }, [transfers]);
+
   const filtered = useMemo(() => {
     return transfers.filter((t) => {
       const matchFilter = filter === "ALL" || t.status === filter;
+      const q = search.trim().toLowerCase();
       const matchSearch =
-        t.transferNumber.toLowerCase().includes(search.toLowerCase()) ||
-        (t.meta?.toCompanyName && t.meta.toCompanyName.toLowerCase().includes(search.toLowerCase())) ||
-        (t.meta?.toAgentName && t.meta.toAgentName.toLowerCase().includes(search.toLowerCase()));
+        !q ||
+        t.transferNumber.toLowerCase().includes(q) ||
+        (t.meta?.toCompanyName &&
+          t.meta.toCompanyName.toLowerCase().includes(q)) ||
+        (t.meta?.toAgentName &&
+          t.meta.toAgentName.toLowerCase().includes(q)) ||
+        (t.meta?.toLocationName &&
+          t.meta.toLocationName.toLowerCase().includes(q));
       return matchFilter && matchSearch;
     });
   }, [transfers, filter, search]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return catalogProducts.slice(0, 12);
+    return catalogProducts
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.sku?.toLowerCase().includes(q) ||
+          p.barcode?.toLowerCase().includes(q)
+      )
+      .slice(0, 12);
+  }, [catalogProducts, catalogSearch]);
 
   const handleAddProductLine = useCallback((prod: InventoryProductOption) => {
     setFormItems((prev) => {
       const existingIdx = prev.findIndex((i) => i.productId === prod.id);
       if (existingIdx >= 0) {
         const next = [...prev];
-        next[existingIdx].quantityRequested += 1;
+        next[existingIdx] = {
+          ...next[existingIdx],
+          quantityRequested: next[existingIdx].quantityRequested + 1,
+        };
         return next;
       }
       return [
@@ -230,23 +345,26 @@ export default function StockTransferClient({
     setFormItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const handleBarcodeScan = useCallback((barcode: string) => {
-    const clean = barcode.trim().toLowerCase();
-    const matched = catalogProducts.find(
-      (p) =>
-        p.barcode?.toLowerCase() === clean ||
-        p.sku?.toLowerCase() === clean ||
-        p.id?.toLowerCase() === clean
-    );
-    if (matched) {
-      handleAddProductLine(matched);
-      scanAudio.playSuccess();
-      showToast(`Scanned: ${matched.name} (+1)`, true);
-    } else {
-      scanAudio.playError();
-      showToast(`Unrecognized barcode: "${barcode}"`, false);
-    }
-  }, [catalogProducts, handleAddProductLine]);
+  const handleBarcodeScan = useCallback(
+    (barcode: string) => {
+      const clean = barcode.trim().toLowerCase();
+      const matched = catalogProducts.find(
+        (p) =>
+          p.barcode?.toLowerCase() === clean ||
+          p.sku?.toLowerCase() === clean ||
+          p.id?.toLowerCase() === clean
+      );
+      if (matched) {
+        handleAddProductLine(matched);
+        scanAudio.playSuccess();
+        showToast(`Scanned ${matched.name} (+1)`);
+      } else {
+        scanAudio.playError();
+        showToast(`Unrecognized barcode: "${barcode}"`, false);
+      }
+    },
+    [catalogProducts, handleAddProductLine, showToast]
+  );
 
   useBarcodeScannerWedge({
     enabled: showNew && !showCameraScanner,
@@ -263,12 +381,12 @@ export default function StockTransferClient({
 
   const createTransfer = async () => {
     if (formItems.length === 0) {
-      showToast("Please add at least one product to the transfer.", false);
+      showToast("Add at least one product before submitting.", false);
       return;
     }
 
     if (!selectedDestinationId) {
-      showToast("Please select a destination.", false);
+      showToast("Select a destination first.", false);
       return;
     }
 
@@ -279,11 +397,17 @@ export default function StockTransferClient({
       let toLocationName = "";
 
       if (destinationMode === "STORE") {
-        toCompanyName = sisterStores.find((s) => s.id === selectedDestinationId)?.name || "Sister Store";
+        toCompanyName =
+          sisterStores.find((s) => s.id === selectedDestinationId)?.name ||
+          "Sister Store";
       } else if (destinationMode === "AGENT") {
-        toAgentName = salesAgents.find((a) => a.id === selectedDestinationId)?.name || "Sales Agent";
+        toAgentName =
+          salesAgents.find((a) => a.id === selectedDestinationId)?.name ||
+          "Sales Agent";
       } else {
-        toLocationName = locations.find((l) => l.id === selectedDestinationId)?.name || "Branch Location";
+        toLocationName =
+          locations.find((l) => l.id === selectedDestinationId)?.name ||
+          "Branch Location";
       }
 
       const payload = {
@@ -293,8 +417,10 @@ export default function StockTransferClient({
         toCompanyName: destinationMode === "STORE" ? toCompanyName : undefined,
         toAgentId: destinationMode === "AGENT" ? selectedDestinationId : undefined,
         toAgentName: destinationMode === "AGENT" ? toAgentName : undefined,
-        toLocationId: destinationMode === "LOCATION" ? selectedDestinationId : undefined,
-        toLocationName: destinationMode === "LOCATION" ? toLocationName : undefined,
+        toLocationId:
+          destinationMode === "LOCATION" ? selectedDestinationId : undefined,
+        toLocationName:
+          destinationMode === "LOCATION" ? toLocationName : undefined,
         notes: formNotes,
         items: formItems.map((item) => ({
           productId: item.productId,
@@ -314,10 +440,11 @@ export default function StockTransferClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create transfer");
 
-      showToast(`Transfer ${data.transfer.transferNumber} created successfully!`);
+      showToast(`Transfer ${data.transfer.transferNumber} created`);
       setShowNew(false);
       setFormItems([]);
       setFormNotes("");
+      setCatalogSearch("");
       load();
     } catch (e: any) {
       showToast(e.message, false);
@@ -350,7 +477,7 @@ export default function StockTransferClient({
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Action failed");
 
-      showToast(`Transfer marked as ${action} ✓`);
+      showToast(`Transfer updated: ${action}`);
       setSelected(data.transfer);
       load();
     } catch (e: any) {
@@ -363,12 +490,19 @@ export default function StockTransferClient({
   const formatDestinationLabel = (transfer: StockTransfer) => {
     const meta = transfer.meta;
     if (meta?.destinationType === "STORE") {
-      return `🏬 ${meta.toCompanyName || "Sister Store"}`;
+      return meta.toCompanyName || "Sister Store";
     }
     if (meta?.destinationType === "AGENT") {
-      return `👤 ${meta.toAgentName || "Sales Agent"}`;
+      return meta.toAgentName || "Sales Agent";
     }
-    return `📍 ${meta?.toLocationName || "Branch Location"}`;
+    return meta?.toLocationName || "Branch Location";
+  };
+
+  const getDestinationTypeText = (transfer: StockTransfer) => {
+    const type = transfer.meta?.destinationType;
+    if (type === "STORE") return "Sister Store";
+    if (type === "AGENT") return "Sales Agent";
+    return "Branch Location";
   };
 
   const generateWaybillHtml = useCallback(
@@ -378,12 +512,12 @@ export default function StockTransferClient({
         .map(
           (it, i) => `
         <tr>
-          <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${i + 1}</td>
-          <td style="padding: 8px; border: 1px solid #ddd; font-weight: bold;">${it.description}</td>
-          <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${it.sku || "-"}</td>
-          <td style="padding: 8px; border: 1px solid #ddd; text-align: center; font-weight: bold;">${it.quantityRequested}</td>
-          <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${it.quantityDispatched ?? it.quantityRequested}</td>
-          <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${it.quantityReceived ?? "-"}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; text-align: center;">${i + 1}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; font-weight: 600;">${it.description}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; font-family: monospace;">${it.sku || "-"}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; text-align: center; font-weight: 700;">${it.quantityRequested}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; text-align: center;">${it.quantityDispatched ?? it.quantityRequested}</td>
+          <td style="padding: 8px; border: 1px solid #e4e4e7; text-align: center;">${it.quantityReceived ?? "-"}</td>
         </tr>
       `
         )
@@ -397,55 +531,55 @@ export default function StockTransferClient({
           <title>Waybill - ${t.transferNumber}</title>
           <style>
             @page { size: A4 portrait; margin: 15mm; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #111; margin: 0; padding: 10px; }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 20px; }
-            .logo-title { font-size: 20px; font-weight: 900; color: #0f766e; }
-            .sub-title { font-size: 11px; text-transform: uppercase; color: #666; font-weight: bold; }
-            .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; background: #e6fffa; color: #0d9488; font-weight: bold; font-size: 12px; }
-            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
-            .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
-            .card h4 { margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase; color: #64748b; }
-            .card p { margin: 0; font-size: 14px; font-weight: bold; color: #0f172a; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #18181b; margin: 0; padding: 10px; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 20px; }
+            .logo-title { font-size: 20px; font-weight: 800; color: #0f766e; }
+            .sub-title { font-size: 11px; text-transform: uppercase; color: #71717a; font-weight: 700; }
+            .badge { display: inline-block; padding: 4px 10px; border-radius: 6px; background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; font-weight: 700; font-size: 11px; margin-top: 4px; }
+            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+            .card { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 10px; padding: 12px; }
+            .card h4 { margin: 0 0 6px 0; font-size: 10px; text-transform: uppercase; color: #71717a; letter-spacing: 0.05em; }
+            .card p { margin: 0; font-size: 14px; font-weight: 700; color: #18181b; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
             th { background: #0f766e; color: white; padding: 8px; text-align: left; }
             .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; }
-            .sig-box { border-top: 1px solid #333; padding-top: 8px; font-size: 11px; color: #555; text-align: center; }
+            .sig-box { border-top: 1px solid #3f3f46; padding-top: 8px; font-size: 11px; color: #52525b; text-align: center; line-height: 1.6; }
           </style>
         </head>
         <body>
           <div class="header">
             <div>
               <div class="logo-title">${currentCompany?.name || "SALESMANPRO STORE"}</div>
-              <div class="sub-title">Inter-Branch Stock Transfer & Waybill</div>
+              <div class="sub-title">Stock Transfer Dispatch &amp; Waybill</div>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 18px; font-weight: 900; font-family: monospace;">${t.transferNumber}</div>
+              <div style="font-size: 18px; font-weight: 800; font-family: monospace;">${t.transferNumber}</div>
               <div class="badge">${t.status}</div>
             </div>
           </div>
 
           <div class="grid">
             <div class="card">
-              <h4>Dispatched From (Origin Store)</h4>
+              <h4>Origin Store</h4>
               <p>${currentCompany?.name || "Main Store"}</p>
-              <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Date: ${new Date(t.createdAt).toLocaleDateString()}</div>
+              <div style="font-size: 11px; color: #71717a; margin-top: 4px;">Created: ${new Date(t.createdAt).toLocaleDateString()}</div>
             </div>
             <div class="card">
-              <h4>Delivered To (Destination)</h4>
+              <h4>Destination (${getDestinationTypeText(t)})</h4>
               <p>${destination}</p>
-              <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Type: ${t.meta?.destinationType || "LOCATION"}</div>
+              <div style="font-size: 11px; color: #71717a; margin-top: 4px;">Slug: ${slug}</div>
             </div>
           </div>
 
           <table>
             <thead>
               <tr>
-                <th style="width: 30px;">#</th>
+                <th style="width: 32px; text-align: center;">#</th>
                 <th>Item Description</th>
                 <th>SKU</th>
-                <th style="text-align: center;">Qty Req</th>
-                <th style="text-align: center;">Qty Disp</th>
-                <th style="text-align: center;">Qty Recv</th>
+                <th style="text-align: center;">Req</th>
+                <th style="text-align: center;">Disp</th>
+                <th style="text-align: center;">Recv</th>
               </tr>
             </thead>
             <tbody>
@@ -454,9 +588,9 @@ export default function StockTransferClient({
           </table>
 
           ${
-            t.notes
-              ? `<div style="font-size: 12px; background: #f1f5f9; padding: 10px; border-radius: 6px; margin-bottom: 20px;">
-                  <strong>Notes / Instructions:</strong> ${t.meta?.userNotes || t.notes}
+            t.notes || t.meta?.userNotes
+              ? `<div style="font-size: 12px; background: #fafafa; border: 1px solid #e4e4e7; padding: 10px 12px; border-radius: 8px; margin-bottom: 20px;">
+                  <strong>Notes:</strong> ${t.meta?.userNotes || t.notes}
                 </div>`
               : ""
           }
@@ -464,20 +598,20 @@ export default function StockTransferClient({
           <div class="signatures">
             <div class="sig-box">
               <strong>DISPATCHED BY</strong><br>
-              Name: __________________________<br>
-              Signature & Date: ______________
+              Name: ________________________<br>
+              Signature &amp; Date: ____________
             </div>
             <div class="sig-box">
-              <strong>RECEIVED & VERIFIED BY</strong><br>
-              Name: __________________________<br>
-              Signature & Date: ______________
+              <strong>RECEIVED &amp; VERIFIED BY</strong><br>
+              Name: ________________________<br>
+              Signature &amp; Date: ____________
             </div>
           </div>
         </body>
       </html>
     `;
     },
-    [currentCompany]
+    [currentCompany, slug]
   );
 
   const handlePrintWaybill = async (t: StockTransfer) => {
@@ -500,20 +634,22 @@ export default function StockTransferClient({
           sku: it.sku || "",
           quantity: it.quantityDispatched || it.quantityRequested,
           price: it.unitCost || 0,
-          total: (it.unitCost || 0) * (it.quantityDispatched || it.quantityRequested),
+          total:
+            (it.unitCost || 0) *
+            (it.quantityDispatched || it.quantityRequested),
         })),
         totals: {
           subtotal: 0,
           total: 0,
           currency: currentCompany?.currency || "KES",
         },
-        footer: `Official Stock Transfer Waybill • ${t.transferNumber}`,
+        footer: `Stock Transfer Waybill • ${t.transferNumber}`,
       },
     };
 
     try {
       await executeUnifiedPrint(payload, html);
-      showToast("Waybill sent to printer ✓");
+      showToast("Waybill sent to print queue");
     } catch {
       const printFrame = document.createElement("iframe");
       printFrame.style.position = "fixed";
@@ -533,150 +669,263 @@ export default function StockTransferClient({
     }
   };
 
+  const totalDraftUnits = useMemo(
+    () => formItems.reduce((sum, item) => sum + item.quantityRequested, 0),
+    [formItems]
+  );
+
   return (
-    <div className="min-h-screen font-sans select-none transition-colors duration-200">
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-4 sm:p-6 lg:p-8 space-y-6">
-        
-        {/* Toast Notification */}
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 p-4 sm:p-6 lg:p-8 transition-colors">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Toast Banner */}
         {toast && (
           <div
-            className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-2xl text-white font-medium backdrop-blur-md transition-all ${
-              toast.ok ? "bg-emerald-600/90" : "bg-rose-600/90"
+            role="status"
+            className={`fixed bottom-5 right-5 sm:top-5 sm:bottom-auto z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold shadow-lg ${
+              toast.ok
+                ? "bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 border-emerald-700 dark:border-emerald-400"
+                : "bg-rose-600 dark:bg-rose-500 text-white border-rose-700 dark:border-rose-400"
             }`}
           >
-            {toast.ok ? <CheckCircleIcon className="h-5 w-5 shrink-0" /> : <XMarkIcon className="h-5 w-5 shrink-0" />}
-            <span className="text-sm">{toast.msg}</span>
+            {toast.ok ? (
+              <CheckCircleIcon className="h-5 w-5 shrink-0 stroke-[2.2]" />
+            ) : (
+              <XMarkIcon className="h-5 w-5 shrink-0 stroke-[2.2]" />
+            )}
+            <span>{toast.msg}</span>
           </div>
         )}
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="p-2.5 rounded-2xl bg-teal-500/10 dark:bg-teal-500/20 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-500/30">
-                <ArrowsRightLeftIcon className="h-6 w-6 sm:h-7 sm:w-7" />
-              </div>
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
-                  Stock Transfers &amp; Dispatch
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  Inter-store transfers, staff &amp; agent allocations for <span className="text-slate-900 dark:text-slate-200 font-semibold">{currentCompany?.name || "Current Store"}</span>
-                </p>
-              </div>
+        {/* Top Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-500/25 flex items-center justify-center shrink-0">
+              <ArrowsRightLeftIcon className="h-6 w-6 stroke-[2]" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                Stock Transfers &amp; Dispatch
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Move stock between stores, depots, and field agents for{" "}
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {currentCompany?.name || "Current Store"}
+                </span>
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
-              onClick={() => setShowNew(true)}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:scale-[0.98] text-white font-semibold text-sm transition-all shadow-lg shadow-teal-600/25 flex-1 sm:flex-none"
-            >
-              <PlusIcon className="h-4 w-4 stroke-[2.5]" /> New Transfer
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Tabs & Search */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {["ALL", "REQUESTED", "APPROVED", "IN_TRANSIT", "RECEIVED"].map((s) => (
-              <button
-                key={s}
-                onClick={() => setFilter(s)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                  filter === s
-                    ? "bg-teal-600 text-white shadow-md shadow-teal-600/25"
-                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800"
-                }`}
-              >
-                {s === "ALL" ? "All Transfers" : STATUS_CONFIG[s]?.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 md:w-64">
-              <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search ST-..., store, or agent…"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-slate-900 dark:text-white text-xs placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
-              />
-            </div>
-
-            <button
+              type="button"
               onClick={load}
-              className="p-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition"
-              title="Reload transfers"
+              className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 transition cursor-pointer"
+              title="Refresh transfers"
+              aria-label="Refresh transfers"
             >
-              <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin text-teal-500" : ""}`} />
+              <ArrowPathIcon
+                className={`h-4 w-4 ${loading ? "animate-spin text-teal-600 dark:text-teal-400" : ""}`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNew(true)}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 dark:bg-teal-500 dark:hover:bg-teal-400 active:scale-[0.99] text-white dark:text-zinc-950 font-bold text-xs sm:text-sm transition cursor-pointer"
+            >
+              <PlusIcon className="h-4 w-4 stroke-[2.5]" />
+              <span>New Transfer</span>
             </button>
           </div>
         </div>
 
-        {/* Transfer Cards List */}
+        {/* Summary KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 block">
+              All Transfers
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-zinc-900 dark:text-white mt-1 block">
+              {metrics.total}
+            </span>
+          </div>
+
+          <div className="bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+              In Transit
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-zinc-900 dark:text-white mt-1 block">
+              {metrics.inTransit}
+            </span>
+          </div>
+
+          <div className="bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
+              Received
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-zinc-900 dark:text-white mt-1 block">
+              {metrics.received}
+            </span>
+          </div>
+
+          <div className="bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 block">
+              Active Units Moved
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-zinc-900 dark:text-white mt-1 block">
+              {metrics.activeUnits.toLocaleString()}
+            </span>
+          </div>
+        </div>
+
+        {/* Filter Pills & Search Bar */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {["ALL", "REQUESTED", "APPROVED", "IN_TRANSIT", "RECEIVED"].map(
+              (s) => {
+                const active = filter === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setFilter(s)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer ${
+                      active
+                        ? "bg-teal-600 dark:bg-teal-500 text-white dark:text-zinc-950 border-teal-600 dark:border-teal-400"
+                        : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                    }`}
+                  >
+                    {s === "ALL" ? "All Transfers" : STATUS_CONFIG[s]?.label}
+                  </button>
+                );
+              }
+            )}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <MagnifyingGlassIcon className="h-4 w-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search transfer #, store, agent, depot..."
+              className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 outline-none focus:border-teal-500 transition"
+            />
+          </div>
+        </div>
+
+        {/* Transfers List */}
         {loading ? (
-          <div className="flex flex-col justify-center items-center py-24 text-slate-400">
-            <ArrowPathIcon className="h-8 w-8 animate-spin text-teal-500 mb-3" />
-            <span className="text-xs font-medium">Loading stock transfers...</span>
+          <div className="flex flex-col items-center justify-center py-24 text-zinc-400">
+            <ArrowPathIcon className="h-8 w-8 animate-spin text-teal-600 dark:text-teal-400 mb-3" />
+            <span className="text-xs font-semibold">
+              Loading stock transfers...
+            </span>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20 bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm backdrop-blur-xl">
-            <ArrowsRightLeftIcon className="h-12 w-12 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No stock transfers found</p>
-            <p className="text-xs text-slate-400 mt-1">Create a transfer to move inventory between stores or staff.</p>
+          <div className="text-center py-16 px-4 bg-white dark:bg-zinc-900/60 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+            <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+              <ArrowsRightLeftIcon className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+              No matching stock transfers
+            </p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
+              Create a new transfer to dispatch inventory to a sister store,
+              branch location, or sales agent.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowNew(true)}
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition cursor-pointer"
+            >
+              <PlusIcon className="h-4 w-4 stroke-[2.5]" />
+              <span>Create First Transfer</span>
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filtered.map((t) => {
               const sc = STATUS_CONFIG[t.status] || STATUS_CONFIG.DRAFT;
-              const totalUnits = t.items.reduce((s, i) => s + i.quantityRequested, 0);
+              const totalUnits = t.items.reduce(
+                (s, i) => s + i.quantityRequested,
+                0
+              );
               const destinationLabel = formatDestinationLabel(t);
 
               return (
                 <div
                   key={t.id}
                   onClick={() => setSelected(t)}
-                  className="bg-white dark:bg-slate-900/70 hover:bg-slate-50 dark:hover:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 hover:border-teal-500/50 rounded-2xl p-5 transition-all cursor-pointer flex flex-col justify-between group shadow-sm backdrop-blur-xl"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelected(t);
+                    }
+                  }}
+                  className="bg-white dark:bg-zinc-900/70 hover:bg-zinc-50/90 dark:hover:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-teal-500/60 rounded-2xl p-4 sm:p-5 transition cursor-pointer flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-start justify-between gap-2 mb-3.5">
                       <div>
-                        <span className="font-mono text-sm font-black text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition">
+                        <span className="font-mono text-sm font-extrabold text-zinc-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition">
                           {t.transferNumber}
                         </span>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                          {new Date(t.createdAt).toLocaleDateString()} • {new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          {new Date(t.createdAt).toLocaleDateString()} •{" "}
+                          {new Date(t.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </p>
                       </div>
 
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-current/10 ${sc.bg} ${sc.color}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${sc.dot}`} />
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${sc.badgeClass}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${sc.dotClass}`}
+                        />
                         {sc.label}
                       </span>
                     </div>
 
-                    <div className="p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800/80 mb-3 space-y-2 text-xs">
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span className="text-slate-400 dark:text-slate-500 font-medium">Origin:</span>
-                        <span className="font-semibold">{currentCompany?.name || "Main Store"}</span>
+                    <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/80 mb-3.5 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-400 dark:text-zinc-500 font-medium">
+                          Origin
+                        </span>
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                          {currentCompany?.name || "Main Store"}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span className="text-slate-400 dark:text-slate-500 font-medium">Deliver To:</span>
-                        <span className="font-bold text-teal-600 dark:text-teal-400">{destinationLabel}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-400 dark:text-zinc-500 font-medium">
+                          Destination ({getDestinationTypeText(t)})
+                        </span>
+                        <span className="font-bold text-teal-600 dark:text-teal-400 truncate">
+                          {destinationLabel}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/60">
-                    <span>
-                      <strong className="text-slate-800 dark:text-slate-200">{t.items.length}</strong> items ({totalUnits} units)
+                  <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+                    <span className="font-mono tabular-nums">
+                      <strong className="text-zinc-900 dark:text-zinc-200">
+                        {t.items.length}
+                      </strong>{" "}
+                      {t.items.length === 1 ? "line" : "lines"} •{" "}
+                      <strong className="text-zinc-900 dark:text-zinc-200">
+                        {totalUnits}
+                      </strong>{" "}
+                      units
                     </span>
-                    <div className="flex items-center gap-1 text-teal-600 dark:text-teal-400 font-semibold group-hover:translate-x-1 transition">
-                      View Details <ChevronRightIcon className="w-3.5 h-3.5" />
-                    </div>
+                    <span className="inline-flex items-center gap-1 font-bold text-teal-600 dark:text-teal-400 group-hover:translate-x-0.5 transition">
+                      Inspect
+                      <ChevronRightIcon className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </span>
                   </div>
                 </div>
               );
@@ -684,201 +933,334 @@ export default function StockTransferClient({
           </div>
         )}
 
-        {/* Detail Slide-Over Modal */}
+        {/* ================= TRANSFER DETAIL DRAWER ================= */}
         {selected && (
-          <div className="fixed inset-0 z-50 flex items-center justify-end bg-slate-950/60 backdrop-blur-sm transition-opacity">
-            <div className="w-full sm:max-w-xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 overflow-y-auto shadow-2xl flex flex-col justify-between">
-              <div>
-                {/* Detail Header */}
-                <div className="sticky top-0 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between z-10">
-                  <div>
-                    <h2 className="text-slate-900 dark:text-white font-black text-xl font-mono">{selected.transferNumber}</h2>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold border border-current/10 ${
-                          STATUS_CONFIG[selected.status]?.bg
-                        } ${STATUS_CONFIG[selected.status]?.color}`}
-                      >
-                        {STATUS_CONFIG[selected.status]?.label}
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Created on {new Date(selected.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handlePrintWaybill(selected)}
-                      className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-teal-600 dark:text-teal-300 rounded-xl transition"
-                      title="Print Waybill / Transfer Note"
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-end bg-zinc-950/60 dark:bg-black/75 backdrop-blur-xs"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelected(null);
+            }}
+          >
+            <div className="w-full sm:max-w-xl h-[92dvh] sm:h-full bg-white dark:bg-zinc-950 border-t sm:border-t-0 sm:border-l border-zinc-200 dark:border-zinc-800 rounded-t-3xl sm:rounded-none overflow-hidden flex flex-col justify-between">
+              {/* Drawer Header */}
+              <div className="px-5 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 flex items-center justify-between shrink-0">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-lg sm:text-xl font-black font-mono text-zinc-900 dark:text-white">
+                      {selected.transferNumber}
+                    </h2>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                        STATUS_CONFIG[selected.status]?.badgeClass ||
+                        STATUS_CONFIG.DRAFT.badgeClass
+                      }`}
                     >
-                      <PrinterIcon className="h-5 w-5" />
-                    </button>
-                    <button
-                      onClick={() => setSelected(null)}
-                      className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition"
-                    >
-                      <XMarkIcon className="h-6 w-6" />
-                    </button>
+                      {STATUS_CONFIG[selected.status]?.label || selected.status}
+                    </span>
                   </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Created {new Date(selected.createdAt).toLocaleString()}
+                  </p>
                 </div>
 
-                {/* Detail Body */}
-                <div className="p-6 space-y-6">
-                  {/* Routing Banner */}
-                  <div className="bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">From Store:</span>
-                      <span className="font-bold text-slate-800 dark:text-white">{currentCompany?.name || "Main Store"}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">To Destination:</span>
-                      <span className="font-bold text-teal-600 dark:text-teal-400">{formatDestinationLabel(selected)}</span>
-                    </div>
-                    {selected.dispatchedAt && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">Dispatched At:</span>
-                        <span className="text-amber-600 dark:text-amber-400 font-mono">
-                          {new Date(selected.dispatchedAt).toLocaleString()}
-                        </span>
-                      </div>
-                    )}
-                    {selected.receivedAt && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">Received At:</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-mono">
-                          {new Date(selected.receivedAt).toLocaleString()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintWaybill(selected)}
+                    className="p-2 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-teal-600 dark:text-teal-400 transition cursor-pointer"
+                    title="Print Waybill"
+                    aria-label="Print Waybill"
+                  >
+                    <PrinterIcon className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="p-2 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                    aria-label="Close details"
+                  >
+                    <XMarkIcon className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
 
-                  {/* Items List */}
-                  <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-                    <div className="px-4 py-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                      <h3 className="text-slate-900 dark:text-white font-bold text-xs uppercase tracking-wider">
-                        Transfer Line Items ({selected.items.length})
-                      </h3>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        Total: {selected.items.reduce((s, i) => s + i.quantityRequested, 0)} units
+              {/* Drawer Scrollable Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                {/* Lifecycle Stepper */}
+                {!["REJECTED", "CANCELLED"].includes(selected.status) && (
+                  <div className="grid grid-cols-4 gap-1.5 p-2 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800">
+                    {LIFECYCLE_STEPS.map((step, index) => {
+                      const currentIdx = LIFECYCLE_STEPS.indexOf(
+                        selected.status
+                      );
+                      const completed = currentIdx >= index;
+                      return (
+                        <div
+                          key={step}
+                          className={`py-2 px-1.5 rounded-xl text-center border transition ${
+                            completed
+                              ? "bg-teal-600 dark:bg-teal-500 text-white dark:text-zinc-950 border-teal-600 dark:border-teal-400"
+                              : "bg-white dark:bg-zinc-950 text-zinc-400 border-zinc-200 dark:border-zinc-800"
+                          }`}
+                        >
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider block truncate">
+                            {STATUS_CONFIG[step]?.label || step}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Routing Card */}
+                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-500 dark:text-zinc-400 font-medium">
+                      From Store
+                    </span>
+                    <span className="font-bold text-zinc-900 dark:text-white">
+                      {currentCompany?.name || "Main Store"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-500 dark:text-zinc-400 font-medium">
+                      To ({getDestinationTypeText(selected)})
+                    </span>
+                    <span className="font-bold text-teal-600 dark:text-teal-400">
+                      {formatDestinationLabel(selected)}
+                    </span>
+                  </div>
+                  {selected.dispatchedAt && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-500 dark:text-zinc-400 font-medium">
+                        Dispatched
+                      </span>
+                      <span className="font-mono text-amber-600 dark:text-amber-400">
+                        {new Date(selected.dispatchedAt).toLocaleString()}
                       </span>
                     </div>
+                  )}
+                  {selected.receivedAt && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-500 dark:text-zinc-400 font-medium">
+                        Received
+                      </span>
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                        {new Date(selected.receivedAt).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {selected.items.map((it) => (
-                        <div key={it.id} className="p-4 space-y-2">
+                {/* Items Breakdown */}
+                <div className="rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                  <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                      Line Items ({selected.items.length})
+                    </span>
+                    <span className="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
+                      {selected.items.reduce(
+                        (s, i) => s + i.quantityRequested,
+                        0
+                      )}{" "}
+                      units
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {selected.items.map((it, idx) => {
+                      const expectedQty =
+                        it.quantityDispatched ?? it.quantityRequested;
+                      return (
+                        <div key={it.id || idx} className="p-4 space-y-2.5">
                           <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-slate-900 dark:text-white text-xs font-bold leading-tight">{it.description}</p>
-                              <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">{it.sku || "NO SKU"}</p>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                                {it.description}
+                              </p>
+                              <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                {it.sku || "NO SKU"}
+                              </p>
                             </div>
 
-                            <div className="text-right text-xs">
-                              <span className="font-bold text-slate-800 dark:text-white">Requested: {it.quantityRequested}</span>
+                            <div className="text-right text-xs font-mono tabular-nums shrink-0">
+                              <span className="font-bold text-zinc-900 dark:text-white block">
+                                Req: {it.quantityRequested}
+                              </span>
                               {it.quantityDispatched != null && (
-                                <p className="text-amber-600 dark:text-amber-400 text-[11px]">Dispatched: {it.quantityDispatched}</p>
+                                <span className="text-amber-600 dark:text-amber-400 block text-[11px]">
+                                  Disp: {it.quantityDispatched}
+                                </span>
                               )}
                               {it.quantityReceived != null && (
-                                <p className="text-emerald-600 dark:text-emerald-400 text-[11px]">Received: {it.quantityReceived}</p>
+                                <span className="text-emerald-600 dark:text-emerald-400 block text-[11px]">
+                                  Recv: {it.quantityReceived}
+                                </span>
                               )}
                             </div>
                           </div>
 
-                          {selected.status === "IN_TRANSIT" && (
-                            <div className="pt-2 flex items-center gap-2">
-                              <span className="text-[11px] text-slate-500 dark:text-slate-400">Verify received count:</span>
-                              <input
-                                type="number"
-                                min={0}
-                                max={it.quantityDispatched || it.quantityRequested}
-                                defaultValue={it.quantityDispatched || it.quantityRequested}
-                                onChange={(e) =>
-                                  setReceiveItems((r) => ({
-                                    ...r,
-                                    [it.id!]: parseInt(e.target.value, 10) || 0,
-                                  }))
-                                }
-                                className="w-24 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 text-center font-bold"
-                              />
+                          {selected.status === "IN_TRANSIT" && it.id && (
+                            <div className="pt-2 flex items-center justify-between gap-3 bg-zinc-50 dark:bg-zinc-900/80 p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+                              <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                                Verified Received Qty:
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setReceiveItems((r) => ({
+                                      ...r,
+                                      [it.id!]: expectedQty,
+                                    }))
+                                  }
+                                  className="px-2 py-1 text-[10px] font-bold rounded-lg bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition cursor-pointer"
+                                >
+                                  Full ({expectedQty})
+                                </button>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={expectedQty}
+                                  value={receiveItems[it.id] ?? expectedQty}
+                                  onChange={(e) =>
+                                    setReceiveItems((r) => ({
+                                      ...r,
+                                      [it.id!]: Math.max(
+                                        0,
+                                        parseInt(e.target.value, 10) || 0
+                                      ),
+                                    }))
+                                  }
+                                  className="w-20 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-zinc-900 dark:text-white outline-none focus:border-teal-500"
+                                />
+                              </div>
                             </div>
                           )}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
-
-                  {selected.meta?.userNotes && (
-                    <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-xs text-slate-700 dark:text-slate-300">
-                      <span className="text-slate-400 dark:text-slate-500 font-bold block mb-1 uppercase text-[10px]">Notes &amp; Instructions:</span>
-                      {selected.meta.userNotes}
-                    </div>
-                  )}
                 </div>
+
+                {(selected.meta?.userNotes || selected.notes) && (
+                  <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 p-4 text-xs">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 block mb-1">
+                      Dispatch Notes
+                    </span>
+                    <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                      {selected.meta?.userNotes || selected.notes}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Workflow Action Bar */}
-              <div className="p-6 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex gap-2">
-                {(NEXT_ACTIONS[selected.status] ?? []).map((action) => (
-                  <button
-                    key={action}
-                    onClick={() => doAction(selected.id, action)}
-                    disabled={saving}
-                    className={`flex-1 py-3 rounded-xl font-bold text-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm ${
-                      action === "REJECT" || action === "CANCEL"
-                        ? "bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30"
-                        : action === "DISPATCH"
-                        ? "bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/25"
-                        : action === "RECEIVE"
-                        ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25"
-                        : "bg-teal-600 hover:bg-teal-500 text-white shadow-teal-600/25"
-                    }`}
-                  >
-                    {saving && <ArrowPathIcon className="h-4 w-4 animate-spin" />}
-                    {action === "DISPATCH"
-                      ? "Dispatch (Deducts Stock)"
-                      : action === "RECEIVE"
-                      ? "Confirm Receipt (Ingests Stock)"
-                      : action}
-                  </button>
-                ))}
-              </div>
+              {/* Drawer Action Footer */}
+              {(NEXT_ACTIONS[selected.status] ?? []).length > 0 && (
+                <div className="px-5 sm:px-6 py-4 bg-white dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap sm:flex-nowrap gap-2.5 shrink-0">
+                  {(NEXT_ACTIONS[selected.status] ?? []).map((action) => {
+                    const isDestructive =
+                      action === "REJECT" || action === "CANCEL";
+                    return (
+                      <button
+                        key={action}
+                        type="button"
+                        onClick={() => doAction(selected.id, action)}
+                        disabled={saving}
+                        className={`flex-1 py-3 px-4 rounded-xl font-bold text-xs transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer ${
+                          isDestructive
+                            ? "bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30"
+                            : action === "DISPATCH"
+                              ? "bg-amber-600 hover:bg-amber-500 text-white"
+                              : action === "RECEIVE"
+                                ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                                : "bg-teal-600 hover:bg-teal-500 text-white"
+                        }`}
+                      >
+                        {saving && (
+                          <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                        )}
+                        <span>
+                          {action === "DISPATCH"
+                            ? "Dispatch Stock"
+                            : action === "RECEIVE"
+                              ? "Confirm Receipt"
+                              : action.charAt(0) +
+                                action.slice(1).toLowerCase()}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* New Transfer Creator Modal */}
+        {/* ================= NEW TRANSFER MODAL ================= */}
         {showNew && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col justify-between transition-all">
-              <div className="sticky top-0 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between z-10">
-                <div>
-                  <h2 className="text-slate-900 dark:text-white font-bold text-lg flex items-center gap-2">
-                    <ArrowsRightLeftIcon className="h-5 w-5 text-teal-600 dark:text-teal-400" /> Create Stock Transfer
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Transfer products from {currentCompany?.name || "Current Store"} to another store or agent
-                  </p>
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-zinc-950/60 dark:bg-black/75 backdrop-blur-xs"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowNew(false);
+            }}
+          >
+            <div className="bg-white dark:bg-zinc-950 border-t sm:border border-zinc-200 dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[92dvh] overflow-hidden flex flex-col justify-between">
+              {/* Modal Header */}
+              <div className="px-5 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-500/25 flex items-center justify-center">
+                    <TruckIcon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-extrabold text-zinc-900 dark:text-white">
+                      New Stock Transfer
+                    </h2>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Origin:{" "}
+                      <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        {currentCompany?.name || "Current Store"}
+                      </span>
+                    </p>
+                  </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowNew(false)}
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg transition"
+                  className="p-2 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  aria-label="Close modal"
                 >
-                  <XMarkIcon className="h-6 w-6" />
+                  <XMarkIcon className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="p-6 space-y-6">
-                {/* Step 1: Destination Mode Selector */}
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-2">
-                    1. Choose Destination Type
+              {/* Modal Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+                {/* 1. Destination Type */}
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    1. Destination Type
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {[
-                      { mode: "STORE", label: "Another Store", sub: "Sister store / branch", icon: BuildingStorefrontIcon, color: "text-teal-600 dark:text-teal-400" },
-                      { mode: "AGENT", label: "Sales Agent / Staff", sub: "Field staff allocation", icon: UserIcon, color: "text-purple-600 dark:text-purple-400" },
-                      { mode: "LOCATION", label: "Branch Location", sub: "Depot / warehouse", icon: MapPinIcon, color: "text-amber-600 dark:text-amber-400" },
+                      {
+                        mode: "STORE" as const,
+                        label: "Sister Store",
+                        sub: "Linked company store",
+                        icon: BuildingStorefrontIcon,
+                      },
+                      {
+                        mode: "AGENT" as const,
+                        label: "Sales Agent",
+                        sub: "Field rep allocation",
+                        icon: UserIcon,
+                      },
+                      {
+                        mode: "LOCATION" as const,
+                        label: "Branch / Depot",
+                        sub: "Warehouse or outlet",
+                        icon: MapPinIcon,
+                      },
                     ].map((item) => {
                       const Icon = item.icon;
                       const active = destinationMode === item.mode;
@@ -886,17 +1268,29 @@ export default function StockTransferClient({
                         <button
                           key={item.mode}
                           type="button"
-                          onClick={() => setDestinationMode(item.mode as any)}
-                          className={`p-3.5 rounded-2xl border text-left transition flex items-center gap-3 ${
+                          onClick={() => setDestinationMode(item.mode)}
+                          className={`p-3.5 rounded-2xl border text-left transition flex items-center gap-3 cursor-pointer ${
                             active
-                              ? "bg-teal-50 dark:bg-teal-500/10 border-teal-500 text-slate-900 dark:text-white shadow-sm"
-                              : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
+                              ? "bg-teal-50/70 dark:bg-teal-500/10 border-teal-500 text-zinc-900 dark:text-white"
+                              : "bg-zinc-50 dark:bg-zinc-900/50 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700"
                           }`}
                         >
-                          <Icon className={`h-5 w-5 shrink-0 ${item.color}`} />
-                          <div>
-                            <p className="text-xs font-bold leading-tight">{item.label}</p>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{item.sub}</p>
+                          <div
+                            className={`p-2 rounded-xl border shrink-0 ${
+                              active
+                                ? "bg-teal-600 dark:bg-teal-500 text-white dark:text-zinc-950 border-transparent"
+                                : "bg-white dark:bg-zinc-950 text-zinc-500 border-zinc-200 dark:border-zinc-800"
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold truncate">
+                              {item.label}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                              {item.sub}
+                            </p>
                           </div>
                         </button>
                       );
@@ -904,201 +1298,308 @@ export default function StockTransferClient({
                   </div>
                 </div>
 
-                {/* Step 2: Destination Target Dropdown */}
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
-                    2. Select Specific Destination
+                {/* 2. Target Selector */}
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    2. Select{" "}
+                    {destinationMode === "STORE"
+                      ? "Destination Store"
+                      : destinationMode === "AGENT"
+                        ? "Sales Agent"
+                        : "Branch Location"}
                   </label>
+
                   {destinationMode === "STORE" ? (
                     sisterStores.length === 0 ? (
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-500">
-                        No other stores linked to your account yet. You can transfer to Sales Agents or Branch Locations.
+                      <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+                        No linked sister stores found. Switch to Sales Agent or
+                        Branch Location.
                       </div>
                     ) : (
                       <select
                         value={selectedDestinationId}
                         onChange={(e) => setSelectedDestinationId(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+                        className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-900 dark:text-white outline-none focus:border-teal-500"
                       >
                         {sisterStores.map((s) => (
                           <option key={s.id} value={s.id}>
-                            {s.name} ({s.slug}) {s.address ? `• ${s.address}` : ""}
+                            {s.name} ({s.slug})
+                            {s.address ? ` • ${s.address}` : ""}
                           </option>
                         ))}
                       </select>
                     )
                   ) : destinationMode === "AGENT" ? (
                     salesAgents.length === 0 ? (
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-500">
-                        No sales agents or staff registered in this company yet.
+                      <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+                        No sales agents registered for this company.
                       </div>
                     ) : (
                       <select
                         value={selectedDestinationId}
                         onChange={(e) => setSelectedDestinationId(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+                        className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-900 dark:text-white outline-none focus:border-teal-500"
                       >
                         {salesAgents.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.name} {a.phone ? `• ${a.phone}` : ""} {a.loginCode ? `• Code: ${a.loginCode}` : ""}
+                            {a.name}
+                            {a.phone ? ` • ${a.phone}` : ""}
+                            {a.loginCode ? ` • #${a.loginCode}` : ""}
                           </option>
                         ))}
                       </select>
                     )
                   ) : locations.length === 0 ? (
-                    <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-500">
-                      No physical branch locations configured yet.
+                    <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+                      No branch or depot locations configured yet.
                     </div>
                   ) : (
                     <select
                       value={selectedDestinationId}
                       onChange={(e) => setSelectedDestinationId(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+                      className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-900 dark:text-white outline-none focus:border-teal-500"
                     >
                       {locations.map((l) => (
                         <option key={l.id} value={l.id}>
-                          {l.name} {l.address ? `• ${l.address}` : ""}
+                          {l.name}
+                          {l.address ? ` • ${l.address}` : ""}
                         </option>
                       ))}
                     </select>
                   )}
                 </div>
 
-                {/* Step 3: Interactive Inventory Product Picker */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      3. Add Inventory Products
+                {/* 3. Searchable Catalog & Barcode Scanner */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      3. Add Products ({catalogProducts.length} in catalog)
                     </label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowCameraScanner(true)}
-                        className="px-2.5 py-1 bg-teal-500/10 hover:bg-teal-500/20 text-teal-600 dark:text-teal-300 border border-teal-200 dark:border-teal-500/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
-                      >
-                        📷 Camera Scan
-                      </button>
-                      <span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold">
-                        {catalogProducts.length} items in catalog
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowCameraScanner(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-500/10 dark:hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 text-xs font-bold transition cursor-pointer"
+                    >
+                      <CameraIcon className="h-3.5 w-3.5" />
+                      <span>Scan Barcode</span>
+                    </button>
                   </div>
 
-                  {/* Autocomplete Product Dropdown */}
-                  <select
-                    onChange={(e) => {
-                      const prod = catalogProducts.find((p) => p.id === e.target.value);
-                      if (prod) {
-                        handleAddProductLine(prod);
-                        e.target.value = "";
-                      }
-                    }}
-                    defaultValue=""
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 mb-3"
-                  >
-                    <option value="" disabled>
-                      + Click here to search &amp; add product from stockroom…
-                    </option>
-                    {catalogProducts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} (SKU: {p.sku}) • Stock: {p.stock}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <MagnifyingGlassIcon className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={catalogSearch}
+                      onFocus={() => setShowCatalogDropdown(true)}
+                      onChange={(e) => {
+                        setCatalogSearch(e.target.value);
+                        setShowCatalogDropdown(true);
+                      }}
+                      placeholder="Search product by name, SKU, or barcode..."
+                      className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-10 pr-20 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 outline-none focus:border-teal-500"
+                    />
+                    {showCatalogDropdown && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCatalogDropdown(false)}
+                        className="absolute right-2.5 top-2 text-[11px] font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded-md cursor-pointer"
+                      >
+                        Hide
+                      </button>
+                    )}
+                  </div>
 
-                  {/* Selected Transfer Items Table */}
+                  {showCatalogDropdown && (
+                    <div className="max-h-48 overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                      {filteredCatalog.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-zinc-500">
+                          No products match &ldquo;{catalogSearch}&rdquo;
+                        </div>
+                      ) : (
+                        filteredCatalog.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              handleAddProductLine(p);
+                              showToast(`Added ${p.name}`);
+                            }}
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white dark:hover:bg-zinc-950 transition cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                                {p.name}
+                              </p>
+                              <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                                SKU: {p.sku || "—"}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <span
+                                className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                                  p.stock > 0
+                                    ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                    : "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                                }`}
+                              >
+                                Stock: {p.stock}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
+                                <PlusIcon className="h-3.5 w-3.5 stroke-[2.5]" />
+                                Add
+                              </span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* Selected Items */}
                   {formItems.length === 0 ? (
-                    <div className="text-center py-8 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">
-                      No products added to this transfer yet. Select an item above.
+                    <div className="text-center py-7 rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30">
+                      <CubeIcon className="h-6 w-6 text-zinc-400 mx-auto mb-1.5" />
+                      <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        Search above or scan a barcode to add transfer items.
+                      </p>
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {formItems.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3.5 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs shadow-sm"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-slate-900 dark:text-white truncate">{item.description}</p>
-                            <div className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                              <span className="font-mono">{item.sku}</span>
-                              <span>•</span>
-                              <span
-                                className={
-                                  item.availableStock < item.quantityRequested
-                                    ? "text-rose-600 dark:text-rose-400 font-bold"
-                                    : "text-emerald-600 dark:text-emerald-400 font-semibold"
+                      {formItems.map((item, idx) => {
+                        const exceedsStock =
+                          item.quantityRequested > item.availableStock;
+                        return (
+                          <div
+                            key={`${item.productId}-${idx}`}
+                            className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                {item.description}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] mt-0.5">
+                                <span className="font-mono text-zinc-500 dark:text-zinc-400">
+                                  {item.sku || "NO SKU"}
+                                </span>
+                                <span className="text-zinc-300 dark:text-zinc-700">
+                                  •
+                                </span>
+                                <span
+                                  className={`font-mono font-semibold ${
+                                    exceedsStock
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-emerald-600 dark:text-emerald-400"
+                                  }`}
+                                >
+                                  Available: {item.availableStock}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateItemQuantity(
+                                    idx,
+                                    item.quantityRequested - 1
+                                  )
                                 }
+                                className="p-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                                aria-label="Decrease quantity"
                               >
-                                Available Stock: {item.availableStock}
-                              </span>
+                                <MinusIcon className="h-3.5 w-3.5" />
+                              </button>
+                              <input
+                                type="number"
+                                min={1}
+                                value={item.quantityRequested}
+                                onChange={(e) =>
+                                  handleUpdateItemQuantity(
+                                    idx,
+                                    parseInt(e.target.value, 10) || 1
+                                  )
+                                }
+                                className="w-16 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-zinc-900 dark:text-white outline-none focus:border-teal-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateItemQuantity(
+                                    idx,
+                                    item.quantityRequested + 1
+                                  )
+                                }
+                                className="p-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                                aria-label="Increase quantity"
+                              >
+                                <PlusIcon className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveProductLine(idx)}
+                                className="p-1.5 ml-1 rounded-lg text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
+                                aria-label="Remove item"
+                              >
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
                             </div>
                           </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className="text-slate-400 text-[11px]">Qty:</span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={Math.max(1, item.availableStock)}
-                              value={item.quantityRequested}
-                              onChange={(e) =>
-                                handleUpdateItemQuantity(idx, parseInt(e.target.value, 10) || 1)
-                              }
-                              className="w-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-900 dark:text-white text-center font-bold focus:outline-none focus:border-teal-500"
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveProductLine(idx)}
-                              className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition"
-                            >
-                              <TrashIcon className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
 
-                {/* Step 4: Notes */}
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
-                    4. Notes &amp; Dispatch Instructions
+                {/* 4. Notes */}
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    4. Dispatch Notes (Optional)
                   </label>
                   <textarea
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
                     rows={2}
-                    placeholder="e.g. For exhibition kiosk, weekly van replenishment, urgent customer delivery…"
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 resize-none"
+                    placeholder="Add rider details, delivery instructions, or batch reference..."
+                    className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 outline-none focus:border-teal-500 resize-none"
                   />
                 </div>
               </div>
 
-              {/* Footer Buttons */}
-              <div className="p-6 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowNew(false)}
-                  className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={createTransfer}
-                  disabled={saving || formItems.length === 0}
-                  className="flex-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-lg shadow-teal-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {saving ? (
-                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <CheckCircleIcon className="h-4 w-4 stroke-[2.5]" />
-                  )}
-                  Submit Transfer Request
-                </button>
+              {/* Modal Footer */}
+              <div className="px-5 sm:px-6 py-4 bg-white dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+                <div className="text-xs">
+                  <span className="text-zinc-400 dark:text-zinc-500 block text-[10px] font-bold uppercase">
+                    Transfer Summary
+                  </span>
+                  <span className="font-mono font-extrabold text-zinc-900 dark:text-white">
+                    {formItems.length} {formItems.length === 1 ? "item" : "items"} •{" "}
+                    {totalDraftUnits} units
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowNew(false)}
+                    className="px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 font-bold text-xs transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={createTransfer}
+                    disabled={saving || formItems.length === 0}
+                    className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 font-extrabold text-xs transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    {saving ? (
+                      <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircleIcon className="h-4 w-4 stroke-[2.5]" />
+                    )}
+                    <span>Submit Transfer</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
