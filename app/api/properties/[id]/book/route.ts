@@ -5,6 +5,11 @@ import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import {
+  bookingMatchesVariant,
+  computeStayPricing,
+  resolvePropertyVariant,
+} from "@/lib/properties/variantBooking";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -40,7 +45,11 @@ export async function POST(
       guestEmail,
       guestPhone,
       notes,
+      variant,
+      variantKey,
+      variantType,
     } = body;
+    const requestedVariantParam = variant || variantKey || variantType || null;
 
     if (!checkIn || !checkOut) {
       return NextResponse.json(
@@ -99,6 +108,14 @@ export async function POST(
       );
     }
 
+    const { variant: selectedVariant, error: variantError } = resolvePropertyVariant(
+      listing,
+      requestedVariantParam
+    );
+    if (variantError) {
+      return NextResponse.json({ error: variantError }, { status: 400 });
+    }
+
     // Optional user session
     const session = await getServerSession(authOptions);
     const sessionUserId = (session?.user as any)?.id;
@@ -141,9 +158,10 @@ export async function POST(
         },
       });
 
-      // Check overlap: Start_A < End_B && End_A > Start_B
+      // Check overlap: Start_A < End_B && End_A > Start_B (scoped to variant when selected)
       const hasConflict = conflictingBookings.some((b) => {
         if (!b.startDate || !b.endDate) return false;
+        if (!bookingMatchesVariant(b, selectedVariant)) return false;
         return requestedStart < b.endDate && requestedEnd > b.startDate;
       });
 
@@ -205,18 +223,24 @@ export async function POST(
       }
 
       // Calculate authoritative pricing
-      const diffMs = requestedEnd.getTime() - requestedStart.getTime();
-      const nights = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-      const baseNightlyRate = listing.finalPrice || listing.sellingPrice || 120;
-      const subtotal = nights * baseNightlyRate;
-      const cleaningFee = Math.round(baseNightlyRate * 0.2);
-      const serviceFee = Math.round(subtotal * 0.05);
-      const taxes = Math.round((subtotal + cleaningFee + serviceFee) * 0.16);
-      const totalPrice = subtotal + cleaningFee + serviceFee + taxes;
+      const baseNightlyRate =
+        (selectedVariant && selectedVariant.price > 0
+          ? selectedVariant.price
+          : null) ??
+        (listing.finalPrice || listing.sellingPrice || 120);
+      const stayPricing = computeStayPricing(baseNightlyRate, requestedStart, requestedEnd);
+      const { nights, subtotal, cleaningFee, serviceFee, taxes, total: totalPrice } = stayPricing;
 
       const bookingMetadata = {
         propertyId: listing.id,
         propertyName: listing.name,
+        ...(selectedVariant
+          ? {
+              variantKey: selectedVariant.key,
+              variantType: selectedVariant.type,
+              variantCategory: selectedVariant.category,
+            }
+          : {}),
         nights,
         nightlyRate: baseNightlyRate,
         subtotal,
@@ -239,8 +263,8 @@ export async function POST(
           companyId: listing.companyId!,
           clientId: client.id,
           consumerId: consumer.id,
-          title: `Stay: ${listing.name}`,
-          description: `Property: ${listing.id} | Check-in: ${bookingMetadata.checkIn} | Check-out: ${bookingMetadata.checkOut}`,
+          title: `Stay: ${listing.name}${selectedVariant ? ` (${selectedVariant.type})` : ""}`,
+          description: `Property: ${listing.id}${selectedVariant ? ` | Variant: ${selectedVariant.type}` : ""} | Check-in: ${bookingMetadata.checkIn} | Check-out: ${bookingMetadata.checkOut}`,
           bookingType: "ACCOMMODATION_BOOKING",
           startDate: requestedStart,
           endDate: requestedEnd,

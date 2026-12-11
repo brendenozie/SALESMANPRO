@@ -3,6 +3,11 @@ import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import {
+  bookingMatchesVariant,
+  computeStayPricing,
+  resolvePropertyVariant,
+} from "@/lib/properties/variantBooking";
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> | { id: string } }
@@ -26,6 +31,7 @@ export async function GET(
     const { searchParams } = new URL(req.url);
     const checkInParam = searchParams.get("checkIn");
     const checkOutParam = searchParams.get("checkOut");
+    const variantParam = searchParams.get("variant");
 
     // 1. Fetch property listing
     const listing = await prisma.marketplaceListings.findUnique({
@@ -39,11 +45,21 @@ export async function GET(
         finalPrice: true,
         duration: true,
         companyId: true,
+        bedrooms: true,
+        studios: true,
       },
     });
 
     if (!listing) {
       return NextResponse.json({ error: "Property not found" }, { status: 404 });
+    }
+
+    const { variant: selectedVariant, error: variantError } = resolvePropertyVariant(
+      listing,
+      variantParam
+    );
+    if (variantError) {
+      return NextResponse.json({ error: variantError }, { status: 400 });
     }
 
     // 2. Fetch all active bookings for this property
@@ -76,10 +92,15 @@ export async function GET(
         startDate: true,
         endDate: true,
         status: true,
+        notes: true,
       },
     });
 
-    const bookedRanges = bookings
+    const relevantBookings = bookings.filter((b) =>
+      bookingMatchesVariant(b, selectedVariant)
+    );
+
+    const bookedRanges = relevantBookings
       .filter((b) => b.startDate && b.endDate)
       .map((b) => ({
         id: b.id,
@@ -91,6 +112,11 @@ export async function GET(
     // 3. Evaluate specific date range if requested
     let isAvailable = listing.isAvailable && listing.status === "ACTIVE";
     let pricing = null;
+    const baseNightlyRate =
+      (selectedVariant && selectedVariant.price > 0
+        ? selectedVariant.price
+        : null) ??
+      (listing.finalPrice || listing.sellingPrice || 120);
 
     if (checkInParam && checkOutParam) {
       const requestedStart = new Date(checkInParam);
@@ -105,7 +131,7 @@ export async function GET(
       }
 
       // Check overlap: Start_A < End_B && End_A > Start_B
-      const hasOverlap = bookings.some((b) => {
+      const hasOverlap = relevantBookings.some((b) => {
         if (!b.startDate || !b.endDate) return false;
         return requestedStart < b.endDate && requestedEnd > b.startDate;
       });
@@ -115,28 +141,9 @@ export async function GET(
       }
 
       // Calculate pricing
-      const diffMs = requestedEnd.getTime() - requestedStart.getTime();
-      const nights = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-      const baseNightlyRate = listing.finalPrice || listing.sellingPrice || 120;
-      const subtotal = nights * baseNightlyRate;
-      const cleaningFee = Math.round(baseNightlyRate * 0.2); // standard cleaning
-      const serviceFee = Math.round(subtotal * 0.05); // 5% platform service
-      const taxes = Math.round((subtotal + cleaningFee + serviceFee) * 0.16); // 16% VAT
-      const total = subtotal + cleaningFee + serviceFee + taxes;
-
-      pricing = {
-        nights,
-        nightlyRate: baseNightlyRate,
-        subtotal,
-        cleaningFee,
-        serviceFee,
-        taxes,
-        total,
-        currency: "USD",
-      };
+      pricing = computeStayPricing(baseNightlyRate, requestedStart, requestedEnd);
     } else {
       // General nightly rate
-      const baseNightlyRate = listing.finalPrice || listing.sellingPrice || 120;
       pricing = {
         nightlyRate: baseNightlyRate,
         cleaningFee: Math.round(baseNightlyRate * 0.2),
@@ -150,6 +157,7 @@ export async function GET(
       success: true,
       propertyId,
       propertyName: listing.name,
+      selectedVariant,
       isAvailable,
       bookedRanges,
       pricing,

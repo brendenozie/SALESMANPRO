@@ -15,6 +15,7 @@ import { HeartIcon as HeartSolid } from "@heroicons/react/24/solid";
 
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
+import { extractPropertyVariants, PropertyVariant } from '@/lib/properties/variantBooking';
 import { useSession } from "next-auth/react";
 
 const FormField = ({ label, icon: Icon, children }: any) => (
@@ -68,6 +69,15 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
   const [checkOutDate, setCheckOutDate] = useState("");
   const [availabilityQuote, setAvailabilityQuote] = useState<any>(null);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+
+  const variants = useMemo(() => extractPropertyVariants(data), [data]);
+  const [selectedVariantKey, setSelectedVariantKey] = useState<string>(
+    () => extractPropertyVariants(data)[0]?.key || ""
+  );
+  const selectedVariant = useMemo<PropertyVariant | null>(
+    () => variants.find((v) => v.key === selectedVariantKey) || null,
+    [variants, selectedVariantKey]
+  );
 
   const [offerAmount, setOfferAmount] = useState(data.finalPrice || data.sellingPrice || "");
   const [closureDate, setClosureDate] = useState("");
@@ -126,7 +136,12 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
     async function fetchQuote() {
       setIsCheckingAvailability(true);
       try {
-        const res = await fetch(`/api/properties/${data.id}/availability?checkIn=${checkInDate}&checkOut=${checkOutDate}`);
+        const variantQs = selectedVariantKey
+          ? `&variant=${encodeURIComponent(selectedVariantKey)}`
+          : "";
+        const res = await fetch(
+          `/api/properties/${data.id}/availability?checkIn=${checkInDate}&checkOut=${checkOutDate}${variantQs}`
+        );
         if (res.ok) {
           const json = await res.json();
           if (active) {
@@ -142,7 +157,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
 
     fetchQuote();
     return () => { active = false; };
-  }, [checkInDate, checkOutDate, data.id]);
+  }, [checkInDate, checkOutDate, data.id, selectedVariantKey]);
 
   const toggleWishlist = async () => {
     setIsSavingWishlist(true);
@@ -242,6 +257,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
       body: JSON.stringify({
         checkIn: checkInDate,
         checkOut: checkOutDate,
+        variant: selectedVariantKey || undefined,
         guests: formData.guests,
         guestName: formData.clientName,
         guestEmail: formData.clientEmail,
@@ -503,11 +519,14 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
-                  {data.bedrooms?.map((unit: any, idx: number) => (
-                    <UnitCard key={`bed-${idx}`} unit={unit} type="Bedroom" />
-                  ))}
-                  {data.studios?.map((unit: any, idx: number) => (
-                    <UnitCard key={`studio-${idx}`} unit={unit} type="Studio" />
+                  {variants.map((variant) => (
+                    <UnitCard
+                      key={variant.key}
+                      unit={variant}
+                      type={variant.category}
+                      isSelected={variant.key === selectedVariantKey}
+                      onSelect={() => setSelectedVariantKey(variant.key)}
+                    />
                   ))}
                 </div>
               </section>
@@ -567,14 +586,20 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
             <div className="sticky top-24 bg-white/90 dark:bg-slate-900/80 backdrop-blur-xl p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-xl dark:shadow-2xl">
               
               <div className="mb-6">
-                <p className="text-slate-400 dark:text-slate-500 text-xs font-black uppercase tracking-wider mb-1">Listed Price</p>
+                <p className="text-slate-400 dark:text-slate-500 text-xs font-black uppercase tracking-wider mb-1">
+                  {selectedVariant ? `${selectedVariant.type} Price` : "Listed Price"}
+                </p>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white">
                     {new Intl.NumberFormat('en-KE', { 
                       style: 'currency', 
                       currency: 'KES',
                       maximumFractionDigits: 0 
-                    }).format(data.finalPrice || data.sellingPrice || 0)}
+                    }).format(
+                      (selectedVariant && selectedVariant.price > 0
+                        ? selectedVariant.price
+                        : null) ?? (data.finalPrice || data.sellingPrice || 0)
+                    )}
                   </span>
                   <span className="text-xs font-bold text-slate-500">
                     {data.duration ? `/${data.duration}` : "/month or stay"}
@@ -592,6 +617,26 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                     Live Availability
                   </span>
                 </div>
+
+                {variants.length > 0 && (
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                      Unit / Variant
+                    </label>
+                    <select
+                      value={selectedVariantKey}
+                      onChange={(e) => setSelectedVariantKey(e.target.value)}
+                      className="w-full text-xs font-bold py-2 px-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 outline-none text-slate-900 dark:text-white"
+                    >
+                      {variants.map((v) => (
+                        <option key={v.key} value={v.key}>
+                          {v.type}
+                          {v.price > 0 ? ` — KES ${v.price.toLocaleString()}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -862,6 +907,12 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
 
                       {modalType === "booking" && availabilityQuote?.pricing && (
                         <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl space-y-2 border border-emerald-100 dark:border-emerald-900 text-xs">
+                          {selectedVariant && (
+                            <div className="flex justify-between font-bold text-indigo-600 dark:text-indigo-400">
+                              <span>Selected Unit</span>
+                              <span>{selectedVariant.type}</span>
+                            </div>
+                          )}
                           <div className="flex justify-between font-bold text-slate-700 dark:text-slate-300">
                             <span>Check-in: {checkInDate}</span>
                             <span>Check-out: {checkOutDate}</span>
@@ -935,7 +986,17 @@ function StatItem({ icon, label, value }: { icon: React.ReactNode, label: string
   );
 }
 
-function UnitCard({ unit, type }: { unit: any; type: string }) {
+function UnitCard({
+  unit,
+  type,
+  isSelected,
+  onSelect,
+}: {
+  unit: any;
+  type: string;
+  isSelected?: boolean;
+  onSelect?: () => void;
+}) {
   const formattedPrice = new Intl.NumberFormat('en-KE', {
     style: 'currency',
     currency: 'KES',
@@ -945,13 +1006,35 @@ function UnitCard({ unit, type }: { unit: any; type: string }) {
   return (
     <motion.div 
       whileHover={{ y: -5 }}
-      className="p-5 md:p-6 rounded-2xl md:rounded-[2rem] bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl transition-all group"
+      onClick={onSelect}
+      role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onSelect && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={`p-5 md:p-6 rounded-2xl md:rounded-[2rem] bg-white dark:bg-slate-900 border shadow-sm hover:shadow-xl transition-all group ${
+        onSelect ? "cursor-pointer" : ""
+      } ${
+        isSelected
+          ? "border-indigo-600 ring-2 ring-indigo-600/20 dark:border-indigo-400"
+          : "border-slate-100 dark:border-slate-800"
+      }`}
     >
       <div className="flex justify-between items-start mb-5 md:mb-6">
         <div>
-          <span className="px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase tracking-widest">
-            {type}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase tracking-widest">
+              {type}
+            </span>
+            {isSelected && (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest">
+                Selected
+              </span>
+            )}
+          </div>
           <h4 className="text-lg md:text-xl font-black text-slate-900 dark:text-white mt-2">{unit.type}</h4>
         </div>
         <div className="p-2 md:p-3 bg-slate-50 dark:bg-slate-800 rounded-xl md:rounded-2xl group-hover:bg-indigo-600 text-slate-600 dark:text-slate-400 group-hover:text-white transition-colors">
