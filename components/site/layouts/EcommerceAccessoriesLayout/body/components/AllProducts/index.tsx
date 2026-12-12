@@ -1,16 +1,17 @@
 'use client';
-import { EditableElement } from '@/components/site/EditableElement';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { useStateContext } from '@/contexts/ContextProvider';
-import { 
-  ArrowRightIcon, 
-  Squares2X2Icon, 
+import { motion, AnimatePresence } from 'framer-motion';
+import { EditableElement } from '@/components/site/EditableElement';
+import {
+  ArrowUpRightIcon,
+  Squares2X2Icon,
   AdjustmentsHorizontalIcon,
   WrenchScrewdriverIcon,
-  MapPinIcon
+  MapPinIcon,
+  CheckBadgeIcon,
+  FunnelIcon
 } from '@heroicons/react/24/solid';
 import ProductCard from '../ProductShowcaseGrid/ProductCard';
 
@@ -20,162 +21,314 @@ interface AllProductsProps {
   themeSettings: Record<string, any> | null;
 }
 
-export default function AutomotiveInventoryGrid({ id, marketplaceListings, themeSettings }: AllProductsProps) {
-  const { cart } = useStateContext();
-  const primaryColor = themeSettings?.primaryColor || '#EF4444'; // Racing Red
-  const secondaryColor = themeSettings?.secondaryColor || '#18181B'; // Carbon Black
+type FilterTab = 'ALL' | 'OFFERS' | 'FEATURED' | 'NEW';
+type SortOption = 'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC';
 
-  // Animation: Fast, aggressive staggered entrance like shifting gears
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        ease: "easeOut"
-      }
-    }
-  };
+export default function AutomotiveInventoryGrid({
+  id,
+  marketplaceListings = [],
+  themeSettings
+}: AllProductsProps) {
+  const primaryColor = themeSettings?.primaryColor || '#F59E0B';
 
-  const itemVariants = {
-    hidden: { y: 20, opacity: 0, scale: 0.98 },
-    visible: { 
-      y: 0, 
-      opacity: 1, 
-      scale: 1,
-      transition: { type: "spring", stiffness: 100, damping: 15 }
+  const [activeFilter, setActiveFilter] = useState<FilterTab>('ALL');
+  const [sortBy, setSortBy] = useState<SortOption>('DEFAULT');
+
+  // Determine available smart filter tabs based on actual listings
+  const filterTabs = useMemo(() => {
+    const hasOffers = marketplaceListings.some((p) => p?.isOnOffer || p?.isFlashDeal);
+    const hasFeatured = marketplaceListings.some((p) => p?.isFeatured);
+    const hasNew = marketplaceListings.some((p) => p?.isNewArrival);
+
+    const tabs: Array<{ key: FilterTab; label: string; count: number }> = [
+      { key: 'ALL', label: 'All Parts', count: marketplaceListings.length }
+    ];
+
+    if (hasOffers) {
+      tabs.push({
+        key: 'OFFERS',
+        label: 'On Offer',
+        count: marketplaceListings.filter((p) => p?.isOnOffer || p?.isFlashDeal).length
+      });
     }
-  };
+    if (hasFeatured) {
+      tabs.push({
+        key: 'FEATURED',
+        label: 'Top Rated',
+        count: marketplaceListings.filter((p) => p?.isFeatured).length
+      });
+    }
+    if (hasNew) {
+      tabs.push({
+        key: 'NEW',
+        label: 'New Arrivals',
+        count: marketplaceListings.filter((p) => p?.isNewArrival).length
+      });
+    }
+
+    return tabs;
+  }, [marketplaceListings]);
+
+  const filteredAndSortedListings = useMemo(() => {
+    let list = [...marketplaceListings];
+
+    if (activeFilter === 'OFFERS') {
+      list = list.filter((p) => p?.isOnOffer || p?.isFlashDeal);
+    } else if (activeFilter === 'FEATURED') {
+      list = list.filter((p) => p?.isFeatured);
+    } else if (activeFilter === 'NEW') {
+      list = list.filter((p) => p?.isNewArrival);
+    }
+
+    if (sortBy === 'PRICE_ASC') {
+      list.sort(
+        (a, b) =>
+          Number(a?.finalPrice ?? a?.sellingPrice ?? 0) -
+          Number(b?.finalPrice ?? b?.sellingPrice ?? 0)
+      );
+    } else if (sortBy === 'PRICE_DESC') {
+      list.sort(
+        (a, b) =>
+          Number(b?.finalPrice ?? b?.sellingPrice ?? 0) -
+          Number(a?.finalPrice ?? a?.sellingPrice ?? 0)
+      );
+    }
+
+    return list;
+  }, [marketplaceListings, activeFilter, sortBy]);
+
+  if (!marketplaceListings || marketplaceListings.length === 0) return null;
 
   return (
-    <section className="relative py-32 bg-zinc-50 dark:bg-[#09090b] overflow-hidden">
-      
-      {/* Structural "Asphalt / Track" Background */}
-      <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none" 
-           style={{ backgroundImage: `linear-gradient(to right, #808080 1px, transparent 1px), linear-gradient(to bottom, #808080 1px, transparent 1px)`, backgroundSize: '64px 64px' }} />
-      
-      {/* Ambient Lighting Flares */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[150px] opacity-[0.04] dark:opacity-[0.08] pointer-events-none" 
-           style={{ backgroundColor: primaryColor }} />
-      <div className="absolute bottom-0 left-0 w-[800px] h-[800px] rounded-full blur-[200px] opacity-[0.03] dark:opacity-[0.06] pointer-events-none" 
-           style={{ backgroundColor: primaryColor }} />
+    <section
+      style={{ '--primary-color': primaryColor } as React.CSSProperties}
+      className="relative py-14 sm:py-20 lg:py-24 bg-zinc-50/70 dark:bg-[#09090b] border-t border-zinc-200/80 dark:border-zinc-900 transition-colors duration-300 overflow-hidden"
+    >
+      {/* Subtle Architectural Dot Grid */}
+      <div
+        className="absolute inset-0 opacity-[0.035] dark:opacity-[0.06] pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)',
+          backgroundSize: '32px 32px'
+        }}
+      />
 
-      <div className="max-w-[1800px] mx-auto px-6 md:px-12 relative z-10">
-        
-        {/* Header: High-Performance Command Style */}
-        <div className="flex flex-col md:flex-row justify-between items-end mb-20 gap-8 relative pl-6">
-          {/* Racing Stripe Accent */}
-          <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-full" style={{ backgroundColor: primaryColor }} />
+      {/* Ambient Accent Lighting */}
+      <div
+        className="absolute -top-24 right-0 w-[380px] sm:w-[600px] h-[380px] sm:h-[600px] rounded-full blur-[150px] opacity-10 dark:opacity-15 pointer-events-none"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div
+        className="absolute -bottom-24 left-0 w-[340px] sm:w-[540px] h-[340px] sm:h-[540px] rounded-full blur-[150px] opacity-10 dark:opacity-15 pointer-events-none"
+        style={{ backgroundColor: primaryColor }}
+      />
 
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+      <div className="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {/* Header: High-Performance Command Layout */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-8 sm:mb-10 gap-6">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 shadow-sm mb-4">
               <WrenchScrewdriverIcon className="w-4 h-4" style={{ color: primaryColor }} />
               <EditableElement
-              targetId="home.all-products.badge"
-              componentKey="AllProducts"
-              elementKey="badge"
-              label="AllProducts Badge"
-              inline
-            >
-              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-zinc-500 dark:text-zinc-400">
-                Live Inventory Feed
-              </span>
-            </EditableElement>
+                targetId="home.all-products.badge"
+                componentKey="AllProducts"
+                elementKey="badge"
+                label="AllProducts Badge"
+                inline
+              >
+                <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.22em] text-zinc-700 dark:text-zinc-300">
+                  Live Inventory Feed
+                </span>
+              </EditableElement>
             </div>
+
             <EditableElement
               targetId="home.all-products.title"
               componentKey="AllProducts"
               elementKey="title"
               label="AllProducts Title"
             >
-              <h2 className="text-5xl md:text-7xl font-black text-zinc-900 dark:text-white tracking-tighter uppercase italic drop-shadow-sm">
-              Performance <br className="hidden md:block"/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-600 to-zinc-900 dark:from-zinc-400 dark:to-white">
-                Parts Catalog
-              </span>
-            </h2>
+              <h2 className="text-3xl sm:text-5xl md:text-6xl font-black text-zinc-950 dark:text-white leading-[0.96] tracking-tight uppercase">
+                Performance{' '}
+                <span style={{ color: primaryColor }}>
+                  Parts Catalog
+                </span>
+              </h2>
             </EditableElement>
           </div>
 
-          <div className="flex items-center gap-4 w-full md:w-auto">
-            <Link href="/automotiveecommerce/products" className="w-full md:w-auto">
-              <motion.button 
-                whileHover={{ scale: 1.02 }}
+          <div className="flex items-center gap-3 self-start lg:self-auto">
+            <Link href="/automotiveecommerce/products">
+              <motion.span
+                whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.98 }}
-                className="group relative w-full flex items-center justify-center gap-4 px-10 py-5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-black text-[11px] uppercase tracking-widest overflow-hidden rounded-xl shadow-xl transition-all"
+                className="group inline-flex items-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-extrabold text-xs uppercase tracking-[0.16em] shadow-md hover:opacity-95 transition-all cursor-pointer"
               >
-                {/* Hover Reveal Stripe */}
-                <div className="absolute inset-0 w-full h-full -translate-x-full group-hover:translate-x-0 transition-transform duration-500 ease-out" style={{ backgroundColor: primaryColor }} />
-                
-                <Squares2X2Icon className="relative z-10 w-5 h-5 group-hover:text-white transition-colors" style={{ color: primaryColor }} />
-                <span className="relative z-10 group-hover:text-white transition-colors">Access Full Garage</span>
-                <ArrowRightIcon className="relative z-10 w-4 h-4 group-hover:translate-x-2 group-hover:text-white transition-all" />
-              </motion.button>
+                <Squares2X2Icon className="w-4 h-4" style={{ color: primaryColor }} />
+                <span>Access Full Garage</span>
+                <ArrowUpRightIcon className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </motion.span>
             </Link>
           </div>
         </div>
 
-        {/* Inventory Grid Layout */}
-        <motion.div 
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-50px" }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8"
-        >
-          {marketplaceListings.map((product, idx) => (
-            <motion.div 
-              key={product.id || idx} 
-              variants={itemVariants}
-              className="group relative h-full"
+        {/* Interactive Filter & Sort Command Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 mb-7 sm:mb-9 p-3 sm:px-4 sm:py-3 rounded-2xl bg-white/90 dark:bg-zinc-900/75 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
+          {/* Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1.5 flex-shrink-0">
+              <FunnelIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
+              Filter:
+            </span>
+
+            {filterTabs.map((tab) => {
+              const isSelected = activeFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveFilter(tab.key)}
+                  style={isSelected ? { backgroundColor: primaryColor } : undefined}
+                  className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider transition-all flex-shrink-0 cursor-pointer ${isSelected
+                      ? 'text-zinc-950 shadow-sm'
+                      : 'bg-zinc-100 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                    }`}
+                >
+                  {tab.label}{' '}
+                  <span className="opacity-70 font-mono text-[10px]">({tab.count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sort Selector */}
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-zinc-200/70 dark:border-zinc-800/70">
+            <label
+              htmlFor={`inventory-sort-${id}`}
+              className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500"
             >
-              {/* Sleek Auto Card Wrapper with Glowing Border Effect */}
-              <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-md" style={{ backgroundColor: primaryColor, opacity: 0.15 }} />
-              
-              <div className="relative h-full bg-white dark:bg-zinc-950 rounded-2xl p-4 border border-zinc-200 dark:border-zinc-800/60 shadow-sm group-hover:shadow-2xl group-hover:border-transparent transition-all duration-300 z-10 flex flex-col">
-                <ProductCard product={product} />
-              </div>
-            </motion.div>
-          ))}
+              Sort:
+            </label>
+            <select
+              id={`inventory-sort-${id}`}
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="text-xs font-extrabold uppercase tracking-wider bg-zinc-100 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200/90 dark:border-zinc-800 rounded-xl px-3 py-1.5 focus:outline-none cursor-pointer"
+            >
+              <option value="DEFAULT">Featured Order</option>
+              <option value="PRICE_ASC">Price: Low to High</option>
+              <option value="PRICE_DESC">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Proportional Inventory Grid */}
+        <motion.div
+          layout
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6 items-stretch"
+        >
+          <AnimatePresence mode="popLayout">
+            {filteredAndSortedListings.map((product, idx) => (
+              <motion.div
+                layout
+                key={product.id || idx}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.3, delay: Math.min(idx * 0.03, 0.25) }}
+                className="group relative h-full"
+              >
+                <div className="relative h-full rounded-2xl sm:rounded-3xl bg-white dark:bg-zinc-900/80 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm hover:shadow-xl hover:shadow-zinc-950/10 dark:hover:shadow-black/60 transition-all duration-300 overflow-hidden flex flex-col">
+                  {/* Top Accent Line on Hover */}
+                  <div
+                    className="absolute top-0 inset-x-0 h-1 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-300 z-20"
+                    style={{ backgroundColor: primaryColor }}
+                  />
+
+                  <ProductCard product={product} />
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </motion.div>
 
-        {/* Telemetry Footer / Bottom Metric */}
-        <div className="mt-24 flex flex-col md:flex-row items-center justify-between gap-6 bg-white dark:bg-zinc-900/50 p-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm backdrop-blur-sm">
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-8 md:gap-12 w-full md:w-auto">
-              
-              {/* Metric 1 */}
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
-                  <Squares2X2Icon className="w-6 h-6" style={{ color: primaryColor }} />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Total Parts</p>
-                  <p className="text-3xl font-black text-zinc-900 dark:text-white italic leading-none">{marketplaceListings.length}</p>
-                </div>
+        {/* Telemetry Status Footer */}
+        <div className="mt-12 sm:mt-16 flex flex-col lg:flex-row items-center justify-between gap-6 bg-white dark:bg-zinc-900/75 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm backdrop-blur-md">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center lg:justify-start gap-6 sm:gap-10 w-full lg:w-auto">
+            {/* Metric 1: Active Parts */}
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/90 dark:border-zinc-800 flex items-center justify-center flex-shrink-0">
+                <Squares2X2Icon className="w-5 h-5" style={{ color: primaryColor }} />
               </div>
-
-              <div className="hidden md:block w-px h-12 bg-zinc-200 dark:bg-zinc-800" />
-
-              {/* Metric 2 */}
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
-                  <MapPinIcon className="w-6 h-6" style={{ color: primaryColor }} />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Servicing Region</p>
-                  <p className="text-3xl font-black text-zinc-900 dark:text-white italic leading-none">KE / Nairobi</p>
-                </div>
-              </div>
-
-            </div>
-
-            <div className="flex items-center gap-3 px-5 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
-                <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: primaryColor }} />
-                <AdjustmentsHorizontalIcon className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <p className="text-[10px] font-bold uppercase tracking-widest italic text-zinc-500 dark:text-zinc-400">
-                  Telemetry Active
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  Showing Parts
                 </p>
+                <p className="text-xl sm:text-2xl font-black text-zinc-950 dark:text-white leading-tight">
+                  {filteredAndSortedListings.length}{' '}
+                  <span className="text-xs font-bold text-zinc-400">
+                    / {marketplaceListings.length}
+                  </span>
+                </p>
+              </div>
             </div>
+
+            <div className="hidden sm:block w-px h-10 bg-zinc-200 dark:bg-zinc-800" />
+
+            {/* Metric 2: Dispatch Hub */}
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/90 dark:border-zinc-800 flex items-center justify-center flex-shrink-0">
+                <MapPinIcon className="w-5 h-5" style={{ color: primaryColor }} />
+              </div>
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  Dispatch Hub
+                </p>
+                <p className="text-xl sm:text-2xl font-black text-zinc-950 dark:text-white leading-tight">
+                  KE / Nairobi
+                </p>
+              </div>
+            </div>
+
+            <div className="hidden md:block w-px h-10 bg-zinc-200 dark:bg-zinc-800" />
+
+            {/* Metric 3: Quality Assurance */}
+            <div className="col-span-2 sm:col-span-1 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/90 dark:border-zinc-800 flex items-center justify-center flex-shrink-0">
+                <CheckBadgeIcon className="w-5 h-5" style={{ color: primaryColor }} />
+              </div>
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  Quality Standard
+                </p>
+                <p className="text-sm sm:text-base font-black text-zinc-950 dark:text-white uppercase">
+                  OEM+ Fitment Verified
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 self-stretch sm:self-center justify-between sm:justify-end">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800">
+              <span
+                className="w-2 h-2 rounded-full animate-pulse"
+                style={{ backgroundColor: primaryColor }}
+              />
+              <AdjustmentsHorizontalIcon className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-300">
+                Telemetry Active
+              </span>
+            </div>
+
+            <Link
+              href="/automotiveecommerce/products"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold uppercase tracking-wider text-zinc-950 shadow-sm hover:opacity-90 transition-opacity"
+              style={{ backgroundColor: primaryColor }}
+            >
+              <span>All Parts</span>
+              <ArrowUpRightIcon className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>
