@@ -58,9 +58,18 @@ async function handleCron(req: NextRequest) {
         message: "Backups are currently disabled in backupSystemConfig",
       });
     }
+    if (config?.dailyEnabled === false) {
+      return NextResponse.json({
+        success: true,
+        message: "Daily backups are disabled in backupSystemConfig",
+      });
+    }
 
-    const type = (searchParams.get("type") || (config?.hourlyEnabled ? "HOURLY" : "DAILY")) as any;
-    const backupRecord = await backupService.triggerBackup(type, "CRON_SCHEDULER");
+    const type = (searchParams.get("type") || "DAILY") as any;
+    const backupRecord = await backupService.triggerBackup(
+      type,
+      "SYSTEM_AUTOMATED_SCHEDULER",
+    );
 
     return NextResponse.json({
       success: true,

@@ -13091,7 +13091,7 @@ model PlatformSocialAppConfig {
 model DatabaseBackup {
   id                 String    @id @default(auto()) @map("_id") @db.ObjectId
   backupType         String    // HOURLY, DAILY, WEEKLY, MONTHLY, MANUAL, PRE_DEPLOYMENT, PRE_RESTORE, DISASTER_RECOVERY
-  status             String    // QUEUED, RUNNING, UPLOADING, UPLOADED, VERIFYING, VERIFIED, COMPLETED, FAILED, CORRUPTED, EXPIRED
+  status             String    // QUEUED, RUNNING, UPLOADING, UPLOADED, VERIFYING, VERIFIED, COMPLETED, SKIPPED, FAILED, CORRUPTED, EXPIRED
   startedAt          DateTime  @default(now())
   completedAt        DateTime?
   storageProvider    String    @default("s3")
@@ -13160,7 +13160,7 @@ model BackupSystemConfig {
   id                     String   @id @default(auto()) @map("_id") @db.ObjectId
   enabled                Boolean  @default(true)
   timezone               String   @default("UTC")
-  hourlyEnabled          Boolean  @default(true)
+  hourlyEnabled          Boolean  @default(false)
   dailyEnabled           Boolean  @default(true)
   weeklyEnabled          Boolean  @default(true)
   monthlyEnabled         Boolean  @default(true)

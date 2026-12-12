@@ -23,6 +23,7 @@ export type BackupStatus =
   | "VERIFYING"
   | "VERIFIED"
   | "COMPLETED"
+  | "SKIPPED"
   | "FAILED"
   | "CORRUPTED"
   | "EXPIRED";
@@ -62,6 +63,7 @@ export interface BackupManifest {
   encryption: "aes-256-gcm" | "none";
   encryptionVersion: string;
   checksum: string;      // SHA-256 of final artifact
+  contentChecksum?: string;
   collections: BackupCollectionManifestItem[];
   totalRecords: number;
   environment: string;
@@ -72,6 +74,7 @@ export interface BackupJobData {
   backupType: BackupType;
   triggeredBy?: string;
   forceManual?: boolean;
+  skipIfUnchanged?: boolean;
 }
 
 export interface RestoreJobData {

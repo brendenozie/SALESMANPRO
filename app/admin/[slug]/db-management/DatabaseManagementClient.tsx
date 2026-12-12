@@ -91,11 +91,9 @@ interface HealthSummary {
 }
 
 interface ConfigSettings {
-  hourlyEnabled: boolean;
   dailyEnabled: boolean;
   weeklyEnabled: boolean;
   monthlyEnabled: boolean;
-  retentionHourly: number;
   retentionDaily: number;
   retentionWeekly: number;
   retentionMonthly: number;
@@ -937,21 +935,8 @@ export default function DatabaseManagementClient({ companyId }: DatabaseManageme
 
                 <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl">
                   <div>
-                    <span className="font-bold text-slate-900 block">Hourly Protection</span>
-                    <span className="text-xs text-slate-500">Every 1 hour (Keeps last {config.retentionHourly} snapshots)</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={config.hourlyEnabled}
-                    onChange={(e) => handleSaveConfig({ hourlyEnabled: e.target.checked })}
-                    className="h-5 w-5 accent-indigo-600 rounded cursor-pointer"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl">
-                  <div>
-                    <span className="font-bold text-slate-900 block">Daily Protection</span>
-                    <span className="text-xs text-slate-500">Daily at 02:00 (Keeps last {config.retentionDaily} daily snapshots)</span>
+                    <span className="font-bold text-slate-900 block">Daily Change-Based Protection</span>
+                    <span className="text-xs text-slate-500">Checks daily at 02:00 and saves a backup only when data has changed (Keeps last {config.retentionDaily} daily snapshots)</span>
                   </div>
                   <input
                     type="checkbox"
@@ -993,15 +978,6 @@ export default function DatabaseManagementClient({ companyId }: DatabaseManageme
                 <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Retention Counts</h3>
 
                 <div className="space-y-4">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Hourly Retention Max</label>
-                    <input
-                      type="number"
-                      value={config.retentionHourly}
-                      onChange={(e) => handleSaveConfig({ retentionHourly: parseInt(e.target.value, 10) || 48 })}
-                      className="w-full mt-1 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium"
-                    />
-                  </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700">Daily Retention Max</label>

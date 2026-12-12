@@ -7,17 +7,21 @@
  * computes SHA-256 checksums, and uploads to cloud storage.
  */
 
+import { createHash } from "crypto";
 import prisma from "../../../server/db/prismadb";
 import {
   BackupType,
   BackupManifest,
   BackupCollectionManifestItem,
 } from "../types";
-import { encryptAndCompressBackup } from "../crypto/cryptoPipeline";
 import {
   getBackupStorageProvider,
   buildBackupStorageKey,
 } from "../storage/storageProvider";
+import {
+  calculateChecksum,
+  encryptAndCompressBackup,
+} from "../crypto/cryptoPipeline";
 
 export interface BackupExecutionResult {
   backupId: string;
@@ -27,6 +31,7 @@ export interface BackupExecutionResult {
   storageKey: string;
   sizeBytes: number;
   checksum: string;
+  contentChecksum?: string;
   collectionCount: number;
   recordCount: number;
   durationMs: number;
@@ -34,7 +39,55 @@ export interface BackupExecutionResult {
   errors: Record<string, string>;
 }
 
+export interface BackupSkippedResult {
+  skipped: true;
+  backupId: string;
+  backupType: BackupType;
+  contentChecksum: string;
+  unchangedSinceBackupId: string;
+  durationMs: number;
+}
+
+export type BackupExecutionOutcome = BackupExecutionResult | BackupSkippedResult;
+
+function stableSerialize(value: any): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableSerialize).join(",")}]`;
+  }
+
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, any>).sort(
+      ([left], [right]) => (left < right ? -1 : left > right ? 1 : 0),
+    );
+    return `{${entries
+      .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableSerialize(entryValue)}`)
+      .join(",")}}`;
+  }
+
+  return JSON.stringify(value) ?? "null";
+}
+
 export class BackupEngine {
+  public calculateContentChecksum(dataPayload: Record<string, any[]>): string {
+    const contentHash = createHash("sha256");
+
+    for (const modelName of Object.keys(dataPayload).sort()) {
+      const recordHashes = dataPayload[modelName]
+        .map((record) =>
+          calculateChecksum(Buffer.from(stableSerialize(record), "utf-8")),
+        )
+        .sort();
+
+      contentHash.update(JSON.stringify(modelName));
+      contentHash.update(`:${recordHashes.length}:`);
+      for (const recordHash of recordHashes) {
+        contentHash.update(recordHash);
+      }
+    }
+
+    return contentHash.digest("hex");
+  }
+
   /**
    * Discovers all available Prisma models and their runtime metadata.
    */
@@ -84,8 +137,20 @@ export class BackupEngine {
   public async executeBackup(
     backupId: string,
     backupType: BackupType,
-    onProgress?: (model: string, done: number, total: number) => void
-  ): Promise<BackupExecutionResult> {
+    onProgress?: (model: string, done: number, total: number) => void,
+  ): Promise<BackupExecutionResult>;
+  public async executeBackup(
+    backupId: string,
+    backupType: BackupType,
+    onProgress: ((model: string, done: number, total: number) => void) | undefined,
+    options: { skipIfUnchanged: true },
+  ): Promise<BackupExecutionOutcome>;
+  public async executeBackup(
+    backupId: string,
+    backupType: BackupType,
+    onProgress?: (model: string, done: number, total: number) => void,
+    options?: { skipIfUnchanged?: boolean },
+  ): Promise<BackupExecutionOutcome> {
     const startTime = Date.now();
     const modelsMeta = this.getModelMetadata();
     const modelNames = Object.keys(modelsMeta).sort();
@@ -151,6 +216,37 @@ export class BackupEngine {
       }
     }
 
+    const contentChecksum =
+      Object.keys(errorMap).length === 0
+        ? this.calculateContentChecksum(dataPayload)
+        : undefined;
+
+    if (options?.skipIfUnchanged && contentChecksum) {
+      const previousBackup = await prisma.databaseBackup.findFirst({
+        where: { status: { in: ["VERIFIED", "COMPLETED"] } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, manifest: true },
+      });
+      const previousManifest = previousBackup?.manifest as
+        | { contentChecksum?: string }
+        | null
+        | undefined;
+
+      if (previousBackup && previousManifest?.contentChecksum === contentChecksum) {
+        console.log(
+          `[BackupEngine] Skipping ${backupType} backup; database contents are unchanged since ${previousBackup.id}.`,
+        );
+        return {
+          skipped: true,
+          backupId,
+          backupType,
+          contentChecksum,
+          unchangedSinceBackupId: previousBackup.id,
+          durationMs: Date.now() - startTime,
+        };
+      }
+    }
+
     // 2. Build Versioned Manifest
     const manifest: BackupManifest = {
       formatVersion: "2.0",
@@ -164,6 +260,7 @@ export class BackupEngine {
       encryption: "aes-256-gcm",
       encryptionVersion: "v1",
       checksum: "", // Will be populated with final artifact checksum
+      ...(contentChecksum ? { contentChecksum } : {}),
       collections: collectionManifests,
       totalRecords,
       environment: process.env.NODE_ENV || "production",
@@ -199,6 +296,7 @@ export class BackupEngine {
         backupId,
         backupType,
         checksum,
+        contentChecksum,
         records: String(totalRecords),
       },
       "application/octet-stream"

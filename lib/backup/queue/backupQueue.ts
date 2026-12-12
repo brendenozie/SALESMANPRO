@@ -12,6 +12,7 @@ import {
   MaintenanceJobData,
   BackupType,
 } from "../types";
+import { DAILY_BACKUP_CRON } from "../backupSchedule";
 
 export const BACKUP_QUEUE_NAME = "salesmanpro-database-backups";
 export const RESTORE_QUEUE_NAME = "salesmanpro-database-restores";
@@ -90,7 +91,6 @@ export async function enqueueMaintenanceJob(data: MaintenanceJobData): Promise<J
  * Idempotent across multiple servers; Redis will deduplicate schedules.
  */
 export async function setupBackupSchedules(config?: {
-  hourlyEnabled?: boolean;
   dailyEnabled?: boolean;
   weeklyEnabled?: boolean;
   monthlyEnabled?: boolean;
@@ -98,38 +98,21 @@ export async function setupBackupSchedules(config?: {
   weeklyCron?: string;
   monthlyCron?: string;
 }) {
-  const isHourly = config?.hourlyEnabled ?? (process.env.BACKUP_HOURLY_ENABLED !== "false");
   const isDaily = config?.dailyEnabled ?? (process.env.BACKUP_DAILY_ENABLED !== "false");
   const isWeekly = config?.weeklyEnabled ?? (process.env.BACKUP_WEEKLY_ENABLED !== "false");
   const isMonthly = config?.monthlyEnabled ?? (process.env.BACKUP_MONTHLY_ENABLED !== "false");
 
-  const dailyCron = config?.dailyCron || process.env.BACKUP_DAILY_CRON || "0 2 * * *";
+  const dailyCron = config?.dailyCron || process.env.BACKUP_DAILY_CRON || DAILY_BACKUP_CRON;
   const weeklyCron = config?.weeklyCron || process.env.BACKUP_WEEKLY_CRON || "0 3 * * 0";
   const monthlyCron = config?.monthlyCron || process.env.BACKUP_MONTHLY_CRON || "0 4 1 * *";
 
   console.log("[BackupQueue] Initializing automated backup schedules via BullMQ Scheduler...");
 
   try {
-    // 1. Hourly Schedule
-    if (isHourly) {
-      await (backupQueue as any).upsertJobScheduler(
-        "scheduled-hourly",
-        { pattern: "0 * * * *" },
-        {
-          name: "scheduled-hourly",
-          data: {
-            backupId: "scheduled",
-            backupType: "HOURLY" as BackupType,
-            triggeredBy: "SCHEDULER_HOURLY",
-          },
-        }
-      );
-      console.log("  [Scheduler] Hourly backup registered (0 * * * *)");
-    } else {
-      await (backupQueue as any).removeJobScheduler("scheduled-hourly").catch(() => null);
-    }
+    // Remove the previous hourly schedule while keeping the daily schedule active.
+    await (backupQueue as any).removeJobScheduler("scheduled-hourly").catch(() => null);
 
-    // 2. Daily Schedule
+    // 1. Daily Schedule
     if (isDaily) {
       await (backupQueue as any).upsertJobScheduler(
         "scheduled-daily",
@@ -140,6 +123,7 @@ export async function setupBackupSchedules(config?: {
             backupId: "scheduled",
             backupType: "DAILY" as BackupType,
             triggeredBy: "SCHEDULER_DAILY",
+            skipIfUnchanged: true,
           },
         }
       );
@@ -148,7 +132,7 @@ export async function setupBackupSchedules(config?: {
       await (backupQueue as any).removeJobScheduler("scheduled-daily").catch(() => null);
     }
 
-    // 3. Weekly Schedule
+    // 2. Weekly Schedule
     if (isWeekly) {
       await (backupQueue as any).upsertJobScheduler(
         "scheduled-weekly",
@@ -159,6 +143,7 @@ export async function setupBackupSchedules(config?: {
             backupId: "scheduled",
             backupType: "WEEKLY" as BackupType,
             triggeredBy: "SCHEDULER_WEEKLY",
+            skipIfUnchanged: true,
           },
         }
       );
@@ -167,7 +152,7 @@ export async function setupBackupSchedules(config?: {
       await (backupQueue as any).removeJobScheduler("scheduled-weekly").catch(() => null);
     }
 
-    // 4. Monthly Schedule
+    // 3. Monthly Schedule
     if (isMonthly) {
       await (backupQueue as any).upsertJobScheduler(
         "scheduled-monthly",
@@ -178,6 +163,7 @@ export async function setupBackupSchedules(config?: {
             backupId: "scheduled",
             backupType: "MONTHLY" as BackupType,
             triggeredBy: "SCHEDULER_MONTHLY",
+            skipIfUnchanged: true,
           },
         }
       );

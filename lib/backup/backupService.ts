@@ -21,6 +21,11 @@ import {
 } from "./queue/distributedLock";
 import { backupEngine } from "./engine/backupEngine";
 import { isRedisAvailable } from "@/lib/redis";
+import {
+  DAILY_BACKUP_INTERVAL_HOURS,
+  DAILY_BACKUP_INTERVAL_MS,
+  getNextDailyBackupTime,
+} from "./backupSchedule";
 
 export class BackupService {
   /**
@@ -32,7 +37,7 @@ export class BackupService {
     // 1. Last successful verified backup
     const lastBackup = await prisma.databaseBackup.findFirst({
       where: {
-        status: { in: ["VERIFIED", "COMPLETED"] },
+        status: { in: ["VERIFIED", "COMPLETED", "SKIPPED"] },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -83,7 +88,7 @@ export class BackupService {
       ? Math.round((now - new Date(lastBackup.createdAt).getTime()) / 60000)
       : 99999;
 
-    const rpoTargetMinutes = 60; // 1 hour application target
+    const rpoTargetMinutes = DAILY_BACKUP_INTERVAL_HOURS * 60;
     const rtoTargetMinutes = 120; // 2 hours restoration target
 
     let healthStatus: "HEALTHY" | "WARNING" | "CRITICAL" = "HEALTHY";
@@ -135,10 +140,8 @@ export class BackupService {
           }
         : null,
       nextScheduledBackup: {
-        type: "HOURLY / DAILY",
-        scheduledTime: new Date(
-          Math.ceil(now / 3600000) * 3600000,
-        ).toISOString(),
+        type: "DAILY",
+        scheduledTime: getNextDailyBackupTime(now).toISOString(),
       },
       rpoTargetMinutes,
       rtoTargetMinutes,
@@ -156,6 +159,7 @@ export class BackupService {
   async executeBackupDirectly(
     backupId: string,
     type: BackupType,
+    skipIfUnchanged = false,
   ): Promise<any> {
     try {
       await prisma.databaseBackup.update({
@@ -163,7 +167,27 @@ export class BackupService {
         data: { status: "RUNNING" },
       });
 
-      const result = await backupEngine.executeBackup(backupId, type);
+      const result = skipIfUnchanged
+        ? await backupEngine.executeBackup(backupId, type, undefined, {
+            skipIfUnchanged: true,
+          })
+        : await backupEngine.executeBackup(backupId, type);
+
+      if ("skipped" in result) {
+        await prisma.databaseBackup.update({
+          where: { id: backupId },
+          data: {
+            status: "SKIPPED",
+            completedAt: new Date(),
+            durationMs: result.durationMs,
+            manifest: {
+              contentChecksum: result.contentChecksum,
+              unchangedSinceBackupId: result.unchangedSinceBackupId,
+            },
+          },
+        });
+        return result;
+      }
 
       await prisma.databaseBackup.update({
         where: { id: backupId },
@@ -179,6 +203,7 @@ export class BackupService {
           durationMs: result.durationMs,
           verificationStatus: "VERIFIED",
           verifiedAt: new Date(),
+          manifest: result.manifest as any,
         },
       });
 
@@ -215,6 +240,7 @@ export class BackupService {
     triggeredBy: string = "ADMIN",
   ): Promise<any> {
     const storage = getBackupStorageProvider();
+    const skipIfUnchanged = triggeredBy === "SYSTEM_AUTOMATED_SCHEDULER";
 
     const record = await prisma.databaseBackup.create({
       data: {
@@ -235,6 +261,7 @@ export class BackupService {
             backupType: type,
             triggeredBy,
             forceManual: true,
+            skipIfUnchanged,
           }),
           new Promise((_, reject) =>
             setTimeout(() => reject(new Error("ENQUEUE_TIMEOUT")), 3000),
@@ -252,7 +279,7 @@ export class BackupService {
     if (!enqueued) {
       // Execute asynchronously in background so callers receive an immediate 202 response
       setImmediate(() => {
-        this.executeBackupDirectly(record.id, type).catch((err) => {
+        this.executeBackupDirectly(record.id, type, skipIfUnchanged).catch((err) => {
           console.error(
             `[BackupService] Asynchronous direct backup failed:`,
             err,
@@ -272,24 +299,28 @@ export class BackupService {
     if (config && config.enabled === false) {
       return null;
     }
+    if (config?.dailyEnabled === false) {
+      return null;
+    }
 
     const now = Date.now();
-    const intervalHours = config?.hourlyEnabled ? 1 : 24;
-    const cutoffDate = new Date(now - intervalHours * 60 * 60 * 1000);
+    const cutoffDate = new Date(now - DAILY_BACKUP_INTERVAL_MS);
 
     const recentBackup = await prisma.databaseBackup.findFirst({
       where: {
-        status: { in: ["VERIFIED", "COMPLETED", "RUNNING", "QUEUED"] },
+        status: {
+          in: ["VERIFIED", "COMPLETED", "SKIPPED", "RUNNING", "QUEUED"],
+        },
         createdAt: { gte: cutoffDate },
       },
     });
 
     if (!recentBackup) {
       console.log(
-        `[BackupService] Automated backup is due (no completed backup in last ${intervalHours}h). Triggering automated backup...`,
+        `[BackupService] Automated backup is due (no completed backup in last ${DAILY_BACKUP_INTERVAL_HOURS}h). Triggering automated backup...`,
       );
       return this.triggerBackup(
-        config?.hourlyEnabled ? "HOURLY" : "DAILY",
+        "DAILY",
         "SYSTEM_AUTOMATED_SCHEDULER",
       );
     }

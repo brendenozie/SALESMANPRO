@@ -25,7 +25,7 @@ export const GET = withApiHandler(
         data: {
           enabled: process.env.BACKUP_ENABLED !== "false",
           timezone: process.env.BACKUP_TIMEZONE || "UTC",
-          hourlyEnabled: process.env.BACKUP_HOURLY_ENABLED !== "false",
+          hourlyEnabled: false,
           dailyEnabled: process.env.BACKUP_DAILY_ENABLED !== "false",
           weeklyEnabled: process.env.BACKUP_WEEKLY_ENABLED !== "false",
           monthlyEnabled: process.env.BACKUP_MONTHLY_ENABLED !== "false",
@@ -60,7 +60,6 @@ export const PATCH = withApiHandler(
     const configId = existing ? existing.id : undefined;
 
     const dataToUpdate: any = {};
-    if (typeof body.hourlyEnabled === "boolean") dataToUpdate.hourlyEnabled = body.hourlyEnabled;
     if (typeof body.dailyEnabled === "boolean") dataToUpdate.dailyEnabled = body.dailyEnabled;
     if (typeof body.weeklyEnabled === "boolean") dataToUpdate.weeklyEnabled = body.weeklyEnabled;
     if (typeof body.monthlyEnabled === "boolean") dataToUpdate.monthlyEnabled = body.monthlyEnabled;
@@ -88,7 +87,6 @@ export const PATCH = withApiHandler(
 
     // Refresh BullMQ schedules
     await setupBackupSchedules({
-      hourlyEnabled: updated.hourlyEnabled,
       dailyEnabled: updated.dailyEnabled,
       weeklyEnabled: updated.weeklyEnabled,
       monthlyEnabled: updated.monthlyEnabled,

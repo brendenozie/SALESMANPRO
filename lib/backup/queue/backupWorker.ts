@@ -86,13 +86,30 @@ export function createBackupWorker(): BackupWorkerInstances {
         });
 
         // Execute streaming backup pipeline
-        const result = await backupEngine.executeBackup(
-          backupId,
-          backupType,
-          async (model, done, total) => {
-            await job.updateProgress(Math.round((done / total) * 100));
-          }
-        );
+        const onProgress = async (model: string, done: number, total: number) => {
+          await job.updateProgress(Math.round((done / total) * 100));
+        };
+        const result = job.data.skipIfUnchanged
+          ? await backupEngine.executeBackup(backupId, backupType, onProgress, {
+              skipIfUnchanged: true,
+            })
+          : await backupEngine.executeBackup(backupId, backupType, onProgress);
+
+        if ("skipped" in result) {
+          await prisma.databaseBackup.update({
+            where: { id: backupId },
+            data: {
+              status: "SKIPPED",
+              completedAt: new Date(),
+              durationMs: result.durationMs,
+              manifest: {
+                contentChecksum: result.contentChecksum,
+                unchangedSinceBackupId: result.unchangedSinceBackupId,
+              },
+            },
+          });
+          return;
+        }
 
         // Update record with storage & verification details
         await prisma.databaseBackup.update({

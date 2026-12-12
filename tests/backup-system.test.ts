@@ -17,6 +17,11 @@ import {
 } from "../lib/backup/storage/storageProvider";
 import { backupEngine } from "../lib/backup/engine/backupEngine";
 import { restoreEngine } from "../lib/backup/engine/restoreEngine";
+import {
+  DAILY_BACKUP_CRON,
+  DAILY_BACKUP_INTERVAL_MS,
+  getNextDailyBackupTime,
+} from "../lib/backup/backupSchedule";
 import path from "path";
 import fs from "fs";
 
@@ -143,6 +148,51 @@ async function runTests() {
   });
 
   // 3. MODEL SANITIZATION & DEPENDENCY ORDERING TESTS
+  await test("Schedule: Automated backups run once every 24 hours", async () => {
+    assert.strictEqual(DAILY_BACKUP_CRON, "0 2 * * *");
+    assert.strictEqual(DAILY_BACKUP_INTERVAL_MS, 24 * 60 * 60 * 1000);
+
+    const currentTime = Date.UTC(2026, 8, 4, 1, 15);
+    assert.strictEqual(
+      getNextDailyBackupTime(currentTime).toISOString(),
+      "2026-09-04T02:00:00.000Z",
+    );
+    assert.strictEqual(
+      getNextDailyBackupTime(Date.UTC(2026, 8, 4, 2, 0)).toISOString(),
+      "2026-09-05T02:00:00.000Z",
+    );
+  });
+
+  await test("Engine: Content checksum ignores record ordering and detects changes", async () => {
+    const firstSnapshot = {
+      Company: [
+        { id: "company-2", name: "Beta" },
+        { id: "company-1", name: "Alpha" },
+      ],
+    };
+    const reorderedSnapshot = {
+      Company: [
+        { name: "Alpha", id: "company-1" },
+        { name: "Beta", id: "company-2" },
+      ],
+    };
+    const changedSnapshot = {
+      Company: [
+        { id: "company-1", name: "Alpha" },
+        { id: "company-2", name: "Gamma" },
+      ],
+    };
+
+    assert.strictEqual(
+      backupEngine.calculateContentChecksum(firstSnapshot),
+      backupEngine.calculateContentChecksum(reorderedSnapshot),
+    );
+    assert.notStrictEqual(
+      backupEngine.calculateContentChecksum(firstSnapshot),
+      backupEngine.calculateContentChecksum(changedSnapshot),
+    );
+  });
+
   await test("Engine: Sanitize Record Strips Non-Scalar Relational Objects", async () => {
     const mockModelMeta = {
       fields: [
