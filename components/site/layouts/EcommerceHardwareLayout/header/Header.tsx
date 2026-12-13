@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  MagnifyingGlassIcon,
   ShoppingBagIcon,
   UserIcon,
   HeartIcon,
@@ -15,320 +14,579 @@ import {
   TruckIcon,
   Bars3Icon,
   XMarkIcon,
-  CpuChipIcon,
-  CommandLineIcon,
+  WrenchScrewdriverIcon,
+  SparklesIcon,
   SunIcon,
-  MoonIcon
+  MoonIcon,
+  ArrowUpRightIcon,
+  ShieldCheckIcon,
 } from '@heroicons/react/24/solid';
 
 import { useStateContext } from '@/contexts/ContextProvider';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useSession } from 'next-auth/react';
+import { IStoreCategory } from '@/types/typings';
 import CartDrawer from './CartDrawer';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
-
-const imageLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
-function debounce<T extends (...args: any[]) => void>(func: T, delay: number) {
-  let timeout: NodeJS.Timeout;
-  return function(this: ThisParameterType<T>, ...args: Parameters<T>) {
-    const context = this;
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func.apply(context, args), delay);
-  };
-}
 
 export default function IndustrialHeader() {
   const { cart } = useStateContext();
   const { storeFormData } = useStoreContext();
   const router = useRouter();
   const { data: session } = useSession();
-  const user = session?.user as { role?: string; name?: string; image?: string } | undefined;
+  const user = session?.user as
+    | { role?: string; name?: string; image?: string }
+    | undefined;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const {
-    name = 'SalesmanPro Duka',
+    name = 'SalesmanPro Hardware',
     logoUrl,
     themeSettings = {},
-    slug,
-    StoreCategory = []
+    StoreCategory = [],
+    phone,
   } = storeFormData || {};
 
+  const primary = themeSettings?.primaryColor || '#F59E0B';
+  const currency = themeSettings?.currency || 'KES';
+
+  // Sync theme state with actual DOM class on mount
+  useEffect(() => {
+    setIsDarkMode(document.documentElement.classList.contains('dark'));
+  }, []);
+
+  // Elevate header shadow smoothly on scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 12);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (isDrawerOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isDrawerOpen]);
+
   const toggleTheme = () => {
-    const newMode = !isDarkMode;
-    setIsDarkMode(newMode);
-    if (newMode) {
+    const nextDark = !isDarkMode;
+    setIsDarkMode(nextDark);
+    if (nextDark) {
       document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
     } else {
       document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
     }
   };
 
   const handleUserAction = () => {
     if (!user) return handleGoogleSignIn();
-    router.push(user.role?.toLowerCase() === 'admin' ? '/dashboards' : `/profile`);
+    router.push(
+      user.role?.toLowerCase() === 'admin' ? '/dashboards' : '/profile'
+    );
   };
 
   const handleGoogleSignIn = () => {
-    const authUrl = new URL("https://auth.salesmanpro.store/signin");
-    authUrl.searchParams.set("callbackUrl", window.location.origin);
+    const authUrl = new URL('https://auth.salesmanpro.store/signin');
+    authUrl.searchParams.set('callbackUrl', window.location.origin);
     window.location.href = authUrl.toString();
   };
 
-  const handleSearch = useCallback(
-    debounce((query: string) => {
-      if (query.length > 2) console.log('Searching Inventory:', query);
-    }, 300),
-    [slug]
-  );
+  // Compute live cart count and subtotal dynamically
+  const { totalItems, cartSubtotal } = useMemo(() => {
+    if (!Array.isArray(cart) || cart.length === 0) {
+      return { totalItems: 0, cartSubtotal: 0 };
+    }
+    return cart.reduce(
+      (acc, item: any) => {
+        const qty = Number(item?.quantity) || 1;
+        const unitPrice = Number(item?.finalPrice ?? item?.sellingPrice ?? item?.price) || 0;
+        return {
+          totalItems: acc.totalItems + qty,
+          cartSubtotal: acc.cartSubtotal + unitPrice * qty,
+        };
+      },
+      { totalItems: 0, cartSubtotal: 0 }
+    );
+  }, [cart]);
+
+  const visibleCategories = useMemo(() => {
+    return (StoreCategory as IStoreCategory[])
+      .filter((c) => c.visible ?? true)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  }, [StoreCategory]);
+
+  const brandWords = name.trim().split(/\s+/);
+  const brandMain = brandWords[0] || 'HARDWARE';
+  const brandSuffix =
+    brandWords.length > 1 ? brandWords.slice(1).join(' ') : 'PRO';
 
   return (
-    <header className="w-full bg-white dark:bg-[#050505] font-sans sticky top-0 z-50 border-b-2 border-gray-100 dark:border-zinc-900 transition-colors duration-300">
-      
-      {/* TACTICAL TOP BAR - Compact height */}
-      <div className="hidden lg:flex w-full bg-gray-50 dark:bg-zinc-900 text-gray-500 dark:text-zinc-400 text-[9px] xl:text-[10px] font-black uppercase tracking-[0.15em] xl:tracking-[0.2em] py-1.5 px-6 xl:px-10 justify-between items-center border-b border-gray-200 dark:border-white/5">
-        <div className="flex items-center space-x-6">
-          <div className="flex items-center space-x-1.5 text-amber-600 dark:text-amber-500">
-            <CommandLineIcon className="h-3 w-3"/>
-            <span>SYSTEM READY // V2.6</span>
-          </div>
-          <div className="flex items-center space-x-1.5 hover:text-black dark:hover:text-white transition-colors cursor-pointer font-bold">
-            <PhoneIcon className="h-3 w-3"/>
-            <span>+254 HQ DISPATCH</span>
-          </div>
-        </div>
+    <header
+      className={`w-full sticky top-0 z-50 transition-all duration-300 ${
+        isScrolled
+          ? 'bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md shadow-md dark:shadow-[0_12px_32px_rgba(0,0,0,0.65)]'
+          : 'bg-white dark:bg-[#09090b]'
+      } border-b border-zinc-200/80 dark:border-zinc-800/90`}
+    >
+      {/* Top Brand Accent Hairline */}
+      <div
+        className="w-full h-[3px]"
+        style={{ backgroundColor: primary }}
+      />
 
-        <div className="flex items-center space-x-6">
-          <Link href="/hardwareecommerce/products/track-order" className="hover:text-amber-600 dark:hover:text-amber-500 flex items-center space-x-1.5 transition-colors font-bold">
-            <TruckIcon className="h-3 w-3"/>
-            <span>LOGISTICS TRACKING</span>
-          </Link>
-          <div className="flex items-center text-gray-900 dark:text-white font-bold">
-            <span className="bg-amber-500 text-black px-1.5 py-0.5 rounded-sm mr-1.5 text-[8px] xl:text-[9px]">KES</span>
-            <span>Kenya Shilling</span>
+      {/* =====================================================================
+          1. COMPACT TELEMETRY & LOGISTICS UTILITY BAR (Desktop lg+)
+      ====================================================================== */}
+      <div className="hidden lg:block w-full bg-zinc-50/90 dark:bg-zinc-900/70 border-b border-zinc-200/70 dark:border-zinc-800/80">
+        <div className="max-w-[1800px] mx-auto px-6 lg:px-8 py-1.5 flex items-center justify-between text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center gap-6">
+            <div className="inline-flex items-center gap-2 font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+              <span
+                className="w-1.5 h-1.5 rounded-full animate-pulse"
+                style={{ backgroundColor: primary }}
+              />
+              <span>ISO-9001 CERTIFIED // DISPATCH READY</span>
+            </div>
+
+            <a
+              href={`tel:${phone || '+254700000000'}`}
+              className="inline-flex items-center gap-1.5 hover:text-zinc-900 dark:hover:text-white transition-colors font-semibold"
+            >
+              <PhoneIcon className="w-3.5 h-3.5" style={{ color: primary }} />
+              <span>{phone || '+254 HQ TRADE DESK'}</span>
+            </a>
+          </div>
+
+          <div className="flex items-center gap-6">
+            <Link
+              href="/hardwareecommerce/products/track-order"
+              className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider hover:text-zinc-900 dark:hover:text-white transition-colors"
+            >
+              <TruckIcon className="w-3.5 h-3.5" style={{ color: primary }} />
+              <span>Track Order</span>
+            </Link>
+
+            <div className="inline-flex items-center gap-1.5 font-bold text-zinc-800 dark:text-zinc-200">
+              <span
+                className="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white"
+                style={{ backgroundColor: primary }}
+              >
+                {currency}
+              </span>
+              <span>Trade &amp; Retail Pricing</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* MAIN COMMAND NAV - Tightened mobile & desktop padding */}
-      <div className="max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-10 py-2 sm:py-3 md:py-4 flex items-center justify-between gap-2 sm:gap-4 md:gap-6">
-        
-        {/* MOBILE TRIGGER */}
-        <div className="flex items-center md:hidden">
-          <button 
-            onClick={() => setIsDrawerOpen(true)} 
-            className="p-1.5 sm:p-2 text-gray-900 dark:text-white hover:text-amber-500 transition-colors"
-            aria-label="Open Menu"
+      {/* =====================================================================
+          2. MAIN COMMAND BAR (Logo, Search, Theme, Account, Cart)
+      ====================================================================== */}
+      <div className="max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+        {/* Left: Mobile Menu Trigger + Brand Identity */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setIsDrawerOpen(true)}
+            aria-label="Open navigation menu"
+            className="md:hidden w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 flex items-center justify-center text-zinc-800 dark:text-zinc-200 hover:border-zinc-400 transition-all active:scale-95 flex-shrink-0"
           >
-            <Bars3Icon className="h-6 w-6 sm:h-7 sm:w-7"/>
+            <Bars3Icon className="w-5 h-5" />
           </button>
+
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 sm:gap-3 group min-w-0"
+          >
+            {logoUrl ? (
+              <Image
+                decoding="async"
+                src={logoUrl}
+                alt={name}
+                width={150}
+                height={48}
+                className="object-contain h-8 sm:h-10 md:h-12 w-auto"
+                priority
+              />
+            ) : (
+              <>
+                <div
+                  className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center text-white shadow-sm transition-transform duration-300 group-hover:scale-105 flex-shrink-0"
+                  style={{ backgroundColor: primary }}
+                >
+                  <WrenchScrewdriverIcon className="w-5 h-5 md:w-6 md:h-6" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-base sm:text-lg md:text-xl font-black text-zinc-900 dark:text-white uppercase tracking-tight leading-none truncate">
+                    {brandMain}{' '}
+                    <span style={{ color: primary }}>{brandSuffix}</span>
+                  </span>
+                  <span className="hidden sm:block font-mono text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-400 dark:text-zinc-500 mt-0.5">
+                    Industrial Supply
+                  </span>
+                </div>
+              </>
+            )}
+          </Link>
         </div>
 
-        {/* BRAND LOGO - Responsive dimensions */}
-        <Link href="/" className="flex-shrink-0 group">
-          {logoUrl ? (
-            <Image decoding="async" 
-              src={logoUrl} 
-              alt={name} 
-              width={140} 
-              height={45} 
-              className="object-contain h-8 sm:h-11 md:h-14 lg:h-16 w-auto" 
-            />
-          ) : (
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="bg-amber-500 p-1 sm:p-1.5 rotate-3 group-hover:rotate-0 transition-transform">
-                <CpuChipIcon className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-black" />
-              </div>
-              <h1 className="text-base sm:text-xl md:text-2xl font-black text-gray-900 dark:text-white uppercase italic tracking-tighter leading-none">
-                {name.split(' ')[0]}<span className="text-amber-500">.OS</span>
-              </h1>
-            </div>
-          )}
-        </Link>
-
-        {/* INDUSTRIAL SEARCH BAR (Desktop & Tablet) */}
-        <div className="hidden md:flex flex-grow max-w-xl lg:max-w-3xl items-center">
+        {/* Center: Desktop & Tablet Integrated Search */}
+        <div className="hidden md:flex flex-1 max-w-xl lg:max-w-2xl xl:max-w-3xl items-center">
           <StoreHeaderSearch
             variant="pill"
-            placeholder="ENTER PART NO. OR CATEGORY..."
-            className="w-full bg-gray-100 dark:bg-zinc-900 border-2 border-gray-200 dark:border-zinc-800 text-gray-900 dark:text-white font-mono text-xs"
+            placeholder="Search tools, machinery, fasteners, or SKU..."
+            className="w-full rounded-xl sm:rounded-2xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 text-zinc-900 dark:text-white text-xs sm:text-sm"
           />
         </div>
 
-        {/* ACTION SUITE - Compact sizing on mobile */}
-        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3">
-          {/* MOBILE SEARCH TRIGGER */}
-          <div className="md:hidden">
-            <StoreHeaderSearch
-              variant="button"
-              className="p-2 text-gray-500 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:text-amber-600 dark:hover:text-amber-500 transition-all"
-            />
-          </div>
-
-          {/* THEME TOGGLE */}
-          <button 
-            onClick={toggleTheme}
-            className="p-2 sm:p-2.5 md:p-3 text-gray-500 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:text-amber-600 dark:hover:text-amber-500 transition-all"
-            aria-label="Toggle Theme"
-          >
-            {isDarkMode ? <SunIcon className="h-4 w-4 sm:h-5 sm:w-5" /> : <MoonIcon className="h-4 w-4 sm:h-5 sm:w-5" />}
-          </button>
-
-          {/* WISHLIST (Tablet & Desktop) */}
-          <button className="hidden sm:flex p-2.5 md:p-3 text-gray-500 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:text-black dark:hover:text-white hover:border-gray-400 dark:hover:border-zinc-600 transition-all">
-            <HeartIcon className="h-5 w-5 md:h-6 md:w-6"/>
-          </button>
-
-          {/* CART BUTTON */}
+        {/* Right: Action Suite */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+          {/* Theme Switcher */}
           <button
-            onClick={() => setIsCartOpen(true)}
-            className="flex items-center gap-1.5 md:gap-4 bg-gray-100 dark:bg-zinc-900 border-2 border-gray-200 dark:border-zinc-800 p-1 md:p-2 lg:pr-5 hover:border-amber-500 transition-all"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-400 dark:hover:border-zinc-700 transition-all active:scale-95"
           >
-            <div className="relative bg-amber-500 text-black p-1.5 md:p-2">
-              <ShoppingBagIcon className="h-4 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6"/>
-              {cart.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-gray-900 dark:bg-white text-white dark:text-black text-[8px] sm:text-[9px] w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center font-black border-2 border-white dark:border-[#050505]">
-                  {cart.length}
+            {isDarkMode ? (
+              <SunIcon className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
+            ) : (
+              <MoonIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            )}
+          </button>
+
+          {/* Saved / Wishlist Quick Link (Tablet & Desktop) */}
+          <Link
+            href="/hardwareecommerce/products?saved=true"
+            aria-label="Saved equipment"
+            className="hidden sm:flex w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-400 dark:hover:border-zinc-700 transition-all"
+          >
+            <HeartIcon className="w-5 h-5" />
+          </Link>
+
+          {/* User Account Button */}
+          <button
+            type="button"
+            onClick={handleUserAction}
+            aria-label={user ? 'Open account profile' : 'Sign in'}
+            className="h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 flex items-center gap-2 text-zinc-700 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-700 transition-all active:scale-95"
+          >
+            {user?.image ? (
+              <Image
+                decoding="async"
+                src={user.image}
+                alt={user.name || 'Account'}
+                width={28}
+                height={28}
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg object-cover"
+              />
+            ) : (
+              <UserIcon className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-500 dark:text-zinc-400" />
+            )}
+            <span className="hidden xl:inline text-xs font-extrabold uppercase tracking-wider">
+              {user ? user.name?.split(' ')[0] || 'Account' : 'Sign In'}
+            </span>
+          </button>
+
+          {/* Requisition / Cart Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            aria-label={`Open cart with ${totalItems} items`}
+            className="group h-10 sm:h-11 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 pl-2.5 pr-3 sm:pl-3 sm:pr-4 flex items-center gap-2.5 shadow-sm hover:shadow-md transition-all active:scale-95"
+          >
+            <div
+              className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0"
+              style={{ backgroundColor: primary }}
+            >
+              <ShoppingBagIcon className="w-4 h-4" />
+              {totalItems > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-950 dark:bg-zinc-900 text-white text-[10px] font-mono font-black flex items-center justify-center border border-white/20">
+                  {totalItems}
                 </span>
               )}
             </div>
+
             <div className="hidden lg:block text-left">
-              <p className="text-[9px] text-gray-500 dark:text-zinc-500 font-black uppercase leading-none tracking-widest mb-1">Manifest</p>
-              <p className="text-xs md:text-sm font-black text-gray-900 dark:text-white italic">0.00 KES</p>
+              <span className="block font-mono text-[9px] font-bold uppercase tracking-widest opacity-65 leading-none mb-0.5">
+                Requisition
+              </span>
+              <span className="block font-mono text-xs font-black leading-none">
+                {currency} {cartSubtotal.toLocaleString()}
+              </span>
             </div>
           </button>
+        </div>
+      </div>
 
-          {/* USER PROFILE */}
-          <button onClick={handleUserAction} className="ml-0.5 sm:ml-1 md:ml-2 group">
-            {user?.image ? (
-              <Image decoding="async" 
-                src={user.image} 
-                alt="User" 
-                width={36} 
-                height={36} 
-                className="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 border-2 border-gray-200 dark:border-zinc-800 group-hover:border-amber-500 transition-all object-cover" 
+      {/* =====================================================================
+          3. MOBILE INTEGRATED SEARCH ROW (< 768px)
+          Uses StoreHeaderSearch directly so mobile search works identically
+          to desktop without dead console.log placeholders.
+      ====================================================================== */}
+      <div className="block md:hidden px-3 pb-2.5">
+        <StoreHeaderSearch
+          variant="pill"
+          placeholder="Search tools, parts, or categories..."
+          className="w-full rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 text-zinc-900 dark:text-white text-xs"
+        />
+      </div>
+
+      {/* =====================================================================
+          4. DEPARTMENT NAVIGATION BAR (Tablet md+ & Desktop)
+      ====================================================================== */}
+      <div className="hidden md:block border-t border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-950/60">
+        <div className="max-w-[1800px] mx-auto px-6 lg:px-8 flex items-center justify-between gap-4">
+          <nav
+            aria-label="Hardware Departments"
+            className="flex items-center overflow-x-auto scrollbar-none py-1"
+          >
+            <Link
+              href="/hardwareecommerce/products"
+              className="inline-flex items-center gap-2 py-2 pr-5 mr-4 border-r border-zinc-200 dark:border-zinc-800 text-xs font-extrabold text-zinc-900 dark:text-white uppercase tracking-[0.14em] hover:opacity-80 transition-opacity flex-shrink-0"
+            >
+              <Squares2X2Icon
+                className="w-4 h-4"
+                style={{ color: primary }}
               />
-            ) : (
-              <div className="bg-gray-100 dark:bg-zinc-900 border-2 border-gray-200 dark:border-zinc-800 p-2 sm:p-2.5 text-gray-500 dark:text-zinc-400 group-hover:text-amber-600 group-hover:border-amber-500 transition-all">
-                <UserIcon className="h-4 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6"/>
-              </div>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* MOBILE COMPACT SEARCH ROW (md:hidden) */}
-      <div className="block md:hidden px-3 pb-2.5 pt-0">
-        <div className="flex w-full items-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 focus-within:border-amber-500">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              handleSearch(e.target.value);
-            }}
-            placeholder="SEARCH PARTS & CATEGORIES..."
-            className="w-full bg-transparent py-2 px-3 text-[11px] font-mono font-bold text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-600 outline-none"
-          />
-          <button className="p-2 bg-amber-500 text-black">
-            <MagnifyingGlassIcon className="h-4 w-4"/>
-          </button>
-        </div>
-      </div>
-
-      {/* TACTICAL CATEGORY NAV - Horizontal scrollable strip on medium screen */}
-      <div className="hidden md:block border-t border-gray-100 dark:border-zinc-900 bg-white dark:bg-[#080808]">
-        <div className="max-w-[1800px] mx-auto px-6 lg:px-10 flex items-center justify-between overflow-x-auto scrollbar-none">
-          <nav className="flex items-center whitespace-nowrap">
-            <Link href="/hardwareecommerce/products" className="py-2.5 lg:py-3.5 pr-6 text-[11px] lg:text-xs font-black text-gray-900 dark:text-white uppercase tracking-[0.15em] border-r border-gray-100 dark:border-zinc-900 mr-6 flex items-center gap-2 hover:text-amber-600 dark:hover:text-amber-500 transition-colors flex-shrink-0">
-              <Bars3Icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" /> ALL DEPARTMENTS
+              <span>All Departments</span>
             </Link>
-            {StoreCategory?.slice(0, 6).map((cat: IStoreCategory) => (
-              <Link
-                key={cat.id}
-                href={`/hardwareecommerce/products?categories=${cat.displayName?.toLowerCase()}`}
-                className="py-2.5 lg:py-3.5 px-4 lg:px-6 text-[9px] lg:text-[10px] font-bold text-gray-500 dark:text-zinc-500 uppercase tracking-widest hover:text-gray-900 dark:hover:text-white transition-all relative group flex-shrink-0"
-              >
-                {cat.displayName || cat.category?.name}
-                <div className="absolute bottom-0 left-0 w-full h-0.5 bg-amber-500 scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
-              </Link>
-            ))}
+
+            <div className="flex items-center gap-1">
+              {visibleCategories.slice(0, 7).map((cat) => {
+                const label = cat.displayName || cat.category?.name || 'Department';
+                const href = `/hardwareecommerce/products?category=${
+                  cat.categoryId || cat.category?.id || label.toLowerCase()
+                }`;
+
+                return (
+                  <Link
+                    key={cat.id || label}
+                    href={href}
+                    className="group relative px-3.5 py-2 rounded-lg text-[11px] font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 transition-all whitespace-nowrap flex-shrink-0"
+                  >
+                    <span>{label}</span>
+                    <span
+                      className="absolute bottom-0.5 inset-x-3.5 h-0.5 rounded-full scale-x-0 group-hover:scale-x-100 transition-transform duration-200 origin-left"
+                      style={{ backgroundColor: primary }}
+                    />
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
 
-          <div className="flex items-center gap-2 lg:gap-3 py-2.5 lg:py-3.5 pl-4 flex-shrink-0">
-            <div className="h-2 w-2 rounded-full bg-orange-600 dark:bg-orange-500 animate-ping" />
-            <Link href="/hardwareecommerce/products?filter=hot-deals" className="text-[10px] lg:text-xs font-black text-gray-900 dark:text-white uppercase tracking-tighter hover:text-orange-600 dark:hover:text-orange-500 transition-colors">
-              PRIORITY DISPATCH
-            </Link>
-          </div>
+          {/* Right Priority Dispatch Quick Pill */}
+          <Link
+            href="/hardwareecommerce/products?flag=isOnOffer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 text-[11px] font-extrabold uppercase tracking-wider text-zinc-800 dark:text-zinc-200 hover:border-zinc-400 transition-all flex-shrink-0 shadow-2xs"
+          >
+            <span className="relative flex h-2 w-2">
+              <span
+                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                style={{ backgroundColor: primary }}
+              />
+              <span
+                className="relative inline-flex rounded-full h-2 w-2"
+                style={{ backgroundColor: primary }}
+              />
+            </span>
+            <span>Flash Deals</span>
+            <ArrowUpRightIcon
+              className="w-3.5 h-3.5"
+              style={{ color: primary }}
+            />
+          </Link>
         </div>
       </div>
 
-      {/* MOBILE DRAWER */}
+      {/* =====================================================================
+          5. MOBILE SLIDE-OVER NAVIGATION DRAWER (< 768px)
+      ====================================================================== */}
       <AnimatePresence>
         {isDrawerOpen && (
           <>
-            <motion.div 
-              initial={{ opacity: 0 }} 
-              animate={{ opacity: 1 }} 
-              exit={{ opacity: 0 }} 
-              onClick={() => setIsDrawerOpen(false)} 
-              className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm md:hidden" 
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setIsDrawerOpen(false)}
+              className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs md:hidden"
             />
-            <motion.div 
-              initial={{ x: '-100%' }} 
-              animate={{ x: 0 }} 
-              exit={{ x: '-100%' }} 
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed inset-0 z-[70] bg-white dark:bg-[#050505] p-6 w-[280px] border-r-2 border-amber-500 md:hidden flex flex-col"
+
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              aria-label="Mobile Navigation Drawer"
+              className="fixed inset-y-0 left-0 z-[70] w-[84vw] max-w-[320px] bg-white dark:bg-[#09090b] border-r border-zinc-200 dark:border-zinc-800 shadow-2xl md:hidden flex flex-col"
             >
-               <div className="flex justify-between items-center mb-8">
-                 <span className="font-black text-amber-600 dark:text-amber-500 italic uppercase text-sm">System Menu</span>
-                 <button onClick={() => setIsDrawerOpen(false)} className="p-1 text-gray-900 dark:text-white">
-                   <XMarkIcon className="w-7 h-7"/>
-                 </button>
-               </div>
-               <nav className="flex flex-col gap-5 overflow-y-auto">
-                 <Link 
-                   href="/hardwareecommerce/products" 
-                   onClick={() => setIsDrawerOpen(false)} 
-                   className="text-xs font-black text-amber-600 dark:text-amber-500 uppercase tracking-widest flex items-center gap-2"
-                 >
-                   <Bars3Icon className="w-4 h-4"/> ALL DEPARTMENTS
-                 </Link>
-                 <hr className="border-gray-100 dark:border-zinc-900" />
-                 {StoreCategory?.map((cat: IStoreCategory) => (
-                   <Link 
-                     key={cat.id} 
-                     href={`/hardwareecommerce/products?categories=${cat.displayName?.toLowerCase()}`} 
-                     onClick={() => setIsDrawerOpen(false)} 
-                     className="text-xs font-black text-gray-600 dark:text-zinc-400 uppercase tracking-widest hover:text-amber-500 transition-colors"
-                   >
-                     {cat.displayName || cat.category?.name}
-                   </Link>
-                 ))}
-               </nav>
-               <div className="mt-auto pt-6 border-t border-gray-100 dark:border-zinc-900">
-                  <button 
-                    onClick={toggleTheme} 
-                    className="flex items-center gap-3 text-xs font-black uppercase text-gray-500 dark:text-zinc-400 hover:text-amber-500 transition-colors"
+              {/* Top Accent Bar */}
+              <div
+                className="w-full h-1"
+                style={{ backgroundColor: primary }}
+              />
+
+              {/* Drawer Header */}
+              <div className="p-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
+                    style={{ backgroundColor: primary }}
                   >
-                    {isDarkMode ? <SunIcon className="w-5 h-5"/> : <MoonIcon className="w-5 h-5"/>} 
-                    {isDarkMode ? 'Switch to Light' : 'Switch to Dark'}
+                    <WrenchScrewdriverIcon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="block text-sm font-black text-zinc-900 dark:text-white uppercase tracking-tight">
+                      Departments
+                    </span>
+                    <span className="block font-mono text-[9px] font-bold uppercase tracking-widest text-zinc-400">
+                      Catalog Directory
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300"
+                >
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer Links */}
+              <nav className="flex-1 overflow-y-auto p-4 space-y-1.5">
+                <Link
+                  href="/hardwareecommerce/products"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider text-white shadow-xs"
+                  style={{ backgroundColor: primary }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Squares2X2Icon className="w-4 h-4" />
+                    All Departments
+                  </span>
+                  <ArrowUpRightIcon className="w-4 h-4" />
+                </Link>
+
+                <Link
+                  href="/hardwareecommerce/products?flag=isOnOffer"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="flex items-center justify-between px-3.5 py-3 rounded-xl bg-zinc-100/80 dark:bg-zinc-900 text-xs font-extrabold uppercase tracking-wider text-zinc-900 dark:text-white"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <SparklesIcon
+                      className="w-4 h-4"
+                      style={{ color: primary }}
+                    />
+                    Flash Hardware Deals
+                  </span>
+                  <span
+                    className="font-mono text-[9px] px-1.5 py-0.5 rounded font-black"
+                    style={{
+                      backgroundColor: `${primary}20`,
+                      color: primary,
+                    }}
+                  >
+                    LIVE
+                  </span>
+                </Link>
+
+                <div className="pt-3 pb-1 px-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                  Categories ({visibleCategories.length})
+                </div>
+
+                {visibleCategories.map((cat) => {
+                  const label = cat.displayName || cat.category?.name || 'Category';
+                  const href = `/hardwareecommerce/products?category=${
+                    cat.categoryId || cat.category?.id || label.toLowerCase()
+                  }`;
+
+                  return (
+                    <Link
+                      key={cat.id || label}
+                      href={href}
+                      onClick={() => setIsDrawerOpen(false)}
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-700 dark:text-zinc-300 uppercase tracking-wide hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+                    >
+                      <span className="truncate">{label}</span>
+                      <ArrowUpRightIcon className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Drawer Footer Utilities */}
+              <div className="p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-950 space-y-2.5">
+                <Link
+                  href="/hardwareecommerce/products/track-order"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-900 transition-colors"
+                >
+                  <TruckIcon className="w-4 h-4" style={{ color: primary }} />
+                  <span>Track Order</span>
+                </Link>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-extrabold uppercase tracking-wider text-zinc-800 dark:text-zinc-200"
+                  >
+                    {isDarkMode ? (
+                      <>
+                        <SunIcon className="w-4 h-4 text-amber-400" />
+                        <span>Light Mode</span>
+                      </>
+                    ) : (
+                      <>
+                        <MoonIcon className="w-4 h-4" />
+                        <span>Dark Mode</span>
+                      </>
+                    )}
                   </button>
-               </div>
-            </motion.div>
+
+                  <div className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono text-[10px] font-bold text-zinc-500">
+                    <ShieldCheckIcon
+                      className="w-3.5 h-3.5"
+                      style={{ color: primary }}
+                    />
+                    <span>{currency}</span>
+                  </div>
+                </div>
+              </div>
+            </motion.aside>
           </>
         )}
       </AnimatePresence>
 
+      {/* Slide-Over Cart Drawer */}
       <AnimatePresence>
-        {isCartOpen && <CartDrawer isCartOpen={isCartOpen} setIsCartOpen={setIsCartOpen} />}
+        {isCartOpen && (
+          <CartDrawer
+            isCartOpen={isCartOpen}
+            setIsCartOpen={setIsCartOpen}
+          />
+        )}
       </AnimatePresence>
     </header>
   );

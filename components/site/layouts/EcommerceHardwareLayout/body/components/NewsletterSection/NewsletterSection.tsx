@@ -1,201 +1,274 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence, useSpring, useMotionValue } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
-import { 
-  CheckCircleIcon, 
+import {
+  CheckCircleIcon,
   CpuChipIcon,
   CommandLineIcon,
   BoltIcon,
   EnvelopeIcon,
   UserIcon,
-  ChatBubbleBottomCenterTextIcon
+  ChatBubbleBottomCenterTextIcon,
+  ExclamationTriangleIcon,
+  ArrowPathIcon,
+  ShieldCheckIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/solid';
 
 const SIGNAL_TYPES = [
-  { id: 'general', label: 'General Inquiry' },
-  { id: 'integration', label: 'API / Systems Integration' },
-  { id: 'hardware', label: 'Hardware Specs' },
-  { id: 'incident', label: 'Security Emergency' }
+  { id: 'general', label: 'General Inquiry', tag: '01' },
+  { id: 'integration', label: 'Bulk / Trade Account', tag: '02' },
+  { id: 'hardware', label: 'Hardware Specs', tag: '03' },
+  { id: 'incident', label: 'Priority Dispatch', tag: '04' },
 ];
 
 export default function NetworkIntegrationSection() {
   const { storeFormData } = useStoreContext();
-  const primary = storeFormData?.themeSettings?.primaryColor || '#F59E0B'; // Dynamic primary theme color
-  
+  const primary = storeFormData?.themeSettings?.primaryColor || '#F59E0B';
+  const secondary = storeFormData?.themeSettings?.secondaryColor || '#0EA5E9';
+
   const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'success'>('idle');
-  const [isHovering, setIsHovering] = useState(false);
   const [activeSignal, setActiveSignal] = useState('general');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    message: ''
+    message: '',
   });
-
+  const [submittedTicket, setSubmittedTicket] = useState<{
+    name: string;
+    email: string;
+    signalLabel: string;
+    ticketId: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
-  
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
 
-  const springConfig = { damping: 30, stiffness: 250 };
-  const cursorX = useSpring(mouseX, springConfig);
-  const cursorY = useSpring(mouseY, springConfig);
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    mouseX.set(e.clientX - rect.left);
-    mouseY.set(e.clientY - rect.top);
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (status === 'error') {
+      setStatus('idle');
+      setErrorMessage('');
+    }
   };
 
-    const handleSubmit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!formData.name || !formData.email || !formData.message) return;
-  
-      setStatus('loading');
-      setErrorMessage('');
-  
-      try {
-        const response = await fetch('/api/conversations/send-to-admin', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            storeId: storeFormData?._id || storeFormData?.id,
-            ...formData,
-          }),
-        });
-  
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({}));
-          throw new Error(errData?.message || 'Failed to dispatch message. Please try again.');
-        }
-  
-        setStatus('success');
-        setFormData({ name: '', email: '', message: '' });
-      } catch (err: any) {
-        console.error('Contact Submission Error:', err);
-        setStatus('error');
-        setErrorMessage(err?.message || 'Inquiry delivery failed.');
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
+      return;
+    }
+
+    setStatus('loading');
+    setErrorMessage('');
+
+    const selectedMeta =
+      SIGNAL_TYPES.find((t) => t.id === activeSignal)?.label || activeSignal;
+
+    try {
+      const response = await fetch('/api/conversations/send-to-admin', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          storeId: storeFormData?._id || storeFormData?.id,
+          signalType: activeSignal,
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          message: `[${selectedMeta.toUpperCase()}] ${formData.message.trim()}`,
+        }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(
+          errData?.message || 'Failed to dispatch inquiry. Please try again.'
+        );
       }
-    };
+
+      setSubmittedTicket({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        signalLabel: selectedMeta,
+        ticketId: `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+      });
+      setStatus('success');
+      setFormData({ name: '', email: '', message: '' });
+    } catch (err: any) {
+      console.error('Contact Submission Error:', err);
+      setStatus('error');
+      setErrorMessage(
+        err?.message || 'Inquiry delivery failed. Please check your connection.'
+      );
+    }
+  };
 
   const resetTerminal = () => {
     setFormData({ name: '', email: '', message: '' });
     setActiveSignal('general');
+    setSubmittedTicket(null);
+    setErrorMessage('');
     setStatus('idle');
   };
 
   return (
-    <section 
-      className="relative py-40 px-6 overflow-hidden bg-white dark:bg-[#050505] cursor-none"
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => setIsHovering(false)}
-      onMouseMove={handleMouseMove}
+    <section
+      aria-label="Direct Engineering and Procurement Dispatch"
+      className="relative w-full py-14 sm:py-20 lg:py-24 bg-white dark:bg-[#09090b] border-t border-zinc-100 dark:border-zinc-900 overflow-hidden transition-colors duration-300"
     >
-      {/* --- TACTICAL HUD CURSOR --- */}
-      <AnimatePresence>
-        {isHovering && (
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            style={{ translateX: cursorX, translateY: cursorY, left: -32, top: -32 }}
-            className="pointer-events-none absolute z-50 flex items-center justify-center"
-          >
-            <div 
-              className="relative w-16 h-16 border rounded-full flex items-center justify-center transition-colors"
-              style={{ borderColor: `${primary}80` }}
-            >
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-px h-2" style={{ backgroundColor: primary }} />
-              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-px h-2" style={{ backgroundColor: primary }} />
-              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-2 h-px" style={{ backgroundColor: primary }} />
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-px" style={{ backgroundColor: primary }} />
-              <CommandLineIcon className="w-4 h-4 animate-pulse" style={{ color: primary }} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Precision Blueprint Grid Underlay */}
+      <div
+        className="absolute inset-0 opacity-[0.03] dark:opacity-[0.055] pointer-events-none text-zinc-900 dark:text-white"
+        style={{
+          backgroundImage: `linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)`,
+          backgroundSize: '36px 36px',
+        }}
+      />
 
-      <div className="max-w-[1600px] mx-auto relative z-10">
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
+      {/* Ambient Brand Spotlight */}
+      <div
+        className="absolute -bottom-28 left-1/3 w-[340px] sm:w-[560px] h-[340px] sm:h-[560px] rounded-full blur-[140px] opacity-12 dark:opacity-18 pointer-events-none"
+        style={{ backgroundColor: primary }}
+      />
+
+      <div className="max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          className="relative bg-zinc-900 dark:bg-black border-4 border-zinc-800 p-8 md:p-16 lg:p-24 overflow-hidden"
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative rounded-2xl sm:rounded-3xl lg:rounded-[2.25rem] overflow-hidden bg-gradient-to-br from-zinc-900 via-[#121215] to-zinc-950 border border-zinc-800/90 shadow-2xl p-5 sm:p-10 md:p-14 lg:p-16 xl:p-20"
         >
-          {/* Background Grid Pattern */}
-          <div className="absolute inset-0 opacity-10 pointer-events-none" 
-               style={{ backgroundImage: `linear-gradient(to right, #444 1px, transparent 1px), linear-gradient(to bottom, #444 1px, transparent 1px)`, backgroundSize: '40px 40px' }} />
+          {/* Top Brand Accent Bar */}
+          <div
+            className="absolute top-0 inset-x-0 h-1 z-30"
+            style={{ backgroundColor: primary }}
+          />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative z-10">
-            
-            {/* Left Content: The Mission (5/12 Columns) */}
-            <div className="lg:col-span-5 space-y-10">
-              <div className="flex items-center gap-4">
-                <div className="h-px w-12" style={{ backgroundColor: primary }} />
-                <span className="text-[10px] font-black uppercase tracking-[0.5em]" style={{ color: primary }}>
-                  Network Integration v2.6
-                </span>
+          {/* Subtle Internal Blueprint Grid */}
+          <div
+            className="absolute inset-0 opacity-[0.06] pointer-events-none text-white"
+            style={{
+              backgroundImage: `linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)`,
+              backgroundSize: '36px 36px',
+            }}
+          />
+
+          {/* Ambient Internal Glow */}
+          <div
+            className="absolute -top-24 -right-24 w-[320px] sm:w-[460px] h-[320px] sm:h-[460px] rounded-full blur-[120px] opacity-20 pointer-events-none"
+            style={{ backgroundColor: primary }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-14 items-center relative z-10">
+            {/* =================================================================
+                LEFT COLUMN: MISSION & CAPABILITIES (5 Cols on Desktop)
+            ================================================================== */}
+            <div className="lg:col-span-5 space-y-6 sm:space-y-8">
+              <div
+                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.24em]"
+                style={{
+                  backgroundColor: `${primary}1A`,
+                  borderColor: `${primary}4D`,
+                  color: primary,
+                }}
+              >
+                <CommandLineIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>Direct Dispatch Terminal</span>
               </div>
-              
-              <h2 className="text-5xl md:text-7xl font-black text-white leading-[0.85] tracking-tighter uppercase italic">
-                Sync with the <br />
-                <span className="text-transparent" style={{ WebkitTextStroke: `1px ${primary}` }}>Core System</span>
+
+              <h2 className="text-[clamp(2rem,4.4vw,4rem)] font-black text-white leading-[0.96] tracking-tight uppercase">
+                Sync With The{' '}
+                <span className="block text-zinc-400">Core System</span>
               </h2>
-              
-              <p className="text-lg text-zinc-400 font-bold max-w-xl leading-snug uppercase tracking-tighter">
-                Direct route to central dispatch. Submit parameters to request custom architecture keys or initiate project clearance.
+
+              <p
+                className="text-xs sm:text-sm md:text-base text-zinc-300 font-medium leading-relaxed border-l-4 pl-4 sm:pl-5 max-w-lg"
+                style={{ borderColor: primary }}
+              >
+                Direct route to engineering and trade dispatch. Submit your
+                project parameters to request bulk pricing, technical
+                schematics, or priority equipment clearance.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {['Direct API Keys', 'Hardware Schematics', 'Regional Scaling', 'Security Patch Logs'].map((item) => (
-                  <div key={item} className="flex items-center gap-4 group">
-                    <CheckCircleIcon className="w-5 h-5 group-hover:rotate-90 transition-transform flex-shrink-0" style={{ color: primary }} />
-                    <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{item}</span>
+              {/* Feature Checklist */}
+              <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 pt-1">
+                {[
+                  { label: 'Bulk Trade Quotes', desc: 'Volume tier pricing' },
+                  { label: 'Hardware Schematics', desc: 'CAD & load sheets' },
+                  { label: 'Regional Dispatch', desc: 'Same-day logistics' },
+                  { label: 'Technical Support', desc: 'Direct engineer line' },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-start gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-white/10"
+                  >
+                    <CheckCircleIcon
+                      className="w-4 h-4 mt-0.5 flex-shrink-0"
+                      style={{ color: primary }}
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-extrabold text-white uppercase tracking-tight">
+                        {item.label}
+                      </span>
+                      <span className="block text-[11px] font-medium text-zinc-400">
+                        {item.desc}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
+
+              {/* SLA Status Footer */}
+              <div className="pt-2 flex items-center gap-3 text-xs font-mono text-zinc-400">
+                <ShieldCheckIcon
+                  className="w-4 h-4 flex-shrink-0"
+                  style={{ color: secondary }}
+                />
+                <span>AVG RESPONSE TIME: &lt; 15 MINS // ENCRYPTED</span>
+              </div>
             </div>
 
-            {/* Right Content: Terminal-Style Interactive Contact Form (7/12 Columns) */}
+            {/* =================================================================
+                RIGHT COLUMN: INTERACTIVE DISPATCH CONSOLE (7 Cols on Desktop)
+            ================================================================== */}
             <div className="lg:col-span-7">
               <AnimatePresence mode="wait">
                 {status !== 'success' ? (
-                  <motion.div 
-                    key="terminal"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    className="p-8 bg-black border-2 border-zinc-800 relative"
-                    style={{ boxShadow: `20px 20px 0px 0px ${primary}` }}
+                  <motion.div
+                    key="terminal-form"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ duration: 0.3 }}
+                    className="rounded-2xl sm:rounded-3xl bg-zinc-950/95 border border-zinc-800/90 p-5 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden"
                   >
-                    {/* Top Window Headers */}
-                    <div className="flex justify-between items-center mb-8 border-b border-zinc-900 pb-4">
-                      <div className="flex gap-2">
-                        <div className="w-3 h-3 rounded-full bg-red-500/20" />
-                        <div className="w-3 h-3 rounded-full bg-yellow-500/20" />
-                        <div className="w-3 h-3 rounded-full bg-emerald-500/20" />
+                    {/* Console Top Telemetry Header */}
+                    <div className="flex items-center justify-between gap-4 pb-4 mb-6 border-b border-zinc-800/90">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                       </div>
-                      <div className="text-[10px] font-mono text-zinc-500 tracking-wider">
-                        SECURE_CHANNEL://PORT-8080
+                      <div className="flex items-center gap-2 font-mono text-[10px] sm:text-xs text-zinc-400 tracking-wider">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full animate-pulse"
+                          style={{ backgroundColor: primary }}
+                        />
+                        <span>SECURE_CHANNEL // READY</span>
                       </div>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                      
-                      {/* Step 1: Selector Ribbon */}
-                      <div className="space-y-3">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-zinc-500">
-                          1. Choose Signal Classification
+                    <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
+                      {/* Step 1: Signal Classification Pills */}
+                      <div className="space-y-2.5">
+                        <label className="block font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-zinc-400">
+                          01. Inquiry Classification
                         </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-2">
                           {SIGNAL_TYPES.map((type) => {
                             const isSelected = activeSignal === type.id;
                             return (
@@ -203,132 +276,244 @@ export default function NetworkIntegrationSection() {
                                 key={type.id}
                                 type="button"
                                 onClick={() => setActiveSignal(type.id)}
-                                className="px-3 py-3 border text-[10px] font-mono font-bold tracking-tight uppercase text-left transition-all relative overflow-hidden"
-                                style={{ 
-                                  borderColor: isSelected ? primary : '#27272a',
-                                  color: isSelected ? '#000000' : '#a1a1aa',
-                                  backgroundColor: isSelected ? primary : 'transparent'
-                                }}
+                                style={
+                                  isSelected
+                                    ? {
+                                      backgroundColor: primary,
+                                      borderColor: primary,
+                                      color: '#ffffff',
+                                    }
+                                    : undefined
+                                }
+                                className={`px-3 py-2.5 sm:py-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-1 ${isSelected
+                                    ? 'shadow-md'
+                                    : 'bg-zinc-900/90 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white'
+                                  }`}
                               >
-                                {type.label}
+                                <span
+                                  className={`font-mono text-[9px] font-bold ${isSelected ? 'text-white/80' : 'text-zinc-500'
+                                    }`}
+                                >
+                                  //{type.tag}
+                                </span>
+                                <span className="text-[11px] font-extrabold leading-tight">
+                                  {type.label}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
                       </div>
 
-                      {/* Step 2: Metadata Fields */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Step 2: Name & Email Inputs */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-                            <UserIcon className="w-3 h-3" style={{ color: primary }} />
-                            Operator Signature
+                          <label
+                            htmlFor="dispatch-name"
+                            className="flex items-center gap-2 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-zinc-400"
+                          >
+                            <UserIcon
+                              className="w-3.5 h-3.5"
+                              style={{ color: primary }}
+                            />
+                            <span>Operator / Company Name</span>
                           </label>
                           <input
+                            id="dispatch-name"
                             type="text"
                             name="name"
                             required
                             value={formData.name}
                             onChange={handleInputChange}
-                            placeholder="OPERATOR NAME"
-                            className="w-full bg-zinc-950 border border-zinc-800 py-4 px-5 text-white font-mono text-xs outline-none transition-all focus:border-zinc-500 focus:ring-1 focus:ring-zinc-700"
-                            style={{ caretColor: primary }}
+                            placeholder="e.g. Eng. Kamau / Apex Works"
+                            className="w-full rounded-xl bg-zinc-900/90 border border-zinc-800 px-4 py-3 sm:py-3.5 text-sm text-white placeholder:text-zinc-500 outline-none transition-all focus:border-zinc-500 focus:ring-2"
+                            style={
+                              {
+                                caretColor: primary,
+                                '--tw-ring-color': `${primary}40`,
+                              } as React.CSSProperties
+                            }
                           />
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-                            <EnvelopeIcon className="w-3 h-3" style={{ color: primary }} />
-                            Transmission Comms IP / Email
+                          <label
+                            htmlFor="dispatch-email"
+                            className="flex items-center gap-2 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-zinc-400"
+                          >
+                            <EnvelopeIcon
+                              className="w-3.5 h-3.5"
+                              style={{ color: primary }}
+                            />
+                            <span>Return Email Address</span>
                           </label>
                           <input
+                            id="dispatch-email"
                             type="email"
                             name="email"
                             required
                             value={formData.email}
                             onChange={handleInputChange}
-                            placeholder="ADMIN@SALESMANPRO.NET"
-                            className="w-full bg-zinc-950 border border-zinc-800 py-4 px-5 text-white font-mono text-xs outline-none transition-all focus:border-zinc-500 focus:ring-1 focus:ring-zinc-700"
-                            style={{ caretColor: primary }}
+                            placeholder="name@company.com"
+                            className="w-full rounded-xl bg-zinc-900/90 border border-zinc-800 px-4 py-3 sm:py-3.5 text-sm text-white placeholder:text-zinc-500 outline-none transition-all focus:border-zinc-500 focus:ring-2"
+                            style={
+                              {
+                                caretColor: primary,
+                                '--tw-ring-color': `${primary}40`,
+                              } as React.CSSProperties
+                            }
                           />
                         </div>
                       </div>
 
-                      {/* Step 3: Payload Textarea */}
+                      {/* Step 3: Message / Specifications Payload */}
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-                          <ChatBubbleBottomCenterTextIcon className="w-3 h-3" style={{ color: primary }} />
-                          Log Transmission Payload (Message)
+                        <label
+                          htmlFor="dispatch-message"
+                          className="flex items-center gap-2 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-zinc-400"
+                        >
+                          <ChatBubbleBottomCenterTextIcon
+                            className="w-3.5 h-3.5"
+                            style={{ color: primary }}
+                          />
+                          <span>Project Specifications / Message</span>
                         </label>
                         <textarea
+                          id="dispatch-message"
                           name="message"
                           required
                           rows={4}
                           value={formData.message}
                           onChange={handleInputChange}
-                          placeholder="ENTER SYSTEM PAYLOAD SPECIFICATIONS..."
-                          className="w-full bg-zinc-950 border border-zinc-800 py-4 px-5 text-white font-mono text-xs outline-none transition-all focus:border-zinc-500 focus:ring-1 focus:ring-zinc-700 resize-none"
-                          style={{ caretColor: primary }}
+                          placeholder="Describe required tools, quantities, site location, or technical specifications..."
+                          className="w-full rounded-xl bg-zinc-900/90 border border-zinc-800 px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none transition-all focus:border-zinc-500 focus:ring-2 resize-none"
+                          style={
+                            {
+                              caretColor: primary,
+                              '--tw-ring-color': `${primary}40`,
+                            } as React.CSSProperties
+                          }
                         />
                       </div>
 
-                      {/* Step 4: Submission Action */}
+                      {/* Inline Error Feedback */}
+                      {status === 'error' && errorMessage && (
+                        <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-semibold">
+                          <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0" />
+                          <span>{errorMessage}</span>
+                        </div>
+                      )}
+
+                      {/* Step 4: Submit Button */}
                       <motion.button
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
                         type="submit"
                         disabled={status === 'loading'}
-                        className="w-full py-5 text-black font-black text-xs uppercase tracking-[0.3em] flex items-center justify-center gap-4 transition-all hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full py-3.5 sm:py-4 px-6 rounded-xl sm:rounded-2xl text-white font-extrabold text-xs uppercase tracking-[0.18em] flex items-center justify-center gap-3 shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         style={{ backgroundColor: primary }}
                       >
                         {status === 'loading' ? (
-                          <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                          <>
+                            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>Transmitting Request...</span>
+                          </>
                         ) : (
                           <>
-                            <BoltIcon className="w-5 h-5" />
-                            Launch System Sync
+                            <BoltIcon className="w-4 h-4 flex-shrink-0" />
+                            <span>Dispatch Inquiry</span>
                           </>
                         )}
                       </motion.button>
                     </form>
                   </motion.div>
                 ) : (
+                  /* ===============================================================
+                      SUCCESS CONFIRMATION RECEIPT
+                  =============================================================== */
                   <motion.div
-                    key="success"
-                    initial={{ opacity: 0, scale: 0.9 }}
+                    key="terminal-success"
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="p-16 text-black text-center space-y-6"
-                    style={{ backgroundColor: primary }}
+                    transition={{ duration: 0.35 }}
+                    className="rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 p-6 sm:p-10 lg:p-12 text-center shadow-2xl relative overflow-hidden"
                   >
-                    <CpuChipIcon className="w-20 h-20 mx-auto mb-6 animate-pulse" />
-                    
-                    <div className="space-y-2">
-                      <h3 className="text-4xl font-black uppercase italic tracking-tighter">Sync Succeeded</h3>
-                      <p className="font-bold uppercase text-xs tracking-widest text-black/80">
-                        Signal link established. Package routed to engineering hub.
-                      </p>
+                    <div
+                      className="absolute top-0 inset-x-0 h-1"
+                      style={{ backgroundColor: primary }}
+                    />
+
+                    <div
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto mb-6 flex items-center justify-center border border-white/10"
+                      style={{ backgroundColor: `${primary}20` }}
+                    >
+                      <CpuChipIcon
+                        className="w-8 h-8 sm:w-10 sm:h-10 animate-pulse"
+                        style={{ color: primary }}
+                      />
                     </div>
 
-                    <div className="bg-black/10 border border-black/10 rounded px-6 py-4 text-left font-mono text-xs max-w-sm mx-auto space-y-1">
-                      <p className="text-[9px] font-black opacity-50 uppercase">Network Routing Ticket</p>
-                      <p className="truncate">Identity: {formData.name}</p>
-                      <p className="truncate">Classification: {activeSignal.toUpperCase()}</p>
-                      <p className="truncate">Source: {formData.email}</p>
-                    </div>
+                    <span
+                      className="inline-block px-3 py-1 rounded-full font-mono text-[10px] font-extrabold uppercase tracking-[0.22em] mb-3"
+                      style={{
+                        backgroundColor: `${primary}1A`,
+                        color: primary,
+                      }}
+                    >
+                      Dispatch Confirmed
+                    </span>
+
+                    <h3 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-tight mb-2">
+                      Transmission Received
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-zinc-400 font-medium max-w-md mx-auto mb-6">
+                      Your request has been routed to our engineering and trade
+                      dispatch desk. A specialist will respond shortly.
+                    </p>
+
+                    {submittedTicket && (
+                      <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 text-left font-mono text-xs max-w-md mx-auto space-y-2 mb-7">
+                        <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                          <span className="text-[10px] font-bold uppercase text-zinc-500">
+                            Routing Receipt
+                          </span>
+                          <span
+                            className="text-[11px] font-extrabold"
+                            style={{ color: primary }}
+                          >
+                            {submittedTicket.ticketId}
+                          </span>
+                        </div>
+                        <p className="text-zinc-300 truncate">
+                          <span className="text-zinc-500">Operator:</span>{' '}
+                          {submittedTicket.name}
+                        </p>
+                        <p className="text-zinc-300 truncate">
+                          <span className="text-zinc-500">Category:</span>{' '}
+                          {submittedTicket.signalLabel}
+                        </p>
+                        <p className="text-zinc-300 truncate">
+                          <span className="text-zinc-500">Reply To:</span>{' '}
+                          {submittedTicket.email}
+                        </p>
+                      </div>
+                    )}
 
                     <button
                       type="button"
                       onClick={resetTerminal}
-                      className="text-[10px] font-black uppercase tracking-widest text-black hover:underline underline-offset-4"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-zinc-950 font-extrabold text-xs uppercase tracking-[0.14em] hover:bg-zinc-200 transition-colors cursor-pointer"
                     >
-                      Establish New Sync Vector
+                      <WrenchScrewdriverIcon className="w-4 h-4" />
+                      <span>Submit Another Inquiry</span>
+                      <ArrowPathIcon className="w-3.5 h-3.5" />
                     </button>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
-
           </div>
         </motion.div>
       </div>

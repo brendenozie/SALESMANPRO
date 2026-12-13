@@ -235,8 +235,9 @@ export default function EcommerceSite({ pageData, companyId }: EcommerceSiteProp
         <AwardsSection awards={awards} />
       </div>
       {testimonialsData?.data && <div id="section-testimonials" data-editor-section="testimonials" data-editor-component="TestimonialsSection">
-   <TestimonialsSection testimonials={testimonialsData.data} />
- </div>}
+          <TestimonialsSection testimonials={testimonialsData.data} />
+        </div>
+      }
       <div id="section-newsletter" data-editor-section="newsletter" data-editor-component="NewsletterSection">
         <NewsletterSection />
       </div>
