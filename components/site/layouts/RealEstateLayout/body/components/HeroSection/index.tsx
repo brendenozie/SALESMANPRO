@@ -12,6 +12,7 @@ import {
   HomeModernIcon,
   ShieldCheckIcon,
   ArrowUpRightIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
 import Image from "next/image";
@@ -117,21 +118,25 @@ export default function HeroSection({
   const { isEditorMode } = useEditableContent();
   const activeSlide = heroSlides[current] || heroSlides[0];
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLocationDropdownOpen(false);
-    setIsCategoryDropdownOpen(false);
-    setIsSubcategoryDropdownOpen(false);
-
-    onSearch({
-      location: location.trim(),
+  const buildFilters = useCallback(
+    (overrideLocation?: string): SearchFilters => ({
+      location: (overrideLocation ?? location).trim(),
       minPrice: minPrice ? String(minPrice) : "",
       maxPrice: maxPrice ? String(maxPrice) : "",
       categoryId: selectedCategory?.categoryId ?? "",
       category: selectedCategory?.displayName ?? undefined,
       subcategory: selectedSubcategory?.name ?? undefined,
       subcategoryId: selectedSubcategory?.id ?? undefined,
-    });
+    }),
+    [location, minPrice, maxPrice, selectedCategory, selectedSubcategory]
+  );
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLocationDropdownOpen(false);
+    setIsCategoryDropdownOpen(false);
+    setIsSubcategoryDropdownOpen(false);
+    onSearch(buildFilters());
   };
 
   const filteredTrendingLocations = trendingLocations.filter((loc) =>
@@ -167,6 +172,7 @@ export default function HeroSection({
   }, []);
 
   useEffect(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     if (isEditorMode || heroSlides.length <= 1) return;
     timeoutRef.current = setTimeout(nextSlide, SLIDE_DURATION_MS);
     return () => {
@@ -180,10 +186,10 @@ export default function HeroSection({
     "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=2070";
 
   return (
-    <section className="relative min-h-[86dvh] lg:min-h-[84vh] w-full flex flex-col justify-between bg-gray-950 text-white overflow-visible">
+    <section className="relative min-h-[100dvh] lg:h-[100dvh] lg:min-h-[760px] w-full flex flex-col justify-between bg-gray-950 text-white overflow-visible">
       {/* Editor Mode Slide Switcher */}
       {isEditorMode && (
-        <div className="absolute top-4 right-4 sm:right-6 z-40 flex items-center gap-1.5 bg-gray-950/95 backdrop-blur-md p-1.5 rounded-xl border border-emerald-500/40 shadow-xl">
+        <div className="absolute top-24 right-4 sm:right-6 z-40 flex items-center gap-1.5 bg-gray-950/95 backdrop-blur-md p-1.5 rounded-xl border border-emerald-500/40 shadow-xl">
           <span className="text-emerald-400 px-2 font-mono font-bold uppercase text-[10px] tracking-wider">
             Slide:
           </span>
@@ -195,10 +201,11 @@ export default function HeroSection({
                 e.stopPropagation();
                 setCurrent(idx);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-colors ${current === idx
+              className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-colors ${
+                current === idx
                   ? "bg-emerald-500 text-gray-950"
                   : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                }`}
+              }`}
             >
               #{idx + 1}
             </button>
@@ -211,10 +218,10 @@ export default function HeroSection({
         <AnimatePresence initial={false} mode="sync">
           <motion.div
             key={current}
-            initial={{ opacity: 0, scale: 1.07 }}
+            initial={{ opacity: 0, scale: 1.06 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 1.35, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0"
           >
             <EditableElement
@@ -232,7 +239,7 @@ export default function HeroSection({
                   src={val || currentImageSrc}
                   alt={activeSlide.headline || "Featured property"}
                   fill
-                  className="object-cover brightness-[0.65] contrast-[1.04] saturate-[1.06]"
+                  className="object-cover brightness-[0.64] contrast-[1.04] saturate-[1.06]"
                   priority
                 />
               )}
@@ -241,25 +248,25 @@ export default function HeroSection({
         </AnimatePresence>
 
         {/* Directional Vignette & Depth Gradients */}
-        <div className="absolute inset-0 bg-gradient-to-b from-gray-950/60 via-gray-950/30 to-gray-950/90" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(3,7,18,0.65)_100%)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-gray-950/65 via-gray-950/30 to-gray-950/90" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_18%,rgba(3,7,18,0.68)_100%)]" />
       </div>
 
       {/* Main Content Stage */}
-      <div className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8 md:py-16 my-auto flex flex-col items-center text-center gap-8 md:gap-10">
+      <div className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 lg:pt-32 pb-6 my-auto flex flex-col items-center text-center gap-6 sm:gap-8 lg:gap-9">
         {/* Trust Eyebrow Pill */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gray-950/65 backdrop-blur-xl border border-white/15 shadow-lg text-xs font-medium tracking-wide text-gray-200"
+          transition={{ duration: 0.45 }}
+          className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gray-950/70 backdrop-blur-xl border border-white/15 shadow-lg text-xs font-medium tracking-wide text-gray-200"
         >
           <ShieldCheckIcon className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>Verified Title Deeds &amp; Direct Owner Viewings</span>
         </motion.div>
 
         {/* Headline & Subline */}
-        <div className="space-y-4 max-w-4xl mx-auto">
+        <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
           <EditableElement
             targetId={`HeroSection.slide${current}.headline`}
             componentKey="HeroSection"
@@ -271,10 +278,10 @@ export default function HeroSection({
             {(val) => (
               <motion.h1
                 key={`h1-${current}`}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease: "easeOut" }}
-                className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] font-black tracking-tight leading-[1.06] text-white drop-shadow-xs"
+                transition={{ duration: 0.6, ease: "easeOut" }}
+                className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] font-black tracking-tight leading-[1.06] text-white"
               >
                 {(val ?? activeSlide.headline)?.split("\n").map((line: string, i: number) => (
                   <span key={i} className="block">
@@ -296,9 +303,9 @@ export default function HeroSection({
             {(val) => (
               <motion.p
                 key={`p-${current}`}
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.14, duration: 0.65 }}
+                transition={{ delay: 0.12, duration: 0.6 }}
                 className="text-base sm:text-lg md:text-xl text-gray-200/95 max-w-2xl mx-auto font-normal leading-relaxed"
               >
                 {val ?? activeSlide.subline}
@@ -309,25 +316,26 @@ export default function HeroSection({
 
         {/* Architectural Search Dock */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.22, duration: 0.65 }}
+          transition={{ delay: 0.2, duration: 0.6 }}
           className="w-full max-w-6xl mx-auto relative z-30"
         >
-          {/* Quick Category Pills above Search Dock (when categories exist) */}
+          {/* Quick Category Pills */}
           {categories.length > 0 && (
-            <div className="flex justify-center mb-3">
-              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-gray-950/75 backdrop-blur-xl border border-white/15">
+            <div className="flex justify-center mb-3 overflow-x-auto max-w-full pb-1">
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-gray-950/75 backdrop-blur-xl border border-white/15 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory(null);
                     setSelectedSubcategory(null);
                   }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${!selectedCategory
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    !selectedCategory
                       ? "bg-emerald-500 text-gray-950 shadow-xs"
                       : "text-gray-300 hover:text-white"
-                    }`}
+                  }`}
                 >
                   All Properties
                 </button>
@@ -341,10 +349,11 @@ export default function HeroSection({
                         setSelectedCategory(cat);
                         setSelectedSubcategory(null);
                       }}
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${active
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        active
                           ? "bg-emerald-500 text-gray-950 shadow-xs"
                           : "text-gray-300 hover:text-white"
-                        }`}
+                      }`}
                     >
                       {cat.displayName}
                     </button>
@@ -357,12 +366,13 @@ export default function HeroSection({
           {/* Main Frosted Search Form */}
           <form
             onSubmit={handleSearchSubmit}
-            className="bg-gray-950/80 backdrop-blur-2xl p-3 sm:p-3.5 rounded-2xl lg:rounded-full border border-white/15 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 lg:gap-2 items-stretch"
+            className="bg-gray-950/85 backdrop-blur-2xl p-3 sm:p-3.5 rounded-2xl lg:rounded-full border border-white/15 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 lg:gap-2 items-stretch"
           >
             {/* 1. Location Field */}
             <div
-              className={`sm:col-span-2 lg:col-span-3 relative ${isLocationDropdownOpen ? "z-50" : "z-20"
-                }`}
+              className={`sm:col-span-2 lg:col-span-3 relative ${
+                isLocationDropdownOpen ? "z-50" : "z-20"
+              }`}
               ref={locationRef}
             >
               <div className="relative flex items-center h-12 lg:h-14 bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.12] rounded-xl lg:rounded-full border border-white/10 focus-within:border-emerald-400 transition-colors">
@@ -384,6 +394,16 @@ export default function HeroSection({
                     className="w-full bg-transparent text-white text-sm font-medium outline-none placeholder:text-gray-400/80 pt-0.5"
                   />
                 </div>
+                {location && (
+                  <button
+                    type="button"
+                    aria-label="Clear location"
+                    onClick={() => setLocation("")}
+                    className="mr-3 p-1 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    <XMarkIcon className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               <AnimatePresence>
@@ -419,8 +439,9 @@ export default function HeroSection({
 
             {/* 2. Category Selector */}
             <div
-              className={`sm:col-span-1 lg:col-span-2 relative ${isCategoryDropdownOpen ? "z-50" : "z-10"
-                }`}
+              className={`sm:col-span-1 lg:col-span-2 relative ${
+                isCategoryDropdownOpen ? "z-50" : "z-10"
+              }`}
               ref={categoryRef}
             >
               <button
@@ -445,8 +466,9 @@ export default function HeroSection({
                   </span>
                 </span>
                 <ChevronDownIcon
-                  className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isCategoryDropdownOpen ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${
+                    isCategoryDropdownOpen ? "rotate-180" : ""
+                  }`}
                 />
               </button>
 
@@ -491,8 +513,9 @@ export default function HeroSection({
 
             {/* 3. Subcategory / Property Type Selector */}
             <div
-              className={`sm:col-span-1 lg:col-span-2 relative ${isSubcategoryDropdownOpen ? "z-50" : "z-10"
-                }`}
+              className={`sm:col-span-1 lg:col-span-2 relative ${
+                isSubcategoryDropdownOpen ? "z-50" : "z-10"
+              }`}
               ref={subcategoryRef}
             >
               <button
@@ -504,10 +527,11 @@ export default function HeroSection({
                   setIsCategoryDropdownOpen(false);
                   setIsLocationDropdownOpen(false);
                 }}
-                className={`w-full h-12 lg:h-14 bg-white/[0.07] rounded-xl lg:rounded-full border border-white/10 px-4 flex items-center justify-between gap-2 text-sm transition-colors outline-none ${!selectedCategory || filteredSubcategories.length === 0
+                className={`w-full h-12 lg:h-14 bg-white/[0.07] rounded-xl lg:rounded-full border border-white/10 px-4 flex items-center justify-between gap-2 text-sm transition-colors outline-none ${
+                  !selectedCategory || filteredSubcategories.length === 0
                     ? "opacity-45 cursor-not-allowed"
                     : "hover:bg-white/[0.11] focus:border-emerald-400"
-                  }`}
+                }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0 text-left">
                   <HomeModernIcon className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -521,8 +545,9 @@ export default function HeroSection({
                   </span>
                 </span>
                 <ChevronDownIcon
-                  className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isSubcategoryDropdownOpen ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${
+                    isSubcategoryDropdownOpen ? "rotate-180" : ""
+                  }`}
                 />
               </button>
 
@@ -611,15 +636,8 @@ export default function HeroSection({
                   type="button"
                   onClick={() => {
                     setLocation(loc.name);
-                    onSearch({
-                      location: loc.name,
-                      minPrice: minPrice ? String(minPrice) : "",
-                      maxPrice: maxPrice ? String(maxPrice) : "",
-                      categoryId: selectedCategory?.categoryId ?? "",
-                      category: selectedCategory?.displayName ?? undefined,
-                      subcategory: selectedSubcategory?.name ?? undefined,
-                      subcategoryId: selectedSubcategory?.id ?? undefined,
-                    });
+                    setIsLocationDropdownOpen(false);
+                    onSearch(buildFilters(loc.name));
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-gray-950/70 hover:bg-emerald-500 text-gray-200 hover:text-gray-950 border border-white/15 hover:border-emerald-400 backdrop-blur-md transition-all font-medium cursor-pointer"
                 >
@@ -651,8 +669,9 @@ export default function HeroSection({
                     aria-selected={isActive}
                     aria-label={`Show slide ${idx + 1}`}
                     onClick={() => setCurrent(idx)}
-                    className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 ${isActive ? "w-12 bg-white/25" : "w-3 bg-white/30 hover:bg-white/60"
-                      }`}
+                    className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 ${
+                      isActive ? "w-12 bg-white/25" : "w-3 bg-white/30 hover:bg-white/60"
+                    }`}
                   >
                     {isActive && !isEditorMode && (
                       <motion.span

@@ -84,13 +84,8 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Lock body scroll when mobile drawer is open
   useEffect(() => {
-    if (mobileMenu) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = mobileMenu ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
@@ -138,16 +133,18 @@ export default function Header() {
         isHomePage ? "fixed" : "sticky"
       } top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${
         isTransparentHeroState
-          ? "bg-gray-950/55 backdrop-blur-xl border-b border-white/10 text-white"
-          : "bg-white/95 dark:bg-gray-950/95 backdrop-blur-2xl border-b border-gray-200/80 dark:border-white/10 text-gray-900 dark:text-white shadow-lg shadow-gray-950/5 dark:shadow-black/30"
+          ? "bg-gray-950/60 backdrop-blur-xl border-b border-white/10 text-white"
+          : "bg-white/95 dark:bg-gray-950/95 backdrop-blur-2xl border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white shadow-sm dark:shadow-black/30"
       }`}
     >
-      {/* Top Architectural Utility Strip (Collapses smoothly on scroll for extra viewport space) */}
+      {/* Top Utility Strip (Collapses smoothly on scroll) */}
       <div
         className={`hidden md:block overflow-hidden transition-all duration-300 border-b ${
           scrolled
             ? "max-h-0 opacity-0 border-transparent"
-            : "max-h-10 opacity-100 border-white/10 bg-gray-950/80 text-gray-300"
+            : isTransparentHeroState
+            ? "max-h-10 opacity-100 border-white/10 bg-gray-950/80 text-gray-300"
+            : "max-h-10 opacity-100 border-gray-200/80 dark:border-gray-800/80 bg-gray-50 dark:bg-gray-900/90 text-gray-600 dark:text-gray-400"
         }`}
       >
         <div className="max-w-7xl mx-auto px-6 h-9 flex items-center justify-between text-xs">
@@ -155,18 +152,18 @@ export default function Header() {
             {contactPhone && (
               <a
                 href={`tel:${contactPhone}`}
-                className="inline-flex items-center gap-1.5 hover:text-emerald-400 transition-colors font-medium"
+                className="inline-flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-medium"
               >
-                <PhoneIcon className="w-3.5 h-3.5 text-emerald-400" />
+                <PhoneIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>{contactPhone}</span>
               </a>
             )}
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="inline-flex items-center gap-1.5 hover:text-emerald-400 transition-colors font-medium"
+                className="inline-flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-medium"
               >
-                <EnvelopeIcon className="w-3.5 h-3.5 text-emerald-400" />
+                <EnvelopeIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>{contactEmail}</span>
               </a>
             )}
@@ -175,14 +172,14 @@ export default function Header() {
           <div className="flex items-center gap-4">
             <Link
               href="/realestate/contact"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 hover:text-emerald-300 transition-colors"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors"
             >
               <CalendarDaysIcon className="w-3.5 h-3.5" />
               <span>Book a Private Viewing</span>
             </Link>
 
             {socialLinks && socialLinks.length > 0 && (
-              <div className="flex items-center gap-1 pl-4 border-l border-white/10">
+              <div className="flex items-center gap-1 pl-4 border-l border-gray-200 dark:border-gray-800">
                 {socialLinks.map((link: { channel: string; url: string }) => (
                   <Link
                     key={link.channel}
@@ -190,7 +187,7 @@ export default function Header() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={link.channel}
-                    className="p-1.5 rounded-full text-gray-400 hover:text-emerald-400 hover:bg-white/10 transition-colors"
+                    className="p-1.5 rounded-full text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-gray-200/70 dark:hover:bg-white/10 transition-colors"
                   >
                     <GlobeAltIcon className="w-3.5 h-3.5" />
                   </Link>
@@ -246,12 +243,12 @@ export default function Header() {
           </Link>
         </motion.div>
 
-        {/* Desktop Floating Pill Navigation */}
+        {/* Desktop Pill Navigation */}
         <nav
           className={`hidden lg:flex items-center gap-1 p-1.5 rounded-full border transition-all duration-300 ${
             isTransparentHeroState
               ? "bg-white/[0.08] border-white/15 backdrop-blur-xl"
-              : "bg-gray-100/85 dark:bg-white/[0.06] border-gray-200/80 dark:border-white/10"
+              : "bg-gray-100 dark:bg-gray-900 border-gray-200 dark:border-gray-800"
           }`}
           aria-label="Main Navigation"
         >
@@ -274,10 +271,10 @@ export default function Header() {
                       isActive
                         ? isTransparentHeroState
                           ? "bg-emerald-500 text-gray-950 font-bold shadow-xs"
-                          : "bg-white dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                          : "bg-white dark:bg-gray-800 text-emerald-700 dark:text-emerald-400 shadow-xs"
                         : isTransparentHeroState
                         ? "text-gray-200 hover:text-white hover:bg-white/10"
-                        : "text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/5"
+                        : "text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/5"
                     }`}
                   >
                     {val}
@@ -290,7 +287,6 @@ export default function Header() {
 
         {/* Right Actions Cluster */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Quick Call Button on Mobile */}
           {contactPhone && (
             <a
               href={`tel:${contactPhone}`}
@@ -298,26 +294,24 @@ export default function Header() {
               className={`sm:hidden p-2.5 rounded-full border transition-colors ${
                 isTransparentHeroState
                   ? "bg-white/10 text-emerald-400 border-white/15 hover:bg-white/20"
-                  : "bg-gray-100 dark:bg-white/10 text-emerald-600 dark:text-emerald-400 border-gray-200/80 dark:border-white/10"
+                  : "bg-gray-100 dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 border-gray-200 dark:border-gray-800"
               }`}
             >
               <PhoneIcon className="w-5 h-5" />
             </a>
           )}
 
-          {/* Global Listing Search Trigger */}
           <StoreHeaderSearch
             variant="button"
             buttonClassName={`p-2.5 rounded-full border transition-colors ${
               isTransparentHeroState
                 ? "bg-white/10 text-white border-white/15 hover:bg-emerald-500 hover:text-gray-950 hover:border-emerald-400"
-                : "bg-gray-100/90 dark:bg-white/10 text-gray-700 dark:text-gray-200 border-gray-200/80 dark:border-white/10 hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-400"
+                : "bg-gray-100 dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-800 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400"
             }`}
             iconClassName="w-5 h-5"
             placeholder="Search listings, neighborhoods..."
           />
 
-          {/* Desktop / Tablet Auth Controls */}
           <div className="hidden sm:flex items-center gap-2">
             {user ? (
               <>
@@ -327,10 +321,10 @@ export default function Header() {
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${
                     isTransparentHeroState
                       ? "bg-white/10 text-white border-white/15 hover:bg-white/20"
-                      : "bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white border-gray-200/80 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/15"
+                      : "bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border-gray-200 dark:border-gray-800 hover:bg-gray-200 dark:hover:bg-gray-800"
                   }`}
                 >
-                  <UserCircleIcon className="w-4 h-4 text-emerald-400" />
+                  <UserCircleIcon className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                   <span className="max-w-[120px] truncate">{user.name || "Profile"}</span>
                 </button>
                 <button
@@ -354,7 +348,7 @@ export default function Header() {
                   className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
                     isTransparentHeroState
                       ? "text-gray-100 hover:bg-white/10"
-                      : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10"
+                      : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-900"
                   }`}
                 >
                   Sign In
@@ -363,7 +357,7 @@ export default function Header() {
                   type="button"
                   onClick={handleGoogleSignUp}
                   style={{ backgroundColor: primaryColor }}
-                  className="px-5 py-2 rounded-full text-sm font-extrabold text-gray-950 shadow-lg shadow-emerald-500/25 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
+                  className="px-5 py-2 rounded-full text-sm font-extrabold text-gray-950 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -371,7 +365,6 @@ export default function Header() {
             )}
           </div>
 
-          {/* Mobile Drawer Trigger */}
           <button
             type="button"
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
@@ -380,7 +373,7 @@ export default function Header() {
             className={`lg:hidden p-2.5 rounded-full border transition-colors ${
               isTransparentHeroState
                 ? "bg-white/10 text-white border-white/15 hover:bg-white/20"
-                : "bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 border-gray-200/80 dark:border-white/10"
+                : "bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 border-gray-200 dark:border-gray-800"
             }`}
           >
             {mobileMenu ? (
@@ -401,7 +394,7 @@ export default function Header() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenu(false)}
-              className="fixed inset-0 bg-gray-950/70 backdrop-blur-xs z-40 lg:hidden"
+              className="fixed inset-0 bg-gray-950/60 backdrop-blur-xs z-40 lg:hidden"
             />
             <motion.aside
               initial={{ x: "100%" }}
@@ -409,10 +402,9 @@ export default function Header() {
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 32, stiffness: 340 }}
               aria-label="Mobile Navigation"
-              className="fixed inset-y-0 right-0 w-[86vw] max-w-sm bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 lg:hidden text-gray-900 dark:text-white"
+              className="fixed inset-y-0 right-0 w-[86vw] max-w-sm bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col z-50 lg:hidden text-gray-900 dark:text-white"
             >
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-white/10">
+              <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                   <span className="text-base font-black tracking-tight">{name}</span>
@@ -421,15 +413,13 @@ export default function Header() {
                   type="button"
                   aria-label="Close navigation drawer"
                   onClick={() => setMobileMenu(false)}
-                  className="p-2 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/15"
+                  className="p-2 rounded-full bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800"
                 >
                   <XMarkIcon className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Scrollable Drawer Content */}
               <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
-                {/* Primary Nav List */}
                 <nav className="flex flex-col gap-1.5">
                   {navItems.map((item) => {
                     const Icon = item.icon;
@@ -441,15 +431,15 @@ export default function Header() {
                         onClick={() => handleLinkClick(item.path)}
                         className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${
                           isActive
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold"
-                            : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold"
+                            : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-900"
                         }`}
                       >
                         <span className="flex items-center gap-3">
                           <Icon
                             className={`w-5 h-5 ${
                               isActive
-                                ? "text-emerald-500"
+                                ? "text-emerald-600 dark:text-emerald-400"
                                 : "text-gray-400 dark:text-gray-500"
                             }`}
                           />
@@ -461,13 +451,12 @@ export default function Header() {
                   })}
                 </nav>
 
-                {/* Book Viewing CTA Card */}
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-gray-900 to-gray-950 text-white border border-white/10 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-gray-900 text-gray-900 dark:text-white border border-emerald-200/80 dark:border-gray-800 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     <CalendarDaysIcon className="w-4 h-4" />
                     <span>Private Consultations</span>
                   </div>
-                  <p className="text-xs text-gray-300 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                     Schedule an in-person or virtual property tour with our senior advisors.
                   </p>
                   <button
@@ -479,28 +468,27 @@ export default function Header() {
                   </button>
                 </div>
 
-                {/* Direct Contact Actions */}
                 {(contactPhone || contactEmail) && (
                   <div className="space-y-2">
-                    <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
                       Direct Desk
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {contactPhone && (
                         <a
                           href={`tel:${contactPhone}`}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-semibold text-gray-800 dark:text-gray-200"
+                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200"
                         >
-                          <PhoneIcon className="w-4 h-4 text-emerald-500 shrink-0" />
+                          <PhoneIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{contactPhone}</span>
                         </a>
                       )}
                       {contactEmail && (
                         <a
                           href={`mailto:${contactEmail}`}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-semibold text-gray-800 dark:text-gray-200"
+                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200"
                         >
-                          <EnvelopeIcon className="w-4 h-4 text-emerald-500 shrink-0" />
+                          <EnvelopeIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span className="truncate">{contactEmail}</span>
                         </a>
                       )}
@@ -509,16 +497,15 @@ export default function Header() {
                 )}
               </div>
 
-              {/* Mobile Auth Footer */}
-              <div className="p-5 border-t border-gray-100 dark:border-white/10 bg-gray-50/70 dark:bg-gray-900/50 flex flex-col gap-2.5">
+              <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/70 flex flex-col gap-2.5">
                 {user ? (
                   <>
                     <button
                       type="button"
                       onClick={handleUserAction}
-                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 flex items-center justify-center gap-2"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-2"
                     >
-                      <UserCircleIcon className="w-4 h-4 text-emerald-500" />
+                      <UserCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>{user.name || "Profile"}</span>
                     </button>
                     <button
@@ -535,7 +522,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleGoogleSignIn}
-                      className="py-3 px-4 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-white/10 border border-gray-300 dark:border-white/15"
+                      className="py-3 px-4 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700"
                     >
                       Sign In
                     </button>
@@ -543,7 +530,7 @@ export default function Header() {
                       type="button"
                       onClick={handleGoogleSignUp}
                       style={{ backgroundColor: primaryColor }}
-                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-gray-950 shadow-md shadow-emerald-500/20"
+                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-gray-950 shadow-sm"
                     >
                       Get Started
                     </button>
