@@ -9,6 +9,10 @@ import {
   BanknotesIcon,
   CpuChipIcon,
   AdjustmentsHorizontalIcon,
+  XMarkIcon,
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import { MagnifyingGlassIcon, SparklesIcon } from "@heroicons/react/24/solid";
 import { IStoreCategory, ISubcategory, StoreForm, HeroSlide } from "@/types/typings";
@@ -32,27 +36,33 @@ const defaultSlides: HeroSlide[] = [
     imageUrl: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560",
     headline: "VELOCITY\nWITHOUT BORDERS",
     subline: "The world's most exclusive automotive icons, delivered to your coordinates.",
+    badgeText: "Exclusive Inventory Access",
     type: null,
     companyId: "",
     productImageUrl: null,
     ctaText: null,
     ctaLink: null,
     videoLink: null,
-    badgeText: null,
     price: null,
     endsAt: null,
     order: 0,
     iconKey: null,
     backgroundColor: null,
     textColor: null,
-    stats: null
-  }
+    stats: null,
+  },
 ];
 
 export default function LuxuryCommandHero({
   store,
   onSearch,
-  trendingLocations = [{ name: "Monaco" }, { name: "Dubai Marina" }, { name: "Beverly Hills" }],
+  trendingLocations = [
+    { name: "Monaco" },
+    { name: "Dubai Marina" },
+    { name: "Beverly Hills" },
+    { name: "London Mayfair" },
+    { name: "Nairobi Westlands" },
+  ],
 }: {
   store?: StoreForm | null;
   onSearch: (filters: SearchFilters) => void;
@@ -62,56 +72,106 @@ export default function LuxuryCommandHero({
   const categories = (store?.StoreCategory ?? []).filter((c) => c.visible ?? true);
 
   const [current, setCurrent] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  // Filter States
+  const [isBuy, setIsBuy] = useState(true);
   const [location, setLocation] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<IStoreCategory | null>(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState<ISubcategory | null>(null);
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [activeDropdown, setActiveDropdown] = useState<"loc" | "cat" | "sub" | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const consoleRef = useRef<HTMLDivElement>(null);
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
-  const springX = useSpring(mouseX, { stiffness: 50, damping: 25 });
-  const springY = useSpring(mouseY, { stiffness: 50, damping: 25 });
+  const springX = useSpring(mouseX, { stiffness: 45, damping: 28 });
+  const springY = useSpring(mouseY, { stiffness: 45, damping: 28 });
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+    if (typeof window !== "undefined" && window.innerWidth < 1024) return;
     const { clientX, clientY } = e;
     const { innerWidth, innerHeight } = window;
-    mouseX.set((clientX / innerWidth - 0.5) * 40);
-    mouseY.set((clientY / innerHeight - 0.5) * 40);
+    mouseX.set((clientX / innerWidth - 0.5) * 28);
+    mouseY.set((clientY / innerHeight - 0.5) * 28);
   };
 
   const { isEditorMode } = useEditableContent();
-  const nextSlide = useCallback(() => setCurrent((prev) => (prev + 1) % heroSlides.length), [heroSlides.length]);
 
+  const nextSlide = useCallback(
+    () => setCurrent((prev) => (prev + 1) % heroSlides.length),
+    [heroSlides.length]
+  );
+
+  const prevSlide = useCallback(
+    () => setCurrent((prev) => (prev - 1 + heroSlides.length) % heroSlides.length),
+    [heroSlides.length]
+  );
+
+  // Autoplay slides
   useEffect(() => {
-    if (isEditorMode) return;
-    const timer = setInterval(nextSlide, 8000);
+    if (isEditorMode || isPaused || heroSlides.length <= 1) return;
+    const timer = setInterval(nextSlide, 7500);
+    return () => clearInterval(timer);
+  }, [nextSlide, isEditorMode, isPaused, heroSlides.length]);
+
+  // Outside click & Escape key handler
+  useEffect(() => {
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (consoleRef.current && !consoleRef.current.contains(e.target as Node)) {
         setActiveDropdown(null);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveDropdown(null);
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("touchstart", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      clearInterval(timer);
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [nextSlide, isEditorMode]);
+  }, []);
+
+  const handleExecuteSearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setActiveDropdown(null);
+    onSearch({
+      location: location.trim(),
+      minPrice: "",
+      maxPrice: maxPrice.trim(),
+      category: selectedCategory?.id,
+      subcategory: selectedSubcategory?.id,
+      vehicleType: selectedCategory?.displayName || "",
+      make: "",
+      model: selectedSubcategory?.name || "",
+      isBuy,
+    });
+  };
+
+  const activeSlide = heroSlides[current] || defaultSlides[0];
+  const activeImageSrc =
+    activeSlide.productImageUrl ||
+    activeSlide.imageUrl ||
+    defaultSlides[0].imageUrl ||
+    "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560";
 
   return (
     <section
       onMouseMove={handleMouseMove}
-      className="relative min-h-[100dvh] w-full bg-white dark:bg-[#050505] selection:bg-blue-500/30 overflow-visible flex flex-col justify-center"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      aria-label="Featured Automotive Showcase & Search"
+      className="relative min-h-[100svh] w-full bg-slate-50 dark:bg-[#060608] text-slate-900 dark:text-white selection:bg-blue-500/30 flex flex-col justify-between transition-colors duration-500"
     >
       {/* Editor Mode Slide Switcher */}
       {isEditorMode && (
-        <div className="absolute top-6 right-6 z-40 flex items-center gap-1.5 bg-neutral-950/90 backdrop-blur-md p-1.5 rounded-xl border border-rose-500/30 shadow-xl pointer-events-auto">
+        <div className="fixed top-20 right-4 sm:right-6 z-50 flex items-center gap-1.5 bg-neutral-950/90 backdrop-blur-md p-1.5 rounded-xl border border-rose-500/40 shadow-2xl">
           <span className="text-rose-400 px-2 font-mono font-bold uppercase text-[10px] tracking-wider">
-            Edit Slide:
+            Slide:
           </span>
           {heroSlides.map((_, idx) => (
             <button
@@ -121,11 +181,10 @@ export default function LuxuryCommandHero({
                 e.stopPropagation();
                 setCurrent(idx);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-all ${
-                current === idx
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition-all ${current === idx
                   ? "bg-rose-600 text-white shadow-sm"
                   : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
-              }`}
+                }`}
             >
               #{idx + 1}
             </button>
@@ -133,16 +192,19 @@ export default function LuxuryCommandHero({
         </div>
       )}
 
-      {/* 1. KINETIC BACKGROUND */}
-      <div className={`absolute inset-0 z-0 ${isEditorMode ? "pointer-events-auto" : "pointer-events-none"}`}>
+      {/* 1. KINETIC BACKGROUND STAGE (Clipped cleanly to prevent horizontal overflow) */}
+      <div
+        className={`absolute inset-0 z-0 overflow-hidden ${isEditorMode ? "pointer-events-auto" : "pointer-events-none"
+          }`}
+      >
         <AnimatePresence mode="wait">
           <motion.div
             key={current}
-            style={{ x: springX, y: springY, scale: 1.05 }}
-            initial={{ opacity: 0, scale: 1.1 }}
-            animate={{ opacity: 1, scale: 1.05 }}
+            style={{ x: springX, y: springY, scale: 1.06 }}
+            initial={{ opacity: 0, scale: 1.12 }}
+            animate={{ opacity: 1, scale: 1.06 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
             className="absolute inset-0"
           >
             <EditableElement
@@ -151,212 +213,376 @@ export default function LuxuryCommandHero({
               elementKey="imageUrl"
               label={`Slide ${current + 1} Background Image`}
               type="image"
-              defaultValue={heroSlides[current].productImageUrl || heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
+              defaultValue={activeImageSrc}
               className="w-full h-full"
             >
               {(val) => (
-                <Image decoding="async"
-                  src={heroSlides[current].productImageUrl || val || heroSlides[current].imageUrl || defaultSlides[0].imageUrl || "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560"}
-                  alt="Hero Background"
+                <Image
+                  decoding="async"
+                  src={activeSlide.productImageUrl || val || activeImageSrc}
+                  alt={activeSlide.headline?.replace(/\n/g, " ") || "Luxury Vehicle Showcase"}
                   fill
-                  className="object-cover brightness-[0.5] dark:brightness-[0.35] saturate-[1.1]"
+                  sizes="100vw"
+                  className="object-cover object-center brightness-[0.62] dark:brightness-[0.42] contrast-[1.06] saturate-[1.12]"
                   priority
                 />
               )}
             </EditableElement>
-            {/* Elegant vignette overlay */}
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.6)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.8)_100%)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-white/90 via-transparent to-black/20 dark:from-[#050505] dark:via-transparent dark:to-black/50 pointer-events-none" />
           </motion.div>
         </AnimatePresence>
+
+        {/* Adaptive Light/Dark Scrims for Guaranteed Text Legibility */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/35 to-slate-50 dark:from-black/75 dark:via-black/45 dark:to-[#060608] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_15%,rgba(0,0,0,0.55)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_10%,rgba(0,0,0,0.82)_100%)] pointer-events-none" />
       </div>
 
-      {/* 2. CONTENT LAYER */}
-      <div className="relative z-10 flex flex-col items-center justify-center px-4 md:px-8 py-24 w-full h-full mt-auto">
-        
-        {/* Luxury Badge */}
+      {/* Top Spacer for Fixed Navbars */}
+      <div className="h-16 sm:h-20 shrink-0" />
+
+      {/* 2. CENTER EDITORIAL & COMMAND LAYER */}
+      <div className="relative z-20 flex flex-col items-center justify-center px-4 sm:px-6 lg:px-10 py-10 sm:py-14 w-full max-w-7xl mx-auto my-auto">
+        {/* Eyebrow Pill */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={{ opacity: 0, y: -14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.8 }}
-          className="mb-8 flex items-center gap-2.5 rounded-full border border-white/20 bg-white/10 dark:bg-black/20 px-5 py-2 backdrop-blur-xl shadow-lg"
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="mb-6 sm:mb-8 inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-black/35 dark:bg-white/10 px-4 py-1.5 sm:px-5 sm:py-2 backdrop-blur-xl shadow-lg"
         >
-          <SparklesIcon className="h-4 w-4 text-blue-400" />
-          <span className="text-[10px] md:text-xs font-bold uppercase tracking-[0.25em] text-white">
-            Exclusive Inventory Access
+          <SparklesIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-400 shrink-0" />
+          <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.22em] text-white">
+            {activeSlide.badgeText || "Exclusive Inventory Access"}
           </span>
         </motion.div>
 
-        {/* Headline & Subline Container */}
-        <div className="mb-12 md:mb-16 text-center select-none w-full max-w-5xl mx-auto flex flex-col items-center">
+        {/* Headline & Subline */}
+        <div className="mb-8 sm:mb-12 text-center w-full max-w-4xl mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={current}
-              initial={{ opacity: 0, y: 20, filter: "blur(8px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -20, filter: "blur(8px)" }}
-              transition={{ duration: 0.8, ease: "easeOut" }}
-              className="flex flex-col items-center gap-6"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -14 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col items-center gap-4 sm:gap-5"
             >
-              {/* Scaled Responsive Headline */}
               <EditableElement
                 targetId={`home.hero.LuxuryCommandHero.${current}.headline`}
                 componentKey="LuxuryCommandHero"
                 elementKey="headline"
                 label="Main Headline"
-                defaultValue={heroSlides[current].headline}
+                defaultValue={activeSlide.headline}
               >
                 {(val) => (
-                  <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] xl:text-[6.5rem] font-[900] leading-[0.95] tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-white via-white/90 to-white/50 uppercase drop-shadow-2xl whitespace-pre-line">
+                  <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-[5.25rem] font-black leading-[0.96] tracking-tight text-white uppercase drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] whitespace-pre-line">
                     {val}
                   </h1>
                 )}
               </EditableElement>
 
-              {/* Added Subline for Better Engagement */}
               <EditableElement
                 targetId={`home.hero.LuxuryCommandHero.${current}.subline`}
                 componentKey="LuxuryCommandHero"
                 elementKey="subline"
-                label="Eyebrow / Subline"
-                defaultValue={heroSlides[current].subline}
+                label="Subheadline"
+                defaultValue={activeSlide.subline}
               >
-                {(val) => (
+                {(val) =>
                   val ? (
-                    <motion.p 
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.3, duration: 0.8 }}
-                      className="text-base sm:text-lg md:text-xl font-medium text-white/80 max-w-2xl leading-relaxed tracking-wide drop-shadow-md"
-                    >
+                    <p className="text-sm sm:text-base md:text-lg lg:text-xl font-medium text-white/90 max-w-2xl leading-relaxed drop-shadow">
                       {val}
-                    </motion.p>
+                    </p>
                   ) : null
-                )}
+                }
               </EditableElement>
             </motion.div>
           </AnimatePresence>
         </div>
 
-        {/* 3. THE COMMAND CONSOLE */}
+        {/* 3. COMMAND CONSOLE */}
         <motion.div
-            ref={containerRef}
-            initial={{ y: 40, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-[9999] w-full max-w-6xl overflow-visible"
+          ref={consoleRef}
+          initial={{ y: 28, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.25, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-40 w-full max-w-6xl"
+        >
+          {/* Mode Tabs (Buy vs Charter/Lease) */}
+          <div className="flex items-center justify-center sm:justify-start mb-3 px-1">
+            <div
+              role="tablist"
+              aria-label="Acquisition Type"
+              className="inline-flex p-1 rounded-full bg-white/85 dark:bg-neutral-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-md"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isBuy}
+                onClick={() => setIsBuy(true)}
+                className={`px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider transition-all ${isBuy
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm"
+                    : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+              >
+                Acquire / Buy
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isBuy}
+                onClick={() => setIsBuy(false)}
+                className={`px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider transition-all ${!isBuy
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm"
+                    : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+              >
+                Charter / Lease
+              </button>
+            </div>
+          </div>
+
+          {/* Main Search Bar */}
+          <form
+            onSubmit={handleExecuteSearch}
+            className="flex flex-col lg:flex-row items-stretch gap-2 lg:gap-0 bg-white/90 dark:bg-[#111216]/85 backdrop-blur-2xl p-2.5 lg:p-2 rounded-3xl lg:rounded-full border border-slate-200/90 dark:border-white/15 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.35)] dark:shadow-[0_28px_70px_-15px_rgba(0,0,0,0.75)]"
           >
-          <div className="flex flex-col md:flex-row gap-2 md:gap-0 bg-white/70 dark:bg-[#111]/70 backdrop-blur-2xl p-2 md:p-2 rounded-[2rem] md:rounded-full border border-white/40 dark:border-white/10 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.3)] ring-1 ring-black/5 dark:ring-white/5">
-            
-            <CommandInput
+            {/* 1. Location Field */}
+            <CommandField
               label="Coordinates"
               value={location || "Worldwide"}
+              hasValue={Boolean(location)}
+              onClear={() => setLocation("")}
               icon={<MapPinIcon className="h-5 w-5" />}
-              active={activeDropdown === 'loc'}
-              onClick={() => setActiveDropdown(activeDropdown === 'loc' ? null : 'loc')}
+              active={activeDropdown === "loc"}
+              onClick={() => setActiveDropdown(activeDropdown === "loc" ? null : "loc")}
               isFirst
             >
-              <Dropdown isOpen={activeDropdown === 'loc'}>
-                <div className="p-3 border-b border-black/5 dark:border-white/10 mb-1">
-                  <span className="text-[10px] font-bold text-black/40 dark:text-white/40 uppercase tracking-wider ml-2">Trending</span>
+              <Dropdown isOpen={activeDropdown === "loc"}>
+                <div className="p-2 border-b border-slate-200/70 dark:border-white/10 mb-1.5">
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Type city, airport, or region..."
+                    autoFocus
+                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/40 outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="px-3 py-1">
+                  <span className="text-[10px] font-extrabold text-slate-400 dark:text-white/40 uppercase tracking-widest">
+                    Trending Hubs
+                  </span>
                 </div>
                 {trendingLocations.map((loc, i) => (
-                  <button key={i} onClick={() => { setLocation(loc.name); setActiveDropdown(null); }} className="dropdown-item">
-                    {loc.name}
+                  <button
+                    type="button"
+                    key={i}
+                    onClick={() => {
+                      setLocation(loc.name);
+                      setActiveDropdown(null);
+                    }}
+                    className="dropdown-item flex items-center justify-between"
+                  >
+                    <span>{loc.name}</span>
+                    {location === loc.name && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                    )}
                   </button>
                 ))}
               </Dropdown>
-            </CommandInput>
+            </CommandField>
 
-            <CommandInput
+            {/* 2. Collection / Category */}
+            <CommandField
               label="Collection"
-              value={selectedCategory?.displayName || "Select Group"}
+              value={selectedCategory?.displayName || "All Classes"}
+              hasValue={Boolean(selectedCategory)}
+              onClear={() => {
+                setSelectedCategory(null);
+                setSelectedSubcategory(null);
+              }}
               icon={<CpuChipIcon className="h-5 w-5" />}
-              active={activeDropdown === 'cat'}
-              onClick={() => setActiveDropdown(activeDropdown === 'cat' ? null : 'cat')}
+              active={activeDropdown === "cat"}
+              onClick={() => setActiveDropdown(activeDropdown === "cat" ? null : "cat")}
             >
-              <Dropdown isOpen={activeDropdown === 'cat'}>
-                {categories.map((cat) => (
-                  <button key={cat.id} onClick={() => { setSelectedCategory(cat); setSelectedSubcategory(null); setActiveDropdown(null); }} className="dropdown-item">
-                    {cat.displayName}
-                  </button>
-                ))}
+              <Dropdown isOpen={activeDropdown === "cat"}>
+                {categories.length > 0 ? (
+                  categories.map((cat) => (
+                    <button
+                      type="button"
+                      key={cat.id}
+                      onClick={() => {
+                        setSelectedCategory(cat);
+                        setSelectedSubcategory(null);
+                        setActiveDropdown(null);
+                      }}
+                      className="dropdown-item flex items-center justify-between"
+                    >
+                      <span>{cat.displayName}</span>
+                      {selectedCategory?.id === cat.id && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                      )}
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-4 py-3 text-xs text-slate-500 dark:text-neutral-400">
+                    No vehicle classes configured
+                  </p>
+                )}
               </Dropdown>
-            </CommandInput>
+            </CommandField>
 
-            <CommandInput
-              label="Model Variant"
-              value={selectedSubcategory?.name || "All Types"}
+            {/* 3. Model Variant / Subcategory */}
+            <CommandField
+              label="Specification"
+              value={selectedSubcategory?.name || "All Variants"}
+              hasValue={Boolean(selectedSubcategory)}
+              onClear={() => setSelectedSubcategory(null)}
               icon={<AdjustmentsHorizontalIcon className="h-5 w-5" />}
-              active={activeDropdown === 'sub'}
-              disabled={!selectedCategory}
-              onClick={() => setActiveDropdown(activeDropdown === 'sub' ? null : 'sub')}
+              active={activeDropdown === "sub"}
+              disabled={!selectedCategory || !(selectedCategory.subcategories?.length)}
+              onClick={() => setActiveDropdown(activeDropdown === "sub" ? null : "sub")}
             >
-              <Dropdown isOpen={activeDropdown === 'sub'}>
+              <Dropdown isOpen={activeDropdown === "sub"}>
                 {(selectedCategory?.subcategories || []).map((sub) => (
-                  <button key={sub.id} onClick={() => { setSelectedSubcategory(sub); setActiveDropdown(null); }} className="dropdown-item">
-                    {sub.name}
+                  <button
+                    type="button"
+                    key={sub.id}
+                    onClick={() => {
+                      setSelectedSubcategory(sub);
+                      setActiveDropdown(null);
+                    }}
+                    className="dropdown-item flex items-center justify-between"
+                  >
+                    <span>{sub.name}</span>
+                    {selectedSubcategory?.id === sub.id && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                    )}
                   </button>
                 ))}
               </Dropdown>
-            </CommandInput>
+            </CommandField>
 
-            {/* Budget Input */}
-            <div className="relative flex-1 flex flex-col justify-center px-6 py-4 md:py-0 md:border-l border-black/10 dark:border-white/10 bg-black/5 md:bg-transparent rounded-2xl md:rounded-none group focus-within:bg-blue-50/50 dark:focus-within:bg-white/5 transition-colors">
-              <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-1.5">Budget</span>
-              <div className="flex items-center gap-2.5">
-                <BanknotesIcon className="h-5 w-5 text-black/40 dark:text-white/40 group-focus-within:text-blue-500 transition-colors" />
+            {/* 4. Max Budget */}
+            <div className="relative flex-1 flex flex-col justify-center px-5 py-3.5 lg:py-3 lg:border-l border-slate-200/80 dark:border-white/10 bg-slate-100/70 lg:bg-transparent dark:bg-white/[0.04] lg:dark:bg-transparent rounded-2xl lg:rounded-none group focus-within:bg-blue-50/70 dark:focus-within:bg-white/[0.06] transition-colors">
+              <label
+                htmlFor="hero-max-budget"
+                className="text-[10px] font-black text-blue-600 dark:text-sky-400 uppercase tracking-widest mb-1"
+              >
+                {isBuy ? "Max Budget" : "Max / Day"}
+              </label>
+              <div className="flex items-center gap-2">
+                <BanknotesIcon className="h-5 w-5 text-slate-400 dark:text-white/40 group-focus-within:text-blue-600 dark:group-focus-within:text-sky-400 transition-colors shrink-0" />
+                <span className="text-sm font-bold text-slate-400 dark:text-white/40">$</span>
                 <input
+                  id="hero-max-budget"
                   type="number"
-                  placeholder="Max USD"
+                  min={0}
+                  inputMode="numeric"
+                  placeholder={isBuy ? "250,000" : "2,500"}
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
-                  className="bg-transparent text-sm md:text-base font-bold text-black dark:text-white outline-none placeholder:text-black/30 dark:placeholder:text-white/30 w-full"
+                  className="bg-transparent text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-white/30 w-full"
                 />
+                {maxPrice && (
+                  <button
+                    type="button"
+                    aria-label="Clear budget"
+                    onClick={() => setMaxPrice("")}
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Execute Button */}
+            {/* 5. Submit CTA */}
             <button
-              onClick={() => onSearch({
-                location, minPrice: "", maxPrice,
-                category: selectedCategory?.id, subcategory: selectedSubcategory?.id,
-                vehicleType: "", make: "", model: "", isBuy: false
-              })}
-              className="group/btn relative overflow-hidden rounded-[1.5rem] md:rounded-full bg-blue-600 dark:bg-white text-white dark:text-black transition-all hover:scale-[1.02] active:scale-95 shadow-xl mt-2 md:mt-0 ml-0 md:ml-2 w-full md:w-auto flex-shrink-0"
+              type="submit"
+              className="group/btn relative overflow-hidden rounded-2xl lg:rounded-full bg-slate-900 hover:bg-blue-600 dark:bg-white dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-all duration-300 active:scale-[0.98] shadow-lg lg:ml-2 w-full lg:w-auto shrink-0 cursor-pointer"
             >
-              <div className="relative z-10 flex items-center justify-center gap-3 py-5 px-8 h-full">
-                <MagnifyingGlassIcon className="h-5 w-5 transition-transform duration-300 group-hover/btn:rotate-12 group-hover/btn:scale-110" />
-                <span className="text-sm font-[900] uppercase tracking-widest">Execute</span>
+              <div className="relative z-10 flex items-center justify-center gap-2.5 py-4 lg:py-0 px-7 h-full">
+                <MagnifyingGlassIcon className="h-5 w-5 transition-transform duration-300 group-hover/btn:scale-110" />
+                <span className="text-xs sm:text-sm font-black uppercase tracking-widest">
+                  Explore
+                </span>
+                <ArrowRightIcon className="h-4 w-4 opacity-70 transition-transform duration-300 group-hover/btn:translate-x-1" />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700 ease-in-out" />
+            </button>
+          </form>
+        </motion.div>
+      </div>
+
+      {/* 4. BOTTOM SLIDE CONTROLS & AMBIENT STATUS BAR */}
+      <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-6 sm:pb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* Live Telemetry / Trust Micro-strip */}
+        <div className="flex items-center gap-4 text-[11px] font-semibold uppercase tracking-widest text-slate-600 dark:text-white/60">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            Verified Concierge Fleet
+          </span>
+          <span className="hidden md:inline text-slate-300 dark:text-white/20">•</span>
+          <span className="hidden md:inline">Global Door-to-Door Logistics</span>
+        </div>
+
+        {/* Slide Pagination (Visible when multiple slides exist) */}
+        {heroSlides.length > 1 && (
+          <div className="flex items-center gap-3 bg-white/80 dark:bg-white/10 backdrop-blur-xl px-3 py-1.5 rounded-full border border-slate-200/80 dark:border-white/15 shadow-sm">
+            <button
+              type="button"
+              onClick={prevSlide}
+              aria-label="Previous slide"
+              className="p-1 text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
             </button>
 
+            <div className="flex items-center gap-1.5">
+              {heroSlides.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Go to slide ${idx + 1}`}
+                  onClick={() => setCurrent(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${current === idx
+                      ? "w-6 bg-slate-900 dark:bg-white"
+                      : "w-1.5 bg-slate-400/50 dark:bg-white/30 hover:bg-slate-600 dark:hover:bg-white/60"
+                    }`}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next slide"
+              className="p-1 text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
           </div>
-        </motion.div>
+        )}
       </div>
 
       <style jsx global>{`
         .dropdown-item {
-          @apply block w-full text-left px-5 py-3.5 text-xs font-bold 
-          text-neutral-700 dark:text-white/80 
+          @apply w-full text-left px-4 py-2.5 text-xs font-bold 
+          text-slate-700 dark:text-white/85 
           hover:text-blue-600 dark:hover:text-white 
-          hover:bg-blue-50 dark:hover:bg-white/10 
-          transition-colors uppercase tracking-[0.15em] rounded-xl;
+          hover:bg-slate-100 dark:hover:bg-white/10 
+          transition-colors uppercase tracking-[0.12em] rounded-xl;
           user-select: none;
           -webkit-tap-highlight-color: transparent;
         }
-        /* Elegant scrollbar for dropdowns */
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { 
-          @apply bg-black/10 dark:bg-white/20 rounded-full; 
-          border: 2px solid transparent; 
-          background-clip: padding-box; 
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 5px;
         }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { @apply bg-black/20 dark:bg-white/30; }
-        
-        /* Remove arrows from number input */
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          @apply bg-slate-300 dark:bg-white/20 rounded-full;
+        }
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
           -webkit-appearance: none;
@@ -370,11 +596,13 @@ export default function LuxuryCommandHero({
   );
 }
 
-// --- STRICTLY TYPED SUB-COMPONENTS ---
+// --- SUB-COMPONENTS ---
 
-interface CommandInputProps {
+interface CommandFieldProps {
   label: string;
   value: string;
+  hasValue?: boolean;
+  onClear?: () => void;
   icon: React.ReactNode;
   active: boolean;
   disabled?: boolean;
@@ -383,83 +611,98 @@ interface CommandInputProps {
   isFirst?: boolean;
 }
 
-function CommandInput({ label, value, icon, active, disabled, onClick, children, isFirst }: CommandInputProps) {
+function CommandField({
+  label,
+  value,
+  hasValue,
+  onClear,
+  icon,
+  active,
+  disabled,
+  onClick,
+  children,
+  isFirst,
+}: CommandFieldProps) {
   return (
-    <div  className={`relative flex-1 w-full overflow-visible ${ !isFirst ? "md:border-l border-black/10 dark:border-white/10" : "" }`}>
-      <button
-        disabled={disabled}
-        onClick={onClick}
-        className={`w-full h-full flex flex-col justify-center px-6 py-4 md:py-5 rounded-2xl md:rounded-none transition-all text-left group
-          ${disabled ? 'opacity-30 cursor-not-allowed' : 'hover:bg-black/5 dark:hover:bg-white/5'}
-          ${active ? 'bg-black/5 dark:bg-white/5' : ''}
-          ${isFirst ? 'md:rounded-l-full' : ''}`}
+    <div
+      className={`relative flex-1 w-full ${!isFirst ? "lg:border-l border-slate-200/80 dark:border-white/10" : ""
+        }`}
+    >
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        aria-expanded={active}
+        onClick={() => !disabled && onClick()}
+        onKeyDown={(e) => {
+          if (!disabled && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        className={`w-full h-full flex flex-col justify-center px-5 py-3.5 lg:py-3 rounded-2xl lg:rounded-none transition-colors text-left select-none group
+          ${disabled
+            ? "opacity-40 cursor-not-allowed bg-slate-100/50 lg:bg-transparent dark:bg-white/[0.02]"
+            : "cursor-pointer bg-slate-100/70 lg:bg-transparent dark:bg-white/[0.04] lg:dark:bg-transparent hover:bg-slate-200/60 dark:hover:bg-white/[0.08]"
+          }
+          ${active ? "bg-blue-50/80 dark:bg-white/[0.08]" : ""}
+          ${isFirst ? "lg:rounded-l-full lg:pl-7" : ""}`}
       >
-        <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-1.5 transition-colors">{label}</span>
-        <div className="flex items-center gap-2.5">
-          <span className={`transition-colors duration-300 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-black/40 dark:text-white/40'}`}>
+        <span className="text-[10px] font-black text-blue-600 dark:text-sky-400 uppercase tracking-widest mb-1">
+          {label}
+        </span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className={`shrink-0 transition-colors ${active
+                ? "text-blue-600 dark:text-sky-400"
+                : "text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:group-hover:text-white/70"
+              }`}
+          >
             {icon}
           </span>
-          <span className="text-sm md:text-base font-bold text-black dark:text-white truncate max-w-[120px] md:max-w-full">
+          <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
             {value}
           </span>
-          <ChevronDownIcon 
-            className={`h-4 w-4 ml-auto transition-transform duration-300 ease-out 
-            ${active ? 'rotate-180 text-blue-600 dark:text-blue-400' : 'text-black/30 dark:text-white/30 group-hover:translate-y-0.5'}`} 
-          />
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            {hasValue && onClear && !disabled && (
+              <button
+                type="button"
+                aria-label={`Clear ${label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClear();
+                }}
+                className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              >
+                <XMarkIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <ChevronDownIcon
+              className={`h-4 w-4 transition-transform duration-200 ${active
+                  ? "rotate-180 text-blue-600 dark:text-sky-400"
+                  : "text-slate-400 dark:text-white/40"
+                }`}
+            />
+          </div>
         </div>
-      </button>
+      </div>
       {children}
     </div>
   );
 }
 
-function Dropdown({
-  children,
-  isOpen,
-}: {
-  children: React.ReactNode;
-  isOpen: boolean;
-}) {
+function Dropdown({ children, isOpen }: { children: React.ReactNode; isOpen: boolean }) {
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0, y: -10, scale: 0.98 }}
+          initial={{ opacity: 0, y: 8, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.98 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="
-            absolute
-            left-0
-            right-0
-            top-[calc(100%+8px)]
-            md:right-auto
-            md:w-[320px]
-            md:top-[calc(100%+16px)]
-
-            z-[99999]
-
-            overflow-hidden
-            rounded-2xl
-            md:rounded-3xl
-
-            bg-white/95
-            dark:bg-[#151515]/95
-            backdrop-blur-3xl
-
-            border
-            border-black/10
-            dark:border-white/10
-
-            shadow-[0_20px_40px_-10px_rgba(0,0,0,0.3)]
-            ring-1
-            ring-black/5
-            dark:ring-white/5
-
-            p-2.5
-          "
+          exit={{ opacity: 0, y: 6, scale: 0.98 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          className="absolute left-0 right-0 top-[calc(100%+8px)] lg:right-auto lg:w-[300px] lg:top-[calc(100%+14px)] z-50 overflow-hidden rounded-2xl bg-white/95 dark:bg-[#16181D]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/15 shadow-2xl p-2"
         >
-          <div className="custom-scrollbar flex max-h-[45vh] flex-col gap-1 overflow-y-auto pr-1 md:max-h-[350px]">
+          <div className="custom-scrollbar flex max-h-[42vh] flex-col gap-0.5 overflow-y-auto pr-1 lg:max-h-[320px]">
             {children}
           </div>
         </motion.div>

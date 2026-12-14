@@ -58,6 +58,12 @@ interface SuggestionItem {
   image?: string;
 }
 
+interface DropdownPosition {
+  top: number;
+  left: number;
+  width: number;
+}
+
 interface Props {
   storeFormData?: StoreForm | null;
   onSearch: (filters: SearchFilters) => void;
@@ -182,12 +188,14 @@ export default function HeroSection({
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isDesktopDropdownOpen, setIsDesktopDropdownOpen] = useState(false);
   const [isSublineExpanded, setIsSublineExpanded] = useState(false);
+  const [dropdownPos, setDropdownPos] = useState<DropdownPosition | null>(null);
   const [searchInput, setSearchInput] = useState(
     filters?.location || filters?.destination || ""
   );
 
   const slideTimerRef = useRef<number | null>(null);
   const desktopSearchRef = useRef<HTMLDivElement | null>(null);
+  const desktopFormRef = useRef<HTMLFormElement | null>(null);
   const desktopDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const todayISO = useMemo(() => new Date().toISOString().split("T")[0], []);
@@ -207,7 +215,31 @@ export default function HeroSection({
     }
   }, [filters.location, filters.destination]);
 
-  // Close desktop dropdown on outside click
+  // Anchor portaled dropdown directly under the desktop search pill bar
+  const updateDropdownPosition = useCallback(() => {
+    const el = desktopFormRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setDropdownPos({
+      top: rect.bottom + 10,
+      left: rect.left,
+      width: rect.width,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktopDropdownOpen) return;
+    updateDropdownPosition();
+
+    window.addEventListener("resize", updateDropdownPosition);
+    window.addEventListener("scroll", updateDropdownPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateDropdownPosition);
+      window.removeEventListener("scroll", updateDropdownPosition, true);
+    };
+  }, [isDesktopDropdownOpen, updateDropdownPosition]);
+
+  // Close desktop dropdown on outside click (accounts for portaled dropdown)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -432,7 +464,10 @@ export default function HeroSection({
     heroSlides[currentSlide]?.subline ||
     "Discover the world's most breathtaking hidden gems.";
   const isLongSubline = activeSublineText.length > 145;
-  const dateRangeLabel = formatDateRangeLabel(filters.date, filters.checkOutDate);
+  const dateRangeLabel = formatDateRangeLabel(
+    filters.date,
+    filters.checkOutDate
+  );
 
   return (
     <section
@@ -673,12 +708,16 @@ export default function HeroSection({
           className="hidden lg:block w-full max-w-5xl"
         >
           <form
+            ref={desktopFormRef}
             onSubmit={handleSubmitSearch}
             className="bg-white dark:bg-slate-900 rounded-full p-2 pl-6 shadow-2xl border border-slate-200 dark:border-slate-800 flex items-center divide-x divide-slate-200 dark:divide-slate-800"
           >
             {/* Destination */}
             <div
-              onClick={() => setIsDesktopDropdownOpen(true)}
+              onClick={() => {
+                updateDropdownPosition();
+                setIsDesktopDropdownOpen(true);
+              }}
               className="flex-[1.3] flex items-center gap-3 pr-4 py-1.5 cursor-text text-left min-w-0"
             >
               <MapPinIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
@@ -693,9 +732,13 @@ export default function HeroSection({
                   id="hero-where"
                   type="text"
                   value={searchInput}
-                  onFocus={() => setIsDesktopDropdownOpen(true)}
+                  onFocus={() => {
+                    updateDropdownPosition();
+                    setIsDesktopDropdownOpen(true);
+                  }}
                   onChange={(e) => {
                     handleInputChange(e.target.value);
+                    updateDropdownPosition();
                     setIsDesktopDropdownOpen(true);
                   }}
                   placeholder="City, park, or coast..."
@@ -898,16 +941,22 @@ export default function HeroSection({
 
       {/* 5. PORTALED DESKTOP AUTOCOMPLETE DROPDOWN */}
       {mounted &&
+        dropdownPos &&
         createPortal(
           <AnimatePresence>
             {isDesktopDropdownOpen && (
               <motion.div
                 ref={desktopDropdownRef}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 6 }}
+                exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.16 }}
-                className="fixed left-1/2 -translate-x-1/2 top-[62%] z-[9990] w-[min(92vw,60rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 text-left grid grid-cols-12 gap-6"
+                style={{
+                  top: `${dropdownPos.top}px`,
+                  left: `${dropdownPos.left}px`,
+                  width: `${dropdownPos.width}px`,
+                }}
+                className="fixed z-[9990] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 text-left grid grid-cols-12 gap-6 max-h-[65vh] overflow-y-auto"
               >
                 <div className="col-span-7 border-r border-slate-100 dark:border-slate-800 pr-5">
                   <div className="flex items-center justify-between mb-3">

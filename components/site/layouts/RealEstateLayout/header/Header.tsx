@@ -75,7 +75,7 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
 
   const isHomePage = pathname === "/";
-  const isTransparentHeroState = isHomePage && !scrolled;
+  const isHeroOverlay = isHomePage && !scrolled;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -122,30 +122,31 @@ export default function Header() {
     });
   };
 
-  const handleLinkClick = (path: string) => {
+  const handleNavigate = (path: string) => {
     setMobileMenu(false);
     router.push(path);
   };
 
+  const isNavItemActive = (path: string) => {
+    if (path === "/") return pathname === "/";
+    if (path.startsWith("/#")) return false;
+    return pathname === path || pathname?.startsWith(`${path}/`);
+  };
+
   return (
     <header
-      className={`${
-        isHomePage ? "fixed" : "sticky"
-      } top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${
-        isTransparentHeroState
-          ? "bg-gray-950/60 backdrop-blur-xl border-b border-white/10 text-white"
+      className={`${isHomePage ? "fixed" : "sticky"
+        } top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${isHeroOverlay
+          ? "bg-white/88 dark:bg-gray-950/75 backdrop-blur-xl border-b border-gray-200/80 dark:border-white/10 text-gray-900 dark:text-white"
           : "bg-white/95 dark:bg-gray-950/95 backdrop-blur-2xl border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white shadow-sm dark:shadow-black/30"
-      }`}
+        }`}
     >
       {/* Top Utility Strip (Collapses smoothly on scroll) */}
       <div
-        className={`hidden md:block overflow-hidden transition-all duration-300 border-b ${
-          scrolled
+        className={`hidden md:block overflow-hidden transition-all duration-300 border-b ${scrolled
             ? "max-h-0 opacity-0 border-transparent"
-            : isTransparentHeroState
-            ? "max-h-10 opacity-100 border-white/10 bg-gray-950/80 text-gray-300"
-            : "max-h-10 opacity-100 border-gray-200/80 dark:border-gray-800/80 bg-gray-50 dark:bg-gray-900/90 text-gray-600 dark:text-gray-400"
-        }`}
+            : "max-h-10 opacity-100 border-gray-200/75 dark:border-white/10 bg-gray-50/90 dark:bg-gray-950/85 text-gray-600 dark:text-gray-300"
+          }`}
       >
         <div className="max-w-7xl mx-auto px-6 h-9 flex items-center justify-between text-xs">
           <div className="flex items-center gap-6">
@@ -179,7 +180,7 @@ export default function Header() {
             </Link>
 
             {socialLinks && socialLinks.length > 0 && (
-              <div className="flex items-center gap-1 pl-4 border-l border-gray-200 dark:border-gray-800">
+              <div className="flex items-center gap-1 pl-4 border-l border-gray-200 dark:border-white/10">
                 {socialLinks.map((link: { channel: string; url: string }) => (
                   <Link
                     key={link.channel}
@@ -228,13 +229,7 @@ export default function Header() {
                 inline
               >
                 {(val) => (
-                  <span
-                    className={`text-lg sm:text-xl md:text-2xl font-black tracking-tight transition-colors ${
-                      isTransparentHeroState
-                        ? "text-white"
-                        : "text-gray-900 dark:text-white"
-                    }`}
-                  >
+                  <span className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-gray-900 dark:text-white transition-colors">
                     {val}
                   </span>
                 )}
@@ -245,15 +240,11 @@ export default function Header() {
 
         {/* Desktop Pill Navigation */}
         <nav
-          className={`hidden lg:flex items-center gap-1 p-1.5 rounded-full border transition-all duration-300 ${
-            isTransparentHeroState
-              ? "bg-white/[0.08] border-white/15 backdrop-blur-xl"
-              : "bg-gray-100 dark:bg-gray-900 border-gray-200 dark:border-gray-800"
-          }`}
+          className="hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-gray-100/90 dark:bg-white/[0.07] border border-gray-200/80 dark:border-white/12 transition-all duration-300"
           aria-label="Main Navigation"
         >
           {navItems.map((item, idx) => {
-            const isActive = pathname === item.path;
+            const active = isNavItemActive(item.path);
             return (
               <EditableElement
                 key={item.label}
@@ -267,15 +258,10 @@ export default function Header() {
                 {(val) => (
                   <Link
                     href={item.path}
-                    className={`relative px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide transition-all duration-200 ${
-                      isActive
-                        ? isTransparentHeroState
-                          ? "bg-emerald-500 text-gray-950 font-bold shadow-xs"
-                          : "bg-white dark:bg-gray-800 text-emerald-700 dark:text-emerald-400 shadow-xs"
-                        : isTransparentHeroState
-                        ? "text-gray-200 hover:text-white hover:bg-white/10"
-                        : "text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/5"
-                    }`}
+                    className={`relative px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide transition-all duration-200 ${active
+                        ? "bg-white dark:bg-emerald-500 text-emerald-700 dark:text-gray-950 font-bold shadow-xs"
+                        : "text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10"
+                      }`}
                   >
                     {val}
                   </Link>
@@ -291,11 +277,7 @@ export default function Header() {
             <a
               href={`tel:${contactPhone}`}
               aria-label="Call agency"
-              className={`sm:hidden p-2.5 rounded-full border transition-colors ${
-                isTransparentHeroState
-                  ? "bg-white/10 text-emerald-400 border-white/15 hover:bg-white/20"
-                  : "bg-gray-100 dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 border-gray-200 dark:border-gray-800"
-              }`}
+              className="sm:hidden p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-white/15 hover:border-emerald-500 transition-colors"
             >
               <PhoneIcon className="w-5 h-5" />
             </a>
@@ -303,11 +285,7 @@ export default function Header() {
 
           <StoreHeaderSearch
             variant="button"
-            buttonClassName={`p-2.5 rounded-full border transition-colors ${
-              isTransparentHeroState
-                ? "bg-white/10 text-white border-white/15 hover:bg-emerald-500 hover:text-gray-950 hover:border-emerald-400"
-                : "bg-gray-100 dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-800 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400"
-            }`}
+            buttonClassName="p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/15 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
             iconClassName="w-5 h-5"
             placeholder="Search listings, neighborhoods..."
           />
@@ -318,23 +296,15 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={handleUserAction}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${
-                    isTransparentHeroState
-                      ? "bg-white/10 text-white border-white/15 hover:bg-white/20"
-                      : "bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border-gray-200 dark:border-gray-800 hover:bg-gray-200 dark:hover:bg-gray-800"
-                  }`}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 hover:bg-gray-200 dark:hover:bg-white/15 transition-colors cursor-pointer"
                 >
-                  <UserCircleIcon className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                  <UserCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span className="max-w-[120px] truncate">{user.name || "Profile"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold transition-colors ${
-                    isTransparentHeroState
-                      ? "text-red-300 hover:bg-red-500/20"
-                      : "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
                 >
                   <ArrowRightOnRectangleIcon className="w-4 h-4" />
                   <span>Logout</span>
@@ -345,11 +315,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
-                    isTransparentHeroState
-                      ? "text-gray-100 hover:bg-white/10"
-                      : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-900"
-                  }`}
+                  className="px-4 py-2 rounded-full text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -370,11 +336,7 @@ export default function Header() {
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenu}
             onClick={() => setMobileMenu((prev) => !prev)}
-            className={`lg:hidden p-2.5 rounded-full border transition-colors ${
-              isTransparentHeroState
-                ? "bg-white/10 text-white border-white/15 hover:bg-white/20"
-                : "bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 border-gray-200 dark:border-gray-800"
-            }`}
+            className="lg:hidden p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-white/15 hover:border-emerald-500 transition-colors cursor-pointer"
           >
             {mobileMenu ? (
               <XMarkIcon className="w-5 h-5" />
@@ -423,30 +385,28 @@ export default function Header() {
                 <nav className="flex flex-col gap-1.5">
                   {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = pathname === item.path;
+                    const active = isNavItemActive(item.path);
                     return (
-                      <button
+                      <Link
                         key={item.label}
-                        type="button"
-                        onClick={() => handleLinkClick(item.path)}
-                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${
-                          isActive
+                        href={item.path}
+                        onClick={() => setMobileMenu(false)}
+                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${active
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold"
                             : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-900"
-                        }`}
+                          }`}
                       >
                         <span className="flex items-center gap-3">
                           <Icon
-                            className={`w-5 h-5 ${
-                              isActive
+                            className={`w-5 h-5 ${active
                                 ? "text-emerald-600 dark:text-emerald-400"
                                 : "text-gray-400 dark:text-gray-500"
-                            }`}
+                              }`}
                           />
                           <span>{item.label}</span>
                         </span>
                         <ChevronRightIcon className="w-4 h-4 opacity-40" />
-                      </button>
+                      </Link>
                     );
                   })}
                 </nav>
@@ -461,8 +421,8 @@ export default function Header() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleLinkClick("/realestate/contact")}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-extrabold transition-colors"
+                    onClick={() => handleNavigate("/realestate/contact")}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-extrabold transition-colors cursor-pointer"
                   >
                     Schedule a Viewing
                   </button>
@@ -503,7 +463,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleUserAction}
-                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-2"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <UserCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>{user.name || "Profile"}</span>
@@ -511,7 +471,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 flex items-center justify-center gap-2"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ArrowRightOnRectangleIcon className="w-4 h-4" />
                       <span>Logout</span>
@@ -522,7 +482,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleGoogleSignIn}
-                      className="py-3 px-4 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700"
+                      className="py-3 px-4 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 cursor-pointer"
                     >
                       Sign In
                     </button>
@@ -530,7 +490,7 @@ export default function Header() {
                       type="button"
                       onClick={handleGoogleSignUp}
                       style={{ backgroundColor: primaryColor }}
-                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-gray-950 shadow-sm"
+                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-gray-950 shadow-sm cursor-pointer"
                     >
                       Get Started
                     </button>
