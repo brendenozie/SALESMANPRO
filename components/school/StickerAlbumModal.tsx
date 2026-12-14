@@ -3,30 +3,99 @@
 
 import React, { useState, useEffect } from "react";
 import {
+  HiStar,
+  HiBookOpen,
+  HiXMark,
+  HiLockClosed,
+  HiArrowUturnLeft,
+  HiTrash,
+  HiCheck,
+  HiSwatch,
+  HiSparkles,
+} from "react-icons/hi2";
+import {
   REWARD_STICKERS,
   getEarnedStars,
-  addEarnedStars,
   syncEarnedStarsFromBackend,
   StickerItem,
 } from "@/lib/school/rewardStore";
 
 interface StickerAlbumModalProps {
   schoolSlug: string;
+  /** Optional external control if triggered from a custom header button */
+  externalOpen?: boolean;
+  onExternalClose?: () => void;
+  /** Hide the built-in floating/docked trigger if rendered inline elsewhere */
+  hideTrigger?: boolean;
 }
 
-export default function StickerAlbumModal({ schoolSlug }: StickerAlbumModalProps) {
-  const [stars, setStars] = useState(6);
-  const [isOpen, setIsOpen] = useState(false);
-  const [stampedStickers, setStampedStickers] = useState<Array<{ id: string; emoji: string; x: number; y: number }>>([]);
+interface StampedSticker {
+  uid: string;
+  emoji: string;
+  name: string;
+  x: number;
+  y: number;
+  rotate: number;
+  scale: number;
+}
+
+type SceneId = "meadow" | "sky" | "ocean";
+
+const SCENES: Record<
+  SceneId,
+  { label: string; bgClass: string; borderClass: string; accentClass: string }
+> = {
+  meadow: {
+    label: "Sunny Meadow",
+    bgClass: "bg-gradient-to-b from-sky-100 via-sky-50 to-emerald-100",
+    borderClass: "border-emerald-200",
+    accentClass: "bg-emerald-500",
+  },
+  sky: {
+    label: "Dream Clouds",
+    bgClass: "bg-gradient-to-b from-indigo-100 via-purple-50 to-amber-50",
+    borderClass: "border-indigo-200",
+    accentClass: "bg-indigo-500",
+  },
+  ocean: {
+    label: "Coral Cove",
+    bgClass: "bg-gradient-to-b from-cyan-100 via-teal-50 to-amber-100",
+    borderClass: "border-cyan-200",
+    accentClass: "bg-cyan-500",
+  },
+};
+
+export default function StickerAlbumModal({
+  schoolSlug,
+  externalOpen,
+  onExternalClose,
+  hideTrigger = false,
+}: StickerAlbumModalProps) {
+  const [stars, setStars] = useState<number>(6);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [stampedStickers, setStampedStickers] = useState<StampedSticker[]>([]);
   const [selectedSticker, setSelectedSticker] = useState<StickerItem | null>(null);
+  const [activeScene, setActiveScene] = useState<SceneId>("meadow");
+  const [stickerSize, setStickerSize] = useState<number>(1);
+
+  const isOpen = externalOpen !== undefined ? externalOpen : internalOpen;
+
+  const handleClose = () => {
+    if (onExternalClose) {
+      onExternalClose();
+    } else {
+      setInternalOpen(false);
+    }
+  };
 
   useEffect(() => {
     setStars(getEarnedStars(schoolSlug));
     syncEarnedStarsFromBackend(schoolSlug).catch(() => {});
 
-    const handleUpdate = (e: any) => {
-      if (e.detail?.stars !== undefined) {
-        setStars(e.detail.stars);
+    const handleUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ stars?: number }>;
+      if (customEvent.detail?.stars !== undefined) {
+        setStars(customEvent.detail.stars);
       }
     };
 
@@ -34,65 +103,174 @@ export default function StickerAlbumModal({ schoolSlug }: StickerAlbumModalProps
     return () => window.removeEventListener("stars-updated", handleUpdate);
   }, [schoolSlug]);
 
+  // Subtle Web Audio tactile pop & chime
+  const playPopSound = (pitch = 520) => {
+    try {
+      if (typeof window === "undefined") return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(pitch, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 1.35, ctx.currentTime + 0.12);
+
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+    } catch {
+      // Ignore audio errors on restricted devices
+    }
+  };
+
+  const handleSelectSticker = (sticker: StickerItem) => {
+    if (selectedSticker?.id === sticker.id) {
+      setSelectedSticker(null);
+    } else {
+      setSelectedSticker(sticker);
+      playPopSound(620);
+    }
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!selectedSticker) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    const x = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(88, Math.max(12, ((e.clientY - rect.top) / rect.height) * 100));
 
+    // Gentle organic rotation between -12deg and +12deg
+    const rotate = Math.floor(Math.random() * 25) - 12;
+
+    playPopSound(480);
     setStampedStickers((prev) => [
       ...prev,
-      { id: `${selectedSticker.id}-${Date.now()}`, emoji: selectedSticker.emoji, x, y },
+      {
+        uid: `${selectedSticker.id}-${Date.now()}`,
+        emoji: selectedSticker.emoji,
+        name: selectedSticker.name,
+        x,
+        y,
+        rotate,
+        scale: stickerSize,
+      },
     ]);
   };
 
+  const handleUndo = () => {
+    setStampedStickers((prev) => prev.slice(0, -1));
+    playPopSound(340);
+  };
+
+  const unlockedCount = REWARD_STICKERS.filter((s) => stars >= s.starsRequired).length;
+  const currentScene = SCENES[activeScene];
+
   return (
     <>
-      {/* Floating Star Jar Trigger Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed top-6 right-6 z-40 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-amber-950 font-black text-sm sm:text-base shadow-xl hover:scale-105 active:scale-95 transition border-2 border-white/80 animate-bounce-subtle"
-        title="Open My Star Jar & Sticker Album!"
-      >
-        <span className="text-2xl">⭐</span>
-        <span>Star Jar:</span>
-        <span className="px-2 py-0.5 rounded-full bg-white text-orange-600 font-extrabold text-sm shadow-inner">
-          {stars}
-        </span>
-        <span className="hidden sm:inline text-xs font-bold text-amber-900/80">📖 Sticker Album</span>
-      </button>
+      {/* Tactile Bottom-Right Floating Album Dock (avoids top header collisions) */}
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={() => {
+            playPopSound(580);
+            setInternalOpen(true);
+          }}
+          className="fixed bottom-5 right-5 z-40 group flex items-center gap-3 pl-3.5 pr-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 text-slate-800 border border-slate-200 border-b-4 border-b-amber-300 shadow-lg hover:-translate-y-0.5 active:translate-y-0.5 transition-all cursor-pointer"
+          aria-label="Open My Sticker Album"
+        >
+          <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-500 group-hover:scale-105 transition-transform">
+            <HiBookOpen className="w-6 h-6" />
+          </div>
 
-      {/* Sticker Album Modal */}
+          <div className="text-left">
+            <div className="text-xs font-black text-slate-800 leading-tight">
+              Sticker Book
+            </div>
+            <div className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 mt-0.5">
+              <HiStar className="w-3.5 h-3.5 text-amber-400" />
+              <span>{stars} Stars</span>
+              <span className="text-slate-300 mx-0.5">•</span>
+              <span className="text-slate-500">
+                {unlockedCount}/{REWARD_STICKERS.length}
+              </span>
+            </div>
+          </div>
+        </button>
+      )}
+
+      {/* Daylight Tactile Sticker Album Modal */}
       {isOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-gradient-to-br from-amber-100 via-orange-50 to-pink-100 dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-4xl w-full shadow-2xl border-4 border-yellow-300 max-h-[90vh] overflow-y-auto flex flex-col justify-between">
-            <div>
-              {/* Header */}
-              <div className="flex items-center justify-between pb-4 border-b border-amber-200">
-                <div className="flex items-center gap-3">
-                  <span className="text-4xl">🌟</span>
-                  <div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-amber-950 dark:text-white">
-                      My Star Jar & Sticker Album
-                    </h2>
-                    <p className="text-xs sm:text-sm font-bold text-amber-800/80 dark:text-amber-300">
-                      You have earned {stars} Golden Stars! Tap an unlocked sticker to stamp it in your book.
-                    </p>
-                  </div>
+        <div
+          className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sticker-album-title"
+        >
+          <div className="bg-[#F8F9FA] rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-200/80 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-500 shrink-0">
+                  <HiBookOpen className="w-7 h-7" />
                 </div>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 text-slate-700 font-black text-lg flex items-center justify-center shadow-md hover:bg-slate-100"
-                >
-                  ✕
-                </button>
+                <div>
+                  <h2
+                    id="sticker-album-title"
+                    className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight"
+                  >
+                    My Sticker Album
+                  </h2>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500">
+                    Pick an unlocked sticker and tap your page to decorate
+                  </p>
+                </div>
               </div>
 
-              {/* STICKER SHELF */}
-              <div className="my-5">
-                <h3 className="text-xs font-black uppercase text-amber-900/70 tracking-wider mb-2.5">
-                  Available Stickers (Unlock every 3 stars)
-                </h3>
+              <div className="flex items-center gap-2.5">
+                {/* Earned Stars Counter */}
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold">
+                  <HiStar className="w-4 h-4 text-amber-400" />
+                  <span>{stars}</span>
+                </div>
+
+                {/* Close Button */}
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition active:scale-95 cursor-pointer"
+                  aria-label="Close Sticker Album"
+                >
+                  <HiXMark className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Workspace */}
+            <div className="p-5 sm:p-7 overflow-y-auto space-y-6 flex-1">
+              {/* Step 1: Sticker Tray */}
+              <section aria-labelledby="sticker-tray-heading" className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3
+                    id="sticker-tray-heading"
+                    className="text-sm font-extrabold text-slate-800"
+                  >
+                    1. Choose a Sticker ({unlockedCount} of {REWARD_STICKERS.length} unlocked)
+                  </h3>
+                  {selectedSticker && (
+                    <span className="text-xs font-bold text-[#5B46E8] bg-[#ECE8FF] px-3 py-1 rounded-xl">
+                      Selected: {selectedSticker.name}
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
                   {REWARD_STICKERS.map((sticker) => {
                     const isUnlocked = stars >= sticker.starsRequired;
@@ -101,80 +279,193 @@ export default function StickerAlbumModal({ schoolSlug }: StickerAlbumModalProps
                     return (
                       <button
                         key={sticker.id}
+                        type="button"
                         disabled={!isUnlocked}
-                        onClick={() => setSelectedSticker(isSelected ? null : sticker)}
-                        className={`p-3 rounded-2xl flex flex-col items-center justify-between min-h-[100px] border-2 transition-all ${
+                        onClick={() => handleSelectSticker(sticker)}
+                        className={`relative p-3 rounded-2xl flex flex-col items-center justify-between min-h-[104px] border transition-all duration-150 ${
                           isSelected
-                            ? "bg-amber-300 border-amber-500 shadow-lg scale-105"
+                            ? "bg-[#ECE8FF] border-[#7C5DFA] border-b-4 border-b-[#5B46E8] -translate-y-0.5 shadow-md cursor-pointer"
                             : isUnlocked
-                            ? "bg-white dark:bg-slate-800 border-amber-200 hover:border-amber-400 shadow-sm hover:scale-102"
-                            : "bg-slate-200/60 dark:bg-slate-800/40 border-slate-300 opacity-50 cursor-not-allowed"
+                            ? "bg-white border-slate-200 border-b-4 border-b-slate-200 hover:border-amber-300 hover:border-b-amber-300 hover:-translate-y-0.5 shadow-sm cursor-pointer"
+                            : "bg-slate-100/80 border-slate-200/70 opacity-65 cursor-not-allowed"
                         }`}
                       >
-                        <div className="text-4xl mb-1">{isUnlocked ? sticker.emoji : "🔒"}</div>
-                        <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 text-center line-clamp-1">
-                          {sticker.name}
-                        </span>
-                        <span className="text-[10px] font-bold text-amber-600 mt-1">
-                          {isUnlocked ? "Unlocked!" : `${sticker.starsRequired} ⭐`}
-                        </span>
+                        {isSelected && (
+                          <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#5B46E8] text-white flex items-center justify-center">
+                            <HiCheck className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+
+                        <div className="h-11 flex items-center justify-center mt-1">
+                          {isUnlocked ? (
+                            <span className="text-4xl select-none drop-shadow-sm">
+                              {sticker.emoji}
+                            </span>
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-slate-200/80 flex items-center justify-center text-slate-400">
+                              <HiLockClosed className="w-5 h-5" />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="w-full text-center mt-2">
+                          <div className="text-xs font-extrabold text-slate-800 truncate">
+                            {sticker.name}
+                          </div>
+                          {!isUnlocked ? (
+                            <div className="inline-flex items-center justify-center gap-0.5 text-[11px] font-bold text-amber-600 mt-0.5">
+                              <span>{sticker.starsRequired}</span>
+                              <HiStar className="w-3 h-3 text-amber-400" />
+                            </div>
+                          ) : (
+                            <div className="text-[11px] font-semibold text-emerald-600 mt-0.5">
+                              Ready
+                            </div>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </section>
 
-              {/* INTERACTIVE STAMP BOOK CANVAS */}
-              <div className="mt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-black uppercase text-amber-900/70 tracking-wider">
+              {/* Step 2: Interactive Scrapbook Page */}
+              <section aria-labelledby="album-canvas-heading" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3
+                    id="album-canvas-heading"
+                    className="text-sm font-extrabold text-slate-800"
+                  >
                     {selectedSticker
-                      ? `👉 Click anywhere in the book to stamp ${selectedSticker.emoji}!`
-                      : "Tap a sticker above, then click in your book to decorate it!"}
+                      ? `2. Tap anywhere on the page to place ${selectedSticker.name}`
+                      : "2. My Scrapbook Page"}
                   </h3>
-                  {stampedStickers.length > 0 && (
-                    <button
-                      onClick={() => setStampedStickers([])}
-                      className="text-xs text-rose-600 hover:underline font-bold"
-                    >
-                      Clear Album Page
-                    </button>
-                  )}
+
+                  {/* Scene & Size Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Background Scene Switcher */}
+                    <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+                      <HiSwatch className="w-4 h-4 text-slate-400 ml-1.5 mr-0.5" />
+                      {(Object.keys(SCENES) as SceneId[]).map((sceneKey) => (
+                        <button
+                          key={sceneKey}
+                          type="button"
+                          onClick={() => setActiveScene(sceneKey)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            activeScene === sceneKey
+                              ? "bg-slate-800 text-white"
+                              : "text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {SCENES[sceneKey].label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Sticker Size Toggle */}
+                    <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+                      {[
+                        { label: "S", val: 0.8 },
+                        { label: "M", val: 1 },
+                        { label: "L", val: 1.3 },
+                      ].map((sz) => (
+                        <button
+                          key={sz.label}
+                          type="button"
+                          onClick={() => setStickerSize(sz.val)}
+                          className={`w-7 h-7 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                            stickerSize === sz.val
+                              ? "bg-[#ECE8FF] text-[#5B46E8]"
+                              : "text-slate-500 hover:bg-slate-100"
+                          }`}
+                          title={`Sticker size: ${sz.label}`}
+                        >
+                          {sz.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Undo & Clear Actions */}
+                    {stampedStickers.length > 0 && (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleUndo}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                          title="Undo last sticker"
+                        >
+                          <HiArrowUturnLeft className="w-3.5 h-3.5" />
+                          <span>Undo</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setStampedStickers([])}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                          title="Clear all stickers"
+                        >
+                          <HiTrash className="w-3.5 h-3.5" />
+                          <span>Clear</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
+                {/* Scrapbook Canvas */}
                 <div
                   onClick={handleCanvasClick}
-                  className="relative w-full h-56 sm:h-64 rounded-3xl bg-white dark:bg-slate-800 border-4 border-dashed border-amber-300 shadow-inner overflow-hidden cursor-crosshair select-none flex items-center justify-center"
+                  className={`relative w-full h-64 sm:h-72 rounded-3xl ${currentScene.bgClass} border-2 ${currentScene.borderClass} shadow-inner overflow-hidden select-none flex items-center justify-center transition-colors duration-300 ${
+                    selectedSticker ? "cursor-crosshair ring-4 ring-[#7C5DFA]/20" : "cursor-default"
+                  }`}
                 >
+                  {/* Subtle decorative ground horizon for meadow/ocean */}
+                  {activeScene === "meadow" && (
+                    <div className="absolute bottom-0 inset-x-0 h-14 bg-emerald-200/70 rounded-t-[100%] pointer-events-none" />
+                  )}
+                  {activeScene === "ocean" && (
+                    <div className="absolute bottom-0 inset-x-0 h-12 bg-amber-200/70 rounded-t-[100%] pointer-events-none" />
+                  )}
+
                   {stampedStickers.length === 0 && (
-                    <div className="text-center text-slate-400 text-sm font-bold pointer-events-none">
-                      ✨ Your album page is empty! Tap an unlocked sticker above and stamp it here! ✨
+                    <div className="text-center px-6 py-4 rounded-2xl bg-white/75 backdrop-blur-xs border border-white max-w-xs pointer-events-none shadow-2xs">
+                      <HiSparkles className="w-6 h-6 text-amber-400 mx-auto mb-1.5" />
+                      <p className="text-xs sm:text-sm font-bold text-slate-700">
+                        {selectedSticker
+                          ? `Tap anywhere here to stamp ${selectedSticker.name}`
+                          : "Select a sticker above to start decorating your page"}
+                      </p>
                     </div>
                   )}
 
                   {stampedStickers.map((item) => (
                     <span
-                      key={item.id}
-                      style={{ left: `${item.x}%`, top: `${item.y}%` }}
-                      className="absolute text-5xl transform -translate-x-1/2 -translate-y-1/2 animate-pop pointer-events-none select-none drop-shadow-md"
+                      key={item.uid}
+                      style={{
+                        left: `${item.x}%`,
+                        top: `${item.y}%`,
+                        transform: `translate(-50%, -50%) rotate(${item.rotate}deg) scale(${item.scale})`,
+                      }}
+                      className="absolute text-5xl pointer-events-none select-none drop-shadow-md transition-transform duration-150"
                     >
                       {item.emoji}
                     </span>
                   ))}
                 </div>
-              </div>
+              </section>
             </div>
 
             {/* Footer */}
-            <div className="mt-6 pt-4 border-t border-amber-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-900/80">
-                Complete puzzles, stories, drawings, and songs to earn more stars!
-              </span>
+            <div className="bg-white px-5 py-4 sm:px-7 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-slate-500">
+                Play stories, songs, and puzzles to earn more stars and unlock new stickers
+              </p>
               <button
-                onClick={() => setIsOpen(false)}
-                className="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow-md transition"
+                type="button"
+                onClick={handleClose}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[#5B46E8] hover:bg-[#4C38D6] text-white font-extrabold text-sm shadow-sm active:scale-95 transition cursor-pointer"
               >
-                Done
+                Done Decorating
               </button>
             </div>
           </div>
@@ -183,4 +474,3 @@ export default function StickerAlbumModal({ schoolSlug }: StickerAlbumModalProps
     </>
   );
 }
-

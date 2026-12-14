@@ -1,36 +1,51 @@
 // app/admin/[slug]/play/sing-along/[songId]/page.tsx
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  HiArrowLeft,
+  HiMusicalNote,
+  HiStar,
+  HiPlay,
+  HiPause,
+  HiStop,
+  HiMicrophone,
+  HiAcademicCap,
+  HiFilm,
+  HiSparkles,
+} from "react-icons/hi2";
 import {
   formatTimeShort,
   getYouTubeEmbedUrl,
   isVideoSource,
   TimedLyric,
-} from '@/lib/school/lyricsUtils';
-import StudentVoiceRecorder from '@/components/school/StudentVoiceRecorder';
-import { addEarnedStars } from '@/lib/school/rewardStore';
-import ReadAloudButton from '@/components/school/ReadAloudButton';
-import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
+} from "@/lib/school/lyricsUtils";
+import StudentVoiceRecorder from "@/components/school/StudentVoiceRecorder";
+import { addEarnedStars, getEarnedStars } from "@/lib/school/rewardStore";
+import StickerAlbumModal from "@/components/school/StickerAlbumModal";
+import ReadAloudButton from "@/components/school/ReadAloudButton";
+import PupilCertificateModal, {
+  CertificateData,
+} from "@/components/school/PupilCertificateModal";
 
-// --- Sample Data (Used if API returns no data) ---
-const sampleSongsData: Record<
-  string,
-  {
-    title: string;
-    icon: string;
-    audio: string;
-    videoUrl?: string | null;
-    lyrics: string[];
-    timedLyrics: TimedLyric[];
-  }
-> = {
-  'twinkle-twinkle': {
-    title: 'Twinkle, Twinkle Little Star',
-    icon: '🌟',
-    audio: '/audio/twinkle.mp3',
+interface SongConfig {
+  id?: string;
+  title: string;
+  icon: string;
+  audio: string | null;
+  videoUrl?: string | null;
+  lyrics: string[];
+  timedLyrics: TimedLyric[];
+  melodyNotes?: number[];
+}
+
+const sampleSongsData: Record<string, SongConfig> = {
+  "twinkle-twinkle": {
+    title: "Twinkle, Twinkle Little Star",
+    icon: "🌟",
+    audio: "/audio/twinkle.mp3",
     lyrics: [
       "Twinkle, twinkle, little star,",
       "How I wonder what you are.",
@@ -41,17 +56,21 @@ const sampleSongsData: Record<
     ],
     timedLyrics: [
       { time: 0, text: "Twinkle, twinkle, little star," },
-      { time: 4.5, text: "How I wonder what you are." },
-      { time: 9.0, text: "Up above the world so high," },
-      { time: 13.5, text: "Like a diamond in the sky." },
-      { time: 18.0, text: "Twinkle, twinkle, little star," },
-      { time: 22.5, text: "How I wonder what you are." },
+      { time: 3.5, text: "How I wonder what you are." },
+      { time: 7.0, text: "Up above the world so high," },
+      { time: 10.5, text: "Like a diamond in the sky." },
+      { time: 14.0, text: "Twinkle, twinkle, little star," },
+      { time: 17.5, text: "How I wonder what you are." },
+    ],
+    melodyNotes: [
+      261.63, 261.63, 392.0, 392.0, 440.0, 440.0, 392.0, 349.23, 349.23,
+      329.63, 329.63, 293.66, 293.66, 261.63,
     ],
   },
-  'wheels-on-the-bus': {
-    title: 'Wheels on the Bus',
-    icon: '🚌',
-    audio: '/audio/wheels.mp3',
+  "wheels-on-the-bus": {
+    title: "Wheels on the Bus",
+    icon: "🚌",
+    audio: "/audio/wheels.mp3",
     lyrics: [
       "The wheels on the bus go round and round,",
       "Round and round, round and round.",
@@ -60,15 +79,19 @@ const sampleSongsData: Record<
     ],
     timedLyrics: [
       { time: 0, text: "The wheels on the bus go round and round," },
-      { time: 3.5, text: "Round and round, round and round." },
-      { time: 7.0, text: "The wheels on the bus go round and round," },
-      { time: 10.5, text: "All through the town." },
+      { time: 3.2, text: "Round and round, round and round." },
+      { time: 6.4, text: "The wheels on the bus go round and round," },
+      { time: 9.6, text: "All through the town." },
+    ],
+    melodyNotes: [
+      261.63, 349.23, 349.23, 349.23, 349.23, 440.0, 523.25, 440.0, 349.23,
+      392.0, 329.63, 261.63,
     ],
   },
-  'old-macdonald': {
-    title: 'Old MacDonald Had a Farm',
-    icon: '🐷',
-    audio: '/audio/macdonald.mp3',
+  "old-macdonald": {
+    title: "Old MacDonald Had a Farm",
+    icon: "🐷",
+    audio: "/audio/macdonald.mp3",
     lyrics: [
       "Old MacDonald had a farm, E-I-E-I-O!",
       "And on his farm he had a cow, E-I-E-I-O!",
@@ -78,102 +101,226 @@ const sampleSongsData: Record<
     ],
     timedLyrics: [
       { time: 0, text: "Old MacDonald had a farm, E-I-E-I-O!" },
-      { time: 4.0, text: "And on his farm he had a cow, E-I-E-I-O!" },
-      { time: 8.0, text: "With a moo-moo here and a moo-moo there," },
-      { time: 11.5, text: "Here a moo, there a moo, everywhere a moo-moo." },
-      { time: 15.0, text: "Old MacDonald had a farm, E-I-E-I-O!" },
+      { time: 3.5, text: "And on his farm he had a cow, E-I-E-I-O!" },
+      { time: 7.0, text: "With a moo-moo here and a moo-moo there," },
+      { time: 10.5, text: "Here a moo, there a moo, everywhere a moo-moo." },
+      { time: 14.0, text: "Old MacDonald had a farm, E-I-E-I-O!" },
+    ],
+    melodyNotes: [
+      349.23, 349.23, 349.23, 261.63, 293.66, 293.66, 261.63, 440.0, 440.0,
+      392.0, 392.0, 349.23,
     ],
   },
 };
 
 export default function SingAlongViewPage() {
   const params = useParams();
-  const router = useRouter();
-  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || '';
-  const songSlug = Array.isArray(params.songId) ? params.songId[0] : (params.songId as string) || '';
+  const slug = Array.isArray(params?.slug)
+    ? params.slug[0]
+    : (params?.slug as string) || "";
+  const songSlug = Array.isArray(params?.songId)
+    ? params.songId[0]
+    : (params?.songId as string) || "";
+  const effectiveSlug = slug || "educational-online-courses";
 
-  const [currentSongData, setCurrentSongData] = useState<any>(null);
+  const [currentSongData, setCurrentSongData] = useState<SongConfig | null>(
+    null
+  );
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [stars, setStars] = useState<number>(6);
 
-  // Playback state
+  // Playback State
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [activeLyricIndex, setActiveLyricIndex] = useState(0);
+  const [useSynthFallback, setUseSynthFallback] = useState(false);
+  const [songCompletedBanner, setSongCompletedBanner] = useState(false);
+
+  // Certificate Modal State
+  const [isCertificateOpen, setIsCertificateOpen] = useState(false);
+  const [certificateData, setCertificateData] =
+    useState<CertificateData | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
+  const synthTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const noteStepRef = useRef<number>(0);
 
-  // Fetch song data based on songSlug
+  useEffect(() => {
+    setStars(getEarnedStars(effectiveSlug));
+    const handleStarUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ stars?: number }>;
+      if (customEvent.detail?.stars !== undefined) {
+        setStars(customEvent.detail.stars);
+      }
+    };
+    window.addEventListener("stars-updated", handleStarUpdate);
+    return () => window.removeEventListener("stars-updated", handleStarUpdate);
+  }, [effectiveSlug]);
+
+  const stopSynthLoop = useCallback(() => {
+    if (synthTimerRef.current) {
+      clearInterval(synthTimerRef.current);
+      synthTimerRef.current = null;
+    }
+  }, []);
+
+  const playSoftNote = (freq: number) => {
+    try {
+      if (typeof window === "undefined") return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch {
+      // Silently ignore
+    }
+  };
+
+  // Fetch song data
   useEffect(() => {
     const fetchSong = async () => {
       setIsLoading(true);
-      setError(null);
-      setCurrentSongData(null);
+      setUseSynthFallback(false);
+      stopSynthLoop();
 
-      // 1. Check sample songs data first
-      if (sampleSongsData[songSlug as keyof typeof sampleSongsData]) {
-        setCurrentSongData(sampleSongsData[songSlug as keyof typeof sampleSongsData]);
+      if (sampleSongsData[songSlug]) {
+        const sample = sampleSongsData[songSlug];
+        setCurrentSongData(sample);
+        const lastTime =
+          sample.timedLyrics[sample.timedLyrics.length - 1]?.time ?? 16;
+        setDuration(lastTime + 3.5);
         setIsLoading(false);
         return;
       }
 
-      // 2. Fetch from activities API
       try {
-        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=sing-along`);
+        const response = await fetch(
+          `/api/admin/activities?companySlug=${encodeURIComponent(
+            slug
+          )}&type=sing-along`
+        );
         if (response.ok) {
           const resData = await response.json();
           const liveActivities = resData?.data?.activities || [];
           const matched = liveActivities.find(
-            (c: any) =>
+            (c: Record<string, unknown>) =>
               c.id === songSlug ||
-              c.content?.slug === songSlug ||
-              (c.title && c.title.toLowerCase().includes(String(songSlug).toLowerCase()))
+              (c.content as { slug?: string } | undefined)?.slug ===
+                songSlug ||
+              (typeof c.title === "string" &&
+                c.title
+                  .toLowerCase()
+                  .includes(String(songSlug).toLowerCase()))
           );
 
           if (matched) {
-            const rawContent = matched.content || {};
-            const rawAudio = rawContent.audioUrl || matched.mediaAsset?.url || null;
-            const rawVideo = rawContent.videoUrl || (isVideoSource(rawAudio, rawContent.mediaType) ? rawAudio : null);
-            const timedLyrics: TimedLyric[] = Array.isArray(rawContent.timedLyrics) ? rawContent.timedLyrics : [];
-            const lyrics: string[] = Array.isArray(rawContent.lyrics) && rawContent.lyrics.length > 0
-              ? rawContent.lyrics
-              : timedLyrics.map((t) => t.text);
+            const rawContent =
+              (matched.content as Record<string, unknown>) || {};
+            const rawAudio =
+              (rawContent.audioUrl as string | undefined) ||
+              (matched.mediaAsset as { url?: string } | undefined)?.url ||
+              null;
+            const rawVideo =
+              (rawContent.videoUrl as string | undefined) ||
+              (isVideoSource(
+                rawAudio || undefined,
+                rawContent.mediaType as string | undefined
+              )
+                ? rawAudio
+                : null);
+            const timedLyrics: TimedLyric[] = Array.isArray(
+              rawContent.timedLyrics
+            )
+              ? (rawContent.timedLyrics as TimedLyric[])
+              : [];
+            const lyrics: string[] =
+              Array.isArray(rawContent.lyrics) && rawContent.lyrics.length > 0
+                ? (rawContent.lyrics as string[])
+                : timedLyrics.map((t) => t.text);
 
             setCurrentSongData({
-              title: matched.title,
-              icon: matched.activityType?.icon || '🎵',
+              id: String(matched.id),
+              title: String(matched.title || "Sing-Along Rhyme"),
+              icon:
+                (matched.activityType as { icon?: string } | undefined)
+                  ?.icon || "🎵",
               audio: rawAudio,
               videoUrl: rawVideo,
-              lyrics: lyrics.length > 0 ? lyrics : [matched.description || 'Sing along with the music!'],
+              lyrics:
+                lyrics.length > 0
+                  ? lyrics
+                  : [
+                      String(
+                        matched.description || "Sing along with the music!"
+                      ),
+                    ],
               timedLyrics,
-              mediaType: rawContent.mediaType || (rawVideo ? 'video' : 'audio'),
             });
             setIsLoading(false);
             return;
           }
         }
-      } catch (e: any) {
-        console.error("Failed to fetch song from API:", e);
+      } catch {
+        // Fallback below
       }
 
-      // 3. Fallback to default sample song
-      setCurrentSongData(sampleSongsData['twinkle-twinkle']);
+      const fallback = sampleSongsData["twinkle-twinkle"];
+      setCurrentSongData(fallback);
+      setDuration(21);
       setIsLoading(false);
     };
 
     fetchSong();
-  }, [songSlug, slug]);
+  }, [songSlug, slug, stopSynthLoop]);
 
-  // Handle active lyric tracking based on currentTime
+  const handleSongCompleted = useCallback(() => {
+    stopSynthLoop();
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setActiveLyricIndex(0);
+    setSongCompletedBanner(true);
+    addEarnedStars(effectiveSlug, 2);
+
+    fetch("/api/admin/activity-attempts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        companySlug: effectiveSlug,
+        activityId: currentSongData?.id || songSlug,
+        isCompleted: true,
+        data: {
+          songTitle: currentSongData?.title,
+          starsEarned: 2,
+          completedAt: new Date().toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  }, [stopSynthLoop, effectiveSlug, currentSongData, songSlug]);
+
+  // Synchronized Karaoke Lyric Tracking
   useEffect(() => {
-    if (!currentSongData?.timedLyrics || currentSongData.timedLyrics.length === 0) {
+    if (
+      !currentSongData?.timedLyrics ||
+      currentSongData.timedLyrics.length === 0
+    ) {
       return;
     }
-    const timed: TimedLyric[] = currentSongData.timedLyrics;
+    const timed = currentSongData.timedLyrics;
     let foundIndex = 0;
     for (let i = 0; i < timed.length; i++) {
       if (currentTime >= timed[i].time) {
@@ -184,81 +331,92 @@ export default function SingAlongViewPage() {
     }
     setActiveLyricIndex(foundIndex);
 
-    // Auto-scroll active line into view smoothly
     if (activeLineRef.current) {
       activeLineRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
+        behavior: "smooth",
+        block: "nearest",
       });
     }
   }, [currentTime, currentSongData]);
 
-  // Clean-up media on unmount
+  // Cleanup on unmount
   useEffect(() => {
-    // Certificate opener
-  return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+    const audioEl = audioRef.current;
+    const videoEl = videoRef.current;
+    return () => {
+      stopSynthLoop();
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
       }
-      if (videoRef.current) {
-        videoRef.current.pause();
-        videoRef.current.currentTime = 0;
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.currentTime = 0;
       }
     };
-  }, []);
+  }, [stopSynthLoop]);
 
-  const handleTimeUpdate = (time: number) => {
-    setCurrentTime(time);
-  };
+  const startSynthKaraoke = () => {
+    stopSynthLoop();
+    setUseSynthFallback(true);
+    const totalDur = duration || 18;
+    const notes = currentSongData?.melodyNotes || [
+      261.63, 293.66, 329.63, 392.0, 440.0, 392.0,
+    ];
 
-  const handleLoadedMetadata = (dur: number) => {
-    setDuration(dur);
-  };
+    synthTimerRef.current = setInterval(() => {
+      setCurrentTime((prev) => {
+        const next = +(prev + 0.5).toFixed(1);
+        const noteFreq = notes[noteStepRef.current % notes.length];
+        playSoftNote(noteFreq);
+        noteStepRef.current += 1;
 
-  const handleSongCompleted = () => {
-    setIsPlaying(false);
-    setCurrentTime(0);
-    addEarnedStars(slug, 2);
-    fetch('/api/admin/activity-attempts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        companySlug: slug,
-        activityId: songSlug,
-        isCompleted: true,
-        data: {
-          songTitle: currentSongData?.title,
-          starsEarned: 2,
-          completedAt: new Date().toISOString(),
-        },
-      }),
-    }).catch(() => {});
+        if (next >= totalDur) {
+          handleSongCompleted();
+          return 0;
+        }
+        return next;
+      });
+    }, 500);
   };
 
   const togglePlayPause = () => {
     const nextPlay = !isPlaying;
-    setIsPlaying(nextPlay);
+    setSongCompletedBanner(false);
+
+    if (!nextPlay) {
+      setIsPlaying(false);
+      stopSynthLoop();
+      videoRef.current?.pause();
+      audioRef.current?.pause();
+      return;
+    }
+
+    setIsPlaying(true);
 
     if (videoRef.current) {
-      if (nextPlay) {
-        videoRef.current.play().catch(() => {});
-      } else {
-        videoRef.current.pause();
-      }
-    } else if (audioRef.current) {
-      if (nextPlay) {
-        audioRef.current.play().catch(() => {});
-      } else {
-        audioRef.current.pause();
-      }
+      videoRef.current.play().catch(() => {});
+      return;
     }
+
+    if (useSynthFallback || !audioRef.current) {
+      startSynthKaraoke();
+      return;
+    }
+
+    audioRef.current.play().catch(() => {
+      // Automatically engage built-in Web Audio melody karaoke if MP3 file is unavailable
+      startSynthKaraoke();
+    });
   };
 
   const stopSong = () => {
     setIsPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(0);
+    noteStepRef.current = 0;
+    stopSynthLoop();
+
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -277,220 +435,358 @@ export default function SingAlongViewPage() {
         videoRef.current.play().catch(() => {});
         setIsPlaying(true);
       }
+    } else if (useSynthFallback) {
+      if (!isPlaying) {
+        setIsPlaying(true);
+        startSynthKaraoke();
+      }
     } else if (audioRef.current) {
       audioRef.current.currentTime = seconds;
       if (!isPlaying) {
-        audioRef.current.play().catch(() => {});
-        setIsPlaying(true);
+        audioRef.current
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => {
+            setIsPlaying(true);
+            startSynthKaraoke();
+          });
       }
     }
   };
 
+  const handleOpenCertificate = () => {
+    setCertificateData({
+      studentName: "Little Star Singer",
+      activityTitle: currentSongData?.title || "Sing-Along Performance",
+      category: "Music & Rhythm",
+      starsEarned: 2,
+    });
+    setIsCertificateOpen(true);
+  };
+
   if (isLoading || !currentSongData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-yellow-300 to-orange-400 text-white text-3xl font-black">
-        {isLoading ? "Loading song..." : "Oops! Song not found... heading back!"}
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-500 flex items-center justify-center mx-auto animate-pulse">
+            <HiMusicalNote className="w-7 h-7" />
+          </div>
+          <p className="text-base font-black text-slate-800">
+            Tuning the music stage...
+          </p>
+        </div>
       </div>
     );
   }
 
-  const youtubeEmbedUrl = getYouTubeEmbedUrl(currentSongData.videoUrl || currentSongData.audio);
-  const hasTimedLyrics = Array.isArray(currentSongData.timedLyrics) && currentSongData.timedLyrics.length > 0;
-  const isDirectVideo = currentSongData.videoUrl && !youtubeEmbedUrl;
+  const youtubeEmbedUrl = getYouTubeEmbedUrl(
+    currentSongData.videoUrl || currentSongData.audio || undefined
+  );
+  const hasTimedLyrics =
+    Array.isArray(currentSongData.timedLyrics) &&
+    currentSongData.timedLyrics.length > 0;
+  const isDirectVideo = Boolean(currentSongData.videoUrl && !youtubeEmbedUrl);
+  const fullLyricsText = currentSongData.lyrics.join(" ");
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-300 via-orange-300 to-rose-300 p-4 sm:p-6 flex flex-col items-center justify-center relative overflow-hidden">
-      {/* Playful Floating Bubbles */}
-      <div className="absolute top-10 left-10 w-44 h-44 bg-yellow-200 rounded-full mix-blend-overlay filter blur-xl opacity-60 animate-blob-slow"></div>
-      <div className="absolute bottom-10 right-10 w-52 h-52 bg-pink-200 rounded-full mix-blend-overlay filter blur-xl opacity-60 animate-blob-slow animation-delay-1000"></div>
+    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
+      {/* Persistent Sticker Album Dock */}
+      <StickerAlbumModal schoolSlug={effectiveSlug} />
 
-      {/* Back to Songs Hub */}
-      <Link
-        href={slug ? `/admin/${slug}/play/sing-along` : '/play/sing-along'}
-        className="absolute top-6 left-6 text-5xl sm:text-6xl animate-bounce z-20"
-        aria-label="Go back to songs"
-      >
-        🎶
-      </Link>
+      <div className="max-w-4xl mx-auto w-full space-y-6">
+        {/* Top Navigation Bar */}
+        <nav className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href={slug ? `/admin/${slug}/play/sing-along` : "/play/sing-along"}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+          >
+            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <span>All Songs</span>
+          </Link>
 
-      {/* Song Title Banner */}
-      <div className="text-center z-10 mb-4 max-w-3xl px-4">
-        <h1 className="text-4xl sm:text-6xl font-black text-white drop-shadow-md">
-          {currentSongData.title}
-        </h1>
-        <div className="flex items-center justify-center gap-2 mt-2">
-          {currentSongData.videoUrl && (
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-600/90 text-white shadow-sm">
-              🎬 Video Sing-Along
-            </span>
-          )}
-          {hasTimedLyrics && (
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-600/90 text-white shadow-sm">
-              ✨ Synchronized Karaoke
-            </span>
-          )}
-        </div>
-      </div>
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+              <HiStar className="w-4 h-4 text-amber-400" />
+              <span>{stars} Stars</span>
+            </div>
 
-      {/* Main Sing-Along Container */}
-      <div className="relative bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-3xl shadow-2xl p-6 sm:p-8 max-w-4xl w-full flex flex-col items-center z-10 border-4 border-white/60">
-        {/* VIDEO PLAYER (If YouTube or MP4 Video provided) */}
-        {youtubeEmbedUrl ? (
-          <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-xl mb-6 border-2 border-indigo-200">
-            <iframe
-              src={youtubeEmbedUrl}
-              className="w-full h-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
+            <button
+              type="button"
+              onClick={handleOpenCertificate}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
+            >
+              <HiAcademicCap className="w-4 h-4" />
+              <span>Singer Diploma</span>
+            </button>
+          </div>
+        </nav>
+
+        {/* Song Header Banner */}
+        <header className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div
+              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-100 border-2 border-amber-200 flex items-center justify-center text-4xl sm:text-5xl shrink-0 select-none transition-transform ${
+                isPlaying ? "scale-105" : ""
+              }`}
+            >
+              {currentSongData.icon}
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                {currentSongData.videoUrl && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-lg border border-violet-200">
+                    <HiFilm className="w-3.5 h-3.5" />
+                    <span>Video</span>
+                  </span>
+                )}
+                {hasTimedLyrics && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#5B46E8] bg-[#ECE8FF] px-2.5 py-0.5 rounded-lg">
+                    <HiMicrophone className="w-3.5 h-3.5" />
+                    <span>Synchronized Karaoke</span>
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+                {currentSongData.title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <ReadAloudButton
+              text={`${currentSongData.title}. ${fullLyricsText}`}
+              label="Read Lyrics"
             />
           </div>
-        ) : isDirectVideo ? (
-          <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-xl mb-6 bg-black border-2 border-indigo-200">
-            <video
-              ref={videoRef}
-              src={currentSongData.videoUrl}
-              controls
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
-              onEnded={handleSongCompleted}
-              onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget.duration)}
-              className="w-full h-full object-contain"
-            />
-          </div>
-        ) : (
-          /* Animated Audio Icon when audio-only */
-          <div className={`text-8xl sm:text-9xl mb-4 select-none ${isPlaying ? 'animate-bounce-subtle' : ''}`}>
-            {currentSongData.icon}
-          </div>
-        )}
+        </header>
 
-        {/* TIME & PROGRESS BAR (For Audio or Direct Video) */}
-        {!youtubeEmbedUrl && duration > 0 && (
-          <div className="w-full max-w-md flex items-center gap-3 mb-4 text-xs font-bold text-slate-500">
-            <span>{formatTimeShort(currentTime)}</span>
-            <input
-              type="range"
-              min="0"
-              max={duration || 100}
-              step="0.1"
-              value={currentTime}
-              onChange={(e) => seekTo(parseFloat(e.target.value))}
-              className="flex-grow h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
-            />
-            <span>{formatTimeShort(duration)}</span>
-          </div>
-        )}
-
-        {/* KARAOKE / LYRICS DISPLAY */}
-        <div
-          ref={lyricsContainerRef}
-          className="w-full max-h-[35vh] overflow-y-auto px-4 py-3 rounded-2xl bg-amber-50/70 dark:bg-slate-800/60 border border-amber-200/60 dark:border-slate-700 custom-scrollbar text-center space-y-3 mb-6"
-        >
-          {hasTimedLyrics ? (
-            currentSongData.timedLyrics.map((item: TimedLyric, index: number) => {
-              const isActive = isPlaying && index === activeLyricIndex;
-              const isPast = isPlaying && index < activeLyricIndex;
-
-              return (
-                <div
-                  key={index}
-                  ref={isActive ? activeLineRef : null}
-                  onClick={() => seekTo(item.time)}
-                  className={`cursor-pointer transition-all duration-300 py-2 px-4 rounded-2xl select-none ${
-                    isActive
-                      ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 font-black text-2xl sm:text-4xl shadow-lg scale-105'
-                      : isPast
-                      ? 'text-slate-400 dark:text-slate-500 text-lg sm:text-2xl font-medium opacity-60'
-                      : 'text-slate-700 dark:text-slate-200 text-lg sm:text-2xl font-semibold hover:text-orange-600'
-                  }`}
-                  title={`Jump to ${formatTimeShort(item.time)}`}
-                >
-                  {isActive && <span className="mr-2">🎤</span>}
-                  {item.text}
-                  {isActive && <span className="ml-2">🌟</span>}
-                </div>
-              );
-            })
-          ) : currentSongData.lyrics && currentSongData.lyrics.length > 0 ? (
-            currentSongData.lyrics.map((line: string, index: number) => (
-              <p
-                key={index}
-                className="text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 py-1"
-              >
-                {line}
-              </p>
-            ))
+        {/* Main Karaoke & Media Stage */}
+        <main className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 border-b-4 border-b-slate-200 shadow-sm space-y-6">
+          {/* Video Embed / Direct Video / Visual Rhythm Stage */}
+          {youtubeEmbedUrl ? (
+            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm border border-slate-200">
+              <iframe
+                src={youtubeEmbedUrl}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                title={currentSongData.title}
+              />
+            </div>
+          ) : isDirectVideo && currentSongData.videoUrl ? (
+            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm bg-slate-950 border border-slate-200">
+              <video
+                ref={videoRef}
+                src={currentSongData.videoUrl}
+                controls
+                onPlay={() => setIsPlaying(true)}
+                onPause={() => setIsPlaying(false)}
+                onEnded={handleSongCompleted}
+                onTimeUpdate={(e) =>
+                  setCurrentTime(e.currentTarget.currentTime)
+                }
+                onLoadedMetadata={(e) =>
+                  setDuration(e.currentTarget.duration)
+                }
+                className="w-full h-full object-contain"
+              />
+            </div>
           ) : (
-            <p className="text-xl text-slate-400 font-semibold">No lyrics available for this song.</p>
+            /* Tactile Audio-Only Visual Equalizer & Transport Bar */
+            <div className="bg-[#F8F9FA] rounded-3xl p-5 sm:p-6 border border-slate-200/80 flex flex-col items-center gap-4">
+              {/* Animated Equalizer Bars */}
+              <div className="flex items-end justify-center gap-1.5 h-10">
+                {[0.5, 0.9, 0.65, 1, 0.75, 0.95, 0.6, 0.85, 0.55].map(
+                  (scale, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        height: isPlaying ? `${Math.round(scale * 38)}px` : "10px",
+                        transitionDelay: `${idx * 40}ms`,
+                      }}
+                      className={`w-2.5 rounded-full transition-all duration-300 ${
+                        isPlaying ? "bg-[#5B46E8]" : "bg-slate-300"
+                      }`}
+                    />
+                  )
+                )}
+              </div>
+
+              {/* Play / Pause & Reset Controls */}
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={togglePlayPause}
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#5B46E8] hover:bg-[#4C38D6] text-white border-b-4 border-b-[#3F2DB8] font-black text-base shadow-sm transition active:translate-y-0.5 cursor-pointer"
+                  aria-label={isPlaying ? "Pause song" : "Play song"}
+                >
+                  {isPlaying ? (
+                    <>
+                      <HiPause className="w-6 h-6" />
+                      <span>Pause Music</span>
+                    </>
+                  ) : (
+                    <>
+                      <HiPlay className="w-6 h-6" />
+                      <span>Sing Along Now</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={stopSong}
+                  className="p-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 shadow-2xs transition active:scale-95 cursor-pointer"
+                  aria-label="Stop and restart song"
+                  title="Stop & Restart"
+                >
+                  <HiStop className="w-6 h-6" />
+                </button>
+              </div>
+
+              {/* Scrubber Timeline */}
+              {duration > 0 && (
+                <div className="w-full max-w-lg flex items-center gap-3 text-xs font-mono font-bold text-slate-500 pt-1">
+                  <span>{formatTimeShort(currentTime)}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max={duration || 20}
+                    step="0.1"
+                    value={currentTime}
+                    onChange={(e) => seekTo(parseFloat(e.target.value))}
+                    className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#5B46E8]"
+                    aria-label="Song timeline"
+                  />
+                  <span>{formatTimeShort(duration)}</span>
+                </div>
+              )}
+            </div>
           )}
-        </div>
 
-        {/* PLAYBACK CONTROLS (For native Audio & Direct Video) */}
-        {!youtubeEmbedUrl && (
-          <div className="flex items-center gap-6">
-            <button
-              onClick={togglePlayPause}
-              className="p-5 bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-full shadow-xl hover:from-amber-600 hover:to-orange-700 transition transform active:scale-95 text-4xl"
-              aria-label={isPlaying ? 'Pause song' : 'Play song'}
-            >
-              {isPlaying ? '⏸️' : '▶️'}
-            </button>
-            <button
-              onClick={stopSong}
-              className="p-4 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-md hover:bg-slate-300 transition transform active:scale-95 text-2xl"
-              aria-label="Stop song"
-              title="Stop & Restart"
-            >
-              ⏹️
-            </button>
+          {/* Completion Star Toast */}
+          {songCompletedBanner && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-amber-900 text-xs sm:text-sm font-extrabold">
+                <HiSparkles className="w-5 h-5 text-amber-500 shrink-0" />
+                <span>
+                  Wonderful singing! You earned +2 Golden Stars in your Star Jar.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenCertificate}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 text-xs font-black transition cursor-pointer shrink-0"
+              >
+                View Diploma
+              </button>
+            </div>
+          )}
+
+          {/* Synchronized Karaoke Lyrics Box */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                {hasTimedLyrics
+                  ? "Tap any line to jump & sing along"
+                  : "Song Lyrics"}
+              </span>
+              {isPlaying && (
+                <span className="text-xs font-extrabold text-[#5B46E8]">
+                  Singing Live...
+                </span>
+              )}
+            </div>
+
+            <div className="w-full max-h-[38vh] overflow-y-auto px-4 py-5 rounded-3xl bg-[#F8F9FA] border border-slate-200/80 text-center space-y-2.5">
+              {hasTimedLyrics ? (
+                currentSongData.timedLyrics.map(
+                  (item: TimedLyric, index: number) => {
+                    const isActive = isPlaying && index === activeLyricIndex;
+                    const isPast = isPlaying && index < activeLyricIndex;
+
+                    return (
+                      <div
+                        key={index}
+                        ref={isActive ? activeLineRef : null}
+                        onClick={() => seekTo(item.time)}
+                        className={`cursor-pointer transition-all duration-200 py-3 px-5 rounded-2xl select-none ${
+                          isActive
+                            ? "bg-[#ECE8FF] border-2 border-[#7C5DFA] text-[#4C38D6] font-black text-xl sm:text-3xl shadow-sm scale-[1.02]"
+                            : isPast
+                            ? "text-slate-400 text-base sm:text-xl font-semibold"
+                            : "text-slate-700 hover:bg-white text-base sm:text-xl font-bold"
+                        }`}
+                        title={`Jump to ${formatTimeShort(item.time)}`}
+                      >
+                        {item.text}
+                      </div>
+                    );
+                  }
+                )
+              ) : currentSongData.lyrics && currentSongData.lyrics.length > 0 ? (
+                currentSongData.lyrics.map((line: string, index: number) => (
+                  <p
+                    key={index}
+                    className="text-lg sm:text-2xl font-bold text-slate-800 py-1"
+                  >
+                    {line}
+                  </p>
+                ))
+              ) : (
+                <p className="text-base text-slate-400 font-semibold">
+                  Sing along with the music!
+                </p>
+              )}
+            </div>
           </div>
-        )}
 
-        {/* Student Voice Recorder */}
-        <div className="w-full mt-6 pt-4 border-t border-amber-200/60">
-          <StudentVoiceRecorder
-            activityId={songSlug}
-            activityTitle={`Sing-Along: ${currentSongData.title}`}
-            onRecordingComplete={() => addEarnedStars(slug, 2)}
-          />
-        </div>
-
-        {/* Sing Prompt Banner */}
-        <p className="mt-4 text-xl sm:text-2xl font-black text-orange-700 dark:text-orange-300 animate-pulse">
-          {isPlaying ? '🎤 Keep Singing Along! 🎶' : 'Tap ▶️ to start the music and sing together! ✨'}
-        </p>
+          {/* Student Voice Recorder Section */}
+          <div className="pt-4 border-t border-slate-100">
+            <StudentVoiceRecorder
+              activityId={songSlug}
+              activityTitle={`Sing-Along: ${currentSongData.title}`}
+              onRecordingComplete={() => addEarnedStars(effectiveSlug, 2)}
+            />
+          </div>
+        </main>
       </div>
 
-      {/* Hidden Audio Player for audio tracks */}
+      {/* Hidden Audio Element for Live MP3 Tracks */}
       {currentSongData.audio && !currentSongData.videoUrl && (
         <audio
           ref={audioRef}
           src={currentSongData.audio}
-          onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget.duration)}
+          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => {
+            if (e.currentTarget.duration && !isNaN(e.currentTarget.duration)) {
+              setDuration(e.currentTarget.duration);
+            }
+          }}
+          onError={() => {
+            // Gracefully switch to built-in Web Audio melody mode if audio file is missing
+            setUseSynthFallback(true);
+          }}
           onEnded={handleSongCompleted}
           className="hidden"
         />
       )}
 
-      {/* Animation helpers */}
-      <style jsx>{`
-        @keyframes blob-slow {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          50% { transform: translate(25px, -20px) scale(1.08); }
-        }
-        .animate-blob-slow {
-          animation: blob-slow 10s infinite ease-in-out;
-        }
-        @keyframes bounce-subtle {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
-        }
-        .animate-bounce-subtle {
-          animation: bounce-subtle 1.8s infinite ease-in-out;
-        }
-      `}</style>
+      {certificateData && (
+        <PupilCertificateModal
+          isOpen={isCertificateOpen}
+          onClose={() => setIsCertificateOpen(false)}
+          data={certificateData}
+        />
+      )}
+
+      <footer className="max-w-4xl mx-auto w-full mt-8 pt-4 text-center">
+        <p className="text-xs font-semibold text-slate-400">
+          Finish the song or record your voice to earn +2 Golden Stars
+        </p>
+      </footer>
     </div>
   );
 }

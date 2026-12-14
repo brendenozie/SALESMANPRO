@@ -1,313 +1,402 @@
 // app/play/drawing/[promptId]/page.tsx
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { addEarnedStars } from '@/lib/school/rewardStore';
-import ReadAloudButton from '@/components/school/ReadAloudButton';
-import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
-// import { getAuthSession } from '@/lib/auth';
-// import { findCompanyCached } from '@/lib/company-fetcher';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  HiArrowLeft,
+  HiPaintBrush,
+  HiPencil,
+  HiArrowUturnLeft,
+  HiTrash,
+  HiArrowDownTray,
+  HiAcademicCap,
+  HiStar,
+  HiSparkles,
+  HiCheck,
+  HiBackspace,
+} from "react-icons/hi2";
+import { addEarnedStars, getEarnedStars } from "@/lib/school/rewardStore";
+import ReadAloudButton from "@/components/school/ReadAloudButton";
+import PupilCertificateModal, {
+  CertificateData,
+} from "@/components/school/PupilCertificateModal";
 
+interface PromptConfig {
+  id?: string;
+  title: string;
+  emoji: string;
+  guidance: string;
+  audio: string | null;
+  defaultGuide?: "sun" | "rainbow" | "none";
+}
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
-
-
-// --- Sample Data (Used if API fails or prompt not found) ---
-const sampleDrawingPromptsData = {
-  'happy-sun': {
-    title: 'Draw a Happy Sun! (Sample)',
-    icon: '☀️',
-    guidance: "Let's draw a bright, happy sun! Start with a big circle, then add some wavy rays and a big smile! (Sample Guidance)",
-    audio: '/audio/sun-drawing-guidance.mp3',
-    backgroundGradient: 'from-yellow-200 to-orange-300',
-    promptImage: 'https://placehold.co/800x450/FFFFFF/000000?text=Sun+Outline', // Placeholder outline image
+const sampleDrawingPromptsData: Record<string, PromptConfig> = {
+  "happy-sun": {
+    title: "Draw a Happy Sun",
+    emoji: "☀️",
+    guidance:
+      "Start by tracing or drawing a big bright circle, then add warm sunbeams and a cheerful smile!",
+    audio: "/audio/sun-drawing-guidance.mp3",
+    defaultGuide: "sun",
   },
-  'favorite-animal': {
-    title: 'Draw Your Favorite Animal! (Sample)',
-    icon: '🦁',
-    guidance: "Think of your favorite animal! Is it a fluffy cat, a mighty lion, or a playful dolphin? Draw its shape first, then add details! (Sample Guidance)",
-    audio: '/audio/animal-drawing-guidance.mp3',
-    backgroundGradient: 'from-green-200 to-teal-300',
-    promptImage: null,
+  "favorite-animal": {
+    title: "Draw Your Favorite Animal",
+    emoji: "🦁",
+    guidance:
+      "Think of an animal you love—a playful puppy, a roaring lion, or a little bird. Draw its head and body first, then add ears and a tail!",
+    audio: "/audio/animal-drawing-guidance.mp3",
+    defaultGuide: "none",
   },
-  'rainbow': {
-    title: 'Draw a Rainbow! (Sample)',
-    icon: '🌈',
-    guidance: "A rainbow has many colors! Red, orange, yellow, green, blue, indigo, violet. Draw big arcs across the sky! (Sample Guidance)",
-    audio: '/audio/rainbow-drawing-guidance.mp3',
-    backgroundGradient: 'from-purple-200 to-pink-300',
-    promptImage: 'https://placehold.co/800x450/FFFFFF/000000?text=Rainbow+Outline', // Placeholder outline image
+  rainbow: {
+    title: "Draw a Colorful Rainbow",
+    emoji: "🌈",
+    guidance:
+      "Pick red, orange, yellow, green, and blue to sweep big colorful arches across the sky!",
+    audio: "/audio/rainbow-drawing-guidance.mp3",
+    defaultGuide: "rainbow",
   },
-  'free-draw': {
-    title: 'Free Draw! (Sample)',
-    icon: '🖍️',
-    guidance: "Let your imagination soar! Draw anything you want. There are no rules, just fun! (Sample Guidance)",
-    audio: '/audio/free-draw-guidance.mp3',
-    backgroundGradient: 'from-gray-200 to-white-300',
-    promptImage: null,
+  "free-draw": {
+    title: "Free Imagination Studio",
+    emoji: "🎨",
+    guidance:
+      "There are no rules here—mix colors, draw shapes, and bring whatever you imagine to life!",
+    audio: "/audio/free-draw-guidance.mp3",
+    defaultGuide: "none",
   },
 };
 
+const PALETTE_COLORS = [
+  { name: "Charcoal", hex: "#1E293B" },
+  { name: "Berry Red", hex: "#F43F5E" },
+  { name: "Tangerine", hex: "#F97316" },
+  { name: "Sunshine", hex: "#FACC15" },
+  { name: "Meadow Green", hex: "#10B981" },
+  { name: "Teal", hex: "#14B8A6" },
+  { name: "Sky Blue", hex: "#0EA5E9" },
+  { name: "Royal Indigo", hex: "#5B46E8" },
+  { name: "Bubblegum", hex: "#EC4899" },
+  { name: "Cocoa Brown", hex: "#92400E" },
+];
 
-interface PageProps {
-  params: Promise<{ slug: string; promptId: string }>;
-}
+const BRUSH_SIZES = [
+  { label: "Fine", size: 4, dotClass: "w-2 h-2" },
+  { label: "Medium", size: 9, dotClass: "w-3 h-3" },
+  { label: "Thick", size: 16, dotClass: "w-4 h-4" },
+  { label: "Marker", size: 26, dotClass: "w-5 h-5" },
+];
+
+const TRACING_TEMPLATES = [
+  "A",
+  "B",
+  "C",
+  "L",
+  "M",
+  "S",
+  "1",
+  "2",
+  "3",
+  "⭐",
+  "❤️",
+  "🔺",
+];
 
 export default function DrawingCanvasPage() {
   const params = useParams();
-  const router = useRouter();
-  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || '';
-  const promptSlug = Array.isArray(params.promptId) ? params.promptId[0] : (params.promptId as string) || '';
+  const slug = Array.isArray(params?.slug)
+    ? params.slug[0]
+    : (params?.slug as string) || "";
+  const promptSlug = Array.isArray(params?.promptId)
+    ? params.promptId[0]
+    : (params?.promptId as string) || "";
+  const effectiveSlug = slug || "educational-online-courses";
 
-  const [currentPromptData, setCurrentPromptData] = useState<any>(null);
+  const [currentPromptData, setCurrentPromptData] = useState<PromptConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [isCertificateOpen, setIsCertificateOpen] = useState(false);
   const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
+  const [stars, setStars] = useState<number>(6);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const historyRef = useRef<ImageData[]>([]);
+
   const [isDrawing, setIsDrawing] = useState(false);
-  const [brushColor, setBrushColor] = useState('#000000'); // Default to black
-  const [brushSize, setBrushSize] = useState(5); // Default brush size
+  const [brushColor, setBrushColor] = useState("#F43F5E");
+  const [brushSize, setBrushSize] = useState(9);
+  const [isEraser, setIsEraser] = useState(false);
   const [isTracingMode, setIsTracingMode] = useState(false);
-  const [activeTemplate, setActiveTemplate] = useState('A');
+  const [activeTemplate, setActiveTemplate] = useState("A");
+  const [canUndo, setCanUndo] = useState(false);
 
-  const drawTracingTemplate = (char: string) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.font = 'bold 220px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 5;
-    ctx.setLineDash([14, 12]);
-    ctx.strokeText(char, canvas.width / 2, canvas.height / 2 + 10);
-    ctx.restore();
-  };
+  useEffect(() => {
+    setStars(getEarnedStars(effectiveSlug));
+    const handleStarUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ stars?: number }>;
+      if (customEvent.detail?.stars !== undefined) {
+        setStars(customEvent.detail.stars);
+      }
+    };
+    window.addEventListener("stars-updated", handleStarUpdate);
+    return () => window.removeEventListener("stars-updated", handleStarUpdate);
+  }, [effectiveSlug]);
 
-  // Fetch prompt data based on promptSlug
+  // Draw crisp dotted vector guides directly on the canvas (zero external image failures)
+  const renderGuideLayer = useCallback(
+    (mode: "trace" | "sun" | "rainbow" | "none", templateChar = "A") => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Fill solid white background so exported PNGs never have transparent black backgrounds
+      ctx.save();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (mode === "trace") {
+        ctx.font = "bold 250px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 6;
+        ctx.setLineDash([14, 12]);
+        ctx.strokeText(templateChar, canvas.width / 2, canvas.height / 2 + 12);
+      } else if (mode === "sun") {
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const radius = 95;
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([12, 10]);
+
+        // Center circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Sun rays
+        for (let i = 0; i < 12; i++) {
+          const angle = (i * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(angle) * (radius + 20), cy + Math.sin(angle) * (radius + 20));
+          ctx.lineTo(cx + Math.cos(angle) * (radius + 65), cy + Math.sin(angle) * (radius + 65));
+          ctx.stroke();
+        }
+
+        // Smile arc
+        ctx.beginPath();
+        ctx.arc(cx, cy + 10, 42, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      } else if (mode === "rainbow") {
+        const cx = canvas.width / 2;
+        const cy = canvas.height - 65;
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([12, 10]);
+
+        [240, 200, 160, 120].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI, 0);
+          ctx.stroke();
+        });
+      }
+
+      ctx.restore();
+      historyRef.current = [];
+      setCanUndo(false);
+    },
+    []
+  );
+
+  // Fetch prompt metadata
   useEffect(() => {
     const fetchPrompt = async () => {
       setIsLoading(true);
-      setError(null);
-      setCurrentPromptData(null);
 
-      // 1. Check sample data first
-      if (sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]) {
-        setCurrentPromptData(sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]);
+      if (sampleDrawingPromptsData[promptSlug]) {
+        const sample = sampleDrawingPromptsData[promptSlug];
+        setCurrentPromptData(sample);
         setIsLoading(false);
         return;
       }
 
-      // 2. Fetch from activities API
       try {
-        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=drawing`);
+        const response = await fetch(
+          `/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=drawing`
+        );
         if (response.ok) {
           const resData = await response.json();
           const liveActivities = resData?.data?.activities || [];
-          const found = liveActivities.find((a: any) => a.id === promptSlug || a.content?.slug === promptSlug);
+          const found = liveActivities.find(
+            (a: Record<string, unknown>) =>
+              a.id === promptSlug ||
+              (a.content as { slug?: string } | undefined)?.slug === promptSlug
+          );
           if (found) {
             setCurrentPromptData({
-              title: found.title,
-              icon: found.activityType?.icon || '🎨',
-              guidance: found.instructions || found.description || "Let's draw and create!",
-              audio: found.mediaAsset?.url || null,
-              backgroundGradient: 'from-blue-200 to-cyan-300',
-              promptImage: null,
+              id: String(found.id),
+              title: String(found.title || "Creative Drawing"),
+              emoji:
+                (found.activityType as { icon?: string } | undefined)?.icon || "🎨",
+              guidance: String(
+                found.instructions ||
+                  found.description ||
+                  "Use bright colors to bring your imagination to life!"
+              ),
+              audio:
+                (found.mediaAsset as { url?: string } | undefined)?.url || null,
+              defaultGuide: "none",
             });
             setIsLoading(false);
             return;
           }
         }
-      } catch (e: any) {
-        console.error("Failed to fetch drawing prompt from API:", e);
+      } catch {
+        // Fallback below
       }
 
-      // 3. Fallback to default sample prompt
-      setCurrentPromptData(sampleDrawingPromptsData['happy-sun']);
+      setCurrentPromptData(sampleDrawingPromptsData["happy-sun"]);
       setIsLoading(false);
     };
 
     fetchPrompt();
   }, [promptSlug, slug]);
 
-  // Play prompt-specific guidance audio when page loads or promptData changes
+  // Initialize canvas once prompt data loads
   useEffect(() => {
-    if (audioRef.current && currentPromptData?.audio) {
-      audioRef.current.src = currentPromptData.audio;
-      audioRef.current.play().catch(e => console.error("Error playing drawing guidance audio:", e));
+    if (!currentPromptData || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
     }
-    // Cleanup on unmount
+    renderGuideLayer(currentPromptData.defaultGuide || "none");
+  }, [currentPromptData, renderGuideLayer]);
+
+  // Optional audio guidance playback
+  useEffect(() => {
+    const audioEl = audioRef.current;
+    if (audioEl && currentPromptData?.audio) {
+      audioEl.src = currentPromptData.audio;
+      audioEl.play().catch(() => {});
+    }
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
       }
     };
   }, [currentPromptData]);
 
-  // Canvas drawing logic
-  useEffect(() => {
+  const saveSnapshot = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
-    // Set canvas dimensions dynamically based on its container or a fixed ratio
-    const resizeCanvas = () => {
-      // For responsiveness, set internal resolution and then scale with CSS
-      // Or, set canvas.width/height to match clientWidth/clientHeight of its parent
-      // For simplicity, keeping fixed internal resolution for drawing quality
-      // and letting CSS handle display size.
-      // If you want pixel-perfect responsiveness, you'd adjust width/height here
-      // and then clear/redraw content.
-    };
-
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas(); // Initial resize
-
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Optional: Load prompt image if available
-    if (currentPromptData?.promptImage) {
-      const img = new Image();
-      img.src = currentPromptData.promptImage;
-      img.onload = () => {
-        // Clear canvas before drawing new image
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        // Draw image stretched to fit canvas
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      };
-      img.onerror = (e) => {
-        // console.error("Error loading prompt image:", e);
-        // Optionally display a fallback or error message on canvas
-      };
-    } else {
-      // If no prompt image, ensure canvas is clear
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-
-    return () => {
-      window.removeEventListener('resize', resizeCanvas);
-    };
-  }, [currentPromptData]); // Depend on currentPromptData to redraw if prompt changes
-
-  const getCanvasCoordinates = (event: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-
-    const rect = canvas.getBoundingClientRect();
-    let clientX, clientY;
-
-    if ('touches' in event) { // Handle touch events
-      clientX = event.touches[0].clientX;
-      clientY = event.touches[0].clientY;
-    } else { // Handle mouse events
-      clientX = event.clientX;
-      clientY = event.clientY;
-    }
-
-    // Scale coordinates from display size to internal canvas resolution
-    const x = (clientX - rect.left) * (canvas.width / rect.width);
-    const y = (clientY - rect.top) * (canvas.height / rect.height);
-    return { x, y };
+    const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    historyRef.current = [...historyRef.current.slice(-14), snapshot];
+    setCanUndo(true);
   };
 
-  const startDrawing = (event: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    event.preventDefault(); // Prevent scrolling on touch devices
-    const { x, y } = getCanvasCoordinates(event);
+  const handleUndo = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    if (!canvas || historyRef.current.length === 0) return;
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const previousState = historyRef.current.pop();
+    if (previousState) {
+      ctx.putImageData(previousState, 0, 0);
+    }
+    setCanUndo(historyRef.current.length > 0);
+  };
+
+  const getCanvasCoordinates = (
+    event: React.PointerEvent<HTMLCanvasElement>
+  ) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * (canvas.width / rect.width),
+      y: (event.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  };
+
+  const startDrawing = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    saveSnapshot();
+
+    const { x, y } = getCanvasCoordinates(event);
     setIsDrawing(true);
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.strokeStyle = brushColor;
-    ctx.lineWidth = brushSize;
+    ctx.strokeStyle = isEraser ? "#FFFFFF" : brushColor;
+    ctx.lineWidth = isEraser ? Math.max(brushSize * 2, 20) : brushSize;
   };
 
-  const draw = (event: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  const draw = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
-    event.preventDefault(); // Prevent scrolling on touch devices
-    const { x, y } = getCanvasCoordinates(event);
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const { x, y } = getCanvasCoordinates(event);
     ctx.lineTo(x, y);
     ctx.stroke();
   };
 
-  const stopDrawing = () => {
+  const stopDrawing = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    event.currentTarget.releasePointerCapture(event.pointerId);
     setIsDrawing(false);
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.closePath();
+    const ctx = canvas?.getContext("2d");
+    ctx?.closePath();
   };
 
   const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (isTracingMode) {
-      drawTracingTemplate(activeTemplate);
-    } else if (currentPromptData?.promptImage) {
-      const img = new Image();
-      img.src = currentPromptData.promptImage;
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      };
+      renderGuideLayer("trace", activeTemplate);
+    } else {
+      renderGuideLayer(currentPromptData?.defaultGuide || "none");
     }
   };
 
   const handleSelectTracingTemplate = (tpl: string) => {
     setActiveTemplate(tpl);
     setIsTracingMode(true);
-    drawTracingTemplate(tpl);
+    setIsEraser(false);
+    renderGuideLayer("trace", tpl);
   };
 
   const toggleTracingMode = (enable: boolean) => {
     setIsTracingMode(enable);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setIsEraser(false);
     if (enable) {
-      drawTracingTemplate(activeTemplate);
-    } else if (currentPromptData?.promptImage) {
-      const img = new Image();
-      img.src = currentPromptData.promptImage;
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      };
+      renderGuideLayer("trace", activeTemplate);
+    } else {
+      renderGuideLayer(currentPromptData?.defaultGuide || "none");
     }
   };
 
-    const handleOpenCertificate = () => {
+  const handleOpenCertificate = () => {
     const canvas = canvasRef.current;
-    const image = canvas ? canvas.toDataURL('image/png') : undefined;
+    const image = canvas ? canvas.toDataURL("image/png") : undefined;
     setCertificateData({
-      studentName: 'Young Star Artist',
-      activityTitle: currentPromptData?.title || 'Drawing & Art Quest',
-      category: 'Drawing & Art',
+      studentName: "Young Star Artist",
+      activityTitle: currentPromptData?.title || "Drawing & Art Quest",
+      category: "Drawing & Art",
       starsEarned: 5,
       artworkDataUrl: image,
     });
@@ -317,29 +406,30 @@ export default function DrawingCanvasPage() {
   const downloadDrawing = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const image = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
+    const image = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
     link.href = image;
-    link.download = `${currentPromptData?.title.replace(/[^a-zA-Z0-9]/g, '_') || 'my_drawing'}.png`;
+    link.download = `${
+      currentPromptData?.title.replace(/[^a-zA-Z0-9]/g, "_") || "my_drawing"
+    }.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
-    // Award 2 Stars for completing or saving artwork
-    addEarnedStars(slug, 2);
+    addEarnedStars(effectiveSlug, 2);
 
-    setSaveStatus('saving');
+    setSaveStatus("saving");
     try {
-      await fetch('/api/admin/activity-attempts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      await fetch("/api/admin/activity-attempts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          companySlug: slug,
-          activityId: currentPromptData.id || promptSlug,
+          companySlug: effectiveSlug,
+          activityId: currentPromptData?.id || promptSlug,
           isCompleted: true,
           data: {
             drawingSaved: true,
-            promptTitle: currentPromptData.title,
+            promptTitle: currentPromptData?.title,
             tracingMode: isTracingMode,
             template: activeTemplate,
             canvasSnapshot: image,
@@ -348,83 +438,127 @@ export default function DrawingCanvasPage() {
           },
         }),
       });
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 3000);
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 3000);
     } catch {
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 3000);
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 3000);
     }
   };
 
   if (isLoading || !currentPromptData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-200 to-red-300 text-white text-3xl font-bold">
-        {isLoading ? "Loading drawing prompt..." : "Oops! Drawing prompt not found... heading back!"}
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto animate-pulse">
+            <HiPaintBrush className="w-7 h-7" />
+          </div>
+          <p className="text-base font-black text-slate-800">
+            Setting up your art easel...
+          </p>
+        </div>
       </div>
     );
   }
 
-  const colors = ['#000000', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FFA500', '#800080', '#FFC0CB', '#A52A2A', '#FFFFFF'];
-
   return (
-    <div className={`min-h-screen bg-gradient-to-br ${currentPromptData.backgroundGradient} p-6 flex flex-col items-center justify-center relative overflow-hidden`}>
-      {/* Background Shapes */}
-      <div className="absolute top-1/4 left-1/4 w-40 h-40 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-500"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-52 h-52 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-1500"></div>
+    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-5 sm:px-8 sm:py-6 flex flex-col justify-between">
+      <div className="max-w-5xl mx-auto w-full space-y-5">
+        {/* Top Studio Header Bar */}
+        <nav className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href={slug ? `/admin/${slug}/play/drawing` : "/play/drawing"}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+          >
+            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <span>All Drawing Ideas</span>
+          </Link>
 
-      {/* Back to Drawing Selection Button */}
-      <Link href={slug ? `/admin/${slug}/play/drawing` : '/play/drawing'} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to drawing ideas">
-        🎨
-      </Link>
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+              <HiStar className="w-4 h-4 text-amber-400" />
+              <span>{stars} Stars</span>
+            </div>
 
-      <h1 className="text-6xl font-extrabold text-white mb-6 drop-shadow-lg animate-fadeInDown text-center px-4 z-10">
-        {currentPromptData.title} {currentPromptData.icon}
-      </h1>
+            <button
+              type="button"
+              onClick={handleOpenCertificate}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
+            >
+              <HiAcademicCap className="w-4 h-4" />
+              <span>Print Diploma</span>
+            </button>
+          </div>
+        </nav>
 
-      <div className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 max-w-6xl w-full flex flex-col items-center justify-center min-h-[70vh] z-10">
-        <div className="flex flex-col items-center justify-center gap-3 mb-6 animate-fadeInUp">
-          <p className="text-3xl md:text-4xl font-semibold text-gray-700 text-center leading-relaxed">
-            {currentPromptData.guidance}
-          </p>
-          <ReadAloudButton text={`${currentPromptData.title}. ${currentPromptData.guidance}`} label="Listen to Instructions" />
-        </div>
+        {/* Prompt Instruction Banner */}
+        <header className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-3xl sm:text-4xl shrink-0 select-none">
+              {currentPromptData.emoji}
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                {currentPromptData.title}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1 leading-relaxed max-w-2xl">
+                {currentPromptData.guidance}
+              </p>
+            </div>
+          </div>
 
-        {/* Mode Switcher: Free Draw vs Tracing Mode */}
-        <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-4 bg-purple-50 p-3 rounded-2xl border-2 border-purple-200">
+          <div className="shrink-0">
+            <ReadAloudButton
+              text={`${currentPromptData.title}. ${currentPromptData.guidance}`}
+              label="Read Aloud"
+            />
+          </div>
+        </header>
+
+        {/* Studio Mode Switcher & Tracing Shelf */}
+        <div className="bg-white rounded-3xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => toggleTracingMode(false)}
-              className={`px-4 py-2 rounded-xl font-bold text-lg transition-all ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                 !isTracingMode
-                  ? 'bg-purple-600 text-white shadow-md'
-                  : 'bg-white text-purple-700 hover:bg-purple-100'
+                  ? "bg-[#5B46E8] text-white shadow-sm"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
               }`}
             >
-              🎨 Free Drawing
+              <HiPaintBrush className="w-4 h-4" />
+              <span>Free Canvas</span>
             </button>
+
             <button
+              type="button"
               onClick={() => toggleTracingMode(true)}
-              className={`px-4 py-2 rounded-xl font-bold text-lg transition-all ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                 isTracingMode
-                  ? 'bg-purple-600 text-white shadow-md'
-                  : 'bg-white text-purple-700 hover:bg-purple-100'
+                  ? "bg-[#5B46E8] text-white shadow-sm"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
               }`}
             >
-              ✏️ Letter & Shape Tracing
+              <HiPencil className="w-4 h-4" />
+              <span>Letter &amp; Shape Tracing</span>
             </button>
           </div>
 
           {isTracingMode && (
-            <div className="flex flex-wrap items-center gap-1.5 animate-fadeIn">
-              <span className="text-sm font-bold text-purple-800 mr-1">Choose Trace:</span>
-              {['A', 'B', 'C', 'L', 'M', 'S', '1', '2', '3', '⭐', '❤️', '🔺'].map((tpl) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-400 mr-1">
+                Trace Guide:
+              </span>
+              {TRACING_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl}
+                  type="button"
                   onClick={() => handleSelectTracingTemplate(tpl)}
-                  className={`w-9 h-9 rounded-lg font-black text-base flex items-center justify-center transition-all ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl font-black text-sm flex items-center justify-center transition cursor-pointer ${
                     activeTemplate === tpl
-                      ? 'bg-amber-400 text-amber-950 scale-110 shadow ring-2 ring-amber-500'
-                      : 'bg-white text-purple-900 hover:bg-amber-100 border border-purple-200'
+                      ? "bg-amber-400 text-amber-950 shadow-xs scale-105"
+                      : "bg-[#F8F9FA] text-slate-700 hover:bg-amber-100 border border-slate-200"
                   }`}
                 >
                   {tpl}
@@ -434,80 +568,135 @@ export default function DrawingCanvasPage() {
           )}
         </div>
 
-        {/* Drawing Canvas */}
-        <div className="relative w-full aspect-video bg-gray-100 rounded-lg overflow-hidden border-4 border-dashed border-gray-300 shadow-inner flex items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            width={800} // Set a fixed internal resolution for better quality
-            height={450}
-            onMouseDown={startDrawing}
-            onMouseMove={draw}
-            onMouseUp={stopDrawing}
-            onMouseOut={stopDrawing} // Stop drawing if mouse leaves canvas
-            onTouchStart={startDrawing}
-            onTouchMove={draw}
-            onTouchEnd={stopDrawing}
-            className="w-full h-full cursor-crosshair bg-white touch-none" // Actual display size controlled by Tailwind
-          ></canvas>
-        </div>
-
-        {/* Drawing Tools */}
-        <div className="mt-6 w-full flex flex-wrap justify-center items-center gap-4 p-4 bg-blue-50 rounded-2xl shadow-inner">
-          {/* Color Palette */}
-          <div className="flex flex-wrap gap-2 mr-4">
-            {colors.map((color) => (
-              <button
-                key={color}
-                onClick={() => setBrushColor(color)}
-                className={`w-10 h-10 rounded-full border-2 border-gray-300 transform hover:scale-110 transition-transform ${brushColor === color ? 'ring-4 ring-blue-500 ring-offset-2' : ''}`}
-                style={{ backgroundColor: color }}
-                aria-label={`Select ${color} color`}
-              ></button>
-            ))}
-          </div>
-
-          {/* Brush Size Slider */}
-          <div className="flex items-center gap-2">
-            <span className="text-2xl text-gray-700">Brush Size:</span>
-            <input
-              type="range"
-              min="1"
-              max="20"
-              value={brushSize}
-              onChange={(e) => setBrushSize(parseInt(e.target.value))}
-              className="w-32 h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer range-lg"
+        {/* Main Art Easel Canvas */}
+        <div className="bg-white rounded-3xl p-3 sm:p-4 border border-slate-200/90 border-b-4 border-b-slate-200 shadow-sm">
+          <div className="relative w-full aspect-[16/9] max-h-[520px] bg-white rounded-2xl overflow-hidden border-2 border-slate-200/80">
+            <canvas
+              ref={canvasRef}
+              width={960}
+              height={540}
+              onPointerDown={startDrawing}
+              onPointerMove={draw}
+              onPointerUp={stopDrawing}
+              onPointerCancel={stopDrawing}
+              className="w-full h-full cursor-crosshair bg-white touch-none block"
             />
-            <span className="text-2xl text-gray-700">{brushSize}</span>
           </div>
 
-          {/* Action Buttons */}
-          <button
-            onClick={clearCanvas}
-            className="px-6 py-3 bg-red-500 text-white rounded-full shadow-lg hover:bg-red-600 transition-colors text-3xl font-bold transform active:scale-95 flex items-center gap-2"
-          >
-            <span className="text-4xl">🗑️</span> Erase All
-          </button>
-          <button
-            onClick={downloadDrawing}
-            disabled={saveStatus === 'saving'}
-            className="px-6 py-3 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-3xl font-bold transform active:scale-95 flex items-center gap-2"
-          >
-            <span className="text-4xl">{saveStatus === 'saved' ? '⭐' : '💾'}</span>
-            <span>{saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved!' : 'Save Art'}</span>
-          </button>
-          <button
-            onClick={handleOpenCertificate}
-            className="px-6 py-3 bg-amber-500 text-white rounded-full shadow-lg hover:bg-amber-600 transition-colors text-2xl md:text-3xl font-bold transform active:scale-95 flex items-center gap-2"
-          >
-            <span className="text-4xl">📜</span>
-            <span>Print Diploma & Art</span>
-          </button>
-        </div>
+          {/* Tactile Crayon & Action Dock */}
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            {/* Crayon Swatches + Eraser */}
+            <div className="flex flex-wrap items-center gap-2">
+              {PALETTE_COLORS.map((c) => {
+                const isSelected = !isEraser && brushColor === c.hex;
+                return (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => {
+                      setIsEraser(false);
+                      setBrushColor(c.hex);
+                    }}
+                    style={{ backgroundColor: c.hex }}
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-transform cursor-pointer shadow-2xs ${
+                      isSelected
+                        ? "scale-115 ring-2 ring-offset-2 ring-[#5B46E8]"
+                        : "hover:scale-105"
+                    }`}
+                    title={c.name}
+                    aria-label={`Select ${c.name}`}
+                  >
+                    {isSelected && <HiCheck className="w-4 h-4 text-white" />}
+                  </button>
+                );
+              })}
 
-        {/* Encouraging Message */}
-        <p className="mt-8 text-3xl font-bold text-cyan-700 animate-pop">
-          Let your creativity shine! ✨
-        </p>
+              {/* Eraser Toggle */}
+              <button
+                type="button"
+                onClick={() => setIsEraser((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-extrabold border transition cursor-pointer ml-1 ${
+                  isEraser
+                    ? "bg-rose-100 border-rose-300 text-rose-700"
+                    : "bg-[#F8F9FA] border-slate-200 text-slate-600 hover:bg-slate-100"
+                }`}
+                title="Eraser"
+              >
+                <HiBackspace className="w-4 h-4" />
+                <span>Eraser</span>
+              </button>
+            </div>
+
+            {/* Visual Brush Size Picker */}
+            <div className="flex items-center gap-1.5 bg-[#F8F9FA] p-1.5 rounded-2xl border border-slate-200/80">
+              {BRUSH_SIZES.map((b) => {
+                const active = brushSize === b.size;
+                return (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => setBrushSize(b.size)}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                      active
+                        ? "bg-white text-[#5B46E8] shadow-xs border border-slate-200"
+                        : "text-slate-500 hover:bg-white/60"
+                    }`}
+                    title={`${b.label} brush`}
+                    aria-label={`${b.label} brush`}
+                  >
+                    <span
+                      className={`${b.dotClass} rounded-full ${
+                        active ? "bg-[#5B46E8]" : "bg-slate-500"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Studio Actions: Undo, Clear, Save Art */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-50 disabled:opacity-45 text-slate-700 border border-slate-200 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer disabled:cursor-not-allowed"
+                title="Undo last stroke"
+              >
+                <HiArrowUturnLeft className="w-4 h-4" />
+                <span>Undo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={clearCanvas}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer"
+              >
+                <HiTrash className="w-4 h-4" />
+                <span>Clear</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={downloadDrawing}
+                disabled={saveStatus === "saving"}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white border-b-4 border-b-emerald-700 text-xs sm:text-sm font-black shadow-sm transition active:translate-y-0.5 cursor-pointer"
+              >
+                {saveStatus === "saved" ? (
+                  <>
+                    <HiSparkles className="w-4 h-4" />
+                    <span>Saved (+2 Stars)</span>
+                  </>
+                ) : (
+                  <>
+                    <HiArrowDownTray className="w-4 h-4" />
+                    <span>{saveStatus === "saving" ? "Saving..." : "Save Artwork"}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {certificateData && (
@@ -517,46 +706,14 @@ export default function DrawingCanvasPage() {
           data={certificateData}
         />
       )}
-      {/* Hidden Audio Player */}
-      <audio ref={audioRef} className="hidden"></audio>
 
-      {/* Custom Tailwind CSS animations */}
-      <style jsx>{`
-        @keyframes blob-slow {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          25% { transform: translate(20px, -30px) scale(1.1); }
-          50% { transform: translate(0, 20px) scale(0.9); }
-          75% { transform: translate(-20px, -10px) scale(1.05); }
-        }
-        .animate-blob-slow {
-          animation: blob-slow 10s infinite ease-in-out;
-        }
+      <audio ref={audioRef} className="hidden" />
 
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateY(-20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeInDown {
-          animation: fadeInDown 0.6s ease-out forwards;
-        }
-
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeInUp {
-          animation: fadeInUp 0.6s ease-out forwards;
-        }
-
-        @keyframes pop {
-          0% { transform: scale(0.8); opacity: 0; }
-          70% { transform: scale(1.1); opacity: 1; }
-          100% { transform: scale(1); }
-        }
-        .animate-pop {
-          animation: pop 0.5s ease-out;
-        }
-      `}</style>
+      <footer className="max-w-5xl mx-auto w-full mt-6 pt-2 text-center">
+        <p className="text-xs font-semibold text-slate-400">
+          Tap Save Artwork when you finish to earn golden stars and download your picture
+        </p>
+      </footer>
     </div>
   );
 }
