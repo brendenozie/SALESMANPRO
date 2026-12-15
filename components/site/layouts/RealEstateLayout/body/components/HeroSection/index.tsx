@@ -250,11 +250,10 @@ export default function HeroSection({
                 e.stopPropagation();
                 setCurrent(idx);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-colors ${
-                current === idx
+              className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-colors ${current === idx
                   ? "bg-emerald-500 text-zinc-950"
                   : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-              }`}
+                }`}
             >
               #{idx + 1}
             </button>
@@ -304,7 +303,7 @@ export default function HeroSection({
       {/* Main Content Stage */}
       <div className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 md:pt-36 pb-8 my-auto flex flex-col items-center text-center gap-6 sm:gap-7 lg:gap-8">
         {/* Verified Eyebrow Pill */}
-        <motion.div
+        {/* <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
@@ -312,7 +311,7 @@ export default function HeroSection({
         >
           <ShieldCheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>{activeSlide.badgeText || "Verified Title Deeds & Direct Owner Viewings"}</span>
-        </motion.div>
+        </motion.div> */}
 
         {/* Headline & Subline */}
         <div className="space-y-3.5 sm:space-y-4 max-w-4xl mx-auto">
@@ -398,11 +397,10 @@ export default function HeroSection({
                     setSelectedCategory(null);
                     setSelectedSubcategory(null);
                   }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                    !selectedCategory
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${!selectedCategory
                       ? "bg-emerald-500 text-zinc-950 font-bold shadow-xs"
                       : "text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
-                  }`}
+                    }`}
                 >
                   All Properties
                 </button>
@@ -416,11 +414,10 @@ export default function HeroSection({
                         setSelectedCategory(cat);
                         setSelectedSubcategory(null);
                       }}
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                        active
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${active
                           ? "bg-emerald-500 text-zinc-950 font-bold shadow-xs"
                           : "text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
-                      }`}
+                        }`}
                     >
                       {cat.displayName}
                     </button>
@@ -448,9 +445,8 @@ export default function HeroSection({
           >
             {/* 1. Location Field */}
             <div
-              className={`sm:col-span-2 lg:col-span-3 relative ${
-                isLocationDropdownOpen ? "z-50" : "z-20"
-              }`}
+              className={`sm:col-span-2 lg:col-span-3 relative ${isLocationDropdownOpen ? "z-50" : "z-20"
+                }`}
               ref={locationRef}
             >
               <div className="relative flex items-center h-12 lg:h-14 bg-zinc-100/90 dark:bg-white/[0.06] hover:bg-zinc-100 dark:hover:bg-white/[0.10] focus-within:bg-white dark:focus-within:bg-zinc-950 rounded-xl lg:rounded-full border border-zinc-200/80 dark:border-white/10 focus-within:border-emerald-500 dark:focus-within:border-emerald-400 transition-colors">
@@ -520,9 +516,8 @@ export default function HeroSection({
 
             {/* 2. Category Selector */}
             <div
-              className={`sm:col-span-1 lg:col-span-2 relative ${
-                isCategoryDropdownOpen ? "z-50" : "z-10"
-              }`}
+              className={`sm:col-span-1 lg:col-span-2 relative ${isCategoryDropdownOpen ? "z-50" : "z-10"
+                }`}
               ref={categoryRef}
             >
               <button
@@ -547,9 +542,8 @@ export default function HeroSection({
                   </span>
                 </span>
                 <ChevronDownIcon
-                  className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                    isCategoryDropdownOpen ? "rotate-180" : ""
-                  }`}
+                  className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${isCategoryDropdownOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
@@ -594,9 +588,8 @@ export default function HeroSection({
 
             {/* 3. Subcategory / Property Type Selector */}
             <div
-              className={`sm:col-span-1 lg:col-span-2 relative ${
-                isSubcategoryDropdownOpen ? "z-50" : "z-10"
-              }`}
+              className={`sm:col-span-1 lg:col-span-2 relative ${isSubcategoryDropdownOpen ? "z-50" : "z-10"
+                }`}
               ref={subcategoryRef}
             >
               <button
@@ -608,11 +601,10 @@ export default function HeroSection({
                   closeAllDropdowns();
                   setIsSubcategoryDropdownOpen(next);
                 }}
-                className={`w-full h-12 lg:h-14 bg-zinc-100/90 dark:bg-white/[0.06] rounded-xl lg:rounded-full border border-zinc-200/80 dark:border-white/10 px-4 flex items-center justify-between gap-2 text-sm transition-colors outline-none ${
-                  !selectedCategory || filteredSubcategories.length === 0
+                className={`w-full h-12 lg:h-14 bg-zinc-100/90 dark:bg-white/[0.06] rounded-xl lg:rounded-full border border-zinc-200/80 dark:border-white/10 px-4 flex items-center justify-between gap-2 text-sm transition-colors outline-none ${!selectedCategory || filteredSubcategories.length === 0
                     ? "opacity-50 cursor-not-allowed"
                     : "hover:bg-zinc-100 dark:hover:bg-white/[0.10] focus:border-emerald-500 dark:focus:border-emerald-400 cursor-pointer"
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0 text-left">
                   <HomeModernIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -626,9 +618,8 @@ export default function HeroSection({
                   </span>
                 </span>
                 <ChevronDownIcon
-                  className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                    isSubcategoryDropdownOpen ? "rotate-180" : ""
-                  }`}
+                  className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${isSubcategoryDropdownOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
@@ -662,9 +653,8 @@ export default function HeroSection({
             {/* 4. Budget Range with Quick Presets Popover */}
             <div
               ref={budgetRef}
-              className={`sm:col-span-2 lg:col-span-3 relative ${
-                isBudgetDropdownOpen ? "z-50" : "z-10"
-              }`}
+              className={`sm:col-span-2 lg:col-span-3 relative ${isBudgetDropdownOpen ? "z-50" : "z-10"
+                }`}
             >
               <div
                 onFocus={() => {
@@ -733,11 +723,10 @@ export default function HeroSection({
                               setMaxPrice(preset.max);
                               setIsBudgetDropdownOpen(false);
                             }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                              isSelected
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${isSelected
                                 ? "bg-emerald-500 text-zinc-950 font-bold"
                                 : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-emerald-500/20"
-                            }`}
+                              }`}
                           >
                             {preset.label}
                           </button>
@@ -823,11 +812,10 @@ export default function HeroSection({
                       aria-selected={isActive}
                       aria-label={`Show slide ${idx + 1}`}
                       onClick={() => setCurrent(idx)}
-                      className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${
-                        isActive
+                      className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${isActive
                           ? "w-12 bg-zinc-300 dark:bg-white/25"
                           : "w-3 bg-zinc-300/80 dark:bg-white/30 hover:bg-zinc-400 dark:hover:bg-white/60"
-                      }`}
+                        }`}
                     >
                       {isActive && !isEditorMode && !isPaused && (
                         <motion.span
