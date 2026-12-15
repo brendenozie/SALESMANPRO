@@ -9,7 +9,6 @@ import {
   XMarkIcon,
   PhoneIcon,
   EnvelopeIcon,
-  GlobeAltIcon,
   ArrowRightOnRectangleIcon,
   UserCircleIcon,
   HomeModernIcon,
@@ -20,6 +19,9 @@ import {
   ChatBubbleLeftRightIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
+  SunIcon,
+  MoonIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/contexts/EditableContentContext";
@@ -69,25 +71,51 @@ export default function Header() {
 
   const primaryColor = themeSettings?.primaryColor || "#10B981";
   const { data: session } = useSession();
-  const user = session?.user as { role?: string; name?: string } | undefined;
+  const user = session?.user as { role?: string; name?: string; email?: string } | undefined;
 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const isHomePage = pathname === "/";
   const isHeroOverlay = isHomePage && !scrolled;
 
+  // Initialize & synchronize Light/Dark mode
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    setMounted(true);
+    const savedTheme = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const shouldBeDark = savedTheme ? savedTheme === "dark" : prefersDark;
+    setIsDark(shouldBeDark);
+    document.documentElement.classList.toggle("dark", shouldBeDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    document.documentElement.classList.toggle("dark", nextDark);
+    localStorage.setItem("theme", nextDark ? "dark" : "light");
+  };
+
+  // Scroll listener
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Lock body scroll & handle Escape key when mobile drawer is open
   useEffect(() => {
     document.body.style.overflow = mobileMenu ? "hidden" : "";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && mobileMenu) setMobileMenu(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [mobileMenu]);
 
@@ -135,18 +163,21 @@ export default function Header() {
 
   return (
     <header
-      className={`${isHomePage ? "fixed" : "sticky"
-        } top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${isHeroOverlay
-          ? "bg-white/88 dark:bg-gray-950/75 backdrop-blur-xl border-b border-gray-200/80 dark:border-white/10 text-gray-900 dark:text-white"
-          : "bg-white/95 dark:bg-gray-950/95 backdrop-blur-2xl border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white shadow-sm dark:shadow-black/30"
-        }`}
+      className={`${
+        isHomePage ? "fixed" : "sticky"
+      } top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${
+        isHeroOverlay
+          ? "bg-white/80 dark:bg-zinc-950/75 backdrop-blur-xl border-b border-zinc-200/70 dark:border-white/10 text-zinc-900 dark:text-white"
+          : "bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl border-b border-zinc-200 dark:border-zinc-800/90 text-zinc-900 dark:text-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.35)]"
+      }`}
     >
       {/* Top Utility Strip (Collapses smoothly on scroll) */}
       <div
-        className={`hidden md:block overflow-hidden transition-all duration-300 border-b ${scrolled
+        className={`hidden md:block overflow-hidden transition-all duration-300 border-b ${
+          scrolled
             ? "max-h-0 opacity-0 border-transparent"
-            : "max-h-10 opacity-100 border-gray-200/75 dark:border-white/10 bg-gray-50/90 dark:bg-gray-950/85 text-gray-600 dark:text-gray-300"
-          }`}
+            : "max-h-10 opacity-100 border-zinc-200/70 dark:border-white/10 bg-zinc-50/90 dark:bg-zinc-900/70 text-zinc-600 dark:text-zinc-300"
+        }`}
       >
         <div className="max-w-7xl mx-auto px-6 h-9 flex items-center justify-between text-xs">
           <div className="flex items-center gap-6">
@@ -173,14 +204,14 @@ export default function Header() {
           <div className="flex items-center gap-4">
             <Link
               href="/realestate/contact"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors"
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
             >
               <CalendarDaysIcon className="w-3.5 h-3.5" />
               <span>Book a Private Viewing</span>
             </Link>
 
             {socialLinks && socialLinks.length > 0 && (
-              <div className="flex items-center gap-1 pl-4 border-l border-gray-200 dark:border-white/10">
+              <div className="flex items-center gap-2 pl-4 border-l border-zinc-200 dark:border-white/10">
                 {socialLinks.map((link: { channel: string; url: string }) => (
                   <Link
                     key={link.channel}
@@ -188,9 +219,9 @@ export default function Header() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={link.channel}
-                    className="p-1.5 rounded-full text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-gray-200/70 dark:hover:bg-white/10 transition-colors"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize text-zinc-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-zinc-200/60 dark:hover:bg-white/10 transition-colors"
                   >
-                    <GlobeAltIcon className="w-3.5 h-3.5" />
+                    {link.channel}
                   </Link>
                 ))}
               </div>
@@ -200,7 +231,7 @@ export default function Header() {
       </div>
 
       {/* Main Navigation Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-20 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-[76px] flex items-center justify-between gap-3">
         {/* Brand Logo */}
         <motion.div
           initial={{ opacity: 0, x: -10 }}
@@ -229,7 +260,11 @@ export default function Header() {
                 inline
               >
                 {(val) => (
-                  <span className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-gray-900 dark:text-white transition-colors">
+                  <span className="flex items-center gap-2 text-lg sm:text-xl md:text-2xl font-black tracking-tight text-zinc-900 dark:text-white transition-colors">
+                    <span
+                      style={{ backgroundColor: primaryColor }}
+                      className="w-2.5 h-2.5 rounded-full inline-block"
+                    />
                     {val}
                   </span>
                 )}
@@ -238,9 +273,9 @@ export default function Header() {
           </Link>
         </motion.div>
 
-        {/* Desktop Pill Navigation */}
+        {/* Desktop Pill Navigation with Animated Active Pill */}
         <nav
-          className="hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-gray-100/90 dark:bg-white/[0.07] border border-gray-200/80 dark:border-white/12 transition-all duration-300"
+          className="hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-zinc-100/90 dark:bg-white/[0.06] border border-zinc-200/80 dark:border-white/10 transition-all duration-300"
           aria-label="Main Navigation"
         >
           {navItems.map((item, idx) => {
@@ -258,12 +293,21 @@ export default function Header() {
                 {(val) => (
                   <Link
                     href={item.path}
-                    className={`relative px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide transition-all duration-200 ${active
-                        ? "bg-white dark:bg-emerald-500 text-emerald-700 dark:text-gray-950 font-bold shadow-xs"
-                        : "text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10"
-                      }`}
+                    className={`relative px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide transition-colors duration-200 ${
+                      active
+                        ? "text-zinc-950 dark:text-zinc-950 font-bold"
+                        : "text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
+                    }`}
                   >
-                    {val}
+                    {active && (
+                      <motion.span
+                        layoutId="header-active-pill"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        style={{ backgroundColor: primaryColor }}
+                        className="absolute inset-0 rounded-full shadow-sm -z-10"
+                      />
+                    )}
+                    <span className="relative z-10">{val}</span>
                   </Link>
                 )}
               </EditableElement>
@@ -273,30 +317,50 @@ export default function Header() {
 
         {/* Right Actions Cluster */}
         <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Quick Call Button on Mobile */}
           {contactPhone && (
             <a
               href={`tel:${contactPhone}`}
               aria-label="Call agency"
-              className="sm:hidden p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-white/15 hover:border-emerald-500 transition-colors"
+              className="sm:hidden p-2.5 rounded-full bg-zinc-100 dark:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-zinc-200 dark:border-white/15 hover:border-emerald-500 transition-colors"
             >
               <PhoneIcon className="w-5 h-5" />
             </a>
           )}
 
+          {/* Search Modal Trigger */}
           <StoreHeaderSearch
             variant="button"
-            buttonClassName="p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/15 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+            buttonClassName="p-2.5 rounded-full bg-zinc-100 dark:bg-white/10 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-white/15 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
             iconClassName="w-5 h-5"
             placeholder="Search listings, neighborhoods..."
           />
 
+          {/* Light / Dark Mode Switcher */}
+          {mounted && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="p-2.5 rounded-full bg-zinc-100 dark:bg-white/10 text-zinc-700 dark:text-amber-300 border border-zinc-200 dark:border-white/15 hover:border-emerald-500 transition-all cursor-pointer active:scale-95"
+            >
+              {isDark ? (
+                <SunIcon className="w-5 h-5" />
+              ) : (
+                <MoonIcon className="w-5 h-5" />
+              )}
+            </button>
+          )}
+
+          {/* Desktop Auth / Profile Actions */}
           <div className="hidden sm:flex items-center gap-2">
             {user ? (
               <>
                 <button
                   type="button"
                   onClick={handleUserAction}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 hover:bg-gray-200 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-zinc-100 dark:bg-white/10 text-zinc-900 dark:text-white border border-zinc-200 dark:border-white/15 hover:bg-zinc-200/80 dark:hover:bg-white/15 transition-colors cursor-pointer"
                 >
                   <UserCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span className="max-w-[120px] truncate">{user.name || "Profile"}</span>
@@ -304,10 +368,11 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                  aria-label="Logout"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                 >
                   <ArrowRightOnRectangleIcon className="w-4 h-4" />
-                  <span>Logout</span>
+                  <span className="hidden xl:inline">Logout</span>
                 </button>
               </>
             ) : (
@@ -315,7 +380,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
-                  className="px-4 py-2 rounded-full text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-full text-sm font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -323,7 +388,7 @@ export default function Header() {
                   type="button"
                   onClick={handleGoogleSignUp}
                   style={{ backgroundColor: primaryColor }}
-                  className="px-5 py-2 rounded-full text-sm font-extrabold text-gray-950 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
+                  className="px-5 py-2 rounded-full text-sm font-extrabold text-zinc-950 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -331,12 +396,13 @@ export default function Header() {
             )}
           </div>
 
+          {/* Mobile Drawer Trigger */}
           <button
             type="button"
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenu}
             onClick={() => setMobileMenu((prev) => !prev)}
-            className="lg:hidden p-2.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-white/15 hover:border-emerald-500 transition-colors cursor-pointer"
+            className="lg:hidden p-2.5 rounded-full bg-zinc-100 dark:bg-white/10 text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-white/15 hover:border-emerald-500 transition-colors cursor-pointer"
           >
             {mobileMenu ? (
               <XMarkIcon className="w-5 h-5" />
@@ -356,7 +422,7 @@ export default function Header() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenu(false)}
-              className="fixed inset-0 bg-gray-950/60 backdrop-blur-xs z-40 lg:hidden"
+              className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs z-40 lg:hidden"
             />
             <motion.aside
               initial={{ x: "100%" }}
@@ -364,23 +430,40 @@ export default function Header() {
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 32, stiffness: 340 }}
               aria-label="Mobile Navigation"
-              className="fixed inset-y-0 right-0 w-[86vw] max-w-sm bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col z-50 lg:hidden text-gray-900 dark:text-white"
+              className="fixed inset-y-0 right-0 w-[86vw] max-w-sm bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col z-50 lg:hidden text-zinc-900 dark:text-white"
             >
-              <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-gray-800">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-100 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span
+                    style={{ backgroundColor: primaryColor }}
+                    className="w-2.5 h-2.5 rounded-full"
+                  />
                   <span className="text-base font-black tracking-tight">{name}</span>
                 </div>
-                <button
-                  type="button"
-                  aria-label="Close navigation drawer"
-                  onClick={() => setMobileMenu(false)}
-                  className="p-2 rounded-full bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800"
-                >
-                  <XMarkIcon className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {mounted && (
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      aria-label="Toggle color theme"
+                      className="p-2 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-amber-300"
+                    >
+                      {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Close navigation drawer"
+                    onClick={() => setMobileMenu(false)}
+                    className="p-2 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <XMarkIcon className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
+              {/* Drawer Scrollable Body */}
               <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
                 <nav className="flex flex-col gap-1.5">
                   {navItems.map((item) => {
@@ -391,17 +474,19 @@ export default function Header() {
                         key={item.label}
                         href={item.path}
                         onClick={() => setMobileMenu(false)}
-                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${active
+                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${
+                          active
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold"
-                            : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-900"
-                          }`}
+                            : "text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                        }`}
                       >
                         <span className="flex items-center gap-3">
                           <Icon
-                            className={`w-5 h-5 ${active
+                            className={`w-5 h-5 ${
+                              active
                                 ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-gray-400 dark:text-gray-500"
-                              }`}
+                                : "text-zinc-400 dark:text-zinc-500"
+                            }`}
                           />
                           <span>{item.label}</span>
                         </span>
@@ -411,33 +496,36 @@ export default function Header() {
                   })}
                 </nav>
 
-                <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-gray-900 text-gray-900 dark:text-white border border-emerald-200/80 dark:border-gray-800 space-y-3">
+                {/* Private Consultation Card */}
+                <div className="p-4 rounded-2xl bg-emerald-50/90 dark:bg-zinc-900 text-zinc-900 dark:text-white border border-emerald-200/80 dark:border-zinc-800 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                    <CalendarDaysIcon className="w-4 h-4" />
+                    <SparklesIcon className="w-4 h-4" />
                     <span>Private Consultations</span>
                   </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                     Schedule an in-person or virtual property tour with our senior advisors.
                   </p>
                   <button
                     type="button"
                     onClick={() => handleNavigate("/realestate/contact")}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-extrabold transition-colors cursor-pointer"
+                    style={{ backgroundColor: primaryColor }}
+                    className="w-full py-2.5 px-4 rounded-xl text-zinc-950 text-xs font-extrabold hover:brightness-105 transition-all cursor-pointer"
                   >
                     Schedule a Viewing
                   </button>
                 </div>
 
+                {/* Direct Contact Desk */}
                 {(contactPhone || contactEmail) && (
                   <div className="space-y-2">
-                    <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
                       Direct Desk
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {contactPhone && (
                         <a
                           href={`tel:${contactPhone}`}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200"
+                          className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
                         >
                           <PhoneIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{contactPhone}</span>
@@ -446,7 +534,7 @@ export default function Header() {
                       {contactEmail && (
                         <a
                           href={`mailto:${contactEmail}`}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200"
+                          className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
                         >
                           <EnvelopeIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span className="truncate">{contactEmail}</span>
@@ -457,13 +545,14 @@ export default function Header() {
                 )}
               </div>
 
-              <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/70 flex flex-col gap-2.5">
+              {/* Drawer Footer */}
+              <div className="p-5 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/70 flex flex-col gap-2.5">
                 {user ? (
                   <>
                     <button
                       type="button"
                       onClick={handleUserAction}
-                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <UserCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>{user.name || "Profile"}</span>
@@ -471,7 +560,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ArrowRightOnRectangleIcon className="w-4 h-4" />
                       <span>Logout</span>
@@ -482,7 +571,7 @@ export default function Header() {
                     <button
                       type="button"
                       onClick={handleGoogleSignIn}
-                      className="py-3 px-4 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 cursor-pointer"
+                      className="py-3 px-4 rounded-xl text-sm font-semibold text-zinc-900 dark:text-white bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 cursor-pointer"
                     >
                       Sign In
                     </button>
@@ -490,7 +579,7 @@ export default function Header() {
                       type="button"
                       onClick={handleGoogleSignUp}
                       style={{ backgroundColor: primaryColor }}
-                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-gray-950 shadow-sm cursor-pointer"
+                      className="py-3 px-4 rounded-xl text-sm font-extrabold text-zinc-950 shadow-sm cursor-pointer"
                     >
                       Get Started
                     </button>
