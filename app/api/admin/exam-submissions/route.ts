@@ -48,13 +48,21 @@ function transformSubmissionResponse(submission: any) {
 async function getExamSubmissions(request: Request) {
   
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  let companyId = searchParams.get('companyId');
   const examId = searchParams.get('examId');
   const studentId = searchParams.get('studentId');
   const courseId = searchParams.get('courseId');
   const createdByEducatorId = searchParams.get('createdByEducatorId');
 
   const whereClause: any = {};
+
+  if (!companyId && examId) {
+    const exam = await prisma.exam.findUnique({
+      where: { id: examId },
+      select: { companyId: true },
+    });
+    companyId = exam?.companyId || null;
+  }
 
   if (!companyId) {
     return formatResponse(false, null, "Company ID is required to fetch exam submissions.", 400);

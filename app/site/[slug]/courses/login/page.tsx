@@ -3,13 +3,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AcademicCapIcon, ArrowRightIcon, SparklesIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { useStoreContext } from '@/contexts/StoreContext';
 
 export default function LoginPage() {
   const { storeFormData } = useStoreContext();
   const router = useRouter();
+  const params = useParams<{ slug?: string }>();
 
   // Theme Settings
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#fd2121';
@@ -51,19 +52,46 @@ export default function LoginPage() {
       } else if (result?.ok) {
         setMessage({ type: 'success', text: 'Identity verified. Entering portal...' });
 
-        let targetSlug = '';
+        let targetSlug = storeFormData?.slug || params?.slug || '';
+        let userRole = '';
         try {
           const sessionRes = await fetch('/api/auth/session');
           if (sessionRes.ok) {
             const sessionData = await sessionRes.json();
-            targetSlug = sessionData?.user?.companySlug || '';
+            targetSlug = sessionData?.user?.companySlug || targetSlug;
+            userRole = String(sessionData?.user?.role || '').toUpperCase();
           }
         } catch {
           // Safe fallback when session lookup fails
         }
 
+        const resolveRoleDestination = (role: string, slug: string): string => {
+          if (!slug) return '/dashboards';
+          switch (role) {
+            case 'STUDENT':
+            case 'JUNIOR':
+            case 'SENIOR':
+              return `/admin/${slug}/student-portal`;
+            case 'PARENT':
+              return `/admin/${slug}/parent-portal`;
+            case 'EDUCATOR':
+            case 'TEACHER':
+              return `/admin/${slug}/teachersubjectlist`;
+            case 'HEAD_TEACHER':
+            case 'PRINCIPAL':
+            case 'ADMIN':
+            case 'SUPER_ADMIN':
+            case 'OWNER':
+              return `/admin/${slug}`;
+            case 'AGENT':
+              return '/agent';
+            default:
+              return `/admin/${slug}`;
+          }
+        };
+
         setTimeout(() => {
-          const destination = targetSlug ? `/admin/${targetSlug}` : '/dashboards';
+          const destination = resolveRoleDestination(userRole, targetSlug);
           router.push(destination);
         }, 600);
       }

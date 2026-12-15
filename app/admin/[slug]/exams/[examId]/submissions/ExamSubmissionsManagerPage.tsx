@@ -322,8 +322,9 @@ export default function ExamSubmissionsManagerPage({ examDetails, initialSubmiss
     setIsLoading(true);
     setError(null);
     try {
+      const activeCompanyId = companyId || examDetails.companyId || '';
       const res = await clientFetchJson<ExamSubmissionData[]>(
-        `/api/admin/exam-submissions?examId=${encodeURIComponent(examDetails.id)}`
+        `/api/admin/exam-submissions?examId=${encodeURIComponent(examDetails.id)}&companyId=${encodeURIComponent(activeCompanyId)}`
       );
       if (res.success && Array.isArray(res.data)) {
         setSubmissions([...res.data].sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()));

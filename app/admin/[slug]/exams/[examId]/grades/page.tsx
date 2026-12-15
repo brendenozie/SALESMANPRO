@@ -1,89 +1,135 @@
 import React from "react";
 import ExamGradesClient from "./ExamGradesClient";
-import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import prisma from "@/server/db/prismadb";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 interface PageProps {
-  params: {
-    slug: string; // companyId
+  params: Promise<{
+    slug: string; // companyId or slug
     examId: string;
-  };
-  searchParams: {
+  }>;
+  searchParams: Promise<{
     courseId?: string;
     classroomId?: string;
     academicYearId?: string;
     termId?: string;
-  };
+  }>;
 }
 
+const cleanParam = (val?: string) =>
+  val && val !== "null" && val !== "undefined" ? val : undefined;
+
 export default async function ExamGradesPage({ params, searchParams }: PageProps) {
-  const { slug, examId } = params;
-  const { courseId, classroomId, academicYearId, termId } = searchParams;
+  const { slug, examId } = await params;
+  const rawSearch = await searchParams;
+  const courseId = cleanParam(rawSearch?.courseId);
+  const classroomId = cleanParam(rawSearch?.classroomId);
+  const academicYearId = cleanParam(rawSearch?.academicYearId);
+  const termId = cleanParam(rawSearch?.termId);
 
-  const cookieHeader = (await cookies()).toString();
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || '';
+  const company = await findCompanyCached(identifier, "page");
 
+  if (!company) {
+    return <div>Company not found</div>;
+  }
 
-      const session = await getAuthSession();
-    
-      // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-      const identifier = slug || session?.user?.id || '';
-    
-      // 2. Retrieve the memoized company data (no extra DB cost)
-      const company = await findCompanyCached(identifier, "page");
-    
-      if (!company) {
-        return <div>Company not found</div>;
-      }
-    
-      // Use the actual database ID for your API calls, ensuring consistency
-      const companyId = company.id;
-
-  // console.log({
-  //   companyId,
-  //   examId,
-  //   courseId,
-  //   classroomId,
-  //   academicYearId,
-  //   termId,
-  // });
-
-  let initialData: any = null;
+  const companyId = company.id;
 
   try {
-    // Fetch Eligible Students & Existing Grades
-    const gradesRes = await fetch(
-      `${apiBaseUrl}/admin/grades/eligible?examId=${examId}&courseId=${courseId || ""}&classroomId=${classroomId || ""}`,
-      {
-        cache: "no-store",
-        headers: {
-          cookie: cookieHeader,
-        },
-      }
-    );
+    const exam = isValidObjectId(examId)
+      ? await prisma.exam.findUnique({
+          where: { id: examId },
+          select: {
+            id: true,
+            title: true,
+            courseId: true,
+            classroomId: true,
+            academicYearId: true,
+            termId: true,
+          },
+        })
+      : null;
 
-    if (gradesRes.ok) {
-      initialData = (await gradesRes.json()).data;
+    if (!exam) {
+      return (
+        <div className="p-8 text-center text-rose-600 bg-rose-50 rounded-xl border border-rose-100">
+          <h2 className="text-xl font-bold">Grade Loading Error</h2>
+          <p className="mt-2 text-sm">
+            Could not initialize grading sheet. Please check if the exam exists.
+          </p>
+        </div>
+      );
     }
 
-    // console.log("Initial Data →", initialData);
+    const effectiveClassroomId = classroomId || exam.classroomId || undefined;
+    const effectiveCourseId = courseId || exam.courseId || "";
+    const effectiveAcademicYearId = academicYearId || exam.academicYearId || undefined;
+    const effectiveTermId = termId || exam.termId || undefined;
+
+    let studentIds: string[] = [];
+
+    if (effectiveClassroomId && isValidObjectId(effectiveClassroomId)) {
+      const mappings = await prisma.studentAcademicLevel.findMany({
+        where: { classRoomId: effectiveClassroomId },
+        select: { studentId: true },
+      });
+      studentIds = mappings.map((m) => m.studentId);
+    } else if (effectiveCourseId && isValidObjectId(effectiveCourseId)) {
+      const enrollments = await prisma.studentCourse.findMany({
+        where: { courseId: effectiveCourseId },
+        select: { studentId: true },
+      });
+      studentIds = enrollments.map((e) => e.studentId);
+    }
+
+    const students = await prisma.student.findMany({
+      where: studentIds.length > 0
+        ? { id: { in: studentIds }, companyId }
+        : { companyId },
+      select: {
+        id: true,
+        admissionNumber: true,
+        user: { select: { name: true } },
+        Grade: {
+          where: { examId },
+          take: 1,
+        },
+      },
+      orderBy: {
+        user: { name: "asc" },
+      },
+    });
+
+    const initialStudents = students.map((student) => {
+      const grade = student.Grade[0];
+      return {
+        id: student.id,
+        name: student.user?.name || "Unknown Student",
+        admissionNumber: student.admissionNumber,
+        currentScore: grade?.score ?? "",
+        gradeId: grade?.id || undefined,
+        status: 'idle' as const,
+      };
+    });
 
     return (
       <ExamGradesClient
         examId={examId}
-        courseId={courseId || ""}
-        classroomId={classroomId}
+        courseId={effectiveCourseId}
+        classroomId={effectiveClassroomId}
         companyId={companyId}
-        initialStudents={initialData || []}
-        examTitle={initialData?.exam?.title || "Exam"}
-        academicYearId={academicYearId}
-        termId={termId}
+        initialStudents={initialStudents}
+        examTitle={exam.title || "Exam"}
+        academicYearId={effectiveAcademicYearId}
+        termId={effectiveTermId}
       />
     );
   } catch (err: any) {
-    // console.error("[ExamGradesPage] Error →", err.message);
+    console.error("[ExamGradesPage] Error →", err?.message || err);
 
     return (
       <div className="p-8 text-center text-rose-600 bg-rose-50 rounded-xl border border-rose-100">

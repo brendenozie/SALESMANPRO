@@ -7,21 +7,38 @@ export const GET = withApiHandler(async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const examId = searchParams.get('examId');
   const assignmentId = searchParams.get('assignmentId');
-  const classroomId = searchParams.get('classroomId');
+  let classroomId = searchParams.get('classroomId') || undefined;
+  let courseId = searchParams.get('courseId') || undefined;
 
-  if (!classroomId) {
-    return formatResponse(false, null, "classroomId is required", 400);
+  if (!classroomId && examId) {
+    const exam = await prisma.exam.findUnique({
+      where: { id: examId },
+      select: { classroomId: true, courseId: true },
+    });
+    classroomId = exam?.classroomId || undefined;
+    courseId = courseId || exam?.courseId || undefined;
   }
 
-  // 1. Get Student IDs mapped to this classroom
-  const studentMappings = await prisma.studentAcademicLevel.findMany({
-    where: {
-      classRoomId: classroomId,
-    },
-    select: { studentId: true },
-  });
+  let studentIds: string[] = [];
 
-  const studentIds = studentMappings.map((m) => m.studentId);
+  if (classroomId) {
+    // 1. Get Student IDs mapped to this classroom
+    const studentMappings = await prisma.studentAcademicLevel.findMany({
+      where: {
+        classRoomId: classroomId,
+      },
+      select: { studentId: true },
+    });
+    studentIds = studentMappings.map((m) => m.studentId);
+  } else if (courseId) {
+    const enrollments = await prisma.studentCourse.findMany({
+      where: { courseId },
+      select: { studentId: true },
+    });
+    studentIds = enrollments.map((e) => e.studentId);
+  } else {
+    return formatResponse(false, null, "classroomId or courseId is required", 400);
+  }
 
   // 2. Fetch Students + The specific grade record for this exam/assignment
   const students = await prisma.student.findMany({

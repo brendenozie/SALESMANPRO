@@ -7,6 +7,19 @@ import { DocumentType } from "@/lib/documents/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+
+function isValidDocumentResourceId(rawId: string): boolean {
+  if (!rawId) return false;
+  if (rawId === "sample") return true;
+  if (!rawId.includes(":")) return isValidObjectId(rawId);
+
+  const parts = rawId.split(":").filter(Boolean);
+  if (parts.length === 0) return false;
+
+  const idParts = parts[0] === "class" ? parts.slice(1) : parts;
+  if (idParts.length === 0) return false;
+  return idParts.every((part) => isValidObjectId(part));
+}
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ type: string; id: string }> }
@@ -18,7 +31,7 @@ export async function GET(
 
   try {
     const { type: rawType, id } = await params;
-    if (!isValidObjectId(id)) {
+    if (!isValidDocumentResourceId(id)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
     const { searchParams } = new URL(req.url);

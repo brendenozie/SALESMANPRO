@@ -1148,10 +1148,13 @@ export async function updateSourceFieldsAndRegenerate(
     }
   }
 
+  const effectiveCompanyId =
+    sf.companyId && sf.companyId !== "undefined" ? sf.companyId : current.companyId;
+
   // Regenerate PDF using the feature's template + nextEditableFields as sourceOverrides
   const regenerated = await generateDocument({
     type: documentType,
-    companyId: sf.companyId,
+    companyId: effectiveCompanyId,
     sourceId: sf.sourceId,
     templateId: nextTemplateId,
     isPreview,

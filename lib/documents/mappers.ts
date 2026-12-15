@@ -4,6 +4,7 @@
  */
 
 import prisma from "../../server/db/prismadb";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import {
   CompanyBranding,
   InvoiceDocumentData,
@@ -31,6 +32,9 @@ import {
  * Extracts normalized company branding from Company and settings
  */
 export async function extractCompanyBranding(companyId: string): Promise<CompanyBranding> {
+  if (!isValidObjectId(companyId)) {
+    throw new Error(`Invalid company ID: ${companyId}`);
+  }
   const company = await prisma.company.findUnique({
     where: { id: companyId },
     include: {
@@ -629,10 +633,12 @@ export async function mapStudentReportToDocumentData(
   const reportData = await generateReportCard(studentId, termId, companyId);
   const branding = await extractCompanyBranding(companyId);
 
-  const headTeacher = await prisma.headTeacher.findFirst({
-    where: { companyId },
-    include: { user: true },
-  });
+  const headTeacher = isValidObjectId(companyId)
+    ? await prisma.headTeacher.findFirst({
+        where: { companyId },
+        include: { user: true },
+      })
+    : null;
 
   const studentRecord = await prisma.student.findUnique({
     where: { id: studentId },
@@ -911,10 +917,12 @@ export async function mapClassBroadsheetToDocumentData(
       where: { id: termId, companyId },
       select: { id: true, name: true, academicYear: { select: { name: true } } },
     }),
-    prisma.headTeacher.findFirst({
-      where: { companyId },
-      include: { user: true },
-    }),
+    isValidObjectId(companyId)
+      ? prisma.headTeacher.findFirst({
+          where: { companyId },
+          include: { user: true },
+        })
+      : Promise.resolve(null),
     bulkGenerateReportCards(classroomId, termId, companyId),
   ]);
 
@@ -1058,10 +1066,12 @@ export async function mapClassTimetableToDocumentData(
 ): Promise<ClassTimetableDocumentData> {
   const [branding, headTeacher] = await Promise.all([
     extractCompanyBranding(companyId),
-    prisma.headTeacher.findFirst({
-      where: { companyId },
-      include: { user: true },
-    }),
+    isValidObjectId(companyId)
+      ? prisma.headTeacher.findFirst({
+          where: { companyId },
+          include: { user: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   let targetType: "CLASSROOM" | "ACADEMIC_LEVEL" | "EDUCATOR" | "GENERAL" = "GENERAL";
@@ -1492,10 +1502,12 @@ export async function mapCertificateToDocumentData(
         },
       },
     }),
-    prisma.headTeacher.findFirst({
-      where: { companyId },
-      include: { user: true },
-    }),
+    isValidObjectId(companyId)
+      ? prisma.headTeacher.findFirst({
+          where: { companyId },
+          include: { user: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   const studentFullName = student

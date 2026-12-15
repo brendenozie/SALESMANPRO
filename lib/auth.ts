@@ -117,10 +117,10 @@ async function findUserByLoginCode(loginCode: string) {
     where: { loginCode },
     include: { user: true, Company: true },
   });
-  if (student)
+  if (student && student.user)
     return {
       user: student.user,
-      role: student.levelStatus || "STUDENT",
+      role: "STUDENT",
       companyId: student.companyId,
       companySlug: student.Company?.slug,
     };
@@ -179,7 +179,7 @@ async function findUserByLoginCode(loginCode: string) {
     where: { loginCode },
     include: { user: true, Company: { select: { id: true, slug: true } } },
   });
-  if (parent)
+  if (parent && parent.user)
     return {
       user: parent.user,
       role: "PARENT",
@@ -296,6 +296,7 @@ function sessionUserFromDb(user: {
   emailVerified?: boolean | null;
   isActive?: boolean | null;
   companyId?: string | null;
+  companySlug?: string | null;
   hasTenantAccess?: boolean;
 }) {
   return {
@@ -311,6 +312,7 @@ function sessionUserFromDb(user: {
     emailVerified: user.emailVerified,
     isActive: user.isActive !== false,
     companyId: user.companyId ?? undefined,
+    companySlug: user.companySlug ?? undefined,
     hasTenantAccess: user.hasTenantAccess,
   };
 }
@@ -413,14 +415,15 @@ export const createAuthOptions = (
         },
         async authorize(credentials) {
           if (!credentials?.loginCode) return null;
+          const trimmedCode = credentials.loginCode.trim();
           if (
-            credentials.loginCode.length !== 6 ||
-            !/^\d+$/.test(credentials.loginCode)
+            trimmedCode.length !== 6 ||
+            !/^\d+$/.test(trimmedCode)
           )
             return null;
 
           const loginCodeResult = await findUserByLoginCode(
-            credentials.loginCode,
+            trimmedCode,
           );
           if (!loginCodeResult || !loginCodeResult.user) return null;
 
@@ -442,6 +445,7 @@ export const createAuthOptions = (
           return sessionUserFromDb({
             ...user,
             companyId: effectiveCompanyId,
+            companySlug: loginCodeResult.companySlug,
             role: (loginCodeResult.role as string) || user.role,
             hasTenantAccess,
           });

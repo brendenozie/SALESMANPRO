@@ -300,6 +300,8 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
       ?? categoryHeaderFooterLayoutMap["default"]
     );
 
+  const isCoursesLogin = /(?:^|\/)courses\/login(?:\/|$)/i.test(currentPathname || "");
+
   const isCompanyPortfolio =
     canonicalTemplate.shellLayout === "CompanyPortfolioLayout" ||
     canonicalTemplate.shellLayout === "CompanyPortfolioPremiumLayout" ||
@@ -362,28 +364,46 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
             <SubscriptionGraceBanner storeName={raw.name} daysLeft={graceDaysLeft} />
           )}
 
-          <LayoutComponent params={{ storeFormData }}>
-            {storeFormData.logoUrl && (
-              <>
-                <link rel="icon" href={storeFormData.logoUrl} key="tenant-store-favicon" />
-                <link rel="shortcut icon" href={storeFormData.logoUrl} key="tenant-store-shortcut" />
-                <link rel="apple-touch-icon" href={storeFormData.logoUrl} key="tenant-store-apple" />
-              </>
-            )}
-            <script
-              type="application/ld+json"
-              dangerouslySetInnerHTML={{ __html: JSON.stringify(layoutSeo.jsonLd) }}
-            />
-            <Suspense fallback={null}>
-              {children}
-            </Suspense>
-            <WhatsAppBubble productName={''} />
-            {!isGhuba && <StorePackagesDiscoveryPill slug={raw.slug || slug} />}
-            <AnalyticsProvider config={raw.AnalyticsConfig} />
-          </LayoutComponent>
+          {isCoursesLogin ? (
+            <>
+              {storeFormData.logoUrl && (
+                <>
+                  <link rel="icon" href={storeFormData.logoUrl} key="tenant-store-favicon" />
+                  <link rel="shortcut icon" href={storeFormData.logoUrl} key="tenant-store-shortcut" />
+                  <link rel="apple-touch-icon" href={storeFormData.logoUrl} key="tenant-store-apple" />
+                </>
+              )}
+              <Suspense fallback={null}>
+                {children}
+              </Suspense>
+              <AnalyticsProvider config={raw.AnalyticsConfig} />
+            </>
+          ) : (
+            <>
+              <LayoutComponent params={{ storeFormData }}>
+                {storeFormData.logoUrl && (
+                  <>
+                    <link rel="icon" href={storeFormData.logoUrl} key="tenant-store-favicon" />
+                    <link rel="shortcut icon" href={storeFormData.logoUrl} key="tenant-store-shortcut" />
+                    <link rel="apple-touch-icon" href={storeFormData.logoUrl} key="tenant-store-apple" />
+                  </>
+                )}
+                <script
+                  type="application/ld+json"
+                  dangerouslySetInnerHTML={{ __html: JSON.stringify(layoutSeo.jsonLd) }}
+                />
+                <Suspense fallback={null}>
+                  {children}
+                </Suspense>
+                <WhatsAppBubble productName={''} />
+                {!isGhuba && <StorePackagesDiscoveryPill slug={raw.slug || slug} />}
+                <AnalyticsProvider config={raw.AnalyticsConfig} />
+              </LayoutComponent>
 
-          {/* 📱 Mobile Discovery & Search Bar for all Tenant Storefronts (suppressed on Ghuba and Company Portfolio sites) */}
-          {!isGhuba && !isCompanyPortfolio && <TenantStoreBottomNav />}
+              {/* 📱 Mobile Discovery & Search Bar for all Tenant Storefronts (suppressed on Ghuba and Company Portfolio sites) */}
+              {!isGhuba && !isCompanyPortfolio && <TenantStoreBottomNav />}
+            </>
+          )}
         </div>
       </StoreContextProvider>
     </EditableContentProvider>

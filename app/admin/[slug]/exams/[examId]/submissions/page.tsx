@@ -30,7 +30,7 @@ export default async function ExamSubmissionsPage({ params }: PageProps) {
   try {
     const [examRes, submissionsRes] = await Promise.all([
       serverFetchJson<any>(`/api/admin/exams/${examId}`),
-      serverFetchJson<ExamSubmissionData[]>(`/api/admin/exam-submissions?examId=${encodeURIComponent(examId)}`)
+      serverFetchJson<ExamSubmissionData[]>(`/api/admin/exam-submissions?examId=${encodeURIComponent(examId)}&companyId=${encodeURIComponent(companyId)}`)
     ]);
 
     if (examRes.success && examRes.data) {

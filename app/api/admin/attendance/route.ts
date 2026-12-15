@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { sendStudentAttendanceAlert } from "@/lib/school/whatsappSchoolService";
 
 const attendancePostSchema = z.object({
@@ -311,18 +312,39 @@ export const POST = withApiHandler(
         existingRecords.map((r) => [r.studentId, r.id])
       );
 
+      // Preload company classrooms so string class names (e.g. s.currentClass) resolve to real ObjectIds
+      const companyClassrooms = await prisma.classroom.findMany({
+        where: { companyId },
+        select: { id: true, name: true },
+      });
+      const classroomIdByName = new Map<string, string>(
+        companyClassrooms.map((c) => [c.name.trim().toLowerCase(), c.id])
+      );
+
+      const resolveClassroomId = (raw?: string | null): string | undefined => {
+        if (!raw) return undefined;
+        if (isValidObjectId(raw)) return raw;
+        return classroomIdByName.get(raw.trim().toLowerCase());
+      };
+
       // Process each attendance record
       await Promise.all(
         validRecords.map((item) => {
           const existingId = existingByStudent.get(item.studentId);
+          const resolvedClassroomId = resolveClassroomId(item.classroomId);
+          const resolvedAcademicLevelId =
+            item.academicLevelId && isValidObjectId(item.academicLevelId)
+              ? item.academicLevelId
+              : undefined;
+
           if (existingId) {
             return prisma.attendanceRecord.update({
               where: { id: existingId },
               data: {
                 status: item.status,
                 reason: item.reason || null,
-                ...(item.classroomId ? { classroomId: item.classroomId } : {}),
-                ...(item.academicLevelId ? { academicLevelId: item.academicLevelId } : {}),
+                ...(resolvedClassroomId ? { classroomId: resolvedClassroomId } : {}),
+                ...(resolvedAcademicLevelId ? { academicLevelId: resolvedAcademicLevelId } : {}),
                 recordedById,
               },
             });
@@ -334,8 +356,8 @@ export const POST = withApiHandler(
               date: recordedDate,
               status: item.status,
               reason: item.reason || null,
-              ...(item.classroomId ? { classroomId: item.classroomId } : {}),
-              ...(item.academicLevelId ? { academicLevelId: item.academicLevelId } : {}),
+              ...(resolvedClassroomId ? { classroomId: resolvedClassroomId } : {}),
+              ...(resolvedAcademicLevelId ? { academicLevelId: resolvedAcademicLevelId } : {}),
             },
           });
         })
