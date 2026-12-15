@@ -363,7 +363,7 @@ export default function HeroSection({
           </EditableElement>
 
           {/* Optional Slide CTA Action */}
-          {activeSlide.ctaText && activeSlide.ctaLink && (
+          {/* {activeSlide.ctaText && activeSlide.ctaLink && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -378,7 +378,7 @@ export default function HeroSection({
                 <ArrowUpRightIcon className="w-4 h-4" />
               </Link>
             </motion.div>
-          )}
+          )} */}
         </div>
 
         {/* Light & Dark Mode Architectural Search Dock */}
