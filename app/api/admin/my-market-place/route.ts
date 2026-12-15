@@ -19,10 +19,20 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   const offset = (page - 1) * limit;
 
   const typeParam = searchParams.get("type"); // "ebook" | "program" | null
+  const searchParam = (searchParams.get("search") || searchParams.get("q") || "").trim();
   const whereClause: any = { companyId };
 
   if (typeParam === "ebook") whereClause.type = "ebook";
   else if (typeParam === "program") whereClause.type = null;
+
+  if (searchParam) {
+    whereClause.OR = [
+      { name: { contains: searchParam, mode: "insensitive" } },
+      { description: { contains: searchParam, mode: "insensitive" } },
+      { subCategoryName: { contains: searchParam, mode: "insensitive" } },
+      { brand: { contains: searchParam, mode: "insensitive" } },
+    ];
+  }
 
   if (!companyId) {
     return formatResponse(
@@ -36,8 +46,8 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
     return formatResponse(false, null, "Invalid pagination parameters.", 400);
   }
 
-  // --- FIX: Include page, limit, and type in the cache key layout ---
-  const cacheKey = `admin:my-market-place:${companyId}:${typeParam || "all"}:p${page}:l${limit}`;
+  // --- FIX: Include page, limit, type, and search in the cache key layout ---
+  const cacheKey = `admin:my-market-place:${companyId}:${typeParam || "all"}:s${searchParam || ""}:p${page}:l${limit}`;
 
   try {
     const cached = await cacheGet(cacheKey);

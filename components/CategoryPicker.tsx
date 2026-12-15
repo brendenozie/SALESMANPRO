@@ -30,6 +30,12 @@ interface Props {
   onBrandChange: (brand: Brand | null) => void;
 }
 
+const getCatName = (cat?: IStoreCategory | null): string =>
+  cat?.displayName || cat?.name || cat?.category?.name || "";
+
+const getCatIcon = (cat?: IStoreCategory | null): string =>
+  cat?.icon || cat?.category?.icon || "";
+
 // Safely compare objects that might be missing `id` fields or passed as strings
 const isCategorySelected = (cat: IStoreCategory, selected?: IStoreCategory | string | null): boolean => {
   if (!selected) return false;
@@ -37,13 +43,25 @@ const isCategorySelected = (cat: IStoreCategory, selected?: IStoreCategory | str
     const s = selected.trim().toLowerCase();
     return Boolean(
       (cat.id && cat.id.toLowerCase() === s) ||
+      (cat.categoryId && cat.categoryId.toLowerCase() === s) ||
+      (cat.category?.id && cat.category.id.toLowerCase() === s) ||
       (cat.displayName && cat.displayName.trim().toLowerCase() === s) ||
-      (cat.name && cat.name.trim().toLowerCase() === s)
+      (cat.name && cat.name.trim().toLowerCase() === s) ||
+      (cat.category?.name && cat.category.name.trim().toLowerCase() === s)
     );
   }
   if (cat.id && selected.id) return cat.id === selected.id;
-  if (cat.displayName && selected.displayName) return cat.displayName === selected.displayName;
-  if (cat.name && selected.name) return cat.name === selected.name;
+  if (cat.categoryId && (selected.categoryId || selected.category?.id || selected.id)) {
+    return (
+      cat.categoryId === selected.categoryId ||
+      cat.categoryId === selected.category?.id ||
+      cat.categoryId === selected.id
+    );
+  }
+  if (cat.category?.id && selected.category?.id) return cat.category.id === selected.category.id;
+  const catName = getCatName(cat).trim().toLowerCase();
+  const selName = getCatName(selected).trim().toLowerCase();
+  if (catName && selName) return catName === selName;
   return false;
 };
 
@@ -233,7 +251,7 @@ const PillsBar: React.FC<{
         {resolvedCategory && (
           <Pill
             key="cat"
-            label={`${resolvedCategory.icon ?? ""} ${resolvedCategory.displayName || (resolvedCategory as any).name || "Category"}`}
+            label={`${getCatIcon(resolvedCategory)} ${getCatName(resolvedCategory) || "Category"}`.trim()}
             color="orange"
             onClear={() => onCategoryChange(null)}
           />
@@ -299,7 +317,7 @@ const CategoryStep: React.FC<{
   };
 
   const visibleCategories = categories.filter((cat) =>
-      (cat.displayName || (cat as any).name || "")
+    getCatName(cat)
       .toLowerCase()
       .includes(searchTerm.toLowerCase())
   );
@@ -368,10 +386,10 @@ const CategoryStep: React.FC<{
                   onSelect={() => onSelect(cat)}
                   selected={isCategorySelected(cat, selectedCategory)}
                   variant="orange"
-                  ariaLabel={`Select ${cat.displayName || (cat as any).name || "Category"}`}
+                  ariaLabel={`Select ${getCatName(cat) || "Category"}`}
                 >
-                  {cat.icon && <span className="text-xl">{cat.icon}</span>}
-                  <span className="truncate">{cat.displayName || (cat as any).name}</span>
+                  {getCatIcon(cat) && <span className="text-xl">{getCatIcon(cat)}</span>}
+                  <span className="truncate">{getCatName(cat) || "Unnamed Category"}</span>
                 </SelectableButton>
               </motion.div>
             ))}
@@ -494,8 +512,11 @@ const CategoryPicker: React.FC<Props> = ({
       categories.find(
         (c) =>
           c.id?.toLowerCase() === catStr ||
+          c.categoryId?.toLowerCase() === catStr ||
+          c.category?.id?.toLowerCase() === catStr ||
           c.displayName?.trim().toLowerCase() === catStr ||
-          c.name?.trim().toLowerCase() === catStr
+          c.name?.trim().toLowerCase() === catStr ||
+          c.category?.name?.trim().toLowerCase() === catStr
       ) || null
     );
   }, [formData.category, categories]);
@@ -511,7 +532,11 @@ const CategoryPicker: React.FC<Props> = ({
 
   const resolvedSubCategory = useMemo(() => {
     if (!formData.subCategory) return null;
-    if (typeof formData.subCategory === "object") return formData.subCategory as IProductCategory;
+    if (typeof formData.subCategory === "object") {
+      if (Array.isArray(formData.subCategory)) return null;
+      const obj = formData.subCategory as IProductCategory;
+      return obj.id || obj.name ? obj : null;
+    }
     const subStr = String(formData.subCategory).trim().toLowerCase();
     return (
       rawSubCategories.find(

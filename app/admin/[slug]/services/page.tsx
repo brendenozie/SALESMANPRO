@@ -1,11 +1,10 @@
 import React from "react";
 import AdminServicesClient from "./AdminServicesClient";
 import { IStoreCategory, MarketListingForm } from "@/types/typings";
-import { cookies } from "next/headers";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import prisma from '@/server/db/prismadb';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -13,7 +12,6 @@ interface PageProps {
 
 export default async function ServicesPage({ params }: PageProps) {
   const { slug } = await params;
-  const cookieHeader = (await cookies()).toString();
 
   let initialServices: MarketListingForm[] = [];
   let categoriesData: IStoreCategory[] = [];
@@ -34,44 +32,57 @@ export default async function ServicesPage({ params }: PageProps) {
     const companyId = company.id;
 
   try {
-    // Parallelize network requests to optimize page render time
-    const [listingsRes, categoriesRes] = await Promise.all([
-      fetch(`${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}`, {
-        cache: "no-store",
-        headers: { Cookie: cookieHeader },
-      }),
-      fetch(`${apiBaseUrl}/admin/get-store-categories?companyId=${encodeURIComponent(companyId)}`, {
-        cache: "no-store",
-        headers: { Cookie: cookieHeader },
-      }),
-    ]);
+    // Load all store categories directly from Prisma to avoid server self-fetch issues and pagination truncation
+    const rawCategories = await prisma.storeCategory.findMany({
+      where: { companyId },
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            image: true,
+            icon: true,
+            allBrands: true,
+            tags: true,
+            subcategories: true,
+          },
+        },
+      },
+      orderBy: { sortOrder: "asc" },
+    });
 
-    if (categoriesRes.ok) {
-      const categoriesJson = await categoriesRes.json();
-      const results = categoriesJson?.data?.results;
-      categoriesData = Array.isArray(results) ? results : [];
-    }
+    categoriesData = rawCategories.map((cat: any) => ({
+      ...cat,
+      name: cat.displayName || cat.category?.name || "",
+      icon: cat.icon || cat.category?.icon || "",
+      image: cat.image || cat.category?.image || null,
+      allBrands: Array.isArray(cat.category?.allBrands) ? cat.category.allBrands : [],
+      subcategories:
+        Array.isArray(cat.subcategories) && cat.subcategories.length > 0
+          ? cat.subcategories
+          : Array.isArray(cat.category?.subcategories)
+          ? cat.category.subcategories
+          : [],
+    }));
 
-    if (listingsRes.ok) {
-      const json = await listingsRes.json();
-      const rawList = Array.isArray(json)
-        ? json
-        : Array.isArray(json?.data?.results)
-        ? json.data.results
-        : Array.isArray(json?.data?.listing)
-        ? json.data.listing
-        : [];
+    // Fetch initial listings from Prisma to avoid relative fetch("/api/...") errors on the server
+    const rawList = await prisma.marketplaceListings.findMany({
+      where: { companyId },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { productCategory: true },
+    });
 
-      initialServices = rawList.map((item: any) => ({
-        ...item,
-        startDealDate: item.startDealDate ? new Date(item.startDealDate) : undefined,
-        endDealDate: item.endDealDate ? new Date(item.endDealDate) : undefined,
-        availabilityStart: item.availabilityStart ? new Date(item.availabilityStart) : undefined,
-        availabilityEnd: item.availabilityEnd ? new Date(item.availabilityEnd) : undefined,
-        createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
-        updatedAt: item.updatedAt ? new Date(item.updatedAt) : undefined,
-      }));
-    }
+    initialServices = rawList.map((item: any) => ({
+      ...item,
+      startDealDate: item.startDealDate ? new Date(item.startDealDate) : undefined,
+      endDealDate: item.endDealDate ? new Date(item.endDealDate) : undefined,
+      availabilityStart: item.availabilityStart ? new Date(item.availabilityStart) : undefined,
+      availabilityEnd: item.availabilityEnd ? new Date(item.availabilityEnd) : undefined,
+      createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
+      updatedAt: item.updatedAt ? new Date(item.updatedAt) : undefined,
+    }));
   } catch (error) {
     console.error("Critical error building server state for services layout context:", error);
   }

@@ -170,7 +170,7 @@ function productToListingForm(
 
     productCategoryId: p?.productCategoryId ?? "",
     category: p?.category ?? cat ?? null,
-    subCategory: p?.subCategory || (cat?.subcategories ?? {}) || null,
+    subCategory: p?.subCategory || null,
     subCategoryName: p?.subCategoryName ?? "",
     tags: p?.tags ?? [],
 
@@ -436,7 +436,13 @@ function useMarketListingForm(
     const p: ProductForm | null = product ?? null;
 
 
-    const cat: IStoreCategory | undefined = (categories && categories.find((c) => c.categoryId === raw?.productCategoryId)) ?? undefined;
+    const cat: IStoreCategory | undefined = (categories && categories.find(
+      (c) =>
+        Boolean(raw?.productCategoryId) &&
+        (c.categoryId === raw.productCategoryId ||
+          c.category?.id === raw.productCategoryId ||
+          c.id === raw.productCategoryId)
+    )) ?? undefined;
 
     // If editing a market list item, prefer its values; otherwise convert from product
     const base = marketListItem ? { ...productToListingForm(p ?? undefined, cat), ...marketListItem, companyId, category: cat } : productToListingForm(p ?? undefined, cat);
@@ -854,10 +860,13 @@ export default function ProductMarketModal({
   const handleCategoryChange = useCallback(
     (cat: IStoreCategory | null) => {
       updateField("category", cat as any);
-      updateField("productCategoryId", (cat as any)?.categoryId || "");
-      updateField("subCategory", (cat as any)?.subcategories || {});
+      updateField(
+        "productCategoryId",
+        (cat as any)?.categoryId || (cat as any)?.category?.id || (cat as any)?.id || ""
+      );
+      updateField("subCategory", null);
       updateField("subCategoryName", "");
-
+      updateField("brand", null);
     },
     [updateField]
   );
@@ -1062,8 +1071,13 @@ export default function ProductMarketModal({
     show: { opacity: 1, y: 0, transition: { when: "beforeChildren", staggerChildren: 0.02 } },
   };
 
-  // Extract typed category for cleaner code (used in both Fast and Advanced modes)
-  const categoryWithBrands = formData.category as { allBrands?: string[] } | null;
+  // Extract brands from either StoreCategory.allBrands or nested ProductCategory.allBrands
+  const categoryBrands = useMemo(() => {
+    const cat = formData.category as { allBrands?: string[]; category?: { allBrands?: string[] } } | null;
+    if (Array.isArray(cat?.allBrands) && cat.allBrands.length > 0) return cat.allBrands;
+    if (Array.isArray(cat?.category?.allBrands)) return cat.category.allBrands;
+    return [];
+  }, [formData.category]);
 
   // Fast Mode Review Component with Social & Search Preview
   const FastModeReview = ({
@@ -1180,11 +1194,14 @@ export default function ProductMarketModal({
               categories={categories}
               filteredBrands={
                 resolveCategoryAttributes(
-                  (formData.category as any)?.displayName || (formData.category as any)?.name || "",
+                  (formData.category as any)?.displayName ||
+                    (formData.category as any)?.category?.name ||
+                    (formData.category as any)?.name ||
+                    "",
                   formData.subCategoryName || ""
                 ).some((a) => a.key === "make" || a.key === "brand")
                   ? []
-                  : (categoryWithBrands?.allBrands || [])
+                  : categoryBrands
               }
               onCategoryChange={handleCategoryChange}
               onSubCategoryChange={handleSubCategoryChange}
@@ -1539,7 +1556,7 @@ export default function ProductMarketModal({
                   <CategoryPicker
                     formData={{ category: formData.category, subCategory: formData.subCategory, brand: formData.brand }}
                     categories={categories}
-                    filteredBrands={categoryWithBrands?.allBrands || []}
+                    filteredBrands={categoryBrands}
                     onCategoryChange={handleCategoryChange}
                     onSubCategoryChange={handleSubCategoryChange}
                     onBrandChange={(b) => updateField("brand", b as MarketListingForm["brand"])}

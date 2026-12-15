@@ -61,17 +61,40 @@ const StatusBadge = ({ status }: { status: string }) => {
   );
 };
 
+const getCategoryKey = (cat: any): string => cat?.categoryId || cat?.category?.id || cat?.id || "";
+const getCategoryLabel = (cat: any): string => cat?.displayName || cat?.category?.name || cat?.name || "";
+
+const resolveServiceCategoryLabel = (service: any, categories: any[]): string => {
+  const catId = service?.productCategoryId;
+  if (catId && Array.isArray(categories)) {
+    const match = categories.find(
+      (c: any) => c.categoryId === catId || c.category?.id === catId || c.id === catId
+    );
+    if (match) {
+      const label = getCategoryLabel(match);
+      if (label) return label;
+    }
+  }
+  if (service?.productCategory?.name) return service.productCategory.name;
+  if (typeof service?.category === "string" && service.category.trim()) return service.category;
+  if (service?.category && typeof service.category === "object") {
+    const label = getCategoryLabel(service.category);
+    if (label) return label;
+  }
+  return "Uncategorized";
+};
+
 export default function AdminServicesClient({
-  initialServices, // Expected format match from API response wrapper structure now
-  categoriesData,
+  initialServices,
+  categoriesData = [],
   companyId,
-  // paymentOptions,
-  // deliveryMethods
 }: any) {
   // Extract server-side payloads safely on hydration phase initialization
-  const [services, setServices] = useState<MarketListingForm[]>(initialServices?.results || []);
+  const [services, setServices] = useState<MarketListingForm[]>(
+    Array.isArray(initialServices) ? initialServices : initialServices?.results || []
+  );
   const [meta, setMeta] = useState({
-    total: initialServices?.meta?.total || 0,
+    total: initialServices?.meta?.total || (Array.isArray(initialServices) ? initialServices.length : 0),
     totalPages: initialServices?.meta?.totalPages || 1,
     limit: initialServices?.meta?.limit || 8
   });
@@ -243,15 +266,20 @@ export default function AdminServicesClient({
               >
                 All
               </button>
-              {categoriesData.map((cat: any) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setActiveCategoryFilter(cat.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${activeCategoryFilter === cat.id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-50 dark:bg-slate-950 text-slate-500"}`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+              {categoriesData.map((cat: any) => {
+                const catKey = getCategoryKey(cat);
+                const catLabel = getCategoryLabel(cat);
+                if (!catKey || !catLabel) return null;
+                return (
+                  <button
+                    key={cat.id || catKey}
+                    onClick={() => setActiveCategoryFilter(catKey)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${activeCategoryFilter === catKey ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-50 dark:bg-slate-950 text-slate-500"}`}
+                  >
+                    {catLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -298,7 +326,7 @@ export default function AdminServicesClient({
                       <div className="absolute top-3 right-3"><StatusBadge status={service.status} /></div>
                     </div>
                     <div className="p-5 flex-1 flex flex-col">
-                      <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1"><TagIcon className="w-3 h-3 inline mr-1" />{(service?.category || "Uncategorized")}</span>
+                      <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1"><TagIcon className="w-3 h-3 inline mr-1" />{resolveServiceCategoryLabel(service, categoriesData)}</span>
                       <h3 className="font-bold text-slate-900 dark:text-white line-clamp-1 mb-1">{service.name}</h3>
                       <p className="text-xs text-slate-400 line-clamp-2 mb-4 flex-1">{service.description || "No description provided."}</p>
                       <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/80">
@@ -341,7 +369,7 @@ export default function AdminServicesClient({
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{categoriesData.find((c: any) => c.id === service.productCategoryId)?.name || "—"}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{resolveServiceCategoryLabel(service, categoriesData)}</td>
                         <td className="px-6 py-4 font-mono text-sm font-bold text-slate-900 dark:text-white">{service.currency || "$"} {Number(service.sellingPrice).toLocaleString()}</td>
                         <td className="px-6 py-4"><StatusBadge status={service.status} /></td>
                         <td className="px-6 py-4 text-right">

@@ -116,6 +116,7 @@ export default function QuotationsClient({
   const [productPickerTarget, setProductPickerTarget] = useState<"CREATE" | "EDIT">("CREATE");
   const [targetItemIndex, setTargetItemIndex] = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState("");
+  const [catalogTab, setCatalogTab] = useState<"ALL" | "PRODUCTS" | "LISTINGS">("ALL");
   const [productsList, setProductsList] = useState<any[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
 
@@ -257,31 +258,106 @@ export default function QuotationsClient({
     [quotations]
   );
 
-  // Product Catalog Fetcher & Handlers
+  // Unified Catalog Fetcher (Products + Marketplace Listings / Services)
+  const extractImageUrl = (images: any): string | null => {
+    if (!Array.isArray(images) || images.length === 0) return null;
+    const first = images[0];
+    if (typeof first === "string") return first;
+    return first?.url || null;
+  };
+
   const fetchProductsCatalog = async (searchQuery: string = "") => {
     try {
       setIsLoadingProducts(true);
-      const params = new URLSearchParams({ companyId, limit: "50" });
-      if (searchQuery.trim()) {
-        params.append("search", searchQuery.trim());
+      const q = searchQuery.trim();
+      const prodParams = new URLSearchParams({ companyId, limit: "50" });
+      const listingParams = new URLSearchParams({ companyId, limit: "50" });
+      if (q) {
+        prodParams.append("search", q);
+        listingParams.append("search", q);
       }
-      const res = await fetch(`/api/admin/products?${params.toString()}`);
-      const json = await res.json();
-      if (json.success && json.data) {
-        setProductsList(json.data.products || []);
+
+      const [prodRes, listingRes] = await Promise.allSettled([
+        fetch(`/api/admin/products?${prodParams.toString()}`),
+        fetch(`/api/admin/my-market-place?${listingParams.toString()}`),
+      ]);
+
+      const unified: any[] = [];
+      const productIndexById = new Map<string, number>();
+
+      if (prodRes.status === "fulfilled" && prodRes.value.ok) {
+        const json = await prodRes.value.json().catch(() => null);
+        const products = json?.data?.products || [];
+        for (const p of products) {
+          const item = {
+            id: `prod-${p.id}`,
+            source: "PRODUCT" as const,
+            productId: p.id,
+            marketplaceListingId: p.marketplaceListing?.id || null,
+            name: p.name || "Untitled Product",
+            sku: p.sku || "",
+            description: p.description || "",
+            categoryName: p.category?.name || p.productCategory?.name || "",
+            sellingPrice: Number(p.sellingPrice) || 0,
+            discount: Number(p.discount) || 0,
+            imageUrl: extractImageUrl(p.images),
+          };
+          productIndexById.set(p.id, unified.length);
+          unified.push(item);
+        }
       }
+
+      if (listingRes.status === "fulfilled" && listingRes.value.ok) {
+        const json = await listingRes.value.json().catch(() => null);
+        const listings = json?.data?.results || json?.results || [];
+        for (const l of listings) {
+          if (l.productId && productIndexById.has(l.productId)) {
+            const idx = productIndexById.get(l.productId)!;
+            if (!unified[idx].marketplaceListingId) {
+              unified[idx].marketplaceListingId = l.id;
+            }
+            continue;
+          }
+          unified.push({
+            id: `listing-${l.id}`,
+            source: "LISTING" as const,
+            productId: l.productId || null,
+            marketplaceListingId: l.id,
+            name: l.name || "Untitled Service / Listing",
+            sku: l.sku || "",
+            description: l.description || "",
+            categoryName:
+              l.productCategory?.name ||
+              l.subCategoryName ||
+              (typeof l.category === "string" ? l.category : l.category?.displayName || l.category?.name) ||
+              "",
+            sellingPrice: Number(l.finalPrice ?? l.sellingPrice) || 0,
+            discount: Number(l.discount) || 0,
+            imageUrl: extractImageUrl(l.images),
+          });
+        }
+      }
+
+      setProductsList(unified);
     } catch (err) {
-      console.error("Failed to load products:", err);
+      console.error("Failed to load catalog:", err);
     } finally {
       setIsLoadingProducts(false);
     }
   };
+
+  const filteredCatalogList = useMemo(() => {
+    if (catalogTab === "PRODUCTS") return productsList.filter((i) => i.source === "PRODUCT");
+    if (catalogTab === "LISTINGS") return productsList.filter((i) => i.source === "LISTING");
+    return productsList;
+  }, [productsList, catalogTab]);
 
   const handleOpenProductPicker = (target: "CREATE" | "EDIT", itemIndex: number | null = null) => {
     setProductPickerTarget(target);
     setTargetItemIndex(itemIndex);
     setIsProductPickerOpen(true);
     setProductSearch("");
+    setCatalogTab("ALL");
     fetchProductsCatalog("");
   };
 
@@ -295,8 +371,8 @@ export default function QuotationsClient({
       unitPrice: defaultPrice,
       taxRate: 16,
       discount: defaultDiscount,
-      productId: product.id,
-      marketplaceListingId: product.marketplaceListing?.id || null,
+      productId: product.productId || (product.source === "PRODUCT" ? product.id : "") || "",
+      marketplaceListingId: product.marketplaceListingId || product.marketplaceListing?.id || null,
     };
 
     const updated = [...items];
@@ -2416,7 +2492,7 @@ export default function QuotationsClient({
                   <MagnifyingGlassIcon className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3" />
                   <input
                     type="text"
-                    placeholder="Search products by name or SKU..."
+                    placeholder="Search products, services, listings, or SKU..."
                     value={productSearch}
                     onChange={(e) => {
                       setProductSearch(e.target.value);
@@ -2424,6 +2500,27 @@ export default function QuotationsClient({
                     }}
                     className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {[
+                    { key: "ALL", label: `All (${productsList.length})` },
+                    { key: "PRODUCTS", label: `Products (${productsList.filter((i) => i.source === "PRODUCT").length})` },
+                    { key: "LISTINGS", label: `Services & Listings (${productsList.filter((i) => i.source === "LISTING").length})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setCatalogTab(tab.key as any)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        catalogTab === tab.key
+                          ? "bg-indigo-600 text-white"
+                          : "bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -2435,22 +2532,22 @@ export default function QuotationsClient({
                       Loading catalog...
                     </p>
                   </div>
-                ) : productsList.length === 0 ? (
+                ) : filteredCatalogList.length === 0 ? (
                   <div className="py-14 text-center">
                     <ShoppingBagIcon className="h-9 w-9 mx-auto mb-2 text-zinc-400" />
-                    <p className="font-bold text-sm text-zinc-900 dark:text-white">No Products Found</p>
+                    <p className="font-bold text-sm text-zinc-900 dark:text-white">No Items Found</p>
                     <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">
                       {productSearch
                         ? `No items matching "${productSearch}".`
-                        : "No products available in this catalog."}
+                        : "No products, services, or marketplace listings available."}
                     </p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {productsList.map((prod) => {
+                    {filteredCatalogList.map((prod) => {
                       const price = Number(prod.sellingPrice) || 0;
                       const disc = Number(prod.discount) || 0;
-                      const imageUrl = prod.images?.[0]?.url || null;
+                      const imageUrl = prod.imageUrl || null;
 
                       return (
                         <div
@@ -2474,15 +2571,24 @@ export default function QuotationsClient({
                                 <h5 className="font-bold text-xs truncate text-zinc-900 dark:text-white">
                                   {prod.name}
                                 </h5>
+                                <span
+                                  className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                                    prod.source === "LISTING"
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                      : "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400"
+                                  }`}
+                                >
+                                  {prod.source === "LISTING" ? "Service / Listing" : "Product"}
+                                </span>
                                 {prod.sku && (
                                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-mono">
                                     {prod.sku}
                                   </span>
                                 )}
                               </div>
-                              {prod.category?.name && (
+                              {prod.categoryName && (
                                 <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold block mt-0.5">
-                                  {prod.category.name}
+                                  {prod.categoryName}
                                 </span>
                               )}
                               {prod.description && (
