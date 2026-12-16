@@ -86,7 +86,7 @@ export default function GlobalAppError({
         <p className="text-[11px] text-slate-500 font-mono">
           {isOffline
             ? "Your local records remain safe and persisted in IndexedDB."
-            : `Ref: ${error.digest || "CLIENT_NAV_INTERRUPTED"}`}
+            : `Ref: ${error.digest || error.name || "CLIENT_NAV_INTERRUPTED"}`}
         </p>
       </div>
     </div>

@@ -73,6 +73,33 @@ export interface StaffDashboardProps {
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
+// --- Widget Error Boundary ---
+class WidgetErrorBoundary extends React.Component<
+  { name: string; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { name: string; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err: Error) {
+    console.error(`[TutorDashboard:${this.props.name}]`, err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+          {this.props.name} is temporarily unavailable. Please refresh if needed.
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // --- MAIN COMPONENT ---
 export default function StaffDashboard({ companyId, adminSlug, currentUserId, data }: StaffDashboardProps) {
   const schoolSlug = adminSlug || companyId || "";
@@ -191,7 +218,16 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
     return <AcademicCapIcon className="h-6 w-6 text-indigo-600" />;
   };
 
-  const todayStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const [todayStr, setTodayStr] = useState("");
+  useEffect(() => {
+    setTodayStr(
+      new Date().toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      })
+    );
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans">
@@ -269,14 +305,22 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
           </div>
 
           {/* AI TEACHING COPILOT */}
-          <TeacherAIPanel companyId={companyId} currentUserId={currentUserId} />
+          <WidgetErrorBoundary name="AI Teaching Copilot">
+            <TeacherAIPanel companyId={companyId} currentUserId={currentUserId} />
+          </WidgetErrorBoundary>
 
           {/* WEEKLY LEARNING-IMPACT DIGEST */}
-          <WeeklyLearningImpactCard companyId={companyId} contextType="SCHOOL" />
+          <WidgetErrorBoundary name="Weekly Learning-Impact Digest">
+            <WeeklyLearningImpactCard companyId={companyId} contextType="SCHOOL" />
+          </WidgetErrorBoundary>
 
-          <ClassMasteryHeatmap companyId={companyId} slug={adminSlug} />
+          <WidgetErrorBoundary name="Class Mastery Heatmap">
+            <ClassMasteryHeatmap companyId={companyId || ""} slug={schoolSlug} />
+          </WidgetErrorBoundary>
 
-          <BulkMarkingAndCompetencyWorkspace companyId={companyId} slug={adminSlug} />
+          <WidgetErrorBoundary name="Bulk Marking & Competency Workspace">
+            <BulkMarkingAndCompetencyWorkspace companyId={companyId || ""} slug={schoolSlug} />
+          </WidgetErrorBoundary>
 
           {/* PENDING MARKING QUEUE */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">

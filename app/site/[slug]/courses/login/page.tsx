@@ -81,7 +81,11 @@ export default function LoginPage() {
 
         setTimeout(() => {
           const destination = resolveRoleDestination(userRole, targetSlug);
-          router.push(destination);
+          if (typeof window !== 'undefined') {
+            window.location.assign(destination);
+          } else {
+            router.push(destination);
+          }
         }, 600);
       }
     } catch (error) {
