@@ -117,14 +117,44 @@ async function findUserByLoginCode(loginCode: string) {
     where: { loginCode },
     include: { user: true, Company: true },
   });
-  if (student && student.user) {
-    const rawStudentRole = String(student.user.role || "").toUpperCase();
+  if (student) {
+    let studentUser = student.user;
+    if (!studentUser) {
+      const candidateEmail =
+        student.contactEmail?.trim().toLowerCase() ||
+        `student.${student.id}@portal.salesmanpro.local`;
+      const emailTaken = await prisma.user
+        .findUnique({ where: { email: candidateEmail }, select: { id: true } })
+        .catch(() => null);
+      const safeEmail = emailTaken
+        ? `student.${student.id}@portal.salesmanpro.local`
+        : candidateEmail;
+      const fullName =
+        `${student.firstName || ""} ${student.lastName || ""}`.trim() ||
+        `Student ${student.admissionNumber || student.loginCode}`;
+      studentUser = await prisma.user.create({
+        data: {
+          email: safeEmail,
+          name: fullName,
+          role: "STUDENT" as any,
+          companyId: student.companyId,
+          phone: student.phone || student.contactPhone || undefined,
+          isActive: true,
+          status: "ACTIVE" as any,
+        },
+      });
+      await prisma.student.update({
+        where: { id: student.id },
+        data: { userId: studentUser.id },
+      });
+    }
+    const rawStudentRole = String(studentUser.role || "").toUpperCase();
     const resolvedStudentRole =
       rawStudentRole === "JUNIOR" || rawStudentRole === "SENIOR"
         ? rawStudentRole
         : "STUDENT";
     return {
-      user: student.user,
+      user: studentUser,
       role: resolvedStudentRole,
       companyId: student.companyId,
       companySlug: student.Company?.slug,
@@ -185,13 +215,38 @@ async function findUserByLoginCode(loginCode: string) {
     where: { loginCode },
     include: { user: true, Company: { select: { id: true, slug: true } } },
   });
-  if (parent && parent.user)
+  if (parent) {
+    let parentUser = parent.user;
+    if (!parentUser) {
+      const safeEmail = `parent.${parent.id}@portal.salesmanpro.local`;
+      const existingFallback = await prisma.user
+        .findUnique({ where: { email: safeEmail } })
+        .catch(() => null);
+      parentUser =
+        existingFallback ||
+        (await prisma.user.create({
+          data: {
+            email: safeEmail,
+            name: parent.phone ? `Parent (${parent.phone})` : "Parent / Guardian",
+            role: "PARENT" as any,
+            companyId: parent.companyId,
+            phone: parent.phone || undefined,
+            isActive: true,
+            status: "ACTIVE" as any,
+          },
+        }));
+      await prisma.parent.update({
+        where: { id: parent.id },
+        data: { userId: parentUser.id },
+      });
+    }
     return {
-      user: parent.user,
+      user: parentUser,
       role: "PARENT",
       companyId: parent.companyId,
       companySlug: parent.Company?.slug,
     };
+  }
 
   const staff = await prisma.staffProfile.findUnique({
     where: { loginCode },
