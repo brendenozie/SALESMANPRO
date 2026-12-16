@@ -480,14 +480,21 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
     const isPhysicalSchoolCategory = taxonomy.isPhysicalSchoolCategory;
 
+    const isOnlineCoursesOnly =
+      taxonomy.educationModel === 'ONLINE_COURSES' ||
+      taxonomy.educationModel === 'TRAINING_INSTITUTE';
+    const principalRoles = [
+      'PRINCIPAL', 'HEAD_OF_SCHOOL', 'SCHOOL_HEAD', 'HEAD_TEACHER', 'HEADTEACHER',
+      'EDUCATIONAL_ADMIN', 'EDUCATIONAL_LEADER', 'EDUCATIONAL_MANAGER',
+      'EDUCATIONAL_COORDINATOR', 'EDUCATIONAL_DIRECTOR', 'EDUCATIONAL_SUPERVISOR',
+      'EDUCATIONAL_ADMINISTRATOR', 'EDUCATIONAL_OFFICER'
+    ];
     const isPrincipalLike =
-      (isPhysicalSchoolCategory && taxonomy.verticalKey !== 'hybrid-education') ||
-      [
-        'PRINCIPAL', 'HEAD_OF_SCHOOL', 'SCHOOL_HEAD', 'HEAD_TEACHER', 'HEADTEACHER',
-        'EDUCATIONAL_ADMIN', 'EDUCATIONAL_LEADER', 'EDUCATIONAL_MANAGER',
-        'EDUCATIONAL_COORDINATOR', 'EDUCATIONAL_DIRECTOR', 'EDUCATIONAL_SUPERVISOR',
-        'EDUCATIONAL_ADMINISTRATOR', 'EDUCATIONAL_OFFICER'
-      ].includes(userRole);
+      principalRoles.includes(userRole) ||
+      (isPhysicalSchoolCategory &&
+        !isOnlineCoursesOnly &&
+        taxonomy.verticalKey !== 'hybrid-education' &&
+        ['ADMIN', 'SUPER_ADMIN', 'OWNER'].includes(userRole));
 
     // --- Loading State for Playgroup ---
     if (userRole === 'JUNIOR') {

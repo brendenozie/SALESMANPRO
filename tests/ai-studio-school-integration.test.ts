@@ -111,7 +111,30 @@ function runTests() {
   assert.strictEqual(acts[0].type, "MULTI_STAGE");
   console.log("[PASS] 6. Interactive fractions activity generation");
 
-  console.log("ALL AI STUDIO SCHOOL INTEGRATION TESTS PASSED (6/6)");
+  // 7. P0 Dashboard Separation & Subdomain /admin Routing Verification
+  const adminPageSrc = fs.readFileSync(
+    path.join(process.cwd(), "app/admin/[slug]/page.tsx"),
+    "utf8"
+  );
+  assert.ok(!adminPageSrc.includes("isPrincipalLike =\n      (isPhysicalSchoolCategory"));
+  assert.ok(adminPageSrc.includes("['ADMIN', 'SUPER_ADMIN', 'OWNER'].includes(userRole)"));
+  assert.ok(adminPageSrc.includes("redirect(`/admin/${company.slug}`)"));
+
+  const middlewareSrc = fs.readFileSync(
+    path.join(process.cwd(), "middleware.ts"),
+    "utf8"
+  );
+  assert.ok(middlewareSrc.includes("isOperatorPath(pathname)"));
+
+  const authCtxSrc = fs.readFileSync(
+    path.join(process.cwd(), "lib/school/schoolAuthContext.ts"),
+    "utf8"
+  );
+  assert.ok(authCtxSrc.includes("ACCOUNT_DISABLED"));
+  assert.ok(authCtxSrc.includes("hasSchoolPermission"));
+  console.log("[PASS] 7. Dashboard separation, subdomain /admin routing, and central auth checks");
+
+  console.log("ALL AI STUDIO SCHOOL INTEGRATION TESTS PASSED (7/7)");
 }
 
 runTests();

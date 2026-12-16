@@ -40,10 +40,13 @@ export interface SchoolActorContext {
   companyId: string;
   companySlug: string;
   companyName: string;
+  educationModel?: string | null;
   actorId: string;
   actorName: string;
   actorEmail?: string;
   role: SchoolActorRole;
+  availableRoles?: SchoolActorRole[];
+  permissions?: string[];
   safetyProfile:
   | "SCHOOL_ADMIN"
   | "SCHOOL_TEACHER"
@@ -430,6 +433,13 @@ export async function resolveSchoolActorContext(
   if (!dbUser) {
     throw new AIPlatformError("USER_NOT_FOUND", "Authenticated user record not found.", 401);
   }
+  if (dbUser.isActive === false) {
+    throw new AIPlatformError(
+      "ACCOUNT_DISABLED",
+      "Your account is currently disabled. Please contact your school administrator.",
+      403,
+    );
+  }
 
   const educatorRecord = dbUser.Educator?.[0];
   const studentRecord = dbUser.Student?.[0];
@@ -575,14 +585,60 @@ export async function resolveSchoolActorContext(
     }
   }
 
+  const staffRoleStr = String(activeStaffForCompany?.staffRole || "").toLowerCase();
+  const rolePermissionsMap: Record<SchoolActorRole, string[]> = {
+    SCHOOL_ADMIN: [
+      "school.manage",
+      "academics.approve",
+      "academics.teach",
+      "finance.view",
+      "finance.manage",
+      "communications.send",
+      "ai_studio.manage",
+    ],
+    TEACHER: [
+      "academics.teach",
+      "ai_studio.academic",
+      "communications.send",
+    ],
+    FINANCE: [
+      "finance.view",
+      "finance.manage",
+      "ai_studio.finance",
+      "communications.send",
+    ],
+    STAFF: [
+      "operations.view",
+      ...(staffRoleStr.includes("librar") ? ["library.manage"] : []),
+      ...(staffRoleStr.includes("secretar") ? ["admissions.manage", "communications.send"] : []),
+      ...(staffRoleStr.includes("transport") ? ["transport.manage"] : []),
+      ...(staffRoleStr.includes("bursar") || staffRoleStr.includes("account") ? ["finance.view", "finance.manage"] : []),
+    ],
+    STUDENT: ["learning.participate"],
+    PARENT: ["parent.portal"],
+  };
+
+  const availableRoles: SchoolActorRole[] = Array.from(
+    new Set<SchoolActorRole>([
+      ...(isSuperAdmin || isCompanyOwner || dbUser.role === "ADMIN" || headTeacherRecord ? ["SCHOOL_ADMIN" as const] : []),
+      ...(educatorRecord || dbUser.role === "EDUCATOR" ? ["TEACHER" as const] : []),
+      ...(studentRecord ? ["STUDENT" as const] : []),
+      ...(parentRecord ? ["PARENT" as const] : []),
+      ...(activeStaffForCompany ? ["STAFF" as const] : []),
+      resolvedRole,
+    ])
+  );
+
   return {
     companyId: company.id,
     companySlug: company.slug,
     companyName: company.name,
+    educationModel: company.educationModel,
     actorId:
       educatorRecord?.id ||
       studentRecord?.id ||
       parentRecord?.id ||
+      headTeacherRecord?.id ||
       dbUser.id,
     actorName:
       dbUser.name ||
@@ -590,6 +646,8 @@ export async function resolveSchoolActorContext(
       "School User",
     actorEmail: dbUser.email || undefined,
     role: resolvedRole,
+    availableRoles,
+    permissions: rolePermissionsMap[resolvedRole] || [],
     safetyProfile: safetyProfileMap[resolvedRole],
     userId: dbUser.id,
     educatorId: educatorRecord?.id,
@@ -600,6 +658,11 @@ export async function resolveSchoolActorContext(
     assignedClassroomIds: classroomIds,
     linkedChildIds: parentRecord ? parentRecord.children.map((s) => s.id) : [],
   };
+}
+
+export function hasSchoolPermission(ctx: SchoolActorContext, permission: string): boolean {
+  if (ctx.role === "SCHOOL_ADMIN") return true;
+  return Array.isArray(ctx.permissions) && ctx.permissions.includes(permission);
 }
 
 /**
