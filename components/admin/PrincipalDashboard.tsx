@@ -942,13 +942,13 @@ export default function PrincipalDashboard({
         <>
           <WeeklyLearningImpactCard companyId={payload.companyId} contextType="SCHOOL" />
 
-          <ClassMasteryHeatmap companyId={payload.companyId} slug={effectiveSlug} />
+          <ClassMasteryHeatmap companyId={payload.companyId} slug={currentSlug} />
 
-          <GradingPolicyCard companyId={payload.companyId} slug={effectiveSlug} />
+          <GradingPolicyCard companyId={payload.companyId} slug={currentSlug} />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <TermClosingDashboard companyId={payload.companyId} slug={effectiveSlug} />
-            <AcademicProgressionCentre companyId={payload.companyId} slug={effectiveSlug} />
+            <TermClosingDashboard companyId={payload.companyId} slug={currentSlug} />
+            <AcademicProgressionCentre companyId={payload.companyId} slug={currentSlug} />
           </div>
         </>
       )}
