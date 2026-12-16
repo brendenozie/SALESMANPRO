@@ -212,10 +212,13 @@ export default function Header() {
       return;
     }
 
-    if (user.role?.toLowerCase() === 'admin') {
+    const targetSlug = slug || (user as any)?.companySlug;
+    if (targetSlug) {
+      router.push(`/admin/${targetSlug}`);
+    } else if (user.role?.toLowerCase() === 'admin' || user.role?.toLowerCase() === 'super_admin') {
       router.push('/dashboards');
     } else {
-      router.push(`/admin/${user.id}`);
+      router.push('/courses/profile');
     }
   };
 

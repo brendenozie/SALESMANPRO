@@ -314,8 +314,30 @@ export default async function middleware(
       ) {
         return NextResponse.redirect(new URL("/unauthorized?reason=forbidden", request.url));
       }
+      const sessionRoleUpper = String(session.role || "").toUpperCase();
+      const isEducationPortalOnTenantAdmin =
+        pathname.startsWith("/admin/") &&
+        [
+          "STUDENT",
+          "JUNIOR",
+          "SENIOR",
+          "SOPHOMORE",
+          "FRESHMAN",
+          "PARENT",
+          "TEACHER",
+          "EDUCATOR",
+          "TUTOR",
+          "LECTURER",
+          "HEADTEACHER",
+          "HEAD_TEACHER",
+          "PRINCIPAL",
+          "HEAD_OF_SCHOOL",
+          "SCHOOL_HEAD",
+          "SCHOOL_DRIVER",
+        ].includes(sessionRoleUpper);
       if (
         !pathname.startsWith("/stores") &&
+        !isEducationPortalOnTenantAdmin &&
         !canAccessDashboard({
           role: session.role as string,
           companyId: session.companyId as string | undefined,

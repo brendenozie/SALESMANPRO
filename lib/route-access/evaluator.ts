@@ -977,11 +977,38 @@ export async function evaluateRouteAccess(
     userPerms.length > 0 &&
     !["USER", "CONSUMER", "STUDENT", "PARENT", "PATIENT"].includes(userRole);
 
+  // Education portal & teaching roles share the canonical /admin/[slug] tenant namespace
+  // where app/admin/[slug]/layout.tsx enforces membership + canAccessEducationRoute(role, pathname).
+  const EDUCATION_PORTAL_ROLES = new Set([
+    "STUDENT",
+    "JUNIOR",
+    "SENIOR",
+    "SOPHOMORE",
+    "FRESHMAN",
+    "PARENT",
+    "TEACHER",
+    "EDUCATOR",
+    "TUTOR",
+    "LECTURER",
+    "HEADTEACHER",
+    "HEAD_TEACHER",
+    "PRINCIPAL",
+    "HEAD_OF_SCHOOL",
+    "SCHOOL_HEAD",
+    "SCHOOL_DRIVER",
+  ]);
+  const isEducationPortalTenantRoute =
+    EDUCATION_PORTAL_ROLES.has(userRole) &&
+    context.pathname.startsWith("/admin/") &&
+    !context.pathname.startsWith("/admin/super") &&
+    Boolean(context.authoritativeCompanyId || context.user?.companyId);
+
   if (
     route.accessScope === "ADMIN_ONLY" &&
     userRole !== "ADMIN" &&
     !isSuperAdmin &&
-    !hasExplicitStaffRbacAccess
+    !hasExplicitStaffRbacAccess &&
+    !isEducationPortalTenantRoute
   ) {
     trace.push({
       step: 5,
@@ -1075,12 +1102,18 @@ export async function evaluateRouteAccess(
   }
 
   // Dashboard operator check on ADMIN routes when active
+  const canPassEducationPortalDashboard =
+    isEducationPortalTenantRoute &&
+    isAccountActive(context.user?.isActive, (context.user as any)?.status) &&
+    isEmailVerifiedForAccess(context.user?.emailVerified);
+
   if (
     route.routeClass === "ADMIN" &&
     route.accessScope !== "PUBLIC" &&
     context.user &&
     !isSuperAdmin &&
-    !canAccessDashboard(context.user)
+    !canAccessDashboard(context.user) &&
+    !canPassEducationPortalDashboard
   ) {
     trace.push({
       step: 5,

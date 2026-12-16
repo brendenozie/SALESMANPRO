@@ -84,7 +84,14 @@ export default function Header() {
   const handleUserAction = () => {
     setMobileMenuOpen(false);
     if (!user) return router.push(`/courses/login`);
-    user.role?.toLowerCase() === 'admin' ? router.push('/dashboards') : router.push(`/admin/${user.id}`);
+    const targetSlug = slug || (user as any)?.companySlug;
+    if (targetSlug) {
+      router.push(`/admin/${targetSlug}`);
+    } else if (user.role?.toLowerCase() === 'admin' || user.role?.toLowerCase() === 'super_admin') {
+      router.push('/dashboards');
+    } else {
+      router.push('/courses/profile');
+    }
   };
 
   return (
