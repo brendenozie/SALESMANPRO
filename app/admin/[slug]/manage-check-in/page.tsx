@@ -1,8 +1,8 @@
 import React from "react";
-import { cookies } from "next/headers";
 import AdminCheckinClient from "./AdminCheckinClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { serverFetchJson } from '@/lib/api/serverFetch';
 
 type Event = {
   id: string;
@@ -14,51 +14,43 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
 export default async function AdminCheckinPage({ params }: Props) {
   const { slug } = await params;
 
-  const cookiesHeader = (await cookies())
-    .getAll()
-    .map((c) => `${c.name}=${c.value}`)
-    .join("; ");
-    
-      const session = await getAuthSession();
-    
-      // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-      const identifier = slug || session?.user?.id || '';
-    
-      // 2. Retrieve the memoized company data (no extra DB cost)
-      const company = await findCompanyCached(identifier, "page");
-    
-      if (!company) {
-        return <div>Company not found</div>;
-      }
-    
-      // Use the actual database ID for your API calls, ensuring consistency
-      const companyId = company.id;
+  const session = await getAuthSession();
+
+  // 1. Safely resolve the exact same identifier used in AdminStoreLayout
+  const identifier = slug || session?.user?.id || '';
+
+  // 2. Retrieve the memoized company data (no extra DB cost)
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div>Company not found</div>;
+  }
+
+  // Use the actual database ID for your API calls, ensuring consistency
+  const companyId = company.id;
 
   let initialEvents: Event[] = [];
   let error: string | null = null;
 
   try {
-    const fetchUrl = `${apiBaseUrl}/admin/events?companyId=${encodeURIComponent(companyId)}`;//status=SCHEDULED&
-    const response = await fetch(fetchUrl, {
-      next: { revalidate: 15 },
-      headers: { cookie: cookiesHeader },
-    });
+    const res = await serverFetchJson<any>(
+      `/api/admin/events?companyId=${encodeURIComponent(companyId)}`,
+      { revalidate: 15 }
+    );
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+    if (!res.ok) {
+      throw new Error(res.message || res.error || `HTTP error! status: ${res.status}`);
     }
 
-    const data = await response.json();
-
-    const rawList = Array.isArray(data.data) ? data.data : (data.data?.events || data.events || []);
+    const rawList = Array.isArray(res.data)
+      ? res.data
+      : (res.data?.events || []);
     initialEvents = rawList as Event[];
   } catch (err: any) {
+    console.error("[AdminCheckinPage] Synchronization error:", err);
     error = "Failed to synchronize upcoming scheduled records with the entrance workspace.";
   }
   
