@@ -6,6 +6,7 @@ import Link from "next/link";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import MpesaStkPushModal from "@/components/school/MpesaStkPushModal";
 import ParentAIAssistant from "@/components/school/ai/ParentAIAssistant";
+import ParentChildMasteryCard from "@/components/school/ParentChildMasteryCard";
 import {
   HiAcademicCap,
   HiBanknotes,
@@ -564,6 +565,11 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
         {/* Tab 3: CBC Assessment & Grades */}
         {activeTab === "grades" && (
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
+            <ParentChildMasteryCard
+              slug={school.slug}
+              studentId={currentChild.id}
+              parentId={initialData.parent?.id}
+            />
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h3 className="text-base font-bold text-white">CBC Continuous Assessment & Report Card</h3>

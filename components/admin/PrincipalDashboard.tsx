@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import WeeklyLearningImpactCard from '@/components/learning/WeeklyLearningImpactCard';
+import ClassMasteryHeatmap from '@/components/school/ClassMasteryHeatmap';
 import type { PrincipalDashboardPayload } from '@/lib/school/schoolService';
 import {
   UsersIcon,
@@ -936,6 +937,8 @@ export default function PrincipalDashboard({
       {/* Weekly Learning-Impact Digest */}
       {payload?.companyId && (
         <WeeklyLearningImpactCard companyId={payload.companyId} contextType="SCHOOL" />
+
+        <ClassMasteryHeatmap companyId={payload.companyId} slug={effectiveSlug} />
       )}
     </div>
   );

@@ -25,6 +25,10 @@ import { useAICredits } from "@/hooks/useAI";
 import toast, { Toaster } from "react-hot-toast";
 import Link from "next/link";
 import StudentLearningCompanion from "@/components/school/ai/StudentLearningCompanion";
+import ActivityRenderer from "@/components/learning/ActivityRenderer";
+import LessonActivityAuthoringEditor from "@/components/learning/LessonActivityAuthoringEditor";
+import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
+import { buildDeterministicActivityFromObjective } from "@/lib/learning-engine/activityIntelligence";
 
 interface Props {
   companyId: string;
@@ -88,6 +92,9 @@ export default function SchoolAcademicAIStudio({
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [submitForApproval, setSubmitForApproval] = useState<boolean>(true);
   const [workspaceResult, setWorkspaceResult] = useState<any>(null);
+  const [draftActivities, setDraftActivities] = useState<LearningActivityDefinition[]>([]);
+  const [showLivePreview, setShowLivePreview] = useState<boolean>(true);
+  const [savingLessonActivities, setSavingLessonActivities] = useState<boolean>(false);
   const [audiencePreview, setAudiencePreview] = useState<any>(null);
 
   // Interactive Concept Creator State
@@ -282,6 +289,22 @@ export default function SchoolAcademicAIStudio({
         toast.error(data.error || "Workspace generation failed");
       } else {
         setWorkspaceResult(data.result);
+        const derived = buildDeterministicActivityFromObjective({
+          title:
+            data.result?.lessonPlan?.title ||
+            data.result?.assessment?.title ||
+            data.result?.assignment?.title ||
+            data.result?.schemeOfWork?.title ||
+            topic,
+          subject,
+          topic,
+          gradeLevel,
+          preferredType:
+            activeTool === "exam_paper" || activeTool === "remedial_assignment"
+              ? "MULTIPLE_CHOICE"
+              : undefined,
+        });
+        setDraftActivities([derived]);
         toast.success(
           data.result?.requiresApproval
             ? "Generated and queued in Pending Approvals!"
@@ -293,6 +316,29 @@ export default function SchoolAcademicAIStudio({
       toast.error(e.message || "Error");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSaveActivitiesToLesson() {
+    const targetLessonId = workspaceResult?.savedLessonId;
+    if (!targetLessonId || draftActivities.length === 0) return;
+    setSavingLessonActivities(true);
+    try {
+      const res = await fetch(`/api/admin/course-lessons/${targetLessonId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activities: draftActivities }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success("Interactive activities saved to lesson!");
+      } else {
+        toast.error(json.error || json.message || "Failed to save activities to lesson");
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Failed to save activities");
+    } finally {
+      setSavingLessonActivities(false);
     }
   }
 
@@ -1112,6 +1158,53 @@ export default function SchoolAcademicAIStudio({
                       </div>
                     </div>
                   )}
+                  {draftActivities.length > 0 && (
+                    <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/30 dark:bg-slate-900/60 p-4 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            Split-Screen Draft Editor & Live Student Preview
+                          </span>
+                          <p className="text-xs text-slate-500">
+                            Edit interactive tasks on the left and test the exact student experience on the right before submitting.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {workspaceResult?.savedLessonId && (
+                            <button
+                              type="button"
+                              disabled={savingLessonActivities}
+                              onClick={handleSaveActivitiesToLesson}
+                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white"
+                            >
+                              {savingLessonActivities ? "Saving..." : "Save Interactive Activities to Lesson"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowLivePreview((v) => !v)}
+                            className="px-3 py-1 rounded-lg border border-indigo-200 dark:border-indigo-700 text-xs font-bold text-indigo-700 dark:text-indigo-300"
+                          >
+                            {showLivePreview ? "Hide Preview" : "Show Live Preview"}
+                          </button>
+                        </div>
+                      </div>
+                      <div className={`grid grid-cols-1 ${showLivePreview ? "xl:grid-cols-2" : ""} gap-4`}>
+                        <LessonActivityAuthoringEditor
+                          activities={draftActivities}
+                          onChange={setDraftActivities}
+                        />
+                        {showLivePreview && (
+                          <div className="space-y-3">
+                            {draftActivities.map((act) => (
+                              <ActivityRenderer key={act.id} activity={act} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <pre className="max-h-[450px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
                     {JSON.stringify(workspaceResult, null, 2)}
                   </pre>

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
+const ALLOWED_LMS_MODELS = ["SCHOOL", "ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const PATCH = withApiHandler(
   async (request: Request, context: any) => {

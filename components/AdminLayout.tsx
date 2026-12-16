@@ -31,6 +31,7 @@ import { useStoreContext } from "@/contexts/StoreContext";
 import { MascotProvider } from "@/contexts/MascotContext";
 import PricingSection from "@/app/stores/PricingSection";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import ContextSwitcherPill from "@/components/auth/ContextSwitcherPill";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 const SalesmanProMascot = dynamic(
@@ -901,6 +902,10 @@ export default function AdminLayout({
                 </div>
 
                 <div className="flex items-center space-x-3 sm:space-x-4">
+                  <ContextSwitcherPill
+                    currentCompanyId={companyId}
+                    currentRole={userRole}
+                  />
                   <NotificationBell
                     buttonClassName="relative p-2.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                     iconClassName="h-5 w-5"

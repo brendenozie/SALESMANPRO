@@ -24,6 +24,7 @@ import LearningEmptyState from "@/components/learning/LearningEmptyState";
 import AdaptiveMasteryPanel from "@/components/learning/AdaptiveMasteryPanel";
 import CollaborationPanel from "@/components/learning/CollaborationPanel";
 import StudentLearningCompanion from "@/components/school/ai/StudentLearningCompanion";
+import DailyReviewCard from "@/components/learning/DailyReviewCard";
 
 export type StudentStat = {
   title: string;
@@ -256,6 +257,13 @@ export default function StudentDashboard({
           />
         ) : (
           <>
+            {companyId && (
+              <DailyReviewCard
+                companyId={companyId}
+                contextType="SCHOOL"
+                fallbackTopics={myCourses.map((c) => c.name).slice(0, 3)}
+              />
+            )}
 
             {/* 2. Functional Learning Companion */}
             {base && (

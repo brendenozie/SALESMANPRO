@@ -14,6 +14,53 @@ export interface TopicMasteryEntry {
   passedCount: number;
   needsPractice: boolean;
   lastUpdatedAt: string;
+  // SM-2 / Leitner Spaced Repetition fields
+  repetitionCount?: number;
+  intervalDays?: number;
+  easeFactor?: number;
+  nextReviewAt?: string;
+}
+
+export function computeNextSpacedRepetition(
+  prev: Partial<TopicMasteryEntry>,
+  scorePercent: number,
+  now = new Date()
+): {
+  repetitionCount: number;
+  intervalDays: number;
+  easeFactor: number;
+  nextReviewAt: string;
+} {
+  const prevReps = prev.repetitionCount ?? 0;
+  const prevInterval = prev.intervalDays ?? 1;
+  const prevEase = prev.easeFactor ?? 2.5;
+  // Map 0-100% score to SM-2 quality 0-5
+  const q = Math.max(0, Math.min(5, Math.round((scorePercent / 100) * 5)));
+
+  let repetitionCount = prevReps;
+  let intervalDays = 1;
+  if (q < 3) {
+    repetitionCount = 0;
+    intervalDays = 1;
+  } else {
+    repetitionCount = prevReps + 1;
+    if (repetitionCount === 1) intervalDays = 1;
+    else if (repetitionCount === 2) intervalDays = 3;
+    else intervalDays = Math.max(4, Math.round(prevInterval * prevEase));
+  }
+
+  const nextEase = Math.max(
+    1.3,
+    Number((prevEase + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2))
+  );
+  const nextDate = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+
+  return {
+    repetitionCount,
+    intervalDays,
+    easeFactor: nextEase,
+    nextReviewAt: nextDate.toISOString(),
+  };
 }
 
 export interface LearningMission {
@@ -124,6 +171,8 @@ export async function recordActivityOutcome(params: {
   const wasStruggling = prevTopic.needsPractice;
   const nowNeedsPractice = nextAttempts >= 2 && updatedScore < 65;
 
+  const sr = computeNextSpacedRepetition(prevTopic, evaluation.scorePercent);
+
   state.topicMastery[topicKey] = {
     topic: prevTopic.topic,
     masteryScore: updatedScore,
@@ -131,6 +180,7 @@ export async function recordActivityOutcome(params: {
     passedCount: nextPassed,
     needsPractice: nowNeedsPractice,
     lastUpdatedAt: new Date().toISOString(),
+    ...sr,
   };
 
   // 2. Award XP only for meaningful completion (avoid farming same activity repeatedly)
@@ -222,6 +272,17 @@ export async function getAdaptiveRecommendations(
     .sort((a, b) => b.masteryScore - a.masteryScore)
     .slice(0, 3);
 
+  const nowIso = new Date().toISOString();
+  const dueForReview = entries
+    .filter((t) => t.needsPractice || t.masteryScore < 80 || (t.nextReviewAt && t.nextReviewAt <= nowIso))
+    .sort((a, b) => {
+      const aDue = a.nextReviewAt && a.nextReviewAt <= nowIso ? 0 : 1;
+      const bDue = b.nextReviewAt && b.nextReviewAt <= nowIso ? 0 : 1;
+      if (aDue !== bDue) return aDue - bDue;
+      return a.masteryScore - b.masteryScore;
+    })
+    .slice(0, 5);
+
   return {
     xp: state.xp,
     level: state.level,
@@ -230,6 +291,7 @@ export async function getAdaptiveRecommendations(
     missions: state.missions,
     needsPractice,
     readyForChallenge,
+    dueForReview,
   };
 }
 

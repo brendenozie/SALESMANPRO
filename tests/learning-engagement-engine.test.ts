@@ -4,6 +4,7 @@ import {
   buildDefaultLessonActivities,
   LearningActivityDefinition,
 } from "../lib/learning-engine/activityEngine";
+import { computeNextSpacedRepetition } from "../lib/learning-engine/engagementAndMasteryService";
 
 function runTests() {
   console.log("=== LEARNING & ENGAGEMENT ENGINE UNIT TESTS ===");
@@ -154,7 +155,19 @@ function runTests() {
   );
   console.log("[PASS] 8. REFLECTION & buildDefaultLessonActivities");
 
-  console.log("ALL LEARNING ENGINE CHECKS PASSED (8/8)");
+  // 9. SM-2 Spaced Repetition interval calculation
+  const sr1 = computeNextSpacedRepetition({}, 90);
+  assert.strictEqual(sr1.repetitionCount, 1);
+  assert.strictEqual(sr1.intervalDays, 1);
+  const sr2 = computeNextSpacedRepetition(sr1, 95);
+  assert.strictEqual(sr2.repetitionCount, 2);
+  assert.strictEqual(sr2.intervalDays, 3);
+  const srReset = computeNextSpacedRepetition(sr2, 30);
+  assert.strictEqual(srReset.repetitionCount, 0);
+  assert.strictEqual(srReset.intervalDays, 1);
+  console.log("[PASS] 9. SM-2 Spaced Repetition intervals");
+
+  console.log("ALL LEARNING ENGINE CHECKS PASSED (9/9)");
 }
 
 runTests();

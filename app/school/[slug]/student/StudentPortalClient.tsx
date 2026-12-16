@@ -6,6 +6,7 @@ import Image from "next/image";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import StudentLearningCompanion from "@/components/school/ai/StudentLearningCompanion";
 import ActivityRenderer from "@/components/learning/ActivityRenderer";
+import DailyReviewCard from "@/components/learning/DailyReviewCard";
 import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
 import {
   HiAcademicCap,
@@ -744,6 +745,11 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {/* Tab 1: Learning Areas & Lesson Topic Notes */}
         {activeTab === "courses" && (
           <div className="space-y-6">
+            <DailyReviewCard
+              companyId={school.id}
+              contextType="SCHOOL"
+              fallbackTopics={courses.map((c) => c.title).slice(0, 3)}
+            />
             <div className="bg-gradient-to-r from-indigo-950/60 via-slate-900 to-slate-900 border border-indigo-500/20 rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-bold uppercase tracking-wider border border-indigo-500/20">
