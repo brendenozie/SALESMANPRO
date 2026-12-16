@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import WeeklyLearningImpactCard from "@/components/learning/WeeklyLearningImpactCard";
 import ClassMasteryHeatmap from "@/components/school/ClassMasteryHeatmap";
+import BulkMarkingAndCompetencyWorkspace from "@/components/school/BulkMarkingAndCompetencyWorkspace";
 import {
   UsersIcon,
   BookOpenIcon,
@@ -274,6 +275,8 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
           <WeeklyLearningImpactCard companyId={companyId} contextType="SCHOOL" />
 
           <ClassMasteryHeatmap companyId={companyId} slug={adminSlug} />
+
+          <BulkMarkingAndCompetencyWorkspace companyId={companyId} slug={adminSlug} />
 
           {/* PENDING MARKING QUEUE */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
