@@ -58,7 +58,7 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
     const [typesRes, activitiesRes] = await Promise.all([
       serverFetchJson<ActivityTypeItem[]>(`/api/admin/activity-types?companyId=${encodeURIComponent(companyId)}`),
       serverFetchJson<{ activities: ActivityItem[] } | ActivityItem[]>(
-        `/api/admin/activities?companyId=${encodeURIComponent(companyId)}${typeParam}`
+        `/api/admin/activities?companyId=${encodeURIComponent(companyId)}${typeParam}&limit=500`
       ),
     ]);
 

@@ -62,6 +62,7 @@ export interface ActivityItem {
   durationMin?: number | null;
   points?: number | null;
   isPublished: boolean;
+  isAiGenerated?: boolean;
   ageGroup?: string | null;
   tags?: string[];
   content?: any;
@@ -233,23 +234,30 @@ export default function AdminActivitiesClient({
     setIsLoading(true);
     setError(null);
     try {
-      const typeParam = selectedType && selectedType !== 'ALL' ? `&type=${encodeURIComponent(selectedType)}` : '';
-      const res = await clientFetchJson<any>(
-        `/api/admin/activities?companyId=${encodeURIComponent(companyId)}${typeParam}`
-      );
-      if (res.success && res.data) {
-        if (Array.isArray(res.data)) {
-          setActivities(res.data);
-        } else if (Array.isArray(res.data.activities)) {
-          setActivities(res.data.activities);
+      const [activitiesRes, typesRes] = await Promise.all([
+        clientFetchJson<any>(
+          `/api/admin/activities?companyId=${encodeURIComponent(companyId)}&limit=500`
+        ),
+        clientFetchJson<ActivityTypeItem[]>(
+          `/api/admin/activity-types?companyId=${encodeURIComponent(companyId)}`
+        ),
+      ]);
+      if (activitiesRes.success && activitiesRes.data) {
+        if (Array.isArray(activitiesRes.data)) {
+          setActivities(activitiesRes.data);
+        } else if (Array.isArray(activitiesRes.data.activities)) {
+          setActivities(activitiesRes.data.activities);
         }
+      }
+      if (typesRes.success && Array.isArray(typesRes.data)) {
+        setTypes(typesRes.data);
       }
     } catch (err: any) {
       setError(err.message || 'Error refreshing activities');
     } finally {
       setIsLoading(false);
     }
-  }, [companyId, selectedType]);
+  }, [companyId]);
 
   const refreshSubmissions = useCallback(async () => {
     setIsLoadingSubmissions(true);
@@ -1087,11 +1095,18 @@ export default function AdminActivitiesClient({
                 >
                   <div>
                     {/* Header: Category Badge & Status */}
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900">
-                        <span>{act.activityType?.icon || '🧩'}</span>
-                        <span>{act.activityType?.name || 'Activity'}</span>
-                      </span>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900">
+                          <span>{act.activityType?.icon || '🧩'}</span>
+                          <span>{act.activityType?.name || 'Activity'}</span>
+                        </span>
+                        {act.isAiGenerated && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <SparklesIcon className="h-3 w-3" /> AI
+                          </span>
+                        )}
+                      </div>
                       <button
                         onClick={() => handleTogglePublish(act)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
