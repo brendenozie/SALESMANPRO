@@ -18,6 +18,11 @@ import {
   assertSchoolRole,
   assertTeacherCourseAccess,
 } from "./schoolAuthContext";
+import {
+  adaptLegacyActivityToUniversal,
+  buildDefaultLessonActivities,
+} from "@/lib/learning-engine/activityEngine";
+import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 import crypto from "crypto";
 
 export interface SchoolTaskApprovalResult {
@@ -366,6 +371,10 @@ export class SchoolOperationsService {
     input: {
       courseId?: string;
       moduleId?: string;
+      academicYearId?: string;
+      termId?: string;
+      academicLevelId?: string;
+      classroomId?: string;
       subject: string;
       gradeLevel: string;
       topic: string;
@@ -373,9 +382,11 @@ export class SchoolOperationsService {
       objectives?: string[];
       curriculum?: string;
       saveToCourse?: boolean;
+      submitForApproval?: boolean;
     },
   ) {
     assertTeacherCourseAccess(ctx, input.courseId);
+    const requiresApproval = input.submitForApproval !== undefined ? Boolean(input.submitForApproval) : ctx.role === "TEACHER";
 
     const plan = await schoolAIService.generateLessonPlan(
       {
@@ -545,11 +556,15 @@ export class SchoolOperationsService {
             moduleId: targetModule.id,
             title: plan.title || `${input.subject}: ${input.topic}`,
             description: (plan.objectives || []).join(" • ") || `Lesson notes & study guide on ${input.topic}`,
-            isPublished: true,
+            isPublished: !requiresApproval,
             content: JSON.stringify({
               ...plan,
               subject: input.subject,
               gradeLevel: input.gradeLevel,
+              academicYearId: input.academicYearId,
+              termId: input.termId,
+              academicLevelId: input.academicLevelId,
+              classroomId: input.classroomId,
               educatorName: ctx.actorName,
               studentNotes: studentStudyNotes,
             }),
@@ -560,20 +575,46 @@ export class SchoolOperationsService {
           },
         });
         savedLessonId = lessonRecord.id;
+        await saveLessonAuthoredActivities(
+          ctx.companyId,
+          lessonRecord.id,
+          buildDefaultLessonActivities({
+            id: lessonRecord.id,
+            title: lessonRecord.title,
+            objectives: plan.objectives || [],
+            description: lessonRecord.description,
+          })
+        ).catch(() => {});
       }
     }
 
-    const { taskId } = await this.recordTaskAndApproval({
+    const { taskId, approvalId } = await this.recordTaskAndApproval({
       ctx,
       taskType: "SCHOOL_LESSON_PLAN",
       title: `Lesson Plan: ${input.subject} - ${input.topic} (${input.gradeLevel})`,
       input,
-      output: { plan, savedLessonId, savedModuleId, courseId: resolvedCourseId },
-      requiresApproval: false,
+      output: {
+        plan,
+        savedLessonId,
+        savedModuleId,
+        courseId: resolvedCourseId,
+        academicYearId: input.academicYearId,
+        termId: input.termId,
+        academicLevelId: input.academicLevelId,
+        classroomId: input.classroomId,
+        status: requiresApproval ? "PENDING_APPROVAL" : "PUBLISHED",
+      },
+      requiresApproval,
+      actionType: requiresApproval ? "APPROVE_LESSON_PLAN" : undefined,
+      approvalDescription: requiresApproval
+        ? `Review and approve Lesson Plan "${plan.title || input.topic}" for ${input.gradeLevel} ${input.subject}.`
+        : undefined,
     });
 
     return {
       taskId,
+      approvalId,
+      requiresApproval,
       savedLessonId,
       savedModuleId,
       courseId: resolvedCourseId,
@@ -587,9 +628,14 @@ export class SchoolOperationsService {
       subject: string;
       gradeLevel: string;
       term: string;
+      termId?: string;
+      academicYearId?: string;
+      academicLevelId?: string;
+      classroomId?: string;
       weeksCount?: number;
       topics?: string[];
       courseId?: string;
+      submitForApproval?: boolean;
     },
   ) {
     assertTeacherCourseAccess(ctx, input.courseId);
@@ -648,17 +694,32 @@ Generate a comprehensive week-by-week Scheme of Work in JSON with:
       weeks: [],
     };
 
-    const { taskId } = await this.recordTaskAndApproval({
+    const requiresApproval = input.submitForApproval !== undefined ? Boolean(input.submitForApproval) : ctx.role === "TEACHER";
+    const { taskId, approvalId } = await this.recordTaskAndApproval({
       ctx,
       taskType: "SCHOOL_SCHEME_OF_WORK",
       title: scheme.title,
       input,
-      output: scheme,
-      requiresApproval: false,
+      output: {
+        ...scheme,
+        courseId: input.courseId,
+        academicYearId: input.academicYearId,
+        termId: input.termId,
+        academicLevelId: input.academicLevelId,
+        classroomId: input.classroomId,
+        status: requiresApproval ? "PENDING_APPROVAL" : "APPROVED",
+      },
+      requiresApproval,
+      actionType: requiresApproval ? "APPROVE_SCHEME_OF_WORK" : undefined,
+      approvalDescription: requiresApproval
+        ? `Review and approve Scheme of Work "${scheme.title}" for ${input.gradeLevel} (${input.term}).`
+        : undefined,
     });
 
     return {
       taskId,
+      approvalId,
+      requiresApproval,
       schemeOfWork: scheme,
       creditsConsumed: res.creditsConsumed,
     };
@@ -1192,6 +1253,18 @@ Respond strictly in JSON matching this structure:
             teacherGuide: generatedPack.teacherFacilitationGuide,
           };
         }
+
+        const interactiveDefinition = adaptLegacyActivityToUniversal({
+          id: `pg-${autoSlug}`,
+          title,
+          description,
+          instructions,
+          points: 15,
+          ageGroup,
+          activityType: { slug: catSlug, name: actType.name },
+          content: contentPayload,
+        });
+        contentPayload.interactiveDefinition = interactiveDefinition;
 
         const createdAct = await prisma.activity.create({
           data: {
@@ -2525,6 +2598,15 @@ Draft an official school communication with inAppMessage, whatsappMessage, smsMe
     if (decision === "APPROVED") {
       if (approval.actionType === "PUBLISH_SCHOOL_EXAM" && payload.examId) {
         executionResult = await this.approveAndPublishExam(ctx, payload.examId);
+      } else if (approval.actionType === "APPROVE_LESSON_PLAN" && payload.savedLessonId) {
+        assertSchoolRole(ctx, ["SCHOOL_ADMIN"], "approve and publish lesson plans");
+        executionResult = await prisma.lesson.update({
+          where: { id: payload.savedLessonId },
+          data: { isPublished: true },
+        });
+      } else if (approval.actionType === "APPROVE_SCHEME_OF_WORK") {
+        assertSchoolRole(ctx, ["SCHOOL_ADMIN"], "approve schemes of work");
+        executionResult = { approved: true, title: payload.title || "Scheme of Work" };
       } else if (approval.actionType === "PUBLISH_SCHOOL_ASSIGNMENT" && payload.assignmentId) {
         executionResult = await this.approveAndPublishAssignment(ctx, payload.assignmentId);
       } else if (
@@ -2536,8 +2618,23 @@ Draft an official school communication with inAppMessage, whatsappMessage, smsMe
         assertSchoolRole(ctx, ["SCHOOL_ADMIN", "FINANCE"], "approve bulk fee invoices");
         const stagedInvoices: any[] = payload.stagedInvoices || [];
         let linksCreated = 0;
+        let skippedDuplicates = 0;
         for (const inv of stagedInvoices) {
           if (inv.studentId && inv.feeRecordId) {
+            const existingLink = await prisma.schoolFeePaymentLink.findFirst({
+              where: {
+                companyId: ctx.companyId,
+                studentFeeRecordId: inv.feeRecordId,
+                term: inv.termName || "Term 1",
+                academicYear: inv.academicYear || String(new Date().getFullYear()),
+                expiresAt: { gt: new Date() },
+              },
+              select: { id: true },
+            });
+            if (existingLink) {
+              skippedDuplicates++;
+              continue;
+            }
             const code = `fee_${crypto.randomBytes(12).toString("hex")}`;
             await prisma.schoolFeePaymentLink
               .create({
@@ -2558,7 +2655,7 @@ Draft an official school communication with inAppMessage, whatsappMessage, smsMe
             linksCreated++;
           }
         }
-        executionResult = { approvedInvoices: stagedInvoices.length, linksCreated };
+        executionResult = { approvedInvoices: stagedInvoices.length, linksCreated, skippedDuplicates };
       }
     }
 

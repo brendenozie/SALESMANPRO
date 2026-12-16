@@ -42,48 +42,115 @@ export async function GET(req: NextRequest) {
       courses,
       academicLevels,
       classrooms,
+      academicYears,
       terms,
       tasks,
       approvals,
       activities,
+      students,
+      exams,
     ] = await Promise.all([
       prisma.course.findMany({
-        where: { companyId: ctx.companyId },
+        where: {
+          companyId: ctx.companyId,
+          ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+            ? { id: { in: ctx.assignedCourseIds } }
+            : {}),
+        },
         include: {
           academicLevels: {
             include: { academicLevel: { select: { id: true, name: true } } },
           },
+          modules: {
+            orderBy: { order: "asc" },
+            include: {
+              lessons: {
+                select: { id: true, title: true, isPublished: true, order: true },
+                orderBy: { order: "asc" },
+              },
+            },
+          },
         },
-        take: 30,
+        take: 50,
       }),
       prisma.academicLevel.findMany({
         where: { companyId: ctx.companyId },
         orderBy: { sortOrder: "asc" },
       }),
       prisma.classroom.findMany({
-        where: { companyId: ctx.companyId },
+        where: {
+          companyId: ctx.companyId,
+          ...(ctx.role === "TEACHER" && ctx.assignedClassroomIds.length > 0
+            ? { id: { in: ctx.assignedClassroomIds } }
+            : {}),
+        },
         include: { academicLevel: { select: { id: true, name: true } } },
       }),
-      prisma.term.findMany({
+      prisma.academicYear.findMany({
         where: { companyId: ctx.companyId },
         orderBy: { startDate: "desc" },
         take: 6,
       }),
-      prisma.aIAgentTask.findMany({
+      prisma.term.findMany({
         where: { companyId: ctx.companyId },
+        orderBy: { startDate: "desc" },
+        take: 12,
+      }),
+      prisma.aIAgentTask.findMany({
+        where: {
+          companyId: ctx.companyId,
+          ...(ctx.role === "TEACHER" ? { userId: ctx.userId || ctx.actorId } : {}),
+        },
         orderBy: { createdAt: "desc" },
-        take: 20,
+        take: 40,
       }),
       prisma.aIAgentApproval.findMany({
         where: { companyId: ctx.companyId },
         orderBy: { createdAt: "desc" },
-        take: 20,
+        take: 30,
       }),
       prisma.activity.findMany({
         where: { companyId: ctx.companyId, isPublished: true },
         orderBy: { createdAt: "desc" },
-        take: 12,
+        take: 20,
       }),
+      ["SCHOOL_ADMIN", "TEACHER", "FINANCE"].includes(ctx.role)
+        ? prisma.student.findMany({
+            where: { companyId: ctx.companyId },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNumber: true,
+              currentClass: true,
+              academicLevel: true,
+              parentId: true,
+            },
+            orderBy: { firstName: "asc" },
+            take: 150,
+          })
+        : Promise.resolve([]),
+      ["SCHOOL_ADMIN", "TEACHER"].includes(ctx.role)
+        ? prisma.exam.findMany({
+            where: {
+              companyId: ctx.companyId,
+              ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+                ? { courseId: { in: ctx.assignedCourseIds } }
+                : {}),
+            },
+            select: {
+              id: true,
+              title: true,
+              courseId: true,
+              academicLevelId: true,
+              termId: true,
+              isPublished: true,
+              totalPoints: true,
+            },
+            orderBy: { id: "desc" },
+            take: 30,
+          })
+        : Promise.resolve([]),
     ]);
 
     let teacherBriefing = null;
@@ -109,16 +176,21 @@ export async function GET(req: NextRequest) {
         companyId: ctx.companyId,
         companySlug: ctx.companySlug,
         companyName: ctx.companyName,
+        assignedCourseIds: ctx.assignedCourseIds,
+        assignedClassroomIds: ctx.assignedClassroomIds,
       },
       teacherBriefing,
       operationsBrief,
       courses,
       academicLevels,
       classrooms,
+      academicYears,
       terms,
       tasks,
       approvals,
       activities,
+      students,
+      exams,
     });
   } catch (err: any) {
     return NextResponse.json(

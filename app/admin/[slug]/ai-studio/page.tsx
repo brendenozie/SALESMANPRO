@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
@@ -21,7 +22,13 @@ export default async function AiStudioPage({ params, searchParams }: PageProps) 
     return <div className="p-8 text-slate-500">Company configuration not found.</div>;
   }
 
-  const userRole = (session?.user as any)?.role || "";
+  const userRole = String((session?.user as any)?.role || "").toUpperCase();
+  if (["STUDENT", "JUNIOR", "SENIOR"].includes(userRole)) {
+    redirect(`/admin/${slug}/student-portal`);
+  }
+  if (userRole === "PARENT") {
+    redirect(`/admin/${slug}/parent-portal`);
+  }
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
 
   // Detect whether this organization or logged in user is in the School / Academic domain

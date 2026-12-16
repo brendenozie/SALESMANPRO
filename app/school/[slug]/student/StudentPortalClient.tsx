@@ -1648,12 +1648,59 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 </div>
               )}
 
-              {/* Questions list */}
+              {/* Universal Interactive Questions list */}
               <div className="space-y-4">
                 {activeInteractiveAssessment.questions.map((q, idx) => {
                   const qKey = q.id || String(idx);
                   const selected = assessmentAnswers[qKey] || "";
                   const feedback = assessmentResult?.questionReview?.[idx];
+                  const options = Array.isArray(q.options) ? q.options : [];
+                  const correctIdx = q.correctAnswer ? Math.max(0, options.indexOf(q.correctAnswer)) : 0;
+
+                  if (!assessmentResult && options.length >= 2) {
+                    const interactiveAct = {
+                      id: `${activeInteractiveAssessment.id}-${qKey}`,
+                      title: `Question ${idx + 1}`,
+                      topic: activeInteractiveAssessment.title,
+                      type: "MULTIPLE_CHOICE" as const,
+                      points: q.points || 5,
+                      payload: {
+                        question: q.questionText,
+                        options,
+                        correctIndex: correctIdx,
+                        explanation: q.explanation || "Answer recorded for official CBC grading.",
+                      },
+                    };
+                    return (
+                      <div key={qKey} className="space-y-1">
+                        <ActivityRenderer
+                          activity={interactiveAct}
+                          initialResponse={
+                            selected && options.includes(selected)
+                              ? { selectedIndex: options.indexOf(selected) }
+                              : undefined
+                          }
+                          onComplete={(_res, resp) => {
+                            const chosen =
+                              typeof resp?.selectedIndex === "number"
+                                ? options[resp.selectedIndex]
+                                : "";
+                            if (chosen) {
+                              setAssessmentAnswers((prev) => ({
+                                ...prev,
+                                [qKey]: chosen,
+                              }));
+                            }
+                          }}
+                        />
+                        {selected && (
+                          <p className="text-[11px] font-semibold text-emerald-400 px-2">
+                            Selected for submission: {selected}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
 
                   return (
                     <div

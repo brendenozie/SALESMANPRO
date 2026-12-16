@@ -21,8 +21,8 @@ import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine
 import {
   ActivityGenerationRequest,
   buildDeterministicActivityFromObjective,
-  generateIntelligentInteractiveActivity,
 } from "@/lib/learning-engine/activityIntelligence";
+import { generateIntelligentInteractiveActivity } from "@/lib/learning-engine/serverActivityGenerator";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CREDIT COSTS (school-specific estimates, adjust as needed)

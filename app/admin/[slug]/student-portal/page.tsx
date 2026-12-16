@@ -185,6 +185,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
               },
             },
             assignments: {
+              where: { status: "Published" },
               take: 10,
               orderBy: { id: "desc" },
               include: {
@@ -204,13 +205,17 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
     }),
     prisma.exam
       .findMany({
-        where: { companyId: company.id, isPublished: true },
+        where: {
+          companyId: company.id,
+          isPublished: true,
+        },
         include: {
           course: { select: { id: true, title: true, code: true } },
+          academicLevel: { select: { id: true, name: true } },
           questions: { orderBy: { order: "asc" } },
         },
         orderBy: { id: "desc" },
-        take: 10,
+        take: 20,
       })
       .catch(() => []),
   ]);

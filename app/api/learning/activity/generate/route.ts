@@ -5,7 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
-import { generateIntelligentInteractiveActivity } from "@/lib/learning-engine/activityIntelligence";
+import { generateIntelligentInteractiveActivity } from "@/lib/learning-engine/serverActivityGenerator";
 import { validateInteractiveActivitySchema } from "@/lib/learning-engine/activityEngine";
 
 const generateRequestSchema = z.object({

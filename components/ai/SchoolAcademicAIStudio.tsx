@@ -80,6 +80,13 @@ export default function SchoolAcademicAIStudio({
   const [audienceType, setAudienceType] = useState<string>("ALL_PARENTS");
   const [playgroupCategory, setPlaygroupCategory] = useState<string>("weekly-pack");
   const [playgroupAgeGroup, setPlaygroupAgeGroup] = useState<string>("EARLY_YEARS");
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>("");
+  const [selectedTermId, setSelectedTermId] = useState<string>("");
+  const [selectedAcademicLevelId, setSelectedAcademicLevelId] = useState<string>("");
+  const [selectedClassroomId, setSelectedClassroomId] = useState<string>("");
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
+  const [selectedExamId, setSelectedExamId] = useState<string>("");
+  const [submitForApproval, setSubmitForApproval] = useState<boolean>(true);
   const [workspaceResult, setWorkspaceResult] = useState<any>(null);
   const [audiencePreview, setAudiencePreview] = useState<any>(null);
 
@@ -104,6 +111,24 @@ export default function SchoolAcademicAIStudio({
       const data = await res.json();
       if (data.success) {
         setStateData(data);
+        if (!selectedAcademicYearId && data.academicYears?.[0]?.id) {
+          setSelectedAcademicYearId(data.academicYears[0].id);
+        }
+        if (!selectedTermId && data.terms?.[0]?.id) {
+          setSelectedTermId(data.terms[0].id);
+          setTermName(data.terms[0].name || "Term 1");
+        }
+        if (!selectedAcademicLevelId && data.academicLevels?.[0]?.id) {
+          setSelectedAcademicLevelId(data.academicLevels[0].id);
+          setGradeLevel(data.academicLevels[0].name || "Grade 5");
+        }
+        if (!selectedClassroomId && data.classrooms?.[0]?.id) {
+          setSelectedClassroomId(data.classrooms[0].id);
+        }
+        if (!selectedCourseId && data.courses?.[0]?.id) {
+          setSelectedCourseId(data.courses[0].id);
+          setSubject(data.courses[0].title || "Science");
+        }
       }
     } catch (e) {
       console.error("Failed to load School AI Command Centre state:", e);
@@ -160,7 +185,18 @@ export default function SchoolAcademicAIStudio({
   async function handleWorkspaceAction() {
     setLoading(true);
     try {
-      let payload: any = { companyId, slug, subject, gradeLevel, topic };
+      let payload: any = {
+        companyId,
+        slug,
+        subject,
+        gradeLevel,
+        topic,
+        academicYearId: selectedAcademicYearId || undefined,
+        termId: selectedTermId || undefined,
+        academicLevelId: selectedAcademicLevelId || undefined,
+        classroomId: selectedClassroomId || undefined,
+        courseId: selectedCourseId || undefined,
+      };
 
       if (activeTool === "lesson_plan") {
         payload = {
@@ -168,6 +204,7 @@ export default function SchoolAcademicAIStudio({
           action: "CREATE_LESSON_PLAN",
           duration: durationMinutes,
           saveToCourse: true,
+          submitForApproval,
         };
       } else if (activeTool === "scheme_of_work") {
         payload = {
@@ -175,6 +212,7 @@ export default function SchoolAcademicAIStudio({
           action: "CREATE_SCHEME_OF_WORK",
           term: termName,
           weeksCount,
+          submitForApproval,
         };
       } else if (activeTool === "exam_paper") {
         payload = {
@@ -187,6 +225,7 @@ export default function SchoolAcademicAIStudio({
         payload = {
           ...payload,
           action: "CREATE_REMEDIAL_ASSIGNMENT",
+          examId: selectedExamId || undefined,
           thresholdPercentage: 50,
         };
       } else if (activeTool === "playgroup_activity") {
@@ -197,6 +236,7 @@ export default function SchoolAcademicAIStudio({
           theme: topic,
           activityCategory: playgroupCategory,
           ageGroup: playgroupAgeGroup,
+          classroomId: selectedClassroomId || undefined,
           saveToDatabase: true,
           assignToTarget: true,
         };
@@ -205,6 +245,9 @@ export default function SchoolAcademicAIStudio({
           companyId,
           slug,
           action: "STAGE_FEE_INVOICES",
+          termId: selectedTermId || undefined,
+          academicLevelId: selectedAcademicLevelId || undefined,
+          classroomId: selectedClassroomId || undefined,
         };
       } else if (activeTool === "parent_notification") {
         payload = {
@@ -213,6 +256,8 @@ export default function SchoolAcademicAIStudio({
           action: "STAGE_COMMUNICATION",
           topic,
           audienceType,
+          academicLevelId: selectedAcademicLevelId || undefined,
+          classroomId: selectedClassroomId || undefined,
           channels: ["IN_APP", "WHATSAPP", "SMS"],
         };
       }
@@ -719,6 +764,84 @@ export default function SchoolAcademicAIStudio({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Contextual School Academic Selectors */}
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Academic Year</label>
+                  <select
+                    value={selectedAcademicYearId}
+                    onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="">Current Year</option>
+                    {(stateData?.academicYears || []).map((ay: any) => (
+                      <option key={ay.id} value={ay.id}>
+                        {ay.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Term</label>
+                  <select
+                    value={selectedTermId}
+                    onChange={(e) => {
+                      setSelectedTermId(e.target.value);
+                      const found = (stateData?.terms || []).find((t: any) => t.id === e.target.value);
+                      if (found) setTermName(found.name);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="">All / Current Term</option>
+                    {(stateData?.terms || []).map((tm: any) => (
+                      <option key={tm.id} value={tm.id}>
+                        {tm.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Grade / Level</label>
+                  <select
+                    value={selectedAcademicLevelId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedAcademicLevelId(nextId);
+                      const lvl = (stateData?.academicLevels || []).find((l: any) => l.id === nextId);
+                      if (lvl) setGradeLevel(lvl.name);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="">Select Grade / Level</option>
+                    {(stateData?.academicLevels || []).map((lvl: any) => (
+                      <option key={lvl.id} value={lvl.id}>
+                        {lvl.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Course / Subject</label>
+                  <select
+                    value={selectedCourseId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedCourseId(nextId);
+                      const crs = (stateData?.courses || []).find((c: any) => c.id === nextId);
+                      if (crs) setSubject(crs.title);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="">Select Course / Subject</option>
+                    {(stateData?.courses || []).map((c: any) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {activeTool !== "finance_invoices" && (

@@ -102,6 +102,7 @@ export async function GET(
               code: true,
               description: true,
               assignments: {
+                where: { status: "Published" },
                 take: 5,
                 orderBy: { id: "desc" },
               },
