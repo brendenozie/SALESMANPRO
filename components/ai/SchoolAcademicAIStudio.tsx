@@ -91,8 +91,10 @@ export default function SchoolAcademicAIStudio({
   const [audiencePreview, setAudiencePreview] = useState<any>(null);
 
   // Interactive Concept Creator State
-  const [conceptSubject, setConceptSubject] = useState<string>("Mathematics");
-  const [conceptGrade, setConceptGrade] = useState<string>("Grade 5");
+  const [conceptSubject, setConceptSubject] = useState<string>("");
+  const [conceptGrade, setConceptGrade] = useState<string>("");
+  const [conceptCourseId, setConceptCourseId] = useState<string>("");
+  const [conceptAcademicLevelId, setConceptAcademicLevelId] = useState<string>("");
   const [conceptTopic, setConceptTopic] = useState<string>("Fractions & Equivalent Parts");
   const [conceptPackage, setConceptPackage] = useState<any>(null);
 
@@ -120,14 +122,22 @@ export default function SchoolAcademicAIStudio({
         }
         if (!selectedAcademicLevelId && data.academicLevels?.[0]?.id) {
           setSelectedAcademicLevelId(data.academicLevels[0].id);
-          setGradeLevel(data.academicLevels[0].name || "Grade 5");
+          setGradeLevel(data.academicLevels[0].name || "");
         }
         if (!selectedClassroomId && data.classrooms?.[0]?.id) {
           setSelectedClassroomId(data.classrooms[0].id);
         }
         if (!selectedCourseId && data.courses?.[0]?.id) {
           setSelectedCourseId(data.courses[0].id);
-          setSubject(data.courses[0].title || "Science");
+          setSubject(data.courses[0].title || "");
+        }
+        if (!conceptAcademicLevelId && data.academicLevels?.[0]?.id) {
+          setConceptAcademicLevelId(data.academicLevels[0].id);
+          setConceptGrade(data.academicLevels[0].name || "");
+        }
+        if (!conceptCourseId && data.courses?.[0]?.id) {
+          setConceptCourseId(data.courses[0].id);
+          setConceptSubject(data.courses[0].title || "");
         }
       }
     } catch (e) {
@@ -309,6 +319,10 @@ export default function SchoolAcademicAIStudio({
   }
 
   async function handleCreateInteractiveConcept() {
+    if (!conceptCourseId || !conceptAcademicLevelId) {
+      toast.error("Please select an existing Grade/Level and Course/Subject from the school system.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/school/ai/command", {
@@ -318,6 +332,8 @@ export default function SchoolAcademicAIStudio({
           action: "CREATE_INTERACTIVE_CONCEPT",
           companyId,
           slug,
+          courseId: conceptCourseId,
+          academicLevelId: conceptAcademicLevelId,
           subject: conceptSubject,
           gradeLevel: conceptGrade,
           topic: conceptTopic,
@@ -846,29 +862,6 @@ export default function SchoolAcademicAIStudio({
 
               {activeTool !== "finance_invoices" && (
                 <div className="space-y-3 pt-2">
-                  {activeTool !== "parent_notification" && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold">Subject</label>
-                        <input
-                          type="text"
-                          value={subject}
-                          onChange={(e) => setSubject(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold">Grade / Class</label>
-                        <input
-                          type="text"
-                          value={gradeLevel}
-                          onChange={(e) => setGradeLevel(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                        />
-                      </div>
-                    </div>
-                  )}
-
                   <div>
                     <label className="mb-1 block text-xs font-semibold">
                       {activeTool === "parent_notification"
@@ -1251,20 +1244,42 @@ export default function SchoolAcademicAIStudio({
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-4">
-                <input
-                  type="text"
-                  value={conceptSubject}
-                  onChange={(e) => setConceptSubject(e.target.value)}
-                  placeholder="Subject (e.g., Science)"
+                <select
+                  value={conceptCourseId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setConceptCourseId(nextId);
+                    const crs = (stateData?.courses || []).find((c: any) => c.id === nextId);
+                    if (crs) setConceptSubject(crs.title);
+                  }}
+                  aria-label="Course or Subject"
                   className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
-                />
-                <input
-                  type="text"
-                  value={conceptGrade}
-                  onChange={(e) => setConceptGrade(e.target.value)}
-                  placeholder="Grade (e.g., Grade 5)"
+                >
+                  <option value="">Select School Course / Subject</option>
+                  {(stateData?.courses || []).map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={conceptAcademicLevelId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setConceptAcademicLevelId(nextId);
+                    const lvl = (stateData?.academicLevels || []).find((l: any) => l.id === nextId);
+                    if (lvl) setConceptGrade(lvl.name);
+                  }}
+                  aria-label="Grade or Academic Level"
                   className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
-                />
+                >
+                  <option value="">Select School Grade / Class</option>
+                  {(stateData?.academicLevels || []).map((lvl: any) => (
+                    <option key={lvl.id} value={lvl.id}>
+                      {lvl.name}
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
                   value={conceptTopic}
@@ -1274,7 +1289,7 @@ export default function SchoolAcademicAIStudio({
                 />
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || !conceptCourseId || !conceptAcademicLevelId}
                   onClick={handleCreateInteractiveConcept}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
                 >
