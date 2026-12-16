@@ -342,6 +342,34 @@ export default function SchoolAcademicAIStudio({
     }
   }
 
+  async function handleSaveActivitiesToAssessment(targetType: "EXAM" | "ASSIGNMENT", targetId: string) {
+    if (!targetId || draftActivities.length === 0) return;
+    setSavingLessonActivities(true);
+    try {
+      const res = await fetch("/api/school/academic-resources", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          slug,
+          targetType,
+          targetId,
+          activities: draftActivities,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success(`Saved ${json.data?.questionCount ?? draftActivities.length} edited item(s) to ${targetType.toLowerCase()} draft!`);
+      } else {
+        toast.error(json.error || json.message || "Failed to update draft");
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update draft");
+    } finally {
+      setSavingLessonActivities(false);
+    }
+  }
+
   async function handlePreviewAudience(targetAud: string) {
     setAudienceType(targetAud);
     try {
@@ -1178,6 +1206,26 @@ export default function SchoolAcademicAIStudio({
                               className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white"
                             >
                               {savingLessonActivities ? "Saving..." : "Save Interactive Activities to Lesson"}
+                            </button>
+                          )}
+                          {workspaceResult?.examId && (
+                            <button
+                              type="button"
+                              disabled={savingLessonActivities}
+                              onClick={() => handleSaveActivitiesToAssessment("EXAM", workspaceResult.examId)}
+                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white"
+                            >
+                              {savingLessonActivities ? "Saving..." : "Save Edits to Exam Draft"}
+                            </button>
+                          )}
+                          {workspaceResult?.assignmentId && (
+                            <button
+                              type="button"
+                              disabled={savingLessonActivities}
+                              onClick={() => handleSaveActivitiesToAssessment("ASSIGNMENT", workspaceResult.assignmentId)}
+                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white"
+                            >
+                              {savingLessonActivities ? "Saving..." : "Save Edits to Assignment Draft"}
                             </button>
                           )}
                           <button

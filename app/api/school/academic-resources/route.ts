@@ -7,6 +7,9 @@ import {
   assertTeacherCourseAccess,
   resolveSchoolActorContext,
 } from "@/lib/school/schoolAuthContext";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
 
 export const GET = withApiHandler(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
@@ -224,4 +227,130 @@ export const GET = withApiHandler(async (request: NextRequest) => {
     "Academic resources retrieved",
     200
   );
+});
+
+const patchResourceSchema = z.object({
+  companyId: z.string().optional(),
+  slug: z.string().optional(),
+  targetType: z.enum(["EXAM", "ASSIGNMENT"]),
+  targetId: z.string().min(1),
+  activities: z.array(z.any()).min(1),
+});
+
+function convertActivitiesToQuestions(activities: LearningActivityDefinition[]) {
+  const questions: Array<{
+    questionText: string;
+    questionType: "MULTIPLE_CHOICE" | "SHORT_ANSWER" | "TRUE_FALSE";
+    options: string[];
+    correctAnswer: string;
+    points: number;
+  }> = [];
+
+  for (const act of activities) {
+    const p: any = act.payload || {};
+    const pts = Number(act.points || 10);
+    if (act.type === "MULTIPLE_CHOICE" && p.question && Array.isArray(p.options)) {
+      questions.push({
+        questionText: String(p.question),
+        questionType: "MULTIPLE_CHOICE",
+        options: p.options.map(String),
+        correctAnswer: String(p.options[p.correctIndex ?? 0] ?? p.options[0] ?? ""),
+        points: pts,
+      });
+    } else if (act.type === "TRUE_FALSE" && Array.isArray(p.statements)) {
+      for (const st of p.statements) {
+        questions.push({
+          questionText: String(st.statement || act.title),
+          questionType: "TRUE_FALSE",
+          options: ["True", "False"],
+          correctAnswer: st.isTrue ? "True" : "False",
+          points: Math.max(1, Math.round(pts / Math.max(1, p.statements.length))),
+        });
+      }
+    } else if (act.type === "SHORT_ANSWER" && p.question) {
+      questions.push({
+        questionText: String(p.question),
+        questionType: "SHORT_ANSWER",
+        options: [],
+        correctAnswer: String((p.acceptedAnswers || [])[0] || ""),
+        points: pts,
+      });
+    } else {
+      questions.push({
+        questionText: `${act.title}${act.instructions ? `: ${act.instructions}` : ""}`,
+        questionType: "SHORT_ANSWER",
+        options: [],
+        correctAnswer: String(p.correctAnswer || p.targetWord || "See interactive rubric"),
+        points: pts,
+      });
+    }
+  }
+  return questions;
+}
+
+export const PATCH = withApiHandler(async (request: NextRequest) => {
+  const parsed = await parseJsonBody(request, patchResourceSchema);
+  if (!parsed.success) return parsed.response;
+
+  const { companyId, slug, targetType, targetId, activities } = parsed.data;
+  const ctx = await resolveSchoolActorContext({ req: request, companyId, slug });
+  assertSchoolRole(ctx, ["SCHOOL_ADMIN", "TEACHER"], "update exam or assignment drafts");
+
+  const mappedQuestions = convertActivitiesToQuestions(activities as LearningActivityDefinition[]);
+
+  if (targetType === "EXAM") {
+    const exam = await prisma.exam.findFirst({
+      where: { id: targetId, companyId: ctx.companyId },
+      select: { id: true, courseId: true, isPublished: true },
+    });
+    if (!exam) return formatResponse(false, null, "Exam not found", 404);
+    assertTeacherCourseAccess(ctx, exam.courseId);
+    if (exam.isPublished && ctx.role !== "SCHOOL_ADMIN") {
+      return formatResponse(false, null, "Published exams require Principal/Admin approval to modify", 403);
+    }
+
+    await prisma.examQuestion.deleteMany({ where: { examId: exam.id } });
+    await prisma.examQuestion.createMany({
+      data: mappedQuestions.map((q, idx) => ({
+        examId: exam.id,
+        questionText: q.questionText,
+        questionType: q.questionType as any,
+        options: q.options,
+        correctAnswer: q.correctAnswer,
+        points: q.points,
+        order: idx + 1,
+      })),
+    });
+    const totalPoints = mappedQuestions.reduce((s, q) => s + q.points, 0);
+    await prisma.exam.update({ where: { id: exam.id }, data: { totalPoints } });
+
+    return formatResponse(true, { examId: exam.id, questionCount: mappedQuestions.length }, "Exam draft updated", 200);
+  }
+
+  const assignment = await prisma.courseAssignment.findFirst({
+    where: { id: targetId, companyId: ctx.companyId },
+    select: { id: true, courseId: true, status: true },
+  });
+  if (!assignment) return formatResponse(false, null, "Assignment not found", 404);
+  assertTeacherCourseAccess(ctx, assignment.courseId);
+  if (assignment.status === "Published" && ctx.role !== "SCHOOL_ADMIN") {
+    return formatResponse(false, null, "Published assignments require Principal/Admin approval to modify", 403);
+  }
+
+  await prisma.courseAssignmentQuestion.deleteMany({ where: { courseAssignmentId: assignment.id } });
+  await prisma.courseAssignmentQuestion.createMany({
+    data: mappedQuestions.map((q, idx) => ({
+      courseAssignmentId: assignment.id,
+      questionText: q.questionText,
+      questionType: q.questionType as any,
+      options: q.options,
+      correctAnswer: q.correctAnswer,
+      points: q.points,
+      order: idx + 1,
+    })),
+  });
+  const maxGrade = mappedQuestions.reduce((s, q) => s + q.points, 0);
+  await prisma.courseAssignment.update({ where: { id: assignment.id }, data: { maxGrade } });
+
+  return formatResponse(true, { assignmentId: assignment.id, questionCount: mappedQuestions.length }, "Assignment draft updated", 200);
 });
